@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "RikkaBotan/NexteraBERTv2-tiny-gguf",
+  "slug": "rikkabotan-nexterabertv2-tiny-gguf",
+  "author": "RikkaBotan",
+  "url": "https://huggingface.co/RikkaBotan/NexteraBERTv2-tiny-gguf",
+  "created_at": "2026-12-18T16:36:40.000Z",
+  "updated_at": "2026-12-18T16:36:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "fill-mask",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "nexterabert_v2",
+    "encoder",
+    "quantized",
+    "fill-mask",
+    "en",
+    "base_model:RikkaBotan/NexteraBERTv2-tiny",
+    "base_model:quantized:RikkaBotan/NexteraBERTv2-tiny",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 34239954,
+  "parameters_human": "34.2M",
+  "storage_bytes": 356938752,
+  "storage_human": "357 MB",
+  "context_length": null,
+  "base_model": "RikkaBotan/NexteraBERTv2-tiny",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,53 +2,51 @@
 
 ## Resumen
 
-`nicomanet/medlily-e4b` es un ajuste fino (fine-tuning) del modelo médico `google/medgemma-2-E4B-it`, desarrollado por el usuario `nicomanet` y publicado en Hugging Face. El modelo está orientado a tareas de triaje clínico y evaluación de exposición ("exposure-triage", "clinical-triage"), según las etiquetas del repositorio. Se distribuye como un modelo LoRA fusionado (lora-merged) en formato safetensors, con un total de 7.941.100.874 parámetros según los metadatos del Hub.
+MedLily E4B (nicomanet/medlily-e4b) es un modelo de lenguaje especializado en triaje clínico y exposición, derivado del modelo base google/medgemma-2-E4B-it mediante un ajuste fino con LoRA posteriormente fusionado en los pesos. Lo publica el usuario nicomanet en Hugging Face con fines de investigación, y su nombre y etiquetas (medlily, exposure-triage, clinical-triage) apuntan a un uso en entornos sanitarios para clasificar y priorizar casos clínicos o situaciones de exposición.
 
-El modelo hereda la arquitectura y las capacidades del modelo base de Google (familia Gemma 4 / MedGemma 2), pero no se ha publicado información detallada sobre el proceso de entrenamiento, los datos utilizados ni los resultados de evaluación. La ficha se limita a los datos disponibles en los metadatos del repositorio y en la model card pública.
+El modelo se distribuye en formato safetensors y también en GGUF, lo que facilita tanto la inferencia con frameworks estándar como su ejecución en entornos con cuantización. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo, y la licencia es health-ai-developer-foundations, con etiqueta explícita de "research-only".
 
-Su relevancia es limitada: se trata de un experimento de investigación con muy poca tracción (8 descargas, 0 likes), licencia restrictiva y acceso controlado (gated), por lo que debe considerarse un artefacto de investigación y no un modelo listo para producción.
+Su relevancia radica en ser un ejemplo de adaptación de un modelo médico (la familia MedGemma) a una tarea concreta de triaje mediante LoRA fusionado, con una huella de repositorio de 29,2 GB que sugiere pesos en precisión alta. No obstante, la información pública disponible es muy limitada: no se detallan parámetros, contexto, idiomas ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (hereda la del modelo base `google/medgemma-2-E4B-it`, familia Gemma 4) |
-| Parametros totales | 7.941.100.874 (según metadatos del Hub) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se publican versiones GGUF ni cuantizadas) |
-| Idiomas soportados | No disponibles |
-| Licencia | health-ai-developer-foundations (licencia "other" con restricciones) |
-| Formato de pesos | safetensors (repo de 15,9 GB) |
-| Modelo base | google/medgemma-2-E4B-it |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Pipeline | No disponible |
+| Arquitectura | no disponible (modelo derivado de google/medgemma-2-E4B-it; la etiqueta "gemma4" sugiere arquitectura Gemma) |
+| Parametros totales | no disponible (el recuento de parámetros no está verificado y no debe inferirse del tamaño de los pesos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (disponible); otros tipos no disponibles |
+| Idiomas soportados | no disponible |
+| Licencia | health-ai-developer-foundations (etiqueta "other"; uso marcado como research-only) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura específica del ajuste. Por los metadatos se sabe que el modelo parte de `google/medgemma-2-E4B-it` y que se ha entrenado mediante LoRA fusionado (lora-merged), lo que implica que los adaptadores de bajo rango se han integrado en los pesos base para producir un checkpoint único en safetensors. El número total de parámetros (≈7,94 mil millones) es coherente con un modelo denso de la familia Gemma de tamaño ~8B.
+La información disponible indica que MedLily E4B parte de google/medgemma-2-E4B-it, un modelo de la familia MedGemma orientado a aplicaciones médicas. Sobre esa base se aplicó un ajuste fino con LoRA que posteriormente se fusionó en los pesos finales (etiqueta "lora-merged"), lo que produce un modelo único listo para inferencia sin adaptadores separados. La etiqueta "gemma4" sugiere que la arquitectura subyacente es de la familia Gemma, pero no se confirma el tipo exacto de transformer ni si emplea mecanismos como atención lineal o decodificación especulativa.
 
-No hay datos disponibles sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas concretas. Las etiquetas "exposure-triage" y "clinical-triage" sugieren que el ajuste se orientó a tareas de clasificación o priorización de casos clínicos y evaluación de exposición a riesgos, pero no se detalla el procedimiento.
+No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset de ajuste, ni si se emplearon técnicas de alineación como RLHF o DPO. Tampoco se detalla el proceso de fusión de LoRA ni hiperparámetros del ajuste. El tamaño del repositorio (29,2 GB) es compatible con pesos en precisión alta, pero no permite deducir el número de parámetros sin riesgo de error.
 
 ## Capacidades
 
-- Generación de texto en el dominio médico, heredada del modelo base MedGemma 2.
-- Triaje clínico y evaluación de exposición (según las etiquetas del repositorio).
-- Razonamiento clínico básico y respuesta a preguntas médicas (capacidad esperada del modelo base, no verificada en este ajuste).
-- Soporte de tool calling / function calling: no disponible (no se documenta).
+- Generación de texto conversacional (pipeline: text-generation, conversational).
+- Triaje clínico y de exposición, según las etiquetas del modelo (exposure-triage, clinical-triage).
+- Especialización médica heredada del modelo base MedGemma.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (no se especifican idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Capacidades multilingües: no disponible (idiomas no declarados).
+- Modo de razonamiento explícito (etiquetas think): no disponible.
+- Capacidades de visión o audio: no disponible.
 
 ## Casos de uso
 
-- Triaje clínico preliminar en investigación: el modelo puede usarse para clasificar casos según nivel de urgencia en entornos de estudio, aprovechando su ajuste específico a "clinical-triage". Adecuado solo en contextos de investigación con supervisión humana.
-- Evaluación de exposición a riesgos sanitarios: orientado a escenarios de "exposure-triage", como priorización de pacientes expuestos a agentes infecciosos o ambientales en estudios epidemiológicos.
-- Análisis de notas clínicas en proyectos de investigación: generación de resúmenes o clasificación de texto médico, siempre que se valide el comportamiento del modelo base subyacente.
-- Prototipado de asistentes médicos en entornos controlados: útil como punto de partida para experimentos académicos, no para despliegue clínico real.
-- Generación de datos sintéticos médicos para aumentar datasets de investigación: el modelo puede producir texto clínico plausible para entrenar otros sistemas, con revisión experta.
-- Evaluación comparativa de ajustes finos: sirve como referencia en estudios que comparan LoRA fusionados sobre MedGemma 2 frente a otros enfoques de adaptación.
-- Docencia y formación en IA médica: ejemplo práctico de fine-tuning sobre un modelo base con licencia restrictiva para discutir implicaciones éticas y regulatorias.
+- Triaje inicial en atención primaria: el modelo puede clasificar síntomas o exposiciones descritas por el paciente y asignar un nivel de prioridad, aprovechando su ajuste específico en triaje clínico para ordenar casos antes de la consulta médica.
+- Clasificación de exposiciones en salud pública: ante descripciones de contacto con sustancias o agentes, el modelo puede generar una evaluación preliminar de riesgo y recomendaciones de actuación, útil en protocolos de vigilancia.
+- Asistente conversacional para personal sanitario: integrado en una interfaz de chat, puede responder consultas sobre protocolos de triaje y exposición, manteniendo conversaciones multi-turno (longitud de contexto no disponible).
+- Generación de resúmenes clínicos estructurados: a partir de notas o transcripciones, el modelo puede producir resúmenes con secciones de antecedentes, exposición y prioridad, facilitando la revisión por parte de profesionales.
+- Investigación en NLP clínico: como modelo de referencia ajustado con LoRA fusionado, sirve para estudiar el efecto del ajuste fino en tareas de triaje y comparar con el modelo base MedGemma.
+- Prototipado de pipelines de decisión asistida: el modelo puede actuar como componente de clasificación en un sistema mayor que combine reglas clínicas y revisión humana, siempre en entorno de investigación.
+- Evaluación de modelos médicos en entornos con recursos limitados: la disponibilidad de GGUF permite desplegarlo en hardware modesto para experimentos de investigación.
 
 ## Benchmarks y rendimiento
 
@@ -56,38 +54,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp16/bf16): aproximadamente 16 GB para los pesos (7,94B × 2 bytes), más overhead de activaciones y KV cache; se recomienda al menos 20-24 GB.
-- VRAM estimada con cuantización a 8 bits: ~8-10 GB; a 4 bits: ~5-6 GB (no se publican versiones cuantizadas oficiales, habría que generarlas).
-- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 (24 GB) para fp16; RTX 3090/4080 para cuantización 8 bits.
-- Cabe en GPU de consumo: sí, en RTX 4090 (fp16 ajustado), RTX 3090 o GPUs con 16-24 GB usando cuantización.
-- Opciones de despliegue: vLLM, TGI, llama.cpp (requiere convertir a GGUF), Ollama (previa conversión). No se proporcionan configuraciones oficiales.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible (no se conoce el número de parámetros; el tamaño del repositorio, 29,2 GB, incluye safetensors y GGUF y no permite estimar VRAM de forma fiable).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; la presencia de GGUF sugiere que puede ejecutarse con llama.cpp en hardware de consumo, pero no se confirma.
+- Opciones de despliegue: llama.cpp y frameworks compatibles con GGUF; safetensors para frameworks estándar de Hugging Face (vLLM, TGI) no confirmados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nicomanet/medlily-e4b | 7,94B | No disponible | health-ai-developer-foundations | Gated | Ajuste LoRA fusionado sobre MedGemma 2 E4B-it |
-| google/medgemma-2-E4B-it | ~8B (familia E4B) | No disponible | health-ai-developer-foundations | Gated | Modelo base oficial de Google |
-| google/gemma-2-9b-it | 9B | 8K (típico en Gemma 2) | Gemma Terms of Use | Abierto con aceptación | Modelo generalista, no médico |
-| BioMistral-7B | 7B | 4K-8K | Apache 2.0 (según variante) | Abierto | Modelo médico open source de referencia |
+| MedLily E4B | no disponible | no disponible | no disponible | health-ai-developer-foundations (research-only) | Gated en Hugging Face |
+| google/medgemma-2-E4B-it (modelo base) | no disponible en la información | no disponible | no disponible | no disponible | Hugging Face |
+| Otros modelos de triaje clínico | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se basa en datos públicos conocidos de los modelos citados; no se dispone de métricas de rendimiento específicas de `medlily-e4b` para comparar calidad.
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva `health-ai-developer-foundations`: impone condiciones específicas para uso comercial y clínico; es obligatorio revisar los términos antes de cualquier despliegue.
-- Acceso controlado (gated): requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad y la distribución.
-- Modelo de investigación con muy poca validación: 8 descargas y 0 likes indican ausencia de adopción y de evaluación comunitaria.
-- Riesgo de alucinación clínica: al ser un modelo médico ajustado sin benchmarks publicados, no hay garantía de precisión en recomendaciones clínicas; no debe usarse en decisiones sanitarias reales sin validación exhaustiva.
-- Idiomas no especificados: no se documenta qué idiomas soporta el ajuste, lo que impide asumir cobertura multilingüe.
-- Contexto no documentado: se desconoce la longitud máxima de contexto, lo que dificulta planificar casos de uso con documentos largos.
-- Sin versiones cuantizadas oficiales: el despliegue en hardware limitado requiere conversión manual (GGUF, AWQ, GPTQ) y validación posterior.
-- Sesgos heredados del modelo base: cualquier sesgo presente en MedGemma 2 E4B-it se mantiene y puede haberse amplificado con el ajuste LoRA.
-- No apto para producción clínica: carece de certificación regulatoria (MDR, FDA) y de documentación técnica suficiente para uso sanitario real.
+- Sesgos conocidos: no disponibles; al derivar de un modelo médico, puede heredar sesgos de los datos clínicos de entrenamiento del modelo base.
+- Riesgo de alucinación: no evaluado; en dominio clínico, cualquier salida debe ser revisada por profesionales sanitarios.
+- Limitaciones de contexto o idioma: no disponibles (idiomas no declarados).
+- Restricciones de licencia: licencia health-ai-developer-foundations con etiqueta "research-only"; el uso comercial no está permitido sin verificar las condiciones completas de la licencia y del modelo base.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Modelo con muy baja adopción (10 descargas, 0 likes) y sin documentación técnica publicada; no apto para producción sin evaluación propia.
+- El recuento de parámetros no está verificado y no debe inferirse del tamaño de los pesos.
+- No se han publicado benchmarks ni evaluación clínica; no debe usarse como herramienta diagnóstica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nicomanet/medlily-e4b
+- Modelo en Hugging Face: https://huggingface.co/nicomanet/medlily-e4b
 - Modelo base: https://huggingface.co/google/medgemma-2-E4B-it
-- Licencia health-ai-developer-foundations: https://huggingface.co/google/health-ai-developer-foundations

@@ -2,98 +2,90 @@
 
 ## Resumen
 
-MOSS-Image-SFT Mini Turbo LoRAs es una colección de adaptadores LoRA para el modelo de texto a imagen OpenMOSS-Team/MOSS-Image-SFT, publicada por el usuario PotatoForge. Su proposito es acelerar la generacion a 4 pasos manteniendo una calidad visual practicamente identica a la del LoRA turbo original, pero reduciendo el tamano del adaptador de 1,2 GB a 9 MB, es decir, unas 130 veces menos. La tecnica empleada es una truncacion por SVD de cada capa LoRA a rango 1, sin reentrenamiento ni datos de calibracion.
+MOSS-Image-SFT Mini Turbo LoRAs es una coleccion de adaptadores LoRA de baja dimension (rank 1 y rank 4) para el modelo de generacion de imagenes OpenMOSS-Team/MOSS-Image-SFT, publicada por el usuario PotatoForge. El objetivo es comprimir LoRAs "turbo" de destilacion (que permiten generar imagenes en 3, 4 u 8 pasos de denoising en lugar de los 20-50 habituales) desde tamanos de cientos de megabytes o mas de 1 GB hasta apenas 4,7-9,4 MB en rank 1, manteniendo una calidad visual casi identica a los originales.
 
-El modelo base es un text-to-image de la familia MOSS-Image, distribuido bajo licencia Apache-2.0. El adaptador se publica en formato safetensors con claves estilo Kohya (lora_down, lora_up, alpha) y es cargable directamente en ComfyUI. La version disponible corresponde al LoRA de 4 pasos (v2.0); el de 8 pasos esta anunciado pero aun no publicado.
+La tecnica empleada es una truncacion por SVD de cada capa LoRA a rank 1, sin reentrenamiento ni datos de calibracion: se parte de la hipotesis de que la mayor parte del efecto de un LoRA turbo se concentra en una unica direccion por capa. El repositorio incluye variantes para 3 pasos (basada en akhaliq/MOSS-Image-SFT-4-steps v1.0), 4 pasos (misma fuente, v2.0), 8 pasos (lodestones/MOSS-Image-SFT-8-steps-dmd) y cuatro checkpoints de lvladikov/MOSS-SFT-Distill-4step-LoRA (15k, 30k, 39k y un cuarto checkpoint parcialmente listado).
 
-La relevancia de esta ficha es doble: por un lado, demuestra que gran parte del efecto de un LoRA turbo se concentra en una unica direccion por capa, lo que permite comprimir adaptadores de forma agresiva; por otro, ofrece un adaptador de menos de 10 MB que reduce el coste de almacenamiento y distribucion en pipelines de generacion de imagenes.
+Es relevante porque reduce drasticamente el peso en disco y el tiempo de carga de los adaptadores turbo en flujos de trabajo con ComfyUI, manteniendo compatibilidad con las claves de estilo Kohya (`lora_down`, `lora_up`, `alpha`). El repo completo ocupa 1,8 GB, pero los ficheros individuales recomendados rondan los 4,7-9,4 MB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion text-to-image MOSS-Image-SFT |
-| Parametros totales | no disponible (adaptador de rango 1; 9,4 MB en fp32) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32 y bf16 en los pesos publicados; el modelo base se ha probado en INT8 ConvRot |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (claves estilo Kohya: lora_down / lora_up / alpha) |
+| Arquitectura | Adaptadores LoRA (rank 1 y rank 4) sobre el modelo base de difusion OpenMOSS-Team/MOSS-Image-SFT; truncacion por SVD de LoRAs turbo originales |
+| Parametros totales | No disponible (adaptadores LoRA; el modelo base no se detalla en la informacion proporcionada) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo text-to-image) |
+| Tipos de cuantizacion | fp32 y bf16 (ficheros separados para cada uno) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors con claves estilo Kohya (`lora_down` / `lora_up` / `alpha`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no introduce una arquitectura nueva: es un LoRA aplicado sobre el modelo de difusion MOSS-Image-SFT. La innovacion tecnica consiste en truncar cada capa del LoRA turbo original a rango 1 mediante una descomposicion en valores singulares (SVD) directa sobre los pesos existentes. El autor justifica esta decision afirmando que casi todo el efecto del LoRA turbo reside en una unica direccion por capa y que los 127 rangos restantes apenas contribuyen. No hubo reentrenamiento, ajuste fino ni uso de datos de calibracion.
+No se trata de un modelo generativo completo, sino de adaptadores LoRA que se aplican sobre el modelo base OpenMOSS-Team/MOSS-Image-SFT. Los LoRA originales (turbo, destilados para 3, 4 u 8 pasos) se truncan capa por capa mediante una SVD simple a rank 1 o rank 4. No hay reentrenamiento ni datos de calibracion: los pesos resultantes son directamente una reduccion algebraica de los originales.
 
-El adaptador de 4 pasos se deriva del LoRA original akhaliq/MOSS-Image-SFT-4-steps v2.0, que a su vez se construye sobre el DMD de 8 pasos de lodestones. Los pesos publicados incluyen una version fp32 (9,4 MB) generada directamente desde el LoRA original fp32 y una version bf16 (4,7 MB) que difiere de la fp32 en aproximadamente un 0,3%, diferencia que no se aprecia en las imagenes generadas.
+El autor justifica la truncacion a rank 1 afirmando que casi todo el efecto de un LoRA turbo reside en una unica direccion por capa, mientras que los 127 rangos restantes (en el caso de un LoRA de rank 128) apenas contribuyen. El resultado son ficheros de 9,4 MB en fp32 o 4,7 MB en bf16 para rank 1, frente a los 1,2 GB (o 595 MB en el caso de lvladikov, rank 64) de los originales. Los ficheros fp32 se derivan directamente de los LoRA fp32 originales; los bf16 son copias convertidas, con una diferencia de aproximadamente 0,3% en el caso de 4 pasos rank 1, que no se aprecia visualmente.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto en 4 pasos de muestreo, con CFG 1 y fuerza de LoRA 1.0.
-- Aceleracion de la inferencia del modelo base MOSS-Image-SFT sustituyendo al LoRA turbo original.
-- Compatibilidad con los cargadores de LoRA de ComfyUI.
-- Resolucion de trabajo probada de 832 x 1248 (aproximadamente 1 MP, proporcion 2:3) y 1024 x 1024 en las pruebas de similitud.
-- Muestreadores compatibles: er_sde / simple y euler / simple.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de audio o video; su funcion es exclusivamente la generacion de imagenes.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de imagenes text-to-image en modo few-step (3, 4 u 8 pasos de denoising) cuando se combina con el modelo base MOSS-Image-SFT.
+- Aceleracion de la inferencia al reducir el numero de pasos necesarios, manteniendo imagenes casi identicas a las de los LoRA turbo originales.
+- Compatibilidad con ComfyUI mediante sus cargadores de LoRA estandar (claves Kohya `lora_down` / `lora_up` / `alpha`).
+- Variantes por numero de pasos: 3 pasos (v1.0), 4 pasos (v2.0), 8 pasos (dmd) y cuatro checkpoints de lvladikov (15k, 30k, 39k y un cuarto parcialmente listado).
+- Variantes por rango: rank 1 (recomendado) y rank 4 (cuatro veces mayor, conserva algo mas de detalle en pruebas de una sola imagen).
+- Variantes por precision: fp32 y bf16.
+- No se documentan capacidades de vision, audio, tool calling, agentes ni multilingues: es un adaptador puramente de generacion de imagen.
 
 ## Casos de uso
 
-- Generacion de imagenes en produccion con baja latencia: al requerir solo 4 pasos de muestreo con CFG 1, reduce el coste computacional por imagen frente a un muestreo completo, lo que lo hace adecuado para APIs de generacion a gran escala.
-- Despliegue en entornos con almacenamiento limitado: el adaptador de 9 MB (o 4,7 MB en bf16) permite distribuirlo junto con el modelo base sin penalizar el tamano del paquete ni el tiempo de descarga.
-- Prototipado rapido en ComfyUI: al cargarse con los loaders estandar de LoRA, se puede integrar en flujos de trabajo existentes sin cambios en el pipeline.
-- Generacion de ilustraciones y escenas simples: las pruebas del autor indican que las escenas sencillas salen practicamente identicas al LoRA original, por lo que es adecuado para contenido editorial o ilustracion de articulos.
-- Iteracion de prompts con seeds fijas: la similitud alta (PSNR 23,5 dB, SSIM 0,83) permite comparar variaciones de prompt manteniendo coherencia visual respecto al adaptador original.
-- Educacion y demostraciones: su tamano reducido facilita incluirlo en cuadernos o demos reproducibles sin depender de descargas grandes.
-- Investigacion sobre compresion de adaptadores: sirve como caso de estudio de truncacion SVD a rango 1 en LoRAs de difusion.
+- Flujos de trabajo en ComfyUI con recursos limitados: los ficheros de 4,7-9,4 MB permiten cargar rapidamente adaptadores turbo sin ocupar espacio en disco ni VRAM adicional significativa, ideales para entornos con muchos LoRA encadenados.
+- Generacion rapida de imagenes en produccion: usar la variante de 3 o 4 pasos reduce el coste computacional por imagen frente a un muestreo completo, manteniendo calidad casi identica al LoRA turbo original.
+- Prototipado e iteracion rapida: al ocupar menos de 10 MB, es viable versionar y distribuir los adaptadores en repositorios, contenedores o pipelines de CI sin penalizacion de tamano.
+- Despliegue en entornos con ancho de banda limitado o edge: el peso minimo del adaptador facilita incluirlo en imagenes Docker o distribuciones empaquetadas junto al modelo base.
+- Comparacion de checkpoints de destilacion: las variantes de lvladikov (15k, 30k, 39k) permiten evaluar distintos puntos de entrenamiento con un coste de almacenamiento minimo.
+- Integracion en servicios de generacion de imagenes bajo demanda: combinado con el modelo base MOSS-Image-SFT, un backend puede servir peticiones text-to-image en pocos pasos con un adaptador ligero intercambiable.
+- Investigacion sobre compresion de LoRA: el repositorio sirve como referencia empirica de que la truncacion SVD a rank 1 preserva la mayor parte del efecto de un LoRA turbo, util para estudiar tecnicas de compresion de adaptadores.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparacion contra el LoRA original sobre 8 prompts reservados (4 SFW y 4 NSFW), con las mismas seeds y ajustes, usando MOSS-Image-SFT INT8 a 1024 x 1024, euler / simple y 4 pasos:
-
-| Metrica | Resultado frente al LoRA original |
-|---|---|
-| Similitud media (PSNR) | 23,5 dB |
-| Similitud estructural (SSIM) | 0,83 |
-| Contraste, color y saturacion | dentro de ±1,5% |
-| Medida de detalle | 2-5% superior (sin suavizado) |
-| Brillo medio | aproximadamente 3% mas oscuro |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; estos no aplican a un adaptador de generacion de imagenes.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta comparaciones cualitativas: "imagenes casi identicas a las originales" y que en una prueba de una sola imagen con 8 pasos, rank 4 conservo algo mas de detalle que rank 1. No hay metricas cuantitativas (FID, CLIP score, SSIM, etc.) en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica; depende del modelo base MOSS-Image-SFT, no del adaptador, cuyo tamano es despreciable (9,4 MB en fp32, 4,7 MB en bf16).
-- GPU recomendadas: no disponibles en la informacion proporcionada; el modelo base se ha probado en configuracion INT8 ConvRot, lo que sugiere despliegue con cuantizacion.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: ComfyUI (probado); otros entornos no confirmados.
-- Latencia y throughput: no disponibles; el uso de 4 pasos con CFG 1 reduce el numero de evaluaciones del modelo frente a muestreos mas largos, pero no se aportan cifras.
+- VRAM para inferencia: no disponible en la informacion proporcionada; depende del modelo base MOSS-Image-SFT, no del adaptador LoRA, que anade una sobrecarga minima (4,7-9,4 MB en rank 1).
+- GPU recomendadas: no disponible; al ser un adaptador sobre un modelo de difusion, los requisitos vienen determinados por el modelo base.
+- Compatibilidad con GPU de consumo: no disponible; depende del modelo base.
+- Opciones de despliegue: ComfyUI (cargadores de LoRA estandar, claves Kohya). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un adaptador de difusion.
+- Latencia y throughput: no disponible; el beneficio principal es la reduccion del numero de pasos (3, 4 u 8) frente a un muestreo completo, pero no se aportan cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Pasos | Licencia | Estado |
+| Modelo | Tipo | Tamano | Pasos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PotatoForge/moss-image-sft-mini-turbo-loras (4 step) | LoRA truncado a rango 1 | 9,4 MB fp32 / 4,7 MB bf16 | 4 | Apache-2.0 | Publicado |
-| akhaliq/MOSS-Image-SFT-4-steps (v2.0) | LoRA turbo original | 1,2 GB | 4 | Apache-2.0 | Publicado |
-| lodestones 8-step DMD | LoRA DMD | no disponible | 8 | no disponible | Referenciado como base |
-| OpenMOSS-Team/MOSS-Image-SFT | Modelo base text-to-image | no disponible | no aplica | Apache-2.0 | Publicado |
+| PotatoForge/moss-image-sft-mini-turbo-loras | LoRA truncado (rank 1/4) | 4,7-37,2 MB por fichero | 3, 4, 8 | Apache 2.0 | Hugging Face y Civitai |
+| akhaliq/MOSS-Image-SFT-4-steps | LoRA turbo original | No disponible (original del que derivan las minis de 3 y 4 pasos) | 3 y 4 | No disponible | Hugging Face |
+| lodestones/MOSS-Image-SFT-8-steps-dmd | LoRA turbo original | No disponible (origen de la mini de 8 pasos) | 8 | No disponible | Hugging Face |
+| lvladikov/MOSS-SFT-Distill-4step-LoRA | LoRA turbo original (rank 64) | 595 MB | 4 | No disponible | Hugging Face |
 
-La comparativa se limita a los adaptadores de la misma familia; no se dispone de datos de otros modelos de texto a imagen comparables en la informacion proporcionada.
+La ventaja principal de esta coleccion frente a los originales es el tamano (hasta 130x menor en el caso de 1,2 GB a 9 MB) con calidad visual casi identica segun el autor. No se dispone de datos de benchmarks objetivos para comparar rendimiento numerico.
 
 ## Limitaciones y advertencias
 
-- Solo se ha probado sobre MOSS-Image-SFT (INT8 ConvRot); no se ha validado sobre MOSS-Image Base ni sobre fine-tunes.
-- En escenas muy cargadas, objetos pequenos pueden aparecer en posiciones ligeramente distintas, porque el muestreo a 4 pasos amplifica diferencias minimas.
-- Diferencias conocidas: aproximadamente un 3% mas oscuro de media y posibles cambios en detalles finos (rotulacion, patrones de tela, posicion de dedos).
-- Debe usarse en lugar del LoRA turbo original, nunca junto con el.
-- El LoRA de 8 pasos esta anunciado pero aun no publicado.
-- Riesgo de sesgos y de alucinacion visual inherente al modelo base; no se documentan sesgos especificos del adaptador.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del LoRA original de los que deriva.
-- No se han publicado datos de rendimiento en GPUs de consumo ni cifras de latencia.
+- La truncacion a rank 1 es una aproximacion: el autor reconoce que rank 4 conserva algo mas de detalle en pruebas, por lo que en casos exigentes puede ser preferible rank 4 (37,2 MB en fp32).
+- La calidad final depende del modelo base OpenMOSS-Team/MOSS-Image-SFT y de su combinacion con el adaptador; no se documentan resultados fuera de ComfyUI.
+- Los ficheros bf16 son copias convertidas de los fp32; aunque la diferencia reportada es de ~0,3% en 4 pasos rank 1, no se detallan diferencias para el resto de variantes.
+- La mini de 8 pasos se construyo a partir de `lora.safetensors` (no de `lora_latest.safetensors`, que su autor recomienda a fuerza 0,7); debe usarse a fuerza 1.0.
+- No hay informacion sobre sesgos, alucinacion visual, idiomas soportados ni limitaciones de contenido del modelo base en la informacion proporcionada.
+- La licencia Apache 2.0 cubre los adaptadores, pero el uso comercial del modelo base MOSS-Image-SFT debe verificarse por separado.
+- El repositorio tiene 0 descargas y 46 likes en el momento de la consulta; es un proyecto reciente (creado en diciembre de 2026) sin validacion comunitaria extensa.
+- No se proporcionan metricas objetivas de calidad ni comparativas cuantitativas frente a los LoRA originales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/PotatoForge/moss-image-sft-mini-turbo-loras
-- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-- LoRA original de 4 pasos: https://huggingface.co/akhaliq/MOSS-Image-SFT-4-steps
 - Civitai: https://civitai.com/models/3077665
+- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
+- LoRA original 3/4 pasos (v1.0 y v2.0): https://huggingface.co/akhaliq/MOSS-Image-SFT-4-steps
+- LoRA original 8 pasos (dmd): https://huggingface.co/lodestones/MOSS-Image-SFT-8-steps-dmd
+- LoRA original 4 pasos (lvladikov): https://huggingface.co/lvladikov/MOSS-SFT-Distill-4step-LoRA

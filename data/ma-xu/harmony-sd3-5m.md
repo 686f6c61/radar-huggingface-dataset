@@ -2,96 +2,100 @@
 
 ## Resumen
 
-Harmony-SD3.5M es un conjunto de checkpoints LoRA (rank 32, alpha 64, aplicados a las proyecciones de atención) sobre Stable Diffusion 3.5 Medium, un modelo de difusión texto-a-imagen desarrollado por Stability AI. Lo publica Xu Ma y colaboradores como material de reproducción del artículo *Harmony without Uniformity: Towards Weight-Free Multi-Reward Reinforcement Learning*, que propone un método de RL multi-recompensa que no requiere un modelo de recompensa unificado con pesos entrenables.
+Harmony-SD3.5M es un conjunto de adaptadores LoRA (rango 32, alpha 64, proyectadas de atención) entrenados sobre Stable Diffusion 3.5 Medium mediante Harmony, un método de aprendizaje por refuerzo multi-recompensa sin pesos de ventaja uniformes, descrito en el artículo *Harmony without Uniformity: Towards Weight-Free Multi-Reward Reinforcement Learning* (arXiv:2612.11922). El autor es Xu Ma (ma-xu) y el repositorio contiene seis subcarpetas, cada una con el modelo EMA tras 500 iteraciones de una ejecución concreta de la Tabla 2 del artículo (semilla 42).
 
-El modelo base es un transformer de difusión (MMDiT) de 2.500 millones de parámetros con contexto de texto de 256 tokens, y estos adaptadores lo ajustan mediante RL para alinear la generación con varias recompensas simultáneas: OCR (para renderizado de texto), PickScore, HPSv3 y CLIPScore. El repositorio contiene seis subcarpetas, cada una correspondiente a una configuración distinta (prompts de texto o generales, algoritmo DiffusionNFT o Flow-GRPO-Fast, y variante Harmony estándar o Harmony-λ).
+El modelo resuelve un problema específico de post-entrenamiento de modelos de difusión: optimizar simultáneamente varias recompensas (OCR, PickScore, HPSv3, CLIPScore) sin colapsar hacia una única métrica. Los checkpoints se dividen entre tareas de renderizado de texto (prompts con texto legible) y prompts generales, y entre los algoritmos DiffusionNFT y Flow-GRPO-Fast. Todos los entrenamientos y evaluaciones se realizaron a 512 × 512 y sin CFG (guidance scale 1).
 
-Es relevante ahora porque demuestra que el ajuste fino con RL multi-objetivo puede aplicarse a modelos de difusión abiertos con recursos modestos (48 prompts × 24 imágenes por iteración, 500 iteraciones, 512 × 512, sin CFG), y porque publica los adaptadores junto con el código de evaluación, lo que permite reproducir y comparar los resultados del paper.
+El interés práctico inmediato es que estos LoRA se pueden cargar sobre el transformer de SD3.5 Medium con PEFT y Diffusers sin modificar los pesos base, lo que reduce el coste de almacenamiento (el repositorio completo ocupa 0,5 GB) y permite aplicar el ajuste por refuerzo a un pipeline de generación texto-imagen ya existente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre MMDiT de Stable Diffusion 3.5 Medium |
-| Parámetros totales | no disponible (adaptadores LoRA de rank 32; el modelo base tiene 2.500 M) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens de texto (modelo base SD3.5 Medium) |
-| Tipos de cuantización | no disponible (pesos LoRA en safetensors; el base admite fp16/bf16) |
-| Idiomas soportados | no disponible (prompts en inglés en los ejemplos) |
-| Licencia | Stability AI Community License |
-| Formato de pesos | safetensors (adaptadores LoRA) |
+| Arquitectura | LoRA sobre el transformer de Stable Diffusion 3.5 Medium (modelo de difusión MMDiT) |
+| Parametros totales | No disponible (adaptadores LoRA de rango 32 sobre proyectadas de atención del transformer base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo texto-imagen; depende del codificador de texto de SD3.5 Medium) |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors; la cuantización depende del pipeline base) |
+| Idiomas soportados | No disponible |
+| Licencia | stabilityai-ai-community (derivado de Stable Diffusion 3.5 Medium) |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores se aplican sobre el transformer MMDiT de Stable Diffusion 3.5 Medium, que combina atención multimodal texto-imagen con bloques de difusión. El LoRA tiene rank 32, alpha 64 y se inyecta en las proyecciones de atención. El ajuste se realiza con Harmony, un método de RL multi-recompensa que calcula ventajas sin un modelo de recompensa con pesos entrenables (weight-free), evitando el coste y la rigidez de un reward model unificado.
+Los adaptadores son LoRA de rango 32 y alpha 64 aplicados a las proyecciones de atención del transformer de Stable Diffusion 3.5 Medium. Se entrenaron con el método Harmony, que calcula ventajas multi-recompensa sin pesos aprendidos, sobre dos algoritmos: DiffusionNFT y Flow-GRPO-Fast. Cada subcarpeta corresponde al modelo EMA tras 500 iteraciones de una ejecución con semilla 42.
 
-El entrenamiento usa 48 prompts × 24 imágenes por iteración, 500 iteraciones, resolución 512 × 512, seed 42, y se ejecuta sin CFG (guidance scale 1). Cada subcarpeta es el modelo EMA de una ejecución de la Tabla 2 del paper. Las recompensas de entrenamiento son OCR, PickScore, HPSv3 y CLIPScore para los prompts de texto, y PickScore, HPSv3 y CLIPScore para los generales. Los algoritmos base son DiffusionNFT y Flow-GRPO-Fast, y las variantes Harmony-λ imponen una restricción de OCR medio ≥ 0.92.
+Las ejecuciones de renderizado de texto usan cuatro recompensas (OCR, PickScore, HPSv3 y CLIPScore); las de prompts generales usan tres (PickScore, HPSv3 y CLIPScore). Cada iteración emplea 48 prompts × 24 imágenes a 512 × 512, y todo el entrenamiento y la evaluación se realizan sin CFG (guidance scale 1). La variante Harmony-λ impone una restricción de OCR medio ≥ 0,92. Las recompensas de evaluación retenidas (no usadas en entrenamiento) son OCR-VL, ImageReward, Aesthetic y UnifiedReward.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen a partir de prompts en lenguaje natural.
-- Renderizado de texto en imagen mejorado (subcarpetas `ocr_*`), orientado a carteles, señales y rótulos legibles.
-- Generación de imágenes generales alineadas con preferencias humanas (subcarpetas `general_*`).
-- Alineación multi-recompensa: combina calidad estética, fidelidad al prompt y legibilidad de texto en un solo ajuste.
-- Inferencia sin CFG (guidance scale 1), lo que reduce el coste computacional frente a la decodificación con classifier-free guidance.
-- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o vídeo.
+- Generación de imágenes texto-a-imagen a 512 × 512 mediante Stable Diffusion 3.5 Medium con los adaptadores LoRA cargados.
+- Renderizado de texto legible en imágenes: los checkpoints `ocr_*` están optimizados para prompts que contienen texto (por ejemplo, carteles, rótulos, letreros).
+- Generación general de imágenes: los checkpoints `general_*` optimizan calidad estética y alineación con el prompt sin sesgo específico hacia texto.
+- Optimización multi-objetivo: el ajuste equilibra simultáneamente fidelidad al prompt (PickScore, CLIPScore), estética (HPSv3) y legibilidad de texto (OCR).
+- Compatibilidad con el pipeline `StableDiffusion3Pipeline` de Diffusers y con PEFT (`PeftModel.from_pretrained` sobre `pipe.transformer`).
+- Inferencia sin CFG (guidance scale 1), lo que reduce el coste computacional frente a la generación con guidance.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de audio o visión; es un modelo exclusivamente texto-imagen.
 
 ## Casos de uso
 
-- Generación de carteles y rótulos con texto legible: las variantes `ocr_*` están entrenadas con recompensa OCR, por lo que son adecuadas para producir imágenes con texto renderizado correctamente (por ejemplo, señales de neón o carteles de tienda).
-- Prototipado de material gráfico para marketing: las variantes `general_*` generan imágenes alineadas con preferencias estéticas y de fidelidad al prompt, útiles para bocetos rápidos a 512 × 512.
-- Reproducción de experimentos de RL multi-recompensa: los seis checkpoints permiten comparar DiffusionNFT frente a Flow-GRPO-Fast y Harmony frente a Harmony-λ con el mismo seed y presupuesto.
-- Investigación en alineación de modelos de difusión: sirven como referencia para estudiar cómo afectan distintas combinaciones de recompensas al equilibrio entre estética, fidelidad y legibilidad.
-- Evaluación comparativa de recompensas held-out: el código de `t2i/eval/` permite medir OCR-VL, ImageReward, Aesthetic y UnifiedReward sobre las imágenes generadas.
-- Generación de imágenes sin CFG en entornos con presupuesto computacional limitado: al usar guidance scale 1, se evita duplicar el coste de inferencia típico de CFG.
+- Generación de rótulos y carteles con texto legible: usando los checkpoints `ocr_diffusionnft` o `ocr_flowgrpofast`, el modelo produce imágenes donde el texto del prompt (por ejemplo, "OPEN 24 HOURS") aparece correctamente renderizado, gracias a la recompensa OCR durante el entrenamiento.
+- Diseño de señalética y mockups comerciales: los adaptadores `ocr_*` permiten generar letreros, etiquetas y banners con texto controlado a 512 × 512, integrables en pipelines de diseño automatizado.
+- Generación de imágenes generales de alta estética: los checkpoints `general_*` optimizan PickScore y HPSv3, adecuados para ilustraciones, fondos y material visual sin requisitos de texto.
+- Investigación en RL para difusión: los seis checkpoints permiten reproducir y comparar DiffusionNFT frente a Flow-GRPO-Fast con y sin la restricción λ, usando el código del repositorio (`t2i/sample.py` y `t2i/eval/`).
+- Evaluación comparativa de recompensas: el conjunto facilita medir el efecto de Harmony frente a Weighted Sum y GDPO en las métricas retenidas (OCR-VL, ImageReward, Aesthetic, UnifiedReward).
+- Prototipado ligero en producción: al ser LoRA de 0,5 GB, se puede desplegar sobre un pipeline SD3.5 Medium existente sin duplicar el modelo base, aplicando el ajuste por refuerzo en entornos con VRAM limitada.
+- Generación sin CFG para reducir latencia: los checkpoints están entrenados para funcionar con guidance scale 1, lo que elimina la doble pasada del clasificador y reduce el coste por imagen.
 
 ## Benchmarks y rendimiento
 
-Rango medio sobre todas las recompensas (nueve en texto, siete en generales), promediado sobre las últimas cinco evaluaciones; menor es mejor.
+El artículo reporta el rango medio sobre todas las recompensas (nueve en renderizado de texto, siete en prompts generales), promediado sobre las últimas cinco evaluaciones; menor es mejor.
 
-| Método | Texto, DiffusionNFT | Texto, Flow-GRPO-Fast | General, DiffusionNFT | General, Flow-GRPO-Fast |
+| Metodo | Texto, DiffusionNFT | Texto, Flow-GRPO-Fast | General, DiffusionNFT | General, Flow-GRPO-Fast |
 |---|---:|---:|---:|---:|
 | Weighted Sum | 4.56 | 5.78 | 3.43 | 3.29 |
 | GDPO | 2.89 | 3.17 | 2.43 | 2.57 |
 | Harmony | 2.33 | 2.94 | 2.00 | 1.86 |
 | Harmony-λ | 3.44 | 3.50 | – | – |
 
-No se han publicado en la información disponible resultados absolutos por benchmark individual (OCR-VL, ImageReward, Aesthetic, UnifiedReward); solo el rango medio agregado.
+Harmony obtiene el mejor rango medio en las cuatro configuraciones. Harmony-λ, con restricción de OCR medio ≥ 0,92, empeora el rango medio respecto a Harmony pero garantiza un umbral mínimo de legibilidad de texto. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, al no tratarse de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base SD3.5 Medium en fp16 requiere aproximadamente 10-12 GB; los adaptadores LoRA añaden una cantidad marginal (repo de 0.5 GB).
-- GPU recomendadas: A100 o H100 para lotes grandes; RTX 4090 (24 GB) para inferencia y ajuste ligero.
-- Cabe en GPU de consumo: sí, en RTX 4090 y RTX 3090 (24 GB); en 16 GB puede requerir offloading o cuantización del base.
-- Opciones de despliegue: `diffusers` con `StableDiffusion3Pipeline` y `peft.PeftModel`; también es compatible con pipelines que carguen adaptadores LoRA sobre SD3.5 Medium.
-- Latencia y throughput: no disponibles en la información proporcionada; el paper usa 40 pasos de inferencia a 512 × 512 sin CFG.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del pipeline base Stable Diffusion 3.5 Medium en float16 y de la resolución (512 × 512 en la evaluación del artículo).
+- GPU recomendadas: no disponible en la información proporcionada. El ejemplo de uso emplea `torch.float16` y `pipe.to("cuda")`.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible; el modelo base SD3.5 Medium y los LoRA de 0,5 GB son el factor determinante.
+- Opciones de despliegue: Diffusers (`StableDiffusion3Pipeline`) con PEFT (`PeftModel.from_pretrained` sobre `pipe.transformer`), según el ejemplo de la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión).
+- Latencia y throughput: no disponibles. La inferencia de ejemplo usa 40 pasos y guidance scale 1,0 (sin CFG).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto texto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Harmony-SD3.5M (este) | LoRA sobre 2.500 M | 256 tokens | Stability AI Community | Hugging Face |
-| Stable Diffusion 3.5 Medium (base) | 2.500 M | 256 tokens | Stability AI Community | Hugging Face |
-| Stable Diffusion 3.5 Large | 8.000 M | 256 tokens | Stability AI Community | Hugging Face |
-| FLUX.1-dev | 12.000 M | 512 tokens | no comercial | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Harmony-SD3.5M (este) | LoRA rango 32 sobre SD3.5 Medium | No disponible | Mejor rango medio que Weighted Sum y GDPO en las cuatro configuraciones del artículo | stabilityai-ai-community | Hugging Face (ma-xu/Harmony-SD3.5M) |
+| Stable Diffusion 3.5 Medium (base) | No disponible en la información | No disponible | Sin post-entrenamiento RL; referencia base | stabilityai-ai-community | Hugging Face (stabilityai/stable-diffusion-3.5-medium) |
+| Weighted Sum (método del artículo) | Mismo esquema LoRA | No disponible | Rango medio 3,29–5,78 | No disponible | Código en github.com/ma-xu/Harmony |
+| GDPO (método del artículo) | Mismo esquema LoRA | No disponible | Rango medio 2,43–3,17 | No disponible | Código en github.com/ma-xu/Harmony |
 
-La comparación de rendimiento cualitativo con alternativas no está disponible en la información proporcionada; el paper solo compara variantes internas de Harmony frente a Weighted Sum y GDPO sobre el mismo modelo base.
+No se dispone de datos de otros adaptadores LoRA públicos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado a 512 × 512; no hay garantía de calidad a resoluciones superiores sin reentrenamiento.
-- Entrenado sin CFG (guidance scale 1); usar guidance scale distinto puede degradar la alineación aprendida.
-- Presupuesto de entrenamiento reducido (48 prompts × 24 imágenes, 500 iteraciones), lo que limita la generalización frente a ajustes a mayor escala.
-- Riesgo de sesgos heredados del dataset de Stable Diffusion 3.5 Medium y de los modelos de recompensa (PickScore, HPSv3, CLIPScore, OCR).
-- Riesgo de alucinación visual: el modelo puede generar texto o elementos incoherentes, especialmente en las variantes `general_*` sin recompensa OCR.
-- Licencia Stability AI Community: restricciones para uso comercial según el umbral de ingresos anuales establecido por Stability AI; revisar el texto completo antes de producción.
-- Idiomas soportados no documentados; los ejemplos y prompts de entrenamiento están en inglés.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta; no hay validación comunitaria extensa.
+- Licencia: los pesos son derivados de Stable Diffusion 3.5 Medium y siguen la Stability AI Community License; es necesario revisar sus restricciones para uso comercial.
+- Entrenamiento y evaluación a 512 × 512: no hay garantía de que el ajuste por refuerzo generalice a otras resoluciones.
+- Entrenado y evaluado sin CFG (guidance scale 1): el uso con guidance scale distinto de 1 puede degradar el rendimiento esperado.
+- Riesgo de alucinación visual y de texto: aunque los checkpoints `ocr_*` mejoran la legibilidad, la recompensa OCR no garantiza texto correcto en todos los casos; Harmony-λ impone un umbral medio ≥ 0,92, no un mínimo por imagen.
+- Sesgos: no se documentan sesgos específicos en la información disponible; al heredar el modelo base, arrastra los sesgos de SD3.5 Medium.
+- Idiomas: no disponibles; el comportamiento multilingüe del renderizado de texto no está documentado.
+- Solo texto-a-imagen: no soporta tool calling, agentes ni otras modalidades.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema y soporte comunitario limitados.
+- Las variantes `general_*` no cubren la restricción λ (marcada como "–" en la tabla del artículo).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ma-xu/Harmony-SD3.5M
 - Modelo base: https://huggingface.co/stabilityai/stable-diffusion-3.5-medium
+- Licencia del modelo base: https://huggingface.co/stabilityai/stable-diffusion-3.5-medium/blob/main/LICENSE.md
+- Artículo (arXiv): https://arxiv.org/abs/2612.11922
 - Página del proyecto: https://ma-xu.github.io/Harmony/
 - Código: https://github.com/ma-xu/Harmony
-- Licencia: https://huggingface.co/stabilityai/stable-diffusion-3.5-medium/blob/main/LICENSE.md

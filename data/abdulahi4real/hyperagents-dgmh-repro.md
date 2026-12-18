@@ -2,85 +2,87 @@
 
 ## Resumen
 
-`Abdulahi4real/hyperagents-dgmh-repro` no es un modelo de lenguaje entrenado, sino un repositorio de reproduccion a escala reducida del bucle de agentes auto-mejorables DGM-Hyperagents (DGM-H) descrito en el articulo *Hyperagents* (arXiv:2603.19461). El autor, Abdulahi4real, porta el codigo de `facebookresearch/Hyperagents` (commit `59a68f6`) a un entorno sin Docker, redirigiendo todas las llamadas del bucle a un endpoint local compatible con OpenAI servido por vLLM con el modelo Qwen2.5-Instruct-AWQ, en lugar de los modelos frontera cerrados que emplea el articulo original.
+`Abdulahi4real/hyperagents-dgmh-repro` no es un modelo de lenguaje, sino un repositorio de reproduccion a escala reducida del bucle de agentes auto-mejorables DGM-Hyperagents (DGM-H) descrito en el articulo arXiv:2603.19461. El autor, Abdulahi4real, porta el codigo de `facebookresearch/Hyperagents` (commit `59a68f6`) a un entorno sin Docker y lo enruta integramente contra un endpoint local compatible con OpenAI servido por vLLM con el modelo Qwen2.5-14B-Instruct-AWQ, en lugar de los modelos fundacionales cerrados empleados en el paper.
 
-El objetivo del repositorio es validar las comparaciones *intra-ejecucion* del articulo (DGM-H frente a agente estatico frente a ablacion sin metacognicion, mas transferencia entre dominios) sin depender de APIs propietarias. Por ello, los numeros absolutos no son comparables con los del paper; solo lo son las tendencias relativas dentro de una misma ejecucion. El repositorio incluye el codigo de los nodos del agente, scripts de construccion determinista y preparacion de datos, y un modo de validacion mecanica que funciona solo con CPU.
+El objetivo del repositorio es verificar las comparaciones internas del paper (DGM-H frente a agente estatico frente a ablacion sin metacognicion, mas transferencia entre dominios) en dos dominios: `paper_review` e `imo_grading`. El resultado reportado por el autor es negativo: tras 3 iteraciones de DGM-H, los agentes meta realizaron ediciones reales de codigo pero ningun nodo supero al agente inicial, con exact-match plano en 0,24 en entrenamiento y 0,31 en test, y una ablacion identica.
 
-La relevancia actual es metodologica: ofrece una via reproducible y de bajo coste para estudiar bucles de auto-mejora agente con modelos abiertos, algo que hasta ahora requeria infraestructura cerrada. No obstante, la informacion publica es muy escasa: no hay pipeline declarado, ni licencia explicita en la ficha de Hugging Face, ni idiomas, ni resultados de benchmarks.
+Es relevante ahora porque documenta de forma reproducible los limites de los bucles de auto-mejora de agentes cuando se trasladan a modelos abiertos de 14B en lugar de modelos frontera cerrados, y porque publica todos los artefactos de ejecucion y los splits procesados para permitir auditoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de bucle de agentes; el modelo subyacente es Qwen2.5-Instruct-AWQ servido con vLLM) |
-| Parametros totales | No disponible (depende del modelo servido en el endpoint) |
+| Arquitectura | No aplica: repositorio de codigo de agentes; el modelo de lenguaje subyacente es Qwen2.5-14B-Instruct-AWQ |
+| Parametros totales | No disponible (el modelo subyacente Qwen2.5-14B-Instruct tiene 14B) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | AWQ (en el nombre del modelo de referencia Qwen2.5-Instruct-AWQ) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible en la ficha; el codigo upstream citado es CC BY-NC-SA (ver `dgmh/LICENSE.note`) |
-| Formato de pesos | No disponible (el repositorio contiene codigo Python, no pesos) |
+| Tipos de cuantizacion | AWQ en el modelo subyacente (Qwen2.5-14B-Instruct-AWQ) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible en la ficha de Hugging Face; el codigo upstream `facebookresearch/Hyperagents` @ `59a68f6` es CC BY-NC-SA |
+| Formato de pesos | No aplica (repositorio de codigo); el modelo subyacente se sirve via vLLM |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo. Implementa un bucle de agente auto-mejorable con tres variantes: `dgmh` (bucle completo con metacognicion), `static` (agente sin auto-mejora) y `no_meta` (metacognicion congelada). El bucle opera sobre dos dominios: `paper_review` (revision de articulos) y `imo_grading` (correccion de problemas de olimpiadas de matematicas). El codigo de los nodos se reconstruye de forma determinista mediante `dgmh/build_initial.py`, que clona el commit fijado del repositorio upstream y aplica ediciones documentadas: constantes de modelo desde variables de entorno, enrutamiento a `api_base` local, un hook de simulacion (mock) y un limite `DGMH_MAX_TOOL_CALLS`.
+El repositorio implementa un bucle de agentes auto-mejorables en el que agentes meta editan el codigo de nodos del agente. La reconstruccion del nodo inicial (`dgmh/initial_repo/`) es determinista mediante `dgmh/build_initial.py`, que clona el commit fijado de `facebookresearch/Hyperagents` y aplica ediciones documentadas: constantes `MODEL` tomadas del entorno, enrutado local de `api_base`, un hook de mock, un limite `DGMH_MAX_TOOL_CALLS`, resolucion de rutas relativas en la herramienta de edicion y una compensacion del vocabulario de respuestas para el modelo fundacional mas pequeno.
 
-Los datos se reconstruyen tambien de forma determinista con semilla 42 mediante `dgmh/prepare_data.py`, generando los splits de `paper_review` e `imo_grading`. La inferencia se delega integramente a un endpoint compatible con OpenAI servido por vLLM (por defecto `http://127.0.0.1:8000/v1`), configurable mediante `DGMH_LLM_API_BASE`, `DGMH_LLM_MODEL` y `DGMH_EVAL_MODEL`. Existe ademas un modo `DGMH_LLM=mock` que permite validar mecanicamente el bucle sin GPU, con dos iteraciones y solo etapas preparadas.
+Los splits de datos se reconstruyen de forma determinista con semilla 42 mediante `dgmh/prepare_data.py` para los dominios `paper_review` e `imo_grading`. No hay entrenamiento de pesos: el modelo subyacente Qwen2.5-14B-Instruct-AWQ se usa congelado a traves de un endpoint local compatible con OpenAI servido por vLLM (requiere `vllm==0.35.0`). Se ofrecen tres variantes: `dgmh` (completa), `static` (sin auto-mejora) y `no_meta` (metacognicion congelada). Existe un modo de validacion mecanica en CPU con `DGMH_LLM=mock` que recorre las 5 fases sin GPU.
 
 ## Capacidades
 
-- Ejecucion del bucle de auto-mejora DGM-H sobre un agente base servido por vLLM.
+- Ejecucion del bucle DGM-H de auto-mejora de agentes sobre dos dominios: `paper_review` e `imo_grading`.
+- Edicion de codigo de nodos por parte de agentes meta, con registro de ediciones reales.
 - Comparacion controlada entre variantes `dgmh`, `static` y `no_meta`.
-- Evaluacion de transferencia entre dominios (`paper_review` e `imo_grading`).
-- Enrutamiento configurable a cualquier endpoint compatible con OpenAI.
-- Validacion mecanica del bucle sin GPU mediante el modo mock.
-- Reconstruccion determinista del codigo y de los datos (semilla 42).
-- Limitacion configurable del numero de llamadas a herramientas (`DGMH_MAX_TOOL_CALLS`).
-- No incluye capacidades de vision, audio ni pesos propios.
+- Evaluacion de transferencia entre dominios.
+- Enrutado contra endpoints locales compatibles con OpenAI (vLLM) o modo mock sin GPU.
+- Reconstruccion determinista de codigo y de splits de datos (semilla 42).
+- Publicacion de artefactos de ejecucion completos en un bucket de Hugging Face.
 
 ## Casos de uso
 
-- Investigacion sobre auto-mejora de agentes: el repositorio permite ejecutar el bucle DGM-H con modelos abiertos y comparar las variantes en una misma ejecucion, aislando el efecto de la metacognicion.
-- Reproducibilidad de articulos: la construccion determinista del codigo y los splits con semilla 42 facilita repetir experimentos y auditar diferencias frente al paper original.
-- Evaluacion de modelos servidos localmente: al enrutar todo a vLLM, se puede medir como se comporta un modelo abierto concreto (por ejemplo, Qwen2.5-Instruct-AWQ) dentro de un bucle agente de varias iteraciones.
-- Pruebas de integracion en CI sin GPU: el modo mock permite validar que el bucle, las herramientas y el enrutamiento funcionan antes de lanzar ejecuciones costosas.
-- Estudio de transferencia entre dominios: los dominios `paper_review` e `imo_grading` permiten analizar si las mejoras aprendidas en un dominio se trasladan a otro.
-- Prototipado de agentes con tool calling: el codigo sirve como base para experimentar con limites de llamadas a herramientas y hooks de simulacion en entornos controlados.
+- Reproduccion academica de resultados de auto-mejora de agentes: permite ejecutar el bucle DGM-H con un modelo abierto de 14B y comparar los resultados internos del paper sin depender de modelos frontera cerrados.
+- Auditoria de claims en articulos de agentes: los splits procesados y los artefactos de ejecucion permiten verificar por iteracion los numeros reportados (exact-match 0,24 train / 0,31 test).
+- Estudio de escalado de auto-mejora: sirve como punto de referencia empirico sobre si los bucles de auto-edicion de codigo funcionan con modelos de 14B cuantizados en AWQ.
+- Validacion de pipelines de agentes en CPU: el modo `DGMH_LLM=mock` permite probar las 5 fases del suite sin GPU, util en CI.
+- Investigacion sobre metacognicion en agentes: la variante `no_meta` aisla el efecto de congelar la metacognicion frente al bucle completo.
+- Transferencia entre dominios en agentes: los dominios `paper_review` e `imo_grading` permiten medir si las mejoras obtenidas en un dominio generalizan al otro.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que los numeros absolutos difieren del paper y que solo son validas las comparaciones intra-ejecucion (DGM-H frente a estatico frente a ablacion, y transferencia entre dominios), pero no se proporcionan valores concretos.
+| Metrica | Valor reportado |
+|---|---|
+| Exact-match en entrenamiento (DGM-H, 3 iteraciones) | 0,24 |
+| Exact-match en test (DGM-H, 3 iteraciones) | 0,31 |
+| Mejora sobre el agente inicial | Ninguna (ningun nodo supero al inicial) |
+| Ablacion sin metacognicion | Identica al bucle completo |
+
+No se han publicado resultados de benchmarks adicionales en la informacion disponible. El autor advierte que los numeros absolutos difieren del paper porque el modelo fundacional es distinto (Qwen2.5-14B-Instruct-AWQ frente a modelos cerrados); las afirmaciones que se contrastan son las comparaciones dentro de la misma ejecucion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende del modelo servido en el endpoint vLLM. Con Qwen2.5-Instruct-AWQ se requiere una GPU con memoria suficiente para el tamano correspondiente en cuantizacion AWQ (no especificado en la informacion).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el modo mock funciona solo con CPU para validacion mecanica del bucle.
-- Opciones de despliegue: vLLM como servidor compatible con OpenAI; el bucle se ejecuta con `python -m dgmh.run_experiments`. Requiere `pip install -r dgmh/requirements.txt`, que incluye vLLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo subyacente Qwen2.5-14B-Instruct-AWQ en cuantizacion AWQ requiere aproximadamente 10-12 GB de VRAM, aunque la cifra no esta confirmada en la informacion proporcionada.
+- GPU recomendadas: no disponibles; el repositorio asume un endpoint vLLM local (`http://127.0.0.1:8000/v1`) con `vllm==0.35.0`.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 16 GB o mas en AWQ, aunque no se especifica en la informacion disponible.
+- Opciones de despliegue: vLLM (unica via documentada para el modelo real); modo `DGMH_LLM=mock` para validacion en CPU sin GPU.
+- Latencia y throughput: no disponibles. El script `dgmh.run_experiments` acepta `--time_budget_s` (9000 s en el ejemplo con GPU, 1800 s en el ejemplo mock).
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo | Modelo subyacente | Dominios | Licencia | Reproducible sin GPU |
-|---|---|---|---|---|---|
-| `Abdulahi4real/hyperagents-dgmh-repro` | Reproduccion de bucle agente | Qwen2.5-Instruct-AWQ via vLLM | `paper_review`, `imo_grading` | No disponible (upstream CC BY-NC-SA) | Si, en modo mock |
-| `facebookresearch/Hyperagents` (upstream) | Implementacion original | Modelos frontera cerrados | No disponible | CC BY-NC-SA | No disponible |
-| Alternativas de bucles agente abiertos | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de informacion suficiente para comparar con otros modelos o repositorios de la misma categoria mas alla del upstream citado.
+No disponible. El repositorio no es un modelo de lenguaje y no se han encontrado alternativas comparables en la informacion proporcionada. Como referencia del modelo subyacente, Qwen2.5-14B-Instruct es un transformer denso de 14B parametros con licencia Apache 2.0, pero no se dispone de datos comparativos en este contexto.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto por si mismo ni puede evaluarse con benchmarks de LLM.
-- Los resultados absolutos no son comparables con los del paper original, ya que se sustituyen los modelos frontera cerrados por un modelo abierto servido localmente.
-- La licencia no aparece en la ficha de Hugging Face; el codigo upstream citado es CC BY-NC-SA, lo que puede restringir el uso comercial. Conviene revisar `dgmh/LICENSE.note` antes de reutilizarlo.
-- Solo se cubren dos dominios (`paper_review` e `imo_grading`); no hay evidencia de generalizacion a otros.
-- El repositorio tiene 0 descargas y 0 likes, sin pipeline ni idiomas declarados, lo que sugiere ausencia de validacion externa.
-- El modo mock valida unicamente la mecanica del bucle, no la calidad de las mejoras del agente.
-- Riesgo de alucinacion y sesgos: no evaluado en la informacion disponible; dependera del modelo servido en el endpoint.
+- Los resultados negativos del autor (sin mejora sobre el agente inicial) indican que el bucle DGM-H no reproduce sus claims centrales a esta escala con un modelo de 14B cuantizado en AWQ.
+- Los numeros absolutos no son comparables con el paper original, que uso modelos fundacionales cerrados.
+- La licencia del repositorio no esta declarada en la ficha de Hugging Face; el codigo upstream es CC BY-NC-SA, lo que restringe el uso comercial.
+- El repositorio depende de un commit fijado (`59a68f6`) y de `vllm==0.35.0`; cambios en el upstream o en vLLM pueden romper la reproducibilidad.
+- El enrutado requiere un endpoint compatible con OpenAI levantado localmente; no hay integracion con APIs remotas documentada.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni cobertura idiomatica del modelo subyacente en esta ficha.
+- El modo `mock` solo valida la mecanica de las 5 fases, no el comportamiento real del agente.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Abdulahi4real/hyperagents-dgmh-repro
-- Repositorio upstream citado: https://github.com/facebookresearch/Hyperagents
-- Articulo referenciado: arXiv:2603.19461 (*Hyperagents*)
+- Bucket de artefactos de ejecucion: https://huggingface.co/buckets/Abdulahi4real/hyperagents-repro-artifacts
+- Splits procesados: https://huggingface.co/datasets/Abdulahi4real/hyperagents-repro-datasets
+- Codigo upstream: https://github.com/facebookresearch/Hyperagents
+- Articulo de referencia: arXiv:2603.19461

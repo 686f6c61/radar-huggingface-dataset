@@ -2,56 +2,54 @@
 
 ## Resumen
 
-Tenet-8B-Qwen3-Unslop-v2 es un ajuste fino (fine-tune) del modelo Qwen/Qwen3-8B publicado por el desarrollador independiente mr-andrey-isachenko dentro de su línea de trabajo "Tenet". El modelo parte de los 8.190.735.360 parámetros del Qwen3-8B original y aplica una combinación de técnicas propietarias que el autor denomina "Tri-Anchor Lancet surgery", "Dual-Window Length-Calibrated Gated GRPO" y cuantización calibrada por dominio en GGUF Q4_K_M. El objetivo declarado es mejorar la integridad de las etiquetas think, reducir el "slop" (texto de relleno y rechazos innecesarios) y reforzar el razonamiento, el uso de herramientas y la generación de SQL.
+Tenet-8B-Qwen3-Unslop-v2 es un ajuste fino (fine-tune) del modelo Qwen/Qwen3-8B desarrollado por mr-andrey-isachenko dentro del proyecto Tenet. Se presenta como un modelo de la "Majors Division Flagship" de la serie Tenet v2, orientado a generacion de texto con modo de razonamiento (thinking), uso de herramientas (tool calling) y cargas de trabajo agenticas y de programacion. El modelo parte de la arquitectura de Qwen3-8B, un transformer denso de 8.190.735.360 parametros, y el autor reporta una intervencion denominada "Tri-Anchor Lancet surgery" junto con un entrenamiento GRPO con calibracion de longitud.
 
-La relevancia del modelo reside en su enfoque: en lugar de entrenar desde cero, el autor interviene quirúrgicamente sobre un modelo base consolidado para corregir patologías concretas del ajuste conversacional (colapso de longitud, fugas de contenido, degradación de las etiquetas de razonamiento). Publica además métricas internas de sus propias compuertas de calidad (10/10 release gates, 100% de integridad de etiquetas think, 0,0% de colapso de longitud) y benchmarks estándar ejecutados con vLLM.
-
-Es un modelo de texto de 8B parámetros, licencia Apache 2.0, con pesos en safetensors y GGUF, pensado para despliegue en vLLM y compatible con endpoints tipo OpenRouter. Su ventana de contexto no se especifica en la información disponible, aunque hereda la del Qwen3-8B base.
+La relevancia del modelo radica en su enfoque en la reduccion de "slop" (salida redundante o de baja calidad) y en la integridad de las etiquetas think en la cadena de razonamiento, con el autor declarando un 0,0 % de colapso de longitud y un 100 % de tasa de aprobacion en su suite "unslop". Se publica bajo licencia Apache 2.0, con pesos en safetensors y cuantizaciones GGUF, y declara soporte para ingles, chino y ruso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B) |
+| Arquitectura | Transformer denso (derivado de Qwen/Qwen3-8B) |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible (heredada de Qwen3-8B) |
-| Tipos de cuantizacion | FP8 E4M3, GGUF Q4_K_M (i1-CKA calibrado por dominio); el autor menciona variantes Compact/Edge v4 en su familia |
-| Idiomas soportados | en, zh, ru (declarados en la model card) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (incluye Q4_K_M con calibracion de dominio); FP8 E4M3 mencionado en la model card |
+| Idiomas soportados | ingles (en), chino (zh), ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso de 8B parámetros que hereda la arquitectura de Qwen3-8B. Sobre esa base, el autor aplica un proceso por fases que denomina "Tri-Anchor Lancet surgery", con tres anclas: una de autocorrección de la cadena de razonamiento dentro de las etiquetas think, una de razonamiento y otra de herramientas/SQL. A esto se suma un entrenamiento con GRPO ("Dual-Window Length-Calibrated Gated GRPO"), es decir, aprendizaje por refuerzo con verificación, con ventanas de longitud calibradas para evitar el colapso de longitud de las respuestas.
+El modelo hereda la arquitectura transformer densa de Qwen3-8B, con 8.190.735.360 parametros. Sobre esa base, el autor aplica lo que denomina "Tri-Anchor Lancet surgery", una intervencion segmentada por fases que introduce anclas de razonamiento: un ancla de autocorreccion de la cadena de pensamiento (etiquetas think), un ancla de razonamiento y anclas de herramientas/SQL. El entrenamiento combina GRPO con calibracion de longitud y ventana dual ("Dual-Window Length-Calibrated Gated GRPO").
 
-El autor declara el uso de tres datasets propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR. No se especifica el número de tokens de entrenamiento ni la composición detallada del corpus. Entre las innovaciones destacadas están la cuantización GGUF calibrada por dominio (i1-CKA-Q4_K_M), la verificación de integridad de las etiquetas think y métricas internas de "re-leakage" en subespacios FP8 E4M3 (2,72%) y de crest-factor por filas (4,37, con umbral < 25,0). No se documenta el uso de decodificación especulativa ni de atención lineal.
+El autor reporta el uso de tres conjuntos de datos propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR. Tambien se menciona una cuantizacion GGUF Q4_K_M calibrada por dominio ("i1-CKA-Q4_K_M"). La model card cita las siguientes metricas declaradas por el autor: 100 % de integridad de etiquetas think, 0,0 % de colapso de longitud, 0,0 % de slop/refusal, 6/6 en SQL de solo lectura, 100 % de tasa de aprobacion unslop, 2,72 % de re-fuga en subespacio FP8 E4M3 y un "Row Crest-Factor" de 4,37 (limite declarado < 25,0). Estos datos proceden exclusivamente de la model card y no estan verificados de forma independiente.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento con modo "thinking" mediante etiquetas think, con integridad declarada del 100%.
-- Razonamiento matemático (GSM8K, MATH-500) y científico (GPQA Diamond).
-- Generación y razonamiento sobre código, con soporte declarado para tool use y agentes.
-- Generación de SQL de solo lectura, con 6/6 casos superados en la validación interna del autor.
-- Seguimiento de instrucciones verificables (IFEval).
-- Capacidades multilingües en inglés, chino y ruso.
-- Reducción de "slop" y rechazos innecesarios (100% de tasa de superación "unslop" según el autor).
-- Compatibilidad con despliegue en vLLM y con endpoints tipo OpenRouter.
+- Generacion de texto en modo conversacional y de razonamiento, con cadena de pensamiento mediante etiquetas think.
+- Razonamiento matematico y resolucion de problemas (respaldado por resultados en GSM8K y MATH-500).
+- Generacion de codigo y tareas de programacion (etiquetado como "coding").
+- Tool calling y function calling, con anclas especificas para uso de herramientas.
+- Capacidades agenticas y razonamiento multi-paso (etiquetado como "agentic").
+- Generacion y manejo de SQL, con un conjunto de datos especifico de RLVR para incidentes SQL.
+- Capacidades multilingues declaradas en ingles, chino y ruso.
+- Modo thinking con autocorreccion de la cadena de razonamiento.
+- Compatibilidad con vLLM, transformers y endpoints compatibles con text-generation-inference.
 
 ## Casos de uso
 
-- Asistencia conversacional multi-turno: el modelo mantiene contexto largo heredado de Qwen3-8B y está ajustado para evitar rechazos y relleno, lo que reduce la fricción en atención al cliente automatizada.
-- Generación de SQL en entornos de análisis: el ajuste específico sobre Tenet-Incident-SQL-RLVR y la validación 6/6 en consultas de solo lectura lo hacen adecuado para asistentes que traducen preguntas en lenguaje natural a consultas SQL de lectura.
-- Razonamiento matemático asistido: con un 90,9% en GSM8K y un 72,2% en MATH-500, puede emplearse en tutores o verificadores de problemas de nivel escolar y preuniversitario.
-- Pipelines de agentes con tool calling: el soporte declarado de tool use y razonamiento multi-paso permite integrarlo en flujos que encadenan llamadas a APIs y verificación de resultados.
-- Generación de código en CI/CD: puede integrarse como revisor o generador de parches en pipelines, con la ventaja de su licencia Apache 2.0 para uso comercial.
-- Despliegue en infraestructura modesta: al ser un modelo denso de 8B con cuantizaciones GGUF Q4_K_M, cabe en GPUs de consumo y en Mac, lo que facilita prototipos locales y entornos con presupuesto limitado.
-- Moderación y reescritura de contenido: su ajuste "unslop" y su control de longitud lo hacen útil para tareas de normalización de respuestas y eliminación de texto redundante.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con modo de razonamiento y etiquetas think para autocorreccion, reduciendo respuestas redundantes gracias al entrenamiento "unslop".
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para asistencia en revision de codigo y generacion de parches, con la ventaja de su entrenamiento orientado a agentes.
+- Agentes autonomos multi-paso: su etiquetado agentico y su soporte de tool calling permiten orquestar tareas que requieren varias llamadas a herramientas y razonamiento intermedio.
+- Analisis de incidentes con SQL: el autor incluye un conjunto de datos especifico (Tenet-Incident-SQL-RLVR) y reporta 6/6 en SQL de solo lectura, lo que lo hace adecuado para consultas de diagnostico sobre bases de datos.
+- Tutoria matematica: con un 89,31 % de coincidencia estricta en GSM8K y un 72,2 % en MATH-500 (datos del autor), puede emplearse en asistencia educativa paso a paso.
+- Asistencia multilingue en ingles, chino y ruso: adecuado para aplicaciones que requieran atencion en esos tres idiomas sin cambiar de modelo.
+- Despliegue en entornos con recursos limitados: la disponibilidad de cuantizaciones GGUF (incluida Q4_K_M) permite ejecutarlo en GPU de consumo y en equipos Mac.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (model-index de la model card, ejecutados con Tenet OpenEvals sobre vLLM; no verificados de forma independiente):
+Resultados declarados por el autor mediante "Tenet OpenEvals (vLLM)" y no verificados de forma independiente:
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
@@ -61,52 +59,50 @@ Resultados declarados por el autor (model-index de la model card, ejecutados con
 | GSM8K | Strict Match | 0,893101 |
 | GSM8K | Accuracy | 0,909022 |
 | GSM8K | Flexible Extract | 0,909022 |
-| GPQA Diamond | Accuracy (zero-shot) | 0,40404 |
+| GPQA Diamond | Accuracy | 0,40404 |
+| GPQA Diamond | Zero-shot Accuracy | 0,40404 |
 | MMLU-Pro | Accuracy | 0,597222 |
 
-El autor reporta además métricas internas de sus compuertas de calidad: 10/10 release gates superadas, 100,0 HP (24/24 artefactos válidos) en la H17 Arena House Series, 100% de integridad de etiquetas think, 0,0% de colapso de longitud, 0,0% de slop/rechazo, 6/6 en SQL de solo lectura, 100% de tasa de superación unslop, 2,72% de re-leakage en subespacios FP8 E4M3 y crest-factor por filas de 4,37 (umbral < 25,0).
+No se han publicado en la informacion disponible resultados comparativos con modelos de referencia en estos mismos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16/BF16, aproximadamente 16-17 GB para los pesos, más overhead de KV cache; en FP8 E4M3, en torno a 8-9 GB; en GGUF Q4_K_M, aproximadamente 5-6 GB.
-- GPU recomendadas: A100 40/80 GB o H100 para despliegue de alta concurrencia en BF16; L40S o A10G para FP8; RTX 4090 (24 GB) para BF16 con contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 4090 (BF16/FP8) y en GPUs de 8-12 GB con cuantización GGUF Q4_K_M; también en Apple Silicon.
-- Opciones de despliegue: vLLM (usado por el autor para las evaluaciones), llama.cpp/Ollama para GGUF, TGI (el repo incluye la etiqueta text-generation-inference) y endpoints compatibles tipo OpenRouter.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 8.190.735.360 parametros, en FP16/BF16 se situaria en torno a 16 GB de pesos, y en cuantizacion GGUF Q4_K_M aproximadamente 5-6 GB (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: el autor ofrece cuantizaciones GGUF y menciona ejecucion en GPU de 4-16 GB en su linea Compact/Edge v4, aunque para este modelo concreto no se detalla el rango exacto.
+- Opciones de despliegue: vLLM (usado en la evaluacion del autor), transformers, text-generation-inference y endpoints compatibles; GGUF para llama.cpp/Ollama.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Tenet-8B-Qwen3-Unslop-v2 | 8,19B | no disponible | Apache 2.0 | Fine-tune de Qwen3-8B con GRPO y ajuste anti-slop |
-| Qwen/Qwen3-8B | 8,19B | no disponible en esta ficha | Apache 2.0 | Modelo base del que deriva; sin los ajustes Tenet |
-| Fine-tunes comunitarios de Qwen3-8B | ~8B | variable | Apache 2.0 en su mayoría | Alternativas de la misma categoría; rendimiento variable y sin benchmarks comparables publicados aquí |
+| Tenet-8B-Qwen3-Unslop-v2 | 8.190.735.360 | no disponible | Apache 2.0 | Fine-tune de Qwen3-8B con GRPO y anclas de razonamiento |
+| Qwen/Qwen3-8B (base) | 8.190.735.360 (mismo backbone) | no disponible | Apache 2.0 | Modelo base del que deriva este fine-tune |
+| Otros fine-tunes de Qwen3-8B | no disponible | no disponible | variable | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de benchmarks de los modelos alternativos en la información proporcionada, por lo que la comparación numérica directa no está disponible.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks y métricas de calidad están declarados por el autor y no han sido verificados de forma independiente (el campo "verified" es falso en el model-index).
-- El modelo declara solo inglés, chino y ruso; el rendimiento en castellano no está documentado y puede degradarse respecto al modelo base.
-- La longitud de contexto no se especifica en la información disponible; conviene consultar la model card del Qwen3-8B base antes de asumir una ventana concreta.
-- Riesgo de alucinación inherente a los modelos de 8B, especialmente en GPQA Diamond (40,4%) y MMLU-Pro (59,7%), donde el margen de error es considerable.
-- El ajuste con GRPO y las técnicas "Lancet" pueden introducir sesgos específicos del dataset del autor (Tenet-Contrast-TriAnchor y Tenet-Incident-SQL-RLVR), no evaluados externamente.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, el modelo base Qwen3-8B también es Apache 2.0, por lo que no hay restricciones adicionales conocidas; aun así, conviene revisar los términos del modelo base.
-- La model card incluye enlaces promocionales y de venta (Pro Pack, créditos de GPU); no constituyen documentación técnica y deben tratarse con cautela.
-- El repositorio tiene 8.283 descargas y 0 likes en el momento de la consulta, lo que sugiere una adopción todavía limitada y poca validación por parte de la comunidad.
+- Los resultados de benchmarks y las metricas de calidad (integridad de etiquetas think, tasa unslop, SQL 6/6) estan declarados por el autor y no han sido verificados de forma independiente.
+- El modelo es un fine-tune de Qwen3-8B, por lo que hereda los sesgos y limitaciones del modelo base, que no se detallan en la informacion disponible.
+- El soporte multilingue declarado se limita a ingles, chino y ruso; el rendimiento en otros idiomas no esta documentado.
+- La longitud de contexto no se especifica en la ficha; debe consultarse la del modelo base Qwen3-8B antes de asumir ventanas largas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de 8B; no se documentan mecanismos de mitigacion especificos mas alla del entrenamiento unslop.
+- La licencia Apache 2.0 permite uso comercial, pero el autor ofrece un "AppSec Pro Pack" de pago y servicios B2B; conviene revisar si alguna parte del ecosistema Tenet tiene condiciones adicionales.
+- El repositorio ocupa 26,8 GB, lo que incluye multiples formatos y cuantizaciones; el despliegue debe seleccionar el artefacto adecuado.
+- Las referencias a versiones futuras de modelos (Qwen4, Qwen3.6, Gemma-4) en la model card corresponden a otros modelos del mismo autor y no deben confundirse con este.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-8B-Qwen3-Unslop-v2
-- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Repositorio GitHub tenet-lab: https://github.com/mrAndreyIsachenko/tenet-lab
-- Notebook de Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
+- Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
 - Paquete PyPI: https://pypi.org/project/tenet-lab/
 - Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
 - Systems Report (DOI): https://doi.org/10.5281/zenodo.24845085
 - Sitio web: https://tenet-lab.org
+- Coleccion HF Tenet v2: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v2-thinking-safe-tri-anchor-unslop-and-domain-cka-gguf-6b00aec98d01429c224654d4
 - Foundry: https://foundry.tenet-lab.org
-- Colección HF Tenet v2: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v2-thinking-safe-tri-anchor-unslop-and-domain-cka-gguf-6b00aec98d01429c224654d4
-- Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
-- Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
-- Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR

@@ -2,89 +2,85 @@
 
 ## Resumen
 
-Laguna-S-2.1-iq4r-v4 es una cuantizacion del modelo poolside/Laguna-S-2.1, un Mixture-of-Experts de 118B parametros totales y aproximadamente 8B activos, desarrollado por Poolside. La cuantizacion la firma el usuario h4bbo y se distribuye en un unico contenedor `.rad` (64,23 GiB) para el motor de inferencia radiance sobre AMD RDNA4 con ROCm. El modelo original resuelve generacion de texto y razonamiento con una ventana de contexto entrenada de 1.048.576 tokens, y esta version anade decodificacion especulativa mediante el drafter DFlash del mismo autor.
+Laguna-S-2.1-iq4r-v4 es una cuantizacion de 4 bits del modelo Mixture-of-Experts Laguna S 2.1 de Poolside, empaquetada en un unico contenedor `.rad` para el motor de inferencia radiance sobre GPU AMD RDNA4 con ROCm. El modelo base tiene 118 000 millones de parametros totales con aproximadamente 8000 millones activos por token, 48 capas (12 de atencion global y 36 de ventana deslizante), 256 expertos enrutados con top-10 mas un experto compartido, y un vocabulario de 100 352 tokens. El contenedor ocupa 64,23 GiB (4,69 bits por peso sobre los 117 560 millones de parametros objetivo), aproximadamente el 29 % del checkpoint bf16 de 235 GB.
 
-La relevancia de esta ficha reside en que es una de las pocas cuantizaciones de un MoE de 118B pensada explicitamente para hardware AMD consumer y profesional (gfx1201, RDNA4), con un esquema de cuantizacion poco habitual: solo se cuantizan los expertos enrutados (96,6% de los parametros) a 4 bits mediante codigos trellis calculados, mientras el trunk permanece en bf16. El resultado ocupa aproximadamente el 29% del checkpoint bf16 original de 235 GB.
+La particularidad de esta ficha es que solo se cuantizan los expertos enrutados (el 96,6 % de los parametros) mediante codigos de trellis computados de 4 bits tras una rotacion Walsh-Hadamard de 128 puntos, con escalas f32 por fila y por bloque de 128 columnas, ajustadas por GPTQ en orden de activacion. El resto del modelo (atencion, MLP denso de la capa 0, experto compartido, router, normas, embeddings y lm_head) permanece en bf16. Ademas, se fusiona el drafter DFlash de Poolside para decodificacion especulativa con bloques de 7 tokens.
 
-La publicacion tiene cero descargas y cero likes en el momento de la consulta, y depende de un plugin de arquitectura (`laguna@0.1.0`) que no esta integrado en el arbol principal de radiance, lo que limita su adopcion practica.
+Es relevante porque demuestra una via de despliegue de un MoE de gran tamano en hardware AMD consumer/profesional (RDNA4) mediante tiering de expertos entre VRAM, memoria de host fijada y disco NVMe, con una ventana de contexto entrenada de 1 048 576 tokens. La model card no publica resultados de calidad ("Coming soon"), por lo que la evaluacion de rendimiento queda pendiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion global y sliding-window (48 capas: 12 globales, 36 sliding-window) |
-| Parametros totales | 118B (modelo base) |
-| Parametros activos | ~8B (MoE, top-10 de 256 expertos enrutados mas un experto compartido) |
-| Longitud de contexto | 1.048.576 tokens entrenados; la config de ejemplo limita a 16.384 |
-| Tipos de cuantizacion | Expertos enrutados a 4 bits (trellis calculado, ~4,13 bits/peso); trunk en bf16; activaciones int8 (`w8a8_fwht128`); KV cache int8 |
+| Arquitectura | Transformer Mixture-of-Experts (48 capas: 12 de atencion global y 36 de ventana deslizante; 256 expertos enrutados top-10 + 1 experto compartido) |
+| Parametros totales | 118 000 millones (117,56 B objetivo de cuantizacion) |
+| Parametros activos | ~8000 millones |
+| Longitud de contexto | 1 048 576 tokens entrenados; la configuracion de ejemplo limita a 16 384 |
+| Tipos de cuantizacion | Expertos enrutados en 4 bits (trellis computado, `tcq=16`, `tcq_code=mad`, 4,13 bpw); tronco en bf16; activaciones en int8 rotado (`w8a8_fwht128`); KV cache en int8 con escala por token y cabeza |
 | Idiomas soportados | no disponible |
 | Licencia | OpenMDW-1.1 |
-| Formato de pesos | Contenedor `.rad` (radiance), no safetensors ni GGUF |
+| Formato de pesos | Contenedor `.rad` (radiance); 64,23 GiB, 4,69 bpw |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 48 capas con 256 expertos enrutados (top-10) mas un experto compartido, 12 capas de atencion global y 36 de sliding-window, y un vocabulario de 100.352 tokens. La cuantizacion aplica GPTQ en orden de activacion sobre los pesos de los expertos enrutados (47 capas x 256 expertos, proyecciones `gate_up` y `down` fusionadas), con codigos trellis de 4 bits (`tcq=16`, `tcq_code=mad`, runs tail-biting de 128 filas) tras una rotacion Walsh-Hadamard de 128 puntos, una escala f32 por fila y por cada 128 columnas. Los estados del trellis (2^16) se calculan mediante un hash MAD en lugar de almacenarse, por lo que no se lee ninguna tabla de codebook en tiempo de servicio.
+El modelo base es un transformer MoE con 48 capas, de las cuales 12 usan atencion global y 36 usan atencion de ventana deslizante. Cada capa MoE dispone de 256 expertos enrutados con seleccion top-10 y un experto compartido adicional. El vocabulario es de 100 352 tokens. La capa 0 tiene un MLP denso en lugar de expertos. La cuantizacion de esta variante aplica una rotacion Walsh-Hadamard de 128 puntos a los pesos de los expertos antes de la codificacion trellis, con codigos u4 (4 bits) y una tabla de trellis cuyos valores se calculan a partir del estado mediante un hash MAD en lugar de almacenarse, evitando lecturas de codebook en tiempo de servicio. Las escalas son f32 por fila y por cada 128 columnas, ajustadas por GPTQ en orden de activacion usando matrices Gram de calibracion registradas sobre un corpus de 72 documentos y 171 615 tokens.
 
-La calibracion se realizo con Gram matrices de entrada de las proyecciones de expertos, registradas por radiance ejecutando el checkpoint en bf16 sobre un corpus de 72 documentos y 171.615 tokens; un experto enrutado menos de 4096 veces se ajusta contra la Gram de su capa. El drafter DFlash se fusiona en el contenedor en bf16: 6 capas de sliding-attention (ventana 512, tamano de bloque 16) que capturan las capas objetivo 1, 10, 19, 29, 38 y 47, compartiendo embedding y lm_head con el modelo principal, y se sirve con 7 tokens especulativos por bloque. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre el uso de RLHF o DPO.
+Se fusiona el drafter DFlash de Poolside (`poolside/Laguna-S-2.1-DFlash`) en el mismo contenedor a bf16: 6 capas de atencion deslizante (ventana 512, tamano de bloque 16) que capturan las capas 1, 10, 19, 29, 38 y 47 del modelo objetivo, compartiendo embeddings y lm_head. Se sirve con 7 tokens especulativos por bloque. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de razonamiento intercalado (etiquetas think preservadas entre turnos).
-- Tool calling y function calling a traves de la API compatible con OpenAI (`/v1/chat/completions`, `/v1/completions`).
-- Decodificacion especulativa con el drafter DFlash: 7 tokens por bloque, con lookup de prompt como respaldo.
-- Contexto largo de hasta 1.048.576 tokens entrenados (limitado a 16.384 en la config de ejemplo).
-- Capacidades multilingues: no disponible.
-- Vision, audio u otras modalidades: no disponible.
+- Generacion de texto autoregresiva en modo chat y completado, con API compatible con OpenAI (`/v1/chat/completions`, `/v1/completions`).
+- Razonamiento intercalado nativo: la model card menciona etiquetas think preservadas entre turnos.
+- Soporte de tool calling / function calling segun la model card.
+- Decodificacion especulativa integrada mediante el drafter DFlash (7 tokens por bloque, con lookup de prompt como respaldo).
+- Contexto largo de hasta 1 048 576 tokens entrenados (limitado a 16 384 en la configuracion de ejemplo).
+- Capacidades multilingues: no disponible (idiomas no declarados).
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Asistencia de codigo en local sobre GPUs AMD: el modelo puede integrarse en un servidor compatible con la API de OpenAI y servir autocompletado y chat de codigo en estaciones de trabajo con Radeon AI PRO R9700, sin depender de la nube.
-- Razonamiento multi-paso con tool calling: el soporte de function calling y de razonamiento intercalado permite construir agentes que encadenan llamadas a herramientas conservando el estado de razonamiento entre turnos.
-- Analisis de documentos largos: con hasta 1.048.576 tokens de contexto entrenado, es adecuado para resumir o consultar repositorios y expedientes extensos, aunque en la practica la config de ejemplo limita a 16.384 tokens.
-- Despliegue en hardware AMD con ROCm: el contenedor esta pensado para RDNA4 (gfx1201) y permite aprovechar GPUs AMD en lugar de CUDA para inferencia de un MoE de 118B.
-- Experimentacion con cuantizacion trellis: sirve como referencia tecnica para investigadores que estudian esquemas de cuantizacion post-entrenamiento con codigos calculados y rotaciones Hadamard.
-- Prototipado de decodificacion especulativa: la integracion del drafter DFlash en el mismo contenedor facilita medir el impacto de la especulacion en latencia y throughput.
-- Servicio de chat multi-turno con KV cache int8: la configuracion con `max-num-seqs: 2` y cache int8 esta orientada a cargas de baja concurrencia y contexto largo.
+- Atencion al cliente automatizada: conversaciones multi-turno con historial extenso gracias a la ventana de contexto entrenada de 1 M de tokens y al razonamiento intercalado preservado entre turnos.
+- Generacion de codigo en produccion: el soporte de tool calling y la API compatible con OpenAI permiten integrar el modelo en pipelines de CI/CD y asistentes de codigo con llamadas a herramientas.
+- Analisis de documentos largos: resumen y extraccion de informacion sobre contratos, informes o bases de codigo completas aprovechando el contexto de hasta 16 384 tokens en la configuracion de ejemplo (ampliable si la VRAM y el tiering lo permiten).
+- Agentes multi-paso: el razonamiento intercalado y el tool calling habilitan bucles de planificacion-accion con estado persistente entre turnos.
+- Despliegue en hardware AMD RDNA4: escenario especifico de esta cuantizacion, que permite ejecutar un MoE de 118 B en dos Radeon AI PRO R9700 con tiering de expertos a memoria de host y disco NVMe.
+- Servicio de inferencia local con contexto largo y presupuesto de VRAM limitado: el tiering `expert_tiered` con pool de host de ~63 GiB y tier de disco permite servir el modelo en estaciones de trabajo con NVMe rapido y RAM abundante.
+- Evaluacion de tecnicas de cuantizacion trellis + rotacion Hadamard en MoE: la ficha y el recipe publicado sirven como referencia reproducible para investigadores que estudian cuantizacion post-entrenamiento de expertos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente "Quality: Coming soon" y no incluye metricas de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM: el contenedor no cabe entero en dos tarjetas de 32 GB; con la configuracion de ejemplo el motor mantiene los expertos mas calientes en VRAM y escala el resto a un pool de host fijado en memoria (unos 62 GiB) y a disco.
-- GPU probadas: 2x Radeon AI PRO R9700 (gfx1201) con ROCm y kernels RDNA4 (`libr4d`).
-- Almacenamiento: se recomienda NVMe rapido, ya que el tier de disco participa en el servicio del modelo.
-- RAM del host: debe cubrir el pool fijado de aproximadamente 62 GiB.
-- Despliegue: exclusivamente mediante el motor radiance con el plugin `laguna@0.1.0` y `w8a8_fwht128`; no hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor senala que los pasos de prefill estan limitados por el enlace PCIe al transmitir expertos desde el pool.
+- El contenedor ocupa 64,23 GiB y no cabe completo en dos tarjetas de 32 GB. La configuracion probada usa `tp: 2` con `placement: expert_tiered`, manteniendo los expertos mas calientes en VRAM y escalonando el resto por un pool de host fijado (~63 GiB) y un tier de disco.
+- GPU probadas: 2x Radeon AI PRO R9700 (gfx1201, RDNA4) con ROCm.
+- Requiere una build de radiance con el plugin de arquitectura `laguna` (`laguna@0.1.0`, `w8a8_fwht128`) y los kernels RDNA4 (`libr4d`); el plugin esta en el arbol laguna-plugin, no en el arbol principal de radiance.
+- Se recomienda un NVMe rapido (el contenedor pertenece a un tier de disco) y RAM de host suficiente para el pool fijado (~62-63 GiB).
+- Opciones de despliegue: radiance (unico motor documentado para este contenedor). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato `.rad`.
+- Latencia y throughput: no disponibles. La model card advierte que los pasos de prefill transmiten expertos del pool por PCIe y estan limitados por el enlace; el decode lee los expertos a los que enruta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Laguna-S-2.1-iq4r-v4 (esta ficha) | 118B totales / ~8B activos | 1.048.576 entrenados (16.384 en config) | OpenMDW-1.1 | `.rad` | Solo AMD RDNA4/ROCm via radiance |
-| poolside/Laguna-S-2.1 (base) | 118B totales / ~8B activos | 1.048.576 | OpenMDW-1.1 | bf16 (235 GB) | Requiere hardware de mayor capacidad |
-| poolside/Laguna-S-2.1-DFlash (drafter) | no disponible | no disponible | OpenMDW-1.1 | no disponible | Drafter de 6 capas para decodificacion especulativa |
-
-No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye comparativas con otros modelos de la misma categoria ni datos de rendimiento del modelo base Laguna S 2.1 frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un plugin no integrado en el arbol principal de radiance (`laguna@0.1.0`), lo que complica la reproducibilidad y el soporte.
-- Compatibilidad limitada a AMD RDNA4 con ROCm; no hay soporte indicado para CUDA ni para otros motores de inferencia.
-- El contenedor no cabe completo en dos GPUs de 32 GB y depende de un pool de host y de un tier de disco, con latencia de prefill ligada al ancho de banda PCIe.
-- La configuracion de ejemplo limita el contexto a 16.384 tokens pese a los 1.048.576 entrenados, y admite solo 2 secuencias concurrentes.
-- Solo se cuantizan los expertos enrutados; el resto del modelo permanece en bf16, lo que condiciona el tamano final y el consumo de memoria.
-- Riesgo de sesgos y alucinaciones inherente al modelo base: no se han publicado evaluaciones especificas en la informacion disponible.
-- Idiomas soportados no documentados; no se puede garantizar calidad fuera del ingles sin evaluacion adicional.
-- La licencia OpenMDW-1.1 debe revisarse en el repositorio del modelo base antes de cualquier uso comercial.
-- Cero descargas y cero likes: no hay evidencia de uso en produccion ni de validacion independiente de la cuantizacion.
+- Calidad no verificada: la model card no publica resultados de calidad ni benchmarks; el uso en produccion sin evaluacion previa conlleva riesgo.
+- Dependencia de hardware y software muy especificos: requiere GPU AMD RDNA4, ROCm, una build de radiance con el plugin `laguna` (fuera del arbol principal) y kernels `libr4d`. No es portable a CUDA sin trabajo adicional.
+- Requisitos de infraestructura: necesita NVMe rapido y ~63 GiB de RAM de host fijada; el rendimiento de prefill esta limitado por PCIe.
+- La ventana de contexto efectiva en la configuracion de ejemplo es de 16 384 tokens, muy inferior a los 1 048 576 entrenados; ampliarla exige mas VRAM y ajuste de tiering.
+- Idiomas soportados no declarados; no se puede asumir cobertura multilingue.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Sesgos conocidos: no disponibles.
+- Licencia OpenMDW-1.1: es una licencia "other" con terminos propios; conviene revisar `LICENSE.md` del modelo base antes de uso comercial.
+- La cuantizacion afecta solo a los expertos enrutados; el tronco en bf16 eleva el peso total del contenedor respecto a una cuantizacion completa.
+- El tokenizer del contenedor proviene de una reescritura local del `tokenizer.json` del checkpoint (difiere solo en el lookahead de salto de linea).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/h4bbo/Laguna-S-2.1-iq4r-v4
 - Modelo base: https://huggingface.co/poolside/Laguna-S-2.1
 - Drafter DFlash: https://huggingface.co/poolside/Laguna-S-2.1-DFlash
-- Licencia OpenMDW-1.1: https://huggingface.co/poolside/Laguna-S-2.1/blob/main/LICENSE.md
+- Licencia: https://huggingface.co/poolside/Laguna-S-2.1/blob/main/LICENSE.md
 - Motor radiance: https://codeberg.org/StillDeadcode/radiance

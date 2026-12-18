@@ -22,23 +22,23 @@ repository is its data output and is updated three times a day.
 ## What is inside
 
 <!-- radar:stats -->
-Figures from the export of 18 December 2026, 13:00 UTC. They
+Figures from the export of 18 December 2026, 21:00 UTC. They
 update themselves on every run; `manifest.json` also has the size and
 SHA-256 of every table.
 
 | | |
 |---|---|
-| Models | 237,652, from 67,370 authors |
-| With an open license (`oss`) | 174,356 |
-| No declared or recognized license (`unknown`) | 58,835 |
-| Non-commercial license (`non-commercial`) | 4,461 |
-| Removed from the hub (kept, flagged) | 19,720 |
-| Renamed | 8,944 |
-| Points in the metrics series | 5,331,655, since 9 October 2026 |
+| Models | 238,844, from 67,643 authors |
+| With an open license (`oss`) | 175,274 |
+| No declared or recognized license (`unknown`) | 59,101 |
+| Non-commercial license (`non-commercial`) | 4,469 |
+| Removed from the hub (kept, flagged) | 19,892 |
+| Renamed | 8,962 |
+| Points in the metrics series | 5,374,008, since 9 October 2026 |
 | Points per model | median 21, maximum 71 |
-| Cards in Spanish | 237,652 |
-| Cards in English | 220,419 (93%) |
-| Coverage of what was published with a license in the last 7 days | 100% (17,431 of 17,431) |
+| Cards in Spanish | 238,844 |
+| Cards in English | 222,126 (93%) |
+| Coverage of what was published with a license in the last 7 days | 100% (17,435 of 17,435) |
 <!-- /radar:stats -->
 
 **Not every model has an open license.** Each one has its license classified
@@ -78,12 +78,12 @@ Six tables that join on the model's Hugging Face id (`id`, or `model_id` in
 <!-- radar:tables -->
 | Table | Rows | What it is |
 |---|---|---|
-| `models.parquet` | 237,652 | One row per model: metadata, license, size, formats, flags |
-| `metrics.parquet` | 5,331,655 | Time series: likes, 30-day downloads and trending score per model and day |
-| `fichas_es.parquet` | 237,652 | The technical card of each model, in Spanish (Markdown) |
-| `fichas_en.parquet` | 220,419 | The English translation of the card, where available |
-| `tombstones.parquet` | 19,720 | Models removed from the hub, with their lifetime and removal pattern |
-| `renames.parquet` | 8,944 | Renamed repositories: old id, new id and date |
+| `models.parquet` | 238,844 | One row per model: metadata, license, size, formats, flags |
+| `metrics.parquet` | 5,374,008 | Time series: likes, 30-day downloads and trending score per model and day |
+| `fichas_es.parquet` | 238,844 | The technical card of each model, in Spanish (Markdown) |
+| `fichas_en.parquet` | 222,126 | The English translation of the card, where available |
+| `tombstones.parquet` | 19,892 | Models removed from the hub, with their lifetime and removal pattern |
+| `renames.parquet` | 8,962 | Renamed repositories: old id, new id and date |
 <!-- /radar:tables -->
 
 In `models` you will find, among other columns:

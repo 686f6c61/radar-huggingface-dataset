@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "egypt-school/egypt-school",
+  "slug": "egypt-school-egypt-school",
+  "author": "egypt-school",
+  "url": "https://huggingface.co/egypt-school/egypt-school",
+  "created_at": "2026-12-18T20:07:33.000Z",
+  "updated_at": "2026-12-18T20:07:38.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Egypt - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Egypt",
+      "snippet": "With over 107 million inhabitants, Egypt is the most populous country in the Arab world, third-most populous country in Africa, and …Read more"
+    },
+    {
+      "title": "Égypte — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/%C3%89gypte",
+      "snippet": "(en) The New York Times Editorial Board, « Reining in Egypt’s Military Aid », New York Times, 4 octobre 2014 (lire en ligne, consulté …Read more"
+    },
+    {
+      "title": "Voyage Égypte | Partir en vacances en Égypte | Routard.com",
+      "url": "https://www.routard.com/fr/guide/moyen-orient/egypte",
+      "snippet": "Préparez votre voyage en Égypte : incontournables et itinéraires, infos culturelles et pratiques, idées voyage, photos et forum."
+    },
+    {
+      "title": "Égypte24 — L'encyclopédie touristique de l'Égypte en français",
+      "url": "https://egypte24.com/",
+      "snippet": "Mar 31, 2026 · Égypte24, le magazine numérique francophone sur l'Égypte : histoire, destinations, culture, guides pratiques et liens …Read more"
+    },
+    {
+      "title": "Égypte - Guide de voyage et de tourisme - Visitons l'Égypte",
+      "url": "https://www.egypte.fr/",
+      "snippet": "Guide de l'Égypte avec toutes les informations nécessaires pour voyager. Tout ce dont vous avez besoin de savoir pour profiter d'un …Read more"
+    }
+  ]
+}

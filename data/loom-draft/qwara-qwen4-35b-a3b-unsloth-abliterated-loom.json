@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/Qwara-Qwen4-35B-A3B-Unsloth-abliterated-loom",
   "created_at": "2026-12-17T06:06:47.000Z",
-  "updated_at": "2026-12-17T06:06:48.000Z",
+  "updated_at": "2026-12-18T05:25:56.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 102,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

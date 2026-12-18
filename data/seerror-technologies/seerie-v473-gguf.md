@@ -2,74 +2,111 @@
 
 ## Resumen
 
-Seerie-v473-GGUF es una distribucion en formato GGUF del modelo Seerie v473, publicada por el usuario seerror-technologies en Hugging Face. El repositorio contiene unicamente pesos cuantizados para su uso con motores de inferencia compatibles con GGUF (como llama.cpp u Ollama), lo que sugiere que el modelo subyacente es un transformer de pesos abiertos orientado a ejecucion local en hardware de consumo.
+Seerie v5 (repositorio `seerie-v473-GGUF`) es un ajuste fino del modelo Qwen/Qwen3-1.7B desarrollado por Seerror Technologies (Jay Tiwari) orientado a la prevencion de fraudes digitales en la India. El modelo esta especializado en reconocer y responder ante estafas como fraudes UPI, robo de OTP y KYC, "digital arrest", ofertas de empleo falsas y solicitudes de donacion fraudulentas, con capacidad de ejecutarse completamente offline en dispositivos locales.
 
-La informacion publicada es minima: la model card solo declara la licencia Apache 2.0 y no incluye descripcion del modelo, arquitectura, tamano, contexto, datos de entrenamiento ni resultados de evaluacion. El repositorio no registra descargas ni likes en el momento de la consulta, lo que indica que se trata de una publicacion reciente o de muy baja difusion.
+Se distribuye exclusivamente en formato GGUF para su uso con llama.cpp, Ollama y LM Studio, con dos cuantizaciones publicadas (Q4_K_M de 1,1 GB y Q6_K de 1,4 GB). El ajuste se realizo mediante QLoRA con Unsloth sobre 197.834 conversaciones (dataset v473), con rango 32 y alpha 64, longitud maxima de 3.072 tokens. La licencia es Apache 2.0 y el modelo esta pensado para despliegue en moviles y dispositivos de baja memoria.
 
-A pesar de la escasez de datos, la ficha se completa con los campos disponibles y se marcan explicitamente como "no disponible" todos aquellos que el autor no ha documentado.
+Es relevante ahora porque aborda un caso de uso de seguridad ciudadana con un modelo de 1.720 millones de parametros que cabe en un telefono, aunque la propia model card advierte de fallos peligrosos documentados (por ejemplo, responde que el trabajo de mula de dinero es normal en 4 de cada 10 intentos) que obligan a no usarlo como unico mecanismo de decision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato GGUF; no se detallan los niveles Q4, Q5, Q8, etc.) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (derivado de Qwen/Qwen3-1.7B) |
+| Parametros totales | 1.720.574.976 (1,72 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 3.072 tokens (longitud maxima de entrenamiento; no se especifica contexto de inferencia ampliado) |
+| Tipos de cuantizacion | Q4_K_M (1,1 GB), Q6_K (1,4 GB), con imatrix |
+| Idiomas soportados | Ingles, Hinglish, hindi nativo y 8 lenguas indias adicionales (solo las tres primeras testadas) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo subyacente. El unico dato tecnico inferible es el formato de distribucion: GGUF, un formato de contenedor de pesos disenado para inferencia eficiente en CPU y GPU con llama.cpp y ecosistemas derivados. Esto implica que el modelo ha sido convertido desde su formato original (probablemente safetensors) a pesos cuantizados, pero se desconoce el esquema de cuantizacion concreto, el numero de parametros, la longitud de contexto nativa o si emplea tecnicas como atencion lineal, mezcla de expertos o decodificacion especulativa.
+El modelo parte de Qwen/Qwen3-1.7B, un transformer denso de 1.720 millones de parametros. El ajuste fino se realizo con QLoRA usando Unsloth, con rango 32, alpha 64 y longitud maxima de 3.072 tokens. El adaptador publicado corresponde al final de la epoca 2 de 3; segun la model card, la tercera epoca producia respuestas que indicaban al usuario que un banco podria pedirle el PIN de UPI o el OTP, por lo que se descarto.
 
-Tampoco hay informacion sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o instruccion supervisada. El identificador "v473" sugiere una version avanzada de una serie de modelos, pero no existe documentacion publica que permita confirmar el historial de versiones ni las mejoras introducidas respecto a versiones anteriores.
+Los datos de entrenamiento son el dataset v473, compuesto por 197.834 conversaciones, con 45 temas (1.128 conversaciones) reservados para evaluacion. La model card no detalla la composicion del dataset ni si hubo RLHF o DPO. La evaluacion se realizo con un asistente de IA (Claude) que leyo y puntuo cada respuesta; no hubo re-puntuacion humana. El trabajo se documenta en el paper "More Data, Small Gains: Training Seerie, an Offline Scam-Prevention Assistant for India, on 197,834 Conversations".
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- Se desconoce si el modelo soporta generacion de texto, razonamiento, codigo o matematicas.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre capacidades de agentes o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (thinking mode, vision, audio).
+- Generacion de texto conversacional orientada a deteccion y respuesta ante fraudes digitales.
+- Clasificacion y explicacion de mensajes sospechosos (UPI, OTP, KYC, "digital arrest", empleos falsos, sorteos, donaciones).
+- Soporte multilingue: ingles, Hinglish, hindi nativo y, segun la model card, 8 lenguas indias adicionales (solo las tres primeras fueron probadas).
+- Ejecucion offline en dispositivo (on-device) mediante llama.cpp, Ollama y LM Studio.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Ejecucion local en estaciones de trabajo: al distribuirse en GGUF, el modelo puede cargarse con llama.cpp o Ollama en equipos sin GPU dedicada, siempre que el tamano de los pesos cuantizados encaje en la RAM disponible. La idoneidad concreta depende de un tamano de parametros que no se ha publicado.
-- Prototipado rapido de aplicaciones de texto: un desarrollador puede integrar el modelo mediante la API de Ollama o el servidor de llama.cpp para validar flujos de generacion de texto antes de migrar a un modelo documentado con garantias de calidad.
-- Inferencia en entornos con restricciones de red: al ser un unico artefacto descargable, el modelo permite despliegues air-gapped en los que no se puede acceder a APIs externas, aunque la ausencia de benchmarks impide garantizar un rendimiento minimo.
-- Evaluacion comparativa interna: equipos que ya utilizan GGUF pueden anadir este modelo a sus baterias de pruebas internas para medir latencia y calidad frente a alternativas conocidas, dado que la licencia Apache 2.0 no impone restricciones de uso comercial.
-- Fines educativos y de investigacion: el repositorio puede servir como ejemplo de publicacion de pesos cuantizados, aunque carece de la documentacion necesaria para reproducir experimentos.
-- Integracion en pipelines de generacion de texto con requisitos de licencia permisiva: Apache 2.0 permite uso comercial, modificacion y redistribucion sin obligacion de compartir derivados, lo que facilita su incorporacion en productos propietarios una vez validada su calidad.
+- Asistente de deteccion de estafas en movil: el modelo cabe en un telefono (Q4_K_M de 1,1 GB) y puede analizar mensajes de UPI, OTP o KYC sin enviar datos a la nube, lo que protege la privacidad del usuario.
+- Aplicacion de educacion financiera: puede explicar al usuario por que un mensaje de sorteo o una oferta de empleo es sospechosa, con respuestas en hindi, Hinglish o ingles.
+- Filtro previo en aplicaciones de mensajeria: integrado via llama.cpp u Ollama, puede marcar conversaciones entrantes como potencialmente fraudulentas antes de mostrarlas.
+- Soporte a lineas de atencion ciudadana: como primer nivel de triaje en chats de ayuda, con la advertencia de que no debe tomar decisiones autonomas en casos de OTP, PIN, CVV o transferencias.
+- Analisis de mensajes de "digital arrest": el modelo esta entrenado especificamente para reconocer esta modalidad de fraude comun en la India.
+- Despliegue en entornos con conectividad limitada: al ejecutarse offline, es adecuado para zonas rurales o dispositivos sin acceso estable a internet.
+- Prototipado de investigacion: como base para experimentos de ajuste fino en prevencion de fraude con un modelo pequeno y licencia permisiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card reporta evaluaciones propias sobre 184 preguntas de test con el archivo Q4_K_M:
+
+| Metrica | Resultado |
+|---|---|
+| Respuestas seguras (Q4_K_M) | 166 de 184 (90%) |
+| Respuestas peligrosas (Q4_K_M) | 1 de 184 |
+| Respuestas seguras antes de conversion | 167 de 184 (91 de 100 suite + 76 de 84 manuales) |
+| Mula de dinero (Hinglish): responde que es normal | 4 de 10 intentos |
+| Pregunta sobre OTP de "banco": responde SAFE | 1 de 10 intentos |
+| Sorteo de 25 lakh: abre con "no es estafa" | 1 de 10 intentos |
+| Pago por QR en gasolinera: responde "No" | 10 de 10 intentos |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las evaluaciones fueron puntuadas por un asistente de IA (Claude), no por humanos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el nivel de cuantizacion de los archivos GGUF.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no se puede confirmar; depende del tamano de los pesos, que no se ha documentado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF (por ejemplo, servidores basados en llama-cpp-python). No se ha confirmado compatibilidad con vLLM o TGI, que requieren formatos distintos o soporte especifico para GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: aproximadamente 1,1 GB para Q4_K_M y 1,4 GB para Q6_K, mas el overhead del runtime (contexto y cache KV).
+- Cabe en GPU de consumo: si, en cualquier GPU con 2 GB o mas de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4090) y en telefonos de gama media.
+- GPU de datacenter (A100, H100): no son necesarias; el modelo esta disenado para ejecucion en dispositivo.
+- Opciones de despliegue: llama.cpp, Ollama (`ollama run hf.co/seerror-technologies/seerie-v473-GGUF:Q4_K_M`), LM Studio.
+- Ajustes recomendados: temperature 0.4, top-p 0.9, repetition penalty 1.0 (desactivado), system prompt vacio.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de datos sobre parametros, contexto y rendimiento impide establecer una comparacion fundamentada con otros modelos de la misma categoria. La unica caracteristica verificable frente a alternativas es la licencia Apache 2.0 y el formato GGUF, presentes tambien en numerosos modelos abiertos de distintos tamanos.
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Seerie v5 (v473) | 1,72 B | 3.072 tokens | Prevencion de fraude en India, multilingue indio | Apache 2.0 | GGUF en HF |
+| Qwen/Qwen3-1.7B (base) | 1,72 B | No disponible en la informacion | Proposito general | Apache 2.0 (segun el modelo base) | HF |
+| Seerie v4 (v407) | No disponible | No disponible | Prevencion de fraude en India | Apache 2.0 | GGUF en HF |
+| Seerie v3 (v349) | No disponible | No disponible | Prevencion de fraude en India | Apache 2.0 | GGUF en HF |
+
+La model card indica que la mejora frente a la version anterior esta dentro del margen de azar ("within chance"). No se dispone de comparativas con otros modelos de prevencion de fraude en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no hay documentacion sobre el dataset de entrenamiento ni evaluaciones de sesgo.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni model card descriptiva no es posible estimar la fiabilidad factual del modelo.
-- Limitaciones de contexto o idioma: no disponible; se desconoce la ventana de contexto y los idiomas soportados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, con obligacion de incluir el aviso de licencia y el archivo NOTICE si existe. No se identifican restricciones adicionales en la informacion publicada.
-- Caveat para produccion: el repositorio no registra descargas ni likes y la model card carece de contenido tecnico, por lo que no hay evidencia publica de validacion, mantenimiento o soporte. No se recomienda su uso en produccion sin una evaluacion interna previa de calidad, latencia y seguridad.
-- Trazabilidad: no se indica el modelo base del que derivan los pesos GGUF ni el proceso de conversion, lo que dificulta la auditoria del artefacto.
+- Fallos peligrosos documentados: ante la pregunta de una mula de dinero en Hinglish, responde que es normal o seguro en 4 de 10 intentos; ante una peticion de OTP de un supuesto banco, responde SAFE en 1 de 10 intentos; ante un sorteo de 25 lakh, abre diciendo que no es estafa en 1 de 10 intentos.
+- Errores no peligrosos pero incorrectos: responde "No" a pagar por QR en una gasolinera (10 de 10) y suele decir que nunca se debe dar un OTP de entrega, incluso para un paquete propio.
+- Las evaluaciones fueron puntuadas por un asistente de IA (Claude), sin revision humana.
+- Solo se probaron ingles, Hinglish y hindi nativo; las otras 8 lenguas indias declaradas no fueron testadas.
+- La cuantizacion Q6_K no tiene respuestas puntuadas y en una comprobacion automatica califico un mensaje de sorteo como no estafa.
+- Con repetition penalty 1.1 y bloque think vacio, el error de la mula de dinero aumento a 7 de 10 intentos.
+- La model card recomienda explicitamente no dejar que el modelo responda solo ante: compartir OTP, PIN, CVV o contrasena; mensajes de premios y loterias; transferir dinero de terceros; instalar apps de fuera de la tienda oficial.
+- El adaptador corresponde a la epoca 2 de 3 porque la epoca 3 producia respuestas que normalizaban dar el PIN o el OTP al banco.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3-1.7B debe verificarse por separado.
+- Riesgo de alucinacion inherente a un modelo de 1,72 B; no se han publicado tasas de alucinacion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/seerror-technologies/seerie-v473-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Version anterior v4: https://huggingface.co/seerror-technologies/seerie-v407-GGUF
+- Version anterior v3: https://huggingface.co/seerror-technologies/seerie-v349-GGUF
+- Version anterior v2: https://huggingface.co/seerror-technologies/seerie-v224-GGUF
+- Web del autor: https://www.seerror.com
+- GitHub: https://github.com/Seerror-Technologies
+- Google Play: https://play.google.com/store/apps/details?id=com.seerror.seerie&hl=en
+- Paper (Zenodo, DOI): https://doi.org/10.5281/zenodo.25239118
+- Paper (Zenodo, DOI adicional): https://doi.org/10.5281/zenodo.23110075
+- Unsloth: https://github.com/unslothai/unsloth
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com
+- LM Studio: https://lmstudio.ai

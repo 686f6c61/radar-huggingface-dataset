@@ -2,98 +2,103 @@
 
 ## Resumen
 
-Inkling-2-Mini-ROCmFP4-GGUF es una cuantización en formato GGUF del modelo thinkingmachines/Inkling-2-Mini, publicada por el usuario kingjones777. El modelo base es un mixture-of-experts (MoE) con capacidades de visión, de 26.070.385.152 parámetros totales (aproximadamente 26,4B) y unos 3,4B parámetros activos, según indica la model card del repositorio. La cuantización emplea un tipo de tensor propietario denominado ROCmFP4 (A4H8X), diseñado específicamente para el motor Super Roc sobre hardware AMD Strix Halo (Ryzen AI Max+ 395, Radeon 8060S, gfx1151).
+Inkling-2-Mini-ROCmFP4-GGUF es una cuantización en formato GGUF del modelo thinkingmachines/Inkling-2-Mini, publicada por el usuario kingjones777. El modelo base es un mixture-of-experts con visión de unos 26.400 millones de parámetros totales y aproximadamente 3.400 millones de parámetros activos, con arquitectura de mezcla de expertos con bucles (looped MoE). Esta variante emplea un tipo de tensor propietario denominado ROCmFP4 (A4H8X), orientado específicamente a hardware AMD Strix Halo (Ryzen AI Max+ 395, Radeon 8060S, gfx1151).
 
-El paquete tiene como objetivo ofrecer una inferencia rápida en GPUs integradas de AMD con memoria unificada. El archivo principal, `Inkling-2-Mini-Q4_0-ROCmFP4-A4H8X.gguf`, ocupa 15,26 GB. La model card reporta velocidades de generación de 46,8 a 63,6 tok/s y de procesamiento de prompt de hasta 2.016,9 tok/s en la configuración medida, con soporte de decodificación especulativa mediante los drafters DSpark y DFlash2, así como entrada de imagen mediante un proyector multimodal externo.
+El motivo de esta publicación es ofrecer una versión optimizada para el motor Super Roc, un runtime de inferencia para GPUs AMD con soporte de decodificación especulativa mediante drafters DFlash2 y DSpark. Según la model card, el modelo alcanza entre 42,4 y 55,5 tok/s de generación tras prompts de 1.600 a 29.000 tokens, y 68,7 tok/s en tareas de código, con un procesamiento de prompt de entre 1.880 y 1.986 tok/s en el hardware citado.
 
-La relevancia de esta ficha radica en que documenta una cuantización de baja precisión (4 bits en pesos, 8 bits en activaciones) orientada a un motor concreto y no estándar, lo que implica restricciones importantes de portabilidad que conviene conocer antes de desplegarla.
+La relevancia actual radica en que permite ejecutar un modelo MoE multimodal de 26B con contexto declarado de 131.072 tokens en un único sistema AMD Strix Halo con 128 GB de memoria unificada, un nicho de hardware con soporte de software tradicionalmente limitado. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts con bucle (looped MoE) y visión, según la model card del repositorio |
-| Parametros totales | 26.070.385.152 (aproximadamente 26,4B) |
+| Arquitectura | Mixture-of-experts con bucles (looped MoE) y soporte de visión |
+| Parametros totales | 26.070.385.152 (metadatos del Hub; la model card indica 26,4B) |
 | Parametros activos | Aproximadamente 3,4B |
-| Longitud de contexto | Hasta 65.536 tokens en la configuración de ejemplo de la model card (se usan también 32.768 y 38.543 en las mediciones) |
-| Tipos de cuantizacion | ROCmFP4 (A4H8X) para expertos y proyecciones de atención; Q8_0 para embeddings, cabeza de salida y proyecciones pequeñas; F32 para controladores de bucle, router y normas |
+| Longitud de contexto | Hasta 131.072 tokens en la configuración de ejemplo con Super Roc 0.26.0 |
+| Tipos de cuantizacion | ROCmFP4 (A4H8X) para expertos y proyecciones de atención; Q8_0 para embeddings, cabeza de salida y proyecciones pequeñas; F32 para controladores de bucle, router y normalizaciones |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo único de 15,26 GB, sha256 `a0e30fb56ca742a32413832316c53497676018ff4cd9e6463f365d4c0fee66e4`) |
+| Formato de pesos | GGUF (archivo único de 15,26 GB, sha256 a0e30fb56ca742a32413832316c53497676018ff4cd9e6463f365d4c0fee66e4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un mixture-of-experts con arquitectura de bucle (looped MoE) y soporte de visión, con aproximadamente 26,4B parámetros totales y unos 3,4B activos por token. La model card del repositorio no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron técnicas de RLHF o DPO. Tampoco se describen innovaciones de entrenamiento específicas.
+El modelo base emplea una arquitectura de mezcla de expertos con bucles (looped MoE), según la descripción de la model card. El checkpoint cuantizado mantiene los expertos y las proyecciones de atención en ROCmFP4, mientras que los embeddings de tokens, la cabeza de salida y las proyecciones pequeñas se conservan en Q8_0, y los controladores de bucle, el router y las normalizaciones permanecen en F32. Esta distribución busca minimizar la pérdida de calidad en los componentes sensibles a la precisión mientras se reduce el peso de las capas de mayor tamaño.
 
-La cuantización emplea una mezcla de precisión: los expertos y las proyecciones de atención se almacenan en ROCmFP4 (4 bits con activaciones de 8 bits, variante A4H8X), las proyecciones de gate y output en la variante rápida, los embeddings y la cabeza de salida en Q8_0, y los controladores de bucle, router y normas en F32. Este esquema busca preservar la precisión en los componentes críticos del enrutamiento y el control de bucle mientras reduce el tamaño de los tensores más voluminosos. La model card menciona también un modo de razonamiento configurable mediante `chat-template-kwargs` con el parámetro `reasoning_strength`, que en las mediciones se fija a `"none"`.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que la model card de esta cuantización no detalla el proceso de entrenamiento del modelo base. La innovación técnica destacable de esta publicación es el tipo de tensor ROCmFP4, propietario de Super Roc, y el soporte de decodificación especulativa con drafters DFlash2 y DSpark, que según las mediciones incrementan la velocidad de generación entre un 15% y un 34% en los escenarios reportados.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general.
-- Razonamiento con modo de pensamiento configurable (`reasoning_strength`), aunque en las mediciones reportadas se desactiva.
-- Procesamiento de imagen mediante el proyector multimodal `mmproj-F16.gguf` (pipeline image-text-to-text).
-- Decodificación especulativa con dos drafters distintos: DSpark y DFlash2.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto conversacional y multimodal (pipeline image-text-to-text).
+- Procesamiento de imágenes mediante un proyector de visión separado (mmproj-F16.gguf, 639.348.160 bytes).
+- Razonamiento con nivel de esfuerzo configurable mediante el parámetro reasoning_strength del chat template.
+- Soporte de tool calling: la model card reporta que las llamadas a herramientas fueron correctas en 6 de 8 casos en las pruebas de la versión 0.26.0.
+- Conversaciones multi-turno con reutilización de caché de prompt (en las pruebas, el segundo turno reutilizó 3.411 de 3.428 tokens de prompt).
+- Contexto largo de hasta 131.072 tokens en la configuración de referencia.
+- Decodificación especulativa compatible con drafters DFlash2 y DSpark.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en equipos AMD Strix Halo: el modelo está optimizado para Ryzen AI Max+ 395 con 128 GB de memoria unificada, donde el archivo de 15,26 GB cabe holgadamente y permite servir un MoE de 26,4B con contexto de 65.536 tokens en una GPU integrada.
-- Atención al cliente automatizada: la ventana de contexto de 65.536 tokens permite mantener conversaciones multi-turno con historial extenso, y las velocidades de generación de 46 a 63 tok/s son suficientes para respuestas interactivas en tiempo real.
-- Resumen y análisis de documentos largos: las mediciones con prompts de 9.670 a 9.699 tokens y de 38.543 tokens muestran un rendimiento estable (1.804,7 tok/s de procesamiento de prompt con 38.543 tokens), lo que lo hace adecuado para resumir documentos extensos.
-- Asistentes con entrada de imagen: mediante el proyector `mmproj-F16.gguf` se puede procesar imagen junto con texto, útil para tareas de descripción, OCR o análisis visual en local.
-- Generación de código en entornos locales: la model card incluye una petición de código entre las pruebas de evaluación, lo que indica que el modelo está pensado para este tipo de tareas, aunque sin métricas específicas de calidad de código.
-- Prototipado de agentes con decodificación especulativa: los drafters DSpark y DFlash2 permiten acelerar respuestas greedy (temperatura 0) sin alterar la salida, lo que resulta útil en pipelines deterministas de CI/CD o en entornos de evaluación reproducible.
-- Despliegue de un servidor compatible con la API de OpenAI: el comando `superroc serve llm` expone el modelo con `--served-model-name` y plantilla de chat, lo que facilita la integración con clientes existentes.
+- Asistente conversacional local con imágenes: el modelo acepta entrada de imagen mediante el proyector F16 y mantiene conversaciones multi-turno con caché de prompt, lo que permite reutilizar el contexto en turnos sucesivos y reducir el coste de procesamiento en un sistema Strix Halo.
+- Generación de código asistida en estación de trabajo: la model card reporta 68,7 tok/s en seis prompts de código con el drafter DFlash2, lo que lo hace adecuado para autocompletado y generación de funciones en un entorno de desarrollo local sin dependencia de la nube.
+- Análisis de documentos largos: con contexto de hasta 131.072 tokens y un procesamiento de prompt de aproximadamente 1.900 tok/s, el modelo puede resumir o responder preguntas sobre documentos extensos en una sola pasada.
+- Agentes con tool calling: el soporte de function calling y la capacidad de razonamiento multi-paso permiten integrarlo en flujos de agente que consultan herramientas externas, aunque la tasa de acierto reportada (6 de 8) exige validación en producción.
+- Procesamiento por lotes en hardware AMD: el motor Super Roc y el formato ROCmFP4 están orientados a GPUs gfx1151, por lo que el modelo sirve para despliegues en infraestructura AMD Ryzen AI Max+ 395 donde no hay acceso a GPUs NVIDIA.
+- Investigación sobre cuantización de precisión mixta: la combinación ROCmFP4/Q8_0/F32 y su impacto en perplejidad (ratios de 0,9997 y 1,0004 en dos textos de 4K) lo convierten en un caso de estudio para evaluar esquemas de cuantización en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta mediciones de velocidad de inferencia en hardware AMD Strix Halo (Ryzen AI Max+ 395, Radeon 8060S, gfx1151, 128 GB, ROCm 7.2.4), con una petición a la vez, temperatura 0 y caché de prompt fría:
+Los datos disponibles son mediciones de velocidad de inferencia en AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), 128 GB, ROCm 7.2.4, temperatura 0, caché de prompt fría, una petición a la vez:
 
-| Configuración | Sin drafter | DSpark | DFlash2 |
+| Escenario | Release 0.25.0 | Release 0.26.0 |
+|---|---:|---:|
+| Prompt de 1.615 tokens: prompt / generación | 1.651,2 / 55,3 tok/s | 1.879,5 / 55,5 tok/s |
+| Prompt de 14.255 tokens: prompt / generación | 1.992,2 / 44,1 tok/s | 1.985,6 / 45,8 tok/s |
+| Prompt de 28.640 tokens: prompt / generación | 1.908,2 / 39,3 tok/s | 1.908,4 / 42,4 tok/s |
+| Seis prompts de código, generación media | 66,3 tok/s | 68,7 tok/s |
+
+Comparativa de drafters en la release 0.22.5 (media de 3 ejecuciones por petición):
+
+| Prompts | Sin drafter | DSpark | DFlash2 |
 |---|---:|---:|---:|
-| Nueve prompts cortos (25-32 tokens, hasta 512 generados), release 0.22.5 | 46,8 tok/s | 56,0 tok/s | 62,7 tok/s |
-| Nueve prompts cortos, release 0.22.7 | 46,8 tok/s | 56,4 tok/s | 63,6 tok/s |
-| Tres peticiones de 2.153-2.182 tokens, 256 generados, release 0.22.5 | 43,8 tok/s | 51,2 tok/s | 52,2 tok/s |
-| Tres peticiones de 9.670-9.699 tokens, 256 generados, release 0.22.5 | 41,8 tok/s | 47,3 tok/s | 48,2 tok/s |
+| Nueve prompts cortos (25-32 tokens, hasta 512 generados) | 46,8 tok/s | 56,0 tok/s | 62,7 tok/s |
 
-Procesamiento de prompt con el drafter DSpark cargado (media de 2 ejecuciones):
+Con temperatura 1,0 (120 respuestas cortas por configuración), la generación fue de 58,8 tok/s con drafter frente a 46,7 tok/s sin él, sin diferencias en la longitud de las respuestas.
 
-| Tokens de prompt | Release 0.22.5 | Release 0.22.4 | Release 0.22.7 |
-|---:|---:|---:|---:|
-| 2.166 | 1.878,5 tok/s | 1.701,7 tok/s | 1.997,4 tok/s |
-| 9.683 | 1.863,6 tok/s | 1.689,0 tok/s | 2.016,9 tok/s |
-| 38.543 | 1.638,5 tok/s | 1.472,8 tok/s | 1.804,7 tok/s |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo GGUF ocupa 15,26 GB, por lo que se necesita al menos esa cantidad de memoria más el espacio del contexto y del proyector de visión (639 MB adicionales si se usa imagen). En Strix Halo la memoria es unificada (128 GB en la configuración medida), por lo que el modelo cabe sin problemas.
-- GPU recomendadas: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) es el hardware objetivo y el único con mediciones publicadas. No hay datos para otras GPUs.
-- Cabe en GPU de consumo: sí, en el sentido de que 15,26 GB cabe en GPUs de consumo con 16 GB o más de VRAM, pero el formato ROCmFP4 solo es compatible con el motor Super Roc y está orientado a AMD Strix Halo; no se ha verificado su funcionamiento en otras GPUs.
-- Opciones de despliegue: exclusivamente Super Roc (release 0.22.7 o posterior). La model card indica explícitamente que el archivo no carga en otros motores. Se requiere el drafter DFlash2 o DSpark y el proyector `mmproj-F16.gguf` para visión, ambos de repositorios externos.
-- Latencia y throughput: 46,8-63,6 tok/s de generación y 1.804,7-2.016,9 tok/s de procesamiento de prompt en la configuración medida (una petición a la vez, temperatura 0).
+- VRAM/memoria estimada: el archivo GGUF pesa 15,26 GB; el proyector de visión añade 639.348.160 bytes y el drafter DFlash2 537.695.136 bytes (o 402.278.560 bytes para DSpark). El total ronda los 16,5 GB en memoria.
+- Hardware de referencia: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) y 128 GB de memoria unificada.
+- GPU recomendadas: exclusivamente GPUs AMD con soporte ROCm; el formato ROCmFP4 es propietario de Super Roc y no carga en otros motores.
+- Compatibilidad con GPU de consumo: sí, en el sistema Strix Halo citado; no hay datos de compatibilidad con otras GPUs de consumo AMD o NVIDIA.
+- Opciones de despliegue: únicamente Super Roc (release 0.22.7 o posterior; se recomienda 0.26.0 para decodificación especulativa con peticiones muestreadas y prompt lookup). No es compatible con llama.cpp, vLLM, Ollama ni TGI.
+- Latencia y throughput: 42,4-55,5 tok/s de generación tras prompts de 1,6K a 29K tokens; 68,7 tok/s en código; 1.880-1.986 tok/s de procesamiento de prompt.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de calidad ni de especificaciones de modelos comparables en la información proporcionada. La única comparación posible es con el modelo base sin cuantizar (thinkingmachines/Inkling-2-Mini), del que no se detallan parámetros, contexto ni licencia en la información disponible.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-ROCmFP4-GGUF (esta ficha) | 26,4B totales / ~3,4B activos | Hasta 131.072 tokens | 42,4-68,7 tok/s en Strix Halo | Apache 2.0 | Solo Super Roc |
+| thinkingmachines/Inkling-2-Mini (base) | 26,4B totales / ~3,4B activos | No disponible | No disponible | Apache 2.0 | Pesos originales en Hugging Face |
+| unsloth/Inkling-2-Mini-GGUF | 26,4B totales / ~3,4B activos | No disponible | No disponible | Apache 2.0 | GGUF estándar, compatible con llama.cpp y motores habituales |
+| loom-fun/Inkling-2-Mini-inco-dflash2-GGUF | No disponible (drafter) | No disponible | No disponible | No disponible | Drafter DFlash2 para Super Roc |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Inkling-2-Mini-ROCmFP4-GGUF | 26,4B totales, ~3,4B activos | Hasta 65.536 tokens (configuración de ejemplo) | Apache 2.0 | Hugging Face, requiere Super Roc |
-| thinkingmachines/Inkling-2-Mini | No disponible | No disponible | No disponible | Hugging Face (modelo base) |
+La diferencia principal frente a las otras publicaciones del mismo modelo base es el formato de cuantización: esta versión usa ROCmFP4 propietario y requiere Super Roc, mientras que la versión de unsloth emplea GGUF estándar y es portable a otros motores.
 
 ## Limitaciones y advertencias
 
-- Portabilidad muy restringida: el archivo usa el tipo de tensor ROCmFP4, que solo funciona con el motor Super Roc y no carga en llama.cpp, vLLM, Ollama ni otros motores. Esto limita enormemente su uso fuera de AMD Strix Halo.
-- Requiere release 0.22.7 o posterior de Super Roc: las versiones anteriores a 0.22.6 podían calcular mal parte de un prompt si otro programa usaba la GPU al mismo tiempo.
-- `--prompt-lookup` no está soportado para este modelo (el motor devuelve el error `inkling2_loop does not support --prompt-lookup yet`).
-- La decodificación especulativa solo funciona con peticiones greedy (temperatura 0); las peticiones con muestreo se ejecutan sin drafting.
-- La receta `tuned` cambió el redondeo en el pase de prompt en la release 0.22.5, por lo que las respuestas pueden diferir respecto a 0.22.4 (ratio de perplejidad de 0,9997 y 1,0004 en dos textos de 4K).
-- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni calidad en tareas concretas; la model card no incluye benchmarks de calidad.
-- La licencia Apache 2.0 permite uso comercial, pero las restricciones técnicas del motor Super Roc (licencia y mantenimiento del propio motor) deben verificarse por separado.
-- Las mediciones de rendimiento se hicieron con una sola petición a la vez y caché de prompt fría; el rendimiento en concurrencia no está documentado.
-- El modelo depende de artefactos externos (drafters y proyector de visión de otros repositorios), lo que añade complejidad al despliegue.
+- El archivo no carga en llama.cpp, vLLM, Ollama ni TGI; depende exclusivamente de Super Roc, lo que limita la portabilidad.
+- Se requiere la release 0.22.7 o posterior de Super Roc: las versiones anteriores a 0.22.6 podían calcular incorrectamente parte de un prompt si otro programa usaba la GPU simultáneamente.
+- La decodificación especulativa con peticiones muestreadas solo está disponible desde la release 0.26.0; en versiones anteriores el drafter solo actuaba a temperatura 0.
+- La opción --prompt-lookup se rechaza al cargar en versiones anteriores a 0.26.0.
+- Con --recipe tuned, la release 0.22.5 cambió el redondeo en la pasada de prompt, por lo que las respuestas pueden diferir respecto a 0.22.4.
+- La tasa de acierto en tool calling reportada es de 6 de 8 casos, insuficiente para producción sin validación adicional.
+- No hay datos sobre sesgos, idiomas soportados ni rendimiento en benchmarks de calidad.
+- La licencia Apache 2.0 permite uso comercial, pero la dependencia de un runtime concreto y de hardware AMD gfx1151 condiciona el despliegue.
+- El modelo base es de tipo MoE con bucles; no se detalla el impacto de la cuantización ROCmFP4 en tareas de razonamiento más allá de los ratios de perplejidad citados.
 
 ## Enlaces
 
@@ -102,4 +107,4 @@ No se dispone de datos de benchmarks de calidad ni de especificaciones de modelo
 - Motor Super Roc: https://github.com/kingjones30/superroc
 - Releases de Super Roc: https://github.com/kingjones30/superroc/releases
 - Drafter DFlash2: https://huggingface.co/loom-fun/Inkling-2-Mini-inco-dflash2-GGUF
-- Drafter DSpark y proyector de visión: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- GGUF de unsloth (incluye drafter DSpark y proyector de visión): https://huggingface.co/unsloth/Inkling-2-Mini-GGUF

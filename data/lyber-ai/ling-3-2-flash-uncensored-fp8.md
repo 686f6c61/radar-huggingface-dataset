@@ -2,53 +2,52 @@
 
 ## Resumen
 
-Ling-3.2-flash-UNCENSORED-FP8 es una versión afinada y cuantizada a FP8 del modelo inclusionAI/Ling-3.2-flash, publicada por el usuario lyber-ai. Se trata de un modelo de lenguaje multimodal (image-text-to-text) de arquitectura MoE con aproximadamente 572.500 millones de parámetros totales, orientado a generación de texto, razonamiento, código, tool calling y flujos agénticos. La variante "UNCENSORED" indica que se ha retirado o relajado el alineamiento de seguridad del modelo base, y el sufijo FP8 señala que los pesos se distribuyen en precisión de 8 bits para reducir el espacio en disco y los requisitos de memoria.
+Ling-3.2-flash-UNCENSORED-FP8 es una variante afinada (finetune) y cuantizada en FP8 del modelo multimodal inclusionAI/Ling-3.2-flash, publicada por el usuario lyber-ai en Hugging Face. Se trata de un modelo de lenguaje y vision de arquitectura MoE (Mezcla de Expertos) bajo la clase `bailing_moe_v3_vl`, orientado a generacion de texto, razonamiento, codigo, tool calling y flujos agenticos, con soporte de contexto de hasta 1M de tokens segun las etiquetas del repositorio.
 
-El modelo base, Ling-3.2-flash, pertenece a la familia Ling de inclusionAI y emplea la arquitectura bailing_moe_v3_vl, una variante MoE con capacidades de visión. Según las etiquetas del repositorio, soporta contexto de hasta 1 millón de tokens y decodificación especulativa. Los idiomas declarados son inglés y chino.
+El modelo base pertenece a la familia Ling de inclusionAI y esta disenado para tareas image-text-to-text (pipeline declarado en el Hub). Esta variante concreta anade el calificativo "UNCENSORED", lo que indica un ajuste fino orientado a reducir los rechazos del modelo base, y se distribuye en formato FP8 para reducir el peso de los pesos respecto a la version original. El repositorio ocupa 574,7 GB y declara 572.572.234.288 parametros totales en los metadatos del Hub.
 
-La relevancia de esta ficha es doble: por un lado documenta una alternativa abierta de gran escala con licencia MIT para tareas multimodales y agénticas; por otro, advierte de que se trata de un modelo sin censura, con acceso restringido en Hugging Face y con implicaciones claras para su uso en producción.
+Su relevancia actual radica en que combina tres tendencias del ecosistema open source: modelos MoE de gran escala con ventanas de contexto muy largas, capacidades multimodales (vision-lenguaje) y despliegue en precision reducida (FP8) para abaratar la inferencia. La licencia MIT y el acceso restringido (gated) son factores a tener en cuenta antes de adoptarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | bailing_moe_v3_vl (MoE multimodal, vision-language) |
-| Parametros totales | 572.572.234.288 (~572,5 B) |
+| Arquitectura | MoE multimodal (clase `bailing_moe_v3_vl`, familia Ling / Bailing) |
+| Parametros totales | 572.572.234.288 (~572,6 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 1M tokens (según etiqueta 1m-context) |
-| Tipos de cuantizacion | FP8 (única variante publicada en este repo); otras cuantizaciones del base no confirmadas |
-| Idiomas soportados | inglés (en), chino (zh) |
+| Longitud de contexto | 1M tokens (segun etiqueta `1m-context`) |
+| Tipos de cuantizacion | FP8 (variante publicada); no se detallan otras |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (transformers, custom_code) |
+| Formato de pesos | safetensors (libreria transformers, `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura bailing_moe_v3_vl, un transformer con mezcla de expertos (MoE) extendido con capacidades de visión, según indican las etiquetas del repositorio. El pipeline declarado es image-text-to-text, lo que confirma la entrada conjunta de imágenes y texto. El repositorio incluye código personalizado (custom_code), lo que implica que la carga del modelo requiere confiar en módulos de modelado provistos por el autor y no solo en transformers estándar.
+La arquitectura declarada es `bailing_moe_v3_vl`, un transformer de tipo Mezcla de Expertos (MoE) con modulo de vision integrado, lo que habilita el pipeline image-text-to-text. El modelo base es `inclusionAI/Ling-3.2-flash`, sobre el que lyber-ai ha realizado un finetune adicional. Las etiquetas del repositorio mencionan decodificacion especulativa (`speculative-decoding`), razonamiento, codigo, tool calling y capacidades agenticas como rasgos del modelo.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron fases de RLHF o DPO en el modelo base. Las etiquetas mencionan razonamiento, coding, tool-calling y agentic, además de decodificación especulativa, pero no se aportan cifras concretas. La variante publicada aquí es un fine-tune "uncensored" del base inclusionAI/Ling-3.2-flash, cuantizado a FP8; no se documentan en la información disponible los detalles del proceso de fine-tuning ni del alineamiento retirado.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otras fases de alineacion. Tampoco se detalla el proceso de cuantizacion a FP8 (esquema de escalado, granularidad por tensor o por canal) ni el procedimiento de "uncensoring" aplicado. La presencia de `custom_code` indica que la carga requiere `trust_remote_code=True` en transformers.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento (etiquetas think según la model card del base, no verificable aquí).
-- Generación y asistencia de código.
-- Tool calling / function calling.
-- Flujos agénticos y razonamiento multi-paso (etiqueta agentic).
-- Procesamiento de imágenes junto con texto (image-text-to-text).
-- Contexto largo de hasta 1M tokens (según etiqueta).
-- Soporte multilingüe limitado a inglés y chino.
-- Decodificación especulativa para acelerar inferencia (según etiqueta).
-- Variante sin censura: no aplica filtros de seguridad del modelo base.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento multi-paso y modo de pensamiento (etiquetas think, segun las etiquetas de razonamiento declaradas).
+- Generacion y asistencia de codigo.
+- Tool calling / function calling para integracion con herramientas externas.
+- Flujos agenticos con razonamiento multi-paso.
+- Capacidades multimodales de vision-lenguaje (entrada de imagen y texto, salida de texto).
+- Contexto extendido de hasta 1M tokens, adecuado para documentos largos y conversaciones multi-turno extensas.
+- Decodificacion especulativa como tecnica de aceleracion de inferencia.
+- Ajuste fino orientado a reducir rechazos ("UNCENSORED"), con menor propension a negativas del modelo base.
 
 ## Casos de uso
 
-- Análisis de documentos extensos con imágenes: gracias a su ventana de hasta 1M tokens, puede procesar informes, contratos o manuales completos junto con figuras y tablas en una sola pasada, sin trocear el contenido.
-- Asistencia de código en pipelines de CI/CD: el soporte de tool calling permite integrarlo en herramientas que consultan repositorios, ejecutan tests o generan parches automáticos.
-- Agentes autónomos multi-paso: la combinación de razonamiento, tool calling y contexto largo lo hace adecuado para orquestar tareas que requieren varias llamadas a APIs y mantener el estado de la conversación.
-- Atención al cliente técnica: conversaciones multi-turno con historial amplio, incluyendo capturas de pantalla o diagramas enviados por el usuario, gracias a la entrada multimodal.
-- Investigación sobre alineamiento y seguridad: al ser una variante sin censura, sirve para estudiar comportamientos del modelo base sin filtros, comparar respuestas y evaluar riesgos de forma controlada.
-- Extracción de información de documentación técnica: procesamiento de manuales con diagramas para responder preguntas concretas o generar resúmenes estructurados.
-- Prototipado de asistentes multimodales en investigación: su licencia MIT y su naturaleza abierta facilitan experimentación académica, siempre que se asuma la responsabilidad sobre el contenido generado.
+- Analisis de documentos extensos: el contexto de 1M tokens permite procesar informes, contratos o bases de codigo completas en una sola pasada sin fragmentacion agresiva, manteniendo coherencia entre secciones.
+- Atencion al cliente automatizada: conversaciones multi-turno con historial largo y soporte de tool calling para consultar sistemas internos (pedidos, estado de cuenta) sin perder el contexto previo.
+- Generacion de codigo en produccion: integracion en pipelines de CI/CD para revision, generacion de tests o refactorizacion, aprovechando el soporte de function calling y razonamiento.
+- Agentes autonomos: orquestacion de tareas multi-paso donde el modelo planifica, invoca herramientas y verifica resultados intermedios.
+- Procesamiento de imagenes con texto asociado: extraccion de informacion de capturas, diagramas o documentos escaneados combinada con razonamiento textual.
+- Investigacion y prototipado sin restricciones de rechazo: escenarios de red teaming, evaluacion de sesgos o generacion de contenido sensible en entornos controlados donde el filtrado del modelo base resulta limitante.
+- Asistencia bilingue ingles-chino: traduccion, resumen y generacion en ambos idiomas dentro de un mismo flujo.
 
 ## Benchmarks y rendimiento
 
@@ -56,35 +55,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos FP8 y ~572,5 B de parámetros, el peso del modelo ronda los 570 GB; se necesita al menos esa cantidad de memoria agregada, más overhead de activaciones y KV cache.
-- GPU recomendadas: clústeres de H100 (80 GB) o H200 (141 GB) en número suficiente (del orden de 8 o más por nodo según paralelismo); A100 de 80 GB también podría servir con tensor parallelism amplio, aunque con menor margen.
-- GPU de consumo: no cabe en ninguna GPU consumer actual (RTX 4090 con 24 GB, etc.) sin cuantizaciones mucho más agresivas que no se distribuyen en este repositorio.
-- Opciones de despliegue: transformers con custom_code (requerido por la arquitectura), vLLM o TGI si soportan bailing_moe_v3_vl (no confirmado), llama.cpp/Ollama no aplicables por tamaño y por formato FP8.
-- Latencia y throughput: no disponibles; dependen fuertemente del hardware, del paralelismo y de si se activa decodificación especulativa.
+- VRAM estimada para inferencia: con ~572,6 B de parametros en FP8 (1 byte por parametro), los pesos ocupan aproximadamente 573 GB, por lo que la inferencia requiere multiples GPU de alta capacidad de memoria (del orden de 8x H100 80 GB o similar) o tecnicas de offloading.
+- GPU recomendadas: H100, H200, B200 o A100 de 80 GB en configuraciones multi-GPU; no cabe en GPU de consumo.
+- GPU de consumo: no es viable en RTX 4090, 3090 ni similares por el tamano de los pesos.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (formato nativo safetensors); vLLM, TGI, llama.cpp u Ollama no estan confirmados para esta arquitectura y formato FP8 en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Ling-3.2-flash-UNCENSORED-FP8 | ~572,5 B (MoE) | 1M | MIT | Variante sin censura y FP8 del base |
-| inclusionAI/Ling-3.2-flash | no disponible | 1M (según etiquetas del base) | no disponible en esta ficha | Modelo base con alineamiento |
-| Otros MoE abiertos de escala similar | no disponible | no disponible | no disponible | Sin datos verificables en la información proporcionada |
+| Ling-3.2-flash-UNCENSORED-FP8 (este) | ~572,6 B (MoE) | 1M | MIT | Finetune sin censura, FP8, multimodal, acceso gated |
+| inclusionAI/Ling-3.2-flash (base) | no disponible | no disponible | no disponible | Modelo base oficial; sin ajuste "uncensored" |
+| Otros MoE multimodales de escala similar | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: no aplica los filtros de seguridad del base; puede generar contenido dañino, ofensivo o ilegal. Requiere moderación externa en cualquier despliegue.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de gran escala; no hay datos específicos de evaluación en esta variante.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está garantizado ni evaluado.
-- Licencia MIT declarada, pero el acceso está restringido (gated) en Hugging Face: es necesario aceptar condiciones antes de descargar.
-- El repositorio usa custom_code: la carga implica ejecutar código del autor, con el riesgo de seguridad asociado.
-- Tamaño muy elevado (~574,7 GB en el repo): inviable en hardware de consumo y costoso en infraestructura cloud.
-- No se documentan detalles del fine-tuning ni del proceso de eliminación de alineamiento; la calidad y estabilidad del modelo respecto al base no están verificadas.
-- Uso comercial: la licencia MIT lo permite en principio, pero la ausencia de censura traslada toda la responsabilidad legal y ética al desplegador.
+- El ajuste "UNCENSORED" reduce los filtros de seguridad del modelo base, lo que incrementa el riesgo de generar contenido inapropiado, sesgado o danino; requiere salvaguardas adicionales en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de gran escala, no cuantificado en la informacion disponible.
+- Soporte idiomatico limitado a ingles y chino; el rendimiento en castellano no esta garantizado ni documentado.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede complicar la automatizacion de despliegues.
+- El repositorio ocupa 574,7 GB, lo que implica requisitos de almacenamiento y ancho de banda considerables.
+- Requiere `trust_remote_code=True` por el uso de `custom_code`, con la superficie de riesgo que ello conlleva al ejecutar codigo del repositorio.
+- No se documentan los detalles del proceso de cuantizacion FP8 ni posibles perdidas de precision frente al modelo base.
+- La licencia MIT permite uso comercial, pero el acceso gated y el origen del finetune deben revisarse para cumplimiento normativo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lyber-ai/Ling-3.2-flash-UNCENSORED-FP8
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-flash
-- Organización inclusionAI en Hugging Face: https://huggingface.co/inclusionAI

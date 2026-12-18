@@ -2,99 +2,97 @@
 
 ## Resumen
 
-`nehi-h/modernbert_reazon-speech-large_L3_student` es un modelo de grafema-a-fonema (G2P) para japones disenado especificamente para inferencia en streaming sobre CPU. Lo desarrolla el usuario nehi-h y se deriva por destilacion del modelo profesor `nehi-h/modernbert_reazon-speech-large_L10_teacher`, que a su vez parte de `sbintuitions/modernbert-ja-30m`. Su proposito no es generar texto, sino decidir en tiempo real cuando un fragmento de texto japones ya puede convertirse en fonemas de forma estable, habilitando sintesis de voz (TTS) de baja latencia.
+`nehi-h/modernbert_reazon-speech-large_L3_student` es un modelo encoder de 3 capas basado en ModernBERT, derivado por destilacion de `sbintuitions/modernbert-ja-30m`, especializado en la tarea G2P (grapheme-to-phoneme) en japones con capacidad de streaming. Su proposito no es generar texto, sino decidir en tiempo real si el modelo dispone de contexto suficiente para emitir la pronunciacion de un caracter o debe esperar a recibir mas entrada (decision de "hold" o look-ahead). Forma parte del proyecto `stream_jpg2p` (Streaming Japanese G2P with Adaptive Look-ahead Optimization).
 
-La arquitectura es un encoder ModernBERT reducido a 3 capas con una cabeza de decision de retencion (`needs_hold`) y una cabeza auxiliar de lenguaje que se elimina en la exportacion a ONNX. El resultado es un unico fichero ONNX de 28,52 MB cuantizado a INT8 dinamico, pensado para ejecutarse en un solo hilo de CPU. Es relevante porque demuestra que tareas de G2P con look-ahead adaptativo pueden resolverse con modelos de decenas de megabytes en lugar de depender de analizadores morfologicos pesados o de modelos grandes en GPU.
+El modelo se ha destilado a partir de un teacher de 10 capas (`nehi-h/modernbert_reazon-speech-large_L10_teacher`) sobre el corpus ReazonSpeech large (2.186.110 enunciados), y se distribuye en formato ONNX con cuantizacion INT8 dinamica de 28,52 MB. La cabeza LM se elimina en la exportacion (`aux_only`), quedando solo el encoder de 3 capas y las cabezas de clasificacion de hold. Esta disenado para inferencia en CPU con un solo hilo, lo que lo hace adecuado para TTS de baja latencia en dispositivos sin GPU.
 
-El modelo se integra en la libreria `stream_jpg2p` (Streaming Japanese G2P with Adaptive Look-ahead Optimization) y esta entrenado sobre el corpus ReazonSpeech large. Su licencia MIT y su formato ONNX lo hacen directamente desplegable en entornos de produccion con recursos limitados.
+Su relevancia actual radica en el nicho concreto: G2P japones en streaming para sintesis de voz, donde la latencia efectiva y la precision fonemica son criticas. No es un modelo de proposito general y no debe evaluarse como tal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder ModernBERT de 3 capas + cabeza de decision de retencion G2P (`aux_only`); cabeza LM eliminada en inferencia |
-| Parametros totales | no disponible (derivado de `sbintuitions/modernbert-ja-30m`, tamano exacto no publicado) |
+| Arquitectura | ModernBERT encoder de 3 capas + cabeza de decision de hold G2P (`aux_only`, LM head eliminada en inferencia) |
+| Parametros totales | no disponible (derivado de `sbintuitions/modernbert-ja-30m`; el modelo base tiene ~30M, pero el student de 3 capas no reporta cifra exacta) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (operacion por caracter con `max_prefix_tokens=10` y `num_mask_tokens=3`) |
-| Tipos de cuantizacion | INT8 dinamico (MatMul + Embedding INT8 por fila) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 dinamico (MatMul + per-row INT8 Embedding) |
 | Idiomas soportados | japones (ja) |
 | Licencia | MIT |
 | Formato de pesos | ONNX (`model.int8_dynamic.onnx`, 28,52 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer tipo ModernBERT de 3 capas, obtenido por destilacion desde un profesor de 10 capas. Sobre el encoder se anaden dos cabezas: una cabeza de clasificacion de retencion (`needs_hold`) que decide si el prefijo actual es suficiente para emitir fonemas, y una cabeza auxiliar de lenguaje con vocabulario podado de 32.768 tokens que actua como perdida auxiliar de pseudo look-ahead durante el entrenamiento. En la exportacion a ONNX se descarta la cabeza LM (`aux_only`), de modo que en inferencia solo quedan el encoder de 3 capas y las cabezas de clasificacion, cuantizadas a INT8 dinamico.
+El modelo es un encoder ModernBERT de 3 capas destilado del modelo `sbintuitions/modernbert-ja-30m` (licencia MIT). Sobre el encoder se anade una cabeza de clasificacion binaria que decide si se debe retener la entrada (`needs_hold`) antes de emitir la transcripcion fonetica. En la exportacion a ONNX se elimina la cabeza LM auxiliar (`aux_only`), de modo que en inferencia solo permanecen el encoder de 3 capas y las cabezas de hold, cuantizadas con INT8 dinamico (MatMul + Embedding INT8 por fila).
 
-El entrenamiento se realizo sobre las transcripciones de ReazonSpeech large (2.186.110 enunciados) con muestreo aleatorio en fronteras de caracter, lo que ensena al modelo a decidir con prefijos parciales de texto. Se combinan la perdida de destilacion, la perdida auxiliar de lenguaje y la perdida `needs_hold`. La innovacion principal es el mecanismo de look-ahead adaptativo: en lugar de esperar a una frase completa, el modelo estima en cada caracter si la conversion a fonemas ya es estable, reduciendo la latencia efectiva del pipeline de TTS.
+El entrenamiento se realizo por destilacion desde un teacher de 10 capas (`nehi-h/modernbert_reazon-speech-large_L10_teacher`) sobre ReazonSpeech large (2.186.110 enunciados). Se emplearon tres tecnicas: muestreo aleatorio de fronteras de caracter, una perdida auxiliar de pseudo look-ahead LM con vocabulario podado de 32.768 entradas, y una perdida de hold G2P (`needs_hold`). El objetivo del diseno es reducir el lag efectivo en la emision de fonemas sin degradar la precision, permitiendo inferencia en streaming caracter a caracter.
 
 ## Capacidades
 
-- Conversion grafema-a-fonema (G2P) para japones en modo streaming, caracter a caracter.
-- Decision adaptativa de retencion (`needs_hold`): determina si el prefijo acumulado es suficiente para emitir fonemas o si conviene esperar mas contexto.
-- Prediccion de prosodia (etiquetas de acento y limites), evaluada con F1 de prosodia.
-- Inferencia en CPU con un solo hilo, sin necesidad de GPU.
-- Integracion con `pyopenjtalk-plus` para la generacion de fonemas finales.
-- Ejecucion via ONNX Runtime con cuantizacion INT8 dinamica.
-- No soporta tool calling, agentes, vision ni audio de entrada; su alcance es exclusivamente G2P.
+- Decision de look-ahead / hold para G2P japones en streaming: determina si emitir la pronunciacion de un caracter o esperar mas contexto.
+- Conversion grapheme-to-phoneme (G2P) en japones, integrada en el pipeline `stream_jpg2p` junto con `pyopenjtalk-plus`.
+- Inferencia en CPU con un solo hilo, orientada a baja latencia (0,338 ms/caracter de media en el benchmark reportado).
+- Procesamiento incremental caracter a caracter con operacion `feed` y `flush`.
+- No soporta generacion de texto libre, tool calling, agentes, vision, audio ni razonamiento multi-paso; la cabeza LM se elimina en inferencia.
+- Capacidad multilingue: solo japones.
 
 ## Casos de uso
 
-- Sintesis de voz en streaming de baja latencia: el modelo decide en cada caracter si ya puede emitir fonemas, permitiendo que un sistema TTS japones empiece a hablar antes de recibir la frase completa, con un lag efectivo de 0,92 caracteres.
-- Lectores de pantalla y accesibilidad: conversion en tiempo real de texto japones a fonemas para narracion, ejecutable en CPU de dispositivos modestos gracias a sus 28,52 MB en INT8.
-- Asistentes de voz embebidos: integracion en dispositivos sin GPU (Raspberry Pi, moviles, electrodomesticos) donde un modelo ONNX de un solo hilo es viable.
-- Subtitulado y doblaje automatizado: alineacion de fonemas con texto parcial para generar audio sincronizado mientras se recibe la transcripcion.
-- Kioscos y sistemas de atencion al cliente por voz: respuesta hablada inmediata en japones sin esperar a la segmentacion morfologica completa de la frase.
-- Investigacion en G2P y destilacion: modelo pequeno y reproducible para experimentar con look-ahead adaptativo, cuantizacion INT8 y destilacion de encoders ModernBERT.
-- Pipelines de TTS en produccion con restricciones de coste: su licencia MIT y su formato ONNX permiten desplegarlo en contenedores ligeros sin dependencias de frameworks de deep learning pesados.
+- Sintesis de voz (TTS) en tiempo real en dispositivos sin GPU: el modelo decide en streaming cuando emitir cada fonema, con 0,338 ms/caracter y 0,651 ms p95 en un hilo de CPU, lo que permite alimentar un sintetizador con latencia efectiva de 0,92 caracteres.
+- TTS embebido en aplicaciones de escritorio o moviles: al ocupar 28,52 MB en ONNX INT8 y ejecutarse en CPU, cabe en dispositivos con recursos limitados sin necesidad de GPU.
+- Lectura por voz de texto japones en asistentes conversacionales: el pipeline `stream_jpg2p` consume caracteres a medida que llegan (por ejemplo, de un LLM en streaming) y emite fonemas sin esperar a la frase completa.
+- Sistemas de accesibilidad (lectores de pantalla en japones): la decision de hold adaptativa evita errores de pronunciacion en fronteras de caracter sin introducir latencia excesiva.
+- Evaluacion y prototipado de pipelines G2P: el modelo sirve como componente de referencia para comparar estrategias de look-ahead en investigacion sobre G2P en streaming.
+- Integracion en pipelines de CI/CD de TTS: al ser un artefacto ONNX pequeno y determinista, puede versionarse y validarse con el benchmark JSUT `basic5000` en cada cambio.
+- Subtitulado o doblaje automatizado en japones: la baja latencia por caracter permite sincronizar la sintesis con la llegada de texto en tiempo real.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre JSUT `basic5000` (4.800 frases, 1 hilo de CPU, `pyopenjtalk-plus` 0.4.1.post10, ONNX Runtime en Apple Silicon M5, `internal_threshold=0.25`):
+Evaluacion sobre JSUT `basic5000` (4.800 frases, 1 hilo de CPU, `pyopenjtalk-plus` 0.4.1.post10 + ONNX Runtime en Apple Silicon M5, `internal_threshold=0.25`):
 
 | Metrica | Valor |
-|---|---:|
-| Lag efectivo [caracteres] (p95) | 0,92 (3,05) |
+|---|---|
+| Effective Lag [chars] (p95) | 0,92 (3,05) |
 | PER [%] (Phoneme Exact [%]) | 1,58 (75,17) |
-| F1 de prosodia [%] | 84,23 |
-| Tiempo por paso [ms/caracter] | 0,338 |
-| Tiempo por paso p95 [ms] | 0,651 |
+| Prosody F1 [%] | 84,23 |
+| Step Time [ms/char] | 0,338 |
+| Step Time p95 [ms] | 0,651 |
 
-No se han publicado comparaciones con otros modelos G2P en la informacion disponible.
+No se han publicado resultados comparativos con otros modelos G2P en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo esta disenado para CPU.
-- Memoria RAM: el fichero ONNX ocupa 28,52 MB, por lo que el consumo de memoria es minimo (del orden de decenas de MB incluyendo el runtime).
-- GPU recomendadas: no aplica; el benchmark se realizo en CPU Apple Silicon M5 con 1 hilo.
-- Cabe en cualquier CPU consumer, incluidas arquitecturas ARM y dispositivos embebidos.
-- Despliegue mediante ONNX Runtime (libreria `onnxruntime`), a traves de la libreria `stream_jpg2p`.
-- Latencia medida: 0,338 ms por caracter de media y 0,651 ms en p95 con un solo hilo, lo que permite procesar mas de 2.900 caracteres por segundo en ese entorno.
+- VRAM estimada: no aplica; el modelo esta disenado para inferencia en CPU. El artefacto ONNX INT8 ocupa 28,52 MB.
+- GPU recomendadas: no requerida; el benchmark se ejecuta en CPU (Apple Silicon M5, 1 hilo).
+- Cabe en cualquier CPU consumer y en dispositivos embebidos; no necesita GPU dedicada.
+- Opciones de despliegue: ONNX Runtime (libreria `onnxruntime`), a traves del paquete `stream_jpg2p` (`OnnxModernBertLookahead`, `StreamingG2P`).
+- Latencia y throughput estimados: 0,338 ms/caracter de media y 0,651 ms p95 con 1 hilo de CPU en Apple Silicon M5; el throughput no se reporta explicitamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| modernbert_reazon-speech-large_L3_student | Encoder ModernBERT 3 capas + cabeza G2P | no disponible | no disponible | MIT | ONNX INT8 |
-| modernbert_reazon-speech-large_L10_teacher | Encoder ModernBERT 10 capas + cabeza G2P | no disponible | no disponible | MIT | no disponible |
-| sbintuitions/modernbert-ja-30m | Encoder ModernBERT japones (modelo base) | ~30M (segun nombre) | no disponible | MIT | safetensors |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `nehi-h/modernbert_reazon-speech-large_L3_student` | Encoder ModernBERT 3 capas + hold head, ONNX INT8 | no disponible (~30M base) | no disponible | PER 1,58 %, Prosody F1 84,23 %, lag 0,92 chars | MIT | Hugging Face |
+| `nehi-h/modernbert_reazon-speech-large_L10_teacher` | Encoder ModernBERT 10 capas (teacher) | no disponible | no disponible | no disponible en la informacion | no disponible | Hugging Face |
+| `sbintuitions/modernbert-ja-30m` | Encoder ModernBERT japones | ~30M | no disponible | no disponible en la informacion | MIT | Hugging Face |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa de calidad.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en G2P japones: no genera texto, no responde a instrucciones y no admite otros idiomas.
-- Depende de `pyopenjtalk-plus` para la conversion final a fonemas; el modelo solo decide el momento de emision.
-- El rendimiento se ha medido con `internal_threshold=0.25`; cambiar este umbral altera el equilibrio entre lag y precision.
-- La evaluacion se limita a JSUT `basic5000`; el comportamiento en dominios muy distintos (texto cientifico, nombres propios, jerga) no esta documentado.
-- Riesgo de errores en la lectura de kanji ambiguos o compuestos poco frecuentes, inherente a cualquier G2P.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria independiente.
-- Aunque la licencia del modelo es MIT, el corpus de entrenamiento (ReazonSpeech large) es CDLA-Sharing-1.0 y el de evaluacion (JSUT) es CC-BY-SA-4.0; conviene revisar las obligaciones de atribucion derivadas de los datos.
-- El modelo base `sbintuitions/modernbert-ja-30m` es MIT, compatible con uso comercial.
+- Modelo de proposito muy especifico (G2P japones en streaming); no es un modelo de generacion de texto ni de proposito general.
+- Solo soporta japones; no hay capacidades multilingues.
+- La cabeza LM se elimina en inferencia (`aux_only`), por lo que no puede usarse para tareas de lenguaje general.
+- El rendimiento reportado se ha medido con `pyopenjtalk-plus` 0.4.1.post10, ONNX Runtime, Apple Silicon M5, 1 hilo y `internal_threshold=0.25`; otros entornos o umbrales pueden variar los resultados.
+- Riesgo de alucinacion no aplica en el sentido habitual, pero si hay riesgo de errores de pronunciacion en fronteras de caracter segun la decision de hold.
+- La licencia MIT cubre pesos y codigo; el corpus de entrenamiento (ReazonSpeech large) es CDLA-Sharing-1.0 y el de evaluacion (`sarulab-speech/jsut-label`) es CC-BY-SA-4.0, con las obligaciones que ello implica.
+- El repo figura con 0 descargas y 0 likes; es un modelo reciente y poco validado por la comunidad.
+- El tamano del repo en Hugging Face figura como 0.0 GB, lo que puede indicar metadatos incompletos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nehi-h/modernbert_reazon-speech-large_L3_student
 - Modelo base: https://huggingface.co/sbintuitions/modernbert-ja-30m
-- Repositorio de la libreria: https://github.com/i17oonaka-h/stream_jpg2p
-- Corpus de evaluacion JSUT: https://huggingface.co/datasets/sarulab-speech/jsut-label
-- Modelo profesor: `nehi-h/modernbert_reazon-speech-large_L10_teacher` (referenciado en la model card; URL no proporcionada)
+- Repositorio `stream_jpg2p`: https://github.com/i17oonaka-h/stream_jpg2p
+- Teacher (referenciado en la model card): `nehi-h/modernbert_reazon-speech-large_L10_teacher` (URL no proporcionada en la informacion disponible)
+- Corpus de evaluacion `sarulab-speech/jsut-label` (referenciado; URL no proporcionada en la informacion disponible)

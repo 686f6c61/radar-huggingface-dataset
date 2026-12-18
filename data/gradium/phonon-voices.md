@@ -2,114 +2,86 @@
 
 ## Resumen
 
-`gradium/phonon-voices` es un repositorio de embeddings de voz, no un modelo de lenguaje: contiene 102 identidades de hablante listas para usar con Phonon S, el modelo de síntesis de voz (text-to-speech) de 31 millones de parámetros de Gradium. Cada voz es un fichero `.safetensors` con un único tensor `speaker_wavs` de forma 1×512×125 en float32, que Phonon consume directamente como condicionamiento de hablante. El repositorio combina 90 voces del catálogo comercial de Gradium con 12 voces de personaje en inglés, y cubre 5 idiomas repartidos en 7 locales (inglés de EE. UU. y de Reino Unido, francés, alemán, español de España y de México, y portugués de Brasil).
+`gradium/phonon-voices` es un repositorio de 165 embeddings de voz (voice embeddings) para los modelos de síntesis de voz (TTS) de la familia Phonon, desarrollados por Gradium, una startup francesa especializada en IA vocal. No es un modelo generativo en sí: cada voz es un fichero `.safetensors` con un único tensor `speaker_wavs` de dimensiones 1×512×125 en float32 (formato identificado como `ba7a5a45@300`), que los modelos Phonon consumen directamente sin necesidad de clonación.
 
-Gradium es una start-up francesa de IA vocal que se presentó públicamente en diciembre de 2025 y comercializa una API en tiempo real para agentes de voz; este repositorio es la parte abierta de su stack, publicada bajo licencia Apache 2.0. Su valor práctico es que evita el coste de registrar y entrenar voces propias: el desarrollador descarga el embedding de la voz que quiere y la usa con el modelo, sin proceso de clonación.
+El repositorio cubre 153 voces del catálogo de Gradium en 17 locales más 12 voces de personaje en inglés. La distribución por idioma incluye 42 voces en inglés (US y UK), 25 en español, 15 en francés, 13 en alemán, 12 en portugués y entre 5 y 6 voces para italiano, árabe, hindi, sueco, coreano, polaco, neerlandés, finés, noruego y japonés. Cada voz dispone de una muestra de audio reproducible en la propia model card, generada con el modelo Phonon 40m de su idioma correspondiente o con Phonon S (31M) para el resto.
 
-Es relevante ahora porque fija un formato de embedding de hablante versionado (`ba7a5a45@300`) y porque el tamaño es mínimo (unos 250 KiB por voz, alrededor de 25 MB para las 102 voces), lo que permite versionar el catálogo completo en un repositorio de código o servirlo desde cualquier CDN sin infraestructura adicional.
+Su relevancia radica en que proporciona un catálogo listo para producción de timbres vocales preentrenados bajo licencia Apache 2.0, lo que permite a desarrolladores integrar voces consistentes en aplicaciones TTS sin entrenar embeddings propios ni recurrir a clonación de voz.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no aplica al repositorio, que solo contiene embeddings de hablante. El modelo asociado es Phonon S (31 M de parámetros, TTS); su arquitectura interna no se detalla en la información disponible |
-| Parámetros totales | 31 M (modelo Phonon S). El repositorio no incluye pesos de modelo: son 102 tensores de hablante de 64.000 valores float32 cada uno |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica. Cada embedding es un tensor de 1×512×125 en float32 (125 tramas de 512 dimensiones) |
-| Tipos de cuantización | no disponible. Los embeddings se distribuyen en float32 y no se documentan variantes cuantizadas |
-| Idiomas soportados | inglés (en-US y en-GB), francés, alemán, español (España y México) y portugués (Brasil): 5 idiomas, 7 locales |
-| Licencia | Apache 2.0 (repositorio de embeddings) |
-| Formato de pesos | safetensors; un tensor por voz (`speaker_wavs`), formato `ba7a5a45@300`, 1×512×125, float32 |
-| Número de voces | 102 (48 femeninas, 42 masculinas, 12 de personaje) |
-| Muestras de audio | ficheros `.ogg` en `samples/{idioma}/{locale}/{género}/`, una muestra por voz renderizada con Phonon S (31 M) |
-| Tamaño del repositorio | 0,0 GB según los metadatos de Hugging Face; el cálculo por tensor da unos 250 KiB por voz y unos 25 MB para el catálogo completo |
-| Descargas y likes | 0 descargas, 13 likes en el momento de la consulta |
-| Fecha de publicación | 19 de octubre de 2026; última actualización el 20 de octubre de 2026 |
+| Arquitectura | Embeddings de voz para modelos TTS Phonon (tensor `speaker_wavs`, 1×512×125, float32, formato `ba7a5a45@300`) |
+| Parametros totales | No aplica (no es un modelo generativo; cada fichero es un embedding de voz) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (tensores float32) |
+| Idiomas soportados | 17 locales: en (US/UK), fr, de, es (ES/MX), pt, it, ar, hi, sv, ko, pl, nl, fi, no, ja |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.safetensors` (un tensor `speaker_wavs` por voz) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena nada: distribuye el resultado del pipeline de voces de Gradium. Cada fichero contiene un único tensor `speaker_wavs` con 125 tramas de 512 dimensiones, es decir, una secuencia de embeddings acústicos que condiciona al modelo TTS sobre la identidad del hablante. El identificador de formato `ba7a5a45@300` sugiere un esquema versionado (hash de formato más número de versión) que Phonon usa para validar la compatibilidad del embedding antes de cargarlo. No se documenta si estos vectores provienen de un encoder de hablante, de un extractor tipo x-vector o de un módulo de atención sobre mel-espectrogramas.
+El repositorio no contiene pesos de un modelo neuronal completo, sino un conjunto de embeddings de hablante diseñados para ser consumidos por los modelos TTS de la familia Phonon. Según la model card, cada voz se almacena como un tensor `speaker_wavs` de forma 1×512×125 en float32, empaquetado en `.safetensors` con el identificador de formato `ba7a5a45@300`. El uso es directo: el modelo Phonon carga el embedding y sintetiza voz con ese timbre, sin pasar por un proceso de clonación a partir de audio de referencia.
 
-No hay información pública en la documentación disponible sobre el número de tokens de entrenamiento de Phonon S, la composición del dataset, el uso de RLHF o DPO ni las técnicas de decodificación empleadas. Tampoco se detalla el vocoder o decodificador de audio ni si existe control explícito de prosodia o emoción. La única innovación verificable es el propio formato de embedding: un condicionamiento compacto y fijo, sin clonación en tiempo de inferencia, que evita los riesgos y la latencia de los sistemas de voice cloning zero-shot.
-
-Composición del catálogo:
-
-| Idioma | Femeninas | Masculinas | Personajes | Total |
-|---|---:|---:|---:|---:|
-| Inglés (US y UK) | 13 | 12 | 12 | 37 |
-| Francés | 9 | 6 | 0 | 15 |
-| Alemán | 7 | 6 | 0 | 13 |
-| Español (ES y MX) | 13 | 12 | 0 | 25 |
-| Portugués (BR) | 6 | 6 | 0 | 12 |
-| Total | 48 | 42 | 12 | 102 |
+Las muestras de audio incluidas en la model card se generaron con dos variantes de modelo según el idioma: las voces de italiano, árabe, hindi, sueco, coreano, polaco, neerlandés, finés, noruego y japonés se sintetizaron con el modelo Phonon 40m específico de cada lengua, mientras que el resto utilizó Phonon S (31M). No se proporcionan detalles sobre el dataset de entrenamiento de los embeddings, el número de tokens, ni si hubo etapas de ajuste fino o preferencias (RLHF/DPO); estos datos figuran como no disponibles.
 
 ## Capacidades
 
-- Condicionamiento de hablante para TTS: selecciona una identidad vocal concreta de las 102 disponibles cargando su embedding en Phonon S; no hay clonación ni ajuste fino.
-- Cobertura multilingüe en 5 idiomas y 7 locales: en-US, en-GB, fr, de, es-ES, es-MX y pt-BR.
-- 12 voces de personaje en inglés, orientadas a contenidos narrativos, videojuegos y doblaje creativo, además de las 90 voces de catálogo.
-- Selección por identificador estable: cada voz tiene un `voice_id` de 16 caracteres (por ejemplo, `NbpkqMVS3CJeq2j8` para Zoey), lo que permite fijar la voz en configuración y reproducir el mismo timbre entre despliegues.
-- Muestras de referencia incluidas: cada voz incluye un `.ogg` generado con Phonon S para evaluar timbre antes de integrarla.
-- Lo que no ofrece: no hay tool calling, ni razonamiento multi-paso, ni visión, ni generación de texto. Es un artefacto de condicionamiento de voz, no un LLM.
+- Catálogo de 165 voces preentrenadas: 79 femeninas, 74 masculinas y 12 voces de personaje en inglés.
+- Cobertura multilingüe en 17 locales, con variantes regionales para inglés (US y UK) y español (ES y MX).
+- Integración directa con los modelos TTS Phonon (Phonon S de 31M y Phonon 40m por idioma) mediante carga del tensor `speaker_wavs`.
+- Uso sin clonación: no requiere audio de referencia en tiempo de inferencia.
+- Muestras de audio por voz incluidas en la model card para evaluación previa.
+- No se documentan capacidades de tool calling, razonamiento, visión, audio de entrada ni modos de pensamiento, al no tratarse de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Agents de voz en atención al cliente: se fija un `voice_id` por mercado (por ejemplo, es-ES frente a es-MX) y se sirve el embedding al motor TTS de Gradium, de forma que la identidad vocal sea consistente entre sesiones y canales sin reentrenar nada.
-- Doblaje y localización de vídeo: al existir voces nativas en fr, de, es y pt, se puede asignar una voz distinta por idioma manteniendo un registro similar (48 voces femeninas y 42 masculinas para emparejar), con el ahorro de no tener que grabar talento para prototipos.
-- Audiolibros y contenido editorial: las 12 voces de personaje en inglés permiten separar narrador y diálogos dentro de una misma producción sin salir del conjunto de embeddings aprobados.
-- Avisos y sistemas IVR telefónicos: el embedding de 250 KiB se carga en memoria desde disco o CDN, lo que encaja en despliegues con arranque en frío frecuente y contenedores pequeños.
-- E-learning y accesibilidad: lectura de pantalla y locución de materiales en cinco idiomas con una voz estable por curso, evitando la variabilidad de los sistemas de clonación zero-shot.
-- Videojuegos y prototipado de NPC: asignación de voces de personaje por identificador en el árbol de diálogos y sustitución posterior por grabaciones reales sin cambiar la lógica de integración.
-- Pruebas A/B de identidad de marca: al ser ficheros independientes, se pueden versionar distintas voces por rama de producto y medir preferencia con las muestras incluidas antes de comprometerse con una.
+- Asistentes de voz multiidioma: seleccionar un embedding por locale (por ejemplo, una voz española para usuarios de España y otra mexicana para LatAm) y pasarlo al modelo Phonon correspondiente para mantener un timbre consistente en toda la aplicación.
+- Atención al cliente automatizada: asignar voces distintas por departamento o marca (voces femeninas y masculinas del catálogo inglés o español) para diferenciar flujos de soporte, ventas o reclamaciones sin entrenar embeddings propios.
+- Audiolibros y narración de contenidos: usar las 12 voces de personaje en inglés para distinguir narrador y diálogos, o combinar varias voces del catálogo para proyectos de ficción sonora.
+- Sistemas de megafonía y anuncios dinámicos: generar avisos en transporte, aeropuertos o comercios en varios idiomas (árabe, hindi, polaco, neerlandés, etc.) aprovechando la cobertura de 17 locales.
+- Integración en IVR telefónico: desplegar el modelo Phonon S (31M) con un embedding del catálogo para respuestas de voz de baja latencia en centralitas virtuales, dado el tamaño reducido del modelo.
+- Localización de contenidos audiovisuales: doblar vídeos o tutoriales a varios idiomas manteniendo un timbre coherente entre versiones mediante el mismo embedding cuando el locale lo permite.
+- Prototipado rápido de productos de voz: evaluar las muestras `.ogg` de la model card antes de integrar el embedding en producción, reduciendo el coste de selección de voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-No hay datos de MOS, similitud de hablante (SECS), tasa de error de pronunciación ni métricas de latencia o RTF para Phonon S con estos embeddings. Las únicas referencias cualitativas son las muestras `.ogg` publicadas por voz.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Almacenamiento: unos 250 KiB por voz en float32; el catálogo completo de 102 voces ocupa aproximadamente 25 MB, por lo que cabe en cualquier imagen de contenedor.
-- VRAM para el modelo: Phonon S tiene 31 M de parámetros; en float32 los pesos ocupan unos 124 MB, en float16 unos 62 MB y en int8 unos 31 MB. Hay que sumar las activaciones, el decodificador de audio y las cachés internas, cuyo consumo no está documentado.
-- GPU recomendadas: cualquier GPU consumer sirve por tamaño (RTX 3060, RTX 4060, RTX 4090, e incluso iGPU con suficiente memoria compartida); para despliegues en servidor, A100 o H100 están sobradamente dimensionadas y solo se justifican por agregación de concurrencia.
-- CPU: el tamaño del modelo hace viable la inferencia en CPU, aunque no se publican medidas de latencia ni de tiempo real (RTF) que lo confirmen.
-- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama o TGI, porque el artefacto no es un modelo generativo de texto. La integración documentada es la API y el SDK oficial de Gradium, o la carga del tensor `speaker_wavs` en una instancia de Phonon S.
-- Latencia y throughput: no disponible. No se han publicado cifras de RTF, ni de peticiones por segundo, ni de coste por millón de caracteres.
+- VRAM estimada para inferencia: no disponible para los embeddings en sí, que son ficheros de muy pequeño tamaño (tensor float32 de 1×512×125, del orden de decenas de KB por voz). El requisito real depende del modelo TTS Phonon que consuma el embedding.
+- GPU recomendadas: no disponible en la información proporcionada. Los modelos Phonon referenciados (31M y 40m) son de tamaño reducido y, por su número de parámetros, son aptos para GPU de consumo, aunque no se especifican modelos concretos.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de los modelos Phonon (31M y 40m), pero no se confirma en la documentación disponible.
+- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI; el consumo se realiza a través de los modelos Phonon de Gradium).
+- Latencia y throughput: no disponible para este repositorio. La web de Gradium menciona 74 ms hasta el primer audio para su API TTS, pero no se asocia específicamente a estos embeddings.
 
 ## Comparativa con modelos similares
 
-No se han encontrado en la información proporcionada modelos directamente comparables. La tabla siguiente recoge alternativas del ecosistema abierto de TTS, con la advertencia de que sus datos no provienen de la documentación consultada y deben verificarse en sus repositorios.
+| Modelo | Tipo | Voces / cobertura | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| gradium/phonon-voices | Catálogo de embeddings de voz para TTS Phonon | 165 voces en 17 locales | Apache 2.0 | Hugging Face |
+| Alternativas de catálogos de voz TTS open source | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parámetros | Idiomas | Licencia | Formato de voces | Disponibilidad |
-|---|---|---|---|---|---|
-| Phonon S + phonon-voices | 31 M | 5 (7 locales) | Apache 2.0 (embeddings); licencia del modelo no disponible | 102 embeddings safetensors, sin clonación | Repositorio Hugging Face y API/SDK de Gradium |
-| Kokoro-82M | 82 M (dato no verificado en la información proporcionada) | varios | Apache 2.0 (no verificado) | ficheros de voz empaquetados (no verificado) | Hugging Face (no verificado) |
-| Piper | variable según voz (no verificado) | decenas (no verificado) | MIT (no verificado) | modelos VITS por voz (no verificado) | Repositorio del proyecto (no verificado) |
-| XTTS-v2 | ~467 M (no verificado) | multilingüe (no verificado) | Coqui Public Model License, restrictiva para uso comercial (no verificado) | clonación zero-shot con audio de referencia (no verificado) | Hugging Face (no verificado) |
-
-La diferencia conceptual relevante es que `phonon-voices` no permite clonación: el catálogo es cerrado y cada voz es un vector fijo, mientras que las alternativas basadas en zero-shot requieren audio de referencia en cada petición.
+No se dispone de información sobre modelos comparables en la búsqueda realizada; los catálogos de voces preentrenadas para TTS con licencia permisiva y cobertura multilingüe equivalente no aparecen documentados en las fuentes consultadas.
 
 ## Limitaciones y advertencias
 
-- No hay clonación: el conjunto de 102 voces es cerrado y no se documenta ningún procedimiento para generar embeddings nuevos a partir de audio propio.
-- Cobertura de idiomas limitada a inglés, francés, alemán, español y portugués; no hay voces para catalán, gallego, euskera, italiano, neerlandés ni polaco, entre otros.
-- Las 12 voces de personaje existen solo en inglés, de modo que una producción multilingüe con personajes no puede mantener el mismo elenco en los cinco idiomas.
-- La licencia Apache 2.0 cubre los ficheros de embedding, pero no se especifica la licencia de Phonon S ni las condiciones de uso comercial de las identidades vocales del catálogo Gradium. Conviene verificar los términos del servicio antes de usar estas voces en producción, especialmente en publicidad y locución.
-- Riesgo de uso indebido de la identidad vocal: al tratarse de voces de catálogo derivadas de grabaciones reales, el uso en contextos políticos, de suplantación o desinformación puede infringir condiciones adicionales no recogidas en la licencia del repositorio.
-- Sin métricas publicadas: no hay MOS, SECS ni evaluaciones de naturalidad que permitan comparar objetivamente con alternativas; la evaluación disponible es escuchar las muestras `.ogg`.
-- El repositorio registra 0 descargas y 13 likes, por lo que no existe validación externa ni informes de terceros sobre su comportamiento.
-- El TTS puede producir pronunciaciones incorrectas en nombres propios, siglas, neologismos y cambios de código de idioma; el repositorio no incluye normalización de texto ni diccionarios de pronunciación.
-- No se documenta control de emoción, velocidad ni estilo: la variabilidad expresiva depende de Phonon S y de los parámetros de inferencia, no del embedding.
-- Posible desequilibrio del catálogo: 48 voces femeninas frente a 42 masculinas, sin información sobre diversidad de edad, acento regional dentro de cada locale ni variedades no estándar.
-- Las fechas de creación y actualización de los metadatos (19 y 20 de octubre de 2026) deben tratarse con cautela si se usan para evaluar la madurez del proyecto.
+- El repositorio no incluye los modelos TTS Phonon: los embeddings solo son útiles si se dispone de acceso a los modelos Phonon de Gradium (Phonon S 31M o Phonon 40m por idioma).
+- No se documenta el proceso de entrenamiento de las voces, por lo que no es posible evaluar sesgos demográficos o acústicos de los timbres incluidos.
+- La cobertura por idioma es desigual: inglés y español concentran la mayor parte del catálogo (42 y 25 voces), mientras que finés y noruego solo tienen 5 voces cada uno.
+- No hay información sobre latencia, calidad objetiva (MOS) ni rendimiento en producción de cada voz.
+- Aunque la licencia es Apache 2.0, el uso comercial de las voces podría estar sujeto a los términos de uso de los modelos Phonon subyacentes, que no se detallan en la model card.
+- El repositorio figura con 0 descargas y tamaño de 0.0 GB en los metadatos, lo que sugiere que los ficheros podrían no estar completamente disponibles o que las métricas no se han actualizado.
+- No se especifican restricciones sobre el uso de las voces para fines sensibles (suplantación, contenido engañoso), aunque la ausencia de clonación reduce ese riesgo frente a sistemas de voice cloning.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/gradium/phonon-voices
-- Sitio de Gradium: https://gradium.ai/
-- Página de texto a voz: https://gradium.ai/text-to-speech
-- Documentación de la guía de texto a voz: https://docs.gradium.ai/guides/text-to-speech
-- Blog de lanzamiento de Gradium: https://gradium.ai/blog/gradium
-- Artículo de Le Monde sobre Gradium (2 de diciembre de 2025): https://www.lemonde.fr/economie/article/2025/12/02/gradium-nouvelle-start-up-francaise-specialiste-d-ia-vocale_6655699_3234.html
-- Artículo en Prompt Inspiration sobre Gradium (3 de diciembre de 2025): https://prompt-inspiration.com/blog/actualite/gradium-startup-ia-vocale-francaise
+- Web de Gradium: https://gradium.ai/
+- Documentación de la API de Gradium: https://docs.gradium.ai/
+- Página de Text to Speech de Gradium: https://gradium.ai/text-to-speech
+- Gradium Studio: https://studio.gradium.ai/
+- Artículo de Le Monde sobre Gradium: https://www.lemonde.fr/economie/article/2025/12/02/gradium-nouvelle-start-up-francaise-specialiste-d-ia-vocale_6655699_3234.html

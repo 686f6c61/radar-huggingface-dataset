@@ -4,8 +4,8 @@
   "slug": "loom-draft-borisbat-dasllama-formats-loom",
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/borisbat-dasllama-formats-loom",
-  "created_at": "2026-11-26T18:16:48.000Z",
-  "updated_at": "2026-11-26T18:48:57.000Z",
+  "created_at": "2026-12-15T05:19:27.000Z",
+  "updated_at": "2026-12-17T13:43:53.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,18 +13,15 @@
   "languages": [],
   "tags": [
     "loom",
-    "loom-serve",
     "gguf",
     "strix-halo",
-    "radeon-r9700",
-    "loom-target-set",
     "base_model:borisbat/dasllama-formats",
     "base_model:finetune:borisbat/dasllama-formats",
     "license:mit",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 83,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -46,11 +43,6 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Free screen recorder for Mac and PC | Loom",
-      "url": "https://www.loom.com/",
-      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …Read more"
-    },
-    {
       "title": "Log in to Loom | Loom",
       "url": "https://www.loom.com/login",
       "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …Read more"
@@ -59,6 +51,11 @@
       "title": "Moins mais mieux · Loom",
       "url": "https://www.loom.fr/",
       "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
+    },
+    {
+      "title": "Free screen recorder for Mac and PC | Loom",
+      "url": "https://www.loom.com/",
+      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …Read more"
     },
     {
       "title": "Vêtements Homme · Loom",

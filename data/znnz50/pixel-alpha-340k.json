@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "Znnz50/pixel-alpha-340K",
+  "slug": "znnz50-pixel-alpha-340k",
+  "author": "Znnz50",
+  "url": "https://huggingface.co/Znnz50/pixel-alpha-340K",
+  "created_at": "2026-12-18T16:44:28.000Z",
+  "updated_at": "2026-12-18T16:44:50.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "hybrid_lexical",
+    "text-generation",
+    "small-language-model",
+    "custom_code",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 339987,
+  "parameters_human": "339987",
+  "storage_bytes": 1362652,
+  "storage_human": "1 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

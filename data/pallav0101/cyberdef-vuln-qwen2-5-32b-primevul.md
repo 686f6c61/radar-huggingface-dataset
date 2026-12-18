@@ -2,95 +2,98 @@
 
 ## Resumen
 
-cyberdef-vuln-qwen2.5-32b-primevul es un adaptador LoRA (QLoRA de 4 bits) desarrollado por Pallav Pokhriyal sobre el modelo base Qwen/Qwen2.5-32B-Instruct. Su tarea es la deteccion defensiva de vulnerabilidades en codigo: recibe un fragmento de codigo y emite un veredicto binario (`VERDICT: VULNERABLE` o `VERDICT: SAFE`) orientado a triaje por equipos blue-team. No genera exploits ni reescribe el codigo para corregirlo.
+cyberdef-vuln-qwen2.5-32b-primevul es un adaptador LoRA (PEFT) entrenado sobre el modelo base Qwen/Qwen2.5-32B-Instruct para una tarea de seguridad defensiva: clasificar fragmentos de codigo C/C++ como vulnerables o seguros. El adaptador emite una de dos etiquetas, `VERDICT: VULNERABLE` o `VERDICT: SAFE`, y fue entrenado con QLoRA de 4 bits sobre el split de entrenamiento de PrimeVul. Lo desarrolla Pallav Pokhriyal y se publico bajo licencia MIT.
 
-El adaptador forma parte de un estudio de escalado y evaluacion cruzada entre conjuntos de datos que cubre cuatro tamanos (1.5B, 7B, 14B y 32B); este es el punto mas grande del estudio. Segun la model card, el ajuste selectivo de AUROC sobre PrimeVul pasa de 0.614 en el modelo base a 0.735 (+0.120), con un ECE calibrado de 0.056. El propio autor advierte que no supera al adaptador de 7B (0.786) y que, con n=200 casos por tamano, el error estandar del AUROC ronda 0.04, por lo que las diferencias pequenas entre tamanos quedan dentro del ruido.
+El repositorio tiene una relevancia limitada en el momento actual: el propio autor lo marca como **superseded** y retira sus resultados principales en la version 5 de su articulo (diciembre de 2026). La correccion afecta a la afirmacion de escalado del proyecto: en una muestra de 1.000 casos del mismo pool de PrimeVul, el adaptador de 7B entrenado con la misma receta obtiene AUROC 0,7664, mientras que una puntuacion basada unicamente en la longitud de la funcion alcanza 0,8205; en 537 pares emparejados por longitud (diferencia inferior al 3 %), el adaptador de 7B cae a AUROC 0,5318 (error estandar 0,0176). Este adaptador de 32B no fue controlado por longitud y la version 5 del articulo no ofrece cifras vigentes para el.
 
-El interes actual del modelo es metodologico: documenta con rigor un pipeline de ajuste fino parametrizado eficiente (PEFT) para una tarea de seguridad, con resultados recalculados a partir de salidas por caso y con una advertencia explicita sobre el modo de fallo peligroso (un falso `SAFE`). Es un adaptador de investigacion, no un clasificador listo para produccion sin supervision humana.
+Se conserva por reproducibilidad, no como detector recomendado. El modelo actual del proyecto es pallav0101/cyberdef-advisory-verify-qwen3.8-27b, con una tarea distinta (verificacion de presencia condicionada por aviso de seguridad) y un modelo base diferente (Qwen3.8-27B).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Qwen2.5-32B-Instruct) |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base Qwen2.5-32B-Instruct tiene 32B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | QLoRA 4 bits nf4 para el entrenamiento; el adaptador se distribuye en safetensors |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (adaptador); modelo base Apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA, libreria peft) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen2.5-32B-Instruct |
+| Parametros totales | No disponible (adaptador; el modelo base tiene 32B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen2.5-32B-Instruct) |
+| Tipos de cuantizacion | Entrenado con QLoRA 4-bit nf4; el adaptador se aplica sobre el base en safetensors |
+| Idiomas soportados | No disponible |
+| Licencia | MIT (adaptador); Apache-2.0 (modelo base) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea LoRA con rango r=16 y alpha=32, entrenado en modalidad QLoRA de 4 bits con cuantizacion nf4 sobre el modelo base Qwen/Qwen2.5-32B-Instruct. No se modifican los pesos del modelo base: el repositorio contiene unicamente los pesos del adaptador (0.5 GB), que se cargan con `PeftModel.from_pretrained` sobre el modelo base descargado aparte.
+El adaptador se entrena con QLoRA de 4 bits (nf4), rango r=16 y alpha=32, sobre el split de entrenamiento de PrimeVul. La tarea es de clasificacion binaria a nivel de funcion: dada una funcion C/C++, el modelo debe emitir `VERDICT: VULNERABLE` o `VERDICT: SAFE`. No se usaron salidas generadas por modelos ni de APIs comerciales como datos de entrenamiento.
 
-El entrenamiento se realizo sobre el conjunto de datos PrimeVul, orientado a deteccion de vulnerabilidades en codigo. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO; esa informacion figura, segun el autor, en el repositorio GitHub del proyecto (RESULTS.md). El autor declara que no se usaron salidas generadas por el modelo ni de APIs comerciales como datos de entrenamiento.
+El adaptador forma parte de una comparacion de escalado (1,5B, 7B, 14B y 32B) cuyos resultados principales han sido retirados. La receta de entrenamiento es la misma que la del adaptador de 7B, cuyos resultados fueron invalidados por un confundidor de longitud: la puntuacion del modelo correlaciona con la longitud de la funcion y cae cerca del azar cuando se emparejan funciones vulnerables y seguras por longitud. Este adaptador de 32B no fue controlado por longitud, por lo que el autor advierte que podria estar usando la longitud de la funcion en lugar del comportamiento del codigo.
 
 ## Capacidades
 
-- Clasificacion binaria de seguridad sobre fragmentos de codigo: emite `VERDICT: VULNERABLE` o `VERDICT: SAFE`.
-- Triaje defensivo (blue-team) asistido, pensado para priorizar revision humana.
-- Calibracion de confianza: ECE de 0.056, apta para umbrales de abstencion.
-- Generacion de texto conversacional heredada del modelo base Qwen2.5-32B-Instruct.
-- Soporte de tool calling y function calling: heredado del modelo base, no validado especificamente para esta tarea en la informacion disponible.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- No genera exploits ni aplica parches de codigo; su alcance es la clasificacion.
+- Clasificacion binaria de codigo C/C++ como vulnerable o seguro mediante una etiqueta de veredicto.
+- Generacion de texto conversacional (heredada del modelo base Qwen2.5-32B-Instruct).
+- Uso como senal asistiva para revision humana en triaje de seguridad.
+- No genera exploits ni parchea codigo.
+- No se documentan capacidades de tool calling, agentes, vision ni modo de razonamiento especificas del adaptador.
+- Capacidades multilingues: no disponibles (el adaptador esta orientado a codigo C/C++).
 
 ## Casos de uso
 
-- Triaje de pull requests en CI/CD: el adaptador puede clasificar fragmentos modificados y marcar los que requieran revision de seguridad antes del merge, con un umbral de abstencion que derive los casos dudosos a un revisor humano.
-- Priorizacion de hallazgos de analisis estatico: usar el veredicto como segunda senal para ordenar alertas de SAST y reducir el volumen de falsos positivos que llega al equipo.
-- Revision asistida de codigo de terceros: clasificar dependencias o fragmentos vendorizados antes de incorporarlos a un repositorio interno.
-- Formacion y concienciacion en seguridad: emplear el modelo como clasificador de referencia en ejercicios donde el alumnado debe identificar vulnerabilidades y contrastar su criterio con el veredicto.
-- Investigacion en deteccion automatica de vulnerabilidades: punto de comparacion de 32B dentro de un estudio de escalado, util para reproducir la curva de rendimiento frente a 1.5B, 7B y 14B.
-- Auditoria de codigo legacy: procesar por lotes fragmentos de sistemas antiguos para generar una lista priorizada de candidatos a revision manual.
-- Evaluacion de calibracion: con ECE de 0.056, sirve como caso de estudio para implementar politicas de abstencion en pipelines de clasificacion de seguridad.
+- Triaje asistido de funciones C/C++ en revisiones de seguridad: el adaptador puede emitir un veredicto preliminar sobre una funcion candidata, que un revisor humano debe confirmar. Es adecuado unicamente como senal asistiva, nunca como compuerta autonoma.
+- Estudio academico de confundidores en clasificacion de vulnerabilidades: el adaptador sirve como punto de reproducibilidad para analizar el efecto de la longitud de la funcion en la puntuacion de modelos entrenados con esta receta.
+- Analisis de regresion en pipelines de investigacion: se puede usar para comparar el comportamiento de distintas escalas (1,5B, 7B, 14B, 32B) con la misma receta QLoRA sobre PrimeVul.
+- Revision de codigo en entornos controlados: como segunda opinion en revisiones de codigo donde ya existe un analisis estatico y se quiere una senal adicional, siempre con revision humana obligatoria.
+- Docencia y formacion en seguridad defensiva: ilustra el uso de adaptadores LoRA para tareas de clasificacion de codigo y las limitaciones de las metricas de evaluacion.
+- Reproduccion de resultados publicados: el repositorio se conserva para que enlaces anteriores sigan funcionando y para reproducir la comparacion de escalado retirada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Modelo base (Qwen2.5-32B-Instruct) | Adaptador 32B | Adaptador 7B (referencia) |
-|---|---|---|---|
-| AUROC selectivo en PrimeVul | 0.614 | 0.735 (+0.120) | 0.786 |
-| ECE calibrado | no disponible | 0.056 | no disponible |
-| Tamano de muestra de evaluacion | n=200 | n=200 | n=200 |
-| Error estandar del AUROC | no disponible | ~0.04 | ~0.04 |
+No se han publicado resultados de benchmarks vigentes en la informacion disponible para este adaptador. Los resultados anteriores del proyecto fueron retirados en la version 5 del articulo. A modo de contexto de la correccion (correspondiente al adaptador de 7B, no a este de 32B):
 
-No se han publicado en la informacion disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) para este adaptador.
+| Medicion (adaptador 7B, misma receta) | Resultado |
+|---|---|
+| AUROC en muestra de 200 casos (retirado) | 0,786 |
+| AUROC en muestra de 1.000 casos | 0,7664 |
+| AUROC de puntuacion solo por longitud (1.000 casos) | 0,8205 |
+| AUROC en 537 pares emparejados por longitud | 0,5318 (SE 0,0176) |
+| AUROC de longitud en pares emparejados | 0,4998 |
+
+Para este adaptador de 32B no hay cifras vigentes ni control de longitud en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 32B en precision completa requiere del orden de 64 GB; en cuantizacion de 8 bits, unos 32-35 GB; en 4 bits, unos 18-20 GB. Estas cifras son estimaciones por tamano y no estan publicadas en la informacion proporcionada.
-- GPU recomendadas: A100 80 GB o H100 para inferencia en BF16/FP16 sin cuantizar; A100 40 GB o L40S para 8 bits; RTX 4090 (24 GB) solo con cuantizacion de 4 bits y contexto reducido.
-- GPU de consumo: cabe en RTX 4090 y RTX 3090 unicamente con cuantizacion agresiva (4 bits) y margen limitado de contexto.
-- Opciones de despliegue: transformers + peft (metodo documentado en la model card); vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador en la informacion disponible.
+- VRAM estimada para inferencia: el adaptador pesa 0,5 GB en el repositorio, pero requiere cargar el modelo base Qwen2.5-32B-Instruct. En precision completa (bf16/fp16) se estiman del orden de 64 GB de VRAM; con cuantizacion de 4 bits se reduce aproximadamente a 18-20 GB, aunque no se documentan cifras oficiales.
+- GPU recomendadas: A100 80 GB, H100 80 GB o varias GPU para el modelo base en precision completa; una RTX 4090 (24 GB) puede alojar el modelo base cuantizado a 4 bits, pero no se documenta soporte oficial.
+- Cabe en GPU de consumo: posiblemente en RTX 4090 o similar con cuantizacion de 4 bits, no confirmado en la informacion disponible.
+- Opciones de despliegue: transformers con peft (documentado en la model card); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | AUROC PrimeVul | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Estado |
 |---|---|---|---|---|---|
-| cyberdef-vuln-qwen2.5-32b-primevul | 32B (base) + LoRA | no disponible | 0.735 | MIT (adaptador) / Apache-2.0 (base) | Hugging Face |
-| cyberdef-vuln-qwen2.5-7b-primevul | 7B (base) + LoRA | no disponible | 0.786 | MIT (adaptador) / Apache-2.0 (base) | Hugging Face |
-| Qwen/Qwen2.5-32B-Instruct (base) | 32B | no disponible | 0.614 | Apache-2.0 | Hugging Face |
+| cyberdef-vuln-qwen2.5-32b-primevul | Adaptador sobre 32B | No disponible | Clasificacion de vulnerabilidades C/C++ | MIT (adaptador) / Apache-2.0 (base) | Superseded, resultados retirados |
+| cyberdef-vuln 7B (misma receta, retirado) | Adaptador sobre 7B | No disponible | Clasificacion de vulnerabilidades C/C++ | MIT | Resultados retirados por confundidor de longitud |
+| cyberdef-advisory-verify-qwen3.8-27b | Adaptador sobre 27B | No disponible | Verificacion condicionada por aviso de seguridad | No disponible | Modelo actual del proyecto |
+| Qwen/Qwen2.5-32B-Instruct | 32B | No disponible | Generacion de texto general | Apache-2.0 | Modelo base |
 
-El adaptador de 7B es la opcion recomendada por el propio autor por su mejor AUROC y menor coste de inferencia. No se dispone de datos de otros adaptadores de seguridad comparables en la informacion proporcionada.
+No se dispone de datos comparativos con otros detectores especializados de vulnerabilidades en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modo de fallo peligroso es un falso `SAFE`: el autor exige mantener siempre un revisor humano en el bucle y no usar el modelo como puerta autonoma.
-- No supera al adaptador de 7B en AUROC (0.735 frente a 0.786); el uso de 32B solo se justifica si se necesita especificamente ese backbone.
-- Con n=200 casos, el error estandar del AUROC (~0.04) hace que las diferencias pequenas entre tamanos queden dentro del ruido estadistico.
-- El modelo clasifica codigo; no genera exploits ni corrige vulnerabilidades, por lo que no debe emplearse para parcheo automatico.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia: el adaptador es MIT; el modelo base Qwen2.5-32B-Instruct es Apache-2.0 y debe usarse bajo sus terminos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion ni validacion externa independiente.
+- Resultados retirados: el autor retira las afirmaciones de ganancia de este adaptador y de la comparacion de escalado; no deben citarse.
+- Confundidor de longitud: el adaptador de 7B con la misma receta pierde frente a una puntuacion basada solo en longitud y cae cerca del azar en pares emparejados por longitud; este adaptador de 32B no fue controlado por longitud.
+- Modo de fallo peligroso: un veredicto `SAFE` falso. Debe interpretarse como "no se ha encontrado vulnerabilidad por este modelo", nunca como garantia.
+- Uso previsto: solo investigacion y estudio, como maximo senal asistiva para un revisor humano.
+- No usar para compuertas autonomas, generacion de exploits ni correccion automatica de codigo.
+- Sesgos conocidos: no disponibles.
+- Restricciones de licencia: adaptador MIT; el modelo base Qwen2.5-32B-Instruct es Apache-2.0 y debe usarse conforme a sus terminos.
+- Repositorio superseded: el modelo actual del proyecto es pallav0101/cyberdef-advisory-verify-qwen3.8-27b, con otra tarea y otro modelo base.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/pallav0101/cyberdef-vuln-qwen2.5-32b-primevul
-- Adaptador recomendado de 7B: https://huggingface.co/pallav0101/cyberdef-vuln-qwen2.5-7b-primevul
-- Repositorio del proyecto (resultados, receta e integridad): https://github.com/pallav0107/cyberdef-llm
+- Hugging Face: https://huggingface.co/pallav0101/cyberdef-vuln-qwen2.5-32b-primevul
+- Modelo actual del proyecto: https://huggingface.co/pallav0101/cyberdef-advisory-verify-qwen3.8-27b
+- Articulo (version 5, diciembre de 2026): https://doi.org/10.5281/zenodo.24206850
+- Codigo, resultados por caso y notas de correccion: https://github.com/pallav0107/cyberdef-llm
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct
 - ORCID del autor: https://orcid.org/0009-0001-5356-7663

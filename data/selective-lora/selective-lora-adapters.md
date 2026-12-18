@@ -2,89 +2,92 @@
 
 ## Resumen
 
-Los adaptadores Selective LoRA son un conjunto de adaptadores PEFT (LoRA) entrenados sobre Qwen2.5-1.5B-Instruct para la tarea de razonamiento sobre documentos DROP (Discrete Reasoning Over Paragraphs). Los desarrolla el equipo selective-lora en el marco del proyecto final del curso CS 6222 de Georgia Tech (otoño de 2026) y acompañan al articulo "Share the Bottom, Adapt the Top: Exact Cross-Adapter KV Sharing with Layer-Restricted LoRA".
+El repositorio `selective-lora/selective-lora-adapters` contiene una coleccion de adaptadores LoRA (PEFT) entrenados sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct, desarrollados en el marco del proyecto de investigacion *Selective-Layer LoRA for KV-Cache Reuse* (Georgia Tech, curso CS 6222, otono de 2026). El objetivo es reducir el coste de servir multiples adaptadores sobre un mismo documento largo: si un adaptador solo modifica las capas iguales o superiores a un indice k, la KV cache de las capas inferiores a k permanece identica a la del modelo base, de modo que una unica pasada del modelo base sobre el documento puede reutilizarse para todos los adaptadores.
 
-La idea central es que un adaptador LoRA entrenado solo en las capas superiores (a partir de un corte k) deja intacta la KV cache de las capas inferiores, de modo que una unica pasada del modelo base sobre un documento puede reutilizarse para servir a multiples adaptadores sin recomputar el prefijo. El repositorio incluye adaptadores de referencia (LoRA completo en las 28 capas), adaptadores con restriccion de capas para distintos valores de k, variantes con mascara de prefijo, un adaptador elastico y controles de orden de pregunta.
+Los adaptadores se entrenan y evaluan sobre tareas de comprension lectora y razonamiento sobre documentos (DROP y Qasper), e incluyen variantes con mascara de prefijo (atencion bidireccional en los tokens del prompt por encima del corte k), adaptadores elasticos que sirven varios valores de k con un solo juego de pesos, y controles de orden pregunta-pasaje. El repositorio tiene 4,2 GB y se distribuye bajo licencia Apache 2.0.
 
-El interes practico es de investigacion y de infraestructura de serving: demuestra como reducir el coste de atencion en escenarios multi-adaptador sobre un mismo contexto largo, con un modelo pequeno (1.500 millones de parametros) y licencia Apache 2.0.
+Es relevante porque propone una tecnica concreta de *multi-adapter serving* con reutilizacion de KV cache y prefix caching, un cuello de botella habitual en despliegues con muchos adaptadores LoRA especializados sobre el mismo modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (PEFT) sobre transformer decoder-only Qwen2.5-1.5B-Instruct |
-| Parametros totales | 1.500 millones en el modelo base; los adaptadores son de rango 16 (numero exacto de parametros por adaptador no disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; heredada del modelo base Qwen2.5-1.5B-Instruct (32.768 tokens segun especificaciones publicas de Qwen, no confirmado en esta ficha) |
-| Tipos de cuantizacion | no disponible; los adaptadores se entrenaron en bf16 y el repo pesa 3,0 GB |
-| Idiomas soportados | no disponibles (el dataset DROP es en ingles) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder Qwen2.5-1.5B-Instruct de 28 capas |
+| Parametros totales | No disponible (adaptadores LoRA; el modelo base tiene 1.500 millones de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; el modelo base admite bf16 y cuantizaciones habituales de Qwen2.5) |
+| Idiomas soportados | No disponibles (heredados del modelo base Qwen2.5-1.5B-Instruct) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA), libreria `peft` |
+| Formato de pesos | safetensors (PEFT/LoRA) |
+| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
+| Libreria | peft (transformers) |
+| Rank / alpha / dropout LoRA | 16 / 32 / 0.05 |
+| Datasets de entrenamiento | ucinlp/drop, allenai/qasper |
 
 ## Arquitectura y entrenamiento
 
-Cada adaptador es un LoRA de rango 16, alpha 32 y dropout 0,05, aplicado sobre un subconjunto de las 28 capas del transformer de Qwen2.5-1.5B-Instruct. La innovacion es la restriccion por capas: si el adaptador solo modifica las capas k y superiores, las proyecciones de clave y valor de las capas inferiores coinciden con las del modelo base, lo que permite compartir exactamente la KV cache del prefijo entre el modelo base y todos los adaptadores entrenados con el mismo corte. La variante con mascara de prefijo anade ademas una mascara de atencion modificada en la que los tokens del prompt asisten de forma bidireccional por encima del corte k.
+Los adaptadores son LoRA de rango 16, alpha 32 y dropout 0,05, aplicados sobre el transformer Qwen2.5-1.5B-Instruct de 28 capas. La innovacion principal es la **restriccion por capas**: un adaptador entrenado solo en las capas con indice mayor o igual que k deja intacta la KV cache de las capas inferiores a k, permitiendo que una unica pasada del modelo base sobre un documento sirva a todos los adaptadores. El repositorio incluye adaptadores con k = 7, 9, 11, 12, 13, 14, 17 y 20, ademas de un adaptador de referencia con LoRA completo en las 28 capas.
 
-El entrenamiento usa 77.400 preguntas del split de entrenamiento de DROP (ucinlp/drop), con programacion de learning rate coseno, 3 epocas y precision bf16 sobre GPUs H100/H200. Se entrenaron entre 3 y 5 semillas por configuracion. El repositorio incluye LoRA completo en las 28 capas como referencia, restricciones por capas para k = 9, 11, 12, 13 y 14, mascaras de prefijo para k = 0, 7, 9, 11, 12, 13 y 14, un adaptador elastico entrenado para cortes de 7 a 17 y controles de orden pregunta-pasaje (Qfirst, Qboth). Los nombres de ejecucion codifican la configuracion: `L<k>` indica capas desde k, `M<k>` mascara de prefijo desde k y `t<n>` la semilla.
+Se exploran tres variantes adicionales: (1) **mascara de prefijo**, donde los tokens del prompt atienden de forma bidireccional por encima del corte k, lo que requiere una mascara de atencion modificada y no se reproduce con PEFT estandar; (2) **adaptadores elasticos** (`elastic_k7_17/` y `elastic_mask_k7_17/`), un unico adaptador que sirve los cortes 7 a 17 (y en el caso causal tambien k = 0) mediante destilacion con w = 0,5 y top-50, poniendo a cero los pesos LoRA de las capas 0 a k-1 para servir a profundidad k; y (3) **controles de orden pregunta-pasaje** (`Qfirst`, `Qboth`).
+
+El entrenamiento se realizo en bf16 sobre GPU H100/H200, con schedule coseno, 3 epocas sobre 77.400 preguntas de entrenamiento de DROP. Cada configuracion se ejecuto con 3 a 5 semillas. Los adaptadores de Qasper (`qasper_prefix_mask/`) se entrenaron y evaluaron sobre ese dataset con k = 11, 14 y 17.
 
 ## Capacidades
 
-- Razonamiento extractivo y aritmetico sobre parrafos: la tarea DROP exige localizar y operar sobre cifras y entidades dispersas en un texto.
-- Comprension lectora multi-hop dentro de un mismo documento.
-- Servicio multi-adaptador con KV cache compartida: una sola pasada del modelo base sirve a varios adaptadores con el mismo corte k.
-- Reutilizacion de prefijo (prefix caching) en escenarios de muchos adaptadores sobre el mismo contexto.
-- Adaptador elastico que cubre cortes de capas de 7 a 17 con un unico conjunto de pesos.
-- No soporta tool calling, agentes, vision ni audio de forma especifica; estas capacidades, si existen, provienen del modelo base Qwen2.5-1.5B-Instruct y no estan validadas en estos adaptadores.
+- Comprension lectora y razonamiento sobre documentos (tareas DROP y Qasper): respuesta a preguntas que requieren aritmetica, conteo y ordenacion sobre pasajes.
+- Servicio multi-adaptador con reutilizacion de KV cache: varios adaptadores comparten la pasada del modelo base sobre el documento.
+- Prefix caching: la KV cache de las capas inferiores al corte k es identica a la del modelo base y puede cachearse.
+- Adaptadores elasticos: un unico juego de pesos sirve varios niveles de profundidad k.
+- Soporte de mascara de prefijo con atencion bidireccional en tokens del prompt (requiere codigo del proyecto `selective_lora`).
+- Capacidades generales heredadas del modelo base Qwen2.5-1.5B-Instruct (generacion de texto, codigo, matematicas, tool calling, multilingue), aunque el entrenamiento de los adaptadores se centra en QA sobre documentos.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Serving multi-tenant de preguntas sobre documentos: varios adaptadores especializados comparten la KV cache del documento comun, reduciendo el coste de prefill en entornos con muchos clientes y un mismo corpus.
-- Investigacion en eficiencia de atencion: banco de pruebas reproducible para medir el ahorro de memoria y computo al restringir adaptadores a capas superiores.
-- Evaluacion de tecnicas de comparticion de KV cache: los adaptadores con distintos valores de k permiten trazar la curva de compromiso entre calidad (EM en DROP) y ahorro de cache.
-- Prototipado de asistentes de analisis financiero o de informes: DROP esta centrado en operaciones sobre cifras en texto, un dominio cercano a la extraccion de metricas de documentos.
-- Docencia y reproduccion de resultados: el repositorio incluye configuraciones, semillas y salidas de evaluacion para replicar las tablas del articulo.
-- Experimentacion con mascaras de atencion no causales en el prompt: las variantes de mascara de prefijo permiten estudiar el efecto de la atencion bidireccional en el contexto.
-- Despliegue ligero en una sola GPU: el modelo base de 1.500 millones de parametros y los adaptadores de rango 16 caben en GPUs de consumo, lo que facilita pruebas locales.
+- **Servicio multi-tenant de QA documental**: desplegar varios adaptadores especializados (por dominio o por cliente) sobre un mismo documento largo, reutilizando la KV cache de las capas inferiores a k y evitando recalcular el prefijo para cada adaptador.
+- **Sistemas de preguntas y respuestas sobre informes financieros o cientificos**: usar los adaptadores entrenados en DROP y Qasper para extraer respuestas con aritmetica y conteo sobre tablas y parrafos, aprovechando el prefix caching en documentos repetidos.
+- **Evaluacion academica de tecnicas de PEFT**: reproducir las tablas del informe con las 3 a 5 semillas por configuracion y comparar LoRA completo frente a LoRA restringido por capas y frente a mascara de prefijo.
+- **Enrutado de adaptadores por profundidad**: usar el adaptador elastico `elastic_k7_17/` para servir distintos valores de k con un solo juego de pesos, poniendo a cero las capas 0 a k-1 segun la profundidad deseada.
+- **Investigacion en KV-cache reuse y prefix caching**: emplear los adaptadores como banco de pruebas para medir el ahorro de computo al compartir la pasada del modelo base entre adaptadores.
+- **Prototipado de pipelines de atencion modificada**: los adaptadores con mascara de prefijo sirven para validar implementaciones de mascaras de atencion bidireccional en el prompt con el codigo `selective_lora`.
+- **Control experimental de sesgo por orden de contexto**: los adaptadores `question_order_control/` (`Qfirst`, `Qboth`) permiten estudiar el efecto del orden pregunta-pasaje en tareas de QA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las tablas del split de test de DROP del articulo y a un repositorio de dataset complementario con `runs.csv` y los `results.json` de cada ejecucion, pero no incluye cifras en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las salidas de evaluacion de cada adaptador (metrica EM sobre el split de test de DROP) estan en el repositorio de dataset complementario (`runs.csv`) y en `docs/elastic/drop_full_results.md` del repositorio del proyecto, pero los valores numericos no se incluyen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base en bf16 ocupa aproximadamente 3 GB de pesos; con overhead de activaciones y KV cache para contexto largo, se recomienda un minimo de 8 GB de VRAM. La cuantizacion a 8 bits o 4 bits (no documentada en el repo) reduciria el peso a unos 1,5 GB o 0,8 GB respectivamente.
-- GPUs recomendadas: H100/H200 fueron las usadas para entrenamiento; para inferencia basta una RTX 4090, RTX 3090, L4 o A10G.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060 Ti 16 GB, RTX 4070 en adelante).
-- Opciones de despliegue: `transformers` + `peft` es la via documentada; vLLM, TGI y llama.cpp no estan validados en la model card. Las variantes con mascara de prefijo requieren el codigo del proyecto `selective_lora`, ya que PEFT estandar aplica atencion causal y no reproduce los resultados reportados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base Qwen2.5-1.5B-Instruct en bf16 ocupa aproximadamente 3 GB de pesos, mas la KV cache del contexto y los adaptadores LoRA (rango 16 sobre 28 capas, del orden de decenas de MB por adaptador).
+- GPU de entrenamiento documentadas: H100 y H200 en bf16.
+- GPU recomendadas para inferencia: cualquier GPU consumer con al menos 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) para el modelo base en bf16 o cuantizado; A100/H100 para servir muchos adaptadores y documentos largos en paralelo.
+- Cabe en GPU consumer: si, el modelo base de 1.500 millones de parametros es apto para GPUs consumer de gama media.
+- Opciones de despliegue: PEFT + transformers (flujo documentado en la model card); para la mascara de prefijo es necesario el codigo del proyecto `selective_lora`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Selective LoRA adapters (Qwen2.5-1.5B) | 1.500 M base + LoRA r16 | no disponible | Adaptadores con restriccion de capas y KV compartida | Apache 2.0 | Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1.500 M | 32.768 tokens | Modelo base instruct | Apache 2.0 | Hugging Face |
-| Qwen2.5-7B-Instruct | 7.000 M | 131.072 tokens | Modelo instruct de mayor tamano | Apache 2.0 | Hugging Face |
-| Llama 3.2 1B Instruct | 1.200 M | 128.000 tokens | Modelo instruct ligero | Llama 3.2 Community License | Hugging Face |
-
-La comparacion relevante no es de calidad bruta sino de infraestructura: estos adaptadores no compiten con un modelo instruct generalista, sino que demuestran una tecnica de serving que puede aplicarse a otros modelos base.
+No disponible. La informacion proporcionada no incluye modelos comparables ni resultados numericos de benchmarks para establecer una comparativa cuantitativa. Como referencia cualitativa, el modelo base Qwen2.5-1.5B-Instruct es un transformer decoder de 1.500 millones de parametros con licencia Apache 2.0, y este repositorio anade adaptadores LoRA restringidos por capas para reutilizacion de KV cache, una funcionalidad que no es estandar en adaptadores LoRA convencionales.
 
 ## Limitaciones y advertencias
 
-- Las variantes con mascara de prefijo no reproducen sus resultados con PEFT estandar; requieren el codigo `selective_lora` con la mascara de atencion modificada.
-- El entrenamiento se limita a DROP en ingles; el rendimiento en otros dominios o idiomas no esta evaluado.
-- El modelo base de 1.500 millones de parametros tiene una capacidad de razonamiento limitada frente a modelos de mayor tamano; los adaptadores solo especializan, no amplian esa capacidad.
-- Riesgo de alucinacion en respuestas extractivas: en tareas DROP el modelo puede generar entidades o cifras no presentes en el pasaje.
-- El repositorio pesa 3,0 GB y contiene multiples adaptadores y semillas; conviene descargar solo la subcarpeta concreta.
-- Licencia Apache 2.0 permite uso comercial, pero el articulo y los resultados son de un proyecto academico sin garantia de mantenimiento.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de uso en produccion ni de validacion externa.
-- No se documentan sesgos especificos; al heredar el modelo base Qwen2.5, arrastra los sesgos de sus datos de entrenamiento.
+- Los adaptadores con mascara de prefijo no reproducen el EM reportado si se cargan con PEFT estandar: requieren el codigo del proyecto `selective_lora` para aplicar la mascara de atencion modificada.
+- El adaptador elastico `elastic_k7_17/` tiene pesos LoRA en las 28 capas; para servir a profundidad k hay que poner a cero las capas 0 a k-1 con `python -m acclat.adapters depths`.
+- `elastic_k7_17/` solo tiene 1 semilla (seed 1) y su run name carece de hash porque la config key no se guardo con el adaptador.
+- El control `Qfirst` seed 3 se entreno pero no se evaluo.
+- Los adaptadores estan especializados en DROP y Qasper; su rendimiento fuera de esas tareas no esta documentado.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; heredados en parte del modelo base Qwen2.5-1.5B-Instruct.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct tiene su propia licencia que debe verificarse por separado.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; es un artefacto de investigacion academica, no un modelo de produccion validado.
+- No se documentan idiomas soportados ni longitud de contexto especifica de los adaptadores.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/selective-lora/selective-lora-adapters
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Dataset de entrenamiento: https://huggingface.co/datasets/ucinlp/drop
-- Repositorio de dataset complementario con `runs.csv` y `results.json`: no disponible (mencionado en la model card sin URL)
-- Codigo del proyecto `selective_lora`: no disponible (mencionado en la model card sin URL)
-- Articulo "Share the Bottom, Adapt the Top: Exact Cross-Adapter KV Sharing with Layer-Restricted LoRA": no disponible (solo referencia bibliografica)
+- Dataset DROP: https://huggingface.co/datasets/ucinlp/drop
+- Dataset Qasper: https://huggingface.co/datasets/allenai/qasper
+- Repositorio de dataset complementario con `runs.csv`: no disponible como URL en la informacion proporcionada
+- Repositorio del proyecto `selective_lora` / `acclat`: no disponible como URL en la informacion proporcionada
+- Informe tecnico: Ahmed, Anas; Khanna, Devajya; Singh, Usneek; Tran, Cao Cong Luan. *Selective-Layer LoRA for KV-Cache Reuse*. CS 6222 final project report, Georgia Institute of Technology, 2026.

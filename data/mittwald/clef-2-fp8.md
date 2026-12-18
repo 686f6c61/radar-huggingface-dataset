@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Clef-2-FP8 es una cuantizacion en FP8 de Clef-2, el modelo multimodal de decision desarrollado por Cloudflare. No es un modelo generativo de texto: recibe un estado (texto, JSON o imagenes) junto con un esquema de preguntas tipadas (`noul`, `choice`, `score`) y devuelve, en un unico forward pass, una probabilidad para cada opcion permitida. La cuantizacion la ha realizado mittwald, que no esta afiliada a Cloudflare ni cuenta con su respaldo.
+`mittwald/clef-2-FP8` es una cuantización en FP8 del modelo multimodal de decisión `Cloudflare/clef-2`, publicada por mittwald para reducir el peso en GPU del checkpoint original. No es un modelo generativo: recibe un estado (texto, JSON e imágenes) junto con un esquema de preguntas tipadas (`noul`, `choice`, `score`) y devuelve una probabilidad para cada opción permitida en una única pasada forward. Esto lo convierte en un componente para sistemas de enrutamiento, clasificación y decisión estructurada.
 
-El checkpoint parte del backbone Qwen4-35B-A3B (mezcla de expertos con encoder de vision y tablas de n-gramas PLE) mas la cabeza de esquema conjunta de Cloudflare. Solo se cuantizan los expertos enrutados (40 capas x 256 expertos x gate/up/down) a FP8 E4M3 con escalas de bloque 128x128; el resto de tensores, incluida la cabeza de esquema, permanece byte a byte identico a la release original. El resultado reduce el peso en GPU de 66 GiB a 36,7 GiB (-44 %) manteniendo una precision practicamente identica (86,2 % frente a 86,0 % en la suite de evaluacion), lo que permite servirlo en una sola GPU de 96 GB con margen.
+La cuantización solo afecta a los expertos enrutados del backbone Qwen4-35B-A3B (40 capas x 256 expertos), que pasan a FP8 E4M3 con escalas de bloque 128x128; el resto de tensores, incluida la cabeza de esquema conjunta, se mantiene byte a byte idéntica al release de Cloudflare. El resultado es una reducción del 44 % en pesos en memoria de GPU (de 66 GiB a 36,7 GiB) con una precisión prácticamente idéntica (86,2 % frente a 86,0 % en la suite de 1.480 registros y 9 tareas) y una divergencia KL media de 0,0038.
 
-Es relevante ahora porque habilita el despliegue de un modelo de decision multimodal de gran tamano en infraestructura de una sola tarjeta, con una perdida de fidelidad respecto al BF16 del 1,4 % en coincidencia de respuesta principal y una divergencia KL media de 0,0038.
+Es relevante porque permite servir el modelo en una sola GPU de 96 GB con margen, algo que el checkpoint BF16 no permitía cómodamente. El modelo base está bajo licencia Apache 2.0 y la cuantización conserva esa licencia sin cambios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4-35B-A3B (mezcla de expertos, encoder de vision, tablas PLE de n-gramas) + cabeza de esquema conjunta de Cloudflare |
-| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
+| Arquitectura | Backbone Qwen4-35B-A3B (mixture of experts, encoder de visión, tablas n-gram PLE) más cabeza de esquema conjunta de Cloudflare |
+| Parametros totales | no disponible (el autor no publica el recuento exacto; el backbone se denomina Qwen4-35B-A3B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 16.384 tokens (valor por defecto `max_length` de Cloudflare) |
-| Tipos de cuantizacion | FP8 E4M3 en expertos enrutados, escalas de bloque 128x128, round to nearest; activaciones cuantizadas dinamicamente en inferencia; resto de tensores sin cuantizar |
+| Longitud de contexto | 16.384 tokens (`max_length` por defecto de Cloudflare) |
+| Tipos de cuantizacion | FP8 E4M3 con escalas de bloque 128x128 (round to nearest); activaciones cuantizadas dinámicamente en inferencia; formato `compressed-tensors` `float-quantized` |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (archivo de licencia de Cloudflare sin modificar) |
-| Formato de pesos | `compressed-tensors`, `float-quantized` (safetensors) |
-| Tamano del repositorio | 81,7 GB |
-| Memoria en GPU (vLLM) | 36,7 GiB; las tablas PLE de n-gramas (41 GB) permanecen en RAM del host con `--engram-config '{"cpu_offload":true}'` |
-| Modelo base | Cloudflare/clef-2 (revision `0fe0dd34811ce7402715d7f37ea48ae3147394df`) |
+| Licencia | Apache 2.0 (archivo de licencia de Cloudflare sin cambios) |
+| Formato de pesos | safetensors (`compressed-tensors`), servido con vLLM |
+| Peso del repo | 81,7 GB |
+| Pesos en memoria GPU | 36,7 GiB (las tablas PLE n-gram de 41 GB permanecen en RAM de host con `--engram-config '{"cpu_offload":true}'`) |
+| Modelo base | Cloudflare/clef-2 (revisión `0fe0dd34811ce7402715d7f37ea48ae3147394df`) |
+| Pipeline | image-text-to-text |
 | Libreria | vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen4-35B-A3B: un transformer de mezcla de expertos con encoder de vision y tablas de n-gramas PLE, al que Cloudflare anade una cabeza de esquema conjunta que produce probabilidades sobre opciones tipadas en un solo paso. No genera texto libre; su salida es una distribucion de probabilidad por pregunta.
+El modelo hereda la arquitectura de `Cloudflare/clef-2`, construida sobre el backbone Qwen4-35B-A3B: un transformer de mezcla de expertos con encoder de visión, atención lineal, hiperconexiones, expertos compartidos, enrutadores, embeddings, `lm_head`, una cabeza MTP y tablas n-gram PLE. Sobre ese backbone, Cloudflare añade una cabeza de esquema conjunta que produce, en un solo paso forward, una probabilidad por cada opción permitida de un esquema de preguntas tipadas. El modelo no genera texto libre.
 
-La cuantizacion afecta exclusivamente a los expertos enrutados (aproximadamente 64 de los 67 GB que residen en GPU), que se convierten a FP8 E4M3 con escalas de bloque 128x128 y redondeo al mas cercano. FP8 con round to nearest no requiere estadisticas de calibracion, por lo que los pesos no contienen datos de calibracion. El resto de tensores (atencion, atencion lineal, hiperconexiones, expertos compartidos, routers, normas, encoder de vision, embeddings, `lm_head`, tablas PLE, cabeza MTP y cabeza de esquema conjunta) se mantiene sin cambios. El script `recipe/quantize.py` verifica tras la escritura que cada uno de esos tensores es byte a byte identico al original.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base, ya que la model card remite a la documentacion de Cloudflare para todo lo relativo al modelo original.
+La cuantización de mittwald aplica FP8 E4M3 únicamente a los expertos enrutados (40 capas x 256 expertos x gate/up/down), que representan aproximadamente 64 de los 67 GB que residen en GPU. El resto de tensores se conserva sin cambios y un script (`recipe/quantize.py`) verifica tras la escritura que cada uno de ellos es byte a byte idéntico al original. El método es round to nearest sin estadísticas de calibración, por lo que los pesos no contienen datos de calibración. Se generó con llm-compressor `main` @ `3c8eed95b`, compressed-tensors `0.20.2a20261208` y transformers `5.27.1`. No se dispone de información sobre el entrenamiento original (tokens, composición del dataset, RLHF/DPO) en la documentación proporcionada.
 
 ## Capacidades
 
-- Decision multimodal: recibe texto, JSON e imagenes y devuelve probabilidades por opcion en un unico forward pass.
-- Preguntas tipadas: soporta los tipos `noul` (booleano), `choice` (seleccion entre opciones) y `score` (puntuacion sobre criterios).
-- Procesamiento de imagenes: hasta 4 imagenes por peticion; audio y video se rechazan con HTTP 400.
-- Sin generacion de texto: el modelo no produce respuestas en lenguaje natural, solo distribuciones de probabilidad.
-- Ventana de contexto de 16.384 tokens para el estado de entrada.
-- Endpoint `/v1/systemone` en vLLM con el plugin `clef2_vllm_plugin.py`.
-- Sin tope de 26 opciones en la estrategia de esquema conjunto (a diferencia de la estrategia por defecto de vLLM).
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible (el modelo no es generativo).
-- Capacidades multilingues: no disponible.
+- Decisión estructurada: devuelve probabilidades para cada opción de un esquema de preguntas tipadas (`noul`, `choice`, `score`) en una única pasada forward, sin generación de texto.
+- Entrada multimodal: acepta texto, JSON e imágenes como estado de entrada (pipeline image-text-to-text).
+- Esquema de preguntas tipadas: soporta preguntas booleanas (`noul`), de elección (`choice`) y de puntuación (`score`) definidas por el llamador.
+- Procesamiento de contexto largo: ventana de 16.384 tokens.
+- Integración con vLLM mediante la ruta `/v1/systemone` y el plugin `clef2_vllm_plugin` que registra `Clef2ForJointSchema`.
+- No soporta generación de texto, tool calling ni razonamiento multi-paso autónomo (no es un modelo generativo).
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Clasificacion de incidencias en soporte tecnico: el modelo recibe la descripcion textual del problema y un esquema con preguntas como "es una caida de servicio" (`noul`) y "urgencia" (`score`), y devuelve probabilidades por opcion en un solo paso, sin generacion de texto. Adecuado por su latencia de decenas de milisegundos y su capacidad de evaluar multiples preguntas simultaneamente.
-- Triaje de tickets con imagenes: al aceptar hasta 4 imagenes por peticion, permite clasificar capturas de error o estados de interfaz junto con el texto del ticket, devolviendo probabilidades para cada categoria.
-- Enrutamiento de solicitudes en pipelines de atencion al cliente: el esquema `choice` permite asignar cada conversacion a un departamento o cola con una distribucion de probabilidad, util para umbrales de confianza y escalado a revision humana.
-- Evaluacion de riesgo o prioridad: el tipo `score` con criterios ordenados ("Puede esperar", "Esta semana", "Hoy") permite puntuar solicitudes de forma consistente y auditable.
-- Moderacion o validacion de estados estructurados: al aceptar JSON como estado de entrada, puede evaluar registros estructurados contra un esquema de preguntas tipadas, por ejemplo para validar coherencia de datos antes de procesarlos.
-- Despliegue en una sola GPU de 96 GB: con 36,7 GiB de pesos en GPU y las tablas PLE en RAM del host, es viable en una RTX PRO 6000 Blackwell Server Edition, lo que facilita entornos de produccion con una unica tarjeta.
-- Clasificacion por lotes de alta concurrencia: al ser cada peticion un unico prefill, con `--max-num-batched-tokens 16384` y 4 GiB de KV cache se pueden procesar lotes de hasta 64 secuencias simultaneas.
+- Enrutamiento de tickets de soporte: el modelo evalúa el texto de un ticket y un esquema de preguntas (`urgency` como `score`, `outage` como `noul`) y devuelve probabilidades por opción, lo que permite asignar colas o prioridades sin generar texto.
+- Clasificación de incidencias con imágenes: al aceptar imágenes junto al estado textual, puede clasificar capturas de error o paneles de monitorización en un esquema de elección, útil en triaje de operaciones.
+- Extracción de decisiones en pipelines de negocio: con preguntas `choice` y `score` definidas por el llamador, se integra como paso de decisión en flujos donde se necesita una distribución de probabilidad sobre opciones, no una respuesta en lenguaje natural.
+- Moderación o evaluación de contenido estructurada: un esquema con preguntas booleanas y de puntuación permite obtener probabilidades calibradas por criterio en una sola pasada.
+- Servicio de baja latencia en una sola GPU: con 94 ms de latencia mediana por petición (una petición a la vez) y 36,7 GiB en GPU, es adecuado para servicios internos que necesitan decisiones rápidas en una RTX PRO 6000 Blackwell.
+- Evaluación de formularios o encuestas: el modelo puede puntuar respuestas de texto libre frente a criterios definidos en el esquema (`score` con criterios como "Can wait", "This week", "Today").
+- Clasificación de solicitudes con contexto largo: la ventana de 16.384 tokens permite incluir historiales o documentos extensos junto a la pregunta estructurada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | BF16 (release) | clef-2-FP8 |
-|---|---|---|
-| Peso en GPU (vLLM) | 66 GiB | 36,7 GiB (-44 %) |
-| Precision "gold", 1.480 registros, 9 tareas | 86,0 % | 86,2 % |
-| Misma respuesta principal que BF16 | - | 98,60 % |
-| Divergencia KL media respecto a BF16 | - | 0,0038 |
-| Latencia mediana por peticion (una a la vez) | 77 ms (vLLM) | 94 ms |
+Datos publicados por el autor de la cuantización en una RTX PRO 6000 Blackwell Server Edition (14 de diciembre de 2026), sobre una suite de 1.480 registros de los splits de test de nueve tareas:
 
-La suite de evaluacion consta de 1.480 registros de los splits de test de nueve datasets publicos, generada con `recipe/validation/build_suite.py` (semilla 20261214). Todas las ejecuciones se realizaron el 14 de diciembre de 2026 en una RTX PRO 6000 Blackwell Server Edition. La referencia BF16 es `load_release_model` de Cloudflare sobre transformers 5.27.1.
+| Metrica | BF16 (Cloudflare/clef-2) | clef-2-FP8 |
+|---|---:|---:|
+| Pesos en memoria GPU (vLLM) | 66 GiB | 36,7 GiB (-44 %) |
+| Precisión "gold", 1.480 registros, 9 tareas | 86,0 % | 86,2 % |
+| Misma respuesta top que el release BF16 | - | 98,60 % |
+| Divergencia KL media frente al BF16 | - | 0,0038 |
+| Latencia mediana por petición (una a la vez) | 77 ms (vLLM) | 94 ms |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 36,7 GiB de pesos en GPU; con `--max-num-batched-tokens 16384` el motor utilizo 50,0 GiB en la tarjeta y 43,8 GiB de RAM del host.
-- Las tablas PLE de n-gramas (41 GB) permanecen en RAM del host mediante `--engram-config '{"cpu_offload":true}'`.
-- KV cache: 4 GiB (170.104 tokens) es suficiente con `--max-num-batched-tokens 16384`; el prefix caching no aporta beneficio y puede desactivarse.
-- GPU recomendada: NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB), donde se valido el despliegue. No se dispone de datos de otros modelos de GPU.
-- Cabe en GPU de consumo: no disponible; el peso en GPU de 36,7 GiB mas el estado de ejecucion excede la VRAM de las GPU de consumo habituales.
-- Despliegue: vLLM nightly `vllm/vllm-openai:cu135-nightly-44d15cc43dd72c1ef9eca8e37ff08704897eb7b8` (vLLM `0.35.0rc1.dev928+g44d15cc43`, transformers 5.27.1) con el plugin `recipe/serve/clef2_vllm_plugin.py` en `PYTHONPATH`. Las versiones publicadas de vLLM hasta 0.35.0 no pueden cargar Clef-2 porque su transformers no reconoce el tipo `qwen4_moe`.
-- Latencia: mediana de 94 ms por peticion con una peticion a la vez (frente a 77 ms del BF16).
-- Throughput: no disponible.
+- VRAM estimada: 36,7 GiB de pesos en GPU; el motor vLLM usó 50,0 GiB en la tarjeta con `--max-num-batched-tokens 16384` y `--max-num-seqs 64`, más 43,8 GiB de RAM de host.
+- Las tablas PLE n-gram de 41 GB permanecen en RAM de host con `--engram-config '{"cpu_offload":true}'`.
+- Caché KV: 4 GiB (170.104 tokens) es suficiente con `--max-num-batched-tokens 16384`, ya que cada petición es una única pasada de prefill; el prefix caching no aporta y puede desactivarse.
+- GPU recomendada: NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB), probada por el autor. El objetivo declarado es que quepa en una sola GPU de 96 GB con margen.
+- No cabe en GPU de consumo (24 GB) ni en tarjetas de 48 GB sin recortes adicionales no documentados.
+- Despliegue: vLLM nightly `vllm/vllm-openai:cu135-nightly-44d15cc43dd72c1ef9eca8e37ff08704897eb7b8` (vLLM `0.35.0rc1.dev928+g44d15cc43`, transformers 5.27.1). Las versiones publicadas de vLLM hasta 0.35.0 no pueden cargar Clef-2 porque su transformers no conoce el tipo `qwen4_moe`.
+- Requiere el plugin `recipe/serve/clef2_vllm_plugin.py` y su directorio `clef2_vllm_plugin-0.1.dist-info` en `PYTHONPATH`, junto con `--trust-remote-code` y `--hf-overrides '{"architectures":["Clef2ForJointSchema"]}'`.
+- Latencia: 94 ms medianos por petición (una a la vez) en la RTX PRO 6000 Blackwell. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision (suite de 9 tareas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precisión (suite del autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| clef-2-FP8 | no disponible (Qwen4-35B-A3B) | 16.384 | 86,2 % | Apache 2.0 | Hugging Face (mittwald/clef-2-FP8) |
-| Cloudflare/clef-2 (BF16) | no disponible (Qwen4-35B-A3B) | 16.384 | 86,0 % | Apache 2.0 | Hugging Face (Cloudflare/clef-2) |
+| mittwald/clef-2-FP8 | no disponible (backbone Qwen4-35B-A3B) | 16.384 | 86,2 % gold; 98,60 % coincidencia top con BF16 | Apache 2.0 | Hugging Face (26 descargas) |
+| Cloudflare/clef-2 (BF16) | no disponible (backbone Qwen4-35B-A3B) | 16.384 | 86,0 % gold | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoria (modelos de decision multimodal con esquema tipado) en la informacion proporcionada.
+No se dispone de información sobre otros modelos comparables de decisión estructurada en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es una release de Cloudflare ni cuenta con su respaldo; mittwald no esta afiliada a Cloudflare.
-- El modelo no genera texto: solo devuelve probabilidades sobre opciones de un esquema tipado, por lo que no sirve para tareas generativas.
-- Audio y video no estan soportados: se rechazan con HTTP 400; el maximo es de 4 imagenes por peticion.
-- Las versiones publicadas de vLLM hasta 0.35.0 no cargan el modelo; se requiere la nightly indicada y el plugin `clef2_vllm_plugin.py`.
-- La cuantizacion introduce una divergencia respecto al BF16: 98,60 % de coincidencia en la respuesta principal y 1,4 % de respuestas distintas en la suite evaluada.
-- Las tablas PLE (41 GB) deben residir en RAM del host; sin el offload configurado el despliegue no es viable en una sola GPU de 96 GB.
-- El prefix caching no aporta beneficio y puede desactivarse.
-- Riesgo de alucinacion, sesgos conocidos y limitaciones de idioma: no disponible en la informacion proporcionada; deben consultarse en la model card de Cloudflare/clef-2.
-- Licencia Apache 2.0 con el archivo de licencia de Cloudflare sin modificar; deben revisarse los terminos de la release original para uso comercial.
+- No es un modelo generativo: no produce texto libre, solo probabilidades sobre opciones de un esquema. No sirve para tareas de generación, chat o tool calling.
+- No es un release de Cloudflare ni está respaldado por Cloudflare; mittwald no está afiliado a Cloudflare.
+- Requiere vLLM nightly y un plugin personalizado (`clef2_vllm_plugin`); las versiones estables de vLLM hasta 0.35.0 no cargan el modelo.
+- El plugin rechaza audio y vídeo con HTTP 400 y admite como máximo 4 imágenes por petición; además elimina el límite de 26 opciones del esquema.
+- La cuantización introduce una divergencia KL media de 0,0038 frente al BF16 y un 1,40 % de peticiones con respuesta top distinta; en aplicaciones sensibles a la calibración de probabilidades conviene validar frente al release BF16.
+- El modelo necesita 41 GB adicionales de RAM de host para las tablas PLE n-gram si se usa `cpu_offload`; sin ese ajuste no cabe en una GPU de 96 GB.
+- La longitud de contexto está limitada a 16.384 tokens.
+- Idiomas soportados: no disponible; no se puede asumir cobertura multilingüe.
+- Sesgos conocidos y riesgo de alucinación: no documentados en la información disponible; al tratarse de un modelo de decisión, el riesgo relevante es la calibración incorrecta de probabilidades más que la alucinación de texto.
+- Licencia Apache 2.0 con el archivo de licencia de Cloudflare sin cambios; se deben respetar los términos del modelo base.
 
 ## Enlaces
 

@@ -2,91 +2,91 @@
 
 ## Resumen
 
-ARC Explorer v0.1 no es un modelo de inteligencia artificial, sino una aplicacion de escritorio nativa para macOS que actua como front end del sistema de computacion de alto rendimiento (HPC) Virginia Tech Advanced Research Computing (ARC). Desarrollada por will-taggart y distribuida con licencia MIT, ofrece un espacio de trabajo unificado para gestionar conexiones SSH, recursos, trabajos Slurm, sesiones interactivas y documentacion de ayuda desde una unica interfaz. El repositorio de Hugging Face tiene un tamano de 0.0 GB y no contiene pesos de modelo: distribuye software de escritorio, tal y como el propio autor indica explicitamente en la model card.
+ARC Explorer v0.3 no es un modelo de inteligencia artificial, sino una aplicacion de escritorio nativa para macOS (Apple Silicon) que actua como interfaz grafica para Virginia Tech Advanced Research Computing (ARC). El proyecto lo mantiene el usuario will-taggart y no es un proyecto oficial de Virginia Tech. Su proposito es unificar en un solo espacio de trabajo la conexion SSH con los clusters TinkerCliffs, Falcon y Owl, la gestion de recursos y cuotas, el envio y monitorizacion de trabajos Slurm, la edicion de codigo y el acceso a terminales interactivas.
 
-La aplicacion esta construida con frameworks nativos de Apple y utiliza el cliente SSH del sistema, sin requerir una instalacion local de Python ni un navegador externo para el espacio de trabajo nativo. El paquete comprimido ocupa aproximadamente 1.9 MB, esta firmado con Developer ID, notarizado por Apple y stapled, y requiere un Mac con Apple Silicon y macOS 15 o superior. No se incluyen binarios para Intel.
+La aplicacion integra el editor Monaco con soporte de Python via Pyright, un cliente OpenCode para agentes de codigo y acceso opcional a modelos alojados en ARC (la model card menciona DeepSeek-V4.1-Flash) mediante claves API almacenadas en un fichero `.env`. El paquete distribuido ocupa aproximadamente 109 MiB comprimidos e incluye Monaco, Pyright, Node.js y OpenCode, pero no incluye pesos de ningun modelo.
 
-La relevancia de esta ficha es acotada: se trata de una herramienta para desarrolladores e investigadores que trabajan con los clusters TinkerCliffs, Falcon y Owl de Virginia Tech, no de un modelo de lenguaje. La unica funcionalidad relacionada con IA es un asistente LLM opcional alojado en ARC, al que la aplicacion envia unicamente la pregunta escrita y una instruccion general de ayuda a un endpoint HTTPS; no se adjuntan archivos, logs ni credenciales, y las respuestas nunca ejecutan comandos.
+Es relevante ahora porque el repositorio de Hugging Face se esta utilizando como espejo de distribucion de software de escritorio (no de pesos), y porque la aplicacion aborda un flujo de trabajo concreto de investigacion en HPC: autenticacion con Duo, gestion de particiones GPU y lanzamiento de trabajos Slurm desde un entorno local sin requerir Python local ni navegador externo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; aplicacion nativa macOS con frameworks de Apple y SSH del sistema) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | en |
+| Arquitectura | No aplica: es una aplicacion de escritorio nativa (Apple frameworks y cliente SSH del sistema), no un modelo de IA |
+| Parametros totales | No disponible (no es un modelo) |
+| Parametros activos | No disponible (no es un modelo) |
+| Longitud de contexto | No disponible (no es un modelo) |
+| Tipos de cuantizacion | No disponible (no es un modelo) |
+| Idiomas soportados | Ingles (etiqueta `en` en el repositorio) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio distribuye un ZIP de aplicacion macOS arm64, no pesos) |
+| Formato de pesos | No aplica; el repositorio distribuye un binario `.zip` para macOS arm64 (aproximadamente 109 MiB comprimidos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual de un modelo de IA: no hay transformer, MoE, SSM ni proceso de entrenamiento con tokens, RLHF o DPO. La aplicacion es un cliente de escritorio nativo para macOS construido con frameworks de Apple que integra el cliente SSH del sistema y una biblioteca de terminal (SwiftTerm, cuyo codigo fuente completo y licencia se incluyen vendorizados en el proyecto). El paquete distribuible se firma con hardened runtime, se somete a notarizacion de Apple, se le aplica staple al ticket y se verifica con Gatekeeper antes de empaquetarse en ZIP.
+No procede. ARC Explorer es una aplicacion de escritorio compilada para macOS 15 o superior en Apple Silicon, firmada con Developer ID y notarizada por Apple. Utiliza frameworks nativos de Apple y el cliente SSH del sistema. El paquete incluye Monaco, Pyright, Node.js y OpenCode como componentes embebidos. No hay proceso de entrenamiento, dataset ni pesos de modelo asociados.
 
-La unica innovacion tecnica destacable documentada es la separacion estricta de responsabilidades en materia de seguridad: el asistente LLM opcional solo envia la pregunta tecleada y una instruccion general de ayuda a un endpoint HTTPS seleccionado, sin adjuntar archivos, logs ni credenciales SSH; las respuestas nunca ejecutan comandos. Ademas, los controles de GitHub y Hugging Face generan scripts de recuperacion revisables que comprueban el origen del checkout y las modificaciones locales, y no ejecutan automaticamente el codigo de setup de un repositorio. Las credenciales nunca se incluyen en el repositorio de codigo fuente.
+El repositorio de Hugging Face (tamano aproximado de 0,5 GB) se emplea como espejo de descarga del binario y de los ficheros de release, no como repositorio de un modelo. La model card indica explicitamente que no se incluyen pesos de LLM y que el software se distribuye como aplicacion de escritorio.
 
 ## Capacidades
 
-- Gestion de conexiones SSH: perfiles guardados para TinkerCliffs, Falcon, Owl y perfiles personalizados, con autenticacion por clave/agente o contrasena mas Duo, prompts nativos y modos claro y oscuro.
-- Monitorizacion de recursos: disponibilidad en vivo, informes de asignacion y cuota, contabilidad de trabajos filtrada por fecha, dashboards de ARC, navegador de archivos remoto, subida y descarga, y un editor UTF-8 ligero.
-- Gestion de trabajos y software: solicitudes explicitas de GPU, CPU, memoria, tiempo y cuenta; scripts editables; guardado en el Mac o en ARC; envio y monitorizacion en Slurm; logs y cancelacion; scripts de recuperacion desde GitHub y Hugging Face; descubrimiento de modulos.
-- Sesiones: terminal interactiva a pantalla completa en el nodo de login, vistas embebidas de Web y Jupyter, marcadores, opcion de navegador del sistema y tuneles SSH loopback hacia servicios existentes en nodos de computo.
-- Ayuda: referencia de comandos copiables y asistencia opcional mediante un LLM alojado en ARC, con descubrimiento de modelos en vivo y almacenamiento opcional de la clave API en el llavero de macOS.
-- Capacidades multilingues: la interfaz y la documentacion estan en ingles unicamente.
-- Capacidades especiales: no incluye vision, audio ni modo de razonamiento propios; el asistente LLM es una funcionalidad externa opcional sujeta a la disponibilidad y permisos de cuenta determinados por ARC.
+- Conexion SSH a clusters ARC (TinkerCliffs, Falcon, Owl) con perfiles guardados, autenticacion por clave/agente o contrasena mas Duo, y prompts nativos.
+- Consulta de disponibilidad en vivo, informes de asignacion y cuota, contabilidad de trabajos filtrada por fecha y paneles de ARC.
+- Navegador de ficheros remoto con subida y descarga (limite de 8 MiB por fichero) y editor ligero de UTF-8 hasta 1 MiB con comprobacion de cambios remotos antes de guardar.
+- Envio y monitorizacion de trabajos Slurm con solicitudes explicitas de GPU, CPU, memoria, tiempo y cuenta; scripts editables; visualizacion de logs y cancelacion.
+- Generacion de scripts revisables de recuperacion desde GitHub y Hugging Face, con comprobacion del origen del checkout.
+- Editor Monaco con sintaxis Python, autocompletado, hover y diagnosticos via Pyright.
+- Cliente OpenCode embebido que usa modelos alojados en ARC (menciona DeepSeek-V4.1-Flash) y herramientas Slurm revisables.
+- Terminal interactiva de nodo de login a pantalla completa y terminal local separada en macOS.
+- Vistas embebidas de Web/Jupyter, marcadores y tuneles SSH loopback hacia servicios de nodos de computo.
+- Asistencia con LLM alojado en ARC desde la seccion Help, con almacenamiento privado de claves API en `.env`.
 
 ## Casos de uso
 
-- Gestion de trabajos Slurm desde el escritorio: un investigador configura cuenta permitida, particion de GPU, wall time, numero de GPUs, CPUs y memoria, revisa el script generado y lo envia sin salir de la aplicacion; despues inspecciona logs y cancela trabajos. Es adecuado porque integra solicitud de recursos, envio y monitorizacion en un unico flujo.
-- Monitorizacion de cuotas y asignaciones: el usuario consulta informes de asignacion y cuota y contabilidad de trabajos filtrada por fecha antes de lanzar campanas de computo, lo que evita solicitudes rechazadas por falta de asignacion o particion.
-- Edicion de archivos remotos pequenos: modificacion de scripts y ficheros de configuracion UTF-8 de hasta 1 MiB con comprobacion de cambios remotos antes de guardar; util para ajustes rapidos sin abrir un editor completo en el cluster.
-- Transferencia acotada de datos: subida y descarga de archivos de hasta 8 MiB por fichero para mover scripts, resultados pequenos o configuraciones; no esta pensado como cliente de transferencia masiva.
-- Sesiones interactivas y Jupyter: apertura de vistas Web o Jupyter embebidas y creacion de tuneles SSH loopback hacia servicios ya existentes en nodos de computo, lo que permite acceder a dashboards o notebooks sin exponer puertos publicamente.
-- Recuperacion controlada de repositorios: generacion de scripts revisables para clonar repositorios de GitHub o Hugging Face con comprobacion de origen y modificaciones locales, sin ejecutar automaticamente el codigo de setup, adecuado para entornos donde la trazabilidad importa.
-- Consulta de comandos y ayuda: uso de la referencia copiable de comandos y, opcionalmente, del asistente LLM alojado en ARC para resolver dudas operativas, sabiendo que solo se envia la pregunta tecleada y que las respuestas no ejecutan comandos.
+- Gestion de trabajos Slurm desde el escritorio: el investigador define cuenta, particion GPU, wall time, GPUs, CPUs y memoria, revisa el script y lo envia sin salir de la aplicacion. Es adecuado porque la interfaz separa la configuracion de recursos del texto del script y permite monitorizar logs y cancelar trabajos.
+- Edicion y depuracion de codigo Python en remoto: Monaco con Pyright ofrece autocompletado, hover y diagnosticos sobre ficheros remotos de hasta 1 MiB, evitando abrir sesiones SSH manuales para cambios pequenos.
+- Asistencia de codigo con agentes: OpenCode embebido, conectado a un proveedor de ARC, puede proponer cambios y generar comandos Slurm revisables antes de ejecutarlos.
+- Consulta de cuotas y contabilidad: la seccion Resources muestra disponibilidad en vivo, informes de asignacion y contabilidad filtrada por fecha, util para planificar el uso de horas GPU.
+- Recuperacion reproducible de repositorios: los controles de GitHub y Hugging Face generan scripts de descarga revisables que comprueban el origen del checkout y el uso de Git LFS.
+- Acceso a servicios de nodos de computo: los tuneles SSH loopback permiten abrir en el navegador o en vistas embebidas servicios (por ejemplo Jupyter) que corren en nodos de computo, sin exponerlos publicamente.
+- Terminal de login para tareas ligeras: la terminal integrada permite ejecutar comandos de gestion en el nodo de login, con controles de recuperacion ("Force quit terminal") si la sesion se cuelga.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no tratarse de un modelo de IA, no aplican metricas como MMLU, HumanEval o GSM8K. La model card menciona un informe tecnico y documentacion de validacion, pero no incluye cifras de rendimiento, latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; no hay pesos de modelo ni inferencia local.
-- GPU recomendadas: no aplica; la aplicacion es un cliente de escritorio. Los trabajos de computo se ejecutan en los recursos asignados en ARC (clusters TinkerCliffs, Falcon y Owl), no en el Mac.
-- Compatibilidad con hardware de consumo: requiere un Mac con Apple Silicon y macOS 15 o superior; no se incluyen binarios para Intel.
-- Espacio en disco: aproximadamente 1.9 MB comprimido para el paquete de la aplicacion.
-- Opciones de despliegue: aplicacion nativa macOS distribuida como ZIP firmado y notarizado; el codigo fuente se compila con `bash build.sh dist/ARC-Explorer.app` y las pruebas se ejecutan con `python3 -m unittest discover -s Tests -p 'test_*.py' -v` y `swift test --build-system native -c release --filter TerminalTests`.
-- Latencia y throughput: no disponibles.
-- Requisitos adicionales: cuenta de ARC y acceso de red (VPN de VT cuando sea necesario), asignacion Slurm y acceso a particion para los trabajos, Python 3 remoto para el helper de gestion acotado, Git y Git LFS remotos para operaciones de repositorio, y clave API opcional de ARC para la ayuda LLM.
+- Mac con Apple Silicon y macOS 15 o superior; no se incluyen binarios para Intel.
+- Aproximadamente 109 MiB comprimidos para el paquete de la aplicacion (incluye Monaco, Pyright, Node.js y OpenCode).
+- No requiere instalacion local de Python ni navegador externo para el espacio de trabajo nativo; el navegador externo queda como alternativa para servicios web.
+- Requiere cuenta de ARC y acceso de red (VPN de VT cuando corresponda), ademas de asignacion y acceso a particiones Slurm para lanzar trabajos.
+- Python 3 remoto para el helper de gestion acotado; Git y Git LFS remotos para operaciones de repositorio.
+- Clave API de ARC opcional para la asistencia con LLM.
+- No se distribuyen pesos de modelo; no hay requisitos de VRAM asociados al paquete.
+- No se dispone de datos de latencia o throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada herramientas comparables de la misma categoria (front ends nativos de macOS para HPC con integracion de Slurm y SSH). La comparacion con modelos de IA no procede porque ARC Explorer no es un modelo.
+No disponible. ARC Explorer no es un modelo de IA, por lo que no existe una comparativa directa con modelos de lenguaje. Como referencias funcionales del mismo tipo de herramienta (clientes SSH/escritorio para HPC) podrian citarse clientes SSH genericos o interfaces web de Slurm, pero no se dispone de datos comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: el repositorio de Hugging Face distribuye software de escritorio, no pesos; no debe evaluarse como modelo de lenguaje.
-- El nodo de login no es para trabajos intensivos: el terminal integrado es un shell real de nodo de login y no solicita GPU; el trabajo intensivo debe ejecutarse en recursos de computo asignados. El helper de gestion remoto se ejecuta brevemente en el host de login y la politica del sitio sigue siendo la autoridad.
-- Guardar un script nunca lo envia: los ajustes de recursos se configuran por separado del texto guardado del script.
-- Cerrar la aplicacion no cancela los trabajos de Slurm; cerrar un tunel SSH no detiene el servicio subyacente ni la asignacion.
-- Limites de archivos: el editor admite archivos UTF-8 propios de hasta 1 MiB y comprueba cambios remotos antes de guardar; la subida y descarga esta limitada a 8 MiB por fichero y no es un cliente de transferencia masiva. El editor rechaza enlaces y metadatos no soportados en lugar de descartarlos silenciosamente.
-- Repositorios privados: requieren credenciales en ARC; los tokens locales no se copian alli.
-- Asistente LLM: solo envia la pregunta tecleada y una instruccion general de ayuda al endpoint HTTPS seleccionado; no adjunta archivos, logs ni credenciales SSH, y las respuestas nunca ejecutan comandos. La disponibilidad del modelo y los permisos de cuenta los determina ARC.
-- Idioma: la interfaz y la documentacion estan solo en ingles.
-- Plataforma: requiere Apple Silicon y macOS 15 o superior; sin soporte para Intel.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias; el codigo de terceros vendorizado (SwiftTerm) tiene su propia licencia recogida en THIRD_PARTY.md.
-- Firma: la compilacion ordinaria esta firmada ad hoc para desarrollo; para distribucion hay que usar un certificado Developer ID Application propio y un perfil de notarytool existente.
-- Sesgos y alucinacion: no aplica al software; el asistente LLM externo podria producir respuestas incorrectas y no debe usarse como sustituto de la documentacion oficial de ARC.
+- No es un proyecto oficial de Virginia Tech ni de VT ARC; no debe contactarse a esas entidades para soporte.
+- Solo funciona en macOS 15 o superior sobre Apple Silicon; no hay binarios para Intel ni para Windows o Linux.
+- El editor de ficheros esta limitado a UTF-8 de hasta 1 MiB y la subida/descarga a 8 MiB por fichero; no es un cliente de transferencia masiva.
+- El nodo de login no debe usarse para trabajos intensivos en computo; la terminal integrada no solicita GPU y la politica del sitio prevalece.
+- Guardar un script no lo envia; cerrar la aplicacion no cancela trabajos Slurm; "Force quit terminal" solo termina el proceso SSH local de la terminal.
+- Cerrar un tunel SSH no detiene el servicio subyacente ni la asignacion.
+- El editor rechaza enlaces y metadatos no soportados en lugar de descartarlos silenciosamente.
+- La asistencia con LLM depende de una clave API de ARC y de la disponibilidad de los modelos alojados en ARC; las claves se guardan en `.env` solo al pulsar "Save .env".
+- El repositorio de Hugging Face se usa como espejo de software; no contiene pesos de modelo y no debe interpretarse como un modelo descargable.
+- La licencia MIT permite uso comercial, pero no se ofrecen garantias sobre el software ni sobre los servicios de ARC con los que interactua.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/will-taggart/ARC-Explorer
-- Descarga directa (GitHub Releases): https://github.com/FL2744/ARC-Explorer/releases/download/v0.1/ARC-Explorer-v0.1-macOS-arm64.zip
-- Mirror en Hugging Face: https://huggingface.co/will-taggart/ARC-Explorer/resolve/main/downloads/ARC-Explorer-v0.1-macOS-arm64.zip?download=true
-- Todos los archivos de la release: https://github.com/FL2744/ARC-Explorer/releases/tag/v0.1
-- Checksums: https://github.com/FL2744/ARC-Explorer/releases/download/v0.1/SHA256SUMS.txt
-- Documentacion de ARC: https://www.docs.arc.vt.edu/
-- Guia de uso de ARC sobre uso abusivo: https://www.docs.arc.vt.edu/usage/abuse.html
-- Dashboards de ARC: https://dashboard.arc.vt.edu/dashboards?kiosk
+- Repositorio en Hugging Face: https://huggingface.co/will-taggart/ARC-Explorer
+- Descarga directa desde Hugging Face: https://huggingface.co/will-taggart/ARC-Explorer/resolve/main/downloads/ARC-Explorer-v0.3-macOS-arm64.zip?download=true
+- Release v0.3 en GitHub: https://github.com/FL2744/ARC-Explorer/releases/tag/v0.3
+- Descarga del binario macOS arm64: https://github.com/FL2744/ARC-Explorer/releases/download/v0.3/ARC-Explorer-v0.3-macOS-arm64.zip
+- Checksums: https://github.com/FL2744/ARC-Explorer/releases/download/v0.3/SHA256SUMS.txt
+- Documentacion de uso de ARC: https://www.docs.arc.vt.edu/usage/abuse.html

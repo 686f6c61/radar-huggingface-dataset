@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-26B-A4B-Gemma4-Unslop-v2",
   "created_at": "2026-11-23T19:14:34.000Z",
-  "updated_at": "2026-12-11T10:59:33.000Z",
+  "updated_at": "2026-12-18T11:38:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

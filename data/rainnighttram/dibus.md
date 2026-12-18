@@ -2,94 +2,89 @@
 
 ## Resumen
 
-DIBUS (DINO for HKBUS) es un conjunto de modelos de segmentación de imagen entrenados específicamente para detectar personas y bolsos en el interior de autobuses de dos pisos de Hong Kong. El autor, Rainnighttram, publica tres variantes: dos basadas en el backbone DINOv3 de Meta AI (ViT-B/16 y ViT-S/16) con una cabeza de fusión U-Net, y una tercera basada en YOLO26n-seg de Ultralytics. La tarea es de segmentación semántica e de instancia con tres clases: `background`, `person` y `bag`.
+DIBUS es un modelo de segmentación de imágenes publicado por el usuario Rainnighttram en Hugging Face, orientado a tareas de segmentación semántica e instancia. La ficha del repositorio lo etiqueta con los pipelines `image-segmentation` y combina referencias a DINOv3 y YOLO en sus tags, lo que sugiere una arquitectura híbrida que emplea un backbone de representación visual auto-supervisado (DINOv3) junto con componentes de detección/segmentación inspirados en la familia YOLO.
 
-El interés del modelo reside en su enfoque de entrenamiento: la mayor parte del dataset es sintético, generado con escenas de interior de autobús renderizadas en Blender, complementado con una pequeña proporción de imágenes reales (aproximadamente un 10 %). Este planteamiento es relevante para desarrolladores que necesiten resolver segmentación en dominios con escasez de datos reales etiquetados, ya que demuestra hasta qué punto un dataset sintético puede transferir a imágenes reales.
+El repositorio ocupa 8,6 GB, un tamaño coherente con pesos en precisión completa o mixta de un modelo visual de gran tamaño, aunque no se especifica el número de parámetros ni la resolución de entrada. El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
 
-Se trata de un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, y sin licencia declarada. No es un modelo de lenguaje ni un modelo generativo: es un pipeline de visión por computador para segmentación, empaquetado en un repositorio de 0,5 GB.
+La relevancia de este modelo es limitada por el momento: no cuenta con descargas ni likes, no incluye licencia declarada ni idiomas soportados, y no se han publicado resultados de benchmarks ni una model card detallada en la información disponible. Debe tratarse como un modelo experimental o de investigación cuya evaluación independiente está pendiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DINOv3 ViT-B/16 y ViT-S/16 con cabeza de fusión U-Net; YOLO26n-seg |
+| Arquitectura | Híbrida basada en DINOv3 (backbone visual) y componentes tipo YOLO para detección/segmentación (según tags) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; resolución de entrada 1024 px en DINOv3 y 640 px en YOLO) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de segmentación de imagen) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 0,5 GB; la model card menciona checkpoints `.pt` para YOLO) |
+| Formato de pesos | no disponible (repo de 8,6 GB; probablemente PyTorch/safetensors, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-Las variantes DINOv3 emplean el backbone ViT de DINOv3 (`dinov3_vitb16` y `dinov3_vits16`) extrayendo características multiescala de los bloques del transformer `[2, 5, 8, 11]`, acoplado a una cabeza de segmentación U-Net con fusión. El fine-tuning descongela los últimos 12 bloques del transformer, con learning rate de `1e-5` para el backbone y `1e-3` para la cabeza, weight decay `1e-4`, 40 épocas, batch size 4, semilla 5627 y resolución de 1024 px con recorte que preserva el aspecto (`--nonsquare crop`). La función de pérdida combina entropía cruzada y Dice (`dice_weight = 1.0`) con pesos de clase `[0.317, 1.0, 3.374]` para `[background, person, bag]`, lo que sobrerrepresenta la clase `bag`.
+Los tags del repositorio indican `dinov3`, `yolo`, `pytorch`, `image-segmentation`, `semantic-segmentation` e `instance-segmentation`. Esto apunta a un diseño en el que un backbone DINOv3 —un modelo de representación visual auto-supervisado de Meta AI— se combina con cabezas o módulos de detección/segmentación inspirados en YOLO para producir máscaras semánticas y de instancia. No se dispone de información sobre el número de capas, dimensión de embeddings, resolución de entrada ni estrategia de fusión entre ambos componentes.
 
-El dataset de las variantes DINOv3 consta de 2.900 imágenes de entrenamiento (2.800 sintéticas y 100 reales) y 624 de validación (600 sintéticas y 24 reales), muestreadas con una proporción del 90 % sintético y 10 % real por época, con refuerzo de fotogramas con bolsos (`bag_boost = 1.0` para fotogramas con 400 o más píxeles de bolso). La variante YOLO26n-seg se entrena sobre un dataset ampliado de 4.430 imágenes de entrenamiento y 974 de validación (950 sintéticas y 24 reales), con conversión de máscaras por píxel a anotaciones poligonales YOLO-seg y muestreo ponderado por fuente (`0.45 / 0.25 / 0.20 / 0.10`). El entrenamiento de YOLO parte de `yolo26n-seg.pt` con `imgsz=640`, batch 32, 80 épocas, LR coseno, `overlap_mask=True`, `mask_ratio=4`, `mosaic=0.5` (`close_mosaic=15`), `degrees=10.0`, `flipud=0.0` y semilla 5627.
+No hay datos publicados sobre el conjunto de entrenamiento: número de imágenes, composición del dataset, resolución, augmentations, función de pérdida ni si se aplicó algún tipo de ajuste fino supervisado o destilación. Tampoco se documenta ninguna innovación técnica específica más allá de la combinación DINOv3 + YOLO sugerida por los tags.
 
 ## Capacidades
 
-- Segmentación semántica e de instancia de tres clases: `background`, `person` y `bag`.
-- Detección y delimitación de personas en interiores de autobuses de dos pisos.
-- Detección y delimitación de bolsos, incluyendo refuerzo específico de fotogramas con presencia de bolsos.
-- Extracción de características multiescala mediante DINOv3 (bloques 2, 5, 8 y 11).
-- Segmentación con resolución de entrada de 1024 px en las variantes DINOv3 y 640 px en YOLO26n-seg.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
-- No dispone de modo thinking, visión general, audio ni generación de texto.
+- Segmentación semántica de imágenes: asignación de clases por píxel.
+- Segmentación de instancias: separación de objetos individuales de la misma clase.
+- Detección de objetos implícita en el pipeline de segmentación (componente tipo YOLO).
+- Representación visual densa mediante backbone DINOv3, potencialmente útil para features de alta calidad.
+- Soporte de tool calling / function calling: no aplica (modelo de visión).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no aplica.
+- Capacidades especiales (thinking mode, visión, audio): visión únicamente; no se documentan modos adicionales.
 
 ## Casos de uso
 
-- Monitorización de ocupación en autobuses de dos pisos: el modelo segmenta personas para estimar cuántos pasajeros hay por zona del vehículo, aprovechando la resolución de 1024 px de las variantes DINOv3 para separar pasajeros próximos entre sí.
-- Detección de bolsos abandonados o mal ubicados: la clase `bag` permite identificar objetos en pasillos o asientos, con el refuerzo de clase aplicado durante el entrenamiento para reducir falsos negativos.
-- Análisis de aforo y seguridad en transporte público: integración en cámaras de interior para generar métricas de ocupación en tiempo real, usando la variante YOLO26n-seg por su menor coste computacional a 640 px.
-- Generación de datasets anotados: el pipeline sintético (Blender) combinado con imágenes reales sirve como plantilla para crear datasets de segmentación en otros dominios con pocos datos reales.
-- Control de calidad en vídeo de vigilancia: segmentación por fotograma para auditar grabaciones y detectar presencia de personas o bolsos en zonas restringidas del autobús.
-- Investigación en transferencia sim-to-real: las métricas publicadas (por ejemplo, `bag` con 0.9223 en validación sintética frente a 0.3460 en validación real en ViT-B/16) permiten estudiar la brecha entre dominio sintético y real.
-- Prototipado de segmentación con backbone DINOv3: la combinación ViT + U-Net sirve como referencia para fine-tuning de DINOv3 en tareas de segmentación con datasets pequeños.
+- Segmentación de imágenes médicas: el modelo podría emplearse para delimitar órganos o lesiones en radiografías y resonancias, aprovechando el backbone DINOv3 para representaciones robustas; requiere validación clínica previa.
+- Análisis de imágenes de satélite: segmentación semántica de cultivos, edificios o masas de agua en imágenes aéreas, con la ventaja de un backbone auto-supervisado que generaliza mejor con pocos datos etiquetados.
+- Control de calidad industrial: detección y segmentación de defectos en líneas de fabricación, usando la componente tipo YOLO para localizar anomalías en tiempo casi real.
+- Segmentación de instancias en imágenes de tráfico: separación de vehículos y peatones para sistemas de asistencia a la conducción o análisis de flujo urbano.
+- Procesamiento de imágenes de microscopía: segmentación de células o estructuras biológicas, donde la segmentación de instancias permite contar y medir objetos individuales.
+- Automatización de anotación de datasets: uso del modelo como pre-anotador para generar máscaras iniciales que revisores humanos refinan, acelerando la creación de datasets de segmentación.
+- Análisis de imágenes de producto en comercio electrónico: extracción de la silueta del producto para fondos transparentes o comparación visual entre catálogos.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Conjunto | Persona | Bolso | fg-mIoU |
-|---|---|---|---|---|
-| DINOv3 ViT-B/16 (época 22) | Validación sintética | 0.9701 | 0.9223 | 0.9462 |
-| DINOv3 ViT-B/16 (época 22) | Validación real | 0.8430 | 0.3460 | no disponible |
-| DINOv3 ViT-B/16 (época 22) | Test real held-out (576×1024) | 0.838 | 0.613 | no disponible |
-| DINOv3 ViT-S/16 (época 39) | Validación sintética | 0.9657 | 0.9009 | 0.9333 |
-| DINOv3 ViT-S/16 (época 39) | Validación real | 0.8285 | 0.3489 | no disponible |
-| YOLO26n-seg | Test real held-out (`conf=0.25`) | IoU 0.6374 | IoU 0.1677 | 0.4025 |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un ViT-B/16 a 1024 px requiere típicamente más memoria que un ViT-S/16 o un YOLO26n-seg a 640 px, pero el autor no publica cifras.
-- GPU recomendadas: no disponible. Las variantes DINOv3 a 1024 px se benefician de GPU con al menos 16-24 GB de VRAM; YOLO26n-seg a 640 px es la opción más ligera y probablemente ejecutable en GPU de consumo, aunque no se confirma en la model card.
-- ¿Cabe en GPU de consumo? No confirmado por el autor; YOLO26n-seg es la variante con más probabilidades de encajar en tarjetas como RTX 3060 o superiores, pero no hay datos publicados.
-- Opciones de despliegue: no disponible. El repositorio usa PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de segmentación).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precisión; el repo de 8,6 GB sugiere que los pesos en precisión completa o mixta requieren al menos ~10-12 GB de VRAM si se cargan íntegros, más memoria para activaciones según resolución de entrada.
+- GPU recomendadas: no disponibles; por tamaño del repo, GPU de gama alta (A100, H100, RTX 4090) serían las candidatas naturales, pero no hay confirmación.
+- ¿Cabe en consumer GPU?: probablemente sí en GPUs con 16 GB o más (RTX 4080/4090, RTX 3090), aunque no está verificado.
+- Opciones de despliegue: no documentadas; al ser un modelo PyTorch, podría servirse con TorchServe, FastAPI o integraciones de Hugging Face, pero no hay guía oficial.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Backbone | Resolución | Clases | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto/Resolución | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DIBUS ViT-B/16 | DINOv3 ViT-B/16 + U-Net | 1024 px | 3 | no disponible | Hugging Face (0 descargas) |
-| DIBUS ViT-S/16 | DINOv3 ViT-S/16 + U-Net | 1024 px | 3 | no disponible | Hugging Face (0 descargas) |
-| DIBUS YOLO26n-seg | YOLO26n-seg | 640 px | 3 | no disponible | Hugging Face (0 descargas) |
+| DIBUS (Rainnighttram) | Segmentación semántica e instancia (DINOv3 + YOLO) | no disponible | no disponible | no disponible | Gated en Hugging Face |
+| SAM 2 (Meta) | Segmentación promptable | no disponible en esta ficha | no disponible | Apache 2.0 (según versión) | Pública |
+| YOLOv8-seg (Ultralytics) | Segmentación de instancias | ~3-70 M según variante | Resolución configurable | AGPL-3.0 / comercial | Pública |
+| Mask2Former (Meta) | Segmentación universal | ~40-200 M | Resolución configurable | MIT (según variante) | Pública |
 
-No se dispone de información sobre modelos comparables de segmentación específicos para interiores de autobús. Como alternativas genéricas de segmentación podrían considerarse SAM o Mask2Former, pero no se han proporcionado datos de rendimiento comparables en esta información.
+La comparativa es orientativa: no se dispone de datos de rendimiento de DIBUS que permitan una comparación cuantitativa con SAM 2, YOLOv8-seg o Mask2Former. La ventaja potencial de DIBUS sería la combinación de un backbone auto-supervisado moderno (DINOv3) con cabezas de segmentación tipo YOLO, pero sin benchmarks publicados no puede confirmarse.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el entrenamiento se basa en un 90 % de imágenes sintéticas de interior de autobús de Hong Kong; el modelo puede generalizar mal a otros tipos de vehículo, interiores o condiciones de iluminación no representadas.
-- Brecha sim-to-real notable: en validación real, el IoU de `bag` cae a 0.3460 (ViT-B/16) y 0.3489 (ViT-S/16), frente a más de 0.90 en sintético. En el test real held-out, YOLO26n-seg obtiene solo 0.1677 de IoU en bolso.
-- Riesgo de falsos negativos en bolsos: la clase `bag` es la más débil en dominio real, pese al refuerzo de clase aplicado durante el entrenamiento.
-- Limitación de dominio: el modelo está diseñado exclusivamente para interiores de autobuses de dos pisos; no se ha validado en otros entornos.
-- Licencia no declarada: no se especifican términos de uso comercial, lo que impide asumir permisos de redistribución o uso en producción sin consultar al autor.
-- Sin idiomas ni texto: no aplica para tareas de NLP.
-- Sin datos de benchmarks comparativos con modelos de referencia: las métricas publicadas son internas del autor y no se han contrastado con terceros.
-- Repositorio con cero descargas y cero likes: no hay evidencia de uso o validación por parte de la comunidad.
-- No se especifican formatos de pesos ni opciones de cuantización, lo que dificulta el despliegue en entornos con restricciones de memoria.
+- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor o revisar las condiciones del acceso gated antes de cualquier despliegue en producción.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la automatización de pipelines.
+- Sin benchmarks ni model card detallada: no hay evidencia pública de calidad de segmentación (mIoU, AP, etc.) en ningún dataset.
+- Sin información sobre sesgos: al desconocerse el dataset de entrenamiento, no puede evaluarse el sesgo demográfico, geográfico o de dominio.
+- Riesgo de alucinación en segmentación: como todo modelo de segmentación, puede generar máscaras espurias en regiones ambiguas o fuera de distribución.
+- Sin datos de idiomas (no aplica a un modelo de visión) ni de cuantizaciones soportadas, lo que dificulta el despliegue en entornos con recursos limitados.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validación independiente.
+- Fecha de creación en 2026 y actualización en 2026: el modelo es muy reciente en el momento de redactar esta ficha, por lo que su ecosistema y documentación pueden cambiar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Rainnighttram/DIBUS
-- DINOv3 (Meta AI): https://github.com/facebookresearch/dinov3
-- YOLO26n-seg (Ultralytics): no se proporciona enlace directo en la información disponible.
+- Hugging Face: https://huggingface.co/Rainnighttram/DIBUS
+- DINOv3 (referencia del backbone, no enlazado en la información proporcionada): no disponible
+- YOLO (referencia de la componente de detección, no enlazado en la información proporcionada): no disponible
+- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.

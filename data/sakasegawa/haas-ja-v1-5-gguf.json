@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "sakasegawa/Haas-ja-v1.5-GGUF",
+  "slug": "sakasegawa-haas-ja-v1-5-gguf",
+  "author": "sakasegawa",
+  "url": "https://huggingface.co/sakasegawa/Haas-ja-v1.5-GGUF",
+  "created_at": "2026-12-18T13:59:28.000Z",
+  "updated_at": "2026-12-18T14:00:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "ggml",
+    "speech.cpp",
+    "fastconformer",
+    "automatic-speech-recognition",
+    "ja",
+    "base_model:third-intelligence/Haas-ja-v1.5",
+    "base_model:quantized:third-intelligence/Haas-ja-v1.5",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 628644816,
+  "parameters_human": "628.6M",
+  "storage_bytes": 3315628288,
+  "storage_human": "3.3 GB",
+  "context_length": null,
+  "base_model": "third-intelligence/Haas-ja-v1.5",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

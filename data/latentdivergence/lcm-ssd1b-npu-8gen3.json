@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "latentdivergence/lcm-ssd1b-npu-8elite · Hugging Face",
-      "url": "https://huggingface.co/latentdivergence/lcm-ssd1b-npu-8elite",
-      "snippet": "latentdivergence / lcm-ssd1b-npu-8elite Like 0 Model card FilesFiles and versions xet Community Copy to bucket new No model card Downloads last month -"
-    },
-    {
-      "title": "Segmind Stable Diffusion 1B (SSD-1B) Model Card - GitHub",
-      "url": "https://github.com/segmind/SSD-1B",
-      "snippet": "Model Sources For research and development purposes, the SSD-1B Model can be accessed via the Segmind AI platform. For more information and access details, please visit Segmind."
-    },
-    {
-      "title": "lcm-ssd-1b: Text-to-Image model — overview, use cases, alternatives",
-      "url": "https://www.aimodels.fyi/models/huggingFace/lcm-ssd-1b-latent-consistency",
-      "snippet": "Overview lcm-ssd-1b is a Latent Consistency Model distilled from the SSD-1B base architecture that generates images from text prompts with only 2 to 8 inference steps instead of the 20-50 steps typical diffusion models require. Developed by latent-consistency, this checkpoint replaces the standard UNet2DConditionModel with a consistency-distilled variant while maintaining compatibility with ..."
-    },
-    {
-      "title": "latent-consistency/lcm-ssd-1b · Hugging Face",
-      "url": "https://huggingface.co/latent-consistency/lcm-ssd-1b",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Image generation with Segmind Stable Diffusion 1B (SSD-1B) model and ...",
-      "url": "https://docs.openvino.ai/2023.3/notebooks/248-ssd-b1-with-output.html",
-      "snippet": "Latent Consistency Model (LCM) was proposed in Latent Consistency Models: Synthesizing High-Resolution Images with Few-Step Inference and was successfully applied the same approach to create LCM for SDXL. This checkpoint is a LCM distilled version of segmind/SSD-1B that allows to reduce the number of inference steps to only between 2 - 8 steps."
-    }
-  ]
+  "sources": []
 }

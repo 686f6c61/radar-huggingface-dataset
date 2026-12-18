@@ -53,6 +53,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Runtime diagnosis (10 classes)",
+      "dataset": "real3e (held-out real web apps, situation-v2.3)",
+      "metric": "Diagnosis accuracy",
+      "value": 86.4
+    },
+    {
+      "task": "Runtime diagnosis (10 classes)",
+      "dataset": "real3e (held-out real web apps, situation-v2.3)",
+      "metric": "Action accuracy",
+      "value": 71.9
+    },
+    {
+      "task": "Runtime diagnosis (10 classes)",
+      "dataset": "sim3e (held-out simulated apps, situation-v2.3)",
+      "metric": "Diagnosis accuracy",
+      "value": 84.2
+    },
+    {
+      "task": "Runtime diagnosis (10 classes)",
+      "dataset": "sim3e (held-out simulated apps, situation-v2.3)",
+      "metric": "Action accuracy",
+      "value": 70.7
+    }
+  ],
   "sources": []
 }

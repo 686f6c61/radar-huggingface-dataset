@@ -2,98 +2,102 @@
 
 ## Resumen
 
-Gazi Core Qwen 4 35B es un modelo de lenguaje multimodal distribuido por el usuario de Hugging Face itlabsofficial bajo el paraguas de IT Labs AI. Se presenta como una variante de tipo Mixture of Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos, construida sobre una base denominada Qwen 4 y empaquetada en un contenedor propietario con extension `.gazi`, firmado criptograficamente con Ed25519. El modelo se distribuye bajo licencia Apache 2.0 y el repositorio ocupa 19,6 GB.
+Gazi Core Qwen 4 35B es un modelo de lenguaje multimodal de tipo Mixture of Experts (MoE) publicado por IT Labs AI bajo el identificador `itlabsofficial/gazi-core-qwen4-35b`. Se presenta como un modelo de 35B parámetros con capacidad nativa de visión, contexto largo de hasta 1,5 millones de tokens y soporte multilingüe (inglés, turco, alemán, ruso y chino, entre otros), empaquetado en un contenedor propietario `.gazi` de 18,26 GiB firmado con Ed25519.
 
-La propuesta del autor se centra en la inferencia local eficiente: el paquete incluye kernels CUDA fusionados (`q4_cuda`), Dynamic RoPE, cache KV INT8 dispersa, un codificador de vision ViT que se ejecuta en CPU sin consumo de VRAM, decodificacion especulativa MTP y offloading de embeddings posicionales (PLE) a NVMe. Segun la model card, el modelo alcanza entre 44,4 y 53,6 tokens por segundo en una RTX 3050 de portatil con 6 GB de VRAM y 16 GB de RAM, con una ventana de contexto configurable entre 64K y 1,5M de tokens.
+Su propuesta diferencial es ejecutarse de forma totalmente local en GPUs de consumo: el autor reporta 44,4–53,6 tok/s de decodificación en una RTX 3050 de 6 GB y 27 tok/s en un perfil de 4 GB de VRAM. El modelo se distribuye exclusivamente a través de su IDE de escritorio (Gazi AI Desktop), no como pesos estándar de Hugging Face, lo que condiciona su integración en pipelines convencionales.
 
-Es relevante por su enfoque en hardware de consumo: propone ejecutar un MoE de 35B con vision y contexto muy largo en GPUs de gama baja mediante tecnicas de compresion y offloading. No obstante, la informacion publicada es escasa y poco convencional: no hay pipeline declarado, no se listan idiomas y los detalles tecnicos provienen unicamente de la model card del autor, sin verificacion independiente.
+La relevancia del modelo radica en la combinación de un MoE de 35B con visión y contexto extremadamente largo en hardware asequible, aunque la ausencia de benchmarks académicos públicos y de formatos de pesos abiertos limita su evaluación independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer con atencion GQA y codificador de vision ViT |
-| Parametros totales | 35B |
-| Parametros activos | 3B |
-| Longitud de contexto | 64K – 1.5M (preset configurable por el usuario) |
-| Tipos de cuantizacion | INT8 para cache KV; kernels `q4_cuda` (cuantizacion de 4 bits en CUDA); no se detallan otros formatos |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mixture of Experts (MoE) multimodal; detalles internos no disponibles |
+| Parametros totales | 35B (según el nombre del modelo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 64K – 1,5M tokens (presets configurables) |
+| Tipos de cuantizacion | no disponible (contenedor propietario `.gazi` de 18,26 GiB) |
+| Idiomas soportados | en, tr, de, ru, zh (y otros según el autor) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor propietario `.gazi` (firmado con Ed25519); no se indica safetensors ni GGUF |
+| Formato de pesos | Contenedor propietario `.gazi` firmado con Ed25519; no se ofrecen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura MoE con 35B de parametros totales y 3B activos, atencion GQA (grouped-query attention) y un codificador de vision ViT nativo que se ejecuta en CPU sin consumo de VRAM. Incorpora Dynamic RoPE, una cache KV INT8 dispersa y decodificacion especulativa MTP (multi-token prediction). El paquete incluye kernels CUDA fusionados propios (`q4_cuda`) y offloading de PLE a NVMe de 18,26 GiB, tecnicas orientadas a reducir el uso de memoria en GPUs de consumo.
+El modelo emplea una arquitectura Mixture of Experts (MoE) con capacidad multimodal nativa (visión) y soporte de decodificación especulativa mediante Multi-Token Prediction (MTP), según se desprende de las métricas reportadas por el autor. La model card menciona un "Gazi CUDA Engine" propio y captura de grafos CUDA para acelerar el arranque en frío (~8–10,6 s).
 
-No se proporcionan datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. Tampoco se detalla el proceso de destilacion o entrenamiento del codificador de vision. La informacion disponible se limita a la descripcion de las tecnicas de inferencia y al empaquetado del modelo.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se detalla el número de parámetros activos por token ni la arquitectura exacta de atención. Toda la información técnica procede exclusivamente de la model card del autor.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general sobre una base Qwen 4.
-- Procesamiento multimodal de vision mediante un codificador ViT nativo que, segun el autor, no consume VRAM.
-- Contexto largo configurable entre 64K y 1,5M de tokens, adecuado para documentos extensos.
-- Decodificacion especulativa MTP para acelerar la generacion.
-- Inferencia local en GPUs de consumo gracias a cuantizacion INT8/4 bits y offloading a NVMe.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento en contexto largo (hasta 1,5M tokens).
+- Capacidad multimodal nativa de visión: inspección de capturas de pantalla, interfaces de usuario, gráficos y PDF escaneados, con 0 MB de VRAM adicional según el autor.
+- Soporte multilingüe: inglés, turco, alemán, ruso, chino y otros.
+- Decodificación especulativa mediante Multi-Token Prediction (MTP) integrada.
+- Flujos agénticos y de investigación web, según el IDE Gazi AI Desktop.
+- Generación de código y RAG (según el material promocional).
+- Soporte de tool calling / function calling: no disponible en la documentación.
 
 ## Casos de uso
 
-- Asistente local en portatil con GPU de 6 GB: el modelo esta disenado para ejecutarse en una RTX 3050 con 6 GB de VRAM a 44-53 tok/s, lo que permite desplegar un asistente conversacional completamente local sin depender de la nube.
-- Analisis de documentos largos: con una ventana configurable de hasta 1,5M de tokens, puede procesar libros, expedientes o bases de codigo extensas en una sola pasada, aunque el rendimiento real en contextos maximos no esta documentado.
-- Procesamiento de imagenes y texto combinados: el codificador ViT nativo permite tareas de descripcion de imagenes, extraccion de informacion de capturas o documentos escaneados sin coste adicional de VRAM.
-- Prototipado de agentes con herramientas: si se confirma el soporte de tool calling, podria integrarse en flujos de automatizacion; no obstante, esta capacidad no esta documentada y requeriria validacion previa.
-- Desarrollo en entornos con hardware limitado: equipos de investigacion sin acceso a A100/H100 pueden experimentar con un MoE de 35B gracias al modo de 4 GB de VRAM y al offloading a NVMe.
-- Generacion de codigo asistida en IDE de escritorio: el autor distribuye un IDE de escritorio (Gazi AI Desktop) para Windows y Linux que integra el modelo, orientado a autocompletado y asistencia en programacion local.
+- Asistencia de programación offline: el modelo se integra en el IDE Gazi AI Desktop para autocompletado y generación de código sin conexión, aprovechando el contexto de hasta 1,5M tokens para ingerir repositorios completos.
+- Análisis de documentos extensos: con ventana de 64K–1,5M tokens, permite resumir y consultar contratos, manuales o PDFs escaneados en una sola pasada sin fragmentación.
+- Inspección de interfaces y capturas: la visión nativa permite describir layouts, detectar errores visuales en UI o extraer datos de gráficos y tablas en imágenes.
+- Investigación web agéntica: el flujo del IDE permite lanzar agentes que navegan y sintetizan información, con el modelo como motor de razonamiento local.
+- Despliegue en equipos con GPU modesta: el perfil de 4 GB de VRAM (27 tok/s) habilita inferencia local en portátiles y estaciones con RTX 3050 o similares.
+- Atención al cliente multilingüe en local: con soporte para en, tr, de, ru y zh, puede gestionar conversaciones multi-turno en entornos con requisitos de privacidad estrictos.
+- RAG sobre bases de conocimiento internas: el contexto largo reduce la necesidad de chunking agresivo y permite incluir múltiples pasajes relevantes por consulta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye metricas de rendimiento de inferencia medidas por el autor en una RTX 3050 de portatil con 6 GB de VRAM y 16 GB de RAM:
+El autor publica métricas de rendimiento (no de calidad de modelo) medidas en una RTX 3050 6 GB Laptop con 16 GB de RAM:
 
-| Metrica | Valor declarado |
-|---|---|
-| Decodificacion con 6 GB VRAM | 44,4 – 53,6 tok/s |
-| Decodificacion en contexto largo | 42 – 51 tok/s |
-| Prefill GQA fusionado | 167,7 tok/s |
-| Arranque en frio | 10,6 s |
-| Modo de baja VRAM (4 GB) | 27 tok/s |
-| Overhead de vision en VRAM | 0 MB |
+| Metrica | Valor | Notas |
+|---|---|---|
+| Decodificacion 6 GB VRAM | 44,4 – 53,6 tok/s | RTX 3050 6 GB Laptop + 16 GB RAM |
+| Decodificacion en contexto largo | 42 – 51 tok/s | Sesiones multi-turno y de documento |
+| Prefill de prompt | 167,7 tok/s | Ingesta de codigo y documentos |
+| Modo low-VRAM 4 GB | 27 tok/s | Detectado automaticamente en GPUs de 4 GB |
+| Arranque en frio | ~8 – 10,6 s | Incluye captura de grafos CUDA |
+| Presets de contexto | 64K – 1,5M | Configurables en Gazi AI Desktop |
 
-No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion de calidad.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 6 GB en el modo principal declarado; existe un modo de baja VRAM de 4 GB.
-- RAM del sistema: 16 GB en la configuracion de referencia del autor.
-- Almacenamiento: el repositorio ocupa 19,6 GB; el offloading de PLE a NVMe requiere 18,26 GiB adicionales de espacio en disco.
-- GPU recomendadas: RTX 3050 de 6 GB (medida por el autor). No se documentan resultados en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, segun el autor, en GPUs con 4-6 GB de VRAM.
-- Opciones de despliegue: exclusivamente mediante Gazi AI Desktop (Windows y Linux) descargado de itlabsai.com o del repositorio `itlabsofficial/gazi-ai`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 44,4-53,6 tok/s en decodificacion, 167,7 tok/s en prefill y 10,6 s de arranque en frio, segun mediciones del autor.
+- VRAM: 4 GB en modo low-VRAM (27 tok/s) y 6 GB en modo estándar (44,4–53,6 tok/s), según mediciones del autor.
+- GPU recomendadas: RTX 3050 6 GB Laptop (medida de referencia); no se especifican otras GPU.
+- Compatibilidad con GPU de consumo: sí, el modelo está diseñado explícitamente para hardware de consumo.
+- Opciones de despliegue: exclusivamente mediante Gazi AI Desktop (Windows x64 portable ZIP o Linux x86_64 AppImage) con el contenedor `.gazi`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no se distribuyen pesos en formatos estándar.
+- Latencia y throughput: 167,7 tok/s de prefill y 44,4–53,6 tok/s de decodificación en RTX 3050 6 GB; arranque en frío de ~8–10,6 s.
+- RAM del sistema: 16 GB en la configuración de referencia.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros modelos, y las caracteristicas del contenedor `.gazi` (formato propietario, kernels propios, firma Ed25519) dificultan una comparacion directa con alternativas estandar del ecosistema. Como referencia de categoria, un MoE de 35B con 3B activos se situaria en la liga de modelos como Qwen3-30B-A3B o Mixtral 8x7B, pero no se dispone de datos verificables para establecer una comparativa rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formatos de pesos | Disponibilidad |
+|---|---|---|---|---|---|
+| Gazi Core Qwen 4 35B | 35B MoE | 64K – 1,5M | Apache 2.0 | `.gazi` propietario | Solo via Gazi AI Desktop |
+| Qwen2.5-32B | 32B denso | 128K | Apache 2.0 | safetensors, GGUF | Hugging Face, amplio ecosistema |
+| Mixtral 8x7B | 46,7B MoE (12,9B activos) | 32K | Apache 2.0 | safetensors, GGUF | Hugging Face, amplio ecosistema |
+| Llama 3.1 70B | 70B denso | 128K | Llama 3.1 Community | safetensors, GGUF | Hugging Face, amplio ecosistema |
+
+La comparativa se basa en características publicadas de modelos de la misma categoría; no se dispone de benchmarks de calidad de Gazi Core Qwen 4 35B para comparar rendimiento real. La principal desventaja frente a las alternativas es la falta de formatos de pesos estándar y de integración con herramientas de inferencia comunes.
 
 ## Limitaciones y advertencias
 
-- Ausencia de benchmarks de calidad: no hay evaluaciones publicadas de MMLU, HumanEval, GSM8K ni de tareas multimodales, por lo que el rendimiento real del modelo es desconocido.
-- Formato propietario: los pesos se distribuyen en un contenedor `.gazi` firmado, no en safetensors ni GGUF, lo que impide su uso con herramientas estandar como vLLM, llama.cpp u Ollama y ata el despliegue al software del autor.
-- Dependencia de un unico proveedor: el uso requiere descargar Gazi AI Desktop desde itlabsai.com o el repositorio del autor; no hay integracion documentada con frameworks de terceros.
-- Falta de transparencia en el entrenamiento: no se detallan datos de entrenamiento, composicion del dataset, ni procesos de alineacion (RLHF/DPO).
-- Idiomas no declarados: se desconoce que lenguas soporta y con que calidad, lo que limita su uso en produccion multilingue.
-- Metricas no verificadas: las cifras de rendimiento (tok/s, contexto de 1,5M) son declaraciones del autor sin validacion independiente.
-- Riesgo de alucinacion y sesgos: no documentados; al no haber evaluaciones publicadas, no es posible estimar su magnitud.
-- Contexto maximo de 1,5M: aunque se ofrece como preset, no se documenta la degradacion de calidad ni el coste de memoria en contextos extremos.
-- Licencia Apache 2.0: permite uso comercial, pero la dependencia del contenedor propietario y del software de escritorio del autor puede introducir restricciones practicas no cubiertas por la licencia de los pesos.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de soporte comunitario o auditoria externa.
+- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K), por lo que el rendimiento real frente a modelos comparables no puede verificarse.
+- Los pesos no se distribuyen en safetensors ni GGUF: el modelo solo es ejecutable dentro del IDE propietario Gazi AI Desktop, lo que impide su uso con vLLM, llama.cpp, Ollama, TGI u otros motores.
+- El contenedor `.gazi` está firmado con Ed25519, pero el formato es propietario y no auditable de forma independiente.
+- No se detallan parámetros activos, datos de entrenamiento ni proceso de alineación, lo que dificulta evaluar sesgos y riesgos de alucinación.
+- El contexto anunciado de hasta 1,5M tokens no está respaldado por benchmarks públicos de recuperación en contexto largo.
+- Aunque la licencia declarada es Apache 2.0, la dependencia del IDE propietario para ejecutar el modelo puede limitar su uso comercial en entornos que requieran integración directa con APIs o frameworks estándar.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia pública de uso en producción.
+- La fecha de creación del repositorio (2026-12-09) y la falta de documentación técnica detallada impiden confirmar la procedencia del modelo base "Qwen 4", que no está identificado con una referencia oficial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/itlabsofficial/gazi-core-qwen4-35b
-- Web oficial y IDE de escritorio: https://itlabsai.com
-- Paquetes del motor de escritorio: https://huggingface.co/itlabsofficial/gazi-ai
-- Pesos hibridos Frankenstein: https://huggingface.co/itlabsofficial/frankenstein-35b-hybrid
+- IDE Gazi AI Desktop: https://huggingface.co/itlabsofficial/gazi-ai
+- Modelo hermano Frankenstein 35B Hybrid: https://huggingface.co/itlabsofficial/frankenstein-35b-hybrid
+- Sitio web del autor: https://itlabsai.com
 - Repositorio GitHub: https://github.com/ITLABSofficial/gazi-ai
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

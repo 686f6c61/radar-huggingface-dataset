@@ -2,87 +2,77 @@
 
 ## Resumen
 
-DexDuet es un conjunto de checkpoints de políticas de aprendizaje por refuerzo para manipulación bimanual diestra, desarrollado por el grupo de investigación RCL Robotics (autores Haoran Zhang, Haokai Ding, Han Zhou, Zuxing Lu, Heng Zhang y Xingxing Zuo) y publicado junto al artículo "DexDuet: Learning Contact-Preserving Bimanual Dexterity from Human Demonstrations" (arXiv 2611.30495). El repositorio `oldTOM/dexduet-checkpoints` contiene las políticas entrenadas y evaluadas sobre las siete demostraciones ARCTIC de la suite DexMachina, ejecutadas en el simulador Genesis.
+DexDuet checkpoints es un repositorio de politicas entrenadas para manipulacion bimanual diestra, publicado por el usuario oldTOM en Hugging Face. Los checkpoints corresponden al trabajo "DexDuet: Learning Contact-Preserving Bimanual Dexterity from Human Demonstrations" (arXiv 2611.30495), que entrena politicas de aprendizaje por refuerzo a partir de demostraciones humanas en el simulador Genesis. El paquete incluye 140 ejecuciones de la suite DexMachina (cuatro manos: Inspire, Allegro, XHand y Schunk, sobre siete tareas y cinco semillas) y 126 ejecuciones adicionales de ablaciones con la mano Inspire.
 
-No se trata de un modelo de lenguaje, sino de un artefacto de robótica: 266 ejecuciones de entrenamiento que cubren cuatro manos robóticas (Inspire, Allegro, XHand y Schunk), siete tareas de manipulación y múltiples semillas, además de un conjunto de ablaciones sobre la mano Inspire. El repositorio ocupa 3,6 GB y se distribuye en dos archivos ZIP verificables mediante sumas SHA-256.
-
-Su relevancia es investigativa: permite reproducir los resultados de las tablas 1, 2 y 3 del artículo y auditar las ablaciones del método de aprendizaje a partir de demostraciones humanas, con preservación de contacto en manipulación bimanual. No hay datos sobre arquitectura de red, número de parámetros ni contexto, ya que la model card no los detalla.
+El repositorio no contiene un modelo de lenguaje ni pesos de red neuronal en formato safetensors o GGUF, sino checkpoints de politicas en formato `.pth` (PyTorch) empaquetados en dos archivos ZIP que suman unos 2,3 GB. Su relevancia radica en que permite reproducir los resultados experimentales del articulo sin necesidad de reentrenar, verificando la integridad de cada archivo mediante sumas SHA-256. Es un recurso orientado a investigacion en robotica, no a despliegue de inferencia de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (políticas de RL para control robótico; no se especifica la topología de red) |
+| Arquitectura | Politicas de aprendizaje por refuerzo para manipulacion robotica bimanual (no se detalla la arquitectura de red en la informacion disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no aplica |
+| Longitud de contexto | no aplica |
+| Tipos de cuantizacion | no disponible (checkpoints en precision de entrenamiento, formato `.pth`) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (con restricciones de uso derivadas de ARCTIC y MANO; solo investigación no comercial) |
-| Formato de pesos | checkpoints `.pth` (PyTorch) junto con `config/` (`agent.yaml`, `env.yaml`, `initialization.json`), `final_checkpoint.json` y `RUN_INFO.json` |
+| Licencia | MIT (con restricciones de uso derivadas de ARCTIC y MANO, ver advertencias) |
+| Formato de pesos | `.pth` (PyTorch), empaquetados en ZIP con manifiestos SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura de red de las políticas. El pipeline declarado en Hugging Face es `reinforcement-learning`, y el método se enmarca en el aprendizaje de destrezas bimanuales con preservación de contacto a partir de demostraciones humanas. Las políticas se entrenan y evalúan en el simulador Genesis sobre las siete demostraciones ARCTIC de la suite DexMachina.
+Las politicas se entrenan mediante aprendizaje por refuerzo sobre siete demostraciones de ARCTIC en la suite DexMachina, ejecutada en el simulador Genesis. El articulo propone el metodo DexDuet para aprender destreza bimanual preservando el contacto a partir de demostraciones humanas. El repositorio distribuye los checkpoints evaluados de cada ejecucion, junto con archivos de configuracion (`agent.yaml`, `env.yaml`, `initialization.json`), un registro de seleccion de checkpoint (`final_checkpoint.json`) y metadatos de la ejecucion (`RUN_INFO.json`) que incluyen el sha256, el tamano y las metricas de tabla.
 
-El conjunto publicado comprende 140 ejecuciones en `dexduet_dexmachina_suite.zip` (cuatro manos × siete demostraciones × cinco semillas) y 126 ejecuciones en `dexduet_ablations.zip` (seis filas de ablación, b–g, sobre la mano Inspire × siete demostraciones × tres semillas). No se indican en la información disponible el número de tokens, la composición del dataset de entrenamiento ni si se emplearon técnicas de RLHF o DPO; tampoco se detallan innovaciones técnicas concretas más allá del enfoque de preservación de contacto anunciado en el título del artículo.
+La estructura de carpetas es `dexduet/<hand>/<task>/seed<S>/` para la suite principal y `ablations/row_<b..g>/inspire_hand/<task>/seed<S>/` para las ablaciones. La fila (e) de ablacion, correspondiente a la politica unificada de DexMachina, carece de `initialization.json` y de `final_checkpoint.json`. No se detalla en la informacion disponible el numero de tokens, la composicion del dataset ni si se emplearon tecnicas como RLHF o DPO, dado que no se trata de un modelo de lenguaje.
 
 ## Capacidades
 
-- Ejecución de políticas de manipulación diestra bimanual sobre las siete demostraciones ARCTIC de la suite DexMachina.
-- Soporte de cuatro morfologías de mano robótica: Inspire, Allegro, XHand y Schunk.
-- Reproducción de resultados de las tablas 1, 2 y 3 (fila a) del artículo mediante los checkpoints de la suite principal.
-- Evaluación de ablaciones (filas b–g de la tabla 3) sobre la mano Inspire.
-- Verificación de integridad de los pesos mediante sumas SHA-256 (`CHECKPOINTS.sha256` y `MANIFEST.sha256` por paquete).
-- No se documentan capacidades de generación de texto, código, matemáticas, visión, tool calling, agentes ni multilingüismo, por tratarse de un artefacto de robótica.
+- Generacion de politicas de control para manipulacion bimanual diestra en simulacion (Genesis).
+- Soporte para cuatro modelos de mano robotica: Inspire, Allegro, XHand y Schunk.
+- Evaluacion sobre siete tareas de demostracion de la suite DexMachina.
+- Reproducibilidad de resultados experimentales mediante checkpoints con sumas SHA-256 verificables.
+- Ejecucion de ablaciones (filas b a g) para analizar componentes del metodo.
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reproducción de resultados del artículo: descargar `dexduet_dexmachina_suite.zip`, verificar las sumas SHA-256 y ejecutar las políticas con el código de `github.com/HaoranZhangumich/DexDuet` para contrastar las métricas de las tablas 1 y 2.
-- Auditoría de ablaciones: usar `dexduet_ablations.zip` para comparar las filas b–g de la tabla 3 sobre la mano Inspire y analizar el efecto de cada componente del método.
-- Investigación en manipulación bimanual: emplear los checkpoints como línea base para nuevos métodos de aprendizaje a partir de demostraciones humanas con preservación de contacto.
-- Estudio de transferencia entre morfologías: comparar políticas entrenadas para Inspire, Allegro, XHand y Schunk sobre las mismas siete tareas y semillas.
-- Análisis de robustez por semilla: las cinco semillas de la suite principal permiten estudiar la varianza de las políticas entrenadas.
-- Docencia y formación: usar los paquetes verificables como material didáctico para prácticas de RL aplicado a robótica diestra en el simulador Genesis, con el código de entrenamiento como referencia.
-- Integración en pipelines de evaluación: los archivos `RUN_INFO.json` y `final_checkpoint.json` facilitan automatizar la selección y trazabilidad de checkpoints en experimentos comparativos.
+- Reproduccion de resultados del articulo: cargar los checkpoints de `dexduet_dexmachina_suite.zip` y ejecutar las evaluaciones en Genesis para verificar las metricas de las tablas 1, 2 y 3 (fila a) del paper.
+- Investigacion en manipulacion bimanual: usar las politicas entrenadas como linea base para comparar nuevos metodos de aprendizaje por refuerzo sobre las mismas siete tareas y manos.
+- Analisis de ablaciones: emplear `dexduet_ablations.zip` para estudiar el efecto de cada componente (filas b a g) sobre el rendimiento en la mano Inspire con tres semillas.
+- Transferencia entre morfologias de mano: comparar el comportamiento de una misma tarea entre Inspire, Allegro, XHand y Schunk para estudiar la generalizacion entre efectores.
+- Validacion de pipelines de simulacion: integrar los checkpoints en el codigo de `github.com/HaoranZhangumich/DexDuet` y usar `scripts/stage_release_run.py` para apuntar las rutas `<REPO>` a la copia local.
+- Docencia y formacion: utilizar los checkpoints y sus manifiestos como ejemplo practico de verificacion de integridad y organizacion de experimentos de RL en robotica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las tablas 1, 2 y 3 del artículo (arXiv 2611.30495) para las métricas de las ejecuciones, pero no incluye cifras numéricas en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio remite a las tablas 1, 2 y 3 del articulo arXiv 2611.30495 para las metricas, pero los valores numericos no se incluyen en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se especifica el tamaño de las redes ni el coste de inferencia).
-- GPU recomendadas: no disponible.
+- VRAM estimada para inferencia: no disponible; depende del tamano de cada politica y del simulador Genesis.
+- GPU recomendadas: no disponible en la informacion proporcionada.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; los pesos son checkpoints PyTorch (`.pth`) pensados para el código de entrenamiento y evaluación del repositorio DexDuet, con el simulador Genesis.
+- Opciones de despliegue: ejecucion mediante el codigo de `github.com/HaoranZhangumich/DexDuet` sobre el simulador Genesis; no se mencionan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
 - Latencia y throughput estimados: no disponible.
-- Espacio en disco: 3,6 GB para el repositorio completo; 1,28 GB para `dexduet_dexmachina_suite.zip` y 1,05 GB para `dexduet_ablations.zip`.
+- Espacio en disco: aproximadamente 2,3 GB para los dos ZIP mas el espacio descomprimido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Manos soportadas | Tareas | Semillas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| DexDuet (este repositorio) | Políticas RL bimanuales | Inspire, Allegro, XHand, Schunk | 7 ARCTIC (DexMachina) | 5 (suite) / 3 (ablaciones) | MIT con restricciones de ARCTIC/MANO | Hugging Face, 3,6 GB |
-| DexMachina | Políticas RL (suite base) | no disponible | no disponible | no disponible | MIT | Release propio de DexMachina (no incluido aquí) |
-| Alternativas adicionales | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La model card indica explícitamente que los checkpoints de DexMachina no están incluidos y deben obtenerse de su release. No se dispone de información sobre otros conjuntos de políticas comparables.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (politicas de manipulacion bimanual diestra) con datos de parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Restricciones de licencia: aunque el repositorio declara MIT, las políticas se entrenaron con demostraciones derivadas de ARCTIC y MANO, cuyas licencias permiten únicamente uso de investigación no comercial; MANO excluye además el entrenamiento de redes con fines comerciales. Estos términos pueden aplicarse a los checkpoints, por lo que deben usarse solo para investigación no comercial.
-- No se incluyen datos derivados de ARCTIC, MANO o SMPL-X (demostraciones retargeteadas, estados iniciales, grabaciones); deben regenerarse con el código del repositorio y cuentas propias.
-- Los checkpoints de DexMachina no están incluidos y deben obtenerse por separado.
-- Las rutas de los archivos de configuración comienzan con `<REPO>`; es necesario ejecutar `scripts/stage_release_run.py` para apuntarlas a la copia local del código.
-- Las ejecuciones de la fila (e) de ablación (política unificada de DexMachina) carecen de `initialization.json` y `final_checkpoint.json`, lo que limita su trazabilidad.
-- No se dispone de información sobre sesgos, riesgo de alucinación ni limitaciones de contexto o idioma, al no ser un modelo de lenguaje.
-- No se documentan requisitos de hardware, latencia ni throughput, lo que dificulta planificar el despliegue en producción.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de validación externa.
+- Restricciones de licencia: aunque el repositorio se publica bajo MIT, las politicas se entrenaron con demostraciones derivadas de ARCTIC y MANO, cuyas licencias permiten unicamente uso en investigacion no comercial (MANO excluye ademas el entrenamiento de redes con fines comerciales). Estos terminos pueden aplicarse a los checkpoints; se recomienda uso exclusivamente en investigacion no comercial.
+- No se incluyen los checkpoints propios de DexMachina: deben obtenerse del release de DexMachina.
+- No se incluye nada derivado de ARCTIC, MANO o SMPL-X (demostraciones reorientadas, estados iniciales, grabaciones); el repositorio de codigo los reconstruye a partir de datos que el usuario descarga con sus propias cuentas.
+- Las rutas de los archivos de configuracion comienzan por `<REPO>` y deben redirigirse con `scripts/stage_release_run.py` antes de ejecutar.
+- La fila (e) de ablacion carece de `initialization.json` y `final_checkpoint.json`, lo que puede afectar a scripts que esperen esos archivos.
+- Al ser un repositorio de checkpoints de robotica, no aplica el riesgo de alucinacion ni sesgos linguisticos propios de modelos de lenguaje; el riesgo principal es de reproduccion si no se verifican las sumas SHA-256 o si faltan los datos de ARCTIC/MANO.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/oldTOM/dexduet-checkpoints
-- Artículo: https://arxiv.org/abs/2611.30495
-- Página del proyecto: https://rcl-robotics.github.io/Dexduet.io/
-- Código: https://github.com/HaoranZhangumich/DexDuet
+- Articulo: https://arxiv.org/abs/2611.30495
+- Pagina del proyecto: https://rcl-robotics.github.io/Dexduet.io/
+- Codigo: https://github.com/HaoranZhangumich/DexDuet

@@ -2,92 +2,101 @@
 
 ## Resumen
 
-math-rlvr-m1-drgrpo-qwen25m-s42 es un ajuste fino (finetune) del modelo Qwen/Qwen2.5-Math-1.5B, desarrollado por el usuario BurnyCoder como parte de un proyecto de investigación sobre entrenamiento de modelos de lenguaje para matemáticas (repositorio training-llms-for-math). El modelo aplica RLVR (Reinforcement Learning with Verifiable Rewards) combinado con la variante de pérdida Dr. GRPO, una corrección del algoritmo GRPO que elimina sesgos de longitud y de normalización en las recompensas, y utiliza una recompensa de tipo true_math. El entrenamiento se realizó con LoRA de rango 16 y alpha 32 sobre todas las capas lineales de atención y MLP, excluyendo lm_head.
+math-rlvr-m1-drgrpo-qwen25m-s42 es un ajuste fino (fine-tuning) del modelo Qwen/Qwen2.5-Math-1.5B realizado por el usuario BurnyCoder mediante aprendizaje por refuerzo con recompensas verificables (RLVR) y la variante de perdida Dr. GRPO. El objetivo es mejorar el razonamiento matematico del modelo base en tareas de competicion y aritmetica simbolica, empleando recompensas basadas en la correccion de la respuesta final (reward `true_math`).
 
-El modelo hereda la arquitectura y el tamaño del Qwen2.5-Math-1.5B original: un transformer decoder de aproximadamente 1.500 millones de parámetros, orientado específicamente a razonamiento matemático. La relevancia de esta ficha radica en que documenta un experimento reproducible de RLVR sobre un modelo matemático compacto, con hiperparámetros y metodología publicados, lo que lo hace útil para investigadores que quieran replicar o comparar variantes de GRPO.
+El modelo se entrena con LoRA de rango 16 y alpha 32 aplicado a todas las capas lineales de atencion y MLP, excluyendo la cabeza de lenguaje (`lm_head`). Se trata de una ejecucion concreta (Run 06, Stage B, Main Method) dentro del repositorio de experimentos `training-llms-for-math`, con semilla 42, tasa de aprendizaje 2e-5 y 2 iteraciones. El repositorio ocupa 0,1 GB, lo que sugiere pesos en safetensors de baja precision o adaptadores LoRA empaquetados.
 
-No obstante, conviene señalar desde el principio que el autor no ha publicado resultados de evaluación (la model card indica "Evaluation pending") ni datos sobre idiomas, benchmarks o rendimiento. El repositorio ocupa 0,1 GB, lo que sugiere que los pesos publicados corresponden probablemente solo al adaptador LoRA y no al modelo completo fusionado.
+Su relevancia radica en que documenta de forma reproducible una receta de RLVR con Dr. GRPO sobre un modelo matematico pequeno (1.5B), con resultados medidos en multiples benchmarks (aime24, aime25, amc23, gsm8k, math500, entre otros), lo que permite evaluar la eficacia de esta tecnica de refuerzo en modelos compactos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (derivada de Qwen2.5-Math-1.5B) |
-| Parametros totales | ~1.500 millones (modelo base); adaptador LoRA de rango 16 sobre capas lineales de atención y MLP |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Math-1.5B) |
+| Parametros totales | 1.5B (modelo base); adaptadores LoRA r=16, alpha=32 sobre capas lineales de atencion y MLP |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base, no confirmada) |
-| Tipos de cuantizacion | no disponible (los pesos publicados son safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | no disponible en la informacion proporcionada |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Modelo base | Qwen/Qwen2.5-Math-1.5B |
-| Metodo de entrenamiento | RLVR con pérdida Dr. GRPO y recompensa true_math |
-| Configuracion LoRA | r=16, alpha=32, todas las capas lineales de atención y MLP, sin lm_head |
-| Hiperparametros | LR 2e-05, seed 42, num_iterations 2 |
-| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Math-1.5B, un transformer decoder de ~1,5 mil millones de parámetros especializado en matemáticas. Sobre esa base se aplica un ajuste con LoRA (r=16, alpha=32) en todas las capas lineales de atención y MLP, excluyendo la cabeza de lenguaje (lm_head). El paradigma de entrenamiento es RLVR (Reinforcement Learning with Verifiable Rewards), en el que las recompensas se calculan a partir de la verificación automática de la respuesta final (recompensa true_math), sin necesidad de un modelo de recompensa aprendido.
+El modelo parte de Qwen/Qwen2.5-Math-1.5B, un transformer decoder-only de 1.5B parametros especializado en matematicas. Sobre el se aplica un ajuste fino con LoRA (r=16, alpha=32) en todas las capas lineales de atencion y MLP, sin adaptar `lm_head`. El paradigma de entrenamiento es RLVR (Reinforcement Learning with Verifiable Rewards), con funcion de perdida Dr. GRPO (`dr_grpo`, `scale_rewards=none`, `beta=0`) y recompensa `true_math` basada en la verificacion exacta de la respuesta matematica.
 
-La pérdida utilizada es Dr. GRPO (loss_type=dr_grpo), una variante de GRPO que elimina la normalización por desviación estándar de las recompensas (scale_rewards=none) y fija beta=0, con el objetivo de corregir sesgos de longitud y de dificultad en la señal de ventaja. El entrenamiento se configura con dos iteraciones (num_iterations=2), tasa de aprendizaje 2e-05 y semilla 42, y se identifica como "Run 06" (Stage B, Main Method) dentro del repositorio training-llms-for-math del autor.
-
-No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases adicionales de SFT o DPO. Tampoco se detalla ninguna innovación técnica más allá de la propia elección de Dr. GRPO como método principal.
+La configuracion concreta de esta ejecucion (Run 06, Stage B, Main Method) usa semilla 42, tasa de aprendizaje 2e-5 y 2 iteraciones de entrenamiento. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de DPO o RLHF convencional. La innovacion destacable es la aplicacion de Dr. GRPO, una variante de GRPO que elimina el sesgo de longitud en la normalizacion de recompensas, sobre un modelo matematico pequeno con adaptadores LoRA de bajo rango.
 
 ## Capacidades
 
-- Generación de texto y razonamiento matemático: hereda la especialización del modelo base Qwen2.5-Math-1.5B en resolución de problemas matemáticos, presumiblemente reforzada por el entrenamiento RLVR.
-- Razonamiento de varios pasos: el paradigma RLVR con verificación de respuesta final está diseñado para fomentar cadenas de razonamiento que conduzcan a soluciones correctas.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso autónomo: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; no se documentan idiomas soportados.
-- Capacidades especiales (modo thinking, visión, audio): no disponible; no se documentan.
-- Generación de código: no disponible; no se documenta explícitamente, aunque el modelo base Qwen2.5-Math tiene cierta capacidad de código matemático no confirmada para este finetune.
+- Generacion de texto y razonamiento matematico de competicion (AIME, AMC, MATH).
+- Resolucion de problemas aritmeticos y simbolicos (GSM8K, GSM-Symbolic, GSM-Plus).
+- Razonamiento de cadena de pensamiento (chain-of-thought) con respuestas finales verificables.
+- Evaluacion en regimen greedy (Pass@1) y con muestreo multiple (Pass@16 con temperatura 0.6).
+- Capacidad de generalizacion fuera de distribucion medida en `procmath_ood` y `procmath_counterfactual`.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles; el modelo es exclusivamente de texto y matematicas.
 
 ## Casos de uso
 
-- Investigación en RLVR: el modelo sirve como punto de partida reproducible para comparar variantes de GRPO (Dr. GRPO frente a GRPO estándar) en tareas matemáticas verificables, gracias a que el autor publica hiperparámetros, semilla y configuración de LoRA.
-- Evaluación de técnicas de corrección de sesgo en RL: al usar scale_rewards=none y beta=0, permite estudiar el efecto de eliminar la normalización por desviación estándar en la estabilidad del entrenamiento y en la longitud de las respuestas generadas.
-- Generación de soluciones matemáticas paso a paso: puede emplearse para producir razonamientos detallados en problemas de aritmética, álgebra o cálculo, aprovechando la especialización del modelo base y el ajuste con recompensa verificable.
-- Fine-tuning educativo: como adaptador LoRA de pequeño tamaño (repositorio de 0,1 GB), es adecuado para experimentar con ajustes posteriores sobre el modelo base en entornos con recursos limitados.
-- Benchmarking de modelos matemáticos pequeños: útil para medir el impacto de RLVR en modelos de ~1,5B parámetros frente a alternativas del mismo tamaño, siempre que se realicen las evaluaciones pendientes.
-- Reproducción de experimentos: al estar integrado en el repositorio training-llms-for-math con configuración explícita (Run 06, Stage B), facilita la replicación del pipeline de entrenamiento en otros modelos base.
+- Resolucion automatica de problemas de competicion matematica: el modelo alcanza un 40,0% de Pass@1 en AMC23 y un 82,5% de Pass@16, lo que lo hace adecuado para sistemas de generacion de candidatos que luego se filtran con un verificador simbolico.
+- Tutorizacion matematica paso a paso: con un 81,3% en GSM8K y cadenas de razonamiento de ~319 tokens de media, puede generar explicaciones detalladas para problemas de aritmetica escolar.
+- Generacion de datos sinteticos de entrenamiento: su capacidad de producir soluciones en `procmath_id` (90,0%) y `procmath_ood` (67,3%) permite usarlo como generador de trazas de razonamiento para destilar en modelos mayores.
+- Evaluacion de tecnicas de RLVR: el modelo sirve como referencia reproducible para comparar Dr. GRPO frente a GRPO estandar en un presupuesto de computo reducido (1.5B parametros).
+- Verificacion de soluciones simbolicas: con un 74,0% en GSM-Symbolic Main, puede integrarse en pipelines de comprobacion de expresiones algebraicas generadas por otros sistemas.
+- Investigacion en generalizacion OOD: los resultados en `procmath_counterfactual` (88,0%) y `procmath_ood` (67,3%) lo hacen util para estudiar como el refuerzo con recompensas verificables afecta la robustez ante variaciones de los problemas.
+- Despliegue en entornos con recursos limitados: al ser un modelo de 1.5B con adaptadores LoRA, cabe en GPUs de consumo y puede servir para prototipos de asistentes matematicos locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente "Evaluation pending" en la sección de resultados de evaluación.
+| Benchmark | Greedy Pass@1 | Pass@16 (T=0.6) | Avg Tokens |
+|---|---:|---:|---:|
+| aime24 | 6,7% | 26,7% | 793 |
+| aime25 | 0,0% | 20,0% | 839 |
+| amc23 | 40,0% | 82,5% | 720 |
+| gsm8k | 81,3% | — | 319 |
+| gsm_plus_solvable | 70,7% | — | 368 |
+| gsm_symbolic_main | 74,0% | — | 332 |
+| gsm_symbolic_p2 | 44,0% | — | 518 |
+| math500 | 63,3% | 87,5% | 580 |
+| procmath_counterfactual | 88,0% | — | 308 |
+| procmath_id | 90,0% | — | 209 |
+| procmath_ood | 67,3% | 93,8% | 292 |
+
+No se proporcionan resultados de modelos comparables en la informacion disponible para establecer una comparativa numerica directa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de ~1,5B parámetros en FP16 se estiman del orden de 3-4 GB de VRAM solo para los pesos, cifra orientativa no confirmada por el autor.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, el modelo base cabría en GPUs consumer, pero no se documenta.
-- Compatibilidad con GPU consumer: no confirmada; el tamaño del modelo base (~1,5B) sugiere que podría ejecutarse en GPUs consumer con suficiente VRAM, pero no hay datos del autor.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; al publicarse en safetensors como adaptador LoRA, requeriría fusionarse con el modelo base o cargarse con PEFT, pero no se documenta el procedimiento.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: al tratarse de un modelo de 1.5B parametros, en precision FP16 requiere aproximadamente 3 GB de VRAM para los pesos, mas overhead de activaciones y cache KV (estimacion orientativa, no confirmada en la informacion proporcionada).
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM; cabe en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: si, previsiblemente en GPUs con 6 GB o mas en FP16, y en GPUs con 4 GB o menos si se cuantiza (los formatos de cuantizacion no estan documentados en la informacion proporcionada).
+- Opciones de despliegue: no se especifican en la informacion proporcionada; al ser un modelo safetensors basado en Qwen2.5, es compatible en principio con vLLM, TGI, llama.cpp (via conversion a GGUF) y Ollama, aunque no hay confirmacion del autor.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Los tokens medios por respuesta en los benchmarks oscilan entre 209 y 839, lo que da una idea del coste de generacion por consulta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| math-rlvr-m1-drgrpo-qwen25m-s42 | ~1,5B (base) + LoRA | no disponible | RLVR + Dr. GRPO | MIT | Hugging Face (adaptador) |
-| Qwen/Qwen2.5-Math-1.5B | ~1,5B | no disponible en esta ficha | SFT/base matemático | no disponible en esta ficha | Hugging Face |
-| Otros finetunes RLVR de Qwen2.5-Math-1.5B | ~1,5B | no disponible | RLVR/GRPO | variable | Hugging Face |
+| math-rlvr-m1-drgrpo-qwen25m-s42 | 1.5B (+ LoRA) | no disponible | GSM8K 81,3%, MATH500 63,3%, AMC23 40,0% | MIT | Hugging Face |
+| Qwen2.5-Math-1.5B (base) | 1.5B | no disponible | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | Hugging Face |
+| Alternativas de ~1.5B para matematicas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con modelos alternativos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia de evaluación publicada: la model card indica "Evaluation pending", por lo que no hay evidencia empírica del rendimiento del modelo frente a su base.
-- Sesgos conocidos: no documentados por el autor; al derivar de Qwen2.5-Math, podría heredar sesgos del corpus de entrenamiento original, pero no se especifica.
-- Riesgo de alucinación: no evaluado; en tareas matemáticas, el riesgo de razonamientos plausibles pero incorrectos es relevante y no se ha medido.
-- Limitaciones de contexto e idioma: no se documentan la longitud de contexto efectiva ni los idiomas soportados para este finetune.
-- Restricciones de licencia: licencia MIT, lo que permite uso comercial y modificación, pero conviene verificar la licencia del modelo base Qwen2.5-Math-1.5B, no incluida en la información proporcionada.
-- Formato del artefacto: el repositorio de 0,1 GB sugiere que solo se publican los pesos del adaptador LoRA; su uso requiere el modelo base y un paso de fusión o carga con PEFT, no documentado.
-- Reproducibilidad limitada: aunque se publican semilla e hiperparámetros, no se detallan el dataset, el número de tokens ni el pipeline completo de evaluación.
-- Uso en producción: sin benchmarks ni evaluación de robustez, no se recomienda desplegarlo en producción sin una validación previa propia.
+- El rendimiento en problemas de competicion de alta dificultad es bajo: 0,0% en AIME25 y 6,7% en AIME24 en modo greedy, lo que limita su uso en escenarios de maxima exigencia.
+- El modelo esta especializado exclusivamente en matematicas; no se documentan capacidades generales de conversacion, codigo o multilingue.
+- No se especifican sesgos conocidos ni riesgos de alucinacion en la informacion proporcionada, aunque al ser un modelo de razonamiento matematico puede producir cadenas plausibles con resultados incorrectos.
+- La licencia MIT permite uso comercial, pero el modelo base Qwen2.5-Math-1.5B tiene su propia licencia que debe verificarse antes de produccion.
+- El repo tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay evidencia de validacion por parte de la comunidad.
+- No se documentan la longitud de contexto, los formatos de cuantizacion ni los idiomas soportados, lo que dificulta planificar su integracion en produccion.
+- El entrenamiento con LoRA de rango 16 puede limitar la magnitud de la adaptacion respecto a un ajuste completo; los resultados deben interpretarse como una receta experimental concreta (Run 06, semilla 42) y no necesariamente como el mejor rendimiento alcanzable.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BurnyCoder/math-rlvr-m1-drgrpo-qwen25m-s42
-- Repositorio del proyecto: https://github.com/BurnyCoder/training-llms-for-math
+- Modelo en Hugging Face: https://huggingface.co/BurnyCoder/math-rlvr-m1-drgrpo-qwen25m-s42
+- Repositorio de experimentos: https://github.com/BurnyCoder/training-llms-for-math-reinforcement-learning-drgrpo-dapo-finetuning
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Math-1.5B

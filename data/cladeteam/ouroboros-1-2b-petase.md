@@ -2,91 +2,84 @@
 
 ## Resumen
 
-Ouroboros-1.2B-PETase es un adaptador LoRA de 302 MB publicado por CladeTeam para su modelo base Ouroboros-1.2B, un modelo de lenguaje orientado a la generacion de proteinas. El adaptador especializa el backbone en el diseno de secuencias de PETasa, una enzima capaz de degradar el polietileno tereftalato (PET), el plastico mas comun en envases y textiles. No es un modelo autonomo: requiere el backbone completo y el codigo de inferencia propio de Ouroboros para funcionar.
+Ouroboros-1.2B-PETase es un adaptador LoRA para generacion de proteinas, publicado por CladeTeam sobre su modelo base Ouroboros-1.2B (backbone Large v5). El adaptador está especializado en la generacion de secuencias de PETasa (PET hydrolase), una enzima de interes biotecnologico por su capacidad de degradar tereftalato de polietileno (PET). No es un modelo autonomo: contiene unicamente los tensores de bajo rango y requiere el backbone completo junto con el codigo de inferencia de Ouroboros.
 
-El adaptador se corresponde con el experimento controlado de diseno de PETasa descrito en el paper del equipo y esta calibrado exclusivamente para el backbone Large v5 (etiquetado internamente como `best_recovery`). La model card advierte explicitamente de que no es compatible con los backbones de 92M, 365M ni 770M. Su interes radica en que ejemplifica el patron de especializacion por LoRA sobre modelos de lenguaje aplicados a biologia computacional, con un coste de almacenamiento minimo (302 MB frente a los pesos completos del backbone).
+El adaptador cubre dos direcciones (texto-a-proteina y proteina-a-texto), aunque el caso de uso principal es la generacion de proteinas a partir de descripciones textuales. Emplea LoRA con rango 64, alpha 128 y atencion sobre las proyecciones `q`, `k`, `v` y `o`. La relevancia actual reside en el uso de modelos de lenguaje como generadores condicionados de secuencias biologicas, una linea de trabajo emergente en protein design asistido por IA.
 
-La arquitectura subyacente es de tipo encoder-decoder (prefijos `p_t5_model` y `t_t5_model` sugieren una variante de T5), con el adaptador aplicado sobre las proyecciones de atencion `q`, `k`, `v` y `o`. El modelo trabaja en ingles y su unico dominio declarado es la generacion de secuencias proteicas orientadas a PETasa.
+El repositorio tiene un tamano de 0,6 GB, 0 descargas y 0 likes en el momento de la consulta, y fue creado el 9 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder tipo T5 (backbone Ouroboros-1.2B) con adaptador LoRA |
-| Parametros totales | 302.155.600 bytes de pesos de adaptador (aprox. 302 MB en safetensors); parametros del backbone no disponibles |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors sin cuantizar) |
+| Arquitectura | Adaptador LoRA sobre transformer (backbone Ouroboros-1.2B); configuracion texto-a-proteina con encoder de texto y decoder de proteina |
+| Parametros totales | No disponible para el adaptador; el backbone base tiene 1,2B (segun el nombre del modelo) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible; la generacion tiene un maximo de 511 tokens nuevos |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del backbone) |
 | Idiomas soportados | Ingles (`en`) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (`adapter_model.safetensors` en `p_t5_model/` y `t_t5_model/`) |
-| Rango LoRA | 64 |
-| Alpha LoRA | 128 |
-| Proyecciones objetivo | `q`, `k`, `v`, `o` |
-| Modelo base | CladeTeam/Ouroboros-1.2B (revision `9e468dd9f470a1969f9ca073cb29c573d1d53dbd`) |
-| Compatibilidad | Solo backbone Large v5 `best_recovery`; no compatible con 92M, 365M ni 770M |
+| Formato de pesos | safetensors (solo tensores LoRA de bajo rango) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se compone de dos ramas de pesos LoRA: una carpeta `t_t5_model` que aporta el encoder de texto y una carpeta `p_t5_model` que aporta el decoder de proteinas. La generacion texto-a-proteina combina ambas: el encoder procesa la descripcion textual y el decoder produce la secuencia proteica. Los tensores LoRA se aplican sobre las proyecciones de atencion `q`, `k`, `v` y `o` con rango 64 y alpha 128, un ajuste de baja capacidad relativa que preserva el conocimiento del backbone y solo desplaza la distribucion hacia el dominio PETasa.
+El adaptador se aplica sobre el backbone Ouroboros-1.2B, que segun la model card corresponde a la version "Large v5". El adaptador es incompatible con los backbones de 92M, 365M y 770M, lo que indica que el ecosistema Ouroboros tiene varias escalas y que este LoRA esta acoplado especificamente a la de 1,2B.
 
-Los pesos y ficheros de configuracion se conservan byte a byte respecto al experimento original y se verifican contra los hashes SHA-256 archivados, lo que garantiza reproducibilidad. La model card indica que estos adaptadores son los `lora_petase_3epoch` originales del experimento de diseno de PETasa del paper, entrenados durante tres epocas sobre el backbone Large v5. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
-
-El diseno de carga es no estandar: no es un adaptador PEFT de raiz unica ni un modelo Transformers autonomo, sino que requiere el cargador de adaptadores propio de Ouroboros, que fusiona las dos ramas en el backbone cargado.
+La configuracion LoRA usa rango 64, alpha 128 y ataca las proyecciones de atencion `q`, `k`, `v` y `o`. El repositorio incluye dos conjuntos de adaptadores, `p_t5_model/` y `t_t5_model/`, ambos necesarios: el encoder de texto y el decoder de proteina. Los adaptadores soportan ambas direcciones, pero la direccion primaria es texto-a-proteina. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, composicion ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de secuencias proteicas condicionada por texto (texto-a-proteina) en el dominio de PETasas.
-- Condicionamiento mediante descripciones de nivel Tier 1 (prompt por defecto del experimento controlado); Tier 2 y Tier 3 son descripciones de condicionamiento separadas, no una secuencia de prompts.
-- Carga mediante el runtime Ouroboros con direccion `text2prot` y fusion de las dos ramas de adaptador.
-- Verificacion de integridad de pesos mediante SHA-256.
-- Fijacion de revision del adaptador mediante `--adapter-revision`.
-- Entrada personalizada mediante fichero JSON de prompts (`--input`).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un adaptador de generacion de proteinas, no un asistente general.
-- No soporta vision ni audio.
-- Capacidad multilingue limitada al ingles.
+- Generacion de secuencias de proteinas condicionada por texto (texto-a-proteina), con tres niveles de descripcion: Tier 1 (actividad PET hydrolase), Tier 2 (familia cutinasa) y Tier 3 (superfamilia alpha/beta hydrolasa).
+- Generacion inversa proteina-a-texto mediante los mismos adaptadores.
+- Decodificacion por muestreo independiente (`num_beams=1`) y por beam search; la model card recomienda muestreo independiente con multiples rondas para obtener diversidad.
+- Deduplicacion de secuencias generadas y generacion en multiples rondas.
+- No se documentan capacidades de tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Diseno computacional de variantes de PETasa: el adaptador genera secuencias candidatas a partir de una descripcion textual (Tier 1) que luego se filtran y priorizan antes de sintesis experimental. Es adecuado porque esta entrenado especificamente sobre el experimento controlado de PETasa del paper.
-- Reproduccion de resultados cientificos: investigadores que quieran replicar el experimento del paper pueden cargar exactamente estos pesos verificados por SHA-256 junto con el backbone en la revision indicada, garantizando fidelidad byte a byte.
-- Generacion de bibliotecas de secuencias para cribado: el adaptador permite producir lotes de secuencias candidatas que se evaluarian in silico (plegamiento, docking, estabilidad) antes de validacion de laboratorio.
-- Estudio de especializacion por LoRA en proteinas: como caso de referencia para comparar el efecto de un adaptador de rango 64 sobre proyecciones de atencion frente al backbone sin adaptar.
-- Integracion en pipelines de biologia computacional: el adaptador se puede invocar desde el runtime Ouroboros con salida JSON (`--output ./outputs/petase.json`), lo que facilita su encadenamiento con herramientas de analisis posteriores.
-- Docencia y formacion en modelos de lenguaje para biologia: sirve como ejemplo minimo (302 MB) de adaptador de dominio sobre un backbone de 1.2B, con instrucciones de carga reproducibles.
-- Comparacion de estrategias de condicionamiento: permite experimentar con descripciones Tier 1, Tier 2 y Tier 3 como entradas separadas para estudiar su efecto en la generacion.
+- Diseno exploratorio de variantes de PETasa: generar candidatos de secuencia condicionados por descripciones de actividad (Tier 1) para su posterior filtrado computacional y validacion experimental.
+- Exploracion de la familia cutinasa: usar el Tier 2 para muestrear secuencias cercanas a la familia cutinasa y analizar diversidad respecto a enzimas conocidas.
+- Generacion amplia en la superfamilia alpha/beta hidrolasa: emplear el Tier 3 para explorar el espacio de secuencias de la superfamilia, con la advertencia de que la model card reporta secuencias repetitivas con beam sampling en este nivel.
+- Anotacion inversa proteina-a-texto: dada una secuencia de interes, generar una descripcion textual que ayude a clasificarla o a construir prompts para nuevas generaciones.
+- Generacion de librerias de candidatos para cribado: ejecutar multiples rondas con muestreo independiente y deduplicacion para producir un conjunto diverso de secuencias que alimente un pipeline de cribado in silico.
+- Investigacion en protein design con LLM: usar el adaptador como caso de estudio de condicionamiento textual sobre un backbone de 1,2B para comparar estrategias de decodificacion (beam vs. sampling) en la generacion de proteinas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas numericas de calidad de generacion, tasa de recuperacion (`best_recovery` aparece solo como etiqueta del backbone) ni comparaciones cuantitativas con otras PETasas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta observaciones cualitativas de comprobaciones locales: con muestreo por beam en Tier 3 (4 o 50 beams) se obtuvieron secuencias muy repetitivas; con muestreo puro y un beam, 24 extracciones en los tres niveles no produjeron cadenas vacias ni repeticiones extremas de un solo residuo, 18 terminaron con EOS y 6 alcanzaron el limite de generacion (511 tokens nuevos).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada. El adaptador ocupa 302 MB en disco, pero requiere cargar el backbone Ouroboros-1.2B completo, cuyo tamano exacto no se detalla.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; depende del backbone, que por su nomenclatura (1.2B) podria caber en GPU de consumo en cuantizacion, pero no hay datos oficiales.
-- Opciones de despliegue: exclusivamente el runtime de inferencia Ouroboros (script `quickstart.sh` con parametros `--weights`, `--lora`, `--lora-direction text2prot`). No es compatible con vLLM, llama.cpp, Ollama ni TGI de forma directa, al no ser un modelo Transformers estandar.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador ocupa 0,6 GB y requiere cargar el backbone Ouroboros-1.2B completo, cuyo consumo depende de la precision y cuantizacion elegidas.
+- GPU recomendadas: no disponible. Un backbone de 1,2B es manejable en GPUs consumer de gama media-alta en precision reducida, pero no hay datos oficiales en la informacion proporcionada.
+- Cabe en GPU consumer: probablemente si, en funcion de la cuantizacion del backbone; no confirmado por el autor.
+- Opciones de despliegue: el autor indica ejecutar desde el repositorio de codigo de Ouroboros con `./quickstart.sh petase`, pasando `--weights`, `--revision`, `--lora` y `--lora-direction text2prot`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de generacion de proteinas ni adaptadores LoRA equivalentes con los que contrastar parametros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ouroboros-1.2B-PETase | Adaptador LoRA sobre backbone de 1,2B | No disponible (max. 511 tokens nuevos) | Sin benchmarks publicados | No disponible | Hugging Face (0 descargas) |
+| Ouroboros-1.2B (backbone) | 1,2B | No disponible | No disponible | No disponible | Hugging Face |
+| Backbones Ouroboros 92M / 365M / 770M | 92M, 365M, 770M | No disponible | No disponible | No disponible | Hugging Face (incompatibles con este adaptador) |
+
+No se dispone de informacion sobre modelos comparables de otras familias especializados en generacion de PETasa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el backbone Ouroboros-1.2B y el codigo de inferencia de Ouroboros no puede ejecutarse.
-- Compatibilidad restringida: solo funciona con el backbone Large v5 `best_recovery`; no es compatible con los backbones de 92M, 365M ni 770M.
-- Generar una secuencia no demuestra actividad de degradacion de PET: la model card exige validacion experimental.
-- El experimento controlado usa la descripcion Tier 1; Tier 2 y Tier 3 son descripciones separadas y no deben tratarse como una secuencia de prompts.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
-- Solo ingles: las entradas en otros idiomas no estan soportadas oficialmente.
-- Riesgo de alucinacion biologica: como modelo generativo, puede producir secuencias plausibles pero no funcionales; requiere filtrado in silico y validacion de laboratorio.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Formato de carga no estandar: no es un adaptador PEFT de raiz unica ni un modelo Transformers, lo que complica su integracion en stacks convencionales.
-- Sin descargas ni likes registrados en el momento de la consulta, lo que limita la evidencia externa de uso y validacion por la comunidad.
+- El adaptador no es autonomo: requiere el backbone Ouroboros-1.2B y el codigo de inferencia de Ouroboros; no funciona con los backbones de 92M, 365M ni 770M.
+- La model card advierte explicitamente de que las comprobaciones de sintaxis de secuencia y de motivos no establecen actividad de degradacion de PET; se requiere validacion experimental de la actividad.
+- El limite de generacion es de 511 tokens nuevos, por lo que algunas secuencias pueden quedar incompletas (6 de 24 extracciones alcanzaron el limite en las pruebas locales).
+- El beam sampling en Tier 3 produce secuencias muy repetitivas; se recomienda muestreo independiente con multiples rondas.
+- Riesgo de alucinacion en el sentido de generar secuencias plausibles pero sin actividad real; no hay garantia de funcion biologica.
+- Sesgos conocidos: no documentados.
+- Restricciones de licencia: la licencia no esta disponible, por lo que no se puede confirmar el uso comercial.
+- Idioma: solo ingles en las descripciones de condicionamiento.
+- Repositorio con 0 descargas y 0 likes; no hay evidencia de validacion por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CladeTeam/Ouroboros-1.2B-PETase
+- Hugging Face: https://huggingface.co/CladeTeam/Ouroboros-1.2B-PETase
 - Modelo base: https://huggingface.co/CladeTeam/Ouroboros-1.2B
 - Coleccion Ouroboros: https://huggingface.co/collections/CladeTeam/ouroboros-6b193c63d6ce4656cf3f1f99

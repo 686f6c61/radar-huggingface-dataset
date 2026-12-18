@@ -2,46 +2,47 @@
 
 ## Resumen
 
-`janluke/earmony-vosk-models` es un repositorio publicado en Hugging Face por el usuario janluke bajo licencia Apache 2.0. Por su identificador y por la ausencia de una model card sustantiva (el README se limita a declarar la licencia), todo apunta a un paquete de artefactos auxiliares para reconocimiento de voz basado en Vosk, la herramienta de reconocimiento de habla offline de Alpha Cephei, más que a un modelo de lenguaje generativo.
+Earmony Vosk models es un repositorio de modelos de reconocimiento automático del habla (ASR) derivados de dos modelos de Alpha Cephei: vosk-model-small-en-us-0.15 (ingles) y vosk-model-small-it-0.22 (italiano). El autor, janluke, ha publicado versiones modificadas en las que se sustituye el modelo de lenguaje (`graph/Gr.fst`) por uno vacío, con el objetivo de integrarlas en Earmony, su propio proyecto de software.
 
-La informacion disponible es extremadamente limitada: no se declara arquitectura, numero de parametros, contexto, idiomas ni pipeline. El repositorio registra cero descargas y cero likes en el momento de la consulta, y no se ha publicado documentacion tecnica, paper ni benchmarks asociados.
+Los modelos originales de Vosk son reconocedores de voz offline basados en redes neuronales (arquitectura Kaldi) disenados para ejecutarse en dispositivos con recursos limitados, con tamanos de modelo pequenos (del orden de decenas de MB). La modificacion elimina la restriccion del modelo de lenguaje, lo que permite al consumidor (Earmony) aplicar su propia estrategia de correccion o rescoring sobre las hipotesis del decodificador.
 
-Por tanto, esta ficha debe interpretarse como una descripcion del contenedor y de su ecosistema probable (Vosk), no de un modelo con especificaciones verificadas. Cualquier dato no confirmado se marca explicitamente como no disponible.
+El repositorio ocupa aproximadamente 0,1 GB y se distribuye bajo licencia Apache 2.0, heredada de los modelos originales. No incluye documentacion sobre parametros, contexto o benchmarks, por lo que gran parte de las especificaciones tecnicas no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el nombre, probablemente artefactos de reconocimiento de voz compatibles con Vosk; no confirmado) |
+| Arquitectura | Red neuronal de reconocimiento de voz basada en Kaldi (modelos Vosk small) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible (modelos ASR, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos nativos de Vosk) |
+| Idiomas soportados | Ingles (vosk-model-small-en-us-0.15) e italiano (vosk-model-small-it-0.22) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | Ficheros nativos de Vosk (incluye `graph/Gr.fst` sustituido por uno vacio) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card ni en los metadatos del repositorio. El nombre del repositorio sugiere que contiene modelos o artefactos para Vosk, un toolkit de reconocimiento automatico del habla (ASR) offline que habitualmente emplea modelos acusticos basados en redes neuronales (tipicamente TDNN, Kaldi o variantes ligeras) empaquetados en formatos propios. Sin embargo, esta inferencia no esta confirmada por el autor.
+Los modelos originales son reconocedores de voz de Vosk (Alpha Cephei), construidos sobre la cadena de herramientas Kaldi. Se trata de modelos "small" disenados para ejecucion offline en dispositivos con poca memoria. Incluyen un grafo de decodificacion (`graph/Gr.fst`) que actua como modelo de lenguaje; en esta version modificada ese grafo se ha reemplazado por uno vacio.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de horas de audio, la composicion del dataset, ni sobre si se aplicaron tecnicas de ajuste fino o adaptacion. No se dispone de informacion sobre innovaciones tecnicas.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. La unica innovacion documentada es la eliminacion del modelo de lenguaje del grafo de decodificacion para delegar el rescoring en la aplicacion consumidora (Earmony).
 
 ## Capacidades
 
-- No se han documentado capacidades en la informacion disponible.
-- Por el nombre del repositorio, es plausible que se trate de artefactos para transcripcion de voz offline mediante Vosk, pero no esta confirmado.
-- No hay evidencia de soporte de tool calling, agentes, vision, audio generativo ni modo de razonamiento.
+- Reconocimiento automatico del habla offline para ingles e italiano.
+- Decodificacion sin modelo de lenguaje integrado (grafo `Gr.fst` vacio), pensada para que el consumidor aplique su propia correccion.
+- Ejecucion en dispositivos con recursos limitados, propia de los modelos Vosk "small".
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision, tool calling, agentes ni modo de pensamiento.
+- Soporte multilingue limitado a los dos idiomas de los modelos base (ingles e italiano).
 
 ## Casos de uso
 
-- No es posible determinar casos de uso concretos sin documentacion tecnica del autor.
-- Si el repositorio contiene modelos de Vosk, un uso tipico seria la transcripcion de audio en local sin conexion, pero esto es una suposicion basada en el nombre y no en datos verificados.
-- Integracion en pipelines de ASR offline: no confirmado.
-- Procesamiento de audio en dispositivos con recursos limitados: no confirmado.
-- Subtitulado automatico: no confirmado.
-- Asistentes de voz embebidos: no confirmado.
-- Analisis de llamadas o reuniones: no confirmado.
+- Transcripcion de voz offline en aplicaciones de escritorio: al no requerir conexion a red ni modelo de lenguaje pesado, el modelo puede integrarse en clientes locales para dictado o notas de voz en ingles e italiano.
+- Integracion en Earmony: es el proposito explicito del repositorio; Earmony consume las hipotesis del decodificador y aplica su propia estrategia de rescoring o correccion.
+- Subtitulado en tiempo real en dispositivos de baja potencia: el tamano reducido de los modelos Vosk small permite procesar audio en Raspberry Pi o moviles sin GPU.
+- Asistentes de voz embebidos: comandos y transcripcion de frases cortas en ingles o italiano dentro de aplicaciones IoT o automocion.
+- Pipeline de transcripcion por lotes en servidores modestos: al ser modelos ligeros, se pueden ejecutar varias instancias en CPU para procesar grabaciones archivadas.
+- Prototipado de sistemas ASR con rescoring personalizado: el grafo vacio facilita experimentar con modelos de lenguaje externos aplicados a posteriori sobre las hipotesis.
 
 ## Benchmarks y rendimiento
 
@@ -49,26 +50,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (si se confirma la naturaleza Vosk, el despliegue se haria mediante la libreria `vosk` y sus bindings, pero no esta verificado).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; los modelos Vosk small estan disenados para ejecucion en CPU y el repositorio ocupa unos 0,1 GB.
+- GPU recomendadas: no disponible; no se requiere GPU para los modelos Vosk small.
+- Cabe en GPU consumer: si, aunque su uso tipico es en CPU.
+- Opciones de despliegue: librerias Vosk (Python, C, Java, etc.) y el proyecto Earmony; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables a partir de la informacion proporcionada, dado que no se conocen la tarea, el tamano ni la arquitectura del repositorio.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Earmony Vosk models | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (janluke/earmony-vosk-models) |
+| vosk-model-small-en-us-0.15 | no disponible | no disponible | no disponible | Apache 2.0 | Alpha Cephei (Vosk) |
+| vosk-model-small-it-0.22 | no disponible | no disponible | no disponible | Apache 2.0 | Alpha Cephei (Vosk) |
+
+La comparativa se limita a los modelos base de los que deriva, ya que no se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene documentacion tecnica: no hay garantia sobre el contenido real del repositorio.
-- Cero descargas y cero likes: no hay evidencia de uso o validacion por parte de la comunidad.
-- No se declaran idiomas soportados, lo que impide evaluar su idoneidad multilingue.
-- Al no conocerse la arquitectura ni los pesos, no se puede evaluar el riesgo de alucinacion ni sesgos.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar que todos los artefactos incluidos en el repositorio sean efectivamente originales del autor y no arrastren licencias de terceros (por ejemplo, modelos base de Vosk con otras condiciones).
-- No se debe asumir ninguna capacidad concreta sin inspeccionar el contenido del repositorio y la documentacion del autor.
+- El modelo de lenguaje del grafo de decodificacion ha sido eliminado; sin un rescoring externo, la precision de la transcripcion puede degradarse respecto a los modelos originales de Vosk.
+- Solo cubre ingles e italiano; no hay soporte documentado para otros idiomas.
+- No se dispone de datos de sesgos, tasas de alucinacion ni evaluaciones de calidad.
+- La licencia Apache 2.0 permite uso comercial, pero se hereda de los modelos originales de Alpha Cephei; conviene conservar las atribuciones correspondientes.
+- El repositorio no incluye pipeline declarado ni documentacion de uso; la integracion depende del proyecto Earmony.
+- No hay informacion sobre mantenimiento, versionado ni soporte del autor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/janluke/earmony-vosk-models
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/janluke/earmony-vosk-models
+- Proyecto Earmony: https://github.com/janluke/earmony
+- Modelo base ingles: https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+- Modelo base italiano: https://alphacephei.com/vosk/models/vosk-model-small-it-0.22.zip
+- Vosk (Alpha Cephei): https://alphacephei.com/vosk/

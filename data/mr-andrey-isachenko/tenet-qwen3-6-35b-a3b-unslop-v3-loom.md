@@ -2,108 +2,109 @@
 
 ## Resumen
 
-Tenet-Qwen3.6-35B-A3B-Unslop-v3-loom es un paquete de despliegue en formato AMD Loom (`.loom`) derivado del modelo Qwen3.6-35B-A3B de Alibaba Qwen, publicado por el usuario independiente mr-andrey-isachenko (Tenet Lab). No se trata de un modelo entrenado desde cero, sino de una variante quirúrgica del MoE base: se han modificado selectivamente los expertos del modelo mediante las técnicas propietarias H21 (Strata Tier-Aware MoE Lancet) y H22 (Coupled MTP/Looped Drafter Sync), conservando el 90,14% de los expertos intactos. El objetivo declarado es ofrecer un paquete listo para ejecutar en sistemas AMD Ryzen AI Max+ 395 ("Strix Halo", gfx1151) con 128 GB de memoria unificada.
+Tenet-Qwen3.6-35B-A3B-Unslop-v3-loom es un paquete de inferencia en formato AMD Loom (`.loom` + manifiesto `model.json` con hashes SHA-256) derivado del modelo base Qwen/Qwen3.6-35B-A3B, publicado por el autor mr-andrey-isachenko dentro del proyecto Tenet Lab. No es un modelo entrenado desde cero, sino una versión "surgical" (poda/ajuste selectivo de expertos MoE) del checkpoint de Qwen3.6-35B-A3B, empaquetada específicamente para sistemas AMD Ryzen AI Max+ 395 ("Strix Halo", `gfx1151`) con 128 GB de memoria unificada.
 
-La relevancia del artefacto es fundamentalmente de infraestructura: incluye kernels `.loom` compilados, un manifiesto `model.json` con SHA-256 fijado y verificación de paridad binaria completa (0 diferencias de forma y `ggml_type`) contra el paquete de referencia `loom-fun/ggml-org-Qwen3.6-35B-A3B-loom`. Esto lo convierte en una opción para desplegar un MoE de 35B parámetros totales en hardware AMD de consumo profesional sin GPU discreta.
+El paquete incorpora las técnicas propietarias H21 (Strata Tier-Aware MoE Lancet) y H22 (Coupled MTP/Looped Drafter Sync), orientadas a preservar la integridad de la decodificación especulativa tras la modificación de los pesos. Según la model card, el 90,14 % de los expertos permanece intacto respecto al modelo base y el paquete mantiene paridad binaria de layout (0 diferencias en formas de tensor y `ggml_type`) con el paquete de referencia `loom-fun/ggml-org-Qwen3.6-35B-A3B-loom`.
 
-El modelo base Qwen3.6-35B-A3B es un transformer con mezcla de expertos (MoE) de 35B parámetros totales y 3B activos por token, lo que permite inferencia con coste computacional de un modelo denso de ~3B. La ficha se centra en lo que la información disponible documenta; los datos ausentes se marcan explícitamente como no disponibles.
+Su relevancia es de nicho pero concreta: permite ejecutar un MoE de 35B parámetros totales (A3B, ~3B activos) en hardware AMD de consumo con memoria unificada, usando el runtime `hrx-loom` (`loom-fetch` / `loom-serve`), algo que en la práctica no está cubierto por los flujos estándar de llama.cpp/Ollama para esta plataforma. La licencia es MIT y los idiomas declarados son inglés, chino y ruso.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), derivado de Qwen3.6-35B-A3B |
-| Parametros totales | 35B (heredado del modelo base) |
-| Parametros activos | 3B por token (heredado del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (el paquete referencia el repo GGUF Abliterated-Unslop-v3); niveles concretos no disponibles |
-| Idiomas soportados | Ingles, chino, ruso (en, zh, ru) |
+| Arquitectura | Transformer MoE (Mixture of Experts) heredada de Qwen3.6-35B-A3B, con ajuste selectivo de expertos (Tenet v3 H21/H22) |
+| Parámetros totales | 35B (según nomenclatura del modelo base) |
+| Parámetros activos | ~3B (sufijo A3B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Paquete `.loom` (kernel programs) con layout GGUF verificado; cuantizaciones concretas no disponibles |
+| Idiomas soportados | en, zh, ru |
 | Licencia | MIT |
-| Formato de pesos | Loom (`.loom` + `model.json`), derivado de GGUF |
-| Hardware objetivo | AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), 128 GB memoria unificada |
-| Verificacion de integridad | Manifiesto `model.json.lock` con SHA-256 |
-| Paridad binaria | 100% (0 diferencias) frente a `loom-fun/ggml-org-Qwen3.6-35B-A3B-loom` |
+| Formato de pesos | AMD Loom (`.loom` + `model.json` / `model.json.lock`); derivado de GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Qwen3.6-35B-A3B: un transformer con capas de mezcla de expertos, 35B parámetros totales y 3B activos por token. El paquete no reentrena el modelo; aplica una cirugía selectiva sobre los pesos denominada Tenet v3, con dos componentes: H21 (Strata Tier-Aware MoE Lancet), que modifica de forma estratificada un subconjunto de expertos, y H22 (Coupled MTP/Looped Drafter Sync), orientada a la coherencia del decodificador especulativo (MTP, multi-token prediction). Según la model card, el 90,14% de los expertos permanecen intactos tras la cirugía.
+El modelo parte de Qwen/Qwen3.6-35B-A3B, un transformer de arquitectura Mixture of Experts con 35B parámetros totales y aproximadamente 3B activos por token. Sobre ese checkpoint, Tenet Lab aplica una cirugía de pesos denominada H21 "Strata Tier-Aware MoE Lancet", que modifica de forma selectiva un subconjunto de expertos (el 9,86 % según la card, dado que el 90,14 % queda intacto), y H22 "Coupled MTP/Looped Drafter Sync", que sincroniza el borrador (drafter) de decodificación especulativa con los pesos modificados para no degradar el mecanismo MTP (Multi-Token Prediction).
 
-El paquete incluye decodificación especulativa y kernels `.loom` adaptados bajo licencia MIT del proyecto `loom-fun`. Los detalles sobre volumen de tokens de entrenamiento, composición del dataset y uso de RLHF/DPO no están disponibles en la información proporcionada. Se citan tres datasets del autor (Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR) como material asociado, pero no se documenta su uso exacto en el proceso.
+Los datasets citados en la metadata son Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, que sugieren fases de contraste/ajuste, evaluación de estilo ("unslop") y RLVR sobre tareas SQL de incidentes. No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Tampoco se detalla la innovación del runtime más allá de la decodificación especulativa y el uso de kernels `.loom` nativos para `gfx1151`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base Qwen3.6-35B-A3B.
-- Razonamiento matemático: la model card reporta MATH-500 con 82,40%.
-- Conocimiento y razonamiento avanzado: MMLU-Pro con 74,60% (+1,68 pp respecto al base).
-- Soporte multilingüe limitado a inglés, chino y ruso.
-- Decodificación especulativa integrada (MTP / Looped Drafter), orientada a mejorar el throughput en el hardware objetivo.
-- Ejecución nativa en AMD Strix Halo mediante `loom-serve` y kernels `.loom`.
-- Capacidades de tool calling, function calling y agentes multi-paso: no documentadas en la información disponible (probablemente heredadas del base, pero sin confirmación).
+- Generación de texto y razonamiento en inglés, chino y ruso.
+- Razonamiento matemático (se reporta MATH-500 de 82,40 %).
+- Razonamiento de conocimiento general y profesional (MMLU-Pro de 74,60 %).
+- Decodificación especulativa con MTP (Multi-Token Prediction) integrada en el paquete Loom.
+- Ejecución en memoria unificada AMD (Strix Halo) mediante `loom-serve`.
+- Capacidades de agente y tool calling: no confirmadas explícitamente en la información disponible.
+- Modo de razonamiento extendido (etiquetas think): el proyecto Tenet CLI se declara "think-safe", pero no se detalla el comportamiento del modelo empaquetado.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Despliegue local de un MoE de 35B en un mini-PC con Ryzen AI Max+ 395: el paquete `.loom` está precompilado para gfx1151 y 128 GB de memoria unificada, lo que permite servir el modelo sin GPU discreta usando `loom-serve`.
-- Razonamiento matemático y analítico en local: con MATH-500 al 82,40%, es adecuado para asistencia en resolución de problemas cuantitativos donde no se quiere enviar datos a la nube.
-- Evaluación de modelos quirúrgicos y decodificación especulativa: útil para investigadores que quieran medir el efecto de H21/H22 sobre la calidad frente al base Qwen3.6-35B-A3B con paridad binaria verificada.
-- Generación de código y tareas de conocimiento general: hereda las capacidades del base con MMLU-Pro de 74,60%, suficiente para asistentes de desarrollo y documentación técnica.
-- Procesamiento multilingüe en inglés, chino y ruso: atención al cliente o traducción técnica en esos tres idiomas dentro de infraestructura propia.
-- Entornos air-gapped o con requisitos de soberanía de datos: el manifiesto SHA-256 y la verificación de integridad permiten auditar el artefacto antes de desplegarlo en redes aisladas.
-- Prototipado de pipelines con decodificación especulativa: el drafter acoplado (H22) permite experimentar con MTP en hardware AMD sin recompilar kernels.
+- Inferencia local en Ryzen AI Max+ 395: el paquete está diseñado para ejecutarse en 128 GB de memoria unificada con `loom-serve`, aprovechando los kernels `.loom` nativos para `gfx1151`; es el escenario principal y el único con soporte explícito documentado.
+- Asistentes multilingües en inglés, chino y ruso: el modelo declara esos tres idiomas, por lo que encaja en aplicaciones de atención al cliente o soporte técnico en esos mercados sin necesidad de traducción intermedia.
+- Razonamiento matemático en local: con MATH-500 de 82,40 %, es adecuado para tutoría o verificación de cálculos en entornos sin conexión.
+- Evaluación de calidad de respuestas ("unslop"): el ajuste está orientado a reducir estilo redundante o "slop" en las salidas, útil en pipelines de generación de documentación técnica.
+- Tareas SQL e incidentes: el dataset Tenet-Incident-SQL-RLVR sugiere uso en generación y depuración de consultas SQL en contextos de operaciones, aunque no hay benchmarks publicados que lo confirmen.
+- Prototipado de decodificación especulativa: el paquete sirve como referencia para investigar MTP y drafters acoplados (H22) en hardware AMD.
+- Despliegue air-gapped: al ser un paquete con manifiesto SHA-256 y licencia MIT, encaja en entornos con requisitos de integridad y sin acceso a red.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Tenet-Qwen3.6-35B-A3B-Unslop-v3 | Base Qwen3.6-35B-A3B |
+| Benchmark | Resultado | Comparación |
 |---|---|---|
-| MMLU-Pro | 74,60% | 72,92% (inferido de +1,68 pp) |
-| MATH-500 | 82,40% | no disponible |
-| Expertos intactos | 90,14% | no aplica |
+| MMLU-Pro | 74,60 % | +1,68 pp vs. modelo base Qwen3.6-35B-A3B |
+| MATH-500 | 82,40 % | No disponible comparación |
+| Expertos intactos | 90,14 % | Respecto al checkpoint base |
+| Paridad de layout GGUF | 0 diferencias | Frente a `loom-fun/ggml-org-Qwen3.6-35B-A3B-loom` |
 
-No se han publicado en la información disponible resultados de HumanEval, GSM8K ni otros benchmarks adicionales, ni datos de latencia o throughput medidos.
+No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el paquete está diseñado para 128 GB de memoria unificada en AMD Ryzen AI Max+ 395 ("Strix Halo", gfx1151). No se documenta el consumo exacto del checkpoint en esta variante.
-- GPU recomendadas: exclusivamente AMD Ryzen AI Max+ 395 con memoria unificada; no se menciona compatibilidad con A100, H100 ni RTX 4090 en esta variante `.loom`.
-- GPU de consumo: no aplica en el sentido tradicional; el hardware objetivo es un APU con memoria unificada, no una GPU discreta.
-- Opciones de despliegue: `hrx-loom==0.3.0` mediante `loom-fetch` y `loom-serve` con `--device=amdgpu://`. Para otras plataformas, el autor referencia la variante GGUF (`Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-GGUF`), desplegable con llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria unificada: el paquete está pensado para sistemas con 128 GB de memoria unificada (Ryzen AI Max+ 395 / Strix Halo). El tamaño exacto del paquete `.loom` no se indica.
+- GPU recomendadas: AMD Ryzen AI Max+ 395 (`gfx1151`) es el único objetivo documentado. No hay soporte declarado para A100, H100 ni RTX 4090.
+- GPU de consumo: no cabe en GPUs consumer convencionales con VRAM dedicada (el modelo base es de 35B); el diseño depende de memoria unificada de gran capacidad.
+- Despliegue: `hrx-loom==0.3.0` con `loom-fetch` y `loom-serve` (`--device=amdgpu://?completion_spin_ns=4294967295`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI para este paquete concreto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Tenet-Qwen3.6-35B-A3B-Unslop-v3-loom | 35B | 3B | no disponible | MIT | Loom | Paquete AMD Strix Halo, cirugía H21/H22 |
-| Qwen/Qwen3.6-35B-A3B (base) | 35B | 3B | no disponible | no disponible en la informacion | safetensors/GGUF | Modelo original de Alibaba Qwen |
-| Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-GGUF | 35B | 3B | no disponible | MIT | GGUF | Misma cirugía, formato GGUF para llama.cpp/Ollama |
-| Tenet-Qwen3.6-16B-A3B-Compact-Terse-Unslop-v4-GGUF | 16B | 3B | no disponible | MIT | GGUF | Variante compacta v4, 9,74 GiB en CKA-Q4_K_M |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Tenet-Qwen3.6-35B-A3B-Unslop-v3-loom | 35B totales / ~3B activos | No disponible | MIT | Loom (Strix Halo) |
+| Qwen/Qwen3.6-35B-A3B (base) | 35B totales / ~3B activos | No disponible | No disponible | Hugging Face |
+| Tenet-35B-A3B-Qwen3.6-Unslop-v3 | 35B totales / ~3B activos | No disponible | No disponible | Hugging Face |
+| Tenet-Qwen3.6-16B-A3B-Compact-Terse-Unslop-v4-GGUF | 16B totales / ~3B activos | No disponible | No disponible | GGUF, 9,74 GiB Q4_K_M |
+
+La comparativa se limita a variantes del mismo linaje Tenet/Qwen3.6; no hay datos suficientes para comparar con alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Es un derivado quirúrgico, no un modelo oficial: la calidad puede degradarse en dominios no cubiertos por la evaluación reportada (solo MMLU-Pro y MATH-500).
-- Idiomas limitados a inglés, chino y ruso; el rendimiento en castellano no está documentado.
-- La model card incluye contenido promocional y enlaces a servicios de pago (AppSec Pro Pack, créditos Foundry); conviene tratar las afirmaciones de rendimiento con cautela hasta verificar de forma independiente.
-- El paquete `.loom` está atado a hardware AMD Strix Halo (gfx1151); no es portable a GPU NVIDIA o Apple Silicon sin usar la variante GGUF.
-- La licencia MIT se aplica al paquete y a los kernels adaptados, pero conviene verificar la licencia del modelo base Qwen3.6-35B-A3B para uso comercial.
-- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de seguridad, sesgo o robustez.
-- No se dispone de datos sobre longitud de contexto efectiva, lo que limita la planificación de cargas con ventanas largas.
-- El número de descargas (117) y de likes (0) es bajo, lo que reduce la validación comunitaria del artefacto.
+- El paquete está optimizado exclusivamente para AMD Strix Halo (`gfx1151`); no es portable a CUDA ni a Apple Silicon sin conversión.
+- La longitud de contexto no está documentada, lo que impide planificar cargas con ventanas largas.
+- Solo se declaran tres idiomas (en, zh, ru); el español no está soportado explícitamente.
+- El ajuste "unslop" y la cirugía de expertos pueden introducir sesgos de estilo no evaluados; solo se reportan MMLU-Pro y MATH-500.
+- Riesgo de alucinación: no hay evaluación de fidelidad ni de tasas de alucinación publicada.
+- La licencia MIT cubre los kernels `.loom` adaptados de `loom-fun/ggml-org-Qwen3.6-35B-A3B-loom` y los pesos derivados; conviene verificar las condiciones del modelo base Qwen3.6-35B-A3B antes de uso comercial.
+- El ecosistema de herramientas (`hrx-loom`, `tenet-lab`) es joven (versión 0.3.0) y con pocas descargas (126), lo que implica menor madurez y soporte.
+- La model card incluye enlaces promocionales y de pago (AppSec Pro Pack, créditos Foundry); no deben interpretarse como parte técnica del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3.6-35B-A3B-Unslop-v3-loom
+- Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3.6-35B-A3B-Unslop-v3-loom
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Variante GGUF: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-GGUF
-- Modelo quirúrgico de referencia: https://huggingface.co/mr-andrey-isachenko/Tenet-35B-A3B-Qwen3.6-Unslop-v3
+- Versión Unslop-v3 sin empaquetar: https://huggingface.co/mr-andrey-isachenko/Tenet-35B-A3B-Qwen3.6-Unslop-v3
+- GGUF de referencia: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-GGUF
 - Paquete Loom de referencia: https://huggingface.co/loom-fun/ggml-org-Qwen3.6-35B-A3B-loom
 - Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
 - PyPI: https://pypi.org/project/tenet-lab/
+- Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
 - Web del proyecto: https://tenet-lab.org
 - Foundry: https://foundry.tenet-lab.org
-- Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
-- Systems Report (DOI): https://doi.org/10.5281/zenodo.24845085
+- Runtime Loom: https://loom-fun.dev
+- DOI Systems Report: https://doi.org/10.5281/zenodo.24845085
+- DOI Paper v4: https://doi.org/10.5281/zenodo.24945467
 - Colección HF Tenet v3: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v3-strata-and-tier-aware-moe-lancet-h21-h22-6b095c687e525659415bd6f1
-- Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
-- AMD Loom: https://loom-fun.dev
 - Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
 - Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
 - Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR

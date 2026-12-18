@@ -2,101 +2,107 @@
 
 ## Resumen
 
-Ming-Image-0.2-Design-Text-Gizlang-INT4 es una conversión cuantizada a INT4 del codificador multimodal de texto y visión del modelo inclusionAI/Ming-Image-0.2-Design, publicada por el usuario gizai. No se trata de un modelo generativo completo, sino del componente de codificación (text encoder más vision tower) necesario para ejecutar el pipeline de generación y edición de imágenes Ming-Image 0.2 Design. Su propósito es reducir el peso del codificador original, que en BF16 ocupa entre 33 y 39 GB, hasta 11,58 GB mediante cuantización por capas de los expertos enrutados del bloque BailingMoE, el conector y una torre de visión Qwen2.5-VL de 1,4 GB.
+Ming-Image-0.2-Design-Text-Gizlang-INT4 es una version cuantizada a INT4 del codificador de texto multimodal del modelo de generacion y edicion de imagenes inclusionAI/Ming-Image-0.2-Design, publicada por el usuario gizai. El repositorio empaqueta las capas de expertos enrutados del MLLM (arquitectura BailingMoE), el conector y el vision tower basado en Qwen2.5-VL (1,4 GB) en 50 ficheros de capa pre-divididos mas un vision.safetensors, con un tamano total en disco de 11,58 GB frente a los 33-39 GB del codificador original en BF16. El modelo base genera posters, layouts y ediciones de imagen con hasta 4 referencias, tipografia exacta y transparencia alfa nativa en 12 pasos.
 
-La relevancia de esta ficha radica en que permite ejecutar el codificador en GPUs de consumo con 8 GB de VRAM, evitando la descarga completa de los pesos en bruto y el paso de conversión en GPU. El paquete se distribuye como 50 archivos de capas pre-divididas más un archivo vision.safetensors, y está pensado para servirse mediante la herramienta propietaria giz (binario de 66 MB sin dependencias de Python, PyTorch ni CUDA toolkit) a través de un servidor de condicionamiento compartido en el puerto 8091.
+La relevancia de esta publicacion radica en que reduce entre 2,8 y 3,4 veces el peso del codificador de texto, evitando la descarga completa de 33 GB y la conversion en GPU en el primer arranque, y permitiendo el streaming capa por capa en GPUs de consumo de 8 GB o mas. El repositorio incluye tambien una rama int8 (19,23 GB) con expertos enrutados de mayor precision.
 
-La licencia declarada es MIT, lo que facilita su integración en productos comerciales, aunque conviene revisar las condiciones del modelo base original. El pipeline declarado en Hugging Face es feature-extraction y los idiomas soportados son inglés, chino, coreano, japonés y multilingüe.
+Conviene senalar que el pipeline declarado es feature-extraction (no text-generation) y que el modelo esta pensado para ejecutarse con GizStack, el stack propietario del autor, cuyos motores de inferencia son binarios cerrados; el compilador, runtime y CLI de Gizlang son open source.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador multimodal basado en BailingMoE (expertos enrutados) más torre de visión Qwen2.5-VL; cuantización por capas INT4 |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (arquitectura MoE) |
+| Arquitectura | BailingMoE (MLLM con expertos enrutados) + conector + vision tower Qwen2.5-VL; codificador multimodal para generacion/edicion de imagen |
+| Parametros totales | no disponible (repo de 27,3 GB; rama int4 de 11,58 GB y rama int8 de 19,23 GB) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | INT4 por capas (existe una variante INT8 publicada por el mismo autor) |
-| Idiomas soportados | inglés, chino, coreano, japonés, multilingüe |
+| Tipos de cuantizacion | INT4 (rama main) e INT8 (rama int8); vision tower en safetensors sin cuantizar (1,4 GB) |
+| Idiomas soportados | ingles, chino, coreano, japones y multilingue |
 | Licencia | MIT |
-| Formato de pesos | safetensors (50 archivos de capas pre-divididas más vision.safetensors) |
+| Formato de pesos | safetensors pre-divididos por capa (50 ficheros de capa + vision.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta el proceso de entrenamiento del modelo base. Lo que sí se describe es la arquitectura del codificador: un bloque BailingMoE con expertos enrutados cuantizados a INT4 por capas, un conector y una torre de visión Qwen2.5-VL de 1,4 GB. El paquete completo ocupa 11,58 GB, aproximadamente 3,4 veces menos que los entre 33 y 39 GB del codificador original en BF16. La conversión evita descargar los 33 GB de MLLM, conector y MLP en bruto, así como el paso de conversión en GPU en el primer arranque.
+El modelo es la version cuantizada del codificador de texto multimodal de inclusionAI/Ming-Image-0.2-Design. La parte MLLM emplea una arquitectura BailingMoE con expertos enrutados, cuantizados a INT4 en la rama main e INT8 en la rama int8. Se acompana de un conector y de un vision tower de 1,4 GB basado en Qwen2.5-VL. El modelo base completo genera imagenes en 12 pasos con tipografia exacta, transparencia alfa nativa y hasta 4 imagenes de referencia para edicion.
 
-La innovación técnica principal es la carga por capas con lectura anticipada con páginas bloqueadas (page-locked read-ahead), que permite arrancar el codificador en frío en unos 3 segundos y transmitir las capas de forma secuencial para que el pipeline funcione incluso en una GPU de 8 GB. Además, los embeddings de visión se cachean por SHA-256 entre ediciones, lo que reduce el coste en flujos de edición con múltiples referencias. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+La innovacion principal de esta publicacion es el empaquetado: los pesos se pre-dividen en 50 ficheros de capa que se transmiten por streaming capa por capa, con lectura anticipada con paginas bloqueadas en memoria (page-locked read-ahead), lo que permite un arranque en frio del codificador en torno a 3 s. Ademas, los embeddings de vision se cachean por SHA-256 entre ediciones. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Codificación multimodal de texto y visión para pipelines de generación y edición de imágenes.
-- Generación de pósteres, maquetas y diseños con tipografía exacta y transparencia alfa nativa en 12 pasos (según la model card del autor).
-- Edición de imágenes con hasta 4 imágenes de referencia, preservando la relación de aspecto de la primera referencia.
-- Extracción de características (feature-extraction) como tarea principal declarada en Hugging Face.
-- Soporte multilingüe en inglés, chino, coreano y japonés.
-- Servicio como servidor de condicionamiento compartido mediante el comando giz serve en el puerto 8091.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso; no es un modelo conversacional.
+- Codificacion de texto multimodal para generacion de imagenes y edicion de imagenes.
+- Generacion de posters, layouts y composiciones con tipografia exacta.
+- Edicion de imagen con hasta 4 imagenes de referencia, preservando el ratio de aspecto de la primera referencia.
+- Transparencia alfa nativa en la salida generada.
+- Generacion en 12 pasos.
+- Soporte multilingue: ingles, chino, coreano, japones y otros idiomas.
+- Cache de embeddings de vision por SHA-256 para acelerar ediciones repetidas.
+- Streaming de capas en memoria, pensado para GPUs de 8 GB o mas.
+- No se documenta soporte de tool calling ni de agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de pósteres con tipografía exacta: el codificador procesa la instrucción textual y la envía al pipeline Ming-Image 0.2 Design para producir carteles de 1024×1024 con texto nítido y fondo alfa transparente, aprovechando que el codificador cabe en 8 GB de VRAM.
-- Edición de producto con múltiples referencias: se pueden pasar hasta cuatro imágenes de referencia (por ejemplo, una foto del producto y una paleta de colores) para recolocar el producto en un entorno nuevo conservando la relación de aspecto de la primera referencia.
-- Despliegue en estaciones de trabajo con GPU de consumo: al ocupar 11,58 GB en disco y arrancar en unos 3 segundos, permite montar un servidor de condicionamiento local en equipos con RTX 4060, 4070 o 4080 sin instalar PyTorch ni ComfyUI.
-- Integración en pipelines sin Python: el binario giz de 66 MB funciona en Linux, macOS y Windows, lo que facilita su uso en entornos con restricciones de dependencias o en CI/CD que no admiten stacks de Python.
-- Prototipado rápido de flujos de diseño gráfico: la caché de embeddings de visión por SHA-256 acelera las iteraciones sucesivas sobre una misma imagen base durante la exploración creativa.
-- Edición por lotes con referencias consistentes: al cachear los embeddings de visión, se pueden generar variaciones de un mismo producto o paleta sin recalcular el codificador en cada iteración.
-- Evaluación de modelos generativos en investigación: sirve para reproducir el pipeline Ming-Image 0.2 Design en hardware modesto y comparar su comportamiento frente a otros generadores.
+- Generacion de posters y material grafico con texto exacto: el codificador permite construir prompts con tipografia precisa y fondo transparente alfa, util para diseno editorial y publicitario automatizado.
+- Edicion de imagen con multiples referencias: con hasta 4 imagenes de referencia y preservacion del ratio de aspecto, encaja en flujos de retoque, sustitucion de producto o variaciones de diseno.
+- Despliegue en GPUs de consumo de 8 GB: al transmitir las capas por streaming, permite ejecutar Ming-Image 0.2 Design en tarjetas como la RTX 4060 sin descargar los 33 GB del codificador original.
+- Pipelines de diseno automatizado sin Python ni ComfyUI: el CLI de GizStack genera y edita imagenes directamente desde linea de comandos, integrable en scripts de CI o backends de produccion.
+- Servicio compartido de codificador: `giz serve --text` expone el codificador en un puerto (por ejemplo 8091) para que multiples procesos de generacion lo consuman.
+- Prototipado rapido de variantes de imagen: la cache de embeddings de vision por SHA-256 acelera iteraciones de edicion sobre las mismas referencias.
+- Aplicaciones multilingues de generacion de imagen: el soporte de ingles, chino, coreano y japones permite prompts nativos en esos idiomas.
 
 ## Benchmarks y rendimiento
 
-La model card del autor incluye una tabla de benchmarks del ecosistema Gizlang, pero no proporciona métricas de calidad del codificador (como MMLU, HumanEval o GSM8K), que no aplican a este tipo de componente. Los datos disponibles son de latencia y velocidad:
+Los datos publicados corresponden a benchmarks del stack GizStack sobre distintos modelos de imagen y video, no a metricas academicas del codificador. Se reproducen a continuacion los valores que afectan a Ming-Image 0.2 Design y a los modelos comparados en la misma tabla.
 
-| Modelo | Carga | Hardware | Gizlang | Baseline en la misma GPU |
-|---|---|---|---|---|
-| Ming-Image 0.2 Design | 1024×1024, 12 pasos, texto exacto, alfa y hasta 4 referencias | GPU NVIDIA de 8 GB o más | 3 s de arranque en frío del codificador (streaming INT4/INT8) | no disponible |
-| FLUX.3 [klein] (imagen) | 1024×1024, 16 pasos (caché de codificador 0.3, INT4) | RTX 4080 SUPER (16 GB) | 0,04 s codificador, 1,95 s con caché, 2,33 s INT4 | ComfyUI: 0,19 s codificador, 3,31 s |
-| FLUX.3 [klein] (edición) | 1248×832, 1 y 2 referencias (INT8) | RTX 4080 SUPER (16 GB) | 4,25 s y 6,86 s (3,97 y 5,68 s con refresco 4) | ComfyUI: 6,63 s y 11,77 s |
-| Z-Image Turbo (imagen) | 1024×1024, 8 pasos | RTX 4060 Laptop (8 GB) | 9,0–9,5 s en caliente | 10,8 s en caliente con 16 GB |
-| Krea 2 Turbo (imagen) | 1024×1024, 8 pasos (SVDQuant W4A4) | RTX 4060 Laptop (8 GB) | 15–17 s en caliente | no disponible |
-| MiniMax-H3 (vídeo y audio) | 832×480, 124 fotogramas, 6 pasos (W4A8 y LoRA) | RTX 4070 Ti SUPER (16 GB) | 31,5 s (4,29 s por pasada, 5,73 s de VAE) | WanGP: 85 s (10,8 s por pasada, unos 13 s de VAE) |
-| FastH3 Omni (Ref2VA) | 832×480, 107 fotogramas, 1 referencia (8 pasadas) | RTX 4090 / RTX 4070 Ti SUPER | 18,9 s / 29,3 s | no disponible |
-| LTX-2.5 Distilled (vídeo) | 832×480, 97 fotogramas | RTX 4070 Ti SUPER (16 GB) / RTX 4060 (8 GB) | 16,9–17,3 s / 43–47 s | no disponible |
+| Modelo | Carga | Hardware | GizStack | Baseline | Notas |
+|---|---|---|---|---|---|
+| Ming-Image 0.2 Design | 1024x1024, 12 pasos, texto exacto + alfa + hasta 4 refs | GPU NVIDIA de 8 GB+ | 3 s de arranque en frio del TE (streaming INT4/INT8) | no disponible | Embeddings de vision cacheados por SHA-256 |
+| FLUX.3 [klein] (imagen) | 1024x1024, 16 pasos | RTX 4080 SUPER (16 GB) | 0,04 s TE; 1,95 s con cache; 2,33 s INT4 | ComfyUI: 0,19 s TE; 3,31 s | 4,75x mas rapido en TE; 1,70x en generacion |
+| FLUX.3 [klein] (edicion) | 1248x832, 1 ref / 2 refs (INT8) | RTX 4080 SUPER (16 GB) | 4,25 s / 6,86 s | ComfyUI: 6,63 s / 11,77 s | 1,56x / 1,72x mas rapido |
+| Z-Image Turbo (imagen) | 1024x1024, 8 pasos | RTX 4060 Laptop (8 GB) | 9,0-9,5 s en caliente | no disponible | 10,8 s en caliente sobre 16 GB |
+| Krea 2 Turbo (imagen) | 1024x1024, 8 pasos (SVDQuant W4A4) | RTX 4060 Laptop (8 GB) | 15-17 s en caliente | no disponible | Multi-workflow edit/inpaint/outpaint |
+| MiniMax-H3 (video + audio) | 832x480, 124 frames, 6 pasos (W4A8 + LoRA) | RTX 4070 Ti SUPER (16 GB) | 31,5 s | WanGP: 85 s | 2,70x mas rapido; 113,7 s en RTX 4060 de 8 GB |
+| FastH3 Omni (Ref2VA) | 832x480, 107 frames, 1 ref (8 pasos) | RTX 4090 / RTX 4070 Ti SUPER | 18,9 s / 29,3 s | no disponible | Audio+video destilado en 8 pasos |
+| LTX-2.5 Distilled (video) | 832x480, 97 frames | RTX 4070 Ti SUPER / RTX 4060 | 16,9-17,3 s / 43-47 s | no disponible | Streaming automatico de bloques en 8 GB |
 
-Estos datos miden el rendimiento del ecosistema Gizlang en su conjunto, no solo de este codificador, y deben interpretarse como indicativos del entorno de ejecución.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el codificador está diseñado para transmitir capas de forma secuencial y funcionar en GPUs con 8 GB de VRAM; el paquete completo en disco ocupa 11,58 GB.
-- GPU recomendadas: cualquier NVIDIA con 8 GB o más, como RTX 4060, RTX 4070 Ti SUPER, RTX 4080 SUPER, RTX 4090, A100 o H100; la model card cita explícitamente la RTX 4060 Laptop de 8 GB y la RTX 4080 SUPER de 16 GB en sus ejemplos.
-- ¿Cabe en GPU de consumo? Sí, en GPUs de 8 GB o más gracias al streaming por capas.
-- Opciones de despliegue: el autor documenta exclusivamente la herramienta giz (npm install -g @gizai/cli o binario directo desde gizstack.com), con el comando giz serve --text ming-image-0.2-design=./ming-te-int4 --port 8091. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este paquete.
-- Latencia y throughput: arranque en frío del codificador en unos 3 segundos; los embeddings de visión se cachean por SHA-256 entre ediciones, lo que reduce el coste en flujos iterativos. No se publican cifras de throughput del codificador aislado.
+- VRAM estimada: la rama int4 (11,58 GB en disco) esta disenada para transmitir capas por streaming en GPUs de 8 GB o mas; la rama int8 (19,23 GB) apunta a hosts de 16-24 GB o mas.
+- GPU recomendadas: NVIDIA con 8 GB o mas para INT4; 16-24 GB o mas para INT8. Los benchmarks del stack se midieron en RTX 4080 SUPER (16 GB), RTX 4070 Ti SUPER (16 GB), RTX 4090 y RTX 4060 Laptop (8 GB).
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB como la RTX 4060 mediante streaming de capas.
+- Opciones de despliegue: GizStack (`giz serve --text`), con motores `@giz/llm` y `@giz/ai-media` (binarios cerrados gratuitos). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: arranque en frio del codificador en torno a 3 s; generacion 1024x1024 en 12 pasos sobre GPU de 8 GB+ con el stack GizStack.
 
 ## Comparativa con modelos similares
 
-| Modelo | Licencia | Tamaño en disco | Ventaja de arranque y memoria |
-|---|---|---|---|
-| Codificador original de inclusionAI/Ming-Image-0.2-Design (mllm, conector y mlp) | MIT | unos 33–39 GB | Requiere descarga completa y conversión en GPU en el primer arranque |
-| gizai/Ming-Image-0.2-Design-Text-Gizlang-INT4 (este repositorio) | MIT | 11,58 GB | Sin conversión, arranque en frío de unos 3 s, streaming en 8 GB de VRAM |
-| gizai/Ming-Image-0.2-Design-Text-Gizlang-INT8 | MIT | 18 GB | Expertos enrutados INT8 de mayor precisión para equipos de 16–24 GB o más |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ming-Image-0.2-Design-Text-Gizlang-INT4 (este) | no disponible (11,58 GB INT4 / 19,23 GB INT8) | no disponible | Arranque TE 3 s; streaming en 8 GB | MIT | Hugging Face (gizai) |
+| inclusionAI/Ming-Image-0.2-Design (codificador original) | no disponible (~33-39 GB en BF16) | no disponible | Requiere descarga completa y conversion en GPU | MIT | Hugging Face (inclusionAI) |
+| FLUX.3 [klein] | no disponible | no disponible | TE 0,04 s; generacion 1,95-2,33 s en RTX 4080 SUPER | no disponible | via GizStack |
+| Z-Image Turbo | no disponible | no disponible | 9,0-9,5 s en caliente en RTX 4060 Laptop | no disponible | via GizStack |
 
-No se dispone de comparativas con codificadores multimodales de otros fabricantes en la información proporcionada.
+La comparativa con alternativas de la misma categoria (codificadores de texto multimodal para modelos de imagen) no esta disponible mas alla de los datos de rendimiento del stack GizStack recogidos en la tabla.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo autónomo: es un codificador multimodal que debe combinarse con el pipeline Ming-Image 0.2 Design para producir imágenes.
-- La información sobre sesgos, riesgo de alucinación y limitaciones idiomáticas del modelo base no está documentada en la información disponible.
-- La licencia MIT se declara para este paquete, pero conviene verificar las condiciones del modelo base inclusionAI/Ming-Image-0.2-Design antes de un uso comercial a gran escala.
-- El único método de despliegue documentado es la herramienta propietaria giz; no se garantiza compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- El binario giz se distribuye como binario cerrado de 66 MB; aunque el autor afirma cero telemetría y cero conexiones externas (verificable con strace), la auditoría del binario queda en manos del usuario.
-- La cuantización INT4 puede degradar la fidelidad del codificador frente al original en BF16, especialmente en tareas de tipografía fina o edición con muchas referencias; el autor ofrece una variante INT8 de 18 GB como alternativa de mayor precisión.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
-- No se documentan la longitud de contexto, el número de parámetros ni los datos de entrenamiento, lo que limita la evaluación técnica rigurosa.
+- El pipeline declarado es feature-extraction: el modelo no genera texto por si solo, sino embeddings para el modelo de imagen.
+- Dependencia de GizStack: los motores de inferencia `@giz/llm` y `@giz/ai-media` son binarios cerrados bajo la GizStack Inference Free License; solo el compilador, runtime, kernel IR y CLI de Gizlang son open source.
+- No se documenta compatibilidad con ecosistemas estandar de inferencia (PyTorch, vLLM, llama.cpp, ComfyUI); la model card indica explicitamente que no usa Python ni PyTorch.
+- La cuantizacion INT4 puede introducir perdida de calidad frente a BF16; la rama INT8 se ofrece como alternativa casi sin perdida para hosts de 16-24 GB.
+- Riesgo de alucinacion y sesgos: no se documentan sesgos conocidos ni evaluaciones de fidelidad del modelo base en la informacion disponible.
+- La licencia MIT aplica al repositorio; el uso de los binarios de inferencia se rige por la licencia de GizStack, que conviene revisar antes de uso comercial.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria publicada.
+- No se dispone de datos sobre la longitud de contexto ni sobre el rendimiento en idiomas distintos de los declarados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/gizai/Ming-Image-0.2-Design-Text-Gizlang-INT4
+- Hugging Face: https://huggingface.co/gizai/Ming-Image-0.2-Design-Text-Gizlang-INT4
 - Modelo base: https://huggingface.co/inclusionAI/Ming-Image-0.2-Design
-- Variante INT8 del mismo autor: https://huggingface.co/gizai/Ming-Image-0.2-Design-Text-Gizlang-INT8
-- Instalador de giz (Linux y macOS): https://gizstack.com/ai/install
-- Instalador de giz (Windows PowerShell): https://gizstack.com/ai/install.ps1
+- Rama int4: https://huggingface.co/gizai/Ming-Image-0.2-Design-Text-GizStack/tree/int4
+- Rama int8: https://huggingface.co/gizai/Ming-Image-0.2-Design-Text-GizStack/tree/int8
+- Repositorio Gizlang: https://github.com/gizai/gizlang
+- Licencia GizStack Inference Free License: https://gizstack.com/license#gizstack-inference
+- Instalador GizStack: https://gizstack.com/install
+- Sitio del autor: https://giz.ai

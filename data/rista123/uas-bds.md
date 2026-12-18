@@ -2,86 +2,79 @@
 
 ## Resumen
 
-El repositorio `rista123/uas-bds` aloja un artefacto de aprendizaje automatico orientado a la prediccion del precio de la accion de Apple (`AAPL`) a partir de datos historicos de cotizacion. No se trata de un modelo de lenguaje ni de una red neuronal profunda: la model card describe un pipeline clasico de scikit-learn serializado con `joblib`, compuesto por un estimador (`model.joblib`), un escalador (`scaler.joblib`) y un fichero de metadatos (`metadata.joblib`). El autor lo presenta como un trabajo academico (las siglas `uas` y `bds` sugieren una asignatura universitaria) para tareas de analisis de datos y prediccion de series temporales o datos tabulares.
+`rista123/uas-bds` es un artefacto de aprendizaje automatico publicado en Hugging Face por el usuario `rista123`, no un modelo de lenguaje. Segun su model card, se trata de un modelo predictivo entrenado sobre datos historicos bursatiles de Apple (`AAPL`) para estimar un objetivo relacionado con la cotizacion a partir de variables de trading. El propio autor lo enmarca como un trabajo academico ("uas" sugiere una evaluacion de asignatura) destinado a analisis de datos y aprendizaje en tareas de prediccion de series temporales o datos tabulares.
 
-El conjunto de datos empleado es `AAPL_dataset_copied.csv`, con 1.258 filas que cubren el periodo del 27 de mayo de 2015 al 22 de mayo de 2020 y 15 columnas crudas (identificador, simbolo, fecha, precios open/high/low/close, volumen, precios y volumenes ajustados, dividendo en efectivo y factor de split). El modelo consume 12 variables numericas y trata `symbol` y `date` como categoricas mediante codificacion one-hot.
+El artefacto se distribuye como ficheros serializados con `joblib` (`model.joblib`, `scaler.joblib` y `metadata.joblib`), lo que indica un flujo clasico de `scikit-learn` con un escalador previo y metadatos que describen las columnas numericas y categoricas. No hay informacion sobre arquitectura de red neuronal, parametros, contexto ni licencia. Su relevancia es limitada fuera del ambito docente: es un ejemplo reproducible de pipeline tabular, no un modelo fundacional ni una herramienta lista para produccion.
 
-La relevancia de esta ficha es limitada en terminos de IA generativa: no hay arquitectura transformer, ni parametros, ni contexto, ni capacidades linguisticas. Se documenta como ejemplo de publicacion de un modelo tabular de prediccion financiera en Hugging Face, con las carencias de informacion tipicas de un repositorio academico sin completar.
+La ficha se redacta con la informacion disponible en la model card y en los metadatos de Hugging Face; cualquier dato ausente se indica explicitamente como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (pipeline de scikit-learn; estimador concreto no especificado) |
-| Parametros totales | No disponible (no es un modelo neuronal; el numero de parametros depende del estimador y de la codificacion one-hot) |
+| Arquitectura | No disponible (pipeline de `scikit-learn` con `model.joblib` y `scaler.joblib`; el tipo concreto de estimador no se especifica) |
+| Parametros totales | No disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo tabular, no secuencial con ventana de contexto) |
-| Tipos de cuantizacion | No disponible (serializacion `joblib`; no se documentan variantes GGUF, AWQ ni similares) |
-| Idiomas soportados | No disponible (no procesa lenguaje natural) |
+| Longitud de contexto | No aplica (modelo tabular, no secuencial en inferencia) |
+| Tipos de cuantizacion | No disponible (no se distribuyen pesos en formatos cuantizables) |
+| Idiomas soportados | No disponible como modelo de lenguaje; la model card declara `language: id` (indonesio) para la documentacion |
 | Licencia | No disponible |
-| Formato de pesos | `joblib` (`model.joblib`, `scaler.joblib`, `metadata.joblib`) |
+| Formato de pesos | Serializacion `joblib` (`model.joblib`, `scaler.joblib`, `metadata.joblib`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la familia de estimador utilizada (regresion lineal, arbol de decision, random forest, gradient boosting u otro). Lo que si se documenta es el preprocesado: las 12 variables numericas (`open`, `high`, `low`, `close`, `volume`, `adjOpen`, `adjHigh`, `adjLow`, `adjClose`, `adjVolume`, `divCash`, `splitFactor`) se estandarizan con el `scaler` guardado, y las variables categoricas (`symbol`, `date`) se expanden mediante one-hot encoding, generando columnas del tipo `symbol_<valor>` y `date_<valor>`. El vector de entrada final se construye a partir de la lista `FITUR` almacenada en `metadata.joblib`.
+La model card no describe la arquitectura interna del estimador. El codigo de inferencia muestra un flujo de preprocesamiento tabular con `pandas` y `numpy`: se construye una fila de ceros con las columnas esperadas (`metadata["fitur"]`), se rellenan las columnas numericas con los valores de entrada, se aplica codificacion one-hot a las columnas categoricas (generando nombres del tipo `columna_valor`) y finalmente se estandarizan las columnas numericas con el `scaler` guardado. Este patron es compatible con estimadores de `scikit-learn` como regresores lineales, arboles o ensembles, pero el tipo exacto no se declara.
 
-No se indica el numero de tokens de entrenamiento (no aplica), la composicion del dataset mas alla del CSV citado, ni si hubo validacion cruzada, ajuste de hiperparametros o tecnicas de regularizacion. Tampoco se especifica el split train/test ni el tratamiento de la fuga de informacion temporal, un aspecto critico en prediccion de series financieras. No se documentan innovaciones tecnicas.
+El conjunto de entrenamiento es `AAPL_dataset_copied.csv`, con 1.258 filas y 15 columnas crudas: `Unnamed: 0`, `symbol`, `date`, `close`, `high`, `low`, `open`, `volume`, `adjClose`, `adjHigh`, `adjLow`, `adjOpen`, `adjVolume`, `divCash` y `splitFactor`. El periodo cubierto es del 27 de mayo de 2015 al 22 de mayo de 2020. No se indica el numero de tokens (no aplica), la composicion del dataset mas alla de esas columnas, ni si hubo tecnicas de ajuste como RLHF o DPO (no aplican a un modelo tabular). Tampoco se especifica la variable objetivo ni si la tarea es regresion o clasificacion: la model card deja ambos campos como plantillas sin rellenar.
 
 ## Capacidades
 
-- Prediccion de un valor objetivo derivado de los precios historicos de `AAPL` (el tipo de tarea, regresion o clasificacion, queda sin concretar en la model card).
-- Procesamiento de datos tabulares con 12 variables numericas y variables categoricas codificadas one-hot.
-- Inferencia por lotes mediante `model.predict(X)` sobre un `DataFrame` preprocesado.
-- Serializacion y recarga del pipeline completo (`model`, `scaler`, `metadata`) con `joblib`.
+- Prediccion tabular sobre datos historicos de `AAPL`: el modelo recibe un diccionario con columnas de trading (`open`, `high`, `low`, `close`, `volume`, `adjOpen`, `adjHigh`, `adjLow`, `adjClose`, `adjVolume`, `divCash`, `splitFactor`) y devuelve una prediccion mediante `model.predict`.
+- Preprocesamiento integrado: escalado de variables numericas con `scaler.joblib` y codificacion one-hot de columnas categoricas (`symbol`, `date`) segun `metadata.joblib`.
+- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision.
 - No soporta tool calling ni function calling.
 - No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues ni de generacion de texto.
-- No dispone de modo thinking, vision ni audio.
+- Capacidades multilingues: no aplica; la documentacion esta en indonesio.
+- No dispone de modo de razonamiento (thinking mode), audio ni otras modalidades.
 
 ## Casos de uso
 
-- Docencia y practicas academicas: el repositorio sirve como plantilla de entrega de un trabajo de ciencia de datos, mostrando el flujo completo desde el CSV hasta la serializacion con `joblib`.
-- Reproduccion de un pipeline tabular minimo: util para comparar el preprocesado (escalado mas one-hot) con otras aproximaciones en asignaturas de aprendizaje automatico.
-- Analisis exploratorio de series financieras: el dataset de 1.258 filas y 15 columnas permite estudiar la relacion entre precios ajustados, volumen y eventos corporativos (dividendos, splits).
-- Prueba de integracion de artefactos `joblib` en un servicio de inferencia: permite validar el patron de carga de `model`, `scaler` y `metadata` en un endpoint sencillo.
-- Ejemplo de contrato de datos: la funcion `siapren_baris` (en la model card, `siapkan_baris`) ilustra como mapear un diccionario de entrada a un vector de caracteristicas con las columnas esperadas.
-- Referencia negativa en revisiones de modelos: util para ilustrar que publicar en Hugging Face un modelo sin licencia, sin metricas y sin tipo de tarea declarado dificulta su reutilizacion.
+- Docencia y evaluacion academica: el artefacto sirve como ejemplo reproducible de un pipeline tabular completo (carga de datos, escalado, one-hot, serializacion con `joblib` y script de inferencia) para asignaturas de ciencia de datos.
+- Analisis exploratorio de series bursatiles: permite reproducir el flujo de entrenamiento sobre el CSV de `AAPL` (1.258 filas, 2015-2020) y comparar metricas de regresion o clasificacion en un cuaderno.
+- Prototipado de features de trading: el esquema de entrada documentado (`open`, `high`, `low`, `close`, `volume` y sus versiones ajustadas) sirve de plantilla para construir pipelines de features sobre otros tickers.
+- Validacion de tecnicas de preprocesamiento: el uso de `metadata["kolom_numerik"]` y `metadata["kolom_kategorikal"]` permite experimentar con escalado y codificacion one-hot sin reescribir el codigo de inferencia.
+- Benchmark interno de modelos tabulares: al estar serializado en `joblib`, se puede sustituir `model.joblib` por otro estimador de `scikit-learn` manteniendo el mismo contrato de entrada y comparar resultados.
+- Demostracion de despliegue ligero: el artefacto no requiere GPU ni frameworks de inferencia de LLM; basta con `scikit-learn`, `joblib`, `numpy` y `pandas` para ejecutar `model.predict` en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La tabla de metricas de la model card contiene unicamente marcadores de plantilla sin rellenar (nombre de metrica y valor pendientes), por lo que no existen cifras de MAE, RMSE, R2, accuracy ni F1 que se puedan citar.
+No se han publicado resultados de benchmarks en la informacion disponible. La tabla de metricas de la model card aparece como plantilla sin valores (`[Nama metrik, misal: MAE / RMSE / R2 / Accuracy / F1]` y `[Isi angka hasil uji di notebook]`), y no se indica el tipo de tarea ni la variable objetivo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido habitual; un pipeline de scikit-learn de este tamano se ejecuta en CPU.
-- GPU recomendadas: no se requiere GPU. Cualquier CPU moderna es suficiente para inferencia sobre una fila o lotes pequenos.
-- Compatibilidad con GPU de consumo: no aplica; no hay dependencia de CUDA.
-- Opciones de despliegue: script de Python con `joblib`, `numpy` y `pandas`; servicio HTTP ligero (por ejemplo, FastAPI o Flask) envolviendo `model.predict`; no es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles; dependeran del estimador concreto y del numero de columnas one-hot generadas a partir de `date`, que puede ser elevado al cubrir casi cinco anos de cotizaciones diarias.
+- VRAM estimada para inferencia: no aplica; es un modelo tabular serializado con `joblib` que se ejecuta en CPU.
+- GPU recomendadas: no aplica; no se requiere GPU.
+- Cabe en cualquier equipo consumer: el artefacto se carga en memoria con `joblib.load` y el dataset de entrenamiento tiene 1.258 filas y 15 columnas, por lo que el consumo de RAM es minimo.
+- Opciones de despliegue: ejecucion directa con Python y `scikit-learn` (version no especificada en la model card), `joblib`, `numpy` y `pandas`. No aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; al ser un estimador tabular de `scikit-learn`, la inferencia por fila es del orden de microsegundos a milisegundos, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `rista123/uas-bds` | Pipeline tabular scikit-learn | No disponible | No aplica | No disponible | Hugging Face |
-| Alternativas de prediccion tabular financiera | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Cualquier comparacion con estimadores de referencia (por ejemplo, ARIMA, Prophet o gradient boosting sobre el mismo dataset) requeriria reentrenar y evaluar con el mismo split, dato que no se publica.
+No disponible. No se han identificado modelos comparables en la informacion proporcionada, y el artefacto no declara arquitectura, tamano ni metricas que permitan una comparacion rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de metricas: la model card deja sin rellenar el tipo de tarea, el significado del target y la tabla de rendimiento, por lo que es imposible evaluar la calidad del modelo.
-- Licencia no declarada: no se puede determinar si el uso comercial esta permitido; en la practica, debe considerarse no apto para produccion hasta que el autor la concrete.
-- Riesgo de fuga de informacion temporal: al tratar `date` como categorica one-hot y usar precios del mismo dia como entrada, el modelo puede estar aprendiendo a memorizar fechas en lugar de patrones generalizables, algo no aclarado en la documentacion.
-- Sobreajuste probable: con 1.258 filas y una codificacion one-hot de fechas diarias, el numero de caracteristicas puede acercarse o superar el numero de muestras.
-- Ambito limitado a un unico activo (`AAPL`) y a un periodo concreto (2015-2020), sin garantia de validez fuera de ese rango.
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta instrucciones ni conversacion; no debe presentarse como tal.
-- Riesgo de alucinacion en sentido figurado: al ser un modelo de regresion, puede producir predicciones con apariencia precisa pero sin base estadistica validada.
-- Dependencia de version: la model card pide fijar `scikit-learn==[isi_versi_sklearn]`, pero el valor queda sin especificar, lo que puede provocar incompatibilidades al cargar los `joblib`.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni de validacion por parte de terceros.
-- No debe utilizarse para decisiones de inversion: se trata de un trabajo academico sin validacion financiera.
+- La model card esta incompleta: los campos de tipo de tarea (regresion o clasificacion), significado del target, metrica de evaluacion y version de `scikit-learn` aparecen como plantillas sin rellenar.
+- No se declara licencia, por lo que no se puede asumir uso comercial permitido; en ausencia de licencia explicita, los derechos quedan reservados por defecto.
+- El dataset cubre un periodo concreto (27 de mayo de 2015 a 22 de mayo de 2020) y un unico ticker (`AAPL`); el modelo no es extrapolable a otros activos ni a regimenes de mercado posteriores sin reentrenamiento.
+- Riesgo de sobreajuste y de fuga de informacion: en prediccion de series temporales con datos tabulares es habitual que el split no respete el orden temporal; la model card no documenta la estrategia de particion.
+- Riesgo de alucinacion: no aplica como modelo generativo, pero si existe riesgo de predicciones poco fiables fuera de la distribucion de entrenamiento.
+- No se documentan sesgos, limitaciones de idioma ni restricciones de contexto porque no es un modelo de lenguaje.
+- El identificador del autor (`rista123`) y el nombre del repositorio (`uas-bds`) sugieren un trabajo academico sin mantenimiento; no hay garantias de soporte ni de actualizaciones.
+- El codigo de ejemplo asume que todas las columnas categoricas generan dummies con el formato `columna_valor`; entradas con valores no vistos durante el entrenamiento se ignoraran silenciosamente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/rista123/uas-bds
-- No se han encontrado en la informacion disponible enlaces adicionales a papers, blogs, repositorios de codigo ni demos.
+- Hugging Face: https://huggingface.co/rista123/uas-bds
+- Dataset citado en la model card: `AAPL_dataset_copied.csv` (el enlace de origen aparece como plantilla sin rellenar: "[Isi tautan sumber dataset dari tugas/notebook kamu]")
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

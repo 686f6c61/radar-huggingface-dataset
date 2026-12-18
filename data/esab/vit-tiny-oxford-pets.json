@@ -1,0 +1,92 @@
+{
+  "schema": 2,
+  "id": "esab/vit-tiny-oxford-pets",
+  "slug": "esab-vit-tiny-oxford-pets",
+  "author": "esab",
+  "url": "https://huggingface.co/esab/vit-tiny-oxford-pets",
+  "created_at": "2026-12-18T12:51:25.000Z",
+  "updated_at": "2026-12-18T13:16:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "vit",
+    "image-classification",
+    "ml-intern",
+    "trackio",
+    "trackio:https://huggingface.co/spaces/esab/vit-tiny-oxford-pets-trackio",
+    "generated_from_trainer",
+    "hf_jobs",
+    "base_model:WinKawaks/vit-tiny-patch16-224",
+    "base_model:finetune:WinKawaks/vit-tiny-patch16-224",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5531557,
+  "parameters_human": "5.5M",
+  "storage_bytes": 22154285,
+  "storage_human": "22 MB",
+  "context_length": null,
+  "base_model": "WinKawaks/vit-tiny-patch16-224",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Image Classification",
+      "dataset": "Oxford-IIIT Pet",
+      "metric": "Test Accuracy",
+      "value": 0.8735
+    },
+    {
+      "task": "Image Classification",
+      "dataset": "Oxford-IIIT Pet",
+      "metric": "Test Macro F1",
+      "value": 0.8712
+    }
+  ],
+  "sources": [
+    {
+      "title": "Équipement de soudage et de découpe industriel | ESAB France",
+      "url": "https://esab.com/fr/eur_fr/",
+      "snippet": "ESAB est un leader mondial du matériel et des produits consommables de soudage et de coupage. Découvrez comment notre …Read more"
+    },
+    {
+      "title": "PRODUITS ET SOLUTIONS | ESAB France",
+      "url": "https://esab.com/fr/eur_fr/products-solutions/",
+      "snippet": "Seul ESAB propose des solutions complètes de soudage et de coupage pour les industries les plus exigeantes. Depuis les métaux …Read more"
+    },
+    {
+      "title": "Login page | ESAB France Online",
+      "url": "https://esabonline.fr/",
+      "snippet": "× Ce site utilise des cookies et d’autres technologies de suivi afin de vous offrir nos services, d’améliorer les performances et les …Read more"
+    },
+    {
+      "title": "Our Companies - ESAB Corporation",
+      "url": "https://esabcorporation.com/company/esab/",
+      "snippet": "In 1904, ESAB’s founder, Oscar Kjellberg, invented the world’s first coated welding electrode. Ever since, the brand has been the …Read more"
+    },
+    {
+      "title": "ESAB - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/ESAB",
+      "snippet": "ESAB headquarters in Gothenburg. ESAB, Elektriska Svetsnings- Aktiebolaget (English: Electric Welding Limited company), is an …Read more"
+    }
+  ]
+}

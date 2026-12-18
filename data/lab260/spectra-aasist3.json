@@ -54,6 +54,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Speech anti-spoofing",
+      "dataset": "ASVspoof 2019 LA eval",
+      "metric": "EER (%)",
+      "value": 0.72
+    },
+    {
+      "task": "Speech anti-spoofing",
+      "dataset": "ASVspoof 5 eval",
+      "metric": "EER (%)",
+      "value": 13.82
+    },
+    {
+      "task": "Speech anti-spoofing",
+      "dataset": "In-the-Wild",
+      "metric": "EER (%)",
+      "value": 0.96
+    },
+    {
+      "task": "Speech anti-spoofing",
+      "dataset": "ADD 2022 track 1 eval",
+      "metric": "EER (%)",
+      "value": 15.19
+    },
+    {
+      "task": "Speech anti-spoofing",
+      "dataset": "ADD 2023 round 1",
+      "metric": "EER (%)",
+      "value": 6.5
+    },
+    {
+      "task": "Speech anti-spoofing",
+      "dataset": "ADD 2023 round 2",
+      "metric": "EER (%)",
+      "value": 14.48
+    },
+    {
+      "task": "Speech anti-spoofing",
+      "dataset": "VoiceWukong",
+      "metric": "EER (%)",
+      "value": 7.43
+    },
+    {
+      "task": "Speech anti-spoofing",
+      "dataset": "SONAR",
+      "metric": "EER (%)",
+      "value": 1.47
+    }
+  ],
   "sources": []
 }

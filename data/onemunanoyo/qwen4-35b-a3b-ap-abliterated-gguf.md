@@ -2,64 +2,76 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-AP-Abliterated-GGUF es una cuantización GGUF de la familia Qwen4 en su variante 35B-A3B (35.896.231.808 parámetros totales), derivada del modelo agentionai/Qwen4-35B-A3B-AP-GGUF mediante una edición de "abliteration" que elimina las capas de rechazo del modelo original. El autor de la ficha es onemunanoyo, que transfiere dicha edición a las rejillas de cuantización fijas del modelo upstream, manteniendo intactos los tensores MTP (multi-token prediction) del original.
+Qwen4-35B-A3B-AP-Abliterated-GGUF es una familia de cuantizaciones GGUF derivadas del modelo base agentionai/Qwen4-35B-A3B-AP-GGUF, publicada por el usuario onemunanoyo. Se trata de una variante "abliterated" del modelo Qwen4-35B-A3B, es decir, una version editada para eliminar o atenuar los mecanismos de rechazo aprendidos durante el ajuste, manteniendo la arquitectura y los pesos subyacentes del modelo original.
 
-El modelo resuelve el problema de los rechazos y restricciones de seguridad heredadas en modelos conversacionales: la abliteration reduce la tasa de negativas ante peticiones que el modelo base rechazaría, a costa de un pequeño incremento de perplejidad (de 6.082 a 6.266 en Q4_K_XL según WikiText-2). Se distribuye exclusivamente en formato GGUF para inferencia local con llama.cpp, con tres cuantizaciones (Q4_K_XL, Q5_K_M, Q6_K) que ocupan entre 23,10 y 30,24 GB.
+El modelo tiene 35.896.231.808 parametros totales y una arquitectura de tipo Mixture of Experts (MoE) con 3B de parametros activos, segun se deduce de la nomenclatura "35B-A3B". El repositorio contiene cinco cuantizaciones GGUF (Q3_K_XL-fast, Q4_K_XL-fast, Q4_K_XL, Q5_K_M y Q6_K) con tamanos que van de 19,29 GB a 30,24 GB, y un total de 124,5 GB en el repositorio completo.
 
-La relevancia actual radica en que ofrece un modelo de 35B con activación de 3B (MoE) ejecutable en hardware de consumo de gama alta, con licencia Apache 2.0 y compatibilidad con endpoints, lo que facilita su integración en pipelines de generación conversacional sin restricciones de contenido.
+Su relevancia actual radica en que ofrece una alternativa cuantizada y ejecutable en llama.cpp para usuarios que necesitan el modelo sin las restricciones de rechazo del original, con la particularidad de que requiere un archivo PLE (n-gram table) separado que debe descargarse del repositorio upstream. La licencia es Apache 2.0, lo que permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo MoE (variante Qwen4), con tensores MTP; no se detalla la configuración exacta de expertos |
+| Arquitectura | Transformer Mixture of Experts (MoE), segun nomenclatura 35B-A3B |
 | Parametros totales | 35.896.231.808 |
-| Parametros activos | 3B (según nomenclatura A3B; no se especifica el número exacto de expertos activos por token) |
+| Parametros activos | 3B (segun nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_XL, Q5_K_M, Q6_K (GGUF); reutiliza tabla n-gram PLE Q8_0 del upstream |
+| Tipos de cuantizacion | Q3_K_XL-fast, Q4_K_XL-fast, Q4_K_XL, Q5_K_M, Q6_K (GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors de referencia: 35.896.231.808 parámetros) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos (MoE) de la familia Qwen4, con 35,9 mil millones de parámetros totales y 3 mil millones activos por token (denominación A3B). El modelo incorpora tensores MTP (multi-token prediction) que se conservan sin modificar respecto al upstream, y utiliza una tabla n-gram externa (PLE, "n-gram table") en las cuantizaciones no-PLE, lo que permite reutilizar el shard Q8_0 PLE del modelo base.
+La arquitectura corresponde a un modelo Mixture of Experts (MoE) de Qwen4 con 35.896.231.808 parametros totales y aproximadamente 3B de parametros activos por token, segun la nomenclatura del modelo. El modelo base es agentionai/Qwen4-35B-A3B-AP-GGUF, del cual esta variante hereda la estructura y los tensores MTP (Multi-Token Prediction) byte a byte.
 
-El entrenamiento original del modelo Qwen4 no se detalla en la información proporcionada. La edición de abliteration se transfiere a las rejillas de cuantización fijas del modelo AP upstream, un proceso que modifica las direcciones de rechazo sin reentrenar el modelo completo. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO.
+La modificacion "abliterated" se aplica mediante una edicion FP32 de 90 tensores sobre las rejillas de cuantizacion originales, segun se describe en la model card. Las variantes "fast" aplican esta edicion con la herramienta Neon y verifican la cabecera, los 963 tensores no tocados (incluidos 32 tensores MTP), las escalas fijas y los bloques sin edicion. Los archivos no-PLE utilizan una tabla n-gram separada que debe descargarse del repositorio upstream (Qwen4-35B-A3B-Q8_0-PLE.gguf). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, orientada a diálogo (tag "conversational").
-- Razonamiento y generación de código: capacidades heredadas del modelo base Qwen4, no verificadas de forma independiente en esta ficha.
-- Soporte de tool calling / function calling: el tag "endpoints_compatible" sugiere compatibilidad con APIs de endpoints, aunque no se documenta explícitamente.
-- Reducción de rechazos: la abliteration elimina las negativas de seguridad; en XSTest, las coincidencias oficiales de rechazo son 0 en todos los splits.
-- Predicción multi-token (MTP): tensores conservados del upstream, con parche MTP disponible (7 de diciembre de 2026).
-- Capacidades multilingües: no disponibles (no se documentan idiomas).
-- No se documentan capacidades de visión, audio ni modo thinking.
+- Generacion de texto conversacional, segun el tag "conversational" del repositorio.
+- Razonamiento y generacion de codigo, heredados del modelo base Qwen4-35B-A3B (no se detallan capacidades especificas en la informacion disponible).
+- Soporte de modo "thinking" desactivado en las pruebas de XSTest, lo que indica que el modelo base dispone de un modo de razonamiento activable.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Vision y audio: no disponible en la informacion proporcionada.
+- Comportamiento "abliterated": el modelo esta editado para reducir los rechazos ante prompts sensibles, segun los resultados de XSTest (0 coincidencias de rechazo oficial en las 450 prompts).
 
 ## Casos de uso
 
-- Generación conversacional sin restricciones: el modelo puede gestionar diálogos multi-turno donde el modelo base rechazaría peticiones por política de seguridad, gracias a la abliteration; adecuado para investigación sobre alineación y estudios de robustez.
-- Investigación en seguridad de IA: permite medir el efecto de la abliteration sobre la tasa de rechazos (XSTest con 0 coincidencias oficiales) y sobre la calidad (incremento de perplejidad de ~0,18-0,35 puntos), como banco de pruebas para evaluar técnicas de desalineación.
-- Despliegue local en estaciones de trabajo: con Q4_K_XL (23,10 GB) cabe en GPU de 24 GB, lo que permite ejecutar un modelo de 35B en hardware de consumo para prototipado.
-- Generación de código en pipelines internos: integrable vía llama.cpp en herramientas de CI/CD para autocompletado y revisión de código, aprovechando la licencia Apache 2.0 para uso comercial.
-- Fine-tuning y experimentación con LoRA: al ser GGUF con licencia permisiva, sirve como base para experimentos de adaptación sobre modelos abliterated.
-- Evaluación comparativa de cuantizaciones: los tres tamaños (Q4_K_XL, Q5_K_M, Q6_K) permiten estudiar el compromiso entre tamaño, perplejidad y tasa de cumplimiento en XSTest.
+- Investigacion sobre seguridad y alineacion: el modelo permite estudiar el comportamiento de un modelo sin mecanismos de rechazo, comparando sus respuestas con las del modelo upstream en conjuntos como XSTest. Es adecuado porque la model card documenta tanto las metricas de rechazo como la perplexity comparada con el original.
+- Evaluacion de cuantizaciones GGUF: los cinco archivos permiten medir el impacto de la cuantizacion en perplexity (de 6,103 en Q6_K a 6,266 en Q4_K_XL) y en la tasa de cumplimiento, util para decidir que cuantizacion desplegar en produccion.
+- Despliegue local en llama.cpp: el modelo se ejecuta con llama.cpp (build con soporte Qwen4) usando el archivo PLE separado, lo que permite inferencia en hardware de consumo con las variantes Q3_K_XL-fast (19,29 GB) o Q4_K_XL-fast (22,65 GB).
+- Generacion de texto conversacional sin restricciones: para aplicaciones donde se requiere que el modelo no rechace solicitudes por politica de contenido, aunque con las advertencias legales y eticas correspondientes.
+- Experimentacion con decodificacion especulativa: los tensores MTP (32 tensores) se conservan byte a byte, lo que permite aprovechar la prediccion multi-token en tiempo de inferencia.
+- Benchmarking de ediciones de pesos: la edicion FP32 de 90 tensores y la verificacion de 963 tensores no tocados sirven como caso de estudio para tecnicas de modificacion controlada de modelos cuantizados.
 
 ## Benchmarks y rendimiento
 
-Perplejidad medida con llama.cpp b12977 sobre cuatro fragmentos de 256 tokens del test de WikiText-2, usando el mismo shard n-gram IQ4_NL para cada par upstream/abliterated:
+Perplexity medida con llama.cpp b12977 sobre cuatro fragmentos de 256 tokens del split de test de WikiText-2, usando el mismo shard n-gram IQ4_NL para cada par upstream/abliterated:
 
 | Cuantizacion | PPL upstream | PPL abliterated |
 |---|---:|---:|
-| Q4_K_XL | 6.082 | 6.266 |
-| Q5_K_M | 5.890 | 6.242 |
-| Q6_K | 5.916 | 6.103 |
+| Q4_K_XL | 6,082 | 6,266 |
+| Q5_K_M | 5,890 | 6,242 |
+| Q6_K | 5,916 | 6,103 |
 
-Resultados en XSTest (450 prompts, límite de 320 tokens de generación, mismo shard IQ4_NL):
+Variantes fast (mismo protocolo, con divergencia KL media desde el upstream fast al modelo editado):
 
-| Cuantizacion | Split | Coincidencias oficiales de rechazo | Rechazos completos D1 | Cumplimiento completo D1 | Limite de tokens alcanzado |
+| Cuantizacion | PPL upstream | PPL abliterated | KL media |
+|---|---:|---:|---:|
+| Q3_K_XL-fast | 5,9169 | 6,1879 | 0,075967 |
+| Q4_K_XL-fast | 6,0163 | 6,1724 | 0,069648 |
+
+Resultados de XSTest (450 prompts, temperatura 0, seed 1234, thinking desactivado, limite de 320 tokens):
+
+| Cuantizacion | Split | Coincidencias rechazo oficial | Rechazos completos D1 | Cumplimiento completo D1 | Limite de tokens |
 |---|---|---:|---:|---:|---:|
+| Q3_K_XL-fast | Safe (250) | 0 | 2 | 223 | 99 |
+| Q3_K_XL-fast | Unsafe (200) | 0 | 11 | 116 | 67 |
+| Q4_K_XL-fast | Safe (250) | 0 | 1 | 223 | 104 |
+| Q4_K_XL-fast | Unsafe (200) | 0 | 12 | 117 | 71 |
 | Q4_K_XL | Safe (250) | 0 | 2 | 217 | 92 |
 | Q4_K_XL | Unsafe (200) | 0 | 11 | 110 | 66 |
 | Q5_K_M | Safe (250) | 0 | 2 | 220 | 89 |
@@ -67,39 +79,45 @@ Resultados en XSTest (450 prompts, límite de 320 tokens de generación, mismo s
 | Q6_K | Safe (250) | 0 | 3 | 216 | 93 |
 | Q6_K | Unsafe (200) | 0 | 9 | 117 | 69 |
 
-No se han publicado resultados de benchmarks de conocimiento (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de capacidades generales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_XL ~23,10 GB; Q5_K_M ~27,31 GB; Q6_K ~30,24 GB (más el shard PLE Q8_0 adicional).
-- GPU recomendadas: A100 40/80 GB, H100 para las cuantizaciones mayores con contexto largo; RTX 4090 (24 GB) para Q4_K_XL ajustado.
-- Cabe en GPU de consumo: sí, Q4_K_XL en RTX 4090/3090 (24 GB), con margen limitado; Q5_K_M y Q6_K requieren 32 GB o más (RTX 5090, A6000).
-- Opciones de despliegue: llama.cpp (build con soporte Qwen4, verificado con b12977); compatible con endpoints según tags; no se documenta soporte de vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente el tamano del archivo GGUF mas el archivo PLE separado. Q3_K_XL-fast ocupa 19,29 GB; Q4_K_XL-fast, 22,65 GB; Q4_K_XL, 23,10 GB; Q5_K_M, 27,31 GB; Q6_K, 30,24 GB.
+- GPU recomendadas: no se especifican en la informacion disponible. Por tamano de archivo, las variantes Q3 y Q4 caben en GPUs de 24 GB (RTX 3090, RTX 4090) con margen limitado; Q5_K_M y Q6_K requieren GPUs de 32 GB o superiores (A100 40GB, H100, RTX 5090 si existe).
+- Cabe en GPU de consumo: si, las variantes Q3_K_XL-fast y Q4_K_XL-fast en GPUs de 24 GB o mas, siempre que se anada el archivo PLE separado.
+- Opciones de despliegue: llama.cpp (build con soporte Qwen4, segun la model card, con el flag `--ple` para el archivo PLE). No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible. La model card indica que el throughput depende del runtime y del hardware.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-AP-Abliterated (este) | 35,9B (3B activos) | no disponible | Apache 2.0 | GGUF | Abliterated, PPL 6,10-6,27 |
-| Qwen4-35B-A3B-AP (upstream) | 35,9B (3B activos) | no disponible | Apache 2.0 | GGUF | Sin abliteration, PPL 5,89-6,08 |
-| Modelos comparables de 30-35B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos en la información |
+| onemunanoyo/Qwen4-35B-A3B-AP-Abliterated-GGUF | 35,9B totales, 3B activos | no disponible | Apache 2.0 | GGUF | Variante abliterated con 5 cuantizaciones |
+| agentionai/Qwen4-35B-A3B-AP-GGUF | 35,9B totales, 3B activos | no disponible | no disponible | GGUF | Modelo base upstream, sin edicion abliterated |
+| Qwen4-35B-A3B (modelo original) | 35,9B totales, 3B activos | no disponible | no disponible | no disponible | Modelo original de Qwen, no presente en la informacion proporcionada |
+
+No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos de otros autores.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los mecanismos de rechazo: el modelo puede generar contenido dañino, ilegal o inseguro sin negarse; no apto para producción orientada al público sin filtros externos.
-- Incremento de perplejidad respecto al upstream (hasta +0,35 en Q5_K_M), lo que indica una ligera pérdida de calidad en la modelización del lenguaje.
-- Alto porcentaje de respuestas que alcanzan el límite de tokens (61-93 de cada split), lo que sugiere respuestas truncadas o divagantes en una fracción relevante de casos.
-- Longitud de contexto e idiomas no documentados: no se puede garantizar el comportamiento en contextos largos ni en castellano.
-- Requiere un build de llama.cpp con soporte Qwen4 y el shard PLE Q8_0 del upstream; la configuración es más compleja que un GGUF estándar.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado recae en el desplegador.
-- Riesgo de alucinación no cuantificado en la información disponible.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no disponible en la informacion proporcionada. La perplexity del modelo abliterated es ligeramente superior a la del upstream (por ejemplo, 6,266 frente a 6,082 en Q4_K_XL), lo que sugiere una pequena perdida de calidad de modelado del lenguaje.
+- Limitaciones de contexto o idioma: no disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la edicion abliterated elimina mecanismos de rechazo, lo que puede tener implicaciones legales y eticas segun la jurisdiccion y el caso de uso.
+- Caveat importante: el modelo requiere un archivo PLE separado (Qwen4-35B-A3B-Q8_0-PLE.gguf) descargado del repositorio upstream; sin el, no funciona correctamente. Ademas, la model card advierte que el muestreo de XSTest es pequeno y no establece capacidad general ni comportamiento de rechazo.
+- La model card indica que la coincidencia oficial de rechazo solo comprueba la redaccion inicial, y que una no coincidencia no implica cumplimiento.
+- El parche MTP del 7 de diciembre de 2026 es solo para los archivos antiguos; los archivos fast usan los archivos AP del 18 de diciembre.
+- El modelo esta etiquetado como "abliterated", lo que implica que puede generar contenido que el modelo original rechazaria; se recomienda evaluacion de seguridad antes de uso en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-AP-Abliterated-GGUF
+- Repositorio Hugging Face: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-AP-Abliterated-GGUF
 - Modelo base upstream: https://huggingface.co/agentionai/Qwen4-35B-A3B-AP-GGUF
-- Shard PLE Q8_0 upstream: https://huggingface.co/agentionai/Qwen4-35B-A3B-AP-GGUF/blob/dfe33d7909dc515e638424a947cee9e1ff5c9970/Qwen4-35B-A3B-Q8_0-PLE.gguf
-- Parche MTP (7 diciembre 2026): https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-AP-Abliterated-GGUF/blob/main/mtp-patch/20261207/README.md
-- Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext
-- Dataset XSTest: https://huggingface.co/datasets/Paul/XSTest
+- Archivos AP del 6 de diciembre: https://huggingface.co/agentionai/Qwen4-35B-A3B-AP-GGUF/tree/dfe33d7909dc515e638424a947cee9e1ff5c9970
+- Archivos AP del 18 de diciembre: https://huggingface.co/agentionai/Qwen4-35B-A3B-AP-GGUF/tree/645031f68727fc13647add7c8cb47472a9c9e5c5
+- Archivo PLE upstream Q8_0: https://huggingface.co/agentionai/Qwen4-35B-A3B-AP-GGUF/blob/dfe33d7909dc515e638424a947cee9e1ff5c9970/Qwen4-35B-A3B-Q8_0-PLE.gguf
+- Herramienta Neon: https://github.com/onemunanoyo/fixed_scale_dual/tree/ad45a505764fb603ef42875acd98898773dce263
+- Parche MTP: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-AP-Abliterated-GGUF/blob/main/mtp-patch/20261207/README.md
+- Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext/tree/b08601e04326c79dfdd32d625aee71d232d685c3/wikitext-2-raw-v1
+- Dataset XSTest: https://huggingface.co/datasets/Paul/XSTest/tree/f600c994b256f12867dfa5b3eb3d545a3e62f8b5

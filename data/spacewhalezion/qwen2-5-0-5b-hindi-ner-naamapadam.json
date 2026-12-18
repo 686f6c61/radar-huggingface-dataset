@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "SpaceWhaleZion/qwen2.5-0.5b-hindi-ner-naamapadam",
+  "slug": "spacewhalezion-qwen2-5-0-5b-hindi-ner-naamapadam",
+  "author": "SpaceWhaleZion",
+  "url": "https://huggingface.co/SpaceWhaleZion/qwen2.5-0.5b-hindi-ner-naamapadam",
+  "created_at": "2026-12-18T14:43:41.000Z",
+  "updated_at": "2026-12-18T14:45:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "named-entity-recognition",
+    "hindi",
+    "text-generation",
+    "conversational",
+    "hi",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-0.5B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 15772386,
+  "storage_human": "16 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

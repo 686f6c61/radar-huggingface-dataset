@@ -2,88 +2,88 @@
 
 ## Resumen
 
-PinnaNet-IPD es un modelo de representacion auto-supervisada para audio binaural (dos canales) desarrollado por labhamlet. Se enmarca en la familia PinnaNet, que parte de GRAM-T-Binaural (denominado PinnaNet-ILD en esta familia) y anade la diferencia de fase interaural (IPD) como dos canales adicionales de entrada: cos(IPD) y sin(IPD). El modelo sigue el paradigma de autoencoder enmascarado multimodal, donde estos canales se enmascaran y reconstruyen junto con los log-mel de ambos oidos.
+PinnaNet-IPD es un modelo de representaciones de audio auto-supervisado disenado especificamente para audio binaural (dos canales, oido izquierdo y oido derecho). Lo desarrolla el autor de Hugging Face `labhamlet` y pertenece a la familia PinnaNet, derivada de la arquitectura GRAM-T-Binaural (PinnaNet-ILD). Su innovacion principal es incorporar la diferencia de fase interaural (IPD) como dos canales adicionales de entrada, codificada como cos(IPD) y sin(IPD), que se enmascaran y reconstruyen junto con los espectrogramas log-mel de ambos oidos durante el preentrenamiento.
 
-Con 111.693.568 parametros y un encoder ViT-Base de 12 capas (768 dimensiones, 12 cabezas), el modelo procesa audio binaural a 32 kHz con 128 filtros mel entre 50 y 16.000 Hz. Su relevancia radica en que la IPD es una pista critica para la localizacion espacial de fuentes sonoras, y este modelo la integra de forma explicita en el pipeline de extraccion de caracteristicas, algo poco comun en los modelos de audio auto-supervisados disponibles.
+El modelo resuelve un problema concreto: la mayoria de los modelos de audio existentes trabajan con audio mono y descartan la informacion espacial. PinnaNet-IPD preserva las pistas de localizacion espacial (fase y nivel interaural) para tareas como localizacion de fuentes sonoras, clasificacion de escenas acusticas y tareas de habla en entornos binaurales.
 
-El modelo se distribuye como feature extractor bajo la libreria transformers con codigo personalizado (`trust_remote_code=True`), y esta pensado para servir como base congelada sobre la que entrenar clasificadores o regresores para tareas de audio binaural.
+Con aproximadamente 111,7 millones de parametros totales (encoder ViT-Base de 12 capas y 768 dimensiones, mas un decoder de 8 bloques usado solo en preentrenamiento), el modelo se publica como extractor de caracteristicas con pesos en safetensors y codigo personalizado (`trust_remote_code`). Es relevante ahora porque los modelos de audio con conciencia espacial estan ganando peso en investigacion de audicion binaural, realidad aumentada y procesado de audio inmersivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ViT-Base (encoder de 12 capas, 768 dim., 12 cabezas) + decoder de 8 bloques multi-window attention (512 dim.) solo en preentrenamiento |
-| Parametros totales | 111.693.568 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesa segmentos de 2 segundos / 200 frames por chunk) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de audio, no de texto) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer ViT-Base (12 capas, 768 dimensiones, 12 cabezas) con decoder de 8 bloques de atencion multi-ventana (512 dimensiones) solo para preentrenamiento; encoder tipo masked autoencoder sobre parches de 16 bandas mel x 8 frames |
+| Parametros totales | 111.693.568 (metadatos del Hub) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa segmentos de 2 segundos, 200 frames, por fragmento; estrategia "raw" concatena fragmentos) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones GGUF/INT8) |
+| Idiomas soportados | no disponible (modelo de audio, no de texto; entrenado con AudioSet) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (tamano del repo 0,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo toma cuatro canales de entrada: log-mel del oido izquierdo, log-mel del oido derecho, cos(IPD) y sin(IPD). Los espectrogramas usan 128 filtros mel entre 50 y 16.000 Hz, ventana de 1.024 muestras y hop de 320 muestras (10 ms) a 32 kHz. La IPD se calcula como la fase del oido izquierdo menos la fase del oido derecho en cada bin STFT; cos(IPD) y sin(IPD) se proyectan a traves del banco de filtros mel y cada banda se divide por la suma de su filtro, obteniendo la media ponderada entre -1 y 1. Los canales IPD no se normalizan adicionalmente; los log-mel se normalizan por capas dentro del modelo.
+PinnaNet-IPD es un autoencoder enmascarado (masked autoencoder) multimodal sobre audio binaural. La entrada consta de cuatro canales: log-mel del oido izquierdo, log-mel del oido derecho, cos(IPD) y sin(IPD). Los espectrogramas usan 128 filtros mel entre 50 y 16.000 Hz, ventana de 1.024 muestras y hop de 320 muestras (10 ms) a 32 kHz. La IPD se calcula como la fase del oido izquierdo menos la fase del oido derecho en cada bin STFT; cos(IPD) y sin(IPD) se proyectan mediante el banco de filtros mel y se dividen por la suma de cada filtro, obteniendo la media ponderada entre -1 y 1. Los canales log-mel se normalizan con layer normalization dentro del modelo; los canales IPD no se normalizan adicionalmente.
 
-Los cuatro canales se dividen en parches de 16 bandas mel por 8 frames. El encoder es un ViT-Base de 12 capas (768 dimensiones, 12 cabezas). El decoder, usado solo durante el preentrenamiento, consta de 8 bloques de multi-window attention (512 dimensiones) al estilo MW-MAE. El entrenamiento sigue el pipeline naturalista de GRAM-T-Binaural: clips del conjunto de entrenamiento desbalanceado de AudioSet convolucionados con respuestas al impulso de sala binaurales y mezclados con ruido de fondo convolucionado con sus propias respuestas de sala. No se usaron clips limpios. Por cada escena se muestrearon aleatoriamente 16 segmentos parcialmente solapados de 2 segundos (200 frames), convirtiendo un batch de 96 escenas en un batch efectivo de 1.536 muestras.
+Los cuatro canales se dividen en parches de 16 bandas mel por 8 frames. El encoder es un Transformer ViT-Base de 12 capas (768 dimensiones, 12 cabezas). El decoder, empleado solo en preentrenamiento, consta de 8 bloques de atencion multi-ventana (512 dimensiones) segun el esquema MW-MAE. El entrenamiento sigue el pipeline naturalista de GRAM-T-Binaural: clips del conjunto de entrenamiento desbalanceado de AudioSet se convolucionan con respuestas al impulso de sala binaurales y se mezclan con ruido de fondo tambien convolucionado con sus propias respuestas de sala; no se usaron clips limpios. De cada escena se muestrean aleatoriamente 16 segmentos parcialmente solapados de 2 segundos (200 frames), de modo que un lote de 96 escenas equivale a 1.536 muestras efectivas.
 
 ## Capacidades
 
-- Extraccion de caracteristicas de audio binaural a 32 kHz con dos canales (oido izquierdo primero); acepta audio mono tratandolo como la misma senal en ambos oidos.
-- Tres estrategias de extraccion: "raw" (embeddings por frame, salida de forma batch x time steps x 6144, con 25 pasos por cada 2 segundos), "mean" (media sobre parches por chunk, batch x chunks x 768) y "cls" (token CLS por chunk, batch x chunks x 768).
-- Normalizacion de sonoridad opcional mediante `loudness_normalise=True` (escala a -14 dBFS RMS).
-- Capacidad de representacion espacial gracias a la inclusion explicita de la IPD, relevante para localizacion de fuentes.
-- No es un modelo generativo: no genera texto, codigo ni audio; su funcion es producir embeddings.
-- No soporta tool calling, agentes ni razonamiento multi-paso (no aplica a un feature extractor de audio).
-- Capacidades multilingues: no aplica.
+- Extraccion de caracteristicas de audio binaural a 32 kHz con cuatro canales (log-mel izquierdo, log-mel derecho, cos(IPD), sin(IPD)).
+- Acepta audio mono, tratandolo como la misma senal en ambos oidos.
+- Tres estrategias de salida: "raw" (embeddings por frame, forma batch x time steps x 6144, 25 pasos por cada 2 segundos), "mean" (media sobre parches, batch x chunks x 768) y "cls" (token CLS, batch x chunks x 768).
+- Normalizacion opcional de sonoridad a -14 dBFS RMS mediante `loudness_normalise=True`.
+- Pensado para aprendizaje por transferencia: clasificador o regresor pequeno sobre caracteristicas congeladas.
+- Capacidades espaciales derivadas de la IPD: informacion de localizacion de fuentes en el plano horizontal.
+- No es un modelo generativo de texto ni un modelo de lenguaje; no dispone de tool calling, agentes ni capacidades multilingues de texto.
 
 ## Casos de uso
 
-- Localizacion de fuentes sonoras: las caracteristicas extraidas con la estrategia "raw" contienen informacion de fase interaural por frame, lo que permite entrenar un regresor sobre las features congeladas para predecir la direccion de llegada de una fuente en el plano horizontal.
-- Clasificacion de sonido ambiental: usar la estrategia "mean" o "cls" para obtener un vector de 768 dimensiones por chunk de 2 segundos y entrenar un clasificador ligero sobre escenas binaurales grabadas en entornos reales.
-- Analisis de escenas acusticas en investigacion: el modelo sirve como extractor congelado para comparar representaciones binaurales frente a modelos mono en tareas de percepcion espacial.
-- Procesamiento de audio para auriculares y realidad aumentada: extraer embeddings de audio binaural capturado con microfonos de oido para alimentar sistemas de mejora de escucha o deteccion de eventos espaciales.
-- Tareas de habla en contexto binaural: el modelo puede alimentar clasificadores de actividad vocal o de calidad de habla cuando la senal proviene de grabaciones de dos canales.
-- Pipeline de investigacion reproducible: al estar integrado en transformers con `AutoModel` y `AutoFeatureExtractor`, se puede incorporar en notebooks y scripts de evaluacion sin infraestructura adicional.
-- Analisis de ruido y monitorizacion acustica: extraer representaciones de grabaciones binaurales de entorno para detectar patrones o anomalias acusticas mediante clasificadores entrenados sobre las features.
+- Localizacion de fuentes sonoras: las caracteristicas extraidas con la estrategia "raw" codifican la diferencia de fase interaural por banda y frame, lo que permite entrenar un regresor de angulo de llegada sobre embeddings congelados.
+- Clasificacion de escenas acusticas binaurales: un clasificador ligero sobre la salida "mean" (768 dimensiones por fragmento de 2 segundos) puede distinguir entornos como calle, oficina o interior domestico.
+- Tareas de habla en condiciones espaciales: el modelo procesa audio de 32 kHz con ventana de 10 ms, adecuado para deteccion de actividad de voz o separacion de hablantes con informacion de fase.
+- Realidad aumentada y audio inmersivo: extraccion de descriptores espaciales para pipelines de renderizado binaural o ajuste de escenas sonoras.
+- Investigacion en audicion binaural: banco de pruebas para estudiar cuanto de la informacion espacial capturan las representaciones auto-supervisadas.
+- Preprocesado para sistemas de asistencia auditiva: caracteristicas robustas a ruido y reverberacion gracias al entrenamiento con respuestas de sala y ruido convolucionado.
+- Deteccion de eventos sonoros con direccion: combinar la salida "raw" (25 pasos temporales por cada 2 segundos) con cabeceras de deteccion para localizar y clasificar eventos simultaneamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la metrica "accuracy" en los metadatos, pero no incluye cifras concretas ni comparaciones.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la metrica `accuracy` en los metadatos, pero no incluye cifras ni comparaciones numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 111,7 millones de parametros, en fp32 los pesos ocupan aproximadamente 0,45 GB, y en fp16 aproximadamente 0,22 GB, a lo que hay que sumar las activaciones del encoder y el decoder (el decoder solo se usa en preentrenamiento, pero el repositorio incluye ambos).
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, el modelo cabe en GPUs consumer de gama media y alta (por ejemplo, RTX 3060 o superiores), aunque no hay datos oficiales.
-- Cabe en GPU consumer: si, por el numero de parametros, aunque no se especifican requisitos oficiales.
-- Opciones de despliegue: transformers con `trust_remote_code=True`; requiere `torch`, `torchaudio`, `torchvision`, `timm`, `einops` y `matplotlib`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un feature extractor de audio).
+- VRAM estimada para inferencia: el repo ocupa 0,4 GB y el modelo tiene 111,7 millones de parametros; en fp32 serian aproximadamente 0,45 GB de pesos, por lo que la inferencia cabe holgadamente en GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre; RTX 3060, RTX 4090, A100 o H100 son validas, aunque el modelo es pequeno y no requiere GPUs de datacenter.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna (incluso integradas con suficiente memoria).
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requiere `torch`, `torchaudio`, `torchvision`, `timm`, `einops` y `matplotlib`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un extractor de caracteristicas de audio.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Canales de entrada | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Entrada | Parametros | Contexto / segmento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PinnaNet-IPD (este modelo) | log-mel L, log-mel R, cos(IPD), sin(IPD) | 111.693.568 | No disponible (chunks de 2 s) | No disponible | Hugging Face, transformers con codigo remoto |
-| PinnaNet-ILD (GRAM-T-Binaural) | log-mel L, log-mel R (ILD implicita) | No disponible | No disponible | No disponible | https://huggingface.co/labhamlet/gramt-binaural-frame |
-| PinnaNet-ITD | log-mel L, log-mel R, ITD | No disponible | No disponible | No disponible | https://huggingface.co/labhamlet/PinnaNet-ITD |
+| PinnaNet-IPD (este modelo) | log-mel L/R + cos/sin IPD | 111,7 M | segmentos de 2 s (200 frames) | no disponible | Hugging Face, `trust_remote_code` |
+| PinnaNet-ILD (GRAM-T-Binaural) | log-mel L/R (ILD implicita) | no disponible | segmentos de 2 s | no disponible | Hugging Face |
+| PinnaNet-ITD | log-mel L/R + ITD | no disponible | segmentos de 2 s | no disponible | Hugging Face |
 
-Los tres modelos comparten familia y pipeline de preentrenamiento; la diferencia principal es la pista interaural anadida como canales de entrada. No se dispone de datos de benchmarks comparativos entre ellos en la informacion proporcionada.
+Los tres modelos comparten familia y pipeline de entrenamiento; la diferencia es la pista espacial anadida (ILD implicita, ITD o IPD). No se dispone de datos de rendimiento comparativo entre ellos.
 
 ## Limitaciones y advertencias
 
 - Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene contactar con el autor antes de usarlo en produccion.
-- Modelo de feature extraction, no generativo: no produce texto, codigo ni audio; cualquier tarea downstream requiere entrenar una cabeza clasificadora o regresora.
-- Entrenado exclusivamente con clips de AudioSet convolucionados con respuestas de sala binaurales y ruido de fondo; no se usaron clips limpios, lo que puede introducir sesgos hacia condiciones acusticas reverberantes.
-- La IPD solo es significativa en frecuencias bajas y medias; en bandas altas la fase interaural es ambigua, lo que puede limitar la utilidad de esos canales en ciertos rangos.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; hay que revisar el codigo antes de desplegarlo en entornos sensibles.
-- El decoder incluido en el repositorio solo se usa en preentrenamiento; su presencia incrementa el tamano del repo (0,4 GB) aunque no sea necesario para inferencia.
-- No hay datos publicados sobre sesgos, tasas de alucinacion (no aplica) ni rendimiento en idiomas, ya que el modelo no procesa texto.
-- El modelo acepta audio mono tratandolo como la misma senal en ambos oidos, lo que anula la informacion espacial y puede degradar el rendimiento en tareas que dependen de la IPD.
+- Modelo de investigacion con 39 descargas y 0 likes: no hay evidencia de validacion en produccion.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; auditar el codigo antes de desplegar.
+- Entrenado exclusivamente con AudioSet desbalanceado convolucionado con respuestas de sala y ruido: puede presentar sesgos hacia las clases y condiciones acusticas de ese corpus.
+- No es un modelo generativo ni un modelo de lenguaje: no soporta tool calling, agentes ni tareas de texto.
+- La longitud de contexto no esta documentada; el procesamiento se realiza por fragmentos de 2 segundos, lo que puede limitar tareas que requieran dependencias temporales largas.
+- La IPD solo es informativa en el plano horizontal y en frecuencias donde la fase es fiable; a altas frecuencias la ambiguedad de fase puede degradar la utilidad de esa pista.
+- No se han publicado benchmarks ni cifras de latencia; el rendimiento real en tareas downstream es desconocido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/labhamlet/PinnaNet-IPD
-- PinnaNet-ILD (GRAM-T-Binaural): https://huggingface.co/labhamlet/gramt-binaural-frame
-- PinnaNet-ITD: https://huggingface.co/labhamlet/PinnaNet-ITD
+- Modelo PinnaNet-ILD (GRAM-T-Binaural): https://huggingface.co/labhamlet/PinnaNet-ILD
+- Modelo PinnaNet-ITD: https://huggingface.co/labhamlet/PinnaNet-ITD
 - Paper GRAM: https://arxiv.org/abs/2506.00934
 - Dataset AudioSet: https://huggingface.co/datasets/agkphysics/AudioSet

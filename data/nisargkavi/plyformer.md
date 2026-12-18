@@ -2,82 +2,81 @@
 
 ## Resumen
 
-PlyFormer es un transformer de ajedrez de 913.545 parámetros entrenado desde cero por el desarrollador independiente nisargkavi para predecir el siguiente movimiento de Stockfish. El modelo se entrenó sobre 19.903.423 posiciones distintas procedentes del export de evaluaciones de Lichess, en un único pase de 45 minutos y 30 segundos sobre un Apple M5 Pro usando MLX, el framework de cómputo de Apple para silicio propio.
+PlyFormer es un modelo transformer de ajedrez de 913.545 parámetros entrenado desde cero por Nisarg Kavi para predecir el siguiente movimiento de Stockfish. El modelo procesa una posición de tablero como 64 tokens (uno por casilla), junto con los derechos de enroque y la casilla de captura al paso, y devuelve un movimiento legal en un único pase de forward sin búsqueda ni lookahead. Se entrenó durante 45 minutos y 30 segundos sobre 19.903.423 posiciones distintas procedentes del export de evaluaciones de Lichess, usando MLX sobre un Apple M5 Pro.
 
-La propuesta es deliberadamente minimalista: en lugar de un motor de ajedrez clásico con búsqueda alfa-beta, PlyFormer evalúa movimientos en un solo forward pass y elige el de mayor puntuación entre los legales, sin lookahead. Sobre 10.000 posiciones reservadas, coincide con el movimiento guardado de Stockfish en el 49,39% de los casos (4.939 aciertos), una métrica de acuerdo exacto de movimiento.
+Su relevancia es doble: por un lado, demuestra que un modelo de menos de un millón de parámetros puede aprender a imitar a Stockfish con una tasa de coincidencia del 49,39 % en posiciones held-out; por otro, es un ejemplo reproducible y ligero de entrenamiento e inferencia en Apple Silicon con MLX, con un checkpoint de solo 3,66 MB en Safetensors. Está orientado a experimentación educativa y a jugar partidas localmente, no a competición ni a producción.
 
-Su relevancia es fundamentalmente didáctica y experimental: es un ejemplo compacto de entrenamiento de un transformer específico de dominio en hardware de consumo Apple, con un checkpoint de solo 3,66 MB en Safetensors y licencia MIT. No es un motor de ajedrez competitivo ni un modelo de lenguaje general.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (8 capas, anchura 96, 4 cabezas de atención) |
-| Parámetros totales | 913.545 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de 64 tokens de casilla más derechos de enroque y captura al paso) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo específico de ajedrez, no lingüístico) |
+| Arquitectura | Transformer de 8 capas, anchura 96, 4 cabezas de atención |
+| Parametros totales | 913.545 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la entrada es una posición fija: 64 tokens de casilla más derechos de enroque y en passant) |
+| Tipos de cuantizacion | No disponible (checkpoint en Safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponible (modelo especializado en ajedrez, no de lenguaje natural) |
 | Licencia | MIT |
 | Formato de pesos | Safetensors (3,66 MB) |
 
 ## Arquitectura y entrenamiento
 
-PlyFormer es un transformer encoder de 8 capas con anchura 96 y 4 cabezas de atención. La entrada se tokeniza como 64 tokens, uno por casilla del tablero, más información auxiliar de derechos de enroque y captura al paso. La salida se usa para puntuar movimientos legales y seleccionar el de mayor score en un único forward pass, sin búsqueda ni árbol de juego.
+PlyFormer es un transformer encoder de 8 capas con anchura 96 y 4 cabezas de atención. La entrada se construye como una secuencia de 64 tokens correspondientes a las casillas del tablero, complementada con información de derechos de enroque y casilla de captura al paso. La salida es una predicción sobre movimientos legales de la posición, sin búsqueda en árbol ni evaluación explícita de posiciones futuras.
 
-El entrenamiento se realizó desde cero sobre 19.903.423 posiciones distintas del export de evaluaciones de Lichess, en un solo pase de 45 minutos y 30 segundos sobre un Apple M5 Pro con MLX. No se documenta en la model card el uso de RLHF, DPO ni fases de ajuste adicionales, ni la composición detallada del dataset más allá de su origen. El checkpoint tiene SHA-256 `36e527e0d328b6c3d4a5ae6fda078c4da1a7783cb676b430d8260e33a9c4e4a8`.
+El entrenamiento se realizó desde cero sobre 19.903.423 posiciones distintas extraídas del export de evaluaciones de Lichess, con el objetivo de predecir el siguiente movimiento de Stockfish. Una pasada completa de entrenamiento consumió 45 minutos y 30 segundos en un Apple M5 Pro usando MLX. No se documenta en la información disponible si hubo fases de ajuste adicionales (RLHF, DPO) ni detalles sobre la composición exacta del dataset más allá del origen Lichess.
 
 ## Capacidades
 
-- Predicción del siguiente movimiento de ajedrez a partir de una posición dada en formato FEN.
-- Puntuación de todos los movimientos legales en un solo forward pass y selección del máximo, sin lookahead.
-- Manejo de derechos de enroque y captura al paso como parte de la entrada.
-- Interfaz local de juego en `localhost:8765` mediante el comando `serve`.
-- Predicción por terminal con el comando `predict` y opción `--fen` para posiciones arbitrarias.
-- No soporta tool calling, agentes, visión, audio ni capacidades multilingües; es un modelo de dominio específico.
+- Predicción del siguiente movimiento en posiciones de ajedrez, devolviendo el movimiento legal de mayor puntuación en un único pase de forward.
+- Juego interactivo local mediante un servidor web incluido en el repositorio (puerto 8765), permitiendo jugar con blancas o negras.
+- Evaluación de posiciones individuales desde línea de comandos mediante `plyformer.py predict`, con soporte para introducir una FEN concreta con `--fen`.
+- Benchmark reproducible con `plyformer.py benchmark` sobre posiciones held-out.
+- Inferencia optimizada para Apple Silicon mediante MLX.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües de lenguaje natural.
 
 ## Casos de uso
 
-- Experimento educativo de entrenamiento de transformers: sirve para estudiar cómo se tokeniza un tablero, se define la pérdida sobre movimientos legales y se entrena un modelo pequeño en hardware Apple.
-- Prototipado de motores neuronales ligeros: permite evaluar la viabilidad de sustituir búsqueda por un forward pass en entornos con recursos muy limitados.
-- Análisis de imitación de Stockfish: útil para medir hasta qué punto un modelo de 913.545 parámetros puede aproximar las decisiones de un motor fuerte (49,39% de acuerdo exacto).
-- Juego casual local en Mac: la interfaz `serve` permite jugar contra el modelo sin infraestructura adicional.
-- Pruebas de integración con MLX: referencia práctica para validar pipelines de inferencia en silicio Apple con pesos Safetensors.
-- Docencia sobre evaluación de modelos de dominio: la métrica de acuerdo exacto de movimiento es un ejemplo claro de evaluación sin búsqueda ni lookahead.
+- Aprendizaje y experimentación educativa: el modelo sirve como ejemplo completo y reproducible de entrenamiento de un transformer desde cero en Apple Silicon, con código, checkpoint y benchmark incluidos, adecuado para quienes quieran entender el flujo completo de entrenamiento e inferencia con MLX.
+- Juego local de ajedrez: el servidor incluido en `plyformer.py serve` permite jugar partidas contra el modelo desde el navegador en `localhost:8765`, seleccionando color y viendo la lista de movimientos propios y las respuestas de PlyFormer.
+- Análisis de posiciones concretas: mediante `plyformer.py predict --fen "<FEN>"` se puede consultar cuál es el movimiento que el modelo considera más probable para una posición dada, útil para comparar con Stockfish en estudios de imitación.
+- Investigación sobre modelos pequeños en dominios estructurados: con 913.545 parámetros y 3,66 MB de checkpoint, es un caso de estudio para medir cuánta capacidad de imitación de un motor fuerte cabe en un modelo mínimo.
+- Prototipado de pipelines de evaluación de ajedrez: el benchmark de coincidencia exacta sobre 10.000 posiciones held-out sirve como plantilla para montar evaluaciones comparativas entre modelos de ajedrez.
+- Integración en demos y talleres: el tamaño reducido y la licencia MIT facilitan incluirlo en talleres, charlas o demos locales sin infraestructura GPU, siempre que se disponga de un Mac con Apple Silicon.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Acuerdo exacto de movimiento con Stockfish (10.000 posiciones reservadas) | 4.939 / 10.000 (49,39%) |
+| Coincidencia exacta con el movimiento guardado de Stockfish | 4.939 de 10.000 posiciones held-out (49,39 %) |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es de propósito general.
+El benchmark mide coincidencia exacta de movimiento con el guardado de Stockfish, con el modelo eligiendo el movimiento legal de mayor puntuación en un solo pase de forward y sin lookahead. No se han publicado resultados de benchmarks adicionales (Elo, MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: mínima; el checkpoint pesa 3,66 MB y el modelo tiene 913.545 parámetros, por lo que cabe holgadamente en memoria unificada de cualquier Apple silicon.
-- GPU recomendadas: Apple M5 Pro (entorno de entrenamiento documentado); cualquier chip Apple silicon con MLX debería poder ejecutarlo.
-- Cabe en GPU de consumo: sí, en Apple silicon; no se documenta soporte para GPU NVIDIA ni CUDA.
-- Opciones de despliegue: MLX con Python 3.12 y macOS 27 (build de MLX fijado por el autor); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el entrenamiento de un pase sobre 19.903.423 posiciones tardó 45 minutos y 30 segundos en un M5 Pro, pero no se reportan cifras de inferencia.
+- VRAM estimada para inferencia: muy baja; el checkpoint Safetensors ocupa 3,66 MB y el modelo tiene 913.545 parámetros, por lo que cabe holgadamente en cualquier GPU consumer y en memoria unificada de Apple Silicon.
+- GPU recomendadas: Apple Silicon (el autor lo entrenó y ejecuta en un Apple M5 Pro con MLX); no se documentan requisitos para GPU NVIDIA.
+- Cabe en consumer GPU: sí, con enorme margen, aunque la librería declarada es MLX, orientada a Apple Silicon.
+- Opciones de despliegue: MLX (librería declarada en el repo), servidor local incluido (`plyformer.py serve`), CLI de predicción y benchmark. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; el autor solo reporta el tiempo de entrenamiento (45 minutos 30 segundos para una pasada sobre 19,903,423 posiciones en un Apple M5 Pro).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (transformers de ajedrez pequeños entrenados desde cero) con parámetros, contexto, rendimiento y licencia verificables.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Los modelos de ajedrez basados en redes neuronales clásicas (como las redes de AlphaZero o Leela Chess Zero) no aparecen referenciados en la información disponible, por lo que no se ofrece comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El 49,39% de acuerdo exacto de movimiento implica que en más de la mitad de las posiciones el modelo no elige el movimiento de Stockfish; no es un motor competitivo.
-- No realiza búsqueda ni lookahead, por lo que su calidad de juego está acotada por la imitación de un solo paso.
-- Dependencia de hardware y software específicos: MLX, Apple silicon, Python 3.12 y macOS 27; no hay soporte documentado para otras plataformas.
-- No es un modelo lingüístico: no procesa texto, no soporta tool calling ni agentes, y los campos de idiomas y cuantización no aplican o no están disponibles.
-- Riesgo de sesgo hacia el estilo y la distribución de posiciones del export de evaluaciones de Lichess, que puede no representar otros contextos de juego.
-- La licencia MIT permite uso comercial, pero el autor indica que el modelo está pensado para aprendizaje, experimentos locales y juego casual; no hay garantías de rendimiento en producción.
-- No se documentan evaluaciones de robustez, calibración ni comportamiento fuera de la distribución de entrenamiento.
+- El modelo imita el movimiento de Stockfish sin búsqueda ni lookahead; su tasa de coincidencia exacta es del 49,39 %, por lo que no debe interpretarse como un motor de fuerza competitiva.
+- No se documentan sesgos específicos, pero al entrenarse sobre el export de evaluaciones de Lichess hereda la distribución de posiciones y estilos de juego presentes en ese dataset.
+- Riesgo de alucinación en el sentido de proponer movimientos subóptimos o poco naturales en posiciones fuera de la distribución de entrenamiento; no se documenta evaluación en posiciones atípicas.
+- Limitaciones de contexto e idioma: el modelo no procesa lenguaje natural ni texto multilingüe; su entrada es exclusivamente una representación de posición de ajedrez.
+- Restricciones de licencia: MIT, lo que permite uso comercial y modificación siempre que se conserve el aviso de copyright y la licencia.
+- Caveats para producción: el despliegue documentado depende de Python 3.12, macOS 27 y Apple Silicon con MLX; no hay soporte documentado para otras plataformas ni para servidores de inferencia estándar. El repositorio aparece con 0 descargas y 0 likes en Hugging Face, y el tamaño del repo es de 0,0 GB, lo que sugiere que el checkpoint podría no estar subido o que el repo está vacío en el momento de la consulta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nisargkavi/PlyFormer
+- Repositorio GitHub: https://github.com/nisargkavi/PlyFormer
+- Demo head-to-head: https://github.com/nisargkavi/PlyFormer#head-to-head-demo
+- Web del autor: https://nisargkavi.in
 - Export de evaluaciones de Lichess: https://database.lichess.org/#evals
 - Documentación de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/en/guides/cli
-- Interfaz local (tras ejecutar `serve`): http://127.0.0.1:8765

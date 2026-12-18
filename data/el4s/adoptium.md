@@ -2,88 +2,98 @@
 
 ## Resumen
 
-Adoptium es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por el usuario el4s y entrenado con la plataforma AutoScientist de Adaption Labs. Su proposito es muy concreto: dado un fragmento de codigo y un sintoma de fallo, localizar la unica linea o simbolo que constituye la causa raiz del defecto y devolver esa informacion como un objeto JSON compacto de seis campos que un agente de correccion pueda consumir.
+Adoptium v2 es un adaptador LoRA (PEFT) de rango 32 entrenado sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por el4s con AutoScientist de Adaption Labs. Su proposito no es reescribir codigo, sino localizar el defecto: recibe un fragmento de codigo y un sintoma descrito en lenguaje natural y devuelve un objeto JSON compacto que apunta a un agente de correccion hacia la causa raiz (funcion o simbolo responsable, evidencia copiada literalmente del codigo y una sugerencia de siguiente accion).
 
-El modelo no reescribe codigo ni propone parches completos; actua como un paso de triaje barato que se ejecuta en la ruta critica antes de invocar a un agente de arreglo mas costoso. Con 2.000 millones de parametros en el modelo base y un adaptador LoRA de rango 32, el repositorio ocupa aproximadamente 0,1 GB, lo que permite ejecutarlo en local o junto a un pipeline de integracion continua sin apenas coste de infraestructura.
+La version 2 se entreno especificamente sobre los fallos de la v1, medida en un conjunto de test de 1.000 casos en 17 lenguajes. Las mejoras declaradas por el autor en una muestra de 200 casos son notables: localizacion correcta del codigo defectuoso del 50 % al 79 %, evidencia literal del 26 % al 88 % y respuestas con numero de linea reducidas del 87 % al 1 %. El adaptador ocupa 0,2 GB, se distribuye con licencia Apache-2.0 y esta pensado para integrarse como paso de triaje previo a un agente de parcheo.
 
-Su relevancia actual reside en el patron de orquestacion multiagente: un modelo pequeno y especializado que siempre responde con el mismo esquema de seis campos (`approach`, `diagnosis`, `location`, `evidence`, `fix_hint`, `confidence`) simplifica el parseo y la automatizacion, y fue destilado a partir de demostraciones de Claude Opus 4.8 sobre 165 ejemplos escritos a mano en 16 lenguajes de programacion.
+Su relevancia actual radica en que propone un patron de descomposicion de tareas para agentes de codigo: separar la localizacion del bug de la generacion del parche, usando un modelo pequeno (2B) especializado en lugar de un modelo grande generalista, lo que reduce coste y latencia en pipelines de depuracion automatizada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen/Qwen3.5-2B) con adaptador LoRA (PEFT) |
-| Parametros totales | 2B en el modelo base; el adaptador LoRA no declara numero de parametros entrenables |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen/Qwen3.5-2B, no declarada en la ficha) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible (la model card no declara idiomas naturales; el entrenamiento cubre 16 lenguajes de programacion) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA PEFT; requiere cargar el modelo base Qwen/Qwen3.5-2B) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.5-2B; rango 32, alpha 64, dropout 0.05 |
+| Parametros totales | No disponible (modelo base de 2B; el adaptador LoRA anade un subconjunto no especificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | No disponibles (el test cubre 17 lenguajes de programacion; los nuevos ejemplos de entrenamiento se centran en Go, Java, C# y Kotlin) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Adoptium es un adaptador LoRA montado sobre Qwen/Qwen3.5-2B, un transformer decoder-only de 2.000 millones de parametros. El adaptador se entrena con `lora_r=32`, `lora_alpha=64`, `lora_dropout=0.05`, 4 epocas, tasa de aprendizaje 2e-4 y `train_on_inputs=false`. La model card indica que el entrenamiento se realizo en la plataforma AutoScientist de Adaption Labs y que convergio en la primera iteracion con una tasa de exito (win rate) de 0,9917 frente a un objetivo de 0,70.
+El modelo es un adaptador LoRA de rango 32 y alpha 64 con dropout 0.05, montado sobre el transformer Qwen/Qwen3.5-2B. El entrenamiento se realizo con la receta: 3 epocas, learning rate 2e-4 con scheduler coseno, sin calculo de perdida sobre los tokens del prompt y sin aumento de plataforma. El adaptador se entreno con la instruccion fija al inicio de un unico turno de usuario (sin mensaje de sistema), seguida del bloque de codigo y el sintoma; esa instruccion se distribuye como PROMPT.txt junto a los pesos.
 
-Los datos de entrenamiento consisten en 165 ejemplos escritos a mano de la forma `(codigo + sintoma -> puntero JSON)`, cada uno con una unica causa raiz clara y una completacion dorada estricta de seis campos. Cubren 16 lenguajes (Python, JavaScript, TypeScript, Go, Rust, Java, C, C++, SQL, Bash, Ruby, PHP, C#, Kotlin, Swift y CSS) y clases de defecto como off-by-one, valores nulos, mutacion durante la iteracion, late binding de closures, `await` ausente, condiciones de carrera, comparacion de flotantes, desbordamiento de enteros, fugas de recursos, use-after-free, precedencia de operadores, aliasing por copia superficial y comparaciones `= NULL`. Cada objetivo fue redactado por Claude Opus 4.8 como demostracion de como localizar un defecto. Para alcanzar el minimo de filas de la plataforma, el conjunto se amplio a 1.155 filas variando solo la redaccion de la instruccion y la etiqueta del sintoma, reutilizando la completacion dorada byte a byte; la model card senala que una ejecucion anterior con aumento de datos generico se descarto por desviarse del contrato de salida.
+El dataset de entrenamiento consta de 247 ejemplos distintos expandidos a 1.235 filas (cada ejemplo en 5 formulaciones de instruccion con la respuesta sin cambios). De ellos, 147 proceden de la v1 convertida (eliminando referencias a lineas, recortando la evidencia a la linea de codigo defectuosa y descartando 18 ejemplos sin cita de codigo) y 100 son nuevos en Go, Java, C# y Kotlin, orientados a los puntos debiles de la v1: fragmentos de 12 a 20 lineas con el bug despues de senuelos, async/await, manejo de null, fechas y horas, return ausente, comparaciones erroneas y sintomas que se manifiestan lejos de la causa. Cada ejemplo nuevo paso un validador automatico (claves exactas, evidencia copiada literalmente que contiene el ancla dorada, sin referencias a lineas y sin solapamiento con los conjuntos de test). El win rate declarado frente a Adaption es 0.9009.
 
 ## Capacidades
 
-- Localizacion de errores en codigo: identifica la linea o simbolo concreto que causa un sintoma descrito por el usuario.
-- Salida estructurada: devuelve siempre un objeto JSON minificado con las claves `approach`, `diagnosis`, `location`, `evidence`, `fix_hint` y `confidence`.
-- Clasificacion de confianza: etiqueta cada localizacion como `high`, `medium` o `low`.
-- Cobertura multilingue de lenguajes de programacion: 16 lenguajes, incluidos Python, JavaScript, TypeScript, Go, Rust, Java, C, C++, SQL, Bash, Ruby, PHP, C#, Kotlin, Swift y CSS.
-- Integracion en flujos de agentes: el campo `fix_hint` esta disenado para pasarse a un agente de correccion, y el campo `location` para anotaciones de CI o revision humana.
-- Generacion de texto conversacional: heredada del modelo base Qwen/Qwen3.5-2B, aunque el adaptador esta afinado para el contrato JSON.
-- No soporta, segun la informacion disponible: vision, audio, tool calling nativo ni modo de razonamiento explicito.
+- Localizacion de bugs en fragmentos de codigo a partir de un sintoma descrito en lenguaje natural.
+- Salida estructurada en JSON minificado con exactamente seis claves: `approach`, `diagnosis`, `location`, `evidence`, `fix_hint` y `confidence`.
+- Identificacion del simbolo o funcion responsable (no numeros de linea), pensada para que un agente de correccion busque la evidencia en el fichero.
+- Evidencia copiada literalmente del fragmento de codigo, para localizar la linea por busqueda de texto.
+- Sugerencia de siguiente accion (`fix_hint`) orientada a un agente de parcheo.
+- Nivel de confianza (`high`, `medium`, `low`) como pista, aunque no calibrado.
+- Cobertura de 17 lenguajes de programacion en el conjunto de test; refuerzo especifico en Go, Java, C# y Kotlin.
+- Capacidad de razonamiento multi-paso limitada: un unico root cause por llamada.
+- No incluye tool calling, function calling, vision ni audio.
 
 ## Casos de uso
 
-- Triaje previo en pipelines de CI/CD: ante un test que falla, se pasa el fragmento de codigo y el mensaje de error a Adoptium para obtener `location` y `fix_hint`, y se anota el resultado en el informe del build antes de invocar a un agente de correccion mas caro.
-- Orquestacion multiagente de correccion automatica: un agente planificador llama a Adoptium como primer paso, recibe el puntero JSON y lo entrega a un agente de parcheo; el coste de 2B parametros hace viable ejecutar este paso en cada iteracion.
-- Asistencia en revision de codigo: el modelo senala la causa raiz de un sintoma reportado en una pull request y aporta `evidence` con el fragmento exacto que demuestra el fallo, util para el revisor humano.
-- Analisis de incidencias en produccion: dado un stack trace y el codigo relevante, Adoptium devuelve la linea sospechosa y una hipotesis de causa raiz que alimenta el sistema de tickets.
-- Educacion y depuracion guiada: el campo `approach` explica en una linea el metodo de localizacion, lo que permite mostrar al estudiante como se razona el diagnostico sin reescribirle el programa.
-- Clasificacion de defectos por clase: con 16 lenguajes y clases como off-by-one, condiciones de carrera o fugas de recursos, el modelo puede etiquetar incidencias para enrutarlas al equipo o especialista adecuado.
-- Ejecucion local en estaciones de desarrollo: al ocupar 0,1 GB el adaptador y requerir solo el modelo base de 2B, puede ejecutarse en un portatil con GPU consumer para asistir en depuracion sin enviar codigo a la nube.
+- Triaje automatico de incidencias en produccion: un pipeline recibe el stack trace o el sintoma reportado, extrae el fragmento de codigo relevante y llama a Adoptium para obtener la funcion o simbolo sospechoso; el JSON resultante se pasa a un agente de parcheo que solo necesita leer esa region del fichero en lugar de todo el repositorio.
+- Revision de pull requests asistida: el modelo puede senalar la causa raiz de un fallo detectado por tests en CI, devolviendo `evidence` literal que el revisor puede buscar en el diff para verificar la localizacion.
+- Agentes de depuracion multi-paso: al separar localizacion de correccion, Adoptium actua como primer paso de un agente mayor; su salida JSON con `fix_hint` alimenta la siguiente accion del agente sin que este tenga que razonar sobre todo el codigo.
+- Analisis de regresiones en bases de codigo grandes: con fragmentos de hasta unas 20 lineas y un sintoma claro, el modelo localiza el defecto en lenguajes como Go, Java, C# o Kotlin, donde la v2 recibio entrenamiento especifico.
+- Educacion y formacion en depuracion: el campo `diagnosis` en una frase y `evidence` literal permiten explicar al desarrollador por que una linea concreta causa el sintoma, sin reescribir el programa.
+- Clasificacion de bugs en herramientas de issue tracking: el JSON de salida se puede almacenar y agregar para detectar patrones de defectos recurrentes (por ejemplo, manejo de null o comparaciones erroneas) por modulo o por lenguaje.
+- Despliegue en entornos con recursos limitados: al ser un adaptador de 0,2 GB sobre un modelo de 2B, puede ejecutarse en CPU (el autor reporta unos 41 s por respuesta con 2 hilos) o en GPU consumer para analisis por lotes de fragmentos cortos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada por el autor es la tasa de exito del entrenamiento (win rate de 0,9917 frente a un objetivo de 0,70) en la plataforma AutoScientist, que no equivale a un benchmark estandar y no se acompana de comparaciones con otros modelos.
+Resultados declarados por el autor en una muestra de 200 casos extraidos de un conjunto de test de 1.000 casos en 17 lenguajes (misma maquina, decodificacion greedy, limite de 350 tokens, puntuacion automatica):
+
+| Medida (200 casos, 17 lenguajes) | v1 | v2 |
+|---|---|---|
+| JSON valido | 95 % | 95 % |
+| Encontro el codigo defectuoso | 50 % | 79 % |
+| `evidence` es codigo literal en su totalidad | 26 % | 88 % |
+| Respuestas con numero de linea | 87 % | 1 % |
+| Mediana de segundos por respuesta (2 hilos de CPU) | 39 | 41 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4-5 GB en precision fp16 para el modelo base de 2B, mas el pequeno adaptador LoRA; en cuantizacion de 4 bits puede bajar a unos 1,5-2 GB.
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para fp16; NVIDIA RTX 3060, RTX 4060, RTX 4090, A100 o H100 son validas, aunque el modelo no necesita GPUs de centro de datos.
-- Cabe en GPU consumer: si, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (8-16 GB) o RTX 4090 (24 GB), y en modelos con cuantizacion de 4 bits incluso en GPUs de 4 GB.
-- Opciones de despliegue: la model card proporciona codigo con `transformers` y `peft` (`PeftModel.from_pretrained` sobre `AutoModelForCausalLM`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, aunque el modelo base Qwen3.5-2B puede servirse con esas herramientas si se fusiona o carga el adaptador.
-- Latencia y throughput estimados: no disponibles. La model card solo indica que el modelo esta pensado para ejecutarse en la ruta critica por su tamano reducido.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un adaptador sobre un modelo base de 2B, el consumo depende del modelo base y de la precision utilizada.
+- GPU recomendadas: no especificadas por el autor. Un modelo de 2B cabe con holgura en GPU consumer (por ejemplo, RTX 4090, RTX 3090 o inferiores con suficiente VRAM), aunque no hay datos publicados de latencia en GPU.
+- Ejecucion en CPU: el autor reporta una mediana de 41 s por respuesta con 2 hilos de CPU y decodificacion greedy con limite de 350 tokens; con mas nucleos la latencia deberia reducirse.
+- Opciones de despliegue: el ejemplo oficial usa `transformers` (`AutoModelForCausalLM`, `AutoTokenizer`) junto con `peft` (`PeftModel.from_pretrained`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Adoptium (el4s) | 2B base + LoRA | no disponible | Localizacion de bugs con salida JSON de seis campos | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-2B | 2B | no disponible | Modelo base generalista de texto | no disponible | Hugging Face |
-| Modelos generalistas de codigo de 2B-7B | 2B-7B | variable | Generacion y correccion de codigo sin contrato JSON fijo | variable | Hugging Face |
+No se dispone de datos comparativos publicados frente a otros localizadores de bugs o adaptadores especializados. La unica comparacion disponible es interna, entre Adoptium v1 y v2 (ver seccion de benchmarks). Como referencia estructural, el modelo se apoya en Qwen/Qwen3.5-2B como base, pero no hay cifras que permitan compararlo con alternativas de la misma categoria.
 
-La comparativa con alternativas especializadas en localizacion de bugs no esta disponible en la informacion proporcionada. Frente al modelo base Qwen/Qwen3.5-2B, Adoptium anade un contrato de salida estricto y un dominio acotado a la localizacion de defectos, a cambio de perder generalidad. Frente a modelos generalistas de codigo de mayor tamano, la ventaja es el coste de ejecucion y la previsibilidad del formato de salida.
+| Modelo | Parametros | Contexto | Rendimiento en localizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Adoptium v2 | Adaptador LoRA sobre base de 2B | No disponible | 79 % de localizacion correcta en test propio (200 casos, 17 lenguajes) | Apache-2.0 | Hugging Face (el4s/adoptium) |
+| Adoptium v1 | Adaptador LoRA sobre base de 2B | No disponible | 50 % de localizacion correcta en el mismo test | Apache-2.0 | Hugging Face (revision v1) |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Es un localizador, no un corrector: no reescribe el codigo ni garantiza que el parche derivado de `fix_hint` sea correcto.
-- Disenado para una unica causa raiz por llamada; con defectos multiples o interactivos puede senalar solo uno o fallar.
-- Afinado para fragmentos cortos con un sintoma explicitamente declarado; la precision puede degradarse con ficheros largos o sintomas vagos.
-- Las etiquetas `confidence: low` o `medium` deben interpretarse como senal para verificar manualmente la localizacion.
-- El conjunto de entrenamiento es muy pequeno (165 ejemplos originales ampliados a 1.155 filas por variacion de redaccion), lo que limita la cobertura de clases de defecto y lenguajes no representados.
-- Riesgo de alucinacion en `location` y `evidence` cuando el fragmento de codigo no contiene realmente la causa del sintoma descrito.
-- El adaptador requiere cargar el modelo base Qwen/Qwen3.5-2B; no es un modelo autonomo y hereda las limitaciones y la licencia de dicho base, cuyo detalle no se especifica en la informacion disponible.
-- La model card no declara idiomas naturales soportados ni longitud de contexto; no se debe asumir un rendimiento multilingue fuera del ingles tecnico de las instrucciones.
-- Uso comercial permitido por la licencia Apache 2.0, pero sin garantias ni soporte del autor; el modelo tiene 0 descargas y 0 likes en el momento de la consulta.
-- El prompt de sistema debe respetarse literalmente para que la salida mantenga el contrato JSON de seis campos.
+- La confianza no esta calibrada: la v2 responde `high` en todas las ocasiones, aunque acierta el 83 % de las veces en el test del autor. Debe tratarse como una pista, no como una probabilidad.
+- Los nuevos ejemplos de entrenamiento cubren Go, Java, C# y Kotlin; en el resto de lenguajes la mejora proviene principalmente de las correcciones de formato, no de ejemplos especificos.
+- Es un localizador, no un corrector: devuelve un unico root cause por llamada y esta ajustado a fragmentos cortos (hasta unas 20 lineas) con un sintoma explicitado.
+- La salida puede truncarse antes de completar el JSON si se reduce el limite de tokens; el autor reporta un 95 % de JSON valido con el limite por defecto de 350 tokens.
+- El entrenamiento se hizo con una instruccion fija y un unico turno de usuario sin mensaje de sistema; desviarse de ese formato puede degradar la calidad de la salida.
+- Latencia elevada en CPU (alrededor de 40 s por respuesta con 2 hilos), lo que limita su uso interactivo sin GPU o sin mas nucleos.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base Qwen/Qwen3.5-2B tiene su propia licencia que debe verificarse por separado.
+- No hay datos publicados sobre sesgos, idiomas naturales soportados ni comportamiento fuera de los 17 lenguajes de programacion evaluados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/el4s/adoptium
+- Modelo en Hugging Face: https://huggingface.co/el4s/adoptium
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Adaption Labs (plataforma de entrenamiento): https://adaptionlabs.ai
+- Adaption Labs: https://adaptionlabs.ai

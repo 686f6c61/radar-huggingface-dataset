@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-4B-Qwen3-Unslop-v2",
   "created_at": "2026-11-20T11:53:47.000Z",
-  "updated_at": "2026-12-11T10:59:38.000Z",
+  "updated_at": "2026-12-18T11:38:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

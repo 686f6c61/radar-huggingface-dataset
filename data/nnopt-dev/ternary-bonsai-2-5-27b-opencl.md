@@ -2,92 +2,102 @@
 
 ## Resumen
 
-Ternary-Bonsai-2.5-27B-OpenCL es un port del modelo Ternary-Bonsai-2.5-27B (desarrollado por Prism ML) realizado por nnopt, que incluye un runtime propio en C++ y kernels OpenCL para ejecutar el modelo en la GPU Adreno 840 del Samsung Galaxy S26+ (SoC Snapdragon 8 Elite Gen 5). El repositorio no contiene un modelo nuevo: contiene los pesos originales en cuantización ternaria Q2_0, reempaquetados sin pérdida en base-3 (1,875 bits por peso), junto con el código fuente y un binario Android precompilado para ejecutarlo en el dispositivo.
+Ternary-Bonsai-2.5-27B-OpenCL es un port de inferencia en OpenCL del modelo Ternary-Bonsai-2.5-27B de Prism ML, publicado por nnopt-dev. No es un modelo entrenado desde cero, sino un repositorio que contiene un runtime propio en C++ y kernels OpenCL C (sin llama.cpp) junto con los pesos del modelo reempaquetados a base-3 para ejecutarse en la GPU Adreno 840 de un Samsung Galaxy S26+ (Snapdragon 8 Elite Gen 5, SM8850) bajo Android 16.
 
-El interés de esta ficha radica en que demuestra la viabilidad de ejecutar un modelo de 27.000 millones de parámetros en un móvil de consumo, sin llama.cpp ni otros motores estándar, mediante un runtime OpenCL a medida. El modelo base es de tipo transformer con pesos ternarios, lo que reduce drásticamente el tamaño (6,40 GB empaquetados) y permite que quepa en memoria de un teléfono de gama alta con 12 GB de RAM. La licencia es Apache 2.0, igual que el modelo original.
+El modelo base es un transformer de 27.000 millones de parámetros con pesos ternarios (cuantización Q2_0), lo que reduce el peso empaquetado a 6,22 GB en la variante con MTP y 6,40 GB en la variante simple. La relevancia del repositorio es la demostración de inferencia de un modelo de 27B completamente en un dispositivo móvil, con 14,9 tokens/s de decodificación usando decodificación especulativa con la cabeza MTP del propio modelo y 7,16 tokens/s en decodificación greedy simple.
+
+El repositorio incluye dos carpetas: `sm8850-gpu-q2_0-mtp/` (decodificación especulativa, 2 borradores por pasada) y `sm8850-gpu-q2_0/` (greedy, un token por pasada). La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (según el modelo base Ternary-Bonsai-2.5-27B; no se detalla en la información disponible) |
-| Parametros totales | 27.000 millones (según el nombre del modelo; no se especifica el desglose) |
+| Arquitectura | Transformer con pesos ternarios (base-3 empaquetado), cabeza MTP en la variante especulativa |
+| Parametros totales | 27B (segun nombre del modelo) |
 | Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Ternaria Q2_0 (1,875 bpw en base-3); activaciones Q8_0 con productos escalares int8; acumulación fp32; KV en fp16 |
+| Tipos de cuantizacion | Q2_0 ternario reempaquetado a base-3 (1,75 bpw en MTP; 1,875 bpw en simple), activaciones Q8_0 con productos punto int8, acumulacion fp32, KV en fp16; capa MTP en Q4_0 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `model.tqb` (pesos ternarios empaquetados en base-3, 6.403.411.968 bytes) y `tokenizer.tkb` (7.957.600 bytes); convertidos desde GGUF Q2_0 |
+| Formato de pesos | `model.tqb` (ternario empaquetado, 6,22 GB MTP / 6,40 GB simple) y `tokenizer.tkb`; origen GGUF (`Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf` y `Ternary-Bonsai-2.5-27B-Q2_0.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base (número de capas, cabezas de atención, mecanismo de atención, etc.), ni los datos de entrenamiento, ni si hubo RLHF o DPO. El modelo base es `prism-ml/Ternary-Bonsai-2.5-27B-GGUF`, del que este repositorio toma los pesos en cuantización ternaria Q2_0. La innovación destacable de este port es el runtime: un host en C++ con kernels OpenCL C escritos específicamente para la GPU Adreno 840, sin dependencia de llama.cpp. La conversión de los pesos Q2_0 a base-3 es sin pérdida y determinista (reproducible byte a byte con el mismo sha256).
+El modelo base es un transformer de 27B con pesos ternarios Q2_0 producido por Prism ML. La variante MTP incorpora una capa de predicción multi-token (MTP) en el propio GGUF, cuantizada en Q4_0, que actúa como borrador en decodificación especulativa: propone 2 tokens por pasada y el modelo completo los verifica en una sola pasada, aceptando un borrador solo si la decodificación greedy elegiría el mismo token. El resultado es idéntico a la salida greedy del modelo.
 
-El proceso de verificación compara la salida del port con el código de referencia del modelo original sobre entradas ocultas, obteniendo un 99,8 % de acuerdo en el siguiente token (umbral mínimo del 98,0 %). El modelo se ejecuta con precisión original ternaria y activaciones Q8_0, lo que mantiene la fidelidad numérica respecto al modelo base.
+El port de nnopt reempaqueta los pesos ternarios originales a base-3 sin pérdida (1,75 bpw con MTP, 1,875 bpw sin MTP), usa activaciones Q8_0 con productos punto int8 y acumulación fp32, y mantiene la caché KV en fp16. El runtime es un host C++ propio con kernels OpenCL C, sin dependencia de llama.cpp. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto (modalidad texto a texto).
-- Conversación multi-turno en la aplicación Edgi (según la model card, permite chatear con el modelo o adjuntar una foto y preguntar sobre ella, aunque la modalidad declarada del port es solo texto).
-- Ejecución totalmente offline en el dispositivo.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, matemáticas o código en la información disponible.
-- Capacidades multilingües: no disponibles.
+- Generación de texto a partir de texto (modalidad text -> text).
+- Decodificación greedy determinista, con y sin decodificación especulativa mediante la cabeza MTP.
+- Ejecución completamente en dispositivo (on-device) en GPU Adreno bajo Android, sin conexión a red.
+- Aplicación de demostración Edgi (Google Play) que permite chat y consultas sobre fotos adjuntas con el modelo en el teléfono.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional offline en móvil: el modelo se ejecuta íntegramente en la GPU del teléfono sin conexión a red, lo que permite usar un asistente de 27B parámetros en entornos sin cobertura o con requisitos de privacidad estrictos.
-- Aplicaciones de privacidad sensible: al no enviar datos a la nube, es adecuado para consultas sobre documentos o imágenes personales en el propio dispositivo (la app Edgi permite adjuntar fotos).
-- Prototipado de inferencia en dispositivos edge: desarrolladores que quieran evaluar el rendimiento de un modelo grande en hardware móvil pueden usar este port como referencia reproducible con métricas verificadas (17,7 tokens/s de prefill, 7,16 tokens/s de decode).
-- Investigación en cuantización ternaria: el repositorio incluye el script de conversión `src/convert.py` y los pesos empaquetados, útil para estudiar el impacto de la cuantización ternaria en la calidad de generación.
-- Integración en pipelines de CI/CD para Android: el script `deploy.sh` y el binario precompilado permiten automatizar el despliegue y la verificación del modelo en dispositivos reales mediante adb.
-- Benchmarking de runtimes OpenCL: el código fuente y las métricas de latencia (4,35 s hasta el primer token, 6,57 s de carga) sirven para comparar el rendimiento de kernels OpenCL propios frente a otras alternativas en GPU Adreno.
+- Asistentes conversacionales offline en móvil: el modelo se ejecuta íntegramente en la GPU Adreno 840 con ~7 GB de memoria disponible, lo que permite chat sin conexión en un Galaxy S26+ con 14,9 tokens/s en modo MTP.
+- Aplicaciones de privacidad estricta: al no requerir red ni servidor, encaja en escenarios donde los datos del usuario no pueden salir del dispositivo (salud, finanzas personales, notas privadas).
+- Prototipado de IA generativa en Android: el repositorio sirve como referencia para portar modelos ternarios a OpenCL y medir latencia real en hardware móvil.
+- Evaluación de decodificación especulativa en dispositivos: la comparativa MTP (14,9 tokens/s) frente a greedy simple (7,16 tokens/s) permite estudiar el impacto de la cabeza MTP en hardware móvil.
+- Investigación sobre cuantización ternaria: los pesos base-3 a 1,75-1,875 bpw con 99,7-99,8 % de acuerdo de siguiente token frente a llama.cpp son un caso de estudio de precisión efectiva.
+- Integración en apps Android mediante adb y scripts (`fetch.sh`, `deploy.sh`, `run.sh`): útil para equipos que quieran empaquetar el modelo en un pipeline de despliegue móvil reproducible.
+- Análisis de imágenes en dispositivo: la app Edgi permite adjuntar una foto y preguntar sobre ella de forma local, aunque la model card del port solo declara modalidad text -> text.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento son métricas de inferencia verificadas en el Samsung Galaxy S26+:
+Resultados verificados en un Samsung Galaxy S26+ (Snapdragon 8 Elite Gen 5, Adreno 840, Android 16):
 
-| Metrica | Valor |
-|---|---|
-| Acuerdo en siguiente token | 99,8 % (umbral mínimo 98,0 %) |
-| Prefill | 17,7 tokens/s |
-| Decode | 7,16 tokens/s |
-| Tiempo hasta el primer token | 4,35 s |
-| Tiempo de carga | 6,57 s |
+| Metrica | MTP (`sm8850-gpu-q2_0-mtp`) | Plain (`sm8850-gpu-q2_0`) |
+|---|---|---|
+| Decode | 14,9 tokens/s (mediana de 5 ejecuciones de 128 tokens) | 7,16 tokens/s |
+| Decode sostenido | 14,39 tokens/s durante 10 minutos | No disponible |
+| Prefill | No disponible | 17,7 tokens/s |
+| Time to first token | 3,0 s (prompt de 77 tokens) | 4,35 s |
+| Tiempo de carga | 6,2-6,4 s | 6,57 s |
+| Acuerdo de siguiente token | 99,7 % (umbral >= 98,0 %) | 99,8 % (umbral >= 98,0 %) |
+| Pruebas de correccion | 5 de 5 en 12 casos | Comprobacion completa superada |
+
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: aproximadamente 7 GB de memoria disponible en el dispositivo; 6,5 GB de almacenamiento libre para los pesos empaquetados.
-- GPU recomendadas: GPU Adreno 840 del Snapdragon 8 Elite Gen 5 (Samsung Galaxy S26+, verificado). La model card indica que la app Edgi funciona en Galaxy S25 o S26 (versiones Snapdragon) y OnePlus 13 con 12 GB de RAM.
-- No cabe en GPU de consumo de escritorio con el runtime incluido, ya que el binario es para Android/Adreno; el modelo base GGUF podría ejecutarse con llama.cpp en otras plataformas, pero no se documenta en esta información.
-- Opciones de despliegue: runtime propio de nnopt (C++ + OpenCL) mediante `fetch.sh`, `deploy.sh` y `run.sh` con adb; la app Edgi en Google Play. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI en este repositorio.
-- Latencia y throughput: prefill 17,7 tokens/s, decode 7,16 tokens/s, TTFT 4,35 s, carga 6,57 s (medidos en Galaxy S26+).
-- Para recompilar: Linux x86-64 o macOS arm64 con git, curl, python3 (venv), unzip y unos 20 GB de disco libre; NDK r27d y numpy.
+- Memoria disponible en dispositivo: ~7 GB (verificado en Galaxy S26+).
+- Almacenamiento libre: ~6,5 GB para los pesos empaquetados.
+- GPU: Adreno 840 (Snapdragon 8 Elite Gen 5, SM8850) en el dispositivo probado; no se garantiza compatibilidad con otras Adreno.
+- No cabe en GPU de consumo de escritorio mediante este runtime, que está orientado a Android/OpenCL móvil.
+- Despliegue: runtime propio C++ + OpenCL C con scripts `fetch.sh`, `deploy.sh` y `run.sh` vía adb; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI en este repositorio.
+- Recompilación: Linux x86-64 o macOS arm64 con git, curl, python3 (venv), unzip y ~20 GB de disco libre.
+- Latencia y throughput: ver tabla de benchmarks (TTFT 3,0 s en MTP; decode 14,9 tokens/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en dispositivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ternary-Bonsai-2.5-27B-OpenCL (este) | 27B | No disponible | 7,16 tok/s decode en Adreno 840 | Apache 2.0 | Hugging Face + app Edgi |
-| prism-ml/Ternary-Bonsai-2.5-27B-GGUF (base) | 27B | No disponible | No disponible | Apache 2.0 | Hugging Face (GGUF Q2_0) |
-| Otros modelos ternarios de 27B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Ternary-Bonsai-2.5-27B-OpenCL (este) | 27B | No disponible | 14,9 tokens/s decode en Galaxy S26+ (MTP) | Apache 2.0 | Hugging Face (694 descargas) |
+| prism-ml/Ternary-Bonsai-2.5-27B-GGUF | 27B | No disponible | No disponible en la informacion | No disponible | Hugging Face (modelo base) |
+| Modelos Bonsai mas pequenos (app Edgi) | No disponible | No disponible | No disponible | No disponible | Google Play (app Edgi) |
 
-No se dispone de datos de benchmarks de calidad ni de otros modelos comparables en la información proporcionada, por lo que la comparativa se limita al modelo base del que deriva este port.
+No se dispone de datos de benchmarks comparativos frente a otros modelos de la misma categoria en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un port específico para GPU Adreno 840 (Snapdragon 8 Elite Gen 5); no es portable a otras GPU sin recompilar y adaptar los kernels OpenCL.
-- Requiere un dispositivo Android con unos 7 GB de memoria disponible y 6,5 GB de almacenamiento libre; no funciona en móviles de gama media.
-- La modalidad declarada es texto a texto; la mención a adjuntar fotos en la app Edgi no está respaldada por una modalidad de visión documentada en el port.
-- No se documentan idiomas soportados, sesgos conocidos ni riesgo de alucinación; al ser un modelo de 27B en cuantización ternaria, es razonable esperar degradación de calidad frente a versiones en fp16, aunque no hay datos publicados que lo cuantifiquen.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base es propiedad de Prism ML y el port es obra de nnopt; conviene revisar `LICENSE` y `NOTICE` del repositorio.
-- El rendimiento de decode (7,16 tokens/s) es bajo para aplicaciones interactivas exigentes; el TTFT de 4,35 s puede resultar perceptible en conversaciones.
-- No se documenta soporte de tool calling, agentes ni contexto largo; no se debe asumir su disponibilidad en producción.
+- El repositorio es un port de inferencia, no un modelo nuevo: la calidad del modelo depende íntegramente de prism-ml/Ternary-Bonsai-2.5-27B-GGUF.
+- Solo se ha verificado en un Samsung Galaxy S26+ con Adreno 840; otros dispositivos Adreno no están validados.
+- La decodificación es greedy y determinista; no se documenta soporte de muestreo, temperatura ni top-p en el runtime.
+- No se documentan capacidades de tool calling, agentes ni multilingüismo; asumir su ausencia en producción.
+- No hay datos sobre sesgos, alucinación ni composición del dataset de entrenamiento en la información disponible.
+- La licencia Apache 2.0 se declara en el repositorio, pero conviene verificar la licencia del modelo base antes de uso comercial.
+- El modelo base es de Prism ML; el port OpenCL es trabajo de nnopt (trabajos NN-98EC44 y NN-0753C1).
+- Requiere adb y scripts específicos; no es un despliegue estándar de llama.cpp ni de servidores de inferencia.
+- El tamaño del repo (12,6 GB) incluye pesos y binarios; el peso efectivo por variante es de ~6,2-6,4 GB.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nnopt-dev/Ternary-Bonsai-2.5-27B-OpenCL
+- Repositorio Hugging Face: https://huggingface.co/nnopt-dev/Ternary-Bonsai-2.5-27B-OpenCL
 - Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
-- Carpeta del port: https://huggingface.co/nnopt-dev/Ternary-Bonsai-2.5-27B-OpenCL/tree/main/sm8850-gpu-q2_0
-- nnopt: https://nnopt.dev
-- App Edgi en Google Play: https://play.google.com/store/apps/details?id=com.edgi.app
-- Pesos originales Q2_0 (GGUF): https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/resolve/28a7093cc25bc151cc2b284c5570f12ce343fdcf/Ternary-Bonsai-2.5-27B-Q2_0.gguf
+- Carpeta MTP: https://huggingface.co/nnopt-dev/Ternary-Bonsai-2.5-27B-OpenCL/tree/main/sm8850-gpu-q2_0-mtp
+- Carpeta plain: https://huggingface.co/nnopt-dev/Ternary-Bonsai-2.5-27B-OpenCL/tree/main/sm8850-gpu-q2_0
+- Sitio de nnopt: https://nnopt.dev
+- App Edgi en Google Play: https://play.google.com/store/apps/details?id=com.edgi.app&utm_source=huggingface&utm_medium=model_card&utm_campaign=ternary-bonsai-2.5-27b

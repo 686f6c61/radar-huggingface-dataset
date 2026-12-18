@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/OBLITERATUS-Ornith-1.5-9B-OBLITERATED-loom",
   "created_at": "2026-12-15T04:37:46.000Z",
-  "updated_at": "2026-12-17T05:12:38.000Z",
+  "updated_at": "2026-12-18T03:46:05.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 135,
+  "downloads_30d": 169,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

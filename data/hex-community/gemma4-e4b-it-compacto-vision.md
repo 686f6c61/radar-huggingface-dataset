@@ -2,91 +2,83 @@
 
 ## Resumen
 
-`gemma4-e4b-it-compacto-vision` es un modelo publicado por la organizacion `hex-community` en Hugging Face bajo licencia MIT. Por su identificador, se trata de una variante compacta del modelo Gemma 4 en su version instruct (sufijo `it`), con capacidades de vision (sufijo `vision`) y un perfil de parametros que el nombre sugiere cercano a los 4 mil millones efectivos (segmento `e4b`). El repositorio ocupa 5,5 GB y fue creado el 5 de diciembre de 2026.
+Gemma 4 E4B it Compacto Vision es una conversión del modelo Google DeepMind Gemma 4 E4B it al formato HNF v10, un contenedor optimizado para el motor de inferencia local Héctor (C++/CUDA). El modelo mantiene la capacidad de entrada mixta texto-imagen con salida de texto, y está pensado para ejecutarse en GPUs de consumo con 12 GB de VRAM. La conversión elimina la torre de audio y cuantiza los pesos de texto en HQ44/HQ8 mientras mantiene la torre de visión en FP16.
 
-La model card publicada por el autor no contiene mas informacion que la declaracion de licencia MIT: no incluye descripcion del modelo, arquitectura, datos de entrenamiento, idiomas ni instrucciones de uso. Tampoco se han publicado resultados de benchmarks, demos ni documentacion adicional en el momento de redactar esta ficha.
+El paquete ocupa 5,47 GB (5,5 GB en el repositorio) e incluye tokenizer, plantilla de chat y marcas de chat embebidas en el propio archivo. Según el autor, en una RTX 4070 Ti (12 GB) alcanza aproximadamente 90 tokens por segundo. La licencia es Apache 2.0, heredada de Gemma 4.
 
-Su relevancia potencial radica en la combinacion de un tamano compacto, soporte multimodal y una licencia permisiva, lo que lo situaria en la categoria de modelos ligeros desplegables en hardware de consumo. No obstante, al no existir documentacion tecnica verificable, cualquier evaluacion debe tratarse como preliminar hasta que el autor publique detalles o la comunidad realice pruebas independientes.
+Esta ficha se basa en la información pública disponible del repositorio; no hay datos de benchmarks ni de idiomas publicados por el autor de la conversión.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere la familia Gemma 4; sin confirmar por el autor) |
-| Parametros totales | no disponible (el nombre sugiere ~4B; sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer multimodal (texto + visión), derivada de Gemma 4 E4B it; no se detalla la arquitectura interna en la información disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no se indica si es MoE) |
+| Longitud de contexto | no disponible (el runtime acepta `--ctx auto`, pero no se especifica el máximo) |
+| Tipos de cuantización | HQ44 (MLP y tabla de embeddings por capa, `mlp.down` calibrado por columna), HQ8 (atención, embedding y resto de matrices), FP16 (torre de visión) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible (repo de 5,5 GB, compatible con safetensors o GGUF, sin confirmar) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | HNF v10 (contenedor propietario del motor Héctor); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador del repositorio apunta a la familia Gemma 4 de Google DeepMind, y el segmento `vision` indica que el modelo incorpora un codificador visual, pero el autor no documenta si se trata de un transformer denso, una mezcla de expertos ni como se integra la modalidad de imagen.
+El modelo es una conversión de `google/gemma-4-E4B-it` de Google DeepMind, no un entrenamiento nuevo. La conversión renombra y reempaqueta los tensores en el contenedor HNF v10, cuantiza los pesos de texto en HQ44 y HQ8, mantiene la torre de visión en FP16 y descarta la torre de audio. El tokenizer, la plantilla de chat y las marcas de chat se almacenan dentro del archivo.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el proceso de alineacion (RLHF, DPO u otros) ni tecnicas de optimizacion como decodificacion especulativa o atencion lineal. Toda la informacion arquitectonica debe considerarse no disponible hasta que el autor la publique.
+La conversión se realizó el 2026-12-09 a partir del checkpoint upstream vigente e incluye la corrección del tokenizer de Google del 2026-11-03, que elimina 219 tokens defectuosos. No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset ni si Gemma 4 E4B it usó RLHF o DPO; esos detalles corresponden a la model card original de Google, no incluida en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones: el sufijo `it` indica ajuste para seguir instrucciones, aunque no hay ejemplos ni validacion publicada.
-- Procesamiento de imagenes: el sufijo `vision` sugiere entrada multimodal (imagen y texto), sin confirmacion documental.
-- Razonamiento y codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el autor no declara idiomas).
-- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Generación de texto a partir de entrada de texto e imagen (pipeline `image-text-to-text`).
+- Comprensión de imágenes combinada con instrucciones en lenguaje natural.
+- Conversación multi-turno mediante plantilla de chat embebida en el archivo.
+- Ejecución local en GPU de consumo gracias al formato HNF v10 y al motor Héctor.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, modo thinking, audio ni otras modalidades en la información disponible.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipoteticos, derivados del perfil que sugiere el identificador del modelo; no estan respaldados por documentacion del autor:
-
-- Asistente local en hardware de consumo: con un tamano estimado de ~4B parametros y un repo de 5,5 GB, podria desplegarse en GPUs de gama media para tareas de asistencia personal sin conexion, siempre que se confirme la compatibilidad de formatos.
-- Analisis de imagenes en el borde (edge): la variante con vision permitiria clasificar o describir imagenes en dispositivos con recursos limitados, por ejemplo en inspeccion visual sencilla o accesibilidad.
-- Prototipado rapido de aplicaciones multimodales: la licencia MIT facilita integrar el modelo en pruebas de concepto comerciales sin las restricciones de licencias copyleft.
-- Extraccion de informacion de documentos escaneados: combinando texto e imagen, podria emplearse para tareas de OCR asistido o resumen de capturas, sujeto a validacion empirica.
-- Fine-tuning comunitario: al ser un modelo compacto con licencia permisiva, serviria como base para ajustes especificos de dominio por parte de la comunidad.
-- Investigacion en eficiencia: util como referencia para estudiar el equilibrio entre tamano, modalidad y coste de inferencia en modelos pequenos.
-
-En todos los casos, la idoneidad real depende de datos que el autor no ha publicado.
+- Descripción y etiquetado automático de imágenes en local: el modelo acepta imagen y texto y devuelve texto, lo que permite generar descripciones o metadatos sin enviar datos a la nube, usando 12 GB de VRAM.
+- Asistente visual en escritorio: integrado mediante el runtime `helios_runtime`, puede responder preguntas sobre capturas de pantalla o fotos en un flujo conversacional con plantilla de chat incluida.
+- Extracción de información de documentos escaneados: al combinar entrada de imagen con instrucciones de texto, es adecuado para tareas de lectura de recibos, formularios o etiquetas en entornos con requisitos de privacidad.
+- Prototipado de aplicaciones multimodal en C++/CUDA: al ser un contenedor HNF v10 con tokenizer y marcas de chat embebidas, simplifica la integración en pipelines nativos sin dependencias de Python.
+- Evaluación de cuantización HQ44/HQ8 en visión: sirve como referencia para medir el impacto de cuantizar el backbone de texto manteniendo la torre de visión en FP16 en tareas de imagen.
+- Despliegue en estaciones de trabajo con RTX 4070 Ti o similar: con ~90 tokens/s en 12 GB, es viable para aplicaciones interactivas de visión y texto en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento es el reportado por el autor: aproximadamente 90 tokens/s en una RTX 4070 Ti (12 GB).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. Como referencia orientativa, un modelo denso de ~4B parametros en FP16 requiere aproximadamente 8-10 GB de VRAM, y en cuantizacion de 4 bits alrededor de 3-4 GB; estas cifras son estimaciones genericas y no estan confirmadas para este modelo.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar compatibilidad con RTX 3060/4060/4090, A100 o H100, sin confirmacion.
-- Compatibilidad con GPU de consumo: probable segun el tamano estimado, no verificada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que el autor no especifica.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el archivo pesa 5,47 GB; con overhead del runtime y contexto, encaja en GPUs de 12 GB según el autor.
+- GPU recomendadas: RTX 4070 Ti (12 GB) verificada por el autor; no se documentan otras.
+- Cabe en GPU de consumo: sí, al menos en RTX 4070 Ti (12 GB).
+- Opciones de despliegue: exclusivamente el motor Héctor (`Hector-engine-v1.1`, commit `efece74` o posterior) mediante `helios_runtime --model gemma4-e4b-it-compacto-vision.v10.hnf --ctx auto`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~90 tokens/s en RTX 4070 Ti; no se proporcionan datos de latencia.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque el autor no ha publicado especificaciones verificables. Como referencia de categoria, se citan alternativas compactas con vision ampliamente documentadas:
-
-| Modelo | Parametros | Contexto | Vision | Licencia | Documentacion |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma4-e4b-it-compacto-vision | no disponible (~4B segun nombre) | no disponible | probable, sin confirmar | MIT | minima (solo licencia) |
-| Gemma 3 4B IT (Google) | ~4B | 128K | si | Gemma Terms | extensa |
-| Qwen2.5-VL 3B (Alibaba) | ~3B | 32K (ampliable) | si | Apache 2.0 | extensa |
-| Phi-3.5-vision (Microsoft) | ~4,2B | 128K | si | MIT | extensa |
+| Gemma 4 E4B it Compacto Vision (esta ficha) | no disponible | no disponible | HNF v10 | Apache 2.0 | Hugging Face, requiere motor Héctor |
+| google/gemma-4-E4B-it (original) | no disponible | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Otros modelos de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion con estos modelos es orientativa: no hay datos de rendimiento del modelo evaluado que permitan situarlo frente a ellos.
+No se dispone de datos suficientes para comparar rendimiento con alternativas concretas; la única diferencia documentada frente al modelo base es el formato (HNF v10), la cuantización HQ44/HQ8 y la eliminación de la torre de audio.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo declara la licencia, lo que impide verificar arquitectura, entrenamiento y capacidades.
-- Riesgo de alucinacion: desconocido; no hay evaluaciones publicadas.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto e idioma: no disponible.
-- Restricciones de licencia: la licencia MIT permite uso comercial y modificacion con atribucion, pero el autor no aclara si los pesos derivan de un modelo base con terminos adicionales (por ejemplo, Gemma Terms), lo que podria generar obligaciones no declaradas.
-- Cero descargas y cero likes en el momento de la consulta: sin validacion por parte de la comunidad.
-- Procedencia incierta: al tratarse de una publicacion de una organizacion no oficial respecto a la familia Gemma, conviene auditar los pesos antes de usarlos en produccion.
-- No apto para produccion sin evaluacion previa: sin benchmarks ni pruebas independientes, su uso en entornos criticos no esta justificado.
+- No hay soporte de audio: la torre de audio fue eliminada en la conversión.
+- Dependencia estricta del motor Héctor: requiere `Hector-engine-v1.1` en commit `efece74` o posterior; conversiones antiguas no cargan en motores actuales.
+- Formato propietario HNF v10: no es compatible con ecosistemas estándar (vLLM, llama.cpp, Ollama, TGI).
+- Sin datos publicados de benchmarks, idiomas ni evaluación de sesgos; no se puede verificar el impacto de la cuantización HQ44/HQ8 en calidad.
+- La licencia Apache 2.0 se hereda de Gemma 4, pero el autor enlaza la página de licencia de Gemma 4 de Google; conviene revisar los términos aplicables antes de uso comercial.
+- Riesgo de alucinación y sesgos propios del modelo base: no documentados en esta ficha; se remite a la model card original de Google.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de uso en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hex-community/gemma4-e4b-it-compacto-vision
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.
+- Repositorio Hugging Face: https://huggingface.co/hex-community/gemma4-e4b-it-compacto-vision
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Motor Héctor: https://github.com/andres-agv/Hector-engine-v1.1
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

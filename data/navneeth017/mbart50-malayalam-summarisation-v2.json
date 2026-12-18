@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Navneeth017/mbart50-malayalam-summarisation-v2",
+  "slug": "navneeth017-mbart50-malayalam-summarisation-v2",
+  "author": "Navneeth017",
+  "url": "https://huggingface.co/Navneeth017/mbart50-malayalam-summarisation-v2",
+  "created_at": "2026-07-14T23:42:00.000Z",
+  "updated_at": "2026-12-18T16:23:32.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "summarization",
+  "library": null,
+  "languages": [
+    "ml"
+  ],
+  "tags": [
+    "safetensors",
+    "mbart",
+    "malayalam",
+    "summarization",
+    "domain-adaptive-pretraining",
+    "ml",
+    "dataset:Navneeth017/malayalam-abstractive-summarisation",
+    "base_model:facebook/mbart-large-50",
+    "base_model:finetune:facebook/mbart-large-50",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 611129542,
+  "parameters_human": "611.1M",
+  "storage_bytes": 1239434970,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "facebook/mbart-large-50",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

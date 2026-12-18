@@ -2,120 +2,122 @@
 
 ## Resumen
 
-Gemma4 Creative Micro E2B es un asistente de ingeniería de prompts construido sobre la arquitectura elástica Gemma 4 E2B de Google, en su variante con cuantización QAT Q4_K_M. Lo desarrolla el usuario independiente gringo1980 como la edición más ligera de su familia Creative, que incluye también las variantes 26B y Nano E4B. El modelo no genera imágenes ni vídeo: transforma un concepto breve en un prompt técnicamente detallado para modelos externos de generación visual (ComfyUI, FLUX, Z-Image, modelos de vídeo), o analiza una imagen de referencia y devuelve prompts, instrucciones de edición y bloques de prompt negativo.
+Gemma4 Creative Micro E2B es la edicion mas ligera de la familia de asistentes de prompt engineering creativo publicada por el usuario gringo1980, construida sobre la arquitectura elastica Gemma 4 E2B de Google en su variante QAT Q4_K_M. El modelo no genera imagenes ni video: su funcion es transformar una idea breve en un prompt tecnico y detallado para modelos externos de generacion visual (ComfyUI, FLUX, Z-Image, modelos de video), o analizar una imagen de referencia y devolver prompts, instrucciones de edicion y bloques de prompt negativo.
 
-Su relevancia radica en el objetivo de llevar la misma caja de herramientas creativa de las ediciones mayores a equipos con GPUs de 4-8 GB, portátiles y sistemas con memoria limitada. Según las mediciones del autor en una RTX 3090 Ti, el proceso del modelo ocupa entre 3040 y 3308 MiB de VRAM según el contexto y el uso de visión, con una velocidad de generación de 186,5 a 198,2 tok/s en GPU y 19,9 tok/s en CPU.
+La relevancia de esta edicion radica en su huella de memoria: con unos 4,40 GB de pesos descargados y un consumo medido de en torno a 3,0-3,3 GB de VRAM en el proceso del modelo (contexto 2048-8192, con o sin imagen de referencia), esta pensada para equipos con GPU de 4-8 GB, portatiles y sistemas con memoria limitada. El modelo base es google/gemma-4-E2B-it-qat-q4_0-unquantized, con licencia Apache 2.0 y soporte declarado unicamente para ingles.
 
-La ficha corresponde a un repositorio en estado "preparado para publicación, aún no publicado" según la propia model card, con cero descargas y cero likes en el momento de la consulta. El repositorio no incluye pesos: solo contiene un Modelfile y documentación, y la instalación se realiza vía Ollama reutilizando los blobs del modelo base.
+El estado del repositorio es "preparado para publicacion, no publicado todavia": el repositorio no incluye pesos (0,0 GB) y solo contiene el Modelfile y la documentacion asociada. Las etiquetas indican que el modelo base ha sido sometido a abliteration (eliminacion de mecanismos de rechazo), lo que condiciona su comportamiento en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer elástica Gemma 4 E2B (según modelo base); detalles internos no disponibles |
-| Parametros totales | no disponible (la nomenclatura E2B sugiere escala de 2B efectivos, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | hasta 8192 tokens medidos en las pruebas del autor; máximo oficial no disponible |
-| Tipos de cuantizacion | QAT Q4_K_M (Q4_0 en el modelo base); otras no disponibles |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | Ollama (Modelfile); el repositorio no incluye pesos, se reutilizan blobs del base en formato Ollama |
-| Modelo base | google/gemma-4-E2B-it-qat-q4_0-unquantized |
-| Tamaño de descarga de pesos | ~4,40 GB (4.402.962.478 bytes, ≈4,10 GiB) |
-| Libreria | ollama |
+| Arquitectura | Transformer de la familia Gemma 4, variante elastica E2B (detalles internos no disponibles) |
+| Parametros totales | No disponible (la nomenclatura E2B sugiere del orden de 2.000 millones, sin confirmacion en la informacion proporcionada) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 8192 tokens (medido en las pruebas de rendimiento del autor) |
+| Tipos de cuantizacion | QAT Q4_K_M (cuantizacion consciente de cuantizacion en 4 bits, formato K-quant medio) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Ollama (Modelfile); pesos base en formato Ollama, sin safetensors ni GGUF en el repositorio |
+| Tamano del repositorio | 0,0 GB (no incluye pesos; descarga base de ~4,40 GB / 4.402.962.478 bytes) |
+| Modelo base | google/gemma-4-E2B-it-qat-q4_0-unquantized (finetune) |
+| Libreria | Ollama |
+| Modalidad | Texto y vision (analisis de imagen de referencia) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo base más allá de describirlo como la "arquitectura elástica Gemma 4 E2B" de Google, cuantizada con QAT (quantization-aware training) en Q4_K_M. No se especifican número de tokens de entrenamiento, composición del dataset ni si hubo fases de RLHF o DPO. El autor tampoco documenta el proceso de ajuste: la edición Micro se construye sobre los pesos del modelo base (vía la variante abliterated huihui_ai/gemma-4-abliterated:E2b-qat) y añade únicamente un system prompt de familia más un addendum específico de Micro que suprime los prompts negativos no solicitados.
+La informacion disponible indica que el modelo se reconstruye sobre la arquitectura elastica Gemma 4 E2B de Google, en su version instruct con cuantizacion consciente de cuantizacion (QAT) Q4_K_M. El autor no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el ajuste. El modelo base ha sido modificado mediante abliteration, una tecnica que elimina direcciones de activacion asociadas al rechazo, y sobre el se aplica un system prompt de ingenieria creativa que se conserva byte a byte respecto a las ediciones 26B y Nano de la familia.
 
-La innovación principal no está en el entrenamiento sino en el empaquetado: el repositorio contiene solo el Modelfile y la documentación, de modo que `ollama create` almacena el system prompt y los parámetros junto a los blobs ya descargados del modelo base, sin duplicar pesos. La familia comparte un system prompt byte a byte idéntico entre las tres ediciones, salvo el addendum exclusivo de Micro, lo que según el autor implica que la calidad creativa de Micro no debe asumirse equivalente a la de las ediciones mayores.
+La innovacion principal no es arquitectonica sino de producto: el system prompt incluye reconocimiento automatico de intencion creativa que clasifica cada peticion (texto a imagen, imagen a imagen, texto a video, imagen a video, analisis de referencia, reconstruccion de prompt, edicion de imagen, mejora de prompt u optimizacion especifica de modelo) y aplica la guia correspondiente sin que el usuario tenga que seleccionar un modo. La edicion Micro anade ademas una instruccion final propia (system-prompt-addendum.txt) que suprime los prompts negativos no solicitados, por lo que su system prompt completo no es identico al de las otras ediciones. El autor advierte explicitamente de que la calidad creativa, el nivel de detalle descriptivo y el seguimiento de instrucciones pueden diferir entre ediciones y que Micro no debe asumirse como un reemplazo directo de igual calidad.
 
 ## Capacidades
 
-- Expansión detallada de prompts creativos para text-to-image.
-- Generación de prompts para text-to-video e image-to-video con movimiento de cámara explícito.
-- Análisis de imágenes de referencia y reconstrucción de prompts (visión).
-- Instrucciones de edición de imagen que preservan los elementos no modificados.
-- Optimización de prompts específicos por modelo (por ejemplo, bloques de etiquetas para ComfyUI).
-- Generación de prompt negativo, solo cuando se solicita.
-- Reconocimiento automático de intención creativa: clasifica cada petición (text-to-image, image-to-image, text-to-video, image-to-video, análisis de referencia, reconstrucción de prompt, edición de imagen, mejora de prompt u optimización por modelo) y aplica la guía correspondiente sin selección manual de modo.
-- Capacidad multimodal de visión limitada al análisis de imágenes de referencia.
-- No se documenta soporte de tool calling, function calling ni razonamiento agéntico multi-paso.
+- Expansion detallada de prompts creativos para generacion de imagen a partir de texto.
+- Generacion de prompts de texto a video e imagen a video con movimiento de camara explicito.
+- Analisis de imagenes de referencia y reconstruccion de prompts a partir de ellas (vision).
+- Generacion de instrucciones de edicion de imagen que preservan los elementos no modificados.
+- Optimizacion de prompts especifica por modelo, por ejemplo bloques de etiquetas para ComfyUI.
+- Generacion de prompts negativos, solo cuando se solicitan explicitamente.
+- Clasificacion automatica de la intencion creativa de cada peticion y aplicacion de la guia correspondiente sin seleccion manual de modo.
+- Capacidades multilingues: solo ingles declarado.
+- No es un modelo de generacion de imagen ni de video: produce prompts para modelos externos.
 
 ## Casos de uso
 
-- Generación de prompts para ComfyUI: el modelo recibe un concepto corto y devuelve un prompt técnicamente detallado con bloques de etiquetas compatibles con ComfyUI, aprovechando su reconocimiento automático de intención para no requerir selección de modo.
-- Creación de prompts de vídeo con movimiento de cámara: para flujos text-to-video o image-to-video, el modelo añade indicaciones explícitas de movimiento de cámara, adecuado porque su system prompt está diseñado específicamente para esa tarea.
-- Reconstrucción de prompts a partir de una imagen de referencia: el modelo analiza la imagen (consume ~3308 MiB de VRAM a contexto 8192) y devuelve un prompt que reproduce su estilo y composición, útil para replicar estéticas en FLUX o Z-Image.
-- Edición de imágenes guiada por prompt: genera instrucciones de edición que preservan los elementos que no deben cambiar, un caso donde la instrucción explícita del system prompt reduce el riesgo de alteraciones no deseadas.
-- Estaciones de trabajo con GPU de 4-8 GB: el proceso del modelo ocupa ~3,0-3,2 GB de VRAM en texto y ~3,3 GB con imagen de referencia, por lo que cabe en tarjetas de 4 GB y con holgura en 6-8 GB, según mediciones del autor en una RTX 3090 Ti.
-- Despliegue en CPU para prompts cortos: el autor midió 19,9 tok/s y 10,6 s hasta el primer token en modo solo CPU, suficiente para generar prompts breves en portátiles sin GPU dedicada.
-- Integración con Open WebUI: la documentación incluye instrucciones de integración, lo que permite usar el modelo como asistente de prompts dentro de una interfaz conversacional local.
+- Generacion de prompts para ComfyUI en equipos modestos: el modelo ocupa unos 3,0-3,2 GB de VRAM en el proceso a contexto 2048-8192, por lo que puede convivir con un flujo de ComfyUI en GPUs de 4-8 GB, transformando una idea breve en un prompt con bloques de etiquetas y parametros tecnicos.
+- Creacion de prompts de video con control de camara: para flujos de texto a video o imagen a video, el modelo genera descripciones con movimiento de camara explicito, util cuando se itera sobre planos concretos antes de lanzar la generacion.
+- Analisis de imagenes de referencia y reconstruccion de prompts: con una imagen de referencia y 8192 tokens de contexto, el modelo mide unos 3308 MiB de VRAM y devuelve un prompt reconstruido o instrucciones de edicion que conservan los elementos que no deben cambiar.
+- Iteracion de edicion de imagen: el modelo produce instrucciones de edicion que preservan los elementos no modificados, adecuado para flujos de retoque donde se encadenan varias pasadas sobre una misma imagen.
+- Asistente integrado en Open WebUI: la documentacion del autor incluye integracion con Open WebUI, de modo que el modelo puede desplegarse como asistente conversacional de prompt engineering en un servidor domestico o portatil.
+- Ejecucion sin GPU como respaldo: en modo solo CPU el autor midio 19,9 tok/s y 10,6 s hasta el primer token, suficiente para prompts cortos en portatiles sin GPU dedicada.
+- Estandarizacion de prompts por modelo destino: la optimizacion especifica de modelo permite adaptar un mismo concepto a las convenciones de distintos motores (ComfyUI, FLUX, Z-Image) sin reescribir el prompt a mano.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor aporta métricas de rendimiento medidas en una RTX 3090 Ti con offload completo a GPU:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; la model card declara explicitamente que no reclama metricas de calidad. El autor si publica mediciones de rendimiento de inferencia en una RTX 3090 Ti con descarga completa en GPU:
 
-| Configuracion | VRAM del proceso (medida) |
+| Configuracion | VRAM del proceso del modelo (medida) |
 |---|---|
-| Generación de texto, contexto 2048 | 3040 MiB |
-| Generación de texto, contexto 4096 | 3048 MiB |
-| Generación de texto, contexto 8192 | 3202 MiB |
-| Contexto 8192 + imagen de referencia (visión) | 3308 MiB |
+| Generacion de texto, contexto 2048 | 3040 MiB |
+| Generacion de texto, contexto 4096 | 3048 MiB |
+| Generacion de texto, contexto 8192 | 3202 MiB |
+| Contexto 8192 + imagen de referencia (vision) | 3308 MiB |
 
-| Metrica | Valor medido |
-|---|---|
-| Carga en frío del modelo | 2,9-3,2 s |
-| Generación en caliente (GPU) | 186,5-198,2 tok/s (doce ejecuciones instrumentadas) |
-| Solo CPU | 19,9 tok/s; 10,6 s hasta el primer token |
-| Suite completa de doce categorías en CPU | 24,8 s de tiempo total (host con RTX 3090 Ti) |
-
-El autor indica que las cifras en GPUs menores y Apple Silicon son estimaciones, no afirmaciones verificadas. No se aportan métricas de calidad; la model card declara explícitamente `metrics: []` y remite a las comprobaciones mecánicas del showcase (tokens malformados, repetición, terminación limpia).
+- Carga en frio del modelo: 2,9-3,2 s.
+- Generacion en caliente: 186,5-198,2 tok/s en doce ejecuciones instrumentadas.
+- Respaldo solo CPU: 19,9 tok/s y 10,6 s hasta el primer token; suite completa de doce categorias en 24,8 s de tiempo total en un host con RTX 3090 Ti.
+- Liberacion limpia de la GPU verificada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~3,0-3,2 GB para texto a contexto 2048-8192; ~3,3 GB con imagen de referencia a contexto 8192 (medido en RTX 3090 Ti).
-- GPU recomendadas: encaje realista en tarjetas de 4 GB; encaje cómodo en 6-8 GB. El autor probó en RTX 3090 Ti con offload completo.
-- Cabe en GPU de consumo: sí, en tarjetas de 4 GB o más según las estimaciones del autor; Apple Silicon con 8 GB o más de memoria unificada es un objetivo plausible pero no probado.
-- Opciones de despliegue: Ollama (vía `ollama pull gringo1980/gemma4-creative:e2b` o construcción local con `ollama create` a partir del Modelfile); integración documentada con Open WebUI. No se mencionan vLLM, llama.cpp directo ni TGI.
-- Latencia y throughput: 186,5-198,2 tok/s en GPU; 19,9 tok/s en CPU con 10,6 s hasta el primer token; carga en frío de 2,9-3,2 s.
-- Descarga de pesos: ~4,40 GB desde el modelo base; el repositorio en sí no contiene pesos.
+- VRAM estimada para inferencia: 3,0-3,2 GB de VRAM del proceso del modelo con contexto 2048-8192; 3,3 GB con imagen de referencia a contexto 8192.
+- GPU recomendadas: el autor midio en una RTX 3090 Ti; no se han probado GPUs menores.
+- Cabe en GPU de consumo: el autor estima que encaja de forma realista en tarjetas de 4 GB y de forma comoda en tarjetas de 6-8 GB; esta compatibilidad es una estimacion, no una afirmacion probada.
+- Apple Silicon: plausible en equipos con 8 GB o mas de memoria unificada, pero no probado.
+- Respaldo solo CPU: 19,9 tok/s y 10,6 s hasta el primer token, util para prompts cortos.
+- Opciones de despliegue: Ollama (libreria declarada), con Modelfile propio; el autor menciona integracion con Open WebUI.
+- Descarga de pesos: ~4,40 GB (4.402.962.478 bytes, ~4,10 GiB) desde el modelo base huihui_ai/gemma-4-abliterated:E2b-qat.
+- Latencia y throughput: carga en frio 2,9-3,2 s; generacion en caliente 186,5-198,2 tok/s.
 
 ## Comparativa con modelos similares
 
-| | 26B (flagship) | Nano E4B | Micro E2B (esta edición) |
+El autor publica una comparativa dentro de su propia familia:
+
+| | 26B (flagship) | Nano E4B | Micro E2B (esta edicion) |
 |---|---|---|---|
-| Instalación Ollama | `gringo1980/gemma4-creative:26b` | `gringo1980/gemma4-creative:e4b` | `gringo1980/gemma4-creative:e2b` |
-| Descarga de pesos | ~17,99 GB | ~6,29 GB | ~4,40 GB (≈76% menos que 26B) |
+| Instalacion Ollama | `ollama pull gringo1980/gemma4-creative:26b` | `ollama pull gringo1980/gemma4-creative:e4b` | `ollama pull gringo1980/gemma4-creative:e2b` |
+| Descarga de pesos | ~17,99 GB | ~6,29 GB | ~4,40 GB (~76% menor que 26B) |
 | VRAM medida, texto a contexto 8192 | ~16,3 GiB | 3203 MiB | 3202 MiB |
 | VRAM medida, imagen de referencia a 8192 | 18,6-18,8 GiB | 4778 MiB | 3308 MiB |
 | Velocidad medida | 129,5-133,7 tok/s | 121-134 tok/s | 186,5-198,2 tok/s |
-| Fallback solo CPU | no disponible | no disponible | 19,9 tok/s (medido) |
-| Hardware recomendado | ~24 GiB VRAM probados | clase 8-12 GB (estimado) | clase 4-8 GB (estimado) |
-| Temperatura por defecto publicada | 1 | 0,7 | 0 |
+| Respaldo solo CPU | No disponible | No disponible | 19,9 tok/s (medido) |
+| Hardware recomendado | ~24 GiB de VRAM probados | Clase 8-12 GB (estimado) | Clase 4-8 GB (estimado) |
+| Temperatura por defecto | 1 | 0,7 | 0 |
 
-Las tres ediciones comparten el mismo system prompt de familia, salvo el addendum exclusivo de Micro. El autor advierte que la calidad creativa, el detalle descriptivo y el seguimiento de instrucciones pueden diferir entre ediciones y que Micro no debe asumirse como un reemplazo directo de igual calidad. No se dispone de comparación con modelos de otras familias en la información proporcionada.
+No se dispone de comparativa con modelos externos de la misma categoria (asistentes de prompt engineering) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado del repositorio: la model card indica "preparado para publicación, aún no publicado"; cero descargas y cero likes en el momento de la consulta. Los nombres de destino en Hugging Face y Ollama son propuestas, no publicaciones confirmadas.
-- El autor declara explícitamente que Micro no debe asumirse como un reemplazo de igual calidad creativa que las ediciones 26B y Nano.
-- Solo soporta inglés; no se documentan capacidades multilingües.
-- No es un modelo de imagen ni de vídeo: genera prompts para modelos externos, no contenido visual.
-- El modelo base es una variante abliterated (huihui_ai/gemma-4-abliterated:E2b-qat), lo que puede alterar el comportamiento respecto al Gemma 4 original; no se documentan los efectos concretos.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni métricas de calidad; el autor remite solo a comprobaciones mecánicas de formato.
-- Las cifras en GPUs menores y Apple Silicon son estimaciones del autor, no pruebas verificadas; solo se midió en RTX 3090 Ti.
-- No se documenta soporte de tool calling, function calling ni flujos agénticos.
-- Licencia apache-2.0 declarada en el repositorio, pero conviene verificar las condiciones del modelo base de Google antes de uso comercial en producción.
-- El contexto máximo no está documentado oficialmente; 8192 tokens es el mayor valor medido por el autor.
+- Estado del repositorio: preparado para publicacion pero no publicado; el repositorio no contiene pesos (0,0 GB) y la instalacion depende de descargar el modelo base desde Ollama.
+- Abliteration: el modelo base ha sido modificado para eliminar mecanismos de rechazo, lo que puede incrementar la probabilidad de respuestas inapropiadas o sin filtros de seguridad; no es recomendable exponerlo directamente a usuarios finales sin capas de moderacion.
+- Idioma: solo ingles declarado; el rendimiento en castellano no esta documentado.
+- Calidad creativa: el autor advierte de que la calidad, el detalle descriptivo y el seguimiento de instrucciones pueden diferir respecto a las ediciones 26B y Nano, y que Micro no debe asumirse como un reemplazo de igual calidad.
+- System prompt no identico: Micro anade una instruccion final propia que suprime prompts negativos no solicitados, por lo que su comportamiento difiere del resto de la familia.
+- Sin metricas de calidad: no se han publicado benchmarks; las unicas cifras son de rendimiento de inferencia.
+- Compatibilidad con GPU menores y Apple Silicon: estimada, no probada.
+- Riesgo de alucinacion en la reconstruccion de prompts a partir de imagenes de referencia: no hay evaluacion publicada de fidelidad.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y la modificacion por abliteration deben verificarse frente a las condiciones de uso de Gemma 4 de Google.
+- El repositorio tiene 0 descargas y 0 likes, sin evidencia de adopcion ni validacion por terceros.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/gringo1980/gemma4-creative-micro-e2b
-- Edición 26B de la familia: https://huggingface.co/gringo1980/gemma4-creative-26b
-- Edición Nano E4B de la familia: https://huggingface.co/gringo1980/gemma4-creative-nano-e4b
-- Modelo base abliterated en Ollama: huihui_ai/gemma-4-abliterated:E2b-qat
-- Documentación de instalación: docs/INSTALL.md (dentro del repositorio)
-- Documentación de rendimiento: docs/PERFORMANCE.md (dentro del repositorio)
-- Comparativa de la familia: docs/COMPARISON.md (dentro del repositorio)
-- Showcase de doce categorías: showcase-prompts/SHOWCASE.md (dentro del repositorio)
+- Modelo en Hugging Face: https://huggingface.co/gringo1980/gemma4-creative-micro-e2b
+- Edicion 26B de la familia: https://huggingface.co/gringo1980/gemma4-creative-26b
+- Edicion Nano E4B de la familia: https://huggingface.co/gringo1980/gemma4-creative-nano-e4b
+- Modelo base: google/gemma-4-E2B-it-qat-q4_0-unquantized (referenciado en la model card; sin URL directa en la informacion proporcionada)
+- Modelo base en Ollama para construccion local: huihui_ai/gemma-4-abliterated:E2b-qat
+- Documentacion de instalacion: docs/INSTALL.md (en el repositorio)
+- Documentacion de rendimiento: docs/PERFORMANCE.md (en el repositorio)
+- Comparativa de la familia: docs/COMPARISON.md (en el repositorio)
+- Showcase de doce categorias: showcase-prompts/SHOWCASE.md (en el repositorio)

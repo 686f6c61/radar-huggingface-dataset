@@ -1,97 +1,91 @@
 # proofbird/gector-bert-es
 
 ## Resumen
+Proofbird Grammar — Spanish (`proofbird/gector-bert-es`) es un modelo de corrección gramatical en español basado en GECToR, desarrollado por Proofbird como componente local de su asistente de escritura. Se construye sobre el encoder BETO (`dccuchile/bert-base-spanish-wwm-cased`) y añade una cabeza de etiquetado de secuencia con 219 etiquetas de edición y una cabeza de detección de errores.
 
-`gector-bert-es` es un modelo de corrección gramatical del español basado en GECToR (un etiquetador de secuencias token a token) y construido sobre el encoder BETO (`dccuchile/bert-base-spanish-wwm-cased`). Lo publica el proyecto Proofbird, que lo utiliza como motor de corrección gramatical on-device dentro de su asistente de escritura; el repositorio se publica para que cualquiera pueda inspeccionar qué se ejecuta en su máquina. El modelo está exportado a ONNX en fp32 para inferencia en CPU, sin necesidad de GPU ni de clave de API.
+A diferencia de un modelo generativo, no reescribe texto: predice una etiqueta de edición por token (mantener, borrar, sustituir, añadir, cambiar mayúsculas o cambiar forma verbal) y aplica las ediciones de forma iterativa, hasta cinco pasadas. Está exportado a ONNX en fp32 para ejecutarse en CPU, lo que lo hace adecuado para corrección en dispositivo sin GPU ni clave de API.
 
-A diferencia de un modelo generativo, GECToR no reescribe el texto: para cada token predice una etiqueta de edición (mantener, borrar, sustituir por una palabra, añadir una palabra, cambiar mayúsculas/minúsculas, cambiar forma verbal) y las ediciones se aplican y se vuelven a etiquetar hasta cinco veces. El resultado es una corrección local y trazable, con sugerencias que incluyen posición de carácter, texto original y reemplazo.
-
-La versión actual es la 2.1.2 (run `2026-12-07-2005`), entrenada únicamente con datos sintéticos: 3,25 millones de frases procedentes de Wikipedia en español, Europarl v10 y Tatoeba, corrompidas con reglas de error escritas a mano. El autor ha anunciado un reentrenamiento porque esta versión falla en confusiones de palabras pequeñas (cuantificadores, demostrativos, `ha`/`a`, `hay`/`ahí`, `del`/`de`, `al`/`a`) y en palabras duplicadas al inicio de frase.
+La versión actual es 2.2.0 (run `2026-12-16-1508`), publicada bajo licencia CC BY 4.0, con soporte exclusivo para español y un enfoque deliberadamente conservador: solo propone ediciones locales y no parafrasea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT, BETO `dccuchile/bert-base-spanish-wwm-cased`) con cabeza de etiquetado GECToR de 582 etiquetas de edición y cabeza de detección de errores |
-| Parametros totales | no disponible (el modelo base BETO es de ~110 M, pero la ficha no publica el recuento exacto del conjunto) |
+| Arquitectura | Transformer encoder BERT (BETO) con cabeza de etiquetado de secuencia GECToR (219 etiquetas de edición) y cabeza de detección de errores |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Exportación ONNX en fp32; no se documentan otras cuantizaciones en la información disponible |
-| Idiomas soportados | Español (`es`) |
+| Tipos de cuantizacion | exportación ONNX en fp32; no se documentan otras cuantizaciones |
+| Idiomas soportados | español (es) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (fp32), con tokenizer; el repositorio ocupa 1,8 GB |
+| Formato de pesos | ONNX (fp32) |
+| Modelo base | dccuchile/bert-base-spanish-wwm-cased |
+| Pipeline | token-classification |
+| Tamano del repositorio | 2.2 GB |
+| Libreria | onnx |
+| Version | 2.2.0 (tag `v2.2.0`) |
 
 ## Arquitectura y entrenamiento
+El modelo sigue el esquema GECToR: un encoder BERT en español (BETO, con wordpiece y whole-word masking, cased) sobre el que se montan dos cabezas, una de detección de errores y otra de etiquetado de secuencia con 219 etiquetas de edición. En inferencia, cada token recibe una etiqueta (mantener, eliminar, reemplazar, añadir, cambiar mayúsculas/minúsculas o cambiar forma verbal); las ediciones se aplican y la oración se vuelve a etiquetar hasta cinco iteraciones. El modelo no genera texto libre ni parafrasea.
 
-El modelo es un etiquetador de secuencias estilo GECToR montado sobre el encoder BETO (BERT base en español con whole word masking y cased). Sobre el encoder se sitúan dos cabezas: una de etiquetado con 582 etiquetas de edición y otra de detección de errores. En inferencia, el modelo predice una etiqueta por token, aplica las ediciones y vuelve a etiquetar la frase resultante hasta un máximo de cinco iteraciones. No genera texto libre ni parafrasea: solo propone ediciones locales.
-
-El entrenamiento es exclusivamente sintético y consta de 3.250.000 frases de tres fuentes: 1.500.000 de Wikipedia en español (`wikimedia/wikipedia`, `20231101.es`), 1.500.000 de los proceedings del Parlamento Europeo (Europarl v10, sesiones anteriores a mayo de 2011) y 250.000 de Tatoeba. Las frases se corrompieron con reglas de error escritas a mano, en su mayoría un error por frase independientemente de su longitud, y alrededor del 10 % se dejaron limpias para que el modelo aprenda a no tocar texto correcto. Cada regla se validó contra el texto limpio y se leyó en frases reales antes de aplicarse; las listas de palabras usadas por las reglas se contaron sobre el propio texto de entrenamiento (22.473 nombres, según el fragmento disponible). No se documenta en la información proporcionada el uso de RLHF, DPO ni ajuste por preferencias.
+Según la model card, la receta de noviembre de 2026 (versión mayor 2) incorpora un segundo corpus de habla junto a Wikipedia (`wikimedia/wikipedia`), pares de entrenamiento dirigidos y, en su mayoría, un error por oración. No se especifican el número total de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO; esos datos figuran como no disponibles.
 
 ## Capacidades
-
-- Corrección de concordancia sujeto-verbo en presente y pasado (`Las nuevas normas garantiza` → `garantizan`, `Los niños comió` → `comieron`).
-- Corrección de la persona verbal tras pronombre (`Nosotros es amigos` → `somos`).
-- Concordancia de género y número en artículos, adjetivos y participios, incluso a través de una cláusula (`La casa es blanco` → `blanca`, `Las medidas necesario` → `necesarias`).
-- Género de artículos (`un mesa` → `una mesa`; respeta `el agua`).
-- Contracciones (`de el` → `del`, `a el` → `al`) y preposiciones duplicadas (`Vamos a al cine` → `al`).
-- Tildes diacríticas y generales (`cancion` → `canción`, `el`/`él`, `tu`/`tú`, `se`/`sé`, `esta`/`está`, `¿Como` → `¿Cómo`).
-- Signos de apertura de interrogación y exclamación (`Cómo estás?` → `¿Cómo estás?`).
-- Palabras duplicadas, mayúscula al inicio de frase y errores de registro cotidiano en preguntas, imperativos y primera y segunda persona.
-- Devuelve sugerencias con posición de carácter en el texto del usuario (`start`, `length`), texto original y reemplazo, aptas para subrayar y ofrecer la corrección.
-- Respeta las grafías que la norma admite de ambas formas (`solo`/`sólo`, `este`/`éste`, `periodo`/`período`, `guion`, `video`, `futbol`).
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: es un etiquetador de secuencias, no un modelo generativo.
+- Corrección de concordancia sujeto-verbo, incluso con sujeto nominal alejado del verbo, en presente y pasado.
+- Corrección de la persona verbal tras pronombre en presente, pretérito, imperfecto, futuro y condicional.
+- Concordancia de género y número en adjetivos y participios, incluso a través de una cláusula; participio tras `haber`; `haber` impersonal en plural.
+- Corrección de determinantes, demostrativos, cuantificadores y posesivos, y del número del sustantivo que los sigue; formas apocopadas (`primer`, `buen`).
+- Distinción de palabras homófonas (`ha`/`a`, `hay`/`ahí`, `hecho`/`echo`, `ir a`), palabras escritas juntas o separadas (`Talvez` → `Tal vez`), y `y`/`e`, `o`/`u` ante sonido igual.
+- Contracciones (`de el` → `del`, `a el` → `al`), tildes diacríticas y ortográficas, `-stes` → `-ste`, signos de apertura de interrogación y exclamación, mayúsculas en meses y días, palabras duplicadas y mayúscula inicial.
+- Funciona con texto sin punto final.
+- Devuelve sugerencias con posición de carácter (`start`, `length`), texto original y reemplazo, aptas para subrayado en interfaz.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento; no es un modelo generativo.
 
 ## Casos de uso
-
-- Corrección en tiempo real en un editor de texto o procesador de documentos: el modelo devuelve sugerencias con posición y longitud de carácter, de modo que la interfaz puede subrayar el error y aplicar el reemplazo con un clic, sin salir del editor y sin conexión.
-- Asistente de escritura on-device: al ejecutarse en ONNX Runtime sobre CPU, puede integrarse en aplicaciones de escritorio o móviles que procesan texto localmente, lo que evita enviar contenido del usuario a un servidor.
-- Revisión de textos académicos y periodísticos en español: cubre concordancia, tildes, contracciones y signos de apertura, que son los errores más frecuentes en producción de textos largos, y lo hace con ediciones locales que no alteran el estilo del autor.
-- Normalización previa en pipelines de NLP: antes de pasar un corpus por un modelo de clasificación o extracción, se pueden corregir errores de concordancia y tildes para reducir ruido en las características de entrada.
-- Corrección de preguntas y respuestas en sistemas de atención al cliente: el modelo trata preguntas, imperativos y primera y segunda persona (registro presente en Europarl y Tatoeba), por lo que puede limpiar mensajes de usuario antes de enviarlos a un sistema de enrutamiento o a un chatbot.
-- Filtrado de calidad en plataformas de contenido generado por usuarios: detectar y sugerir correcciones en comentarios o publicaciones antes de su publicación, con la ventaja de que el modelo no reescribe ni parafrasea el mensaje original.
-- Evaluación de la escritura de estudiantes de español: al devolver la lista de ediciones propuestas con su posición, permite generar informes sobre qué tipo de error comete el usuario (concordancia, tildes, contracciones) sin necesidad de un modelo generativo.
+- Corrección ortográfica y gramatical en editores de texto y procesadores de documentos: el modelo devuelve sugerencias con posición de carácter y reemplazo, por lo que puede integrarse como subrayado interactivo sin reescribir el texto del usuario.
+- Asistentes de escritura en dispositivo: al ejecutarse en ONNX Runtime sobre CPU, permite corrección local sin GPU ni conexión a servicios externos, útil en aplicaciones de privacidad.
+- Revisión de textos académicos y periodísticos en español: detecta concordancias, tildes diacríticas, contracciones y homófonos frecuentes en producción de contenido.
+- Preprocesamiento en pipelines de NLP: limpieza de errores gramaticales antes de tareas posteriores como clasificación, extracción de entidades o análisis de sentimiento.
+- Corrección de mensajes y formularios en aplicaciones móviles o web: el modelo funciona con texto sin punto final y con entradas cortas, lo que encaja en campos de texto y chats.
+- Evaluación y control de calidad de contenidos generados por usuarios: las sugerencias estructuradas permiten registrar y auditar errores recurrentes sin modificar automáticamente el texto.
+- Integración en entornos de escritorio o navegador mediante ONNX Runtime, con un único archivo y sin dependencias de API.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Inferencia en CPU: el modelo se distribuye en ONNX fp32 y está pensado para ejecutarse con ONNX Runtime sin GPU ni clave de API.
-- VRAM estimada: no aplica en el caso de ejecución en CPU; no se documenta el consumo de memoria en la información disponible.
-- GPU recomendadas: no se especifican; el diseño es on-device en CPU, por lo que no requiere A100, H100 ni RTX 4090.
-- Cabe en cualquier equipo con CPU moderna, incluidos portátiles y dispositivos móviles, al ser un encoder BERT base exportado a ONNX.
-- Opciones de despliegue: ONNX Runtime (documentado en el `quickstart.py` del repositorio); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un etiquetador ONNX.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Inferencia en CPU: el modelo se distribuye en ONNX fp32 y está pensado para ejecutarse en CPU con ONNX Runtime, sin GPU.
+- VRAM estimada: no aplica en el modo documentado (CPU); no se proporcionan cifras de memoria para GPU.
+- GPU recomendadas: no disponible; el despliegue documentado no requiere GPU.
+- Cabe en GPU de consumo: no disponible; el modelo está orientado a ejecución en CPU.
+- Opciones de despliegue: ONNX Runtime (documentado en `quickstart.py`); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. El repositorio ocupa 2.2 GB, aunque no se detalla el tamaño del archivo ONNX concreto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `proofbird/gector-bert-es` | GECToR sobre BETO, ONNX fp32 | no disponible (~110 M del base BETO) | no disponible | CC BY 4.0 | Hugging Face, on-device |
-| `dccuchile/bert-base-spanish-wwm-cased` (BETO) | Encoder BERT base | ~110 M | 512 tokens (estándar BERT) | CC BY 4.0 | Hugging Face |
-| Modelos generativos de corrección en español | LLM decoder | no disponible | no disponible | variable | Hugging Face / APIs |
+| proofbird/gector-bert-es | GECToR sobre BETO, ONNX | no disponible | no disponible | CC BY 4.0 | Hugging Face |
+| dccuchile/bert-base-spanish-wwm-cased (BETO) | Encoder BERT en español | no disponible en la informacion | no disponible | CC BY 4.0 | Hugging Face |
+| Modelos GECToR en español alternativos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con otros correctores gramaticales en español no está disponible en la información proporcionada. Frente a BETO sin ajustar, `gector-bert-es` añade las cabezas de etiquetado GECToR y detección de errores y una exportación ONNX lista para producción. Frente a un LLM generativo, la diferencia clave es que GECToR solo aplica ediciones locales y trazables, sin parafrasear, lo que reduce el riesgo de reescrituras no deseadas.
+No se dispone de datos de rendimiento comparativo ni de otros modelos GECToR en español en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- El propio autor advierte de que esta versión falla en confusiones de palabras pequeñas que no vio en entrenamiento: cuantificadores y demostrativos que no concuerdan con su sustantivo (`muchos`/`muchas`, `todos`/`todas`, `este`/`esta`), `nuestro`/`nuestra`, `ha`/`a`, `he`/`e`, `hay`/`ahí`, `del`/`de`, `al`/`a`.
-- También maneja peor de lo debido una palabra repetida al inicio de frase (`El el`).
-- Hay un reentrenamiento planificado para cubrir esos casos; hasta que se publique, esta versión permanece sin cambios.
-- El entrenamiento es exclusivamente sintético: los errores provienen de reglas escritas a mano, por lo que los errores reales fuera de esas reglas pueden no detectarse.
-- Solo soporta español (`es`); no hay capacidades multilingües.
-- No es un modelo generativo: no parafrasea ni reescribe, y no puede corregir errores que requieran reestructurar la frase.
-- Licencia CC BY 4.0: permite uso comercial con atribución; conviene revisar los términos de atribución antes de integrarlo en un producto.
-- El repositorio ocupa 1,8 GB, un tamaño considerable para un modelo on-device.
-- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de precisión o recall en la información disponible.
+- Solo corrige ediciones locales; no parafrasea ni reformula, por lo que no sirve para mejorar estilo o fluidez más allá de errores puntuales.
+- No se documentan sesgos específicos, pero al entrenarse sobre Wikipedia y un corpus de habla, puede reflejar la distribución de esos datos.
+- Riesgo de alucinación bajo en el sentido generativo, pero puede proponer ediciones incorrectas en construcciones ambiguas o en variantes normativas.
+- Deja intactas las grafías admitidas en ambas formas (`solo`/`sólo`, `este`/`éste`, `periodo`/`período`, `guion`, `video`, `futbol`), lo que puede percibirse como omisión.
+- Soporte exclusivo de español; no cubre otros idiomas.
+- Licencia CC BY 4.0: permite uso comercial con atribución; conviene revisar las obligaciones de atribución en producción.
+- No se documentan longitud máxima de entrada ni comportamiento con textos muy largos.
+- El modelo está pensado para ejecución en CPU con ONNX Runtime; no se documentan rutas de despliegue en servidor con motores de inferencia de alto rendimiento.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/proofbird/gector-bert-es
-- Versión etiquetada v2.1.2: https://huggingface.co/proofbird/gector-bert-es/tree/v2.1.2
+- Hugging Face: https://huggingface.co/proofbird/gector-bert-es
+- Tag de versión: https://huggingface.co/proofbird/gector-bert-es/tree/v2.2.0
 - Quickstart en Colab: https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-es/blob/main/quickstart.ipynb
-- Aplicación Proofbird: https://proofbird.app
+- Quickstart local: https://huggingface.co/proofbird/gector-bert-es/blob/main/quickstart.py
 - Modelo base BETO: https://huggingface.co/dccuchile/bert-base-spanish-wwm-cased
-- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Tatoeba: https://tatoeba.org
+- Aplicación Proofbird: https://proofbird.app
+- Dataset: https://huggingface.co/datasets/wikimedia/wikipedia

@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "id": "strangelab/Haas-ja-v1.5-CrispASR-GGUF",
+  "slug": "strangelab-haas-ja-v1-5-crispasr-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Haas-ja-v1.5-CrispASR-GGUF",
+  "created_at": "2026-12-18T19:25:19.000Z",
+  "updated_at": "2026-12-18T19:40:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "ggml",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "ggml",
+    "gguf",
+    "crispasr",
+    "haas",
+    "japanese",
+    "offline",
+    "apple-silicon",
+    "automatic-speech-recognition",
+    "ja",
+    "base_model:third-intelligence/Haas-ja-v1.5",
+    "base_model:quantized:third-intelligence/Haas-ja-v1.5",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 615896096,
+  "parameters_human": "615.9M",
+  "storage_bytes": 681516224,
+  "storage_human": "682 MB",
+  "context_length": null,
+  "base_model": "third-intelligence/Haas-ja-v1.5",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "IngCrowd Japanese conversations and LibriVox readings, Apple M4 CPU",
+      "metric": "Q3 mixed · 27 short dialogue clips · edits per 1,741 characters",
+      "value": 515
+    },
+    {
+      "task": null,
+      "dataset": "IngCrowd Japanese conversations and LibriVox readings, Apple M4 CPU",
+      "metric": "Q4_K · 27 short dialogue clips · edits per 1,741 characters",
+      "value": 503
+    },
+    {
+      "task": null,
+      "dataset": "IngCrowd Japanese conversations and LibriVox readings, Apple M4 CPU",
+      "metric": "Q3 mixed · 6 long dialogue excerpts · edits per 2,568 characters",
+      "value": 871
+    },
+    {
+      "task": null,
+      "dataset": "IngCrowd Japanese conversations and LibriVox readings, Apple M4 CPU",
+      "metric": "Q4_K · 6 long dialogue excerpts · edits per 2,568 characters",
+      "value": 833
+    },
+    {
+      "task": null,
+      "dataset": "IngCrowd Japanese conversations and LibriVox readings, Apple M4 CPU",
+      "metric": "Q3 mixed · 2 LibriVox readings · edits per 1,109 characters",
+      "value": 187
+    },
+    {
+      "task": null,
+      "dataset": "IngCrowd Japanese conversations and LibriVox readings, Apple M4 CPU",
+      "metric": "Q4_K · 2 LibriVox readings · edits per 1,109 characters",
+      "value": 179
+    },
+    {
+      "task": null,
+      "dataset": "IngCrowd Japanese conversations and LibriVox readings, Apple M4 CPU",
+      "metric": "Q3 mixed · bytes",
+      "value": 295117920
+    },
+    {
+      "task": null,
+      "dataset": "IngCrowd Japanese conversations and LibriVox readings, Apple M4 CPU",
+      "metric": "Q4_K · bytes",
+      "value": 386398304
+    }
+  ],
+  "sources": []
+}

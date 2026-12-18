@@ -2,103 +2,98 @@
 
 ## Resumen
 
-Nemotron-3.5-Super-VL-120B-A12B Zero-KV v4 es un drafter de decodificacion especulativa (speculative decoding) entrenado por el equipo liderado por `@avifenesh` para el modelo base `nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16`, un transformer hibrido de 88 capas con arquitectura Latent-MoE (40 capas Mamba-2, 40 capas MoE con 512 expertos y top-22, y 8 capas GQA). El drafter no es un modelo autonomo: es un cabezal auxiliar de 92,39 millones de parametros que propone tokens candidatos que el modelo grande verifica, acelerando la generacion sin alterar la distribucion de salida.
+Nemotron-3.5-Super-VL-120B-A12B-ZeroKV-v4 es un cabezal de borrador (draft head) de 92.394.496 parámetros entrenado por Avifenesh para acelerar la inferencia del modelo objetivo NVIDIA Nemotron-3.5-Super-VL-120B-A12B-BF16 mediante decodificación especulativa. No es un modelo generativo autónomo: se trata de un componente auxiliar que predice tokens candidatos que el modelo grande verifica, reduciendo la latencia de generación sin modificar los pesos del objetivo.
 
-La innovacion principal es que el drafter lee unicamente las cuatro caches KV superiores del modelo objetivo (capas GQA `[47, 58, 69, 78]`) sin mantener cache KV o SSM propia ("Zero-KV"), lo que reduce su huella a 176,24 MiB en BF16 (61 tensores). Segun la model card, es 31,4 veces mas pequeno que el cabezal MTP de 2,9B que NVIDIA distribuye con el modelo base, y aun asi reporta mayor throughput servido y un 20,5% mas de capacidad de tokens en cache KV (2.180.352 frente a 1.810.176 tokens con `K=1`).
+El componente se desarrolló en el marco de la competición White Circle Halo y se apoya en la técnica ZeroKV y en la arquitectura híbrida Nemotron-H del modelo base. El repositorio contiene únicamente el archivo `model.safetensors` con el cabezal (0,2 GB), pensado para servirse junto al objetivo BF16 con código de despliegue específico sobre vLLM.
 
-El modelo fue entrenado en el contexto de la competicion White Circle Halo (pista `ft-nemotron`) y esta pensado para despliegues en produccion con vLLM sobre el modelo base. Su relevancia practica es directa: permite acelerar la inferencia de un modelo de 120B con parametros activos de 12B sin anadir memoria significativa ni sacrificar calidad, algo critico en entornos con GPUs limitadas o alta concurrencia.
+Su relevancia radica en que demuestra que la técnica Tether transfiere a objetivos híbridos de mayor escala (120B con 12B activos) y reporta un rendimiento de 813,18 tok/s geométricos frente a 755,96 tok/s del MTP de la release y 590,17 tok/s en modo plano, sobre cuatro GPU RTX PRO 6000.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Drafter de decodificacion especulativa sobre modelo hibrido Nemotron-H (Mamba-2 + Latent-MoE + GQA); lee caches KV GQA del objetivo |
-| Parametros totales | 92.394.496 (92,39M) |
-| Parametros activos | No aplica (el drafter no es MoE; el modelo base tiene 12B activos) |
-| Longitud de contexto | No disponible de forma explicita; las secuencias de entrenamiento son de 4K tokens empaquetados |
-| Tipos de cuantizacion | No disponible (pesos publicados en BF16) |
-| Idiomas soportados | No disponibles |
-| Licencia | nvidia-open-model-license (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | safetensors (BF16, 61 tensores, 176,24 MiB) |
+| Arquitectura | Cabezal de decodificacion especulativa sobre objetivo hibrido Nemotron-H (MoE) |
+| Parametros totales | 92.394.496 (solo el cabezal de borrador) |
+| Parametros activos | No disponible (el objetivo declara 12B activos; el cabezal no detalla activos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en BF16 segun el modelo base) |
+| Idiomas soportados | No disponible |
+| Licencia | OpenMDW 1.1 (sujeta a los terminos del modelo base) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El drafter se acopla al modelo objetivo `NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16` (revision `fb0ee0bc6b3f70342afd8d84cb80dbadbaa8a1fe`), un transformer hibrido de 88 capas compuesto por 40 capas Mamba-2, 40 capas Latent-MoE con 512 expertos y enrutamiento top-22, y 8 capas de atencion GQA. La estrategia Zero-KV consiste en que el drafter consume las caches KV de las cuatro capas GQA superiores (`[47, 58, 69, 78]`) del modelo objetivo y no mantiene cache KV ni estado SSM propio, con 0,00 bytes de cache adicional. Esto lo hace extremadamente ligero en memoria frente a alternativas que replican estado interno.
+El cabezal opera como modelo borrador para decodificación especulativa sobre el objetivo congelado NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16, que emplea una arquitectura híbrida Nemotron-H con mezcla de expertos (120B totales, 12B activos). El componente lee los estados del objetivo y, junto con la técnica ZeroKV, propone tokens candidatos que el modelo grande valida. No se dispone de detalles sobre el número de capas, dimensión de atención ni mecanismo interno del cabezal.
 
-El entrenamiento se realizo sobre 17.780 conversaciones on-policy greedily decodificadas y disjuntas por SHA-256, empaquetadas en 4.096 secuencias de 4K tokens durante 12 epocas, lo que supone aproximadamente 195 millones de tokens. La extraccion de caracteristicas se hizo con el trunk congelado mediante Halo `Pure ETP=4`, y la optimizacion uso D-PACE con perdida Soft-KL sobre 4 GPUs en DDP. El resultado reportado es una aceptacion greedy de 0,5982 en el conjunto de validacion de 6 slots, con solapamiento TV de 0,5407 y un `tau` de bloque Top-64 de 3,4590, con aceptacion por slot de `[0,7938; 0,7042; 0,6028; 0,5301; 0,4694; 0,4145]`.
+El entrenamiento se realizó sobre un corpus de 17.780 conversaciones: 4.000 generadas localmente con paralelismo tensorial en cuatro GPU, 12.000 mediante un generador de API en Nebius Token Factory y 1.780 en Baseten. El cabezal se entrenó sobre estados cacheados del objetivo durante 12 épocas con un entrenador DDP de estado dual. El dataset de exportación (`Avifenesh/nemotron-tether-onpolicy-multidomain`) omite algunos campos de respuesta. No se reporta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Decodificacion especulativa: propone tokens candidatos que el modelo base verifica, acelerando la generacion sin modificar la distribucion final.
-- Feedback de tokens Top-64: el drafter incorpora informacion de los tokens mas probables del objetivo para mejorar la aceptacion.
-- Lectura de caches GQA del objetivo: consume las cuatro caches KV superiores sin mantener estado propio.
-- Integracion con vLLM: disenado para el runtime `halo:vllm-0.32.0` con tensor parallelism.
-- Soporte de decodificacion greedy y con temperatura (el entrenamiento y las metricas se centran en greedy).
-- No es un modelo autonomo: no genera texto por si solo ni soporta tool calling, agentes, vision ni audio de forma independiente.
-- Capacidades multilingues: no disponibles (heredadas del modelo base, no documentadas para el drafter).
+- Decodificación especulativa: propone tokens candidatos para el objetivo Nemotron 3.5 Super VL 120B, acelerando la generación.
+- Integración con vLLM mediante código de servicio específico (`serve_vllm_zero_kv.py`).
+- Compatibilidad con la técnica ZeroKV y con el esquema Tether de estado dual.
+- No genera texto de forma autónoma: requiere el modelo objetivo BF16 para producir salidas.
+- Capacidades multimodales, de visión, tool calling o agentes: no disponibles en el cabezal; dependen del objetivo.
+- Soporte multilingüe: no disponible.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion: desplegar el modelo base de 120B con el drafter en vLLM para reducir la latencia por token; la model card reporta 813,18 tok/s de geomean en 36 celdas frente a 590,17 tok/s sin drafter (1,38x).
-- Servicio de chat de baja latencia: con `C=1` el drafter alcanza 1,77x frente a vLLM plano, lo que lo hace adecuado para asistentes interactivos donde el tiempo hasta el primer token y la fluidez importan.
-- Escenarios con concurrencia alta: al no consumir cache KV adicional, permite mantener mas tokens en cache (2.180.352 frente a 1.810.176) y atender mas peticiones simultaneas en la misma GPU.
-- Despliegues con VRAM ajustada: su tamano de 176,24 MiB permite anadir aceleracion sin reasignar memoria significativa, a diferencia del cabezal MTP de 2,9B (5,5 GiB).
-- Investigacion en decodificacion especulativa: sirve como referencia reproducible para estudiar drafters Zero-KV y feedback Top-64 sobre arquitecturas hibridas Mamba-2/MoE.
-- Evaluacion comparativa de cabezales MTP: util para medir el impacto de sustituir el MTP oficial de NVIDIA por un drafter mas pequeno en terminos de throughput y aceptacion.
-- Pipelines de generacion por lotes: el throughput sostenido de 796,80-813,18 tok/s en TP=4 con 4x RTX PRO 6000 Blackwell lo hace apto para procesamiento batch de documentos largos.
+- Aceleración de inferencia en producción con vLLM: desplegar el cabezal junto al objetivo BF16 para reducir la latencia por token en cargas de generación de texto de gran volumen, aprovechando el throughput medido de 813,18 tok/s geométricos en cuatro RTX PRO 6000.
+- Servicio de chat de alta concurrencia: usar la decodificación especulativa para sostener sesiones multi-turno con menor tiempo de respuesta, siempre que el objetivo y el cabezal se sirvan conjuntamente.
+- Evaluación de técnicas de decodificación especulativa: reproducir la matriz de 36 cargas de trabajo y comparar el plan dinámico frente al MTP de la release y al modo plano.
+- Investigación en transferencia de borradores: validar cómo Tether se comporta al escalar de un borrador de 30B a un objetivo híbrido de 120B.
+- Benchmarking de infraestructura: medir throughput y escalado en clústeres con GPU RTX PRO 6000 o superiores usando el resumen de ejecución publicado.
+- Integración en pipelines de generación por lotes: emplear el plan dinámico para maximizar tokens por segundo en tareas offline donde la latencia media importa más que la latencia por petición.
 
 ## Benchmarks y rendimiento
 
-Datos reportados en la model card con `halo:vllm-0.32.0`, `TP=4` sobre 4x RTX PRO 6000 Blackwell, matriz de 36 celdas:
-
-| Configuracion | Geomean 36 celdas (tok/s) | Aceleracion vs vLLM plano | Aceleracion a C=1 | Victorias vs plano | Comparacion vs MTP 2,9B |
-|---|---|---|---|---|---|
-| Zero-KV v4 (`1-16:3,17-32:2,33-128:1`) | 813,18 | 1,3779x (590,17 tok/s base) | 1,7659x | 36/36 | +7,57% (755,96 tok/s), 26/36 celdas |
-| Zero-KV v4 (`1-32:2,33-128:1`) | 796,80 | 1,3501x | 1,6233x | 36/36 | +5,40% |
-
-| Metrica de aceptacion (held-out, 6 slots) | Valor |
+| Metrica | Valor |
 |---|---|
-| Aceptacion greedy | 0,5982 |
-| Solapamiento TV | 0,5407 |
-| Top-64 block tau | 3,4590 |
-| Aceptacion por slot | 0,7938 / 0,7042 / 0,6028 / 0,5301 / 0,4694 / 0,4145 |
+| Throughput plan dinamico (36 cargas, 4x RTX PRO 6000) | 813,18 tok/s (geometrico) |
+| Throughput MTP de la release | 755,96 tok/s |
+| Throughput modo plano (Plain) | 590,17 tok/s |
+| Throughput Tether a K=1 fijo | 739,75 tok/s |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible; las metricas anteriores son de rendimiento y aceptacion del drafter, no del modelo base.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor advierte que estas cifras miden throughput y no establecen salidas equivalentes ni igual calidad de respuesta.
 
 ## Requisitos de hardware
 
-- VRAM del drafter: 176,24 MiB en BF16 (61 tensores), sin cache KV ni SSM adicional.
-- VRAM total: dominada por el modelo base de 120B (12B activos); el drafter anade una huella marginal.
-- GPUs de referencia en la model card: 4x RTX PRO 6000 Blackwell con `TP=4` y `--gpu-memory-utilization 0.88`.
-- Cabe en GPU consumer: el drafter por si solo si, pero el modelo base de 120B no cabe en una unica GPU consumer; se requiere tensor parallelism o cuantizacion del base.
-- Opciones de despliegue: vLLM con el script `scripts.inference.serve_vllm_zero_kv` del repositorio del autor; el tag `halo:vllm-0.32.0` indica la version de runtime validada.
-- Latencia y throughput: 813,18 tok/s geomean a TP=4 (configuracion `1-16:3,17-32:2,33-128:1`); 1,77x a `C=1` frente a vLLM plano.
+- VRAM estimada: no disponible para el cabezal aislado; el objetivo BF16 de 120B requiere infraestructura de múltiples GPU (el autor usó cuatro RTX PRO 6000 para las pruebas de servicio).
+- GPU recomendadas: RTX PRO 6000 (configuración de referencia del autor); GPU de clase A100/H100 no confirmadas en la información disponible.
+- Cabe en GPU de consumo: no disponible; el objetivo de 120B BF16 no cabe en GPU de consumo individual.
+- Opciones de despliegue: vLLM con el código `serve_vllm_zero_kv.py` de la rama de submission; llama.cpp, Ollama y TGI no están confirmados.
+- Latencia y throughput: 813,18 tok/s geométricos en plan dinámico sobre cuatro RTX PRO 6000 y 36 cargas de trabajo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Cache adicional | Throughput reportado | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Zero-KV v4 (este) | 92,39M | Drafter especulativo Zero-KV | 0,00 bytes | 813,18 tok/s geomean (TP=4) | nvidia-open-model-license |
-| Release MTP de NVIDIA | 2,9B (5,5 GiB) | Cabezal MTP oficial | No disponible | 755,96 tok/s geomean | nvidia-open-model-license |
-| vLLM plano (sin drafter) | No aplica | Inferencia estandar | No aplica | 590,17 tok/s geomean | No aplica |
-
-La comparativa se limita al ecosistema del propio modelo base; no se dispone de datos de otros drafters comparables en la informacion proporcionada.
+| Nemotron-3.5-Super-VL-120B-A12B-ZeroKV-v4 (este) | 92,4M (borrador) | No disponible | 813,18 tok/s (plan dinamico) | OpenMDW 1.1 | Hugging Face |
+| Nemotron-3.5-Lightning-30B-A3B-Tether | 30B (borrador) | No disponible | No disponible | No disponible | Hugging Face (entrada Halo) |
+| MTP de la release del objetivo | No disponible | No disponible | 755,96 tok/s | Sujeta al objetivo | Incluido en la release |
+| Modo plano del objetivo | 120B (12B activos) | No disponible | 590,17 tok/s | Terminos NVIDIA | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere el modelo base `nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16` en la revision indicada para funcionar.
-- Dependencia de runtime: validado con `halo:vllm-0.32.0`; otras versiones de vLLM pueden no soportar la integracion Zero-KV.
-- Las metricas de aceptacion (0,5982 greedy) implican que una parte relevante de las propuestas se rechaza; el beneficio depende del regimen de decodificacion.
-- El entrenamiento se realizo sobre conversaciones on-policy greedy; el comportamiento con muestreo estocastico o temperaturas altas no esta documentado.
-- Idiomas soportados no disponibles: el drafter hereda el comportamiento linguistico del base, sin garantias propias.
-- Licencia `nvidia-open-model-license`: revisar las condiciones para uso comercial y redistribucion antes de desplegar en produccion.
-- Riesgo de alucinacion: no aplica de forma directa al drafter (el base verifica), pero el modelo subyacente conserva sus propios sesgos y riesgos.
-- Sin descargas ni likes en Hugging Face en el momento de la consulta: ecosistema de validacion limitado y poca evidencia externa independiente.
-- Los benchmarks proceden del propio autor y de una unica configuracion de hardware (4x RTX PRO 6000 Blackwell); la extrapolacion a otras GPUs no esta verificada.
+- El repositorio contiene solo el cabezal de borrador; sin el objetivo BF16 y el código de servicio no produce salidas utilizables.
+- Las cifras de throughput no garantizan igualdad de salidas ni de calidad frente al MTP de la release.
+- El dataset de exportación omite algunos campos de respuesta, lo que limita la reproducción exacta del entrenamiento.
+- La licencia OpenMDW 1.1 se aplica bajo los términos del modelo base; los pesos del objetivo siguen siendo de NVIDIA y su uso comercial depende de dichos términos.
+- No hay información sobre sesgos, alucinación, idiomas soportados ni longitud de contexto del cabezal.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto de competición, no un modelo con soporte de producción verificado.
+- Riesgo de alucinación y sesgos: no disponibles para el cabezal; heredados del objetivo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Avifenesh/Nemotron-3.5-Super-VL-120B-A12B-ZeroKV-v4
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16
-- Dataset de entrenamiento: https://huggingface.co/datasets/Avifenesh/nemotron-zerokv-onpolicy-multidomain
-- Licencia NVIDIA Open Model: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16/tree/fb0ee0bc6b3f70342afd8d84cb80dbadbaa8a1fe
+- Borrador 30B (entrada Halo): https://huggingface.co/Avifenesh/Nemotron-3.5-Lightning-30B-A3B-Tether
+- Writeup: https://huggingface.co/spaces/Avifenesh/nemotron-tether
+- Notas de reproduccion: https://github.com/avifenesh/halo/blob/ft-nemotron-dualstate/competition/tether/README.md
+- Submission: https://github.com/avifenesh/halo/blob/ft-nemotron-dualstate/competition/submission.yaml
+- Generador de API: https://github.com/avifenesh/halo/blob/ft-nemotron-dualstate/scripts/data/harvest_120b_api_parallel.py
+- Entrenador: https://github.com/avifenesh/halo/blob/ft-nemotron-dualstate/scripts/training/train_dual_state_cached_ddp.py
+- Codigo de servicio: https://github.com/avifenesh/halo/blob/ft-nemotron-dualstate/scripts/inference/serve_vllm_zero_kv.py
+- Resumen de ejecucion: https://github.com/avifenesh/halo/blob/ft-nemotron-dualstate/artifacts/nemotron_120b_v4/vllm_120b_matrix_summary.json
+- Dataset: https://huggingface.co/datasets/Avifenesh/nemotron-tether-onpolicy-multidomain
+- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/

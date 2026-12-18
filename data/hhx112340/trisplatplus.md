@@ -2,101 +2,108 @@
 
 ## Resumen
 
-TriSplat++ no es un modelo de lenguaje: es un artefacto de pesos asociado al proyecto de investigación TriSplat++, orientado a renderizado neuronal y reconstrucción 3D con representaciones gaussianas. El repositorio `hhx112340/trisplatplus` (0,2 GB) publica un único fichero, `weights/trisplatpp_lgtm_step2700.ckpt`, un checkpoint de PyTorch Lightning de 149 MiB correspondiente al paso global 2700 del experimento `exp_lgtm10k_train`.
+TriSplat++ es un proyecto de investigacion sobre reconstruccion y renderizado novel-view basado en triangle splatting y el backbone de profundidad DA3-GIANT-1.1. El repositorio de Hugging Face `hhx112340/trisplatplus` no contiene un modelo de lenguaje, sino artefactos de entrenamiento: checkpoints parciales (solo cabezas), graficas de analisis y comparativas visuales. El checkpoint destacado es `trisplatpp_stage1_v6_near005_floor4_s250.ckpt`, de 186,11 MiB en FP32 con 266 tensores.
 
-El checkpoint contiene exclusivamente la cabeza de salida entrenada DA3/TSDPT, con 92 tensores bajo el prefijo `encoder.da3.model.gs_head.*`. No incluye el backbone DA3-GIANT-1.1, ni el codificador de cámara, ni las ramas de profundidad y features, ni un modelo autónomo completo. Para ejecutarlo es obligatorio emparejarlo en tiempo de ejecución con el checkpoint completo DA3-GIANT-1.1 y con el código de TriSplat++, que aporta la implementación de remapeado de texturas LGTM.
+La relevancia actual del proyecto reside en su objetivo tecnico: reducir los huecos (holes) de cobertura en el renderizado de escenas con primitivas triangulares, manteniendo la calidad de interpolacion y extrapolacion de vistas. Para ello introduce un plano cercano seguro (`near_plane=0.05`), un suelo de escala subpixel (`triangle_scale_floor=4.0`) y un fallback de cobertura a dos pasadas diferenciable en el decodificador.
 
-Su relevancia es, por tanto, estrictamente de investigación y reproducibilidad: permite reproducir la apariencia de referencia ("LGTM") del pipeline TriSplat++ sin redistribuir el backbone, que se descarga por separado. El autor publica además el SHA-256 del binario (`9fa4c3011bf8aff893a18768330855a4c27b19c413c3ff11cba40ad653331981`) para verificar integridad. No hay pipeline declarado, ni licencia, ni idiomas, ni métricas publicadas.
+Es importante senalar que estos checkpoints son artefactos de solo cabeza y deben combinarse en tiempo de ejecucion con el checkpoint completo `DA3-GIANT-1.1`; no son modelos autonomos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza de salida DA3/TSDPT para gaussian splatting (`gs_head`), dependiente del backbone DA3-GIANT-1.1 y del código TriSplat++; arquitectura completa no disponible |
-| Parámetros totales | no disponible (el artefacto publicado pesa 149 MiB y contiene solo la cabeza de salida; el backbone no se incluye) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica / no disponible (modelo de visión y renderizado, no de texto) |
-| Tipos de cuantización | no disponible (solo se publica el checkpoint Lightning original; no hay versiones cuantizadas) |
-| Idiomas soportados | no disponible / no aplica (no es un modelo lingüístico) |
-| Licencia | no disponible (la model card no especifica licencia) |
-| Formato de pesos | Checkpoint de PyTorch Lightning (`.ckpt`), 149 MiB, trackeado con Git LFS; `state_dict` con 92 tensores bajo `encoder.da3.model.gs_head.*` |
-| Paso global del checkpoint | 2700 |
-| Experimento de origen | `exp_lgtm10k_train`, ejecución `2026-08-28_11-58-26` |
-| SHA-256 | `9fa4c3011bf8aff893a18768330855a4c27b19c413c3ff11cba40ad653331981` |
-| Variables de entorno requeridas | `DA3_CHECKPOINT` (ruta a DA3-GIANT-1.1) y `TRISPLATPP_CHECKPOINT` (ruta al `.ckpt`) |
-| Tamaño del repositorio | 0,2 GB |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Head-only sobre backbone DA3-GIANT-1.1 con triangle splatting (TSDPT nativo) y UNet de refinado de normales a 4 escalas |
+| Parametros totales | no disponible (checkpoint de 186,11 MiB en FP32, 266 tensores) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (checkpoint distribuido en FP32) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | `.ckpt` (checkpoint PyTorch, FP32) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe un artefacto de tipo *head-only*: la red se compone de un backbone DA3-GIANT-1.1 (Depth Anything 3) más un conjunto de ramas (codificador de cámara, ramas de profundidad y de features) y una cabeza gaussiana `gs_head` que produce la representación de splats. Lo único entrenado y publicado aquí es esa cabeza, con 92 tensores. La model card indica explícitamente que el `state_dict` no contiene el backbone ni un modelo autónomo, y que la implementación de remapeado de texturas LGTM reside en el repositorio de TriSplat++ y debe construirse a través de su ruta de código.
+El artefacto incluye cuatro modulos: `encoder.da3.model.gs_head.*` (78 tensores, ajustado 250 pasos con `near_plane=0.05` y `triangle_scale_floor=4.0` sobre el split de entrenamiento DL3DV de 540 escenas), `encoder.texture_head.*` (14 tensores, `texture_fix_layout=true`), `encoder.highfreq_opacity_head.*` (12 tensores, cabeza de opacidad residual a resolucion completa con 12 canales) y `encoder.normal_refiner.*` (162 tensores, UNet `NormalRefinementHead` adaptado de DA3 a TriSplat, preservado de `nr500`). No se incluyen pesos redundantes del backbone DA3 ni de profundidad.
 
-No se especifican en la información proporcionada el número de tokens o imágenes de entrenamiento, la composición del dataset (el nombre del experimento, `exp_lgtm10k_train`, sugiere un corpus de aproximadamente 10 000 elementos, pero no se confirma), ni si hubo etapas de RLHF, DPO o ajuste preferencial —poco probables en un modelo de renderizado—. Tampoco se detalla si se empleó decodificación especulativa, atención lineal u otra innovación de eficiencia. El único dato de entrenamiento verificable es el paso global alcanzado (2700) y la existencia de una apariencia de referencia validada como "LGTM" (looks good to me) por el autor.
+El entrenamiento de la etapa 1 v6 se realizo en 250 pasos sobre el split de entrenamiento completo de DL3DV (540 escenas, sin escenas held-out). Las innovaciones tecnicas documentadas son: (1) descenso del cull de profundidad central en CUDA de `0.2f` a `0.05f` con guarda por vertice (`p_hom.w > 0.01f` en `forward.cu`), que elimina el 45,25 % de huecos solo-DA3 (84,9 % en `lobby`) sin NaN/Inf ni explosiones; (2) suelo de escala subpixel `triangle_scale_floor=4.0`; y (3) fallback de cobertura a dos pasadas diferenciable en el decodificador (`C_out = C_1 + (1 - alpha_1) * (C_2 - bg)`) sobre los mismos 602.112 primitivos, con un coste de +4,8 ms/vista. Requiere recompilar `submodules/diff-triangle-rasterization` desde la rama `train/stage1-v4-minimal`.
 
 ## Capacidades
 
-- Predicción de una representación gaussiana 3D mediante la cabeza `gs_head` sobre features del backbone DA3-GIANT-1.1.
-- Reconstrucción y renderizado de apariencia a partir de imágenes, dentro del pipeline TriSplat++ (síntesis de vistas noveles).
-- Remapeado de texturas mediante la implementación LGTM incluida en el repositorio de código, no en el checkpoint.
-- Integración con el codificador de cámara y las ramas de profundidad/features del backbone DA3, que deben aportarse por separado.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión por comprensión, tool calling, capacidades de agente, soporte multilingüe ni modo de razonamiento explícito.
-- No incluye procesado multimodal de entrada/salida textual: su dominio es geométrico y visual.
+- Renderizado novel-view de escenas 3D mediante triangle splatting.
+- Interpolacion y extrapolacion de vistas (evaluado a 224x448 con `T=5.0, sh_degree=0`).
+- Reduccion de huecos de cobertura mediante plano cercano seguro y fallback a dos pasadas.
+- Refinado de normales a 4 escalas mediante UNet.
+- Cabeza de opacidad residual de alta frecuencia a resolucion completa (12 canales).
+- No es un modelo de lenguaje: no soporta generacion de texto, codigo, tool calling ni agentes.
 
 ## Casos de uso
 
-- Reproducción de resultados de investigación: cargar el checkpoint con `TRISPLATPP_CHECKPOINT` y apuntar `DA3_CHECKPOINT` a DA3-GIANT-1.1 permite replicar exactamente la apariencia de referencia del experimento `exp_lgtm10k_train` en el paso 2700, verificación facilitada por el SHA-256 publicado.
-- Comparación de cabezas gaussianas: al ser un artefacto aislado de 149 MiB, sirve para evaluar variantes de `gs_head` manteniendo fijo el backbone y el resto del pipeline, aislando el efecto de la cabeza en la calidad de render.
-- Síntesis de vistas noveles en investigación académica: el pipeline reconstruye escenas y genera vistas desde ángulos no observados, un caso típico de evaluación con métricas tipo PSNR/SSIM/LPIPS (aunque este repositorio no publica ninguna).
-- Desarrollo de herramientas de captura 3D: usar el modelo como componente de un *pipeline* de fotogrametría neuronal para convertir conjuntos de fotografías en representaciones gaussianas editables.
-- Integración en visores y motores de render en tiempo real: exportar las gaussianas resultantes a un visor de splatting para previsualización interactiva de escenas reconstruidas.
-- Estudios de remapeado de texturas: la ruta LGTM permite investigar cómo se reasignan texturas sobre geometría reconstruida, útil en pipelines de assets para videojuegos o efectos visuales.
-- Auditoría y verificación de artefactos: el hash SHA-256 y la separación explícita entre cabeza y backbone permiten validar la cadena de custodia de pesos en entornos de investigación con requisitos de trazabilidad.
-- Base para *fine-tuning* de cabezas específicas: al ser solo una cabeza, es un punto de partida ligero para ajustar la salida gaussiana a un dominio concreto sin reentrenar DA3-GIANT-1.1.
+- Reconstruccion de escenas 3D a partir de conjuntos de imagenes: el modelo genera primitivas triangulares y las renderiza para sintetizar vistas nuevas, util en pipelines de fotogrametria y gemelos digitales.
+- Evaluacion de investigacion en novel-view synthesis: permite comparar configuraciones (`near_plane`, `triangle_scale_floor`, una o dos pasadas) sobre el mismo conjunto de primitivos y medir PSNR, SSIM y LPIPS.
+- Post-procesado de mallas y superficies: al no duplicar primitivos, el fallback a dos pasadas preserva los pipelines de malla conectada aguas abajo.
+- Prototipado de renderizado en tiempo casi real: el coste adicional de +4,8 ms/vista hace viable la inferencia interactiva en GPU de datacenter.
+- Benchmarking reproducible: los scripts `eval_stage1_vs_trisplat.py` permiten reproducir las comparativas frente a TriSplat oficial.
+- Investigacion sobre cobertura y artefactos de rasterizacion: las guardas de plano cercano y el suelo de escala sirven como referencia para corregir huecos y micro-slits en otros rasterizadores diferenciables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente identifica el checkpoint como la "apariencia de referencia LGTM", sin cifras de PSNR, SSIM, LPIPS ni comparaciones cuantitativas frente a otros métodos.
+Benchmark held-out de 4 escenas (224x448, `T=5.0, sh_degree=0`):
+
+| Modelo / checkpoint | Ajustes | PSNR interp (negro / blanco) | SSIM (blanco) | LPIPS (blanco) | Alpha / huecos (<0,5) |
+|---|---|---|---|---|---|
+| TriSplat (referencia) `dl3dv_trisplat.ckpt` | `near=0.2` | 23,71 / 23,53 | 0,820 | 0,186 | 0,996 / 0,11 % |
+| Legacy `trisplatpp_lgtm_step2700.ckpt` | `near=0.2` | 20,01 / 20,42 | 0,762 | 0,270 | 0,966 / 2,28 % |
+| Stage 1 v4 (8xA800 DDP, paso 5000) | `near=0.2` | 21,22 / 21,50 | 0,8215 | 0,2084 | 0,9736 / 1,97 % |
+| `trisplatpp_stage1_v4_ddp8_nr500.ckpt` | `near=0.2, fl=0` (1 pasada) | 21,60 / 21,82 | 0,8305 | 0,1961 | 0,9763 / 1,79 % |
+| `trisplatpp_stage1_v4_ddp8_nr500.ckpt` (sin reentrenar) | `near=0.05, fl=4.0` (1 pasada) | 22,89 / 22,70 | 0,839 | 0,186 | 0,991 / 0,59 % |
+| `trisplatpp_stage1_v6_near005_floor4_s250.ckpt` | `near=0.05, fl=4.0` (1 pasada) | 22,77 / 22,56 | 0,844 | 0,177 | 0,984 / 0,75 % |
+| `trisplatpp_stage1_v6_near005_floor4_s250.ckpt` + 2 pasadas | `near=0.05, fl=4.0` + 2 pasadas | 23,83 / 23,75 | 0,853 | 0,165 | 0,999 / 0,07 % |
+
+Validacion completa de 43 escenas held-out (172 vistas de interpolacion + 86 de extrapolacion, 224x448):
+
+| Modelo / ajustes | PSNR interp (negro / blanco) | SSIM (blanco) | LPIPS (blanco) | Alpha | <0,99 | Huecos (<0,50) | PSNR extrap / huecos |
+|---|---|---|---|---|---|---|---|
+| TriSplat oficial (`near=0.2`) | 21,89 / 21,75 | 0,7075 | 0,2392 | 0,9939 | 6,26 % | 0,31 % | no disponible |
+| TriSplat oficial (`near=0.05`) | 22,17 / 22,00 | 0,7116 | 0,2334 | 0,9964 | 5,86 % | 0,15 % | no disponible |
+| `nr500` (`near=0.2, fl=0`, 1 pasada) | 19,14 / 19,39 | 0,6829 | 0,2676 | 0,9604 | 10,17 % | 3,22 % | no disponible |
+| `nr500` (`near=0.05, fl=4.0`, 1 pasada) | 20,07 / 20,24 | 0,6980 | 0,2503 | 0,9812 | 6,17 % | 1,45 % | 13,54 / 15,55 % |
+| `v6_s250` + 2 pasadas (por defecto `m=2, fl=6, p=0.01`) | 21,13 / 21,15 | 0,7189 | 0,2300 | 0,9953 | 0,77 % | 0,45 % | 15,30 / 8,46 % |
+| `v6_s250` + 2 pasadas (fuerte `m=2.5, fl=8, p=0.0`) | 21,30 / 21,27 | 0,7183 | 0,2306 | 0,9975 | 0,47 % | 0,24 % | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM para la cabeza: el artefacto ocupa 149 MiB, por lo que los pesos de `gs_head` suponen del orden de 0,15 GB en el formato original del checkpoint.
-- VRAM total: no disponible. Depende por completo del backbone DA3-GIANT-1.1 y de las ramas de profundidad y features, cuyo tamaño no se especifica en la información proporcionada. La VRAM necesaria es sustancialmente mayor que la del artefacto publicado.
-- GPU recomendadas: no disponible en la información. Al tratarse de un modelo de renderizado con backbone de gran tamaño, el requisito vendrá determinado por DA3-GIANT-1.1, no por esta cabeza.
-- ¿Cabe en GPU de consumo? No se puede determinar con los datos disponibles; la cabeza sola sí, el sistema completo no se puede estimar.
-- Opciones de despliegue: no aplican vLLM, llama.cpp, Ollama ni TGI (no es un LLM). El despliegue requiere PyTorch/Lightning y la ruta de código de TriSplat++, con `DA3_CHECKPOINT` y `TRISPLATPP_CHECKPOINT` configurados.
-- Latencia y throughput: no disponible.
-- Almacenamiento: el repositorio completo ocupa 0,2 GB; el backbone DA3-GIANT-1.1 debe almacenarse aparte.
+- VRAM estimada: no disponible de forma explicita. El checkpoint ocupa 186,11 MiB en FP32, pero la inferencia requiere cargar ademas el backbone completo `DA3-GIANT-1.1`, cuyo consumo no se detalla.
+- GPU recomendadas: no disponible. El entrenamiento documentado se realizo con 8xA800 en DDP; la evaluacion usa `CUDA_VISIBLE_DEVICES=0`.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: scripts Python propios (`scripts/eval_stage1_vs_trisplat.py`) con el modulo CUDA `submodules/diff-triangle-rasterization` recompilado. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia: +4,8 ms/vista atribuibles al fallback a dos pasadas. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-La información proporcionada no incluye métricas ni especificaciones de alternativas, por lo que no es posible una comparación cuantitativa. A continuación se indica únicamente la naturaleza de los enfoques comparables, con los datos no disponibles.
-
-| Modelo / enfoque | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (PSNR interp, 43 escenas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TriSplat++ (este artefacto) | Cabeza gaussiana sobre backbone DA3 | no disponible (cabeza de 149 MiB) | no aplica | no disponible | Checkpoint head-only en Hugging Face, requiere DA3-GIANT-1.1 |
-| 3D Gaussian Splatting (optimización por escena) | Representación gaussiana explícita | no disponible | no aplica | no disponible | Implementaciones públicas de referencia |
-| Depth Anything 3 (DA3-GIANT-1.1) | Backbone de profundidad/geometría | no disponible | no aplica | no disponible | Requerido como dependencia, no incluido aquí |
-| Métodos feed-forward de reconstrucción 3D | Regresión directa de representación 3D | no disponible | no aplica | no disponible | no disponible |
+| TriSplat oficial (`near=0.2`) | no disponible | no disponible | 21,89 / 21,75 | no disponible | referencia publica |
+| TriSplat oficial (`near=0.05`) | no disponible | no disponible | 22,17 / 22,00 | no disponible | referencia publica |
+| TriSplat++ `v6_s250` + 2 pasadas | 266 tensores (head-only) | no disponible | 21,13 / 21,15 (defecto); 21,30 / 21,27 (fuerte) | no disponible | Hugging Face `hhx112340/trisplatplus` |
 
-No se dispone de datos de rendimiento comparativo (PSNR, SSIM, LPIPS, tiempos de inferencia) en la información proporcionada.
+En el benchmark de 4 escenas, `v6_s250` + 2 pasadas alcanza 23,83 / 23,75 PSNR y 0,07 % de huecos, frente a 23,71 / 23,53 y 0,11 % de TriSplat oficial. En el conjunto completo de 43 escenas, TriSplat oficial mantiene PSNR ligeramente superior en interpolacion, mientras que TriSplat++ reduce los huecos y mejora la extrapolacion (15,30 PSNR frente a 13,54 de `nr500`).
 
 ## Limitaciones y advertencias
 
-- El artefacto no es autónomo: sin el checkpoint completo DA3-GIANT-1.1 y el código de TriSplat++ no produce ninguna salida. Cargarlo de forma aislada fallará.
-- No existe licencia declarada en la información disponible, lo que impide determinar si se permite uso comercial. Trátese como no apto para producción hasta aclarar la licencia, tanto de este artefacto como la de DA3-GIANT-1.1.
-- No hay model card técnica completa: faltan datos de entrenamiento, composición del dataset, número de pasos totales y criterios de selección del checkpoint.
-- Riesgo de sobreajuste al experimento concreto: el checkpoint corresponde a un único paso (2700) de una única ejecución (`exp_lgtm10k_train`), sin validación cruzada publicada ni métricas de generalización.
-- Sesgos: no evaluados ni documentados. En modelos de reconstrucción 3D los sesgos se manifiestan como degradación sistemática en determinados materiales, iluminaciones o geometrías, pero no hay análisis disponible.
-- Riesgo de artefactos de renderizado: al no publicarse métricas, no se puede acotar la magnitud de *floaters*, aliasing o inconsistencias de textura.
-- Idiomas: no aplica; el modelo no procesa lenguaje natural. Las capacidades multilingües no están soportadas.
-- Reproducibilidad dependiente del entorno: requiere el backbone en una ruta concreta y versiones compatibles de las dependencias; los cambios de versión pueden invalidar la carga del `state_dict`.
-- Gestión de ficheros: el binario se distribuye vía Git LFS. Si el remoto no sirve LFS, hay que mantenerlo fuera de Git y exportar la ruta manualmente.
-- Verificación de integridad recomendada: comparar el SHA-256 publicado antes de usar el checkpoint, dado que se trata de un binario opaco.
-- Popularidad nula (0 descargas, 0 likes) y ausencia de pipeline declarado: no hay evidencia de uso en producción ni de mantenimiento.
+- Los checkpoints son head-only y no funcionan sin el backbone completo `DA3-GIANT-1.1`.
+- Requiere recompilar `submodules/diff-triangle-rasterization` desde la rama `train/stage1-v4-minimal`; sin ello, las guardas CUDA no estan activas.
+- Licencia no declarada en el repositorio: no hay garantia de uso comercial.
+- Modelo de investigacion con 0 descargas y 0 likes; no hay validacion de la comunidad.
+- El entrenamiento se realizo en 250 pasos sobre 540 escenas DL3DV; el riesgo de sobreajuste o de generalizacion limitada a otros dominios no esta evaluado.
+- En el conjunto completo de 43 escenas, el PSNR de interpolacion de TriSplat++ es inferior al de TriSplat oficial (21,13-21,30 frente a 21,89-22,17); la mejora se concentra en cobertura y extrapolacion.
+- No hay datos de sesgos, alucinacion ni soporte multilingue porque no es un modelo de lenguaje.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hhx112340/trisplatplus
-- Checkpoint de referencia DA3-GIANT-1.1 (dependencia obligatoria): ruta indicada por el autor como `/path/to/Depth-Anything-3/checkpoints/DA3-GIANT-1.1`, sin URL publicada en la información disponible.
-- Repositorio de código de TriSplat++ (contiene la implementación LGTM): mencionado en la model card, sin URL publicada en la información disponible.
-- Búsqueda web: no se han encontrado enlaces relevantes. Los resultados devueltos corresponden a páginas de ayuda de Facebook y no guardan relación con el modelo.
+- Hugging Face: https://huggingface.co/hhx112340/trisplatplus
+- Repositorio GitHub (rama de entrenamiento y evaluacion): https://github.com/hhx-jpg/trisplatplus/tree/train/stage1-v4-minimal
+- Comparativa visual `lobby_vs_trisplat.png`: assets/renders/v6_s250_vs_trisplat/lobby_vs_trisplat.png
+- Comparativa visual `classroom_vs_trisplat.png`: assets/renders/v6_s250_vs_trisplat/classroom_vs_trisplat.png
+- Comparativa visual `scene_11k_000132_1_vs_trisplat.png`: assets/renders/v6_s250_vs_trisplat/scene_11k_000132_1_vs_trisplat.png
+- Comparativa visual `scene_10k_000000_0_vs_trisplat.png`: assets/renders/v6_s250_vs_trisplat/scene_10k_000000_0_vs_trisplat.png
+- Distribucion de escala y opacidad: assets/plots/scale_opacity_v6_near005_floor4_s250.png

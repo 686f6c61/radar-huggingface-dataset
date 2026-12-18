@@ -2,94 +2,90 @@
 
 ## Resumen
 
-Qwen2.5-32B-Instruct-ARA-heretic-GGUF es una cuantización en formato GGUF del modelo richardyoung/Qwen2.5-32B-Instruct-ARA-heretic, a su vez derivado del Qwen2.5-32B-Instruct de Alibaba. El autor, richardyoung, publica esta versión orientada a ejecución local con llama.cpp y Ollama, empleando cuantizaciones generadas con imatrix. Se trata de un modelo de tipo "heretic" o "abliterated", es decir, una variante en la que se ha aplicado una técnica de edición de pesos para reducir los mecanismos de rechazo del modelo original, con el objetivo de obtener respuestas menos restrictivas.
+`richardyoung/Qwen2.5-32B-Instruct-ARA-heretic-GGUF` es una cuantización en formato GGUF del modelo `richardyoung/Qwen2.5-32B-Instruct-ARA-heretic`, un derivado de Qwen2.5-32B-Instruct (Alibaba) sometido a un proceso de "abliteration" y "heretic" que elimina o atenúa los mecanismos de rechazo del modelo original. El resultado es un modelo de lenguaje de 32.763.876.352 parámetros orientado a generación de texto conversacional sin las restricciones de contenido típicas de los modelos alineados.
 
-El modelo conserva la arquitectura transformer densa de Qwen2.5-32B, con aproximadamente 32.760 millones de parámetros y una ventana de contexto de 32.768 tokens en la familia original. La relevancia de esta ficha radica en que ofrece una alternativa ejecutable en hardware de consumo o en servidores modestos mediante cuantización, aunque con las advertencias propias de un modelo modificado: pérdida de alineamiento de seguridad, licencia heredada y acceso restringido en Hugging Face.
+El repositorio lo publica el usuario `richardyoung` con licencia Apache 2.0 y acceso restringido (gated), y su propósito declarado es la investigación. Al estar en GGUF, está pensado para su ejecución en llama.cpp y Ollama, lo que facilita su despliegue en hardware de consumo mediante cuantización. La información disponible no detalla la longitud de contexto, los tipos exactos de cuantización incluidos ni los datos de entrenamiento del proceso de abliteration.
 
-Es importante señalar que el repositorio está sujeto a acceso condicional (gated) y que la información pública disponible sobre el proceso exacto de abliteración, los datos de entrenamiento adicionales y los benchmarks específicos de esta variante es limitada. Los datos de arquitectura y contexto que se indican a continuación provienen de la familia Qwen2.5, no de una verificación directa sobre este repositorio.
+Es relevante ahora porque los modelos "abliterated" o "uncensored" se han popularizado en la comunidad de investigación para estudiar el comportamiento de los modelos sin alineación, evaluar sesgos y realizar experimentos de seguridad, aunque su uso en producción plantea riesgos legales y éticos importantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen2.5), con atención causal y RoPE |
-| Parametros totales | 32.763.876.352 (~32,8 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (familia Qwen2.5-32B; no verificado en esta variante) |
-| Tipos de cuantizacion | GGUF con cuantizaciones generadas mediante imatrix (el repo incluye múltiples niveles; relación exacta de ficheros no disponible) |
-| Idiomas soportados | en (según la model card); la familia Qwen2.5 soporta multilingüismo, pero esta variante declara solo inglés |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp / Ollama); el modelo base en safetensors |
-| Acceso | restringido (gated) en Hugging Face |
-| Tamaño del repo | 104,9 GB |
-| Descargas / likes | 207 / 0 |
+| Arquitectura | Transformer (derivada de Qwen2.5-32B-Instruct; detalles de la modificación no disponibles) |
+| Parametros totales | 32.763.876.352 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (variantes concretas no disponibles; se menciona imatrix en los tags) |
+| Idiomas soportados | Ingles (segun metadatos del Hub) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-32B-Instruct: un transformer denso con atención causal, normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE) para la codificación posicional. El modelo base fue entrenado por Alibaba con un corpus multilingüe de gran escala y posteriormente ajustado por instrucciones y preferencias (SFT y optimización de preferencias) para comportarse como asistente conversacional. Sobre esa base, el autor aplica una técnica de tipo "abliteration" para reducir la tendencia del modelo a rechazar peticiones, dando lugar a la variante ARA-heretic.
+El modelo parte de Qwen2.5-32B-Instruct, un transformer denso de 32.763.876.352 parámetros desarrollado por Alibaba. Sobre esa base, el autor aplica un proceso de "abliteration" (eliminación de direcciones de activación asociadas al rechazo) combinado con la metodología "heretic", que según los tags del repositorio produce un modelo "uncensored". No se dispone de información sobre el número de tokens utilizados en el proceso de modificación, la composición del dataset empleado ni si hubo etapas de RLHF o DPO adicionales.
 
-No se dispone de información pública detallada sobre el número exacto de tokens adicionales empleados en la modificación, la composición de los datos usados en el proceso heretic ni si se realizó un ajuste fino posterior. Tampoco se documenta en la información proporcionada si se aplicaron técnicas como decodificación especulativa o atención lineal; se trata de una arquitectura estándar de atención completa. Las cuantizaciones GGUF del repositorio se generaron con imatrix, un método que calibra los parámetros de cuantización a partir de datos de activación para preservar mejor la calidad en bits bajos.
+Los tags incluyen "imatrix", lo que indica que las cuantizaciones GGUF se generaron utilizando matrices de importancia (importance matrix) para preservar mejor la calidad en bits bajos. También se referencia el paper arXiv:2611.17846, aunque no se dispone de su contenido en la información proporcionada. No hay datos sobre innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés.
-- Razonamiento general, respuesta a preguntas y resumen de documentos.
-- Generación y explicación de código, aunque sin garantías de soporte específico de tool calling en esta variante.
-- Capacidades matemáticas básicas e intermedias heredadas del modelo base.
-- Modo instructivo: responde a instrucciones explícitas y sigue formatos de prompt de tipo chat.
-- Comportamiento menos restrictivo en cuanto a rechazos, consecuencia directa de la abliteración.
-- No se documenta soporte de visión, audio ni modo de razonamiento extendido (thinking) en esta variante.
-- El soporte de function calling y de agentes multi-paso no está confirmado para esta modificación; debe validarse empíricamente.
+- Generación de texto conversacional en inglés, heredada de Qwen2.5-32B-Instruct.
+- Razonamiento y resolución de problemas de complejidad media-alta, propio de un modelo de 32B.
+- Generación de código y matemáticas (capacidades del modelo base, no verificadas tras la abliteration).
+- Soporte de conversaciones multi-turno (pipeline `text-generation`, tag `conversational`).
+- Comportamiento sin rechazo ("uncensored"): el modelo no aplica los filtros de contenido del original, lo que permite respuestas a solicitudes que el modelo base rechazaría.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y despliegue en llama.cpp y Ollama.
+- Capacidades de tool calling y agentes: no disponibles en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según los metadatos.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: permite estudiar cómo varía el comportamiento de un modelo cuando se eliminan parcialmente sus mecanismos de rechazo, comparando respuestas frente al Qwen2.5-32B-Instruct original en entornos controlados.
-- Generación de texto creativo sin filtros editoriales: útil para escritura de ficción, guiones o narrativa que requiera tono adulto o temas sensibles, siempre con revisión humana posterior.
-- Prototipado local de asistentes conversacionales: al estar en GGUF, puede ejecutarse con llama.cpp u Ollama en estaciones de trabajo con GPU de 24 GB o superiores usando cuantizaciones de 4-5 bits.
-- Análisis y reescritura de documentos técnicos largos: la ventana de contexto de 32.768 tokens de la familia permite procesar informes extensos en una sola pasada.
-- Evaluación comparativa de cuantizaciones: el repositorio con múltiples niveles GGUF e imatrix sirve para medir la degradación de calidad entre Q4, Q5 y Q8 en una tarea concreta.
-- Entornos de investigación sin conexión: el despliegue local con llama.cpp permite trabajar con datos sensibles sin enviarlos a servicios en la nube.
-- Generación de código en pipelines internos: puede integrarse como asistente de programación en herramientas locales, aunque conviene validar su fiabilidad en tool calling antes de automatizar.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo se comporta un LLM cuando se eliminan las direcciones de rechazo, comparando sus respuestas con las del Qwen2.5-32B-Instruct original en experimentos controlados.
+- Evaluación de sesgos y riesgos: al carecer de filtros de contenido, sirve para analizar qué tipos de contenido problemático puede generar un modelo de 32B y calibrar detectores de contenido dañino.
+- Experimentos de red teaming: útil para generar prompts adversarios y estudiar la robustez de sistemas de moderación frente a modelos sin alineación.
+- Generación de texto creativo sin restricciones temáticas: escritura de ficción con temáticas sensibles (violencia, contenido adulto) en entornos de investigación controlados.
+- Benchmarking de cuantizaciones GGUF: al estar disponible en GGUF con imatrix, permite evaluar la pérdida de calidad de distintas cuantizaciones frente al modelo en precisión completa.
+- Despliegue local en llama.cpp/Ollama para pruebas de inferencia en hardware de consumo: el formato GGUF facilita ejecutar el modelo en estaciones de trabajo con GPU de gama alta o incluso CPU con suficiente RAM.
+- Estudio de degradación por abliteration: comparar métricas (perplejidad, MMLU, etc.) entre el modelo base y la versión heretic para cuantificar el coste de eliminar el rechazo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de datos verificados de MMLU, HumanEval, GSM8K ni de evaluaciones específicas del proceso de abliteración para esta variante.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en cuantización Q4_K_M, en torno a 19-21 GB; en Q5_K_M, aproximadamente 23-24 GB; en Q8_0, cerca de 35 GB. Estas cifras son estimaciones basadas en el número de parámetros y deben confirmarse con el tamaño real de los ficheros del repositorio.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para cuantizaciones altas; RTX 4090 (24 GB) para Q4 y Q5; RTX 3090 (24 GB) en las mismas condiciones.
-- GPU de consumo: cabe en RTX 4090 y RTX 3090 con cuantizaciones de 4-5 bits; en GPUs de 16 GB o menos requeriría cuantizaciones muy agresivas o descarga parcial a CPU, con pérdida notable de velocidad.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; vLLM y TGI no consumen GGUF de forma nativa y requerirían el modelo base en safetensors.
-- Latencia y throughput: no disponibles de forma medida; en una RTX 4090 con Q4 se espera un throughput del orden de decenas de tokens por segundo, pero no se ha verificado.
+- VRAM estimada para inferencia: para un modelo de 32B en GGUF, aproximadamente 18-20 GB en cuantización Q4_K_M, 24-28 GB en Q5/Q6 y 60-65 GB en FP16.
+- GPU recomendadas: A100 40GB/80GB, H100, RTX 4090 (24 GB, suficiente para Q4), RTX 3090 (24 GB).
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 con cuantizaciones Q4 o Q5; en GPUs de 16 GB solo con cuantizaciones muy agresivas (Q3 o inferiores) con pérdida de calidad.
+- Opciones de despliegue: llama.cpp, Ollama (tag `ollama`), y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen2.5-32B-Instruct-ARA-heretic-GGUF (este) | ~32,8 B | 32.768 (familia) | apache-2.0 | GGUF | Variante abliterated, acceso gated |
-| Qwen2.5-32B-Instruct | ~32,8 B | 32.768 | apache-2.0 | safetensors, GGUF | Modelo original alineado, ampliamente disponible |
-| Qwen2.5-32B-Instruct-GGUF (oficial) | ~32,8 B | 32.768 | apache-2.0 | GGUF | Cuantizaciones oficiales sin modificación de seguridad |
-| Mistral-Small o Llama-3.1-8B-Instruct | 8 B | 32.768 / 128 K | apache-2.0 / Llama | safetensors, GGUF | Alternativas de menor tamaño para hardware limitado |
+| richardyoung/Qwen2.5-32B-Instruct-ARA-heretic-GGUF | 32,76B | No disponible | Apache 2.0 | Gated en HF | GGUF, uncensored |
+| Qwen2.5-32B-Instruct | 32,76B | 128K (modelo base original) | Apache 2.0 | Publico en HF | Modelo alineado original |
+| Qwen2.5-32B-Instruct-abliterated (variantes de la comunidad) | 32,76B | 128K (heredado) | Apache 2.0 | Publico en HF | Otras abliterations del mismo base |
+| Llama-3.1-70B-Instruct | 70B | 128K | Llama 3.1 Community License | Publico en HF | Mayor tamano, licencia mas restrictiva |
 
-La comparación directa de rendimiento con estas alternativas no está disponible para esta variante concreta.
+La comparativa con modelos de la misma categoria (32B, abliterated/uncensored) muestra que este repositorio es una variante más dentro del ecosistema de derivados de Qwen2.5-32B-Instruct; no se dispone de datos de rendimiento para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina o reduce los mecanismos de rechazo, lo que puede producir contenido ofensivo, inseguro o legalmente problemático; no es apta para aplicaciones de cara al público sin filtros adicionales.
-- Riesgo elevado de alucinación, como en cualquier modelo de esta familia, agravado por la falta de evaluaciones específicas de esta variante.
-- La model card declara únicamente inglés; el rendimiento en castellano no está garantizado y puede degradarse respecto al modelo original multilingüe.
-- Licencia apache-2.0 heredada, que permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo modificado; conviene revisar las condiciones del acceso gated.
-- El acceso está restringido en Hugging Face: es necesario aceptar condiciones antes de descargar.
-- No se documentan los datos ni el método exacto de la modificación heretic, lo que dificulta la reproducibilidad.
-- El tamaño del repositorio (104,9 GB) exige espacio en disco considerable si se descargan todas las cuantizaciones.
-- No debe usarse como sustituto de asesoramiento profesional en ámbitos médico, legal o financiero.
+- Al ser un modelo "uncensored"/"abliterated", no aplica filtros de contenido y puede generar respuestas dañinas, ilegales o peligrosas; su uso en producción conlleva riesgos legales y éticos.
+- La abliteration degrada capacidades del modelo base: es esperable una pérdida de calidad en razonamiento, código y matemáticas, aunque no se han publicado mediciones.
+- Riesgo de alucinación: no disponible información específica; al ser un derivado de Qwen2.5-32B-Instruct, hereda los riesgos típicos de un LLM de ese tamano.
+- Limitación de idioma: los metadatos solo declaran inglés, por lo que el rendimiento en castellano u otros idiomas no está garantizado.
+- Longitud de contexto: no disponible en la información proporcionada; no se puede asumir la ventana de 128K del modelo base sin verificación.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, lo que limita su uso automatizado.
+- Licencia Apache 2.0: permite uso comercial según los términos de la licencia, pero el uso responsable del contenido generado recae en el usuario; el modelo base Qwen2.5 tiene su propia licencia que debe respetarse.
+- Repositorio con muy poca tracción (2 descargas, 0 likes): no hay evidencia de validación comunitaria ni de pruebas exhaustivas de calidad.
+- El paper referenciado (arXiv:2611.17846) no está disponible en la información proporcionada, por lo que no se puede verificar la metodología exacta de la abliteration.
 
 ## Enlaces
 
-- Hugging Face (modelo GGUF): https://huggingface.co/richardyoung/Qwen2.5-32B-Instruct-ARA-heretic-GGUF
-- Modelo base de la variante: https://huggingface.co/richardyoung/Qwen2.5-32B-Instruct-ARA-heretic
-- Modelo original de la familia: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct
-- Repositorio de llama.cpp: https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
-- No se han encontrado en la información proporcionada papers, blogs o demos adicionales específicos de esta variante.
+- Hugging Face: https://huggingface.co/richardyoung/Qwen2.5-32B-Instruct-ARA-heretic-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/richardyoung/Qwen2.5-32B-Instruct-ARA-heretic
+- Paper referenciado: https://arxiv.org/abs/2611.17846 (no verificado en la información disponible)
+- Qwen2.5-32B-Instruct (modelo original): https://huggingface.co/Qwen/Qwen2.5-32B-Instruct

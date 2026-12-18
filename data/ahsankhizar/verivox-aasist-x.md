@@ -2,112 +2,105 @@
 
 ## Resumen
 
-VeriVox AASIST-X es un contramedida de anti-suplantación de voz (voice anti-spoofing countermeasure) basado en la arquitectura AASIST, publicado por Ahsan Khizar como parte de la fase de investigación de la plataforma VeriVox. Su función es clasificar una grabación de audio de 16 kHz como voz genuina (bonafide) o sintética (spoof), lo que lo hace útil para detección de deepfakes de audio y seguridad en sistemas de verificación de locutor.
+VeriVox AASIST-X es un modelo de detección de deepfakes de audio y anti-spoofing de voz desarrollado por ahsankhizar (equipo de investigación de UET Taxila) en el marco del proyecto VeriVox. Se trata de una evolución del baseline `clovaai/aasist` de NAVER, con 759.114 parámetros entrenables (frente a los 297K del original) y entrenado sobre la partición Logical Access (LA) de ASVspoof 2019. Su propósito es distinguir audio genuino ("bonafide") de audio sintético o convertido generado por sistemas TTS y VC.
 
-El modelo se entrena sobre la partición de entrenamiento del corpus ASVspoof 2019 Logical Access (LA) y reporta un EER global del 0,4974 % y un min t-DCF de 0,016415 sobre el protocolo de evaluación oficial (ataques A07 a A19). El checkpoint incluido pesa 1,19 MB, lo que refleja una red compacta orientada a inferencia ligera más que a un modelo generativo de gran escala.
-
-Es relevante porque publica los pesos exactos junto con el código de arquitectura y la configuración, de modo que los resultados declarados son reproducibles. No es un modelo de lenguaje ni un sistema multimodal: es un clasificador binario de audio con una ventana de entrada fija de 64.600 muestras (aproximadamente 4,04 segundos a 16 kHz).
+El modelo opera directamente sobre formas de onda crudas a 16 kHz mediante un front-end SincNet que aprende filtros paso-banda, seguido de bloques residuales convolucionales 2D con Max-Feature-Map, pooling de estadísticas atentivo y atención de grafo heterogénea. Alcanza un EER del 0,497% y un min t-DCF de 0,0164 en la evaluación ASVspoof 2019 LA, mejorando el 0,830% del baseline. Es relevante como referencia ligera y reproducible para pipelines de verificación de voz y seguridad biométrica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | AASIST con front-end SincNet y capas de graph attention espectro-temporales heterogéneas |
-| Parametros totales | no disponible (checkpoint de 1,19 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de entrada fija de 64.600 muestras, unos 4,04 s a 16 kHz) |
-| Tipos de cuantizacion | no disponible (se distribuye en FP32 como state_dict de PyTorch) |
-| Idiomas soportados | no disponible (el modelo clasifica senal de audio, no texto) |
+| Arquitectura | SincNet + bloques residuales convolucionales 2D con MFM + Attentive Statistics Pooling + atención de grafo heterogénea + cabeza de clasificación MFM de 5 capas |
+| Parametros totales | 759.114 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; ventana de entrada fija de 64.600 muestras (~4,04 s a 16 kHz) |
+| Tipos de cuantizacion | no disponible (checkpoint PyTorch `best.pth` en fp32) |
+| Idiomas soportados | no disponible (modelo de audio, independiente del idioma) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch state_dict (`best.pth`) |
+| Formato de pesos | PyTorch `state_dict` (`best.pth`, 3,13 MB) |
 
 ## Arquitectura y entrenamiento
 
-La red sustituye el extractor de mel-espectrogramas habitual por un front-end SincNet que aprende filtros paso-banda directamente sobre la forma de onda cruda a 16 kHz. Las características resultantes alimentan capas de graph attention espectro-temporales heterogéneas, que modelan de forma conjunta las relaciones en los ejes de frecuencia y de tiempo. La entrada se fija en 64.600 muestras (unos 4,04 segundos) y la salida es un par de logits (bonafide / spoof), con una puntuación CM derivada del logit de la clase spoof.
+La arquitectura parte del baseline AASIST de NAVER e introduce tres cambios: bloques residuales convolucionales 2D con Max-Feature-Map (supresión competitiva de canales `2C -> C`) en las seis etapas; Attentive Statistics Pooling con media y desviación estándar ponderadas a nivel de frame en las ramas espectral (`asp_S`) y temporal (`asp_T`) antes de la atención de grafo; y una cabeza de clasificación de cinco capas lineales apiladas con activaciones MFM y dropout de 0,3. El front-end SincNet aprende filtros paso-banda directamente sobre la forma de onda, sin extractor de mel-espectrograma previo.
 
-El entrenamiento se realizó durante 100 épocas con tamaño de lote 24 sobre la partición de entrenamiento de ASVspoof 2019 LA, compuesta por waveforms crudos a 16 kHz. La model card no documenta el número total de tokens ni de horas de audio, la composición exacta del dataset más allá del corpus citado, ni si se aplicaron etapas de ajuste fino adicionales. Tampoco se detalla el uso de aumentación de datos, aunque la propia model card advierte que el modelo se entrenó con corpus de estudio limpios y puede sobrerreaccionar a reverberación de sala, compresión Opus y control automático de ganancia de micrófonos de teléfono.
+El entrenamiento se realizó desde cero durante 100 épocas, con batch size 24, Adam con `lr=1e-4` y cosine annealing hasta `5e-6`, pérdida CCE y Stochastic Weight Averaging, sobre ventanas de 64.600 muestras (~4,04 s) de la partición de entrenamiento de ASVspoof 2019 LA. El umbral de decisión calibrado indicado en la model card es 2,238991 sobre el `cm_score`.
 
 ## Capacidades
 
-- Clasificación binaria de audio como voz genuina (bonafide) o sintética (spoof) a partir de waveforms de 16 kHz.
-- Detección de ataques de síntesis de voz (TTS) y conversión de voz (VC), incluidos los 13 ataques no vistos del protocolo de evaluación LA (A07 a A19).
-- Puntuación CM continua (logit) que permite umbralizar según el coste operativo; la model card indica un umbral calibrado de 2,238991.
-- Inferencia sobre audio crudo sin extracción externa de mel-espectrogramas, gracias al front-end SincNet.
-- Integración como módulo PyTorch independiente (`AASIST.py`) cargable con `torch.load` y `load_state_dict`.
-- Uso en modo ensemble junto a un motor Wav2Vec2 en el despliegue de producción de VeriVox.
-- No soporta tool calling, function calling, razonamiento multi-paso, generación de texto, visión ni audio generativo.
+- Clasificación binaria de audio: audio genuino ("bonafide") frente a audio sintético o convertido ("spoof").
+- Detección de ataques TTS y VC sobre 13 sistemas de ataque no vistos (A07 a A19) en ASVspoof 2019 LA.
+- Procesamiento de audio crudo mono a 16 kHz con ventana fija de 64.600 muestras.
+- Salida de logits y `cm_score` con umbral calibrado para decisión.
+- No dispone de tool calling, generación de texto, capacidades multimodales ni soporte de agentes.
+- No es un modelo multilingüe en sentido textual; opera sobre señal de audio.
 
 ## Casos de uso
 
-- Verificación de locutor con defensa anti-spoofing: el modelo se coloca como filtro previo a un sistema de reconocimiento de locutor para rechazar grabaciones sintéticas antes de autenticar, usando la puntuación CM umbralizada a 2,238991.
-- Detección de deepfakes en notas de voz: análisis de clips de unos 4 segundos procedentes de mensajería, remuestreados a 16 kHz mono, para marcar audios generados por TTS o VC.
-- Auditoría forense offline de grabaciones WAV sin comprimir: la model card sitúa este checkpoint como motor de investigación para reproducir benchmarks ASVspoof 2019 LA y revisar evidencias de audio.
-- Reproducción de resultados académicos: permite verificar el EER del 0,4974 % y el min t-DCF de 0,016415 cargando los pesos incluidos y el fichero `ASVspoof2019_LA_t-DCF_EER.txt`.
-- Filtrado en pipelines de datos de voz: descarte automático de muestras sintéticas en la construcción de corpus de entrenamiento para modelos de ASR o TTS.
-- Ensemble en producción: combinación con representaciones Wav2Vec2 y rasgos prosódicos (micro-jitter de F0, crest factor dinámico) para obtener veredictos en menos de un segundo en navegador y móvil.
-- Investigación en robustez: evaluación de la degradación del detector frente a reverberación, compresión de voz y AGC telefónico, documentada como limitación práctica por el autor.
+- Verificación de voz en banca telefónica: el modelo puede puntuar llamadas entrantes para detectar audio sintético antes de autorizar operaciones, con un EER del 0,497% en ataques LA conocidos.
+- Auditoría de grabaciones de estudio: reproduce el benchmark del paper sobre WAV limpios a 16 kHz usando el checkpoint `best.pth` y el umbral calibrado.
+- Filtrado en pipelines de datasets de voz: descarta muestras sintéticas o convertidas antes de entrenar modelos ASR o TTS, aprovechando el bajo coste computacional de 759K parámetros.
+- Investigación reproducible en anti-spoofing: los scripts de entrenamiento y evaluación están publicados, lo que permite replicar resultados y comparar variantes arquitectónicas.
+- Componente de sistemas de autenticación biométrica: se integra como etapa previa al reconocedor de hablante para bloquear ataques de replay o conversión de voz en escenarios controlados.
+- Evaluación comparativa de detectores: sirve como referencia ligera frente a modelos basados en Wav2Vec2 en estudios de compromiso entre latencia y precisión.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados sobre el protocolo oficial de evaluación de ASVspoof 2019 LA (ataques A07 a A19):
+| Protocolo de evaluación | Modelo | Parámetros | EER (%) | min t-DCF |
+|---|---|---:|---:|---:|
+| ASVspoof 2019 LA Eval (A07–A19) | Vanilla `clovaai/aasist` | 297K | 0,830% | 0,0275 |
+| ASVspoof 2019 LA Eval (A07–A19) | VeriVox AASIST-X | 759K | 0,497% | 0,0164 |
+| ASVspoof 2021 LA Eval (zero-shot codec) | VeriVox AASIST-X | 759K | 15,350% | 0,3570 |
+| ASVspoof 2019 PA Eval (zero-shot replay) | VeriVox AASIST-X | 759K | 15,942% | 0,3850 |
 
-| Metrica | Valor |
-|---|---|
-| EER global | 0,4974 % |
-| Min t-DCF | 0,016415 |
+Desglose por ataque en ASVspoof 2019 LA (EER):
 
-| Attack ID | Sistema | EER (%) |
-|---|---|---|
-| A07 | Neural vocoder TTS | 1,671 |
-| A08 | Neural waveform TTS | 0,058 |
-| A09 | Vocoder TTS | 0,017 |
-| A10 | End-to-end neural TTS | 2,241 |
-| A11 | Griffin-Lim neural TTS | 0,261 |
-| A12 | WaveNet neural TTS | 0,879 |
-| A13 | Neural VC + waveform filtering | 0,058 |
-| A14 | Statistical VC + neural vocoder | 0,326 |
-| A15 | WaveNet voice conversion | 2,078 |
-| A16 | Concatenative waveform TTS | 0,180 |
-| A17 | Waveform-filtering VC | 0,635 |
-| A18 | Non-parallel i-vector VC | 2,241 |
-| A19 | Spectral-filtering VC | 0,424 |
-| Global | 13 ataques LA no vistos | 0,497 |
-
-No se han publicado en la información disponible comparaciones directas con otros checkpoints AASIST ni resultados en corpus distintos de ASVspoof 2019 LA.
+| Ataque | Sistema | EER (%) |
+|---|---|---:|
+| A07 | Neural vocoder TTS | 1,671% |
+| A08 | Neural waveform TTS | 0,058% |
+| A09 | Vocoder TTS | 0,017% |
+| A10 | End-to-end neural TTS | 2,241% |
+| A11 | Griffin-Lim neural TTS | 0,261% |
+| A12 | WaveNet neural TTS | 0,879% |
+| A13 | Neural VC + waveform filtering | 0,058% |
+| A14 | Statistical VC + neural vocoder | 0,326% |
+| A15 | WaveNet voice conversion | 2,078% |
+| A16 | Concatenative waveform TTS | 0,180% |
+| A17 | Waveform-filtering VC | 0,635% |
+| A18 | Non-parallel i-vector VC | 2,241% |
+| A19 | Spectral-filtering VC | 0,424% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint ocupa 1,19 MB y la red es compacta, por lo que cabe en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con al menos 2 GB de memoria es suficiente (GTX 1650, RTX 3060, RTX 4090, A100, H100).
-- Cabe en GPU consumer: sí, en la práctica totalidad de tarjetas actuales, e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: PyTorch nativo mediante `AASIST.py` y `best.pth`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: la model card advierte que el pooling de graph attention sobre múltiples ventanas añade latencia notable en CPU sin GPU dedicada; no se publican cifras concretas de latencia ni de throughput.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32; el checkpoint pesa 3,13 MB y el modelo tiene 759K parámetros.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; también funciona en CPU para inferencia puntual.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) y en GPUs de datacenter (A100, H100) sin aprovechar su capacidad.
+- Opciones de despliegue: PyTorch nativo (código de ejemplo en la model card); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada; la model card menciona mayor latencia en CPU bajo inferencia multi-ventana como motivo para ofrecer un motor alternativo en producción.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto de entrada | EER (ASVspoof 2019 LA) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| VeriVox AASIST-X | AASIST + SincNet | 64.600 muestras (4,04 s) | 0,4974 % | MIT | Pesos y código en Hugging Face |
-| AASIST original (Jung et al., 2022) | AASIST | 64.600 muestras | no disponible en la informacion | no disponible | Repositorio de los autores |
-| RawNet2 | CNN + GRU sobre audio crudo | variable | no disponible en la informacion | no disponible | Repositorio de los autores |
-| Wav2Vec2 + clasificador (motor de produccion VeriVox) | Self-supervised + cabecera | variable | no disponible | no disponible | Uso interno en verivox.studio |
-
-No se dispone de datos comparativos verificados en la información proporcionada para cuantificar diferencias frente a estos sistemas.
+| Modelo | Parámetros | Contexto / entrada | EER ASVspoof 2019 LA | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| `clovaai/aasist` (baseline) | 297K | ventana fija de audio | 0,830% | no disponible en la información | Hugging Face / GitHub |
+| VeriVox AASIST-X | 759K | 64.600 muestras (~4,04 s) | 0,497% | MIT | Hugging Face |
+| `MelodyMachine/Deepfake-audio-detection-V2` (Wav2Vec2) | no disponible | audio 16 kHz | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con ASVspoof 2019 LA; la generalización a otros corpus, idiomas y condiciones acústicas no está validada.
-- Degradación documentada por el autor ante reverberación de sala, compresión Opus de notas de voz y control automático de ganancia de micrófonos de teléfono.
-- Requiere audio a 16 kHz mono; un remuestreo incorrecto desplaza los cortes de los filtros SincNet.
-- Ventana de entrada fija de 64.600 muestras: los clips más cortos se rellenan por repetición y los más largos se truncan, lo que puede alterar la puntuación.
-- Riesgo de falsos positivos y negativos inherente a un clasificador binario; el umbral 2,238991 está calibrado para el protocolo LA y puede no ser óptimo en otros dominios.
-- No se documentan análisis de sesgo por género, edad, acento o idioma.
-- El modelo no genera texto ni ofrece explicaciones; la interpretabilidad depende de técnicas externas (la model card menciona LIME en el motor de producción, no en este checkpoint).
-- Licencia MIT: permite uso comercial y modificación, pero no se ofrece garantía ni soporte.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; ecosistema de validación externa muy limitado.
+- Generalización limitada fuera de dominio: 15,35% de EER en ASVspoof 2021 LA (codec zero-shot) y 15,94% en ASVspoof 2019 PA (replay zero-shot), muy por encima del 0,497% en LA.
+- Entrenado exclusivamente con audio limpio de estudio de ASVspoof 2019 LA; el rendimiento cae en canales telefónicos comprimidos y grabaciones con reverberación.
+- Requiere audio mono a 16 kHz; si no se remuestrea, los cortes de filtro de SincNet se desplazan y la puntuación deja de ser fiable.
+- Ventana de entrada fija de 64.600 muestras: los clips más cortos se repiten (tile) y los más largos se truncan, lo que puede introducir artefactos en la decisión.
+- El umbral calibrado (2,238991) está ajustado a ASVspoof 2019 LA; en otros dominios debe recalibrarse.
+- Riesgo de falsos positivos y negativos en ataques no representados en el conjunto de entrenamiento; no se documentan sesgos por idioma, género o acento.
+- Licencia MIT permite uso comercial, pero el modelo se distribuye como checkpoint de investigación sin garantías de producción.
+- La model card indica que la plataforma en vivo usa un motor Wav2Vec2 distinto (v2.2) para tiempo real; este checkpoint corresponde al modo de benchmark de paper (v1.0).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ahsankhizar/verivox-aasist-x
-- Repositorio GitHub del autor: https://github.com/ahsankhizar5/verivox-ai
+- Hugging Face: https://huggingface.co/ahsankhizar/verivox-aasist-x
+- Repositorio de investigación (scripts de entrenamiento y evaluación): https://github.com/ahsankhizar5/verivox-ai/tree/main/verivox-research
 - Plataforma VeriVox: https://verivox.studio
+- Baseline AASIST de NAVER: `clovaai/aasist`
+- Checkpoint Wav2Vec2 usado en el modo v2.2: `MelodyMachine/Deepfake-audio-detection-V2`

@@ -5,7 +5,7 @@
   "author": "sumergoconicio",
   "url": "https://huggingface.co/sumergoconicio/Clairvoyance-e4b",
   "created_at": "2026-12-09T22:57:28.000Z",
-  "updated_at": "2026-12-14T16:00:48.000Z",
+  "updated_at": "2026-12-18T11:12:38.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -100,7 +100,7 @@
     "arxiv:2602.06036",
     "arxiv:2509.04292",
     "base_model:google/gemma-4-E4B-it",
-    "base_model:adapter:google/gemma-4-E4B-it",
+    "base_model:finetune:google/gemma-4-E4B-it",
     "license:other",
     "endpoints_compatible",
     "region:us"

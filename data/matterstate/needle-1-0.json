@@ -5,7 +5,7 @@
   "author": "matterstate",
   "url": "https://huggingface.co/matterstate/needle-1.0",
   "created_at": "2026-11-25T08:22:18.000Z",
-  "updated_at": "2026-12-10T21:11:24.000Z",
+  "updated_at": "2026-12-16T17:09:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-classification",
@@ -17,6 +17,7 @@
     "gguf",
     "qwen3_5_text",
     "text-generation",
+    "decern",
     "needle",
     "classification",
     "scoring",
@@ -32,7 +33,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 1126,
   "trending_score": 0,
   "parameters": 4205751296,
   "parameters_human": "4.21B",
@@ -50,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "matterstate/decern-1.0",
+  "renamed_at": "2026-12-18T13:49:47.489Z",
   "benchmarks": [],
   "sources": []
 }

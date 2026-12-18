@@ -2,88 +2,91 @@
 
 ## Resumen
 
-Qwen3-TTS-0.6B-CV-ONNX es una distribucion ONNX del modelo de sintesis de voz Qwen3-TTS-12Hz-0.6B-CustomVoice, publicado por el usuario DimQ1. No se trata de un modelo entrenado desde cero, sino de una conversion y cuantizacion del checkpoint original del equipo Qwen, empaquetada para el motor de streaming .NET `qwen3-tts-onnx` sobre ONNX Runtime 1.32. El repositorio incluye tanto el modelo generador (talker) como el decodificador de codec a 12 Hz, con variantes de precision especificas para CPU, CUDA y WebGPU.
+DimQ1/Qwen3-TTS-0.6B-CV-ONNX es un paquete de pesos convertidos y cuantizados a ONNX del modelo de sintesis de voz Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice, junto con su decodificador de codec a 12 Hz. Lo publica el usuario DimQ1 para alimentar su motor de streaming en .NET (DimQ1/qwen3-tts-onnx), ejecutable sobre ONNX Runtime 1.32 con backends de CPU, CUDA y WebGPU. No es un modelo nuevo: es una redistribucion optimizada del release del equipo Qwen, con 0,6 mil millones de parametros en el componente talker y un codec de 12 Hz.
 
-El modelo resuelve el problema de desplegar TTS de calidad en entornos donde no se dispone de PyTorch o donde se necesita inferencia en streaming con baja latencia: ofrece variantes int8 y GPTQ de 6 bits, embeddings en fp16 y grafos estaticos optimizados para captura de CUDA graphs y WebGPU. Con 0,6 mil millones de parametros y salida de audio a 12 Hz de codec, esta pensado para sintesis de voz en tiempo real en hardware modesto.
-
-Es relevante porque democratiza el uso de un TTS moderno en GPUs de consumo (se reportan pruebas en una GTX 1660 Ti) y en CPU nativa con AVX2, manteniendo la licencia Apache 2.0 del modelo original. El repo ocupa 5,0 GB e incluye multiples carpetas de precision, voces predefinidas y ficheros de tokenizer y configuracion de runtime.
+Su relevancia practica esta en que ofrece variantes listas para produccion con cuantizacion especifica por backend: int8 con rotacion Hadamard y GPTQ de 6 bits para CPU, int8 con computo fp16 y captura de grafos CUDA para GPU, y MatMulNBits int8 con computo fp32 para WebGPU. El repositorio ocupa 6,5 GB e incluye tablas de embeddings en int8, tokenizador, configuracion de runtime, un lexico de pronunciacion y un fichero de voces mixtas. La licencia es Apache 2.0, heredada del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS basada en transformer con codec de audio a 12 Hz (talker + code predictor + decodificador de codec); grafos exportados a ONNX |
-| Parametros totales | 0,6 mil millones (0.6B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Modelo TTS de Qwen3 (talker + code predictor) con decodificador de codec a 12 Hz; grafo exportado a ONNX |
+| Parametros totales | 0,6 B (componente talker, segun el nombre del modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (MatMulNBits) para CUDA y WebGPU; GPTQ 6 bits con act-order y `down_proj` de capa 2 en 8 bits para CPU; embeddings fp16; activaciones int8 en CPU |
+| Tipos de cuantizacion | int8 (bloque 16 / bloque 32), GPTQ 6 bits bloque 16 con act-order, fp16, fp32; embeddings en int8 bloque 32 con escala fp16 |
 | Idiomas soportados | en, ru, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (grafos), embeddings en `.f16.bin`, configuracion `qwen3_tts_onnx.json` |
+| Formato de pesos | ONNX (MatMulNBits), embeddings en `*.q8.bin`, configuracion `qwen3_tts_onnx.json` |
+| Libreria / runtime | onnxruntime (ONNX Runtime 1.32: CPU, CUDA, WebGPU) |
+| Pipeline | text-to-speech (streaming) |
+| Tamano del repositorio | 6,5 GB |
+| Modelo base | Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice y Qwen/Qwen3-TTS-Tokenizer-12Hz |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo Qwen3-TTS-12Hz-0.6B-CustomVoice, un sistema de sintesis de voz que combina un generador (talker) con un predictor de codec y un decodificador de codec a 12 Hz. Esta distribucion no entrena el modelo: convierte los pesos originales a ONNX y aplica cuantizacion diferenciada por backend. Para CPU se usa un talker int8 con bloques de 16 y un code predictor GPTQ de 6 bits con act-order; para CUDA se emplean MatMulNBits int8 con computo fp16 y grafos explicitos (`talker_explicit.onnx`, `cp_frame_explicit.onnx`) que ejecutan la atencion sin GroupQueryAttention para permitir captura de CUDA graphs; para WebGPU se usa int8 con computo fp32 y un grafo estatico (`cp_frame_static.onnx`) para captura de grafo.
+El modelo subyacente es Qwen3-TTS-12Hz-0.6B-CustomVoice, un sistema de sintesis de voz de Qwen que combina un componente generativo (talker) con un predictor de codec y un decodificador de audio que opera a una tasa de 12 Hz. Esta publicacion no aporta informacion sobre el entrenamiento original (numero de tokens, composicion del dataset, uso de RLHF o DPO); esos datos corresponden a las model cards de Qwen, no a esta conversion.
 
-El decodificador de codec se distribuye como un modulo de streaming con variantes `codec_pre`, `codec_post_stream` con estado, y versiones con Snake fusionado y Winograd. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO, ya que la model card remite a las model cards originales de Qwen para esos detalles. La innovacion tecnica destacable es el empaquetado multi-backend con grafos optimizados para captura de grafos en CUDA y WebGPU, orientado a inferencia de baja latencia en streaming.
+La innovacion de esta ficha esta en la conversion y optimizacion para inferencia en streaming. La variante de CPU usa talker en int8 con bloque 16, code predictor en GPTQ de 6 bits con bloque 16 y act-order (con `down_proj` de la capa 2 y la capa 4 en 8 bits), activaciones int8 y rotacion Hadamard de bloque 32 sobre las entradas de las proyecciones. La variante CUDA emplea MatMulNBits int8 con computo fp16 y grafos `talker_explicit.onnx` y `cp_frame_explicit.onnx` que evitan GroupQueryAttention para poder capturarse como grafos CUDA. La variante WebGPU usa MatMulNBits int8 con computo fp32 y un grafo `cp_frame_static.onnx` para captura. El codec incluye un decodificador en streaming con estado (`codec_post_stream`), variantes con Snake fusionada y Winograd, y una fila extra de ceros (codigo 2048) para el modo opcional `--codebooks`. Las tablas de embeddings se cuantizan a int8 con bloque 32 y una escala fp16 cada 32 valores, con una KL de 0,0002 respecto a la referencia fp16.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en ingles, ruso y chino.
-- Generacion de audio en streaming con baja latencia de primera respuesta.
-- Voces predefinidas y voces mixtas construidas a partir de hablantes integrados (`warm_female`, `deep_male`, `ryan_plus`, entre otras).
-- Ejecucion en CPU nativa con AVX2, en CUDA y en WebGPU mediante ONNX Runtime.
-- Compatibilidad con el motor .NET `qwen3-tts-onnx` para integracion en aplicaciones de escritorio y servicios.
-- No se documentan capacidades de tool calling, agentes, vision ni audio de entrada; el modelo es exclusivamente TTS.
+- Sintesis de voz en streaming con baja latencia de primer audio (122-134 ms en CUDA int8-fp16).
+- Voces personalizadas: el repositorio incluye `voices.json` con voces mixtas construidas a partir de hablantes integrados (`warm_female`, `deep_male`, `ryan_plus` y otros).
+- Correccion de pronunciacion mediante `lexicon.json`: reemplazos de palabra completa aplicados antes de la tokenizacion (por ejemplo, `съешь` → `съЕшь`, leido con e y no con yo).
+- Soporte multilingue en ingles, ruso y chino.
+- Ejecucion en tres backends: CPU nativa (AVX2), CUDA y WebGPU.
+- Modo opcional `--codebooks` con codebooks adicionales soportados por el codec.
+- No se documentan capacidades de tool calling, agentes, vision ni audio de entrada; es un modelo exclusivamente de texto a voz.
 
 ## Casos de uso
 
-- Lectura por voz en aplicaciones de escritorio .NET: el motor `qwen3-tts-onnx` permite integrar sintesis en streaming directamente en apps Windows, usando la variante CPU q6 sin dependencias de PyTorch.
-- Asistentes conversacionales en tiempo real: con una primera respuesta de audio de 122-134 ms en CUDA int8-fp16, el modelo es adecuado para turnos de voz de baja latencia en ingles y ruso.
-- Generacion de narracion para contenido multimedia: las voces mixtas predefinidas permiten producir locuciones en tres idiomas con un unico modelo y sin entrenamiento adicional.
-- Accesibilidad y lectores de pantalla: la variante CPU con RTF de 1,21 puede ejecutarse en portatiles sin GPU dedicada (probado en i7-10750H) para leer texto en tiempo casi real.
-- Despliegue en navegador mediante WebGPU: la variante int8 con RTF de 0,64 y primera respuesta de 297 ms permite TTS en cliente sin servidor dedicado.
-- Prototipado e investigacion en TTS: el repositorio incluye todas las precisiones y el codec, lo que facilita comparar calidad (CER/WER) y velocidad entre backends antes de fijar una configuracion de produccion.
+- Atencion al cliente con voz sintetica en tiempo real: el modo streaming y la latencia de primer audio de 122-134 ms en CUDA permiten respuestas habladas casi inmediatas en lineas de atencion automatizadas, con voces mixtas predefinidas para distintos perfiles de agente.
+- Lectura de contenidos en aplicaciones .NET: al estar empaquetado para el motor DimQ1/qwen3-tts-onnx, se integra directamente en aplicaciones de escritorio o servidor .NET que necesiten narrar texto sin depender de servicios en la nube.
+- Despliegue en navegador mediante WebGPU: la variante int8 con computo fp32 y `cp_frame_static.onnx` permite sintetizar voz en el cliente sin GPU dedicada en servidor, util para demos, accesibilidad web y aplicaciones de bajo coste.
+- Inferencia en CPU sin GPU: la variante q6 con AVX2 alcanza un RTF de 1,21, suficiente para sintesis por lotes o sistemas embebidos donde no hay acelerador grafico.
+- Generacion de audiolibros y podcast en ruso o chino: el soporte de ru y zh, junto con el lexico de pronunciacion para casos como `съешь`, reduce errores de lectura en contenido en ruso.
+- Prototipado de asistentes de voz multilingues: permite comparar calidad y latencia entre backends (CUDA, WebGPU, CPU) con las mismas voces y el mismo codec antes de fijar una arquitectura de produccion.
+- Correccion de pronunciacion en dominios tecnicos: el lexico de reemplazos previos a la tokenizacion permite fijar la lectura de siglas, nombres propios o terminos especializados sin reentrenar el modelo.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor con la puerta de calidad Parakeet ASR (6 frases EN/RU x 2 semillas, referencia fp32: CER 1,35 %, WER 2,65 %), sobre GTX 1660 Ti / i7-10750H:
+Datos publicados en la model card, evaluados con Parakeet ASR sobre 6 frases en ingles y ruso por 2 semillas, con referencia fp32 (CER 1,35 %, WER 2,65 %), en una GTX 1660 Ti con i7-10750H:
 
-| Configuracion | Stream RTF | Primera respuesta de audio | CER | WER |
+| Configuracion | Stream RTF | Primer audio | CER | WER |
 |---|---|---|---|---|
 | CUDA int8-fp16 | 0,28 | 122-134 ms | 0,48 % | 0,76 % |
 | WebGPU int8 | 0,64 | 297 ms | 0,00 % | 0,00 % |
 | CPU q6 | 1,21 | 483 ms | 0,63 % | 1,52 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, al no ser un modelo de lenguaje general.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; al ser un modelo TTS, las metricas relevantes son CER, WER y RTF, que si aparecen en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repo completo ocupa 5,0 GB, pero cada carpeta de precision se carga por separado y la variante int8-fp16 en CUDA esta pensada para GPUs de consumo.
-- GPU probadas por el autor: GTX 1660 Ti (6 GB) con CUDA int8-fp16.
-- CPU: i7-10750H con AVX2 para la variante q6.
-- Cabe en GPU de consumo: si, segun las pruebas reportadas en GTX 1660 Ti; no se especifican otras GPUs.
-- Opciones de despliegue: ONNX Runtime 1.32 con backends CPU, CUDA y WebGPU; motor .NET `qwen3-tts-onnx`; descarga via `hf download`.
-- Latencia y throughput: RTF de 0,28 (CUDA), 0,64 (WebGPU) y 1,21 (CPU); primera respuesta de 122-134 ms, 297 ms y 483 ms respectivamente.
+- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 6,5 GB, pero cada carpeta de precision contiene solo los pesos de su backend, por lo que el consumo en ejecucion es una fraccion de ese total.
+- GPU recomendadas: la model card reporta resultados en una GTX 1660 Ti (6 GB) con CUDA int8-fp16; no se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, al menos en GTX 1660 Ti con la variante CUDA int8-fp16.
+- Opciones de despliegue: ONNX Runtime 1.32 con backends CPU (motor nativo AVX2), CUDA y WebGPU, a traves del motor DimQ1/qwen3-tts-onnx. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: RTF de 0,28 en CUDA, 0,64 en WebGPU y 1,21 en CPU; primer audio de 122-134 ms, 297 ms y 483 ms respectivamente.
+- Descarga: `hf download DimQ1/Qwen3-TTS-0.6B-CV-ONNX --local-dir models`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni especificaciones de modelos comparables en la informacion proporcionada. La unica referencia directa es el modelo original Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice, del que esta distribucion es una conversion ONNX cuantizada con la misma licencia Apache 2.0; no se han publicado comparativas con otros TTS en la model card.
+No se dispone de datos de modelos comparables en la informacion proporcionada. La unica referencia directa es el modelo base Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice, del que esta publicacion es una conversion cuantizada a ONNX con mejoras de inferencia (cuantizacion por backend, captura de grafos CUDA, decodificador de codec en streaming); no se aportan metricas del modelo base para comparar directamente.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles, ruso y chino; no se documenta castellano.
-- El modelo es exclusivamente TTS: no acepta audio de entrada ni realiza otras tareas.
-- Los benchmarks de calidad se basan en 6 frases EN/RU con la puerta Parakeet ASR; la cobertura es limitada y no incluye chino.
-- Los resultados de CER/WER son relativos a una referencia fp32 y no a audio humano, por lo que no miden naturalidad percibida.
-- No se documentan sesgos conocidos ni tasas de alucinacion; al ser TTS, el riesgo principal es la pronunciacion incorrecta o artefactos de audio, no la generacion de texto falso.
-- La licencia Apache 2.0 permite uso comercial, pero se remite a las model cards originales de Qwen para detalles y uso previsto.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y esta creado y actualizado el mismo dia (2026-12-08); no hay evidencia de uso en produccion.
-- Las variantes CUDA y WebGPU dependen de grafos especificos y de ONNX Runtime 1.32; cambios de version pueden requerir reexportacion.
+- Sesgos conocidos: no se documentan en la model card; al derivar de Qwen3-TTS, los sesgos del modelo original se heredan.
+- Riesgo de alucinacion: en TTS se manifiesta como errores de pronunciacion o prosodia; la evaluacion reportada con Parakeet ASR muestra CER de hasta 0,63 % y WER de hasta 1,52 % en CPU q6, y la referencia fp32 ya parte de CER 1,35 % / WER 2,65 %.
+- Limitaciones de idioma: solo se declaran en, ru y zh; no hay soporte documentado de castellano.
+- Restricciones de licencia: Apache 2.0, sin restricciones adicionales conocidas para uso comercial, pero los pesos derivan del release de Qwen y deben consultarse las model cards originales para el uso previsto.
+- Caveats de produccion: las metricas se obtuvieron con solo 6 frases por idioma y 2 semillas en una GTX 1660 Ti; la generalizacion a otros dominios y hardware no esta verificada. El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026, por lo que no hay evidencia de uso en produccion.
+- El motor dependiente (DimQ1/qwen3-tts-onnx) es un proyecto de un unico autor; su mantenimiento y soporte no estan garantizados.
+- La variante CPU q6 tiene RTF de 1,21, es decir, mas lento que tiempo real; no es adecuada para streaming interactivo en CPU.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/DimQ1/Qwen3-TTS-0.6B-CV-ONNX
+- Hugging Face: https://huggingface.co/DimQ1/Qwen3-TTS-0.6B-CV-ONNX
 - Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
-- Tokenizer base: https://huggingface.co/Qwen/Qwen3-TTS-Tokenizer-12Hz
-- Motor .NET: https://github.com/DimQ1/qwen3-tts-onnx
+- Tokenizador de codec: https://huggingface.co/Qwen/Qwen3-TTS-Tokenizer-12Hz
+- Motor de inferencia: https://github.com/DimQ1/qwen3-tts-onnx

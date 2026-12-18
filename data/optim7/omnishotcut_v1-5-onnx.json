@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "optim7/OmniShotCut_v1.5-ONNX",
+  "slug": "optim7-omnishotcut_v1-5-onnx",
+  "author": "optim7",
+  "url": "https://huggingface.co/optim7/OmniShotCut_v1.5-ONNX",
+  "created_at": "2026-12-18T13:24:03.000Z",
+  "updated_at": "2026-12-18T13:40:27.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "base_model:uva-cv-lab/OmniShotCut_v1.5",
+    "base_model:quantized:uva-cv-lab/OmniShotCut_v1.5",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 216564622,
+  "storage_human": "217 MB",
+  "context_length": null,
+  "base_model": "uva-cv-lab/OmniShotCut_v1.5",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

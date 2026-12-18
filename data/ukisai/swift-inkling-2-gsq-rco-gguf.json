@@ -5,7 +5,7 @@
   "author": "ukisai",
   "url": "https://huggingface.co/ukisai/Swift-Inkling-2-GSQ-RCO-GGUF",
   "created_at": "2026-11-30T15:58:26.000Z",
-  "updated_at": "2026-12-02T19:12:33.000Z",
+  "updated_at": "2026-12-18T12:15:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 81,
-  "downloads_30d": 30386,
+  "downloads_30d": 30814,
   "trending_score": 13,
   "parameters": 26070385152,
   "parameters_human": "26.07B",

@@ -2,104 +2,98 @@
 
 ## Resumen
 
-Alpie_seed-GGUF es la versión cuantizada en formato GGUF del modelo Alpie_seed, desarrollado originalmente por 169Pi. Se trata de un modelo de lenguaje y visión (vision-language) de aproximadamente 8.950 millones de parámetros (8,95 B), construido sobre la arquitectura Qwen3.5 según las etiquetas del autor. El modelo está orientado a tareas de razonamiento, generación de código, comprensión de vídeo y procesamiento multilingüe, con especial énfasis en lenguas índicas (hindi, bengalí, maratí, guyaratí, télugu, malayalam, punyabí, canarés, oriya y tamil).
+Alpie_seed es un modelo multimodal de tipo vision-language desarrollado por 169Pi, con aproximadamente 9 mil millones de parametros (8.953.803.264 segun los metadatos del Hub). Combina capacidades de generacion de texto, razonamiento, programacion y comprension de video e imagen, con soporte multilingue que incluye ingles y diez idiomas indicos (hindi, bengali, marati, guyarati, télugu, malabar, punyabi, canares, oriya y tamil). La model card lo etiqueta como basado en la familia Qwen3.5, lo que sugiere una arquitectura transformer densa derivada de dicha linea.
 
-Esta ficha concreta corresponde al trabajo de cuantización realizado por mradermacher, que ofrece los pesos en múltiples niveles de compresión (desde Q2_K hasta f16) junto con los ficheros mmproj necesarios para el procesamiento multimodal. La relevancia actual del modelo radica en su combinación de licencia Apache 2.0, soporte multimodal (texto, imagen y vídeo) y cobertura de lenguas índicas, un nicho relativamente poco atendido por los modelos abiertos de gran tamaño.
+La ficha que nos ocupa corresponde a la version cuantizada en GGUF publicada por mradermacher, que facilita la ejecucion local del modelo en hardware de consumo mediante llama.cpp y derivados. El repositorio ofrece un abanico amplio de cuantizaciones estaticas, desde Q2_K (3,9 GB) hasta f16 (18 GB), ademas de los ficheros mmproj necesarios para el procesamiento multimodal (0,7 GB en Q8_0 y 1,0 GB en f16). La licencia Apache 2.0 permite uso comercial sin restricciones significativas, lo que resulta relevante para equipos que necesitan desplegar un modelo multimodal de ~9B en infraestructura propia.
 
-El repositorio tiene un tamaño de 83 GB e incluye todos los ficheros de cuantización publicados. La información disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es limitada, por lo que varios apartados técnicos se marcan como no disponibles.
+El modelo esta orientado a casos de uso que requieren contexto largo, razonamiento multi-paso y comprension de video, y su publicacion en GGUF lo posiciona como una alternativa ejecutable en GPU consumer frente a modelos multimodales de mayor tamano que solo corren en servidores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-language), basada en Qwen3.5 según etiquetas del autor; detalles internos no disponibles |
-| Parametros totales | 8.953.803.264 (8,95 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (etiqueta "long-context" sin cifra concreta) |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; mmproj en f16 y Q8_0 |
-| Idiomas soportados | en, hi, bn, mr, gu, te, ml, pa, kn, or, ta |
+| Arquitectura | Transformer multimodal vision-language (etiquetado como Qwen3.5 en la model card) |
+| Parametros totales | 8.953.803.264 (~8,95B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (la model card menciona la etiqueta "long-context" sin cifra concreta) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | Ingles, hindi, bengali, marati, guyarati, télugu, malabar, punyabi, canares, oriya, tamil |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en formato Hugging Face/transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Alpie_seed, publicado por 169Pi, y la información disponible lo describe como un transformer multimodal de tipo vision-language con capacidades de razonamiento, código y comprensión de vídeo. Las etiquetas indican que se apoya en la familia Qwen3.5, aunque no se detalla el número de capas, dimensión oculta, mecanismo de atención ni si emplea innovaciones como atención lineal o decodificación especulativa. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna mas alla de las etiquetas de la model card, que identifican el modelo como vision-language multimodal y lo asocian a la familia Qwen3.5. El recuento de parametros (8,95B) y la presencia de un fichero mmproj separado en las cuantizaciones confirman una arquitectura compuesta por un modelo de lenguaje de ~9B y un proyector multimodal que alimenta representaciones visuales al decoder. No se especifica si se emplea atencion lineal, atencion completa o alguna variante hibrida.
 
-La contribución de esta ficha es exclusivamente la cuantización: mradermacher ha generado cuantizaciones estáticas (quantize_version 2, con tensores de salida cuantizados) a partir de los pesos en formato Hugging Face, además de los ficheros mmproj necesarios para el codificador visual. Existe también una variante con cuantización ponderada/imatrix en un repositorio separado. No se dispone de información sobre el proceso de alineación ni sobre la estrategia de entrenamiento multimodal.
+Tampoco se han publicado en la informacion proporcionada datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o instruccion supervisada. Las etiquetas del repositorio mencionan "reasoning", "coding" y "video-understanding", lo que indica que el entrenamiento cubrio esas capacidades, pero sin cifras verificables. La cuantizacion GGUF ha sido realizada por mradermacher mediante su pipeline estandar (convert_type: hf, quantize_version 2), con cuantizaciones estaticas y una variante adicional de cuantizaciones ponderadas/imatrix publicada en un repositorio separado.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento (etiqueta "reasoning" en la model card).
-- Generación y comprensión de código (etiqueta "coding").
-- Procesamiento de imágenes mediante el codificador multimodal incluido en los ficheros mmproj.
-- Comprensión de vídeo (etiqueta "video-understanding").
-- Soporte multilingüe con cobertura de inglés y diez lenguas índicas.
-- Procesamiento de contexto largo (etiqueta "long-context", sin cifra publicada).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte explícito de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo "thinking" explícito: no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles y diez idiomas indicos.
+- Razonamiento multi-paso, con etiquetas think mencionadas en las etiquetas del modelo (modo de razonamiento explicito).
+- Generacion y asistencia de codigo.
+- Comprension de imagen y video (vision-language multimodal, con fichero mmproj para el proyector visual).
+- Soporte de contexto largo (etiqueta "long-context", sin cifra publicada).
+- Capacidades multilingues centradas en el subcontinente indio: hindi, bengali, marati, guyarati, télugu, malabar, punyabi, canares, oriya y tamil.
+- Formato conversacional compatible con endpoints (etiqueta "endpoints_compatible").
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente en lenguas índicas: el modelo puede gestionar conversaciones multi-turno en hindi, bengalí, tamil y otras lenguas del subcontinente, lo que permite desplegar un único modelo para mercados con alta diversidad lingüística sin necesidad de soluciones separadas por idioma.
-- Análisis de documentos con imágenes: gracias al codificador visual (mmproj), puede procesar capturas, formularios escaneados o gráficos junto con texto, útil para extracción de información en flujos administrativos o financieros.
-- Comprensión de vídeo para moderación o resumen: la etiqueta "video-understanding" sugiere capacidad de describir o resumir contenido audiovisual, aplicable a pipelines de catalogación de archivos multimedia.
-- Asistencia a la programación: con la etiqueta "coding", puede integrarse en editores o pipelines de CI/CD para revisión de código, generación de tests o explicación de fragmentos, ejecutándose localmente con cuantizaciones Q4_K_M o Q5_K_M.
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_S y Q4_K_M (5,5-5,7 GB) permiten ejecutar el modelo en GPU de gama alta para consumidores o en CPU con llama.cpp, lo que facilita prototipado y uso personal sin infraestructura de datacenter.
-- Procesamiento por lotes en servidores con una sola GPU: la versión Q8_0 (9,6 GB) o f16 (18 GB) cabe en GPUs de 16-24 GB de VRAM y permite servir peticiones concurrentes con vLLM o llama.cpp server.
-- Investigación multilingüe comparada: al cubrir once idiomas con licencia Apache 2.0, sirve como base para experimentos de evaluación o ajuste fino en lenguas con pocos recursos.
+- Atencion al cliente multilingue en la India: el modelo cubre ingles y diez idiomas indicos, lo que permite atender consultas en hindi, tamil o bengali sin cambiar de modelo. Su ventana de contexto larga (segun la etiqueta del repositorio) facilita conversaciones multi-turno con historial extenso.
+- Analisis de video para moderacion o resumen: al ser multimodal con soporte de video-understanding, puede procesar fotogramas o clips y generar descripciones o alertas. Es adecuado porque combina vision y generacion de texto en un unico modelo de ~9B ejecutable en local.
+- Asistente de programacion en local: con capacidades de coding y etiquetas de razonamiento, puede integrarse en editores o pipelines de CI/CD para revision de codigo o generacion de tests, ejecutandose en una GPU consumer con cuantizacion Q4_K_M (5,7 GB).
+- Procesamiento de documentos con imagenes en entornos con requisitos de privacidad: al poder correr en hardware propio via llama.cpp, permite extraer informacion de capturas, formularios o graficos sin enviar datos a la nube.
+- Traduccion y generacion de contenido para mercados indicos: el soporte de diez idiomas indicos lo hace util para localizacion de contenidos, resumenes de noticias o soporte documental en esos idiomas.
+- Razonamiento asistido con modo think: para tareas de matematicas, analisis logico o planificacion multi-paso donde se requiere una cadena de razonamiento explicita antes de la respuesta final.
+- Educacion y tutoria multimodal: explicar diagramas, figuras o videos educativos en el idioma del estudiante, aprovechando la combinacion de vision y multilingue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin caché KV):
-  - Q2_K: ~3,9 GB
-  - Q3_K_S / Q3_K_M / Q3_K_L: ~4,4-5,0 GB
-  - IQ4_XS: ~5,3 GB
-  - Q4_K_S / Q4_K_M: ~5,5-5,7 GB
-  - Q5_K_S / Q5_K_M: ~6,4-6,6 GB
-  - Q6_K: ~7,5 GB
-  - Q8_0: ~9,6 GB
-  - f16: ~18,0 GB
-  - mmproj adicional: ~0,7 GB (Q8_0) o ~1,0 GB (f16)
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para Q8_0 y f16; RTX 4070/4080 (12-16 GB) para Q4-Q6; GPUs de 8 GB para Q2-Q4 con contexto moderado. Para despliegue en servidor, A100 o H100 no son necesarias por tamaño, pero permiten mayor concurrencia y contextos más largos.
-- ¿Cabe en GPU de consumo? Sí: las cuantizaciones Q2_K a Q6_K caben en GPUs de 8-12 GB; Q8_0 requiere 12-16 GB; f16 requiere 24 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF. Para multimodal es necesario cargar también el fichero mmproj correspondiente. vLLM y TGI no consumen GGUF de forma nativa en todas sus versiones, por lo que para esos motores conviene usar el modelo base en safetensors.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (solo pesos del modelo de lenguaje, sin contar el proyector visual ni el KV cache):
+  - Q2_K: ~3,9 GB.
+  - Q3_K_M: ~4,7 GB.
+  - Q4_K_M: ~5,7 GB (recomendado por el cuantizador como "fast, recommended").
+  - Q5_K_M: ~6,6 GB.
+  - Q6_K: ~7,5 GB.
+  - Q8_0: ~9,6 GB.
+  - f16: ~18,0 GB.
+- Proyector multimodal adicional: 0,7 GB (mmproj-Q8_0) o 1,0 GB (mmproj-f16).
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, las cuantizaciones Q4_K_M y Q5_K_M caben en GPU consumer con 8-12 GB de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090); Q8_0 requiere ~10 GB mas margen para KV cache; f16 requiere GPU de 24 GB o superior (RTX 3090/4090, A5000, A100).
+- Cabe en GPU consumer: si, en cuantizaciones Q2_K a Q6_K con GPUs de 8 GB o mas; Q8_0 en GPUs de 12 GB o mas.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio, kobold.cpp) por el formato GGUF; el modelo base 169Pi/Alpie_seed es compatible con transformers y endpoints compatibles segun las etiquetas.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodal | Licencia | Formato |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Alpie_seed (este) | 8,95 B | no disponible | Sí (imagen y vídeo) | Apache 2.0 | GGUF, safetensors |
-| Qwen2.5-VL-7B | ~7 B | no disponible en esta ficha | Sí (imagen y vídeo) | Apache 2.0 | safetensors, GGUF (comunitario) |
-| Llama 3.1 8B | 8 B | 128 K | No | Llama 3.1 Community | safetensors, GGUF |
-| Gemma 2 9B | 9 B | 8 K | No | Gemma Terms | safetensors, GGUF |
+| Alpie_seed (169Pi) | ~8,95B | No disponible (etiqueta long-context) | Si (vision y video) | Apache 2.0 | GGUF y transformers |
+| Qwen2.5-VL 7B | ~7B | No disponible en esta ficha | Si (vision) | Apache 2.0 (segun familia Qwen) | GGUF, transformers |
+| Llama 3.2 Vision 11B | ~11B | No disponible en esta ficha | Si (vision) | Llama 3.2 Community License | GGUF, transformers |
 
-La comparación con Qwen2.5-VL-7B es la más directa por tratarse de un modelo vision-language de tamaño similar y licencia permisiva; sin embargo, no se dispone de datos de benchmarks de Alpie_seed que permitan establecer una comparación cuantitativa. Frente a Llama 3.1 8B y Gemma 2 9B, la ventaja diferencial de Alpie_seed es el soporte multimodal y la cobertura de lenguas índicas, a costa de una documentación técnica mucho más escasa.
+Nota: los datos de los modelos comparables proceden de conocimiento general de la familia y no de la informacion proporcionada en esta busqueda; se incluyen como referencia orientativa. No se dispone de comparativas de rendimiento publicadas para Alpie_seed.
 
 ## Limitaciones y advertencias
 
-- La información técnica publicada es muy limitada: no hay datos de benchmarks, contexto máximo, composición del dataset ni detalles de alineación, lo que dificulta evaluar su calidad frente a alternativas.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad factual.
-- Sesgos: no se documentan sesgos conocidos, pero la cobertura desproporcionada de lenguas índicas y la ausencia de información sobre el corpus de entrenamiento impiden descartar sesgos culturales o lingüísticos.
-- Idiomas: la model card declara once idiomas (inglés y diez lenguas índicas); el rendimiento en castellano no está documentado y podría ser deficiente.
-- Contexto: la etiqueta "long-context" no viene acompañada de una cifra verificable; conviene validar empíricamente la ventana real antes de usarla en producción.
-- Multimodalidad: para usar imagen o vídeo es imprescindible descargar el fichero mmproj correspondiente; sin él, el modelo funciona solo como modelo de texto.
-- Licencia Apache 2.0: permite uso comercial, pero el autor de la cuantización no ofrece garantías sobre el modelo base; conviene revisar la model card original de 169Pi/Alpie_seed.
-- Las cuantizaciones Q2_K y Q3_K_M degradan la calidad de forma notable según las notas del propio autor; para producción se recomienda Q4_K_M o superior.
-- Fecha de creación del repositorio (2026-11-06) y número reducido de descargas (1.195) y likes (1): modelo con muy poca validación por parte de la comunidad.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; como modelo generativo de ~9B, cabe esperar alucinaciones en tareas de conocimiento factual, especialmente en idiomas indicos con menos datos de entrenamiento.
+- Limitaciones de contexto o idioma: la longitud de contexto exacta no esta publicada; el soporte multilingue se centra en ingles e idiomas indicos, sin cobertura declarada de castellano ni de otras lenguas europeas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales en la informacion disponible.
+- Caveats para produccion: la cuantizacion GGUF introduce perdida de calidad respecto al modelo base (especialmente en Q2_K y Q3_K_S); el proyector multimodal (mmproj) debe descargarse por separado y su cuantizacion afecta a la calidad de las respuestas visuales; la model card de la cuantizacion no documenta evaluaciones de seguridad ni de sesgo; el modelo base 169Pi/Alpie_seed tiene poca traccion publica (956 descargas, 1 like en la cuantizacion), por lo que conviene validar su comportamiento antes de desplegarlo en produccion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Alpie_seed-GGUF
 - Modelo base: https://huggingface.co/169Pi/Alpie_seed
 - Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Alpie_seed-i1-GGUF
-- Página de descargas del cuantizador: https://hf.tst.eu/model#Alpie_seed-GGUF
-- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Comparativa de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#Alpie_seed-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

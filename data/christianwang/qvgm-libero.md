@@ -2,48 +2,47 @@
 
 ## Resumen
 
-Q-VGM LIBERO Base Assets es un conjunto de artefactos preentrenados publicado por ChristianWang para reproducir Q-VGM (Q-Guided Value-Gradient Matching), un metodo de reinforcement learning aplicado a manipulacion robotica sobre los cuatro benchmarks de LIBERO (`libero_spatial`, `libero_object`, `libero_goal`, `libero_10`). No es un modelo de lenguaje al uso, sino un paquete de pesos y estadisticas que sirve como punto de partida para entrenamiento y evaluacion en robotica con modelos vision-language-action (VLA).
+Q-VGM LIBERO es un conjunto de checkpoints base publicados por el usuario ChristianWang para Q-VGM, un metodo de aprendizaje por refuerzo visual aplicado a tareas de manipulacion robotica en el benchmark LIBERO. El repositorio no contiene un modelo de lenguaje, sino los pesos de un modelo de vision-lenguaje-accion (VLA) basado en la arquitectura pi05 (pi-0.5), junto con un codificador de tokens de RL visual (RLT) y cuatro criticos Q entrenados de forma independiente para cada una de las suites de LIBERO: `libero_spatial`, `libero_object`, `libero_goal` y `libero_10`.
 
-El paquete incluye un checkpoint base de SFT few-shot del modelo pi0.5 (`pi05_libero_sft1500`), entrenado con 5 demostraciones por tarea sobre 40 tareas de LIBERO hasta el paso 1500, junto con sus estadisticas de normalizacion. Ademas incorpora un codificador visual congelado (RLT, RL Token) que comprime los tokens visuales de PaliGemma en un vector de estado de 512 dimensiones, y cuatro criticos Q offline Cal-IQL preentrenados en espacio de acciones normalizado, uno por suite de LIBERO.
+El paquete esta pensado para inicializar o reproducir experimentos de RL sobre politicas VLA preentrenadas, no para inferencia de proposito general. Su relevancia radica en que publica de forma abierta los artefactos intermedios (checkpoint SFT, codificador RLT y criticos Q) que normalmente no se liberan en trabajos de robotica, lo que facilita la comparacion y la reproduccion de resultados en LIBERO.
 
-El interes del lanzamiento radica en que permite reproducir el pipeline completo de Q-VGM sin tener que reentrenar desde cero ni el modelo base ni los criticos, lo que reduce de forma significativa el coste computacional de experimentar con value-gradient matching sobre tareas de manipulacion. El repositorio ocupa 12,8 GB y se distribuye bajo licencia MIT.
+El repositorio ocupa 12,8 GB, tiene licencia MIT, 0 descargas y 2 likes en el momento de la consulta, y fue creado el 9 de diciembre de 2026 y actualizado el 10 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA pi0.5 (base SFT) + codificador visual RLT sobre PaliGemma + criticos Q Cal-IQL |
+| Arquitectura | VLA basada en pi05 (vision-lenguaje-accion) con codificador visual RLT y criticos Q |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo orientado a robotica, no a texto) |
+| Idiomas soportados | no disponible (modelo de robotica, no de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | checkpoint pi0.5 (pesos + estadisticas de normalizacion), `.npz` para el encoder RLT, `.pt` para los criticos Q |
+| Formato de pesos | checkpoints propietarios de pi05 (carpeta `pi05_libero_sft1500/`), `.npz` para el codificador RLT, `.pt` para los criticos Q |
 
 ## Arquitectura y entrenamiento
 
-El componente principal es un checkpoint de SFT few-shot del modelo pi0.5, entrenado hasta el paso 1500 con 5 demostraciones por tarea sobre las 40 tareas de LIBERO. El paquete incluye unicamente pesos y estadisticas de normalizacion, sin el codigo de entrenamiento. Sobre esta base, Q-VGM emplea un codificador visual congelado (RLT) que transforma los tokens visuales de PaliGemma en un vector de estado de 512 dimensiones, reduciendo la dimensionalidad de la representacion para el aprendizaje de valor.
+La model card describe un checkpoint base de ajuste supervisado (SFT) de pi05 entrenado sobre LIBERO con 1500 pasos o iteraciones (`pi05_libero_sft1500/`), que incluye pesos y estadisticas de normalizacion. Sobre esa politica se anaden dos componentes propios de Q-VGM: un codificador de tokens de RL visual (`rlt/rlt_4suite_s1500.npz`) entrenado conjuntamente sobre las cuatro suites, y cuatro criticos Q (`critic_libero_spatial.pt`, `critic_libero_object.pt`, `critic_libero_goal.pt`, `critic_libero_10.pt`) entrenados por separado para cada suite.
 
-Los criticos Q son modelos Cal-IQL offline preentrenados en espacio de acciones normalizado, uno por cada suite de LIBERO. Este diseno permite usar Q-VGM como metodo de RL guiado por gradiente de valor sobre las representaciones comprimidas. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas concretas mas alla de la combinacion de un VLA preentrenado con un codificador de representaciones visuales para RL y criticos Q por tarea. No hay informacion sobre decodificacion especulativa, atencion lineal ni otras optimizaciones.
 
 ## Capacidades
 
-- Control de manipulacion robotica en los cuatro benchmarks de LIBERO (spatial, object, goal, libero_10).
-- Aprendizaje por refuerzo offline y online guiado por valor (Q-Guided Value-Gradient Matching).
-- Representacion visual comprimida de 512 dimensiones a partir de tokens de PaliGemma.
-- Evaluacion de politicas con criticos Q preentrenados por suite.
-- Reproduccion de experimentos few-shot con 5 demostraciones por tarea.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision general, tool calling ni agentes multi-paso.
+- Control robotico de manipulacion en entornos simulados LIBERO (tareas de alcance, objetos, metas y tareas largas de 10 pasos).
+- Politica VLA que combina observaciones visuales e instrucciones en lenguaje para generar acciones.
+- Codificador visual RLT para representaciones de estado utilizadas en aprendizaje por refuerzo.
+- Criticos Q por suite para estimar valor de estado-accion en RL.
+- No se documentan capacidades de generacion de texto, codigo, matematicas, tool calling, agentes ni multilingues, al tratarse de un modelo de robotica.
 
 ## Casos de uso
 
-- Reproduccion de resultados de Q-VGM: cargar el checkpoint `pi05_libero_sft1500` y los criticos de cada suite para replicar las curvas de aprendizaje publicadas sin reentrenar la base.
-- Investigacion en RL offline para robotica: utilizar los criticos Cal-IQL como inicializacion para experimentos de value-gradient matching con menor coste de entrenamiento.
-- Evaluacion few-shot de politicas VLA: comparar el rendimiento de pi0.5 con 5 demos por tarea frente a otras inicializaciones sobre las mismas 40 tareas.
-- Desarrollo de metodos de compresion visual: emplear el encoder RLT congelado como modulo de reduccion de dimensionalidad en pipelines propios.
-- Benchmarking de algoritmos de RL: usar los cuatro conjuntos de criticos como linea base estandarizada para comparar nuevos metodos en LIBERO.
-- Transferencia a tareas de manipulacion propias: partir del checkpoint SFT y afinar con demostraciones adicionales en entornos que compartan la interfaz de observacion de LIBERO.
+- Reproduccion de experimentos Q-VGM en LIBERO: cargar `pi05_libero_sft1500/` como politica inicial y los criticos Q correspondientes para replicar el pipeline de RL en cada suite.
+- Investigacion en aprendizaje por refuerzo visual: usar `rlt/rlt_4suite_s1500.npz` como codificador de representaciones para entrenar nuevas politicas o criticos sobre LIBERO.
+- Evaluacion comparativa de metodos VLA: servir como linea base SFT de pi05 frente a metodos de RL posteriores en las cuatro suites de LIBERO.
+- Fine-tuning especifico por tarea: partir del checkpoint SFT y ajustar con los criticos Q de la suite concreta (`spatial`, `object`, `goal` o `10`) para tareas de manipulacion acotadas.
+- Desarrollo de recompensas y criticos: reutilizar los criticos Q publicados como inicializacion para nuevos experimentos de RL con funciones de recompensa distintas.
+- Docencia y formacion en robotica: estudiar la estructura de un pipeline VLA + RL visual con artefactos abiertos y licencia permisiva.
 
 ## Benchmarks y rendimiento
 
@@ -51,26 +50,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 12,8 GB, por lo que se requiere al menos esa capacidad de almacenamiento y una GPU con memoria suficiente para cargar el checkpoint pi0.5 y el encoder RLT.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU consumer: no disponible; depende del tamano efectivo del checkpoint pi0.5, que no se detalla.
-- Opciones de despliegue: no disponible; el paquete se distribuye como pesos y estadisticas para uso en pipelines de entrenamiento e investigacion, no como servidor de inferencia.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 12,8 GB en disco, lo que da una cota inferior del espacio necesario para cargar los checkpoints, pero no se especifica el consumo en GPU.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan; el unico procedimiento indicado es la descarga mediante `huggingface-cli download ChristianWang/qvgm-libero --local-dir ./assets`.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Q-VGM LIBERO | no disponible | no disponible | no disponible | MIT | Hugging Face (ChristianWang/qvgm-libero) |
+| pi05 base | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion |
+| Otros VLA para LIBERO | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- El paquete no incluye codigo de entrenamiento ni scripts de evaluacion, solo pesos, estadisticas y criticos.
-- El checkpoint SFT se entreno con solo 5 demostraciones por tarea y 1500 pasos, por lo que su rendimiento esta acotado al regimen few-shot.
-- Los criticos Q estan especializados por suite de LIBERO y no se garantiza su transferencia a otros entornos.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma porque el modelo no es de lenguaje.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion.
-- El repositorio no incluye informacion sobre la procedencia exacta de los datos de entrenamiento ni sobre posibles restricciones de las demostraciones originales de LIBERO.
+- El repositorio contiene checkpoints de investigacion, no un modelo listo para produccion; no hay documentacion de inferencia ni de integracion.
+- Los criticos Q estan entrenados por suite; usar un critico de una suite en otra tarea invalidaria las estimaciones de valor.
+- No se especifican sesgos, tasas de alucinacion ni limitaciones de contexto o idioma porque el modelo no es de lenguaje.
+- La licencia MIT permite uso comercial, pero no se detallan restricciones adicionales derivadas de las dependencias de pi05 o de los datos de LIBERO.
+- El numero de descargas es 0 y el modelo es muy reciente (creado el 9 de diciembre de 2026), por lo que no existe validacion comunitaria ni resultados reproducidos publicamente.
+- No se documentan requisitos de versiones de librerias, formato de observaciones ni protocolo de evaluacion, lo que puede dificultar la reproduccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ChristianWang/qvgm-libero
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

@@ -2,117 +2,111 @@
 
 ## Resumen
 
-Decido Conversation 1 es un modelo de clasificación de texto de muy pequeño tamaño, desarrollado por decido-ai, diseñado específicamente para tomar decisiones de temporización ("turn-taking") en agentes de voz que mantienen conversaciones telefónicas en directo. No genera texto: lee el historial reciente de la conversación y responde a preguntas en lenguaje natural sobre el estado del diálogo (¿ha terminado de hablar el interlocutor?, ¿está interrumpiendo?, ¿pide que esperemos?) devolviendo probabilidades. Su valor radica en que ejecuta esta tarea en unos 4-7 ms sobre CPU de portátil, sin GPU ni llamadas de red, lo que permite integrarlo dentro del propio bucle del agente de voz.
+Decido Conversation 1 es un modelo pequeño de clasificación de texto desarrollado por decido-ai, diseñado específicamente para tomar decisiones en tiempo real dentro de agentes de voz. No genera texto: recibe una conversación y una o varias preguntas en lenguaje natural, y devuelve probabilidades para cada pregunta, lo que permite construir políticas de turno (responder, emitir un "mm-hmm" o permanecer en silencio) sin necesidad de un LLM grande.
 
-Técnicamente es un encoder multilingüe de 6 capas y 384 dimensiones (mMiniLMv2, destilado de XLM-RoBERTa Large) al que se añaden dos capas de cross-attention por pregunta, de modo que las preguntas son texto libre y no requieren reentrenamiento. Los pesos se distribuyen en formato ONNX cuantizado a int8 y se ejecutan con onnxruntime sobre CPU. El modelo lee aproximadamente los últimos 190 tokens de la conversación (unas 5-8 turnos) y soporta inglés, alemán, italiano, español, francés e hindi.
+Se inicializa a partir del encoder multilingüe intfloat/multilingual-e5-small (6 capas) y añade capas de cross-attention específicas para cada pregunta, de modo que las preguntas pueden ser texto libre y no requieren reentrenamiento. Su propuesta de valor es la latencia: unos 6 ms en CPU de portátil (Apple M4 Pro) y unos 29 ms en un Xeon de servidor, con un consumo de memoria de aproximadamente 1 GB y sin GPU.
 
-Es relevante porque cubre un nicho concreto de los agentes de voz (decidir cuándo responder, cuándo emitir un "mm-hmm" y cuándo callar) con un coste computacional mínimo y una licencia Apache 2.0 permisiva, aunque con limitaciones claras: solo es fiable en las preguntas de temporización para las que fue entrenado y sus probabilidades no son calibradas salvo en dos preguntas concretas.
+Es relevante ahora porque los agentes de voz en producción necesitan decidir cuándo hablar con latencias de milisegundos, y este modelo ofrece una alternativa determinista y local (sin llamadas de red tras la descarga) frente a usar un LLM de 26B o una API externa, con una precisión superior en la tarea de política de turno según los resultados publicados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer multilingüe (mMiniLMv2, 6 capas, 384 dim) + 2 capas de cross-attention por pregunta |
-| Parametros totales | no disponible (repo de 0,8 GB, mayoritariamente pesos int8 ONNX) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ~190 tokens de conversación reciente (unos 5-8 turnos) |
-| Tipos de cuantizacion | int8 (ONNX) |
-| Idiomas soportados | en, de, it, es, fr, hi, multilingüe |
+| Arquitectura | Encoder transformer de 6 capas (inicializado desde multilingual-e5-small) + 2 capas compartidas de pregunta + 3 capas de cross-attention sobre la conversación |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 142 tokens de conversación reciente (aprox. 3-6 turnos); ~30 tokens por pregunta y ~14 tokens por opción |
+| Tipos de cuantizacion | Pesos ONNX con cómputo fp32; solo la tabla de embeddings en int8 |
+| Idiomas soportados | Multilingüe: en, de, it, es, fr, hi (la model card cita en, de, it en los tests) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (ejecutado con onnxruntime) |
+| Formato de pesos | ONNX (ejecución con onnxruntime en CPU) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de mMiniLMv2-L6-H384, un encoder multilingüe de 6 capas y 384 dimensiones destilado de XLM-RoBERTa Large. Sobre esa base, cada pregunta en texto libre (y cada opción de una elección múltiple) pasa por dos pequeñas capas de cross-attention que condicionan la representación de la conversación a la pregunta formulada. Esto permite plantear preguntas nuevas sin reentrenar y obtener una probabilidad por pregunta. La inferencia es determinista en una máquina dada, aunque la aritmética int8 difiere ligeramente entre CPUs Intel y Apple (diferencia media de 0,003).
+El modelo es un encoder de 6 capas inicializado desde intfloat/multilingual-e5-small que lee la conversación una sola vez. Cada pregunta (o cada opción de una pregunta de opción múltiple) pasa después por 2 capas compartidas de pregunta y 3 capas pequeñas de cross-attention sobre la representación de la conversación. Los pesos se distribuyen en ONNX con cómputo fp32, salvo la búsqueda de embeddings en int8, y se ejecutan con onnxruntime sobre CPU.
 
-El entrenamiento combina etiquetas de profesor generadas por Decido-1 (26B) y Decido-1-Think sobre llamadas reales y sintéticas, junto con etiquetas gold de conjuntos públicos de diálogo y turn-taking: MultiWOZ 2.2, Schema-Guided Dialogue, Taskmaster-1/2/3, ABCD, SpokenWOZ, transcripciones de Seamless Interaction y CANDOR, otoSpeech full-duplex, LiveKit eot-bench, TurnBench, anyreach, DuplexGen, Cue y datos MLC-SLM, además de llamadas reales de un socio de diseño. No se usaron salidas de Jev ni de Claude y ningún ítem de test fue entrenado. Algunas fuentes son de uso no comercial, lo que conviene revisar según el uso previsto.
+La model card no detalla el número de tokens de entrenamiento ni la composición completa del dataset. Sí indica que la mezcla de entrenamiento incluyó ejemplos sintéticos de política de turno (conversaciones sintéticas en en/de/it) y que los benchmarks de diálogo se evaluaron sobre datasets excluidos del entrenamiento. No se menciona RLHF ni DPO; el modelo se entrena como clasificador supervisado con preguntas de tres tipos: sí/no, opción múltiple (hasta 32 opciones) y escala.
 
 ## Capacidades
 
-- Clasificación binaria y de elección múltiple sobre el estado de una conversación en curso, devolviendo probabilidades.
-- Decisiones de temporización en llamadas en vivo: si el interlocutor ha terminado, si está interrumpiendo o si pide esperar.
-- Preguntas en texto libre gracias a las capas de cross-attention, sin necesidad de reentrenar para nuevas preguntas.
-- Dos preguntas "ajustadas" con umbrales incorporados (en `tuning.json`): utilidad de una señal neutra de escucha ("mm-hmm") y si el interlocutor está listo para una respuesta sustantiva.
-- Entrada flexible: texto plano (`agent:` / `caller:`), lista de mensajes `{role, content}` u objeto con historial y último texto del usuario.
-- Multilingüe en en, de, it, es, fr, hi.
-- Ejecución en CPU sin GPU ni red, con latencia de milisegundos.
+- Clasificación de texto con preguntas en lenguaje libre: sí/no, opción múltiple (hasta 32 opciones) y escalas de puntuación.
+- Detección de fin de turno del interlocutor ("¿ha terminado de hablar?").
+- Detección de interrupciones (barge-in) y de peticiones de espera ("hold on").
+- Detección de señales de escucha ("mm-hmm") cuando se formula una pregunta específica y detallada.
+- Soporte multilingüe (en, de, it, es, fr, hi).
+- Ejecución local en CPU sin red tras la descarga, con salidas deterministas y bit-idénticas entre llamadas en la misma máquina.
+- No soporta tool calling, agentes multi-paso, visión, audio ni prosodia: es un clasificador de texto puro.
 
 ## Casos de uso
 
-- Turn-taking en agentes de voz: el modelo decide en cada turno si el agente debe responder, emitir una señal de escucha o permanecer en silencio, usando la pregunta ajustada de "readiness" sobre el último turno del interlocutor.
-- Detección de interrupciones (barge-in): al integrarse en el bucle de audio, permite cortar la respuesta del agente cuando el interlocutor empieza a hablar, con latencias de 4-7 ms en portátil que no introducen retardo perceptible.
-- Gestión de esperas: cuando el interlocutor dice "espera, déjame buscarlo", el modelo lo detecta con la pregunta de "hold" y el agente puede mantenerse a la escucha sin responder de forma prematura.
-- Backchanneling natural: emitir "mm-hmm" o señales neutras solo cuando aportan valor, evitando interrumpir dictados, correcciones o momentos de reflexión.
-- Enrutado dentro de pipelines de voz: usar las probabilidades como señal para decidir si derivar a un modelo mayor (por ejemplo, Decido-1) cuando la pregunta queda fuera del dominio de temporización.
-- Despliegue en entornos con recursos limitados: atención telefónica o asistentes embebidos donde no hay GPU disponible y se requiere inferencia local determinista y de bajo consumo (unos 2 GB de memoria).
+- Política de turno en agentes de voz: el modelo decide si el agente debe responder, emitir un "mm-hmm" o callar, con dos preguntas sí/no en una sola llamada y ~5 ms de latencia mediana en CPU de portátil, lo que encaja en el bucle de tiempo real de una llamada.
+- Detección de barge-in en atención al cliente: preguntar "¿está interrumpiendo el cliente?" permite al agente pausar su respuesta y escuchar, usando la ventana de 142 tokens que cubre los últimos 3-6 turnos.
+- Enrutado de intención en IVR: una pregunta de opción múltiple con opciones como book/cancel/billing/other clasifica la petición del llamante sin reentrenar el modelo, cambiando solo el texto de las opciones.
+- Gestión de pausas y "hold": detectar cuándo el usuario pide esperar ("hang on, let me find it") evita que el agente responda prematuramente, un caso frecuente en trámites con número de cuenta o DNI.
+- Clasificación de conversaciones almacenadas: al ser un clasificador multilingüe con probabilidades calibradas en preguntas de turno, puede etiquetar transcripciones por tema o resultado en lotes sobre CPU de servidor (~29 ms por llamada en Xeon).
+- Control de calidad de agentes de voz: evaluar si la política de turno de un agente existente acierta en un conjunto etiquetado, usando las probabilidades como ranking y fijando un umbral propio.
+- Filtro previo antes de un LLM grande: usar el modelo para descartar turnos en los que el agente no debe hablar y reservar el LLM de 26B solo para los turnos en los que sí hay que generar respuesta.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (AUC media; mayor es mejor):
+Política de turno de agente de voz (test multilingüe de 100 ítems en en/de/it, 70 ítems de test tras 30 de desarrollo):
 
-| Tarea / conjunto | Decido Conversation 1 | Decido-1 (26B) | LiveKit turn detector |
+| Sistema | Acciones correctas (70 ítems) | Todos los 100 ítems | Latencia mediana (2 preguntas) |
 |---|---|---|---|
-| Turn-taking público y real | 0,733 | 0,742 | 0,705 |
-| Preguntas abiertas no entrenadas | 0,758 | 0,964 | no disponible |
+| Decido Conversation 1 | 51 (73%) | 74 | 5 ms (CPU de portátil) |
+| Jev 1.14 (reejecutado 2026-12-09) | 36 (51%) | 53 | 94 ms (API) |
+| Decido-1 (26B) | 36 (51%) | 48 | ~4 s (CPU de portátil) |
+| Siempre en silencio | 29 (41%) | 38 | – |
 
-Política de backchannel/turn-taking en test multilingüe de 100 ítems (en/de/it; 70 ítems de test, corte en 0,5):
+Tests más amplios (AUC media; Decido-1 26B como referencia):
 
-| Modelo | Precisión |
-|---|---|
-| Decido Conversation 1 | 61 % |
-| Decido-1-Ultra | 60 % |
-| Decido-1 (26B) | 51 % |
-| Decido-1-Fast | 50 % |
-| Jev 1.14 | 49 % |
+| Tarea | Este modelo | Decido-1 (26B) |
+|---|---|---|
+| Benchmarks de turn-taking de voz (fin de turno, barge-in, hold, backchannel) | 0.743 | 0.742 |
+| Preguntas de diálogo de datasets fuera de entrenamiento | 0.853 | 0.967 |
 
-El propio autor advierte que el 61 % es ligeramente optimista (los umbrales se ajustaron en los otros 30 ítems y la elección de responder "readiness" solo con el último turno provino de un estudio previo sobre los mismos 100 ítems); usando solo los umbrales sería del 51 %.
+Tiempos de ejecución (3 preguntas sí/no + 1 de opción múltiple con 4 opciones, 4 hilos):
 
-Latencia (tres preguntas sí/no más una elección de 4 opciones):
-
-| Máquina | Hilos | Mediana | p95 |
+| Máquina | Mediana | p95 | Primera vez que se pregunta (mediana / p95) |
 |---|---|---|---|
-| Apple M4 Pro | 4 | 4-7 ms | 5-8 ms |
-| Intel Xeon Platinum 8339HC | 4 | 18 ms | 25 ms |
+| Apple M4 Pro | 6 ms | 7 ms | 7 / 10 ms |
+| Intel Xeon Platinum 8339HC | 29 ms | 34 ms | 40 / 44 ms |
 
-Cada pregunta adicional añade unos 1-2 ms; memoria aproximada de 2 GB.
+Cada pregunta sí/no adicional añade ~1-2 ms en el Xeon y menos en el M4. Memoria aproximada: 1 GB.
 
 ## Requisitos de hardware
 
-- Inferencia exclusivamente en CPU; no requiere GPU.
-- Memoria aproximada: 2 GB.
-- Latencia de 4-7 ms (mediana) en Apple M4 Pro y 18 ms en Intel Xeon Platinum 8339HC, con 4 hilos.
-- Cabe en cualquier portátil o servidor modesto; no necesita GPU de consumo.
-- Despliegue mediante onnxruntime (librería `onnxruntime`); el paquete `decido-ai[conversation]` facilita la integración. No se documentan opciones para vLLM, llama.cpp, Ollama o TGI (no aplicables a este formato).
-- Descarga inicial de unos 790 MB.
+- VRAM: no requiere GPU; el modelo corre en CPU con onnxruntime.
+- Memoria RAM: aproximadamente 1 GB.
+- GPU recomendadas: no aplica; el autor destaca ejecución en CPU (Apple M4 Pro, Intel Xeon Platinum 8339HC).
+- Cabe en cualquier portátil consumer: ~6 ms de mediana en Apple M4 Pro.
+- Opciones de despliegue: onnxruntime en CPU, a través del paquete `decido-ai` (versión 1.6.2 o superior para el formato de objeto con historial). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 6 ms de mediana (p95 7 ms) en M4 Pro; 29 ms de mediana (p95 34 ms) en Xeon; la primera vez que se formula una pregunta añade ~7 ms en M4 y ~40 ms en Xeon. Las salidas son bit-idénticas entre llamadas en la misma máquina.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Turn-taking (AUC) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Decido Conversation 1 | no disponible (encoder 6 capas, int8) | ~190 tokens | 0,733 | Apache 2.0 | Hugging Face |
-| Decido-1 (26B) | 26B | no disponible | 0,742 | no disponible en la información | Referenciado por el autor |
-| LiveKit turn detector | no disponible | no disponible | 0,705 | no disponible | Referenciado por el autor |
-| Jev 1.14 | no disponible | no disponible | no disponible (49 % en política de backchannel) | no disponible | Referenciado por el autor |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento en política de turno | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Decido Conversation 1 | Clasificador ONNX sobre encoder de 6 capas | no disponible | 142 tokens de conversación | 51/70 (73%), 5 ms en CPU | Apache 2.0 | Hugging Face, paquete `decido-ai` |
+| Decido-1 (26B) | LLM generativo | 26B | no disponible | 36/70 (51%), ~4 s en CPU | no disponible | mencionado por el autor |
+| Jev 1.14 | Servicio API | no disponible | no disponible | 36/70 (51%), 94 ms vía API | no disponible | API externa |
+| intfloat/multilingual-e5-small | Encoder de embeddings | ~118M (referencia habitual del modelo base) | 512 tokens | no es un clasificador de turno | MIT (según el modelo base) | Hugging Face |
+
+La comparación con Decido-1 y Jev proviene de la propia model card del autor y debe tratarse como resultado in-domain, ya que la mezcla de entrenamiento incluyó ejemplos sintéticos de este tipo de política. En preguntas de diálogo fuera de entrenamiento, Decido-1 (26B) obtiene mejor AUC (0.967 frente a 0.853).
 
 ## Limitaciones y advertencias
 
-- Solo es fiable en decisiones de temporización; en preguntas abiertas no entrenadas su AUC cae a 0,758 frente a 0,964 de Decido-1 (26B).
-- Las probabilidades no están calibradas: para la mayoría de preguntas sí/no se sitúan cerca de 0,5, por lo que 0,5 no es un buen umbral; conviene elegir un corte propio con ejemplos etiquetados. Solo las dos preguntas ajustadas incorporan umbrales.
-- Ventana de contexto corta (~190 tokens, 5-8 turnos), insuficiente para conversaciones largas o dependientes de información antigua.
-- Algunas fuentes de entrenamiento son de uso no comercial (SpokenWOZ CC BY-NC, Seamless Interaction y CANDOR CC BY-NC, otoSpeech con licencia de investigación); aunque los pesos son Apache 2.0, conviene revisar esas condiciones para uso comercial.
-- Riesgo de clasificación errónea en habla poco clara, dictado o correcciones, aunque la pregunta ajustada contempla explícitamente estos casos.
-- Diferencias menores de resultados int8 entre CPUs Intel y Apple (media 0,003).
-- No genera texto ni razona: es un clasificador; para respuestas sustantivas requiere un LLM aparte.
-- El rendimiento del 61 % en la política de backchannel es modesto y ligeramente optimista según el propio autor.
+- Solo texto: no usa audio ni prosodia, por lo que no detecta entonación ni pausas acústicas.
+- Ventana corta: lee los últimos 142 tokens de conversación (3-6 turnos) y descarta el resto; las preguntas se truncan a ~30 tokens y las opciones a ~14, así que la parte importante debe ir al principio.
+- La pregunta genérica "¿debería el agente decir mm-hmm?" está cerca del azar en datos públicos; hace falta una pregunta detallada (AUC 0.92-0.99 con la pregunta específica del test).
+- Es más débil en preguntas abiertas alejadas de llamadas ("¿es esto un saludo?") y en peticiones educadas de transferencia a un humano.
+- Calibración: razonable en preguntas de turn-taking, menos fiable en preguntas desconocidas; conviene ordenar por probabilidad o fijar un umbral propio con unos pocos ejemplos etiquetados.
+- El resultado principal (73% en 70 ítems) es in-domain y con solo 70 ítems de test; el margen frente a "siempre en silencio" (41%) es claro, pero la muestra es pequeña.
+- Licencia Apache 2.0 para los pesos; el modelo base es intfloat/multilingual-e5-small (revisar su licencia para obligaciones adicionales).
+- Requiere `decido-ai` 1.6.2 o superior para leer objetos con historial; versiones anteriores los tratan como JSON crudo y el rendimiento empeora.
+- La model card está truncada en la sección de licencia, por lo que no se pudo verificar el texto completo de atribución al modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/decido-ai/decido-conversation-1
-- Modelo base: https://huggingface.co/nreimers/mMiniLMv2-L6-H384-distilled-from-XLMR-Large
-- Paquete de integración: `pip install "decido-ai[conversation]"`
-- LiveKit eot-bench: https://github.com/livekit/eot-bench
-- MultiWOZ 2.2: https://github.com/budzianowski/multiwoz
-- Schema-Guided Dialogue: https://github.com/google-research-datasets/dstc8-schema-guided-dialogue
-- Taskmaster: https://github.com/google-research-datasets/Taskmaster
-- ABCD: https://github.com/asappresearch/abcd
-- SpokenWOZ: https://github.com/sjtu4399/SpokenWOZ
+- Modelo base: https://huggingface.co/intfloat/multilingual-e5-small

@@ -43,6 +43,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Foliar Disease Classification",
+      "dataset": "PlantVillage & PlantDoc",
+      "metric": "Validation Accuracy",
+      "value": 99.26
+    }
+  ],
   "sources": []
 }

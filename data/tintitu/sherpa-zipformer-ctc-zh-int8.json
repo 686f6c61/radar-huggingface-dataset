@@ -30,8 +30,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "navox-ai/sherpa-zipformer-ctc-zh-int8",
+  "renamed_at": "2026-12-18T17:31:16.207Z",
   "benchmarks": [],
   "sources": [
     {

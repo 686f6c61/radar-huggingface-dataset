@@ -2,50 +2,49 @@
 
 ## Resumen
 
-ActivationGuard Qwen4-35B-A3B Prompt Injection es un modelo derivado de Qwen/Qwen4-35B-A3B, afinado por hirundo-io para funcionar como guardrail especializado en la deteccion de inyeccion de prompts. A diferencia de los clasificadores de seguridad convencionales que operan sobre la salida textual, este modelo se presenta bajo la marca ActivationGuard, lo que sugiere un enfoque basado en el analisis de activaciones internas del transformer para identificar patrones adversariales antes de que se materialicen en la respuesta.
+ActivationGuard Qwen4 35B-A3B Prompt Injection es un modelo guardrail publicado por hirundo-io, derivado mediante fine-tuning de Qwen/Qwen4-35B-A3B, disenado especificamente para detectar intentos de prompt injection en entradas de usuario. El modelo pertenece a la familia "ActivationGuard", orientada a seguridad y filtrado de contenido malicioso en pipelines de LLM, y se distribuye bajo una licencia propia denominada hirundo-activationguard-guard-license con acceso restringido en Hugging Face.
 
-El modelo hereda la arquitectura Mixture-of-Experts del Qwen4-35B-A3B subyacente, con 35 mil millones de parametros totales y aproximadamente 3 mil millones activos por token, lo que lo hace computacionalmente tratable para despliegue en produccion con vLLM. El repositorio ocupa 0,3 GB, un tamano muy inferior al esperado para los pesos completos de un modelo de 35B, lo que indica que probablemente distribuye un adaptador (LoRA u similar) o un subconjunto de pesos especializados para la tarea de guardrail.
+El modelo se apoya en el backbone Qwen4-35B-A3B, un modelo de arquitectura Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token, lo que permite inferencia con un coste computacional cercano al de un modelo de 3B pese a su tamano total. Su proposito es actuar como capa de proteccion intermedia entre las entradas del usuario y un LLM generativo, clasificando o etiquetando texto sospechoso de manipular instrucciones del sistema.
 
-Es relevante ahora porque la inyeccion de prompts se ha consolidado como uno de los vectores de ataque mas explotados en sistemas LLM en produccion, y los enfoques basados en activaciones ofrecen potencialmente mayor robustez frente a variantes adversariales que los filtros superficiales. El acceso esta restringido (gated) y la licencia es propietaria (hirundo-activationguard-guard-license), lo que condiciona su uso comercial.
+Es relevante ahora porque los despliegues de agentes y aplicaciones con tool calling amplian la superficie de ataque de prompt injection, y los guardrails especializados basados en modelos abiertos ofrecen una alternativa auditable frente a APIs cerradas de moderacion. El repositorio ocupa aproximadamente 0,1 GB, lo que sugiere pesos cuantizados o adaptadores, aunque la informacion disponible no detalla el formato exacto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (heredada de Qwen4-35B-A3B) |
-| Parametros totales | 35B (modelo base) |
-| Parametros activos | ~3B por token (MoE, modelo base) |
+| Arquitectura | Mixture-of-Experts (MoE) derivada de Qwen4-35B-A3B |
+| Parametros totales | 35B (segun el identificador del modelo base) |
+| Parametros activos | A3B, aproximadamente 3B activos por token |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | hirundo-activationguard-guard-license (propietaria) |
-| Formato de pesos | no disponible (repo de 0,3 GB, probablemente adaptador) |
+| Licencia | hirundo-activationguard-guard-license (acceso restringido) |
+| Formato de pesos | no disponible (repo de 0,1 GB, posiblemente cuantizado o adaptadores) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer con arquitectura Mixture-of-Experts de 35B parametros totales y aproximadamente 3B activos por token. Sobre esta base, hirundo-io ha realizado un afinado especifico para la deteccion de inyeccion de prompts bajo el paraguas tecnico "ActivationGuard". El nombre sugiere que el mecanismo de deteccion no se limita a la capa de texto de entrada, sino que aprovecha las representaciones internas (activaciones) del modelo para clasificar si una entrada contiene un intento de manipulacion del comportamiento del sistema.
+El modelo hereda la arquitectura del backbone Qwen/Qwen4-35B-A3B, un transformer con capas MoE en las que solo una fraccion de los expertos se activa por token. Sobre esa base, hirundo-io aplica un fine-tuning orientado a la tarea de deteccion de prompt injection, segun indican los tags del repositorio (activationguard, prompt-injection, guardrail, safety). No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas especificas del proceso de ajuste.
 
-No se dispone de informacion publica sobre el volumen de datos de entrenamiento, la composicion del dataset de ataques (familias de inyeccion cubiertas, proporciones de ejemplos benignos frente a maliciosos), ni sobre si se emplearon tecnicas de RLHF, DPO o entrenamiento supervisado clasico. Tampoco se detalla si el afinado congela el modelo base o modifica todas las capas. El tamano del repositorio (0,3 GB) apunta a que se distribuye un adaptador de bajo rango o un conjunto de pesos parciales, no el modelo completo.
+El tag "activationguard" sugiere que el enfoque podria apoyarse en el analisis de activaciones internas del modelo para clasificar entradas maliciosas, aunque la informacion disponible no confirma el mecanismo exacto ni si se combina con clasificacion a nivel de salida. Tampoco se detalla si el modelo devuelve una etiqueta binaria, una puntuacion de riesgo o una explicacion textual.
 
 ## Capacidades
 
-- Deteccion de inyeccion de prompts: clasificacion de entradas que intentan sobrescribir instrucciones del sistema, exfiltrar el prompt de sistema o redirigir el comportamiento del modelo.
-- Guardrail de seguridad: funcionamiento como capa de filtrado previa o paralela a un LLM conversacional en produccion.
-- Analisis basado en activaciones: la marca ActivationGuard indica inspeccion de estados internos, potencialmente mas robusta ante parafraseos y ofuscaciones que filtros lexicos.
-- Despliegue con vLLM: el tag vllm confirma soporte para servir el modelo con ese runtime de inferencia de alto rendimiento.
-- Herencia del modelo base: conserva, en principio, las capacidades de Qwen4-35B-A3B, aunque el afinado puede haber degradado el rendimiento general en favor de la tarea de clasificacion.
-- Tool calling y agentes: no confirmado especificamente para este derivado; disponible en el modelo base segun su model card.
-- Capacidades multilingues: no disponibles para este derivado; dependen del modelo base.
+- Deteccion de prompt injection: clasificacion de entradas de usuario que intentan sobrescribir, ignorar o manipular instrucciones del sistema.
+- Uso como guardrail: pensado para intercalarse entre el usuario y un LLM generativo en pipelines de produccion.
+- Compatibilidad con vLLM: el tag "vllm" indica soporte previsto para despliegue con el motor de inferencia vLLM.
+- Clasificacion de seguridad: orientado a tareas de safety y moderacion, segun los tags del repositorio.
+- Soporte de tool calling, agentes, vision, audio o modo de razonamiento: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; el repositorio no declara idiomas soportados.
 
 ## Casos de uso
 
-- Filtrado de entrada en asistentes conversacionales: el modelo se situa delante del LLM principal para clasificar cada mensaje del usuario y bloquear intentos de inyeccion antes de que lleguen al modelo de generacion, reduciendo la superficie de ataque en produccion.
-- Proteccion de agentes autonomos: en pipelines con tool calling, detectar instrucciones inyectadas en contenido recuperado (RAG, correos, paginas web) que intenten forzar al agente a ejecutar acciones no autorizadas.
-- Moderacion de contenido generado por usuarios en plataformas: clasificar entradas de usuarios en foros o chats antes de procesarlas con LLM, marcando aquellas que contienen payloads adversariales conocidos.
-- Auditoria de seguridad de sistemas LLM: usar el modelo como herramienta de red teaming para evaluar la robustez de un asistente propio frente a familias de ataques de inyeccion.
-- Defensa en profundidad en pipelines RAG: analizar documentos recuperados antes de insertarlos en el contexto del modelo principal, ya que la inyeccion indirecta via documentos es un vector frecuente.
-- Cumplimiento y trazabilidad: registrar las clasificaciones del guardrail como evidencia de controles de seguridad en auditorias de sistemas de IA desplegados en entornos regulados.
-- Investigacion en seguridad de LLM: estudiar la eficacia de la deteccion basada en activaciones comparandola con clasificadores superficiales sobre el mismo corpus de ataques.
+- Filtrado de entradas en chatbots de atencion al cliente: el modelo se situa delante del LLM principal para bloquear mensajes que intenten extraer el prompt del sistema o forzar comportamientos no permitidos antes de que lleguen al generador.
+- Proteccion de agentes con tool calling: en pipelines donde el LLM puede invocar funciones externas, el guardrail analiza la entrada del usuario para detectar instrucciones que induzcan llamadas no autorizadas a herramientas.
+- Moderacion en aplicaciones RAG: antes de recuperar documentos o construir el prompt aumentado, el modelo clasifica la consulta del usuario y descarta intentos de injection que podrian contaminar el contexto recuperado.
+- Capa de seguridad en APIs internas de LLM: integrado como microservicio con vLLM, el modelo actua como pre-filtro para todas las peticiones entrantes, registrando y bloqueando patrones maliciosos.
+- Evaluacion de datasets y red teaming: el modelo puede usarse para etiquetar automaticamente corpus de prompts y construir conjuntos de datos de ataques para auditorias de seguridad.
+- Proteccion de asistentes de codigo: en entornos donde el asistente lee issues, commits o documentacion externa, el guardrail detecta instrucciones maliciosas embebidas en ese contenido antes de que el LLM las procese.
+- Cumplimiento y auditoria: como modelo abierto con licencia propia, permite a equipos de seguridad inspeccionar el comportamiento del filtro y adaptarlo a politicas internas sin depender de APIs cerradas.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para este derivado. Si se carga el modelo base completo en BF16, se requeririan aproximadamente 70 GB; en cuantizacion de 4 bits, alrededor de 18-20 GB. El adaptador de 0,3 GB se suma a los requisitos del modelo base.
-- GPU recomendadas: para el modelo base en BF16, A100 80GB o H100; para cuantizacion 4-bit, una RTX 4090 (24 GB) podria ser suficiente para el modelo base, aunque no se confirma para este derivado.
-- Cabe en GPU consumer: probablemente si, con el modelo base cuantizado a 4 bits en GPUs de 24 GB, pero no confirmado.
-- Opciones de despliegue: vLLM (tag oficial); otras opciones como llama.cpp, Ollama o TGI no estan confirmadas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. Con 35B parametros totales y aproximadamente 3B activos, una cuantizacion en 4 bits requeriria del orden de 18-20 GB solo para pesos, aunque el repo de 0,1 GB sugiere que la distribucion podria ser un adaptador o una version muy comprimida; no se confirma.
+- GPU recomendadas: no disponible. Por tamano del backbone, serian razonables A100 40/80 GB, H100 o configuraciones multi-GPU consumer, pero no hay datos oficiales.
+- Cabe en consumer GPU: no confirmado; con cuantizacion agresiva y offloading podria ser viable en GPUs de 24 GB, pero es una estimacion no verificada.
+- Opciones de despliegue: vLLM (segun el tag del repositorio); otras opciones como llama.cpp, Ollama o TGI no estan confirmadas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ActivationGuard Qwen4-35B-A3B Prompt Injection | 35B (3B activos) | no disponible | Guardrail basado en activaciones | Propietaria (hirundo) | Gated |
-| Llama Guard (Meta) | 8B / variantes | 4K-128K segun version | Clasificador de seguridad textual | Llama Community License | Abierto |
-| ShieldGemma (Google) | 2B / 9B / 27B | 8K | Clasificador de seguridad textual | Gemma Terms | Abierto |
-| Prompt Guard (Meta) | 86M / 22M | 512 | Clasificador de inyeccion textual | Llama Community License | Abierto |
+| ActivationGuard Qwen4 35B-A3B Prompt Injection | 35B totales / ~3B activos | no disponible | Guardrail de prompt injection | hirundo-activationguard-guard-license | Gated en Hugging Face |
+| Llama Guard (familia) | 8B / 70B segun version | no disponible en esta ficha | Guardrail de seguridad general | Llama Community License | Abierto con registro |
+| ShieldGemma | 2B / 9B / 27B | no disponible en esta ficha | Moderacion de contenido | Gemma Terms | Abierto con aceptacion |
+| WildGuard | 7B | no disponible en esta ficha | Moderacion e injection | Licencia abierta | Abierto |
 
-La comparativa es orientativa: no hay datos publicos de rendimiento de ActivationGuard que permitan una comparacion cuantitativa con Llama Guard, ShieldGemma o Prompt Guard. La principal diferencia es el enfoque basado en activaciones y el mayor tamano del modelo base, frente a clasificadores mas ligeros y de acceso abierto.
+La comparativa es orientativa: no se dispone de datos de rendimiento del modelo de hirundo-io para contrastar con estas alternativas, y las cifras de contexto y benchmarks de los modelos comparados no se han verificado en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que limita la evaluacion independiente y la reproducibilidad.
-- Licencia propietaria: hirundo-activationguard-guard-license condiciona el uso comercial; es imprescindible revisar sus terminos antes de desplegar en produccion.
-- Sin benchmarks publicos: no hay evidencia cuantitativa de tasa de deteccion, falsos positivos o robustez frente a ataques novedosos.
-- Sesgos desconocidos: no se ha publicado informacion sobre la composicion del dataset de entrenamiento ni sobre sesgos potenciales en la clasificacion.
-- Riesgo de alucinacion: si el modelo se usa como generador (heredando el comportamiento del base), persiste el riesgo de respuestas incorrectas; su uso previsto es como clasificador.
-- Cobertura de ataques limitada al dataset de entrenamiento: las inyecciones que empleen tecnicas no vistas durante el afinado pueden evadir la deteccion.
-- Idiomas no declarados: no se confirma el soporte multilingue del guardrail, lo que puede generar falsos negativos en entradas no inglesas.
-- Dependencia del modelo base: cualquier limitacion o actualizacion de Qwen4-35B-A3B afecta al derivado; no se especifica la version exacta del base.
-- Madurez: el modelo tiene 0 descargas y 0 likes en el momento de la ficha, sin validacion por parte de la comunidad.
+- Sesgos conocidos: no disponibles; no se ha publicado informacion sobre sesgos del modelo o de su dataset de ajuste.
+- Riesgo de alucinacion: no evaluado; al ser un modelo derivado de un LLM generativo, podria producir clasificaciones erroneas o explicaciones inventadas si se le pide justificar sus decisiones.
+- Limitaciones de contexto o idioma: no disponibles; se desconoce la ventana de contexto efectiva y los idiomas cubiertos por el ajuste.
+- Restricciones de licencia: la licencia hirundo-activationguard-guard-license no es una licencia abierta estandar; el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face. Es imprescindible revisar los terminos antes de cualquier uso comercial.
+- Caveat de produccion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se han publicado benchmarks; no hay evidencia publica de su eficacia en entornos reales.
+- Formato de pesos incierto: el tamano de 0,1 GB para un backbone de 35B sugiere que el repositorio podria contener solo adaptadores o una version cuantizada, lo que condiciona el proceso de carga y despliegue.
+- Dependencia del modelo base: el rendimiento del guardrail esta ligado a Qwen4-35B-A3B, cuyas condiciones de uso y disponibilidad deben verificarse por separado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hirundo-io/activationguard-qwen4-35b-a3b-prompt-injection
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Organizacion: https://huggingface.co/hirundo-io
+- Repositorio del autor: no disponible
+- Paper o blog tecnico: no disponible
+- Demo: no disponible

@@ -2,97 +2,92 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-FLARE es un paquete de ejecución preparado (pesos, kernels CUDA compilados y grafos de ejecución capturados) para el modelo Qwen3.8-Flash-Next, distribuido por el laboratorio local-inference-lab para la vista previa comunitaria de su runtime Flare. No es un modelo entrenado desde cero ni un fine-tune convencional: es un artefacto de despliegue en calidad alfa que empaqueta el modelo base `local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD` junto con todo lo necesario para servirlo sin Python ni compilación en tiempo de ejecución.
+Qwen3.8-Flash-Next-FLARE es un paquete de inferencia empaquetado por local-inference-lab a partir del modelo base Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD, orientado a ejecución local en GPU NVIDIA mediante el runtime propietario Flare (HyperFlare). No es un checkpoint utilizable con Transformers, vLLM, SGLang ni llama.cpp: incluye pesos cuantizados, kernels CUDA compilados y grafos de ejecución capturados que solo carga el runtime Rust de Flare.
 
-La relevancia técnica está en el enfoque de cuantización y de gestión de memoria. La receta de Flare combina expertos enrutados en NVFP4 con atención y proyecciones de expertos compartidos en MXFP8, sobre una arquitectura híbrida que incluye Gated DeltaNet y Qwen Sparse Attention, más un módulo de predicción multi-token (MTP) para decodificación especulativa. Además, la tabla de embeddings n-gram de 26,8 GiB se mantiene fuera de la memoria de la GPU y se recupera bajo demanda desde disco o RAM del sistema.
+El modelo emplea una arquitectura híbrida que combina Gated DeltaNet con Qwen Sparse Attention, expertos enrutados en NVFP4, proyecciones de atención y shared-expert en MXFP8, y un módulo de multi-token prediction (MTP) para decodificación especulativa. La pipeline declarada es image-text-to-text, por lo que el modelo acepta entradas de imagen y texto.
 
-El resultado es un paquete pensado para una sola GPU, con hasta 16 peticiones concurrentes y hasta cinco tokens borrador MTP por ronda, con revisiones específicas para NVIDIA RTX PRO 6000 Blackwell (96 GB de VRAM, revisión `gb202`) y para DGX Spark (revisión `gb10`). El repositorio ocupa 428,2 GB en total y no es cargable por Transformers, vLLM, SGLang ni llama.cpp: el formato está atado al runtime Flare.
+Su relevancia radica en el enfoque de despliegue: el paquete está preparado para una sola GPU con hasta 16 peticiones concurrentes y hasta cinco tokens borrador MTP por ronda, con dos revisiones de hardware (gb202 para RTX PRO 6000 Blackwell de 96 GB y gb10 para DGX Spark). La tabla de embeddings n-gram de 26,8 GiB se mantiene fuera de la VRAM y se recupera desde disco o RAM del sistema bajo demanda.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: Gated DeltaNet + Qwen Sparse Attention, con expertos enrutados (MoE) y modulo MTP de decodificacion especulativa |
+| Arquitectura | Híbrida: Gated DeltaNet + Qwen Sparse Attention, con expertos enrutados (MoE) y módulo MTP |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 en expertos enrutados; MXFP8 en atencion y proyecciones de expertos compartidos; tabla de embeddings n-gram de 26,8 GiB fuera de la GPU |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados), MXFP8 (atención y proyecciones shared-expert); empaquetado con kernels CUDA precompilados |
 | Idiomas soportados | no disponible |
-| Licencia | lil-license-1.0 (etiquetada como `other`; enlace al LICENSE del modelo base) |
-| Formato de pesos | safetensors (`*.safetensors`) con kernels CUDA compilados y grafos de ejecucion capturados; requiere Flare |
-| Pipeline | image-text-to-text (multimodal imagen-texto) |
-| Modelo base | local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD |
-| Tamano del repositorio | 428,2 GB |
-| Revisiones de hardware | `gb202` (RTX PRO 6000 Blackwell, 96 GB VRAM) y `gb10` (DGX Spark) |
-| Concurrencia preparada | 1 GPU, hasta 16 peticiones concurrentes, hasta 5 tokens borrador MTP por ronda |
-| Fecha de publicacion | Creado el 2026-10-16; actualizado el 2026-10-18 |
-| Descargas / likes | 0 descargas / 8 likes |
+| Licencia | lil-license-1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors (con kernels CUDA y grafos de ejecución capturados, solo cargables por Flare) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura hibrida que combina Gated DeltaNet con Qwen Sparse Attention y un modulo de prediccion multi-token (MTP) empleado para decodificacion especulativa. El paquete distribuye los expertos enrutados en NVFP4 y la atencion junto con las proyecciones de expertos compartidos en MXFP8, una combinacion orientada a reducir huella de memoria y ancho de banda sin renunciar a precision en las capas mas sensibles.
+La arquitectura combina Gated DeltaNet (una familia de modelos de estado con atención lineal) con Qwen Sparse Attention, lo que sugiere un diseño híbrido que alterna capas de estado recurrente y capas de atención dispersa. Sobre esa base se añade un bloque MoE con expertos enrutados cuantizados en NVFP4 y proyecciones de atención y shared-expert en MXFP8. El módulo de multi-token prediction (MTP) se usa para decodificación especulativa, con hasta cinco tokens borrador por ronda según la configuración del runtime.
 
-El artefacto no documenta datos de entrenamiento: no se indica numero de tokens, composicion del corpus ni si hubo RLHF o DPO. Lo que si se detalla es el proceso de preparacion: el ajuste de kernels y la captura de grafos se completan durante la fase de preparacion del paquete, de modo que el servicio se ejecuta sobre el runtime nativo en Rust de Flare, sin Python ni compilacion en caliente. Una innovacion destacable es la gestion de la tabla de embeddings n-gram (PLE): sus 26,8 GiB residen fuera de la VRAM y Flare recupera las filas necesarias desde disco o RAM del sistema, con una cache opcional en memoria independiente de la cache de prefijos.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se detalla el proceso de cuantización más allá de la nomenclatura NVFP4/MXFP8-CSF-QAD del modelo base. La innovación técnica destacable del paquete es el ajuste de kernels y la captura de grafos durante la preparación, de modo que el servicio se ejecuta en el runtime Rust nativo de Flare sin Python ni compilación en tiempo de ejecución. La tabla de embeddings n-gram de 26,8 GiB permanece fuera de la GPU y se transfiere por filas desde disco o RAM según la demanda.
 
 ## Capacidades
 
-- Generacion de texto y procesamiento multimodal imagen-texto, segun el `pipeline_tag` del repositorio.
-- Razonamiento y respuesta conversacional multi-turno (la card menciona estado de conversacion reutilizable mediante cache de prefijos).
-- Decodificacion especulativa nativa via modulo MTP, con hasta cinco tokens borrador por ronda configurables al arrancar.
-- Servicio concurrente: hasta 16 peticiones simultaneas sobre una sola GPU.
-- Cache de prefijos en disco para reanudar peticiones que comparten contexto sin recomputar el prefijo completo.
-- Gestion de la tabla de embeddings n-gram con almacenamiento en RAM, en disco o con cache intermedia configurable.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, modo thinking explicito, audio ni idiomas concretos.
+- Generación de texto y razonamiento multimodal image-text-to-text (la pipeline declarada acepta imagen y texto).
+- Decodificación especulativa mediante módulo MTP con hasta cinco tokens borrador por ronda.
+- Servicio concurrente de hasta 16 peticiones simultáneas en una sola GPU.
+- Prefix caching en disco para reutilizar estado de prompt y conversación entre peticiones compatibles.
+- Almacenamiento configurable de la tabla de embeddings (RAM, disco o disco con caché en RAM).
+- Soporte de tool calling, agentes o modo thinking: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Analisis de documentos e imagenes en produccion: al declararse como `image-text-to-text`, puede emplearse para extraer informacion estructurada de capturas, formularios o diagramas, sirviendo hasta 16 peticiones concurrentes en una sola GPU.
-- Asistentes conversacionales de atencion al cliente: la cache de prefijos en disco permite reanudar conversaciones largas y reutilizar el estado de prompts repetidos sin recomputar el prefijo, lo que reduce coste por turno en dialogos multi-turno.
-- Despliegue en estaciones de trabajo con una unica GPU Blackwell: la revision `gb202` esta pensada para una RTX PRO 6000 Blackwell de 96 GB, lo que habilita inferencia local de un modelo multimodal de gran tamano sin cluster.
-- Inferencia en el borde con DGX Spark: la revision `gb10` y la recomendacion de usar la tabla de embeddings en disco con cache de 1 GiB permiten ejecutar el modelo en un nodo unico de baja capacidad de memoria.
-- Generacion aumentada por recuperacion sobre corpus propios: la recuperacion de filas de la tabla de embeddings n-gram desde disco o RAM facilita servir el modelo en maquinas donde la VRAM es el recurso escaso.
-- Servicio de baja latencia con decodificacion especulativa: ajustar `--mtp-draft-tokens` junto con `--max-concurrency` permite intercambiar latencia por throughput segun la carga, manteniendo el objetivo de 16 peticiones simultaneas.
-- Evaluacion comparativa de cuantizaciones NVFP4/MXFP8: util para equipos que quieran medir el impacto de la receta de cuantizacion de Flare frente al modelo base en tareas imagen-texto.
+- Asistente multimodal local en estación de trabajo: con una RTX PRO 6000 Blackwell de 96 GB, el paquete gb202 permite servir un modelo image-text-to-text con hasta 16 peticiones concurrentes sin depender de la nube, adecuado para prototipos de descripción de imágenes y preguntas sobre documentos escaneados.
+- Despliegue en DGX Spark: la revisión gb10 está pensada para este hardware; el uso recomendado es almacenamiento de la tabla de embeddings en disco con una caché PLE de 1 GiB en RAM, lo que permite ejecutar el modelo en un equipo de escritorio con memoria limitada.
+- Servicio de chat multi-turno con prefix caching: activando `--prefix-cache-disk` y un límite de retención (por ejemplo 100 GiB), las conversaciones largas reanudan sin recomputar el prefijo completo, útil en atención al cliente o asistentes de código con system prompts extensos.
+- Evaluación de cuantización NVFP4/MXFP8: el paquete sirve para medir en hardware Blackwell el impacto de cuantizar expertos enrutados a 4 bits y atención a 8 bits frente a checkpoints de mayor precisión, usando el mismo runtime y los mismos grafos capturados.
+- Inferencia de baja latencia con decodificación especulativa: el módulo MTP con cinco tokens borrador por ronda está orientado a reducir la latencia por token en generación autoregresiva, escenario típico de asistentes interactivos.
+- Pipeline de investigación reproducible: al incluir kernels compilados y grafos capturados, el paquete permite reproducir resultados de inferencia sin variabilidad por compilación JIT, útil para benchmarks internos comparativos.
+- Procesamiento por lotes con estado persistente: el prefix cache en disco y el almacenamiento PLE en disco permiten reanudar trabajos tras reinicios del contenedor manteniendo checkpoints compatibles en el directorio de caché.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: la revision `gb202` esta preparada para una NVIDIA RTX PRO 6000 Blackwell con 96 GB de VRAM. No se especifica la VRAM minima ni el consumo exacto del paquete en GPU.
-- Memoria del sistema: la tabla de embeddings n-gram ocupa 26,8 GiB si se mantiene en RAM (`--embedding-table-storage ram`). En DGX Spark se recomienda `--embedding-table-storage disk` con `--embedding-table-cache-size 1GiB`.
-- Almacenamiento: el repositorio completo ocupa 428,2 GB; conviene descargar solo la revision necesaria con `hf download --revision gb202 --include '*.safetensors'`. La cache de prefijos en disco puede consumir hasta el limite configurado (ejemplo de la card: 100 GiB).
-- GPU objetivo: NVIDIA RTX PRO 6000 Blackwell (96 GB) para `gb202`; DGX Spark para `gb10`. No se documenta soporte para A100, H100 ni GPUs de consumo.
-- Despliegue: exclusivamente mediante Flare, distribuido como imagen Docker `ghcr.io/local-inference-lab/flare:latest` o instalado en el host. No es compatible con Transformers, vLLM, SGLang ni llama.cpp.
-- Concurrencia y latencia: preparado para 1 GPU, hasta 16 peticiones concurrentes y hasta 5 tokens borrador MTP por ronda. No se publican cifras de latencia ni throughput.
-- Parametros de muestreo por defecto: temperatura 1.0, top-p 0.95, top-k 20.
+- VRAM: no se indica una cifra exacta de VRAM necesaria; el paquete se prepara para una sola GPU y la tabla de embeddings n-gram de 26,8 GiB queda fuera de la VRAM (en disco o RAM del sistema).
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell con 96 GB (revisión gb202) y DGX Spark (revisión gb10). El runtime usa kernels CUDA y grafos capturados específicos de la revisión.
+- GPU de consumo: no hay información sobre compatibilidad con GPUs consumer (RTX 4090, etc.); el paquete está orientado a Blackwell y a DGX Spark.
+- Despliegue: exclusivamente mediante Flare (imagen Docker `ghcr.io/local-inference-lab/flare:latest` o binario `flare` en el host). No es compatible con vLLM, SGLang, llama.cpp ni Transformers.
+- Concurrencia y MTP: hasta 16 peticiones concurrentes y hasta cinco tokens borrador MTP por ronda, configurables con `--max-concurrency` y `--mtp-draft-tokens`.
+- Almacenamiento: el repo ocupa 423,9 GB; la tabla de embeddings puede residir en disco (por defecto) o en RAM, con caché PLE opcional (por ejemplo 1 GiB en Spark o 2 GiB en estación de trabajo).
+- Latencia y throughput: no disponibles; el rendimiento con PLE en disco depende de la latencia del disco.
+- Requisitos del contenedor: `--ulimit memlock=-1:-1` y permisos de io_uring para el prefix cache en disco.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Observaciones |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-FLARE (este repositorio) | no disponible | no disponible | safetensors + kernels CUDA + grafos; solo Flare | lil-license-1.0 | Paquete alfa para 1 GPU, 16 peticiones concurrentes, MTP de hasta 5 tokens |
-| Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD (modelo base) | no disponible | no disponible | no disponible | lil-license-1.0 (misma licencia enlazada) | Checkpoint del que deriva este paquete; la card no detalla su formato de carga |
-| Otros modelos de la misma categoria | no disponible | no disponible | no disponible | no disponible | No hay informacion en la documentacion proporcionada para establecer comparaciones con alternativas |
+| Qwen3.8-Flash-Next-FLARE | no disponible | no disponible | safetensors + kernels, solo Flare | lil-license-1.0 | Hugging Face (repo de 423,9 GB) |
+| Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD (modelo base) | no disponible | no disponible | safetensors cuantizado NVFP4/MXFP8 | no disponible | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento ni de especificaciones de parámetros para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Calidad alfa: la propia model card califica el paquete como `alpha-quality`, pensado exclusivamente para una vista previa comunitaria de Flare.
-- Portabilidad nula: los archivos incluyen kernels compilados y grafos capturados y no pueden cargarse con Transformers, vLLM, SGLang ni llama.cpp. Migrar a otro runtime exige partir del modelo base.
-- Dependencia total del runtime Flare y de su imagen Docker; no se documenta una API compatible con OpenAI ni otros servidores.
-- Licencia `lil-license-1.0` con `license_name: other`: no se detallan en la informacion disponible los terminos de uso comercial. Es imprescindible revisar el archivo LICENSE del modelo base antes de usarlo en produccion.
-- Idiomas soportados no documentados; no se puede asumir cobertura multilingue ni un rendimiento concreto en castellano.
-- Longitud de contexto y numero de parametros no publicados: no es posible dimensionar cargas de contexto largo ni estimar coste por token a partir de la informacion disponible.
-- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad ni tasas de error.
-- El rendimiento con `--embedding-table-storage disk` depende de la latencia del disco; en despliegues con almacenamiento lento puede degradar el throughput.
-- Solo se contempla una GPU por instancia; no hay soporte documentado de tensor parallelism real (el artefacto se nombra `tp1`).
-- Sesgos conocidos: no documentados en la informacion disponible.
+- Dependencia total del runtime Flare: los pesos no se pueden cargar con Transformers, vLLM, SGLang ni llama.cpp; el paquete incluye kernels CUDA y grafos capturados específicos de la revisión de hardware.
+- Licencia lil-license-1.0 (etiquetada como "other"): no se han detallado en la información disponible las condiciones de uso comercial; debe revisarse el enlace de licencia antes de desplegar en producción.
+- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingüe.
+- Longitud de contexto no disponible: no se puede planificar el tamaño de las ventanas de prompt sin consultar la documentación del modelo base.
+- Riesgo de alucinación: no evaluado; no hay benchmarks publicados.
+- Sesgos conocidos: no disponibles.
+- Rendimiento dependiente del almacenamiento: con PLE en disco, la latencia de inferencia depende de la latencia del disco; en DGX Spark se recomienda `--embedding-table-storage disk` con caché de 1 GiB en lugar de RAM.
+- Restricciones de concurrencia y MTP: el paquete está preparado para una GPU, hasta 16 peticiones concurrentes y hasta cinco tokens borrador MTP; superar estos valores requiere reducir la configuración en el arranque.
+- Repositorio de gran tamaño (423,9 GB): la descarga selectiva por revisión (`gb202` o `gb10`) es necesaria para no descargar todo el paquete.
+- Fecha de creación del repositorio (2026-10-16) y ausencia de descargas registradas: el ecosistema y la documentación asociados pueden ser limitados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-FLARE
+- Hugging Face: https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-FLARE
 - Modelo base: https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD
-- Licencia (referenciada en el modelo base): https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD/blob/main/LICENSE
-- Imagen del runtime Flare: ghcr.io/local-inference-lab/flare:latest
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada
+- Licencia: https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD/blob/main/LICENSE
+- Imagen Docker de Flare: ghcr.io/local-inference-lab/flare:latest

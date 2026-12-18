@@ -2,94 +2,102 @@
 
 ## Resumen
 
-Majorana-1-DFlash2-4090 es un runtime de inferencia, no un modelo de pesos: un repositorio que empaqueta un motor propio en Triton y CUDA Graphs estáticos para ejecutar decodificación especulativa sobre un modelo MoE con bucles (looped transformer) en una única GPU de consumo RTX 4090. Lo publica el desarrollador oneiron-dev bajo licencia Apache-2.0 y combina dos checkpoints descargados aparte: el modelo objetivo SyzygyResearch/Majorana-1 (Inkling-2-Mini con cuantización trellis de 1,716 bits por peso) y el borrador especulativo de cinco capas incoai/Inkling-2-Mini-DFlash2.
+Majorana-1-DFlash2-4090 es un runtime de inferencia en Triton y CUDA Graphs estáticas, publicado por oneiron-dev bajo licencia Apache-2.0, que permite ejecutar en una única GPU de consumo RTX 4090 el modelo `SyzygyResearch/Majorana-1` (un transformer con bucles, o "looped transformer", cuantizado a 1.716 bits por peso con cuantización trellis de Inkling-2-Mini) combinado con un "drafter" de decodificación especulativa DFlash-2. El repositorio no contiene pesos: el CLI descarga en tiempo de ejecución los checkpoints desde Hugging Face.
 
-El problema que resuelve es concreto: el checkpoint original de Majorana-1 llega comprimido con tablas trellis de 16 bits y obligaba a descomprimirlo a pesos densos antes de servirlo. Este runtime decodifica esas tablas al vuelo dentro de kernels Triton fusionados (Gate+Up Hadamard, SwiGLU softcap y verificación agrupada con tensor cores en bloques de ocho tokens), envuelve tanto el modelo objetivo como el borrador en CUDA Graphs estáticos y ejecuta el MoE de tres pasadas sin descompresión densa previa.
+El problema que resuelve es el cuello de botella de latencia en la decodificación MoE cuando los expertos se desempaquetan al vuelo en cada paso forward. La versión v2 añade dos backends MoE compactados en memoria al cargar el modelo (`all_w4a16_g64_asym` y `core_fp8_pc_w4a16`) que usan Tensor Cores de Ada para desempaquetar W4A16 G64 y FP8 E4M3, logrando hasta 178,33 tok/s de decodificación frente a 64,92 tok/s en modo autorregresivo (2,747x) con un pico de VRAM de 16,57 GiB.
 
-La relevancia es práctica: demuestra que un MoE con bucles y decodificación especulativa puede correr en una GPU consumer con un pico de VRAM de entre 8,75 y 10,17 GiB y alcanzar hasta 61,90 tok/s en decodificación, con una aceleración de 1,867x frente a la generación autorregresiva equivalente. El repositorio no incluye pesos; el CLI los descarga de Hugging Face en la primera ejecución.
+Es relevante porque demuestra que un MoE cuantizado a muy baja precisión (1,716 bpp) más decodificación especulativa puede alcanzar velocidades de decodificación competitivas en hardware de consumo de 24 GB, con precisión mantenida en GSM8K (56/64, 0,8750) y ARC-Challenge (29/32, 0,9062).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer MoE (Inkling-2-Mini) con cuantizacion trellis; runtime Triton + CUDA Graphs estaticos |
+| Arquitectura | Looped transformer con capas MoE (24 capas MoE: 12 capas núcleo en bucle + 12 capas prelude/coda) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 2048 tokens por defecto (fijado por `--max-seq-len`) |
-| Tipos de cuantizacion | trellis-coded de 1,716 bits por peso (MoE); no-experto en BF16 o FP8 W8A16 |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Trellis 1,716 bpp (nativo); W4A16 G64 asimétrico; FP8 E4M3; FP8 no-experto |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors descargados de los checkpoints base; el repositorio no contiene pesos |
+| Licencia | Apache-2.0 (el drafter `RedHatAI/Inkling-2-Mini-speculator.dflash2-FP8-block` no declara licencia en el Hub) |
+| Formato de pesos | No incluidos en el repositorio; se descargan en tiempo de ejecución desde Hugging Face (tamaño del repo: 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo objetivo es un transformer con bucles (looped transformer) de tipo MoE: la misma pila de capas se aplica tres veces (three-pass looping fijo), lo que multiplica la profundidad efectiva sin aumentar el número de parámetros. Majorana-1 es una variante de Inkling-2-Mini comprimida con cuantización trellis a 1,716 bpw, un esquema que empaqueta los pesos en tablas de 16 bits y requiere decodificación para usarse. El borrador especulativo DFlash-2 es un modelo de cinco capas que propone tokens candidatos, verificados en bloque por el modelo objetivo.
+El modelo subyacente, `SyzygyResearch/Majorana-1`, es un transformer con bucles (looped transformer) de arquitectura Inkling-2-Mini cuantizado a 1,716 bits por peso mediante cuantización trellis codificada. Dispone de 24 capas MoE: 12 capas núcleo que se ejecutan en bucle y 12 capas prelude/coda. El runtime v2 implementa dos backends MoE compactados construidos en GPU directamente desde el checkpoint descargado: `all_w4a16_g64_asym`, que convierte las 24 capas MoE a W4A16 G64 con desempaquetado BF16 mediante truco de bits en Ada, y `core_fp8_pc_w4a16`, que mantiene las 12 capas núcleo en FP8 E4M3 y las 12 prelude/coda en W4A16 G64.
 
-El runtime aporta la innovación técnica principal: decodificación de las tablas trellis dentro de kernels Triton fusionados (Hadamard en Gate+Up, softcap en SwiGLU y verificación agrupada con tensor cores sobre bloques de ocho tokens), CUDA Graphs estáticos para eliminar el overhead de lanzamiento de kernels y dos modos de precisión para las capas no-expertas (BF16 o FP8 W8A16). No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO en la información proporcionada.
+Cada visita MoE compacta los IDs de expertos activos en un único CTA con prefix-sum sin atómicas, fusiona Gate+Up+SwiGLU con softcap y fusiona la proyección Down ponderada. En el microbenchmark de la capa 11 con batch size 8 (HBM en frío con L2 vaciada), el W4A16 G64 compactado ejecuta en 0,1669 ms frente a 0,9042 ms del decodificado trellis nativo (5,418x de aceleración de kernel, coseno 0,989577 respecto a la salida trellis exacta), y el FP8 E4M3 en 0,2673 ms (3,383x, coseno 0,999035). La decodificación especulativa se realiza con DFlash-2: `incoai/Inkling-2-Mini-DFlash2` (5L, K7) o `RedHatAI/Inkling-2-Mini-speculator.dflash2-FP8-block` (3L, K8).
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto autorregresiva con decodificación especulativa (DFlash-2, K7, factor de aceptación medio tau de 4,502 a 4,645).
-- Razonamiento matemático: evaluado en GSM8K con precisión de 0,9219 (BF16) y 0,9062 (FP8).
-- Razonamiento de sentido común: ARC-Challenge con precisión de 0,8750 en ambos niveles.
-- Inferencia en una sola GPU consumer con soporte Triton.
-- Modo comparativo autorregresivo vs especulativo (`--compare-ar`) para validar aceleraciones.
-- Dos niveles de precisión seleccionables (`--non-expert-mode bf16` o `fp8`).
-- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo en la información disponible.
+- Generación de texto autoregresiva con decodificación especulativa DFlash-2 (tau medio de 4,281 a 5,276 según el drafter).
+- Razonamiento matemático: 56/64 (0,8750) en GSM8K test.
+- Razonamiento de sentido común y científico: 29/32 (0,9062) en ARC-Challenge con el tier W4A16 G64.
+- Ejecución de capas MoE con routing de expertos activos compactado en GPU.
+- Soporte de tres backends MoE seleccionables por CLI: `trellis_v2` (bajo VRAM), `all_w4a16_g64_asym` (máxima velocidad) y `core_fp8_pc_w4a16` (FP8 en núcleo).
+- Compatibilidad con CUDA Graphs estáticas y kernels Triton.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo.
 
 ## Casos de uso
 
-- Evaluación de decodificación especulativa en hardware consumer: el runtime permite medir la aceleración real (1,749x en BF16, 1,867x en FP8) frente a generación autorregresiva sobre la misma RTX 4090, útil para investigar drafters y verificadores.
-- Investigación sobre cuantización trellis: al decodificar las tablas al vuelo sin descompresión densa, sirve para estudiar el impacto de 1,716 bpw en precisión (GSM8K 0,9219 vs 0,8906 en autorregresivo BF16) y en uso de VRAM.
-- Despliegue interactivo de un solo usuario: con batch size uno y pico de 8,75 GiB en FP8, encaja en estaciones de trabajo con una RTX 4090 para asistentes de código o chat de baja concurrencia.
-- Prototipado de MoE con bucles: el three-pass looping fijo permite experimentar con profundidad efectiva sin reentrenar, comparando precisión en GSM8K y ARC-Challenge entre configuraciones.
-- Benchmarking de kernels Triton: los kernels fusionados (Hadamard, SwiGLU softcap, verificación agrupada) sirven como referencia para optimizar MoE en GPUs de consumo con CUDA Graphs.
-- Validación de pipelines de decodificación especulativa: el modo `--compare-ar` facilita comparar salidas y detectar diferencias de redacción por empates de logits cercanos sin degradar la precisión retenida.
-- Reproducción de resultados held-out: los 96 prompts sellados (`majorana_inkling_heldout_v1.jsonl`) permiten replicar las cifras publicadas en la run `LP-086d-majorana-dflash2-release`.
+- Inferencia de modelos MoE cuantizados en una RTX 4090: el runtime permite ejecutar Majorana-1 en 16,57 GiB de VRAM con 178,33 tok/s, adecuado para estaciones de trabajo con una sola GPU de 24 GB.
+- Evaluación de decodificación especulativa en producción: permite comparar drafters DFlash-2 (incoai 5L K7 frente a RedHatAI 3L K8) con métricas de tau medio y aceleración frente a autorregresivo, útil para elegir configuración según presupuesto de VRAM y latencia.
+- Servicio de generación de texto con baja latencia: con 150,20 tok/s end-to-end en el tier más rápido, puede alimentar APIs de chat o completado en entornos de un solo usuario o baja concurrencia.
+- Investigación sobre cuantización trellis y W4A16: el código permite comparar el backend trellis nativo (1,716 bpp) con los backends compactados W4A16 G64 y FP8 E4M3, midiendo impacto en calidad (coseno 0,989577 y 0,999035) y velocidad.
+- Benchmarking reproducible en hardware de consumo: los resultados se midieron sobre 96 prompts sellados (64 GSM8K y 32 ARC-Challenge) con batch size 1, decodificación greedy y dos rondas consecutivas, lo que sirve como referencia para validar otras implementaciones.
+- Despliegue en entornos con restricciones de memoria: el tier `trellis_v2` mantiene el decodificado nativo de bajo consumo de VRAM para GPUs con menos de 16 GiB, permitiendo el mismo modelo en hardware más limitado.
+- Integración en pipelines de evaluación de modelos: el CLI descarga los checkpoints desde Hugging Face en la primera ejecución, facilitando la reproducción de experimentos en CI o entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-Resultados held-out en una RTX 4090, 96 prompts (64 GSM8K hasta 256 tokens generados y 32 ARC-Challenge con tres pasadas de bucle), batch size uno, decodificación greedy:
+Resultados medidos en 96 prompts sellados no vistos (`majorana_inkling_heldout_v1.jsonl`: 64 de GSM8K hasta 256 tokens generados y 32 de ARC-Challenge con tres pasadas de bucle), batch size 1, decodificación greedy, una RTX 4090, ejecución `LP-101-majorana-v2-w4moe-release`.
 
-| Nivel | Metodo | Decode tok/s | E2E tok/s | Aceleracion vs AR del nivel | Aceleracion vs AR base | Tau medio | GSM8K | ARC | VRAM pico |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| BF16 no-experto + MoE trellis | Autorregresivo | 33,15 | 29,51 | 1,000x | 1,000x | - | 0,8906 | 0,8750 | 9,19 GiB |
-| BF16 no-experto + MoE trellis | DFlash2 K7 | 57,97 | 47,43 | 1,749x | 1,749x | 4,502 | 0,9219 | 0,8750 | 10,17 GiB |
-| FP8 W8A16 no-experto + MoE trellis | Autorregresivo | 34,53 | 30,57 | 1,000x | 1,042x | - | 0,9062 | 0,8750 | 8,27 GiB |
-| FP8 W8A16 no-experto + MoE trellis | DFlash2 K7 | 61,90 | 50,02 | 1,793x | 1,867x | 4,645 | 0,9062 | 0,8750 | 8,75 GiB |
+| Tier | Método | Decode tok/s | E2E tok/s | Aceleración vs AR (IC bootstrap) | Tau medio | GSM8K | ARC | Dispersión entre rondas | VRAM pico |
+|---|---|---:|---:|---|---:|---:|---:|---:|---:|
+| W4A16 G64 MoE + FP8 no-experto | Autorregresivo | 64,92 | 60,94 | 1,000x | - | 56/64 (0,8750) | 29/32 (0,9062) | 0,08% | 16,59 GiB |
+| W4A16 G64 MoE + FP8 no-experto | incoai 5L DFlash2 K7 | 145,75 | 126,29 | 2,245x (2,161 a 2,336) | 4,437 | 56/64 (0,8750) | 29/32 (0,9062) | 0,12% | 16,77 GiB |
+| W4A16 G64 MoE + FP8 no-experto | RedHatAI 3L DFlash2 K8 | 178,33 | 150,20 | 2,747x (2,641 a 2,868) | 5,276 | 56/64 (0,8750) | 29/32 (0,9062) | 0,98% | 16,57 GiB |
+| FP8 Core + W4A16 PC MoE + FP8 no-experto | Autorregresivo | 60,53 | 57,23 | 1,000x | - | 56/64 (0,8750) | 28/32 (0,8750) | no disponible | no disponible |
+| FP8 Core + W4A16 PC MoE + FP8 no-experto | RedHatAI 3L DFlash2 K8 | 152,57 | 131,92 | 2,521x | 5,098 | 56/64 (0,8750) | 28/32 (0,8750) | no disponible | 21,58 GiB |
+| FP8 Core + W4A16 PC MoE + FP8 no-experto | incoai 5L DFlash2 K7 | 125,98 | 111,84 | 2,081x | 4,281 | 56/64 (0,8750) | no disponible | no disponible | 21,78 GiB |
+
+Microbenchmark de capa 11 con batch size 8 (HBM en frío, L2 vaciada): W4A16 G64 compactado 0,1669 ms frente a 0,9042 ms del trellis nativo (5,418x, coseno 0,989577); FP8 E4M3 0,2673 ms (3,383x, coseno 0,999035).
 
 ## Requisitos de hardware
 
-- GPU: una única NVIDIA RTX 4090 (consumer); requiere soporte Triton. No se documentan otras GPU.
-- VRAM pico: 8,27 GiB (FP8 autorregresivo), 8,75 GiB (FP8 con DFlash2), 9,19 GiB (BF16 autorregresivo) y 10,17 GiB (BF16 con DFlash2).
-- Cabe en GPUs consumer con al menos ~11 GiB libres; no se confirman otros modelos además de la RTX 4090.
-- Despliegue: script propio `fast_serve_majorana_dflash2.py` con dependencias `torch`, `triton`, `safetensors`, `tokenizers`, `huggingface_hub` y `numpy`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Contexto máximo configurable con `--max-seq-len` (por defecto 2048) mediante CUDA Graphs estáticos.
-- Throughput: 57,97–61,90 tok/s en decodificación y 47,43–50,02 tok/s extremo a extremo en los niveles DFlash2; la latencia no se publica en milisegundos.
+- VRAM estimada: 16,57 GiB en el tier más rápido (`all_w4a16_g64_asym` + RedHatAI 3L); 16,77 GiB con incoai 5L; 21,58-21,78 GiB en los tiers `core_fp8_pc_w4a16`. El tier `trellis_v2` está pensado para GPUs con menor presupuesto de VRAM, aunque no se especifica su consumo exacto.
+- GPU recomendada: una RTX 4090 (24 GB, arquitectura Ada) es el hardware de referencia; los kernels usan desempaquetado BF16 con truco de bits específico de Ada y CUDA Graphs estáticas.
+- Cabe en GPU de consumo: sí, en RTX 4090 con los tiers W4A16 G64 y en el límite con los tiers FP8 (21,78 GiB de 24 GB).
+- Opciones de despliegue: CLI propio con backends Triton y CUDA Graphs; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 178,33 tok/s de decodificación y 150,20 tok/s end-to-end en el mejor tier; 64,92 tok/s en autorregresivo con W4A16 G64.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas con otros modelos en la información proporcionada. La única comparación interna es entre los dos niveles del propio runtime (BF16 vs FP8) y frente a la generación autorregresiva del mismo modelo, ya recogida en la tabla de benchmarks.
-
-| Alternativa | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Majorana-1-DFlash2-4090 (BF16) | no disponible | 2048 | 57,97 tok/s decode, GSM8K 0,9219 | Apache-2.0 | Hugging Face |
-| Majorana-1-DFlash2-4090 (FP8) | no disponible | 2048 | 61,90 tok/s decode, GSM8K 0,9062 | Apache-2.0 | Hugging Face |
-| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Majorana-1-DFlash2-4090 (runtime) | no disponible (base cuantizada a 1,716 bpp) | no disponible | 178,33 tok/s decode, GSM8K 0,8750, ARC 0,9062 en RTX 4090 | Apache-2.0 (drafter RedHatAI sin licencia declarada) | Hugging Face, pesos descargados en runtime |
+| SyzygyResearch/Majorana-1 | no disponible | no disponible | Modelo base; el runtime reporta 64,92 tok/s AR con W4A16 G64 | Apache-2.0 | Hugging Face |
+| incoai/Inkling-2-Mini-DFlash2 | no disponible (drafter 5L, K7) | no disponible | Tau medio 4,437 en el runtime | Apache-2.0 | Hugging Face |
+| RedHatAI/Inkling-2-Mini-speculator.dflash2-FP8-block | no disponible (drafter 3L, K8) | no disponible | Tau medio 5,276 en el runtime | Sin licencia declarada en el Hub | Hugging Face |
+
+No se dispone de datos de benchmarks de modelos comparables de la misma categoría fuera de los componentes listados.
 
 ## Limitaciones y advertencias
 
-- Diseñado para inferencia interactiva con batch size uno en una sola GPU NVIDIA con Triton; no es un motor de serving multiinquilino por lotes.
-- Las CUDA Graphs estáticas limitan la secuencia a `--max-seq-len` (2048 por defecto) con tres pasadas de bucle fijas.
-- La verificación agrupada y la decodificación autorregresiva usan reducciones de tiles MoE distintas, por lo que empates de logits cercanos pueden producir diferencias menores de redacción sin degradar la precisión retenida.
-- El repositorio no incluye pesos: depende de la descarga de SyzygyResearch/Majorana-1 e incoai/Inkling-2-Mini-DFlash2 en la primera ejecución, con la disponibilidad y licencia que tengan en el Hub (Apache-2.0 según la model card).
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinación específicos; al ser un modelo de 1,716 bpw, la compresión puede afectar a tareas fuera de GSM8K y ARC-Challenge.
-- Solo se validan resultados en RTX 4090; el rendimiento en otras GPU no está medido.
-- Las sesiones de investigación con agentes detrás del lanzamiento se pueden licenciar por separado (contact@oneiron.dev), lo que no afecta a la licencia Apache-2.0 del código.
+- El repositorio no contiene pesos: requiere descarga en tiempo de ejecución desde Hugging Face y conexión a red en la primera ejecución.
+- El drafter `RedHatAI/Inkling-2-Mini-speculator.dflash2-FP8-block` no declara licencia en el Hub, lo que introduce incertidumbre legal para uso comercial aunque el runtime sea Apache-2.0.
+- Los kernels están optimizados para Ada (RTX 4090) con desempaquetado BF16 mediante truco de bits; no se documenta compatibilidad con otras arquitecturas de GPU.
+- Los tiers FP8 (`core_fp8_pc_w4a16`) consumen 21,58-21,78 GiB de VRAM, muy cerca del límite de 24 GB de una RTX 4090, lo que deja poco margen para contexto largo u otras cargas.
+- Los benchmarks se limitan a GSM8K y ARC-Challenge con batch size 1 y decodificación greedy; no hay datos de MMLU, HumanEval ni de concurrencia multi-usuario.
+- La evaluación de ARC-Challenge usa logits de prefill de letra única y no depende del drafter, por lo que no mide la calidad de la decodificación especulativa en tareas abiertas.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación.
+- El backend W4A16 G64 compactado no reproduce exactamente la salida trellis (coseno 0,989577), por lo que hay una degradación numérica medible frente al modelo nativo.
+- No se dispone de información sobre el entrenamiento del modelo base (tokens, dataset, RLHF/DPO).
 
 ## Enlaces
 
-- Repositorio: https://huggingface.co/oneiron-dev/Majorana-1-DFlash2-4090
-- Modelo base objetivo: https://huggingface.co/SyzygyResearch/Majorana-1
-- Borrador especulativo: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
-- Contacto del autor: contact@oneiron.dev
+- Repositorio en Hugging Face: https://huggingface.co/oneiron-dev/Majorana-1-DFlash2-4090
+- Modelo base: https://huggingface.co/SyzygyResearch/Majorana-1
+- Drafter incoai: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- Drafter RedHatAI: https://huggingface.co/RedHatAI/Inkling-2-Mini-speculator.dflash2-FP8-block

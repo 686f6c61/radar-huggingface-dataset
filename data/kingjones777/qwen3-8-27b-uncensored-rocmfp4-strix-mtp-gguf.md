@@ -2,67 +2,67 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF es una cuantizacion GGUF derivada de Qwen/Qwen3.8-27B, publicada por el usuario kingjones777. El modelo base lo desarrolla el equipo Qwen (Alibaba), tiene 26.895.998.464 parametros en los pesos y una ventana de contexto de 131.072 tokens, segun la configuracion usada en las pruebas del autor. Esta version aplica "abliteration" (eliminacion de mecanismos de rechazo de contenido) sobre el modelo alineado y lo empaqueta en formatos ROCmFP4 (ftypes 103/106/114/116) optimizados para AMD Strix Halo (gfx1151), junto con un cabezal MTP para decodificacion especulativa.
+Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF es una cuantizacion GGUF en formato ROCmFP4 del modelo Qwen/Qwen3.8-27B, publicada por el usuario kingjones777. Se trata de una variante "abliterated" (sin mecanismos de rechazo de contenido) optimizada para ejecucion local en hardware AMD Strix Halo (gfx1151), concretamente el Ryzen AI Max+ 395 con 128 GB de memoria unificada y ROCm 7.2.4. El modelo base tiene 26.895.998.464 parametros y la cuantizacion ocupa aproximadamente 13,6 GiB en su variante STRIX_LEAN.
 
-El interes practico reside en que es uno de los pocos artefactos publicados que combina cuantizacion FP4 especifica para ROCm, decodificacion especulativa con MTP y un modelo de ~27B en un formato que cabe en una iGPU con memoria unificada (13,33-23,15 GiB segun variante). El autor reporta 610,8 tok/s de procesamiento de prompt y 14,73 tok/s de generacion en un Ryzen AI Max+ 395 con 128 GB, y hasta 42,80 tok/s en generacion de codigo con MTP activo a profundidad 4.
-
-Es un artefacto de investigacion, no un modelo listo para produccion: el propio autor advierte de que la abliteracion elimina rechazos pero no anade capacidad, y recomienda mantener el repositorio alineado como opcion por defecto.
+La relevancia de esta ficha reside en que combina tres tecnicas poco habituales: cuantizacion FP4 especifica para ROCm (formatos ROCmFPX), decodificacion especulativa mediante Multi-Token Prediction (MTP) con un drafter separado, y abliteracion para eliminar rechazos. El autor la describe explicitamente como un artefacto de investigacion, no como un modelo para produccion. El repo incluye multiples variantes de cuantizacion (ftypes 103, 106, 114 y 116) con distintos compromisos de tamano y velocidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.8-27B); inferencia con llama.cpp/ggml y cabezal MTP para decodificacion especulativa |
-| Parametros totales | 26.895.998.464 (26,9 mil millones) |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | 131.072 tokens (cargados en las pruebas del autor) |
-| Tipos de cuantizacion | ROCmFP4 ftype 103 (FAST), 106 (STRIX_LEAN), 114 (Q6 AGENT), 116 (Q6 LEAN); cabezal MTP en Q4_0 |
-| Idiomas soportados | no disponible (la model card no los lista) |
+| Arquitectura | Transformer (modelo base Qwen3.8-27B; detalles de atencion no disponibles) |
+| Parametros totales | 26.895.998.464 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 131.072 tokens (cargados en la medicion); ejemplo de servidor con 65.536 |
+| Tipos de cuantizacion | ROCmFP4 ftype 103 (FAST), 106 (STRIX_LEAN), Q6 ftype 114 (AGENT) y 116 (LEAN) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); incluye mmproj Q8_0 y drafter MTP Q4_0 |
+| Formato de pesos | GGUF (llama.cpp), con drafter MTP separado en Q4_0 |
+| Tamanos de archivo | 13,33 GiB (103), 13,59 GiB (106), 23,15 GiB (114), 20,37 GiB (116) |
+| Tamano del repo | 77,9 GB |
+| Hardware objetivo | AMD Ryzen AI Max+ 395 / Radeon 8060S / gfx1151 / 128 GB / ROCm 7.2.4 |
+| Decodificacion especulativa | MTP con `mtp-Qwen3.8-27B-Q4_0.gguf`, `--spec-draft-n-max 4` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 27B parametros de la familia Qwen3.8, del que no se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO. Sobre ese base, el autor aplica abliteration sobre el BF16 y genera cuantizaciones con la pipeline ROCmFPX, que produce formatos FP4 especificos para ROCm (denominados ROCm-FP4) compatibles con llama.cpp y ggml.
+El modelo es una cuantizacion del Qwen3.8-27B de Qwen, no un entrenamiento nuevo. La arquitectura subyacente es un transformer de 27.000 millones de parametros (26,9 mil millones exactos segun el Hub), del que no se dispone en la informacion proporcionada de detalles sobre capas, cabezas de atencion ni composicion del dataset de entrenamiento original. Lo que si documenta el autor es el proceso de cuantizacion: se parte de un GGUF BF16 del modelo base, se aplica abliteracion para eliminar los comportamientos de rechazo y se cuantiza con el pipeline ROCmFPX, que genera formatos FP4 especificos para GPU AMD (ftypes 103 y 106) y variantes Q6 (114 y 116).
 
-La innovacion tecnica principal es el uso de decodificacion especulativa mediante un cabezal MTP (multi-token prediction) separado, `mtp-Qwen3.8-27B-Q4_0.gguf`, con vocabulario de 248k. El autor documenta que la profundidad de borrador (`--spec-draft-n-max`) es el parametro critico: el valor por defecto de 16 en llama.cpp queda al otro lado de la curva de rendimiento y el punto optimo esta en n=4. Tambien advierte de que el cabezal debe residir en GPU (`--spec-draft-ngl 99`), porque si cae en CPU la ganancia desaparece. Las variantes se diferencian por ftype: FAST (103) es la mas pequena pero queda dominada en calidad-perdida frente a 106; STRIX_LEAN (106) es la recomendada; Q6 AGENT (114) incorpora "protected heads"; Q6 LEAN (116) no equivale al LEAN de la model card alineada.
+La innovacion tecnica destacable es el uso de Multi-Token Prediction como mecanismo de decodificacion especulativa. El autor documenta que la profundidad del drafter es el factor determinante del rendimiento, no el tipo de cuantizacion: el valor por defecto de llama.cpp (`--spec-draft-n-max 16`) queda en la parte equivocada de la curva, y el punto optimo es n=4. Tambien advierte de que el drafter debe cargarse en GPU (`--spec-draft-ngl 99`), porque si cae en CPU la ganancia desaparece. El autor menciona que la ruta `draft-mtp` con modelo separado tiene errores conocidos en algunas builds, aunque el texto se corta antes de detallarlos.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat (pipeline text-generation, tag conversational).
-- Razonamiento con modo "thinking" configurable: activado por defecto en nivel `xhigh` y desactivable por peticion mediante `chat_template_kwargs.enable_thinking`; tambien admite `reasoning_effort` con valores como `low`.
-- Generacion de codigo, con rendimiento medido de 42,80 tok/s en prompts de codigo con MTP a profundidad 4.
-- Tool calling / function calling: el autor reporta 7/8 en llamadas requeridas y 7/8 en automaticas.
-- Cache de prompt entre turnos: 6.962 de 6.986 tokens reutilizados en el segundo turno.
-- Decodificacion especulativa con cabezal MTP integrado.
+- Generacion de texto conversacional en modo chat (pipeline text-generation, tag conversational).
+- Razonamiento con modo thinking configurable: desactivado por defecto en el comando de ejemplo, activable por peticion con `chat_template_kwargs.enable_thinking`. El autor advierte de que el valor por defecto es `xhigh` y que con presupuestos pequenos de `max_tokens` devuelve `content` vacio; `none` lanza una excepcion.
+- Tool calling / function calling: el autor reporta 7/8 en llamadas requeridas y 7/8 en automaticas en sus mediciones.
+- Generacion de codigo: se reportan tasas de 42,70-42,80 tok/s en prompts de codigo con MTP n=4.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision: no soportada por esta build, pese a incluir un archivo mmproj en el repositorio.
-- Sin mecanismos de rechazo de contenido (abliterated): el modelo no declina peticiones por politica de contenido.
+- Vision: el autor indica explicitamente que no esta soportada por esta build, aunque el comando de ejemplo de Super Roc incluye un `--mmproj` (contradiccion no resuelta en la documentacion).
+- Sin filtros de rechazo de contenido (abliterated), lo que permite respuestas sobre temas que el modelo alineado rechazaria.
 
 ## Casos de uso
 
-- Asistente de codigo local en estacion de trabajo AMD: el modelo rinde 42,80 tok/s en generacion de codigo con MTP n=4 sobre un Ryzen AI Max+ 395, lo que permite integrarlo en un flujo de autocompletado o chat de codigo sin depender de la nube y sin GPU dedicada.
-- Servidor de inferencia personal con contexto largo: con 131.072 tokens cargados y cache de prompt de 6.962/6.986 tokens entre turnos, es adecuado para analizar repositorios completos o documentos extensos en una sola sesion conversacional.
-- Investigacion sobre alineacion y seguridad: al ser una version abliterated del mismo base que el repositorio alineado, sirve como control experimental para medir cuanto de la capacidad del modelo depende de los mecanismos de rechazo, comparando directamente contra la variante alineada con los mismos ftypes.
-- Evaluacion de cuantizacion FP4 en ROCm: las cuatro variantes (103, 106, 114, 116) permiten comparar perplejidad y velocidad en el mismo hardware; el autor publica PPL 5,8871 para la variante alineada STRIX_LEAN 106 como referencia.
-- Agentes con tool calling en local: con 7/8 llamadas correctas en modo requerido y automatico, puede orquestar herramientas en pipelines de automatizacion domestica o de desarrollo, siempre que se acepte la ausencia de filtros de contenido.
-- Prototipado de decodificacion especulativa: el repositorio documenta configuracion completa de llama-server con `--spec-type draft-mtp`, lo que lo convierte en una referencia practica para reproducir y ajustar la profundidad de borrador en otros modelos.
-- Generacion de texto creativo sin restricciones editoriales: para casos donde el filtrado de contenido del modelo alineado resulta un obstaculo, con la advertencia de que el autor no lo recomienda como opcion por defecto en producto.
+- Investigacion sobre abliteracion y seguridad: el propio autor lo etiqueta como artefacto de investigacion; sirve para estudiar como la eliminacion de rechazos afecta a la calidad (el autor reporta PPL 5,8871 en la variante alineada STRIX_LEAN 106 como referencia) y para comparar comportamiento entre versiones alineadas y no alineadas.
+- Inferencia local en equipos Strix Halo: con 13,6 GiB de pesos cabe holgadamente en los 128 GB de memoria unificada del Ryzen AI Max+ 395, permitiendo ejecutar un modelo de 27B en un portatil o mini-PC sin GPU dedicada.
+- Servidor de chat local con contexto largo: el comando de ejemplo carga 131.072 tokens de contexto, adecuado para analisis de documentos extensos o conversaciones multi-turno largas en local.
+- Generacion de codigo asistida en local: las tasas de 42,7 tok/s en prompts de codigo con MTP n=4 lo hacen viable para autocompletado y generacion de funciones en entornos de desarrollo sin conexion.
+- Pipelines de agentes con tool calling: el soporte de function calling (7/8 en las mediciones del autor) permite integrarlo en flujos de agentes que consultan APIs o ejecutan herramientas, siempre que se acepte el riesgo de contenido sin filtrar.
+- Evaluacion de decodificacion especulativa MTP: el repo documenta configuraciones concretas (`--spec-draft-n-max 4`, `--spec-draft-ngl 99`, `--jinja`, `-fit off`) utiles para reproducir y comparar curvas de rendimiento entre ftypes.
+- Despliegue via Lemonade: el autor documenta integracion con Lemonade (`lemonade pull` / `lemonade chat`) para usuarios que prefieran esa interfaz sobre llama-server.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en Ryzen AI Max+ 395 / Radeon 8060S / gfx1151 / 128 GB / ROCm 7.2.4, MTP `--spec-draft-n-max 4`, `-fa on`, contexto 8192, batch 1, temperatura 0, thinking desactivado, medianas en caliente de 3 ejecuciones:
+Mediciones del autor en Ryzen AI Max+ 395, ROCm 7.2.4, contexto 8192, batch 1, temperatura 0, thinking desactivado, medianas en caliente de 3 ejecuciones:
 
 | Build | ftype | Tamano | prose tok/s | code tok/s |
 |---|---|---|---|---|
 | Unc FAST | 103 | 13,33 GiB | 23,08 | 42,80 |
 | Unc STRIX_LEAN | 106 | 13,59 GiB | 24,73 | 42,70 |
-| Unc Q6 AGENT | 114 | 23,15 GiB | no disponible | ~23 (smoke sin especulacion) |
-| Unc Q6 LEAN | 116 | 20,37 GiB | no disponible | ~10 sin espec. / ~28 con MTP n=4 |
-| Aligned STRIX (publicado) | 105 | 13,75 GiB | no disponible | 30,30 con MTP n=4 |
-| Aligned STRIX_LEAN (publicado) | 106 | 13,59 GiB | no disponible | 13,46 sin especulacion |
+| Unc Q6 AGENT | 114 | 23,15 GiB | no disponible | ~23 (smoke sin spec) |
+| Unc Q6 LEAN | 116 | 20,37 GiB | no disponible | ~10 sin spec / ~28 MTP n=4 |
+| Aligned STRIX (publicado) | 105 | 13,75 GiB | no disponible | 30,30 MTP n=4 |
+| Aligned STRIX_LEAN (publicado) | 106 | 13,59 GiB | no disponible | 13,46 sin spec |
 
-Metricas de despliegue con Super Roc 0.20.0 (Ryzen AI Max+ 395, 128 GB, una peticion a la vez, medido el 2026-11-23):
+Mediciones de Super Roc 0.20.0 (release candidate, 2026-11-23, una peticion a la vez, drafter desactivado):
 
 | Metrica | Valor |
 |---|---|
@@ -72,50 +72,50 @@ Metricas de despliegue con Super Roc 0.20.0 (Ryzen AI Max+ 395, 128 GB, una peti
 | Generacion tok/s (p1k) | 14,73 |
 | Generacion tok/s (p8k) | 14,06 |
 | Generacion de codigo tok/s | 14,8 (media de 2 prompts) |
-| Tool calls (requerido / auto) | 7/8 / 7/8 |
-| Cache de prompt turno 2 | 6.962 / 6.986 tokens |
+| Tool calls (requeridas / automaticas) | 7/8 / 7/8 |
+| Cache de prompt turno 2 | 6962 / 6986 tokens |
 | Contexto cargado | 131.072 tokens |
-| Vision | no soportada por esta build |
-| Drafter | desactivado |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: las variantes FP4 ocupan entre 13,33 GiB (FAST 103) y 13,59 GiB (STRIX_LEAN 106); las Q6, entre 20,37 GiB (LEAN 116) y 23,15 GiB (AGENT 114). El repositorio completo ocupa 77,9 GB.
-- Hardware objetivo: AMD Strix Halo, concretamente Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) y 128 GB de memoria unificada, con ROCm 7.2.4. No hay datos de rendimiento para GPU NVIDIA o Apple Silicon.
-- Cabe en consumer GPU: no hay datos publicados para GPU de consumo discretas; el diseno apunta a iGPU con memoria unificada, donde la memoria no se reparte entre VRAM y RAM del sistema.
-- Opciones de despliegue: llama-server de llama.cpp (comando completo en la model card), Super Roc (motor del autor para Strix Halo) y Lemonade mediante `lemonade pull Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP`. Requiere `--jinja` para que `chat_template_kwargs` no se ignore, `-fit off` para evitar que el autofit reduzca el contexto tras una descarga, y `--spec-draft-ngl 99` si se usa MTP.
-- Latencia y throughput: 610,8-626,0 tok/s de procesamiento de prompt y 14,06-14,73 tok/s de generacion en Super Roc; 23,08-24,73 tok/s en prosa y 42,70-42,80 tok/s en codigo con MTP n=4 en llama.cpp. El autor advierte de que el camino `draft-mtp` con modelo separado tiene bugs conocidos en algunas builds.
+- VRAM/memoria: 13,33 GiB (ftype 103), 13,59 GiB (ftype 106), 20,37 GiB (ftype 116) y 23,15 GiB (ftype 114), mas el drafter MTP Q4_0 y la cache KV para el contexto elegido.
+- GPU objetivo: AMD Radeon 8060S integrada en Ryzen AI Max+ 395 (gfx1151), con ROCm 7.2.4. No se documenta soporte para NVIDIA ni para otras GPU AMD.
+- Cabe en consumer GPU: si, en equipos Strix Halo con memoria unificada de 128 GB; no se documenta comportamiento en GPUs consumer de 16-24 GB.
+- Opciones de despliegue: llama.cpp (`llama-server` con flags detallados en la model card), Super Roc 0.20.0 (motor propio del autor para Strix Halo) y Lemonade.
+- Flags criticos documentados: `--spec-draft-n-max 4`, `--spec-draft-ngl 99`, `--spec-draft-device ROCm0`, `-ngl 999`, `-fa on`, `-dio`, `--jinja`, `-fit off`, `--parallel 1`.
+- Throughput medido: 610,8-626,0 tok/s de prompt processing; 14,06-14,73 tok/s de generacion sin drafter; 23,08-24,73 tok/s en prosa y 42,7-42,8 tok/s en codigo con MTP n=4.
+- Latencia: no disponible de forma explicita; el tiempo de carga medido es de 4 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-Uncensored-ROCmFP4-STRIX (este) | 26,9B | 131.072 | 23,08-24,73 tok/s prosa, 42,70-42,80 tok/s codigo (MTP n=4) | Apache 2.0 | GGUF ROCmFP4, Strix Halo |
-| Qwen3.8-27B-ROCmFP4-STRIX-MTP-GGUF (alineado, mismo autor) | 26,9B | 131.072 | 30,30 tok/s codigo (MTP n=4, ftype 105); 13,46 tok/s STRIX_LEAN sin especulacion | Apache 2.0 | GGUF ROCmFP4, Strix Halo |
-| Qwen/Qwen3.8-27B (base BF16) | 26,9B | no disponible | no disponible | Apache 2.0 | Pesos BF16 |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF | 26,9 mil M | 131.072 | Apache 2.0 | Abliterated, FP4 ROCm, MTP |
+| Qwen3.8-27B-ROCmFP4-STRIX-MTP-GGUF (alineado, mismo autor) | 26,9 mil M | 131.072 | Apache 2.0 | Version alineada; 30,30 tok/s en codigo con MTP n=4 |
+| Qwen/Qwen3.8-27B (base) | 26,9 mil M | no disponible | Apache 2.0 | BF16, sin cuantizar; referencia de calidad |
 
-La diferencia clave entre las dos primeras es la abliteration: el alineado publica 30,30 tok/s en codigo con ftype 105 frente a los 42,80 tok/s del no censurado con ftype 103, aunque las condiciones de medida no son identicas (el alineado no reporta prosa ni el mismo conjunto de prompts). No se dispone de datos de perplejidad para las variantes no censuradas; solo para la alineada STRIX_LEAN 106 (PPL 5,8871).
+El autor senala que la variante FAST (103) esta dominada por la 106 en la familia alineada (misma velocidad, peor perplejidad) y recomienda usar 106 salvo que se necesite el archivo mas pequeno. No se dispone de comparativas con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor califica explicitamente el modelo como artefacto de investigacion: la abliteration elimina el rechazo de contenido pero no anade capacidad, y recomienda no usarlo como opcion por defecto en producto.
-- Sin filtros de contenido: el modelo puede generar material que el base alineado rechazaria. La responsabilidad de moderacion recae integramente en quien lo despliega.
-- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad factual en la informacion disponible.
-- Idiomas soportados no documentados: la model card no lista idiomas, por lo que el comportamiento multilingue no esta verificado.
-- Vision no funcional en esta build, pese a la presencia de un archivo mmproj en el repositorio.
-- Modo thinking activado por defecto en nivel `xhigh`: con `max_tokens` pequenos el campo `content` puede volver vacio; el valor `none` lanza una excepcion. Hay que usar `enable_thinking: false` o `reasoning_effort: low`.
-- El camino de decodificacion especulativa `draft-mtp` con modelo separado tiene bugs conocidos en algunas builds de llama.cpp; la model card se trunca en ese aviso.
-- Dependencia fuerte de hardware concreto: los rendimientos publicados corresponden exclusivamente a gfx1151 con ROCm 7.2.4; no hay datos para otras GPU.
-- La variante FAST (103) esta dominada por la 106 en el modelo alineado (misma velocidad, peor perplejidad); el autor desaconseja usarla como opcion por defecto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la ausencia de filtros de contenido puede incumplir politicas de plataforma o requisitos regulatorios en despliegues publicos.
+- El autor la califica explicitamente como artefacto de investigacion: la abliteracion elimina rechazos pero no anade capacidad, y desaconseja usarlo como opcion por defecto en produccion.
+- Riesgo de contenido inapropiado: al no tener mecanismos de rechazo, puede generar respuestas daninas, sesgadas o inexactas sin advertir.
+- Vision no soportada por esta build, pese a que el comando de ejemplo de Super Roc incluye un `--mmproj`.
+- El modo thinking por defecto es `xhigh`; con presupuestos pequenos de tokens devuelve `content` vacio, y el valor `none` lanza una excepcion.
+- La ruta de decodificacion especulativa `draft-mtp` con modelo separado tiene errores conocidos en algunas builds (la model card se corta antes de detallarlos).
+- Requiere `--jinja` para que `chat_template_kwargs` no se ignore silenciosamente, y `-fit off` porque el autofit en iGPU puede reducir el contexto tras una descarga.
+- El drafter debe ser Q4_0, no Q8_0, y debe cargarse en GPU; si cae en CPU la ganancia de MTP desaparece.
+- Licencia Apache 2.0 permite uso comercial, pero el propio autor desaconseja el despliegue en produccion por el riesgo de contenido sin filtrar.
+- Idiomas soportados no documentados; no se puede asumir cobertura multilingue.
+- El repo ocupa 77,9 GB por incluir multiples variantes; descargar solo el archivo necesario.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio alineado del mismo autor: https://huggingface.co/kingjones777/Qwen3.8-27B-ROCmFP4-STRIX-MTP-GGUF
+- Repo alineado del mismo autor: https://huggingface.co/kingjones777/Qwen3.8-27B-ROCmFP4-STRIX-MTP-GGUF
 - Motor Super Roc: https://github.com/kingjones30/superroc
 - Documentacion de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
 - ROCmFPX: https://github.com/charlie12345/ROCmFPX

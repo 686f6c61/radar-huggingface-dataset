@@ -26,7 +26,7 @@
   ],
   "likes": 59,
   "downloads_30d": 0,
-  "trending_score": 15,
+  "trending_score": 14,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 227260604,
@@ -51,23 +51,23 @@
     },
     {
       "title": "Google",
-      "url": "https://www.google.com/?hl=fr",
-      "snippet": "Publicité À propos de Google Google.com in English © 2026 - Confidentialité - Conditions"
-    },
-    {
-      "title": "Téléchargez Google Chrome, le navigateur plus sécurisé et encore …",
-      "url": "https://www.google.com/intl/fr/chrome/",
-      "snippet": "Gagnez en efficacité grâce au nouveau Chrome, un navigateur Internet plus simple, plus sécurisé et encore plus rapide grâce aux …"
+      "url": "https://www.google.com/",
+      "snippet": "Search the world's information, including webpages, images, videos and more. Google has many special features to help you find …Read more"
     },
     {
       "title": "Google",
-      "url": "http://www.google.gp/?hl=fr",
-      "snippet": "Google disponible en : English Publicité À propos de Google Google.com"
+      "url": "https://ipv4.google.com/?hl=fr",
+      "snippet": "Publicité À propos de Google Google.com in English © 2026 - Confidentialité - Conditions"
     },
     {
-      "title": "Google Images",
-      "url": "https://images.google.fr/",
-      "snippet": "Google Images. The most comprehensive image search on the web."
+      "title": "Google",
+      "url": "https://www.google.fr/?hl=fr&hl=fr",
+      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
+    },
+    {
+      "title": "Connexion : comptes Google",
+      "url": "https://accounts.google.com/login?hl=fr",
+      "snippet": "S'il ne s'agit pas de votre ordinateur, utilisez une fenêtre de navigation privée pour vous connecter. En savoir plus sur l'utilisation du …Read more"
     }
   ]
 }

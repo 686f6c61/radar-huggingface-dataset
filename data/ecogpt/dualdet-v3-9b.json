@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "ecogpt/dualdet-v3-9b",
+  "slug": "ecogpt-dualdet-v3-9b",
+  "author": "ecogpt",
+  "url": "https://huggingface.co/ecogpt/dualdet-v3-9b",
+  "created_at": "2026-12-17T15:58:06.000Z",
+  "updated_at": "2026-12-17T15:58:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "ai-detection",
+    "text-classification",
+    "qwen3_5",
+    "lora",
+    "fp8",
+    "ecogpt",
+    "en",
+    "base_model:Qwen/Qwen3.5-9B-Base",
+    "base_model:adapter:Qwen/Qwen3.5-9B-Base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 614948632,
+  "storage_human": "615 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B-Base",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "EcoGPT",
+      "url": "https://ecogpt.com/",
+      "snippet": "EcoGPT is a free Eco AI chat that helps you write, learn, plan and create, on open source models, and plants trees as you chat."
+    },
+    {
+      "title": "EcoGPT",
+      "url": "https://ecogpt.com/fr",
+      "snippet": "EcoGPT est un chat Eco AI gratuit pour écrire, apprendre, planifier et créer, sur des modèles open source, qui plante des arbres …Read more"
+    },
+    {
+      "title": "ecogpt.co — Your AI Wrapped",
+      "url": "https://www.ecogpt.co/",
+      "snippet": "Upload your ChatGPT or Claude export and see what your AI use cost the planet: prompts, electricity, water, carbon and the …Read more"
+    },
+    {
+      "title": "ChatGPT",
+      "url": "https://chatgpt.com/g/g-674bac0e16e48191a362554505928abe-ecogpt",
+      "snippet": "Continue with Google Continue with Apple Continue with phone OR"
+    }
+  ]
+}

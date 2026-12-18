@@ -2,50 +2,49 @@
 
 ## Resumen
 
-`depression_theorydriven_narrative_plank2027` es un modelo de evaluación basada en lenguaje (Language-Based Assessment Model, L-BAM) desarrollado por laurinplank que mide sintomas de depresion a partir de narrativas escritas. No se trata de un modelo generativo ni de un transformer entrenado de forma convencional: es un artefacto de representacion de constructo contextualizada (Contextualized Construct Representation, CCR) que se aplica sobre los embeddings de frase del modelo `deepset-mxbai-embed-de-large-v1` de mixedbread-ai.
+`laurinplank/depression_theorydriven_narrative_plank2027` es un Language-Based Assessment Model (L-BAM) desarrollado por el autor laurinplank que mide sintomas de depresion a partir de narrativas escritas. No es un modelo generativo de lenguaje, sino un artefacto de evaluacion psicometrica: consiste en una representacion contextualizada de constructo (CCR, *contextualized construct representation*) de los items del inventario BDI-II proyectada sobre el espacio de embeddings de la oracion del modelo `mixedbread-ai/deepset-mxbai-embed-de-large-v1`.
 
-El modelo materializa los items del inventario BDI-II (Beck Depression Inventory-II) como vectores en el espacio de embeddings del sentence transformer subyacente, de modo que la similitud coseno entre la representacion de un texto y cada vector CCR permite puntuar la presencia de sintomas depresivos. Esta validado para textos en ingles y aleman.
+El modelo resuelve el problema de la evaluacion psicologica basada en texto libre: en lugar de administrar un cuestionario, permite puntuar narrativas escritas por el usuario comparando su embedding con el vector CCR mediante similitud coseno. Se distribuye como ficheros `.npy` (un vector CCR por idioma) y se usa junto a un SentenceTransformer externo, no como pesos de red neuronal propios.
 
-Su relevancia es metodologica: propone una via de evaluacion psicologica interpretable y ligera (el repositorio ocupa 0,0 GB y solo contiene ficheros `.npy` con las representaciones) frente a aproximaciones opacas basadas en LLM generativos. Es un recurso de investigacion, no un producto clinico.
+Es relevante porque propone un enfoque teorico (guiado por los items del BDI-II) y multilingue (ingles y aleman) para la deteccion de sintomas depresivos, con licencia CC-BY-4.0 que permite uso comercial con atribucion. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y un tamano de 0.0 GB, lo que sugiere un artefacto muy ligero y de publicacion reciente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Representacion de constructo contextualizada (CCR) sobre embeddings de frase; depende de `deepset-mxbai-embed-de-large-v1` |
-| Parametros totales | no disponible (el repositorio contiene solo matrices `.npy`, no pesos de un transformer propio) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del sentence transformer subyacente, no declarada) |
-| Tipos de cuantizacion | no disponible (no aplica a matrices `.npy` de similitud) |
-| Idiomas soportados | ingles (en), aleman (de) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | `.npy` (NumPy); requiere `CCR_en.npy` o `CCR_de.npy` |
-| Tamano del repositorio | 0,0 GB |
+| Arquitectura | No es una red neuronal propia: vector CCR (contextualized construct representation) sobre embeddings de `deepset-mxbai-embed-de-large-v1` |
+| Parametros totales | No disponible (el artefacto son ficheros `.npy` con vectores CCR; el modelo de embeddings subyacente no se cuantifica en la informacion disponible) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo de embeddings subyacente, no especificada) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) y aleman (de) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | Ficheros NumPy `.npy` (`CCR_en.npy`, `CCR_de.npy`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no entrena un transformer desde cero ni ajusta el sentence encoder. Su nucleo es un conjunto de vectores CCR (uno por item del BDI-II) calculados en el espacio de embeddings de `deepset-mxbai-embed-de-large-v1`. La puntuacion se obtiene mediante similitud coseno entre el embedding de un texto de entrada y la matriz CCR correspondiente al idioma. El enfoque se denomina "theory-driven" porque las representaciones se derivan de la teoria psicometrica del BDI-II en lugar de aprender un clasificador supervisado opaco.
+El artefacto no entrena un transformer desde cero. Se construye una representacion contextualizada de constructo (CCR) de los items del BDI-II (Beck Depression Inventory-II) sobre el espacio de embeddings del modelo `deepset-mxbai-embed-de-large-v1`. En la practica, el CCR es un vector (o matriz) en el espacio de embeddings que codifica la direccion semantica asociada a los sintomas depresivos evaluados por el BDI-II. La puntuacion de un texto se obtiene calculando la similitud coseno entre el embedding del texto y el vector CCR del idioma correspondiente.
 
-La informacion disponible no detalla el numero de tokens, la composicion del corpus de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO (no aplicables a este tipo de artefacto). Tampoco se especifica el procedimiento exacto de construccion de los vectores CCR mas alla de su anclaje en los items del BDI-II y en el sentence encoder mencionado.
+La model card indica que el modelo fue validado en textos en ingles y aleman, y que se distribuyen dos ficheros separados por idioma (`CCR_en.npy` y `CCR_de.npy`). No se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Puntuacion de sintomas depresivos a partir de narrativas escritas mediante similitud coseno con representaciones CCR.
-- Evaluacion bilingue: ingles y aleman, con matrices CCR separadas (`CCR_en.npy`, `CCR_de.npy`).
-- Mapeo interpretable a los items del BDI-II (inventario de 21 items), lo que facilita la trazabilidad psicometrica.
-- Integracion sencilla en pipelines de Python via `sentence-transformers`, `huggingface_hub` y `scikit-learn`.
-- No soporta tool calling, function calling, razonamiento multi-paso ni generacion de texto: no es un modelo generativo.
-- No dispone de modo de razonamiento (thinking mode), vision ni audio.
+- Puntuacion de sintomas depresivos a partir de narrativas escritas en ingles y aleman.
+- Representacion teorica basada en los items del BDI-II (enfoque *theory-driven*).
+- Evaluacion multilingue con vectores CCR especificos por idioma.
+- Integracion sencilla en pipelines de Python mediante `sentence-transformers`, `huggingface_hub`, `scikit-learn` y `numpy`.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni function calling, no tiene modo de razonamiento ni capacidades de vision o audio.
+- No soporta agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Investigacion en psicologia clinica computacional: puntuar corpus de narrativas recogidas en estudios para correlacionar sintomas depresivos con variables cognitivas, usando las similitudes CCR como medida cuantitativa.
-- Triaje preliminar en plataformas de bienestar: aplicar la puntuacion CCR sobre textos voluntarios para detectar senales de riesgo y derivar a revision humana, sin sustituir la evaluacion clinica.
-- Analisis longitudinal de diarios personales: procesar entradas de diario en ingles o aleman a lo largo del tiempo y observar la evolucion de la similitud con items BDI-II.
-- Validacion cruzada de instrumentos psicometricos: comparar las puntuaciones CCR con administraciones del BDI-II para estudiar validez convergente.
-- Monitorizacion en foros y comunidades de salud mental: agregar senales a nivel de cohorte (nunca individual sin consentimiento) para estudios epidemiologicos.
-- Reproducibilidad metodologica: servir como baseline ligero y transparente frente a clasificadores LLM en articulos que comparen enfoques de evaluacion psicologica.
-- Docencia en NLP clinico: ejemplo didactico de representacion de constructo sobre embeddings de frase con muy bajo coste computacional.
+- Investigacion en psicologia clinica: puntuar narrativas escritas por participantes en estudios para estimar gravedad de sintomas depresivos sin administrar el BDI-II completo, usando la similitud coseno con el vector CCR.
+- Cribado preliminar en entornos de salud digital: procesar textos libres de diarios o formularios abiertos para generar una senal orientativa de sintomatologia depresiva que despues revisa un profesional.
+- Analisis de corpus en ciencias sociales: aplicar el CCR a grandes colecciones de textos en ingles o aleman para estudiar correlaciones entre lenguaje y sintomas depresivos a escala.
+- Monitorizacion longitudinal en aplicaciones de bienestar: comparar las puntuaciones de un mismo usuario a lo largo del tiempo para detectar cambios en el lenguaje asociados a sintomas depresivos.
+- Validacion de instrumentos: comparar las puntuaciones del CCR con puntuaciones BDI-II administradas de forma tradicional para estudiar la validez convergente del enfoque.
+- Investigacion multilingue comparada: usar `CCR_en.npy` y `CCR_de.npy` para analizar diferencias en la expresion linguistica de sintomas depresivos entre ingles y aleman.
+- Filtrado o anotacion en datasets: etiquetar textos de un corpus con una puntuacion continua de sintomatologia depresiva para tareas posteriores de analisis o modelado.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +52,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: la matriz CCR es minima; el coste real proviene del sentence encoder `deepset-mxbai-embed-de-large-v1`, que puede ejecutarse en CPU sin problema para volumenes moderados.
-- GPU recomendadas: cualquier GPU consumer reciente (RTX 3060 o superior) es suficiente; tambien es viable en CPU para lotes pequenos.
-- Cabe en GPU consumer: si, con amplio margen, dado que el modelo efectivo es un sentence encoder de tamano estandar.
-- Opciones de despliegue: `sentence-transformers` en Python, con posibilidad de exportar el encoder a ONNX o usar `text-embeddings-inference` para servir embeddings; las matrices `.npy` se cargan con NumPy directamente.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El artefacto CCR en si (ficheros `.npy`) es muy ligero: el repositorio ocupa 0.0 GB, por lo que cabe en cualquier maquina.
+- El coste computacional real proviene del modelo de embeddings subyacente `mixedbread-ai/deepset-mxbai-embed-de-large-v1`, cuyos requisitos no se detallan en la informacion disponible.
+- VRAM estimada para inferencia: no disponible (depende del modelo de embeddings subyacente).
+- GPU recomendadas: no disponible.
+- Cabe en GPU consumer: no disponible (depende del modelo de embeddings subyacente).
+- Opciones de despliegue: inferencia via `sentence-transformers` en Python; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este artefacto.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| depression_theorydriven_narrative_plank2027 | CCR sobre embeddings de frase | en, de | CC-BY-4.0 | Hugging Face |
-| Clasificadores supervisados de depresion basados en BERT | Fine-tuning discriminativo | normalmente en | variable | Hugging Face |
-| Evaluacion con LLM generativo (zero-shot) | Prompting sobre LLM | multilingue | variable | APIs o pesos abiertos |
-
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer una comparacion cuantitativa.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (L-BAM / evaluacion psicometrica basada en embeddings) con los que contrastar parametros, contexto, rendimiento, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No es un instrumento diagnostico: las puntuaciones de similitud coseno no equivalen a una evaluacion clinica del BDI-II ni deben usarse para decisiones medicas sin supervision profesional.
-- Solo cubre ingles y aleman; el rendimiento fuera de estos idiomas no esta documentado.
-- Depende criticamente del sentence encoder subyacente (`deepset-mxbai-embed-de-large-v1`); cambios en ese modelo alterarian las puntuaciones.
-- Riesgo de sesgo: los textos de entrenamiento implicito del encoder pueden introducir sesgos demograficos, culturales o de genero en las representaciones.
-- Riesgo de falsos positivos y negativos en textos ironicos, muy breves o fuera de dominio.
-- El repositorio no contiene pesos de un transformer propio; quien lo despliegue debe descargar tambien el sentence encoder, lo que anade dependencia externa.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero no exime de las obligaciones eticas y legales del tratamiento de datos de salud.
-- No se han publicado benchmarks ni validaciones independientes en la informacion disponible.
+- No es un instrumento de diagnostico clinico: la model card lo presenta como un modelo de evaluacion basado en lenguaje, no como sustituto de una evaluacion profesional.
+- Riesgo de alucinacion no aplicable en el sentido generativo, pero si existe riesgo de falsos positivos y falsos negativos en la puntuacion por similitud coseno.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al depender de un modelo de embeddings subyacente, hereda los sesgos de este.
+- Limitaciones de idioma: solo validado en ingles y aleman; no se garantiza su comportamiento en otros idiomas.
+- Limitaciones de contexto: no se especifica la longitud maxima de texto procesable, que dependera del modelo de embeddings subyacente.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribucion; es necesario citar al autor y la licencia.
+- Caveat para produccion: el repositorio tiene 0 descargas y 0 likes y un tamano de 0.0 GB; conviene verificar la integridad de los ficheros `.npy` antes de desplegarlo.
+- El uso en contextos de salud requiere supervision profesional y cumplimiento de la normativa aplicable (por ejemplo, RGPD en la UE) al tratar datos personales sensibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/laurinplank/depression_theorydriven_narrative_plank2027
-- Sentence encoder base: https://huggingface.co/mixedbread-ai/deepset-mxbai-embed-de-large-v1
-- Documentacion de sentence-transformers: https://www.sbert.net/
-- Referencia del BDI-II (editorial Pearson): https://www.pearsonassessments.com/
+- Hugging Face: https://huggingface.co/laurinplank/depression_theorydriven_narrative_plank2027
+- Modelo de embeddings subyacente: https://huggingface.co/mixedbread-ai/deepset-mxbai-embed-de-large-v1
+- No se han encontrado en la informacion proporcionada otros enlaces (papers, blogs, repositorios o demos) adicionales.

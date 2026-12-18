@@ -5,7 +5,7 @@
   "author": "netprojects",
   "url": "https://huggingface.co/netprojects/NVIDIA-Nemotron-3.5-Decision-8B-GGUF",
   "created_at": "2026-12-17T08:29:27.000Z",
-  "updated_at": "2026-12-17T11:19:11.000Z",
+  "updated_at": "2026-12-17T21:09:12.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 160,
+  "downloads_30d": 1885,
   "trending_score": 0,
   "parameters": 8489553920,
   "parameters_human": "8.49B",

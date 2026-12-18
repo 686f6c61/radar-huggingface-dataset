@@ -2,88 +2,92 @@
 
 ## Resumen
 
-Universe-LM v5 (1B Sparse MoE) es un checkpoint base de un modelo de lenguaje de arquitectura propia desarrollado por VoidOSS (Talmeez Ahmad). Se trata de un transformer con bucles ("looped transformer") que combina atención latente comprimida de dimensión completa, mezcla de expertos dispersa (8 expertos, top-2 activos) y decodificación adaptativa con salida temprana mediante una compuerta de parada aprendida. El modelo tiene 1,05 mil millones de parámetros únicos, de los cuales 315,4 millones están activos por token, y alcanza entre 3,13 y 4,17 mil millones de parámetros efectivos según el número de bucles (3 o 4).
+Universe-LM-v5-1B-MoE es un modelo de lenguaje de arquitectura propia desarrollado por VoidOSS (copyright de Talmeez Ahmad) y publicado bajo licencia Apache 2.0. Se trata de un transformer con bucles ("looped transformer") y mezcla de expertos dispersa (Sparse MoE) de 1,05B parametros unicos, de los cuales 315,4M estan activos por token. Al reutilizar el mismo bloque en 3 o 4 pasadas, el modelo alcanza entre 3,13B y 4,17B de parametros efectivos, una tecnica que aumenta la profundidad computacional sin incrementar el numero de pesos almacenados.
 
-El modelo se presenta como un checkpoint "desde cero" entrenado durante 30 minutos en una única RTX 4060 Ti de 8 GB, con 613 pasos y 2,51 millones de tokens. No es un asistente terminado: el autor lo describe explícitamente como un objetivo de reanudación para entrenamientos más largos. Su relevancia radica en la demostración de técnicas de entrenamiento con memoria muy ajustada (pesos INT8, momento del optimizador INT4 empaquetado, checkpointing de gradientes) y en una arquitectura con decodificación especulativa integrada nativamente.
+Su interes principal es que ha sido entrenado integramente en una unica GPU de consumo (RTX 4060 Ti de 8 GB) mediante cuantizacion INT8 de pesos y estado del optimizador en INT4, con un pico de 4.993 MB de VRAM. Incorpora atencion latente comprimida (Multi-Head Latent Attention con absorcion de matrices en decodificacion) y un mecanismo de parada adaptativa por token ("halt gate") que permite salidas tempranas con un numero variable de bucles.
 
-La ventana de contexto no está especificada en la información disponible; el entrenamiento usó secuencias empaquetadas de 1024 tokens y el vocabulario del tokenizador BPE es de 8192 entradas.
+El checkpoint publicado es muy temprano: 4.180 pasos y 21,36M de tokens acumulados, lejos de un asistente general terminado. Su utilidad actual se limita a generacion de codigo estructurado (HTML/Three.js, llamadas a herramientas) y a servir como referencia reproducible de entrenamiento de bajo consumo de VRAM, no como modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (looped transformer), atención latente comprimida T×T con RoPE desacoplado, MoE disperso SwiGLU |
-| Parametros totales | 1,05 mil millones únicos; 3,13 mil millones efectivos con 3 bucles; 4,17 mil millones efectivos con 4 bucles |
-| Parametros activos | 315,4 millones por token |
-| Longitud de contexto | no disponible (entrenamiento con seq_len=1024 empaquetado) |
-| Tipos de cuantizacion | Pesos INT8 en el checkpoint (w_q/w_scale); el autor etiqueta el modelo como int8 y low-vram |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | Checkpoint PyTorch (.pt) con pesos INT8; tokenizador BPE en JSON |
+| Arquitectura | Transformer con bucles (looped transformer), MoE disperso SwiGLU y atencion latente comprimida (Full T x T Compressed Latent Attention) |
+| Parametros totales | 1,05B unicos; 3,13B efectivos con 3 bucles y 4,17B efectivos con 4 bucles |
+| Parametros activos | 315,4M por token (8 expertos, top-2 activos) |
+| Longitud de contexto | 2.048 tokens (max_seq_len del checkpoint) |
+| Tipos de cuantizacion | Pesos INT8 (w_q/w_scale) en el checkpoint; no se documentan otros formatos |
+| Idiomas soportados | No disponible (la model card solo muestra ejemplos en ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (.pt, con pesos INT8); tokenizer BPE en JSON |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura emplea una atención latente comprimida de dimensión completa T×T: las claves y los valores se comprimen en un vector latente compacto de dimensión 192 más una clave RoPE compartida y desacoplada de dimensión 32, con absorción de matrices en tiempo de decodificación (diferencia máxima de 2,24e-08 frente a SDPA completa) y una caché latente anti-contaminación de dos fragmentos (Base + Deep). El bucle adaptativo comparte la normalización final y la cabeza de lenguaje entre iteraciones, sin cabeza borrador separada, y usa una compuerta de parada aprendida por token para la salida temprana. La capa MoE tiene 8 expertos con top-2 activos y usa un despacho rápido de ordenación única con pérdida auxiliar de equilibrio de carga estilo Switch/Mixtral.
+La arquitectura combina tres innovaciones. Primero, una atencion latente comprimida que proyecta K y V en un vector latente de dimension 192 y una clave RoPE compartida y desacoplada de dimension 32, con absorcion de matrices en tiempo de decodificacion (diferencia maxima de 2,24e-08 frente a SDPA completa) y una cache latente en dos bloques ("Base + Deep"). Segundo, un MoE disperso SwiGLU con 8 expertos y top-2 activos, con despacho rapido de ordenacion unica y perdida auxiliar de balanceo al estilo Switch/Mixtral. Tercero, un esquema de bucle adaptativo: todas las pasadas comparten `final_norm` y `lm_head`, y una compuerta `halt_gate` aprendida por token decide cuando detener la iteracion, actuando como mecanismo de borrador integrado sin cabezal adicional.
 
-El entrenamiento se realizó íntegramente en una RTX 4060 Ti de 8 GB sin offloading a RAM fijada ni PCIe: pesos en INT8 (1 byte por parámetro), momento del optimizador BTT-Adam v2 empaquetado en INT4 (unos 0,52 bytes por parámetro), checkpointing de gradientes por capa y pérdida de la cabeza LM troceada en bloques de 128 tokens. Se completaron 613 pasos y 2,51 millones de tokens con seq_len=1024, batch de 4 y acumulación de gradientes de 1, en 1801,6 segundos (1394 tokens por segundo de media), con un pico de VRAM de 4532 MB. El corpus combinó trazas de razonamiento destiladas de DeepSeek-R1 (Bespoke-Stratos-17k), cuatro arquetipos de escenas 3D WebGL en Three.js, trayectorias de tool calling con `edit_file` de Python y aproximadamente un 15 % de mezcla técnica de repetición. La pérdida pasó de 9,304 a un mejor registro de 0,291, con 1,716 final, 2,062 en el borrador del primer bucle y 1,541 en la pérdida auxiliar del MoE.
+El entrenamiento se realizo desde cero, sin backbone preentrenado, en una RTX 4060 Ti de 8 GB. Se ejecutaron 4.180 pasos sobre 21,36M de tokens empaquetados (max_seq_len=2048, con enmascaramiento de atencion en fronteras de documento mediante eos_id) a unas 1.405 tok/s. La VRAM pico fue de 4.993 MB, con pesos INT8 (1.016 MB), estado del optimizador INT4 empaquetado (522 MB, BTT-Adam v2), checkpointing de gradientes por capa y perdida de LM-head troceada en bloques de 128 tokens. La perdida paso de 9,304 a un minimo registrado de 0,018 (auxiliar 1,474). La model card menciona tambien un checkpoint intermedio de QA con 11,34M de tokens acumulados.
 
 ## Capacidades
 
-- Generación de texto y código, con especial énfasis en HTML animado con Three.js y WebGL (sombras PCFSoftShadowMap, tone mapping ACESFilmic, iluminación con HemisphereLight y luces clave/contorno, bucles de requestAnimationFrame).
-- Razonamiento matemático básico, aunque en el estado actual de 2,51 millones de tokens los prompts abiertos de matemáticas derivan hacia formato de tool calling.
-- Tool calling con sintaxis `edit_file` de Python: 20 de 20 salidas sintácticamente válidas sobre archivos no vistos, aunque 0 de 20 pasan pruebas unitarias sobre identificadores no vistos.
-- Decodificación adaptativa con salida temprana: el modelo gasta de media 1,87 bucles en código estructurado y 2,56 bucles en razonamiento matemático.
-- Decodificación especulativa integrada nativamente mediante los bucles compartidos con la cabeza LM.
-- Capacidades multilingües: no disponibles (no se documentan idiomas).
+- Generacion de texto autoregresiva con bucle adaptativo y parada temprana por token.
+- Generacion de codigo estructurado: produce documentos HTML completos con Three.js y WebGL (escenas 3D, agujero negro raymarched, oasis voxel, giroscopio arquitectonico) sin edicion manual y sin errores de consola en los ejemplos reportados.
+- Tool calling basico: en la prueba de `edit_file` sobre 20 ficheros no vistos obtuvo 20/20 de sintaxis valida, aunque 0/20 de tests unitarios superados.
+- Razonamiento multi-paso limitado: el bucle adaptativo permite profundidad variable, pero la model card no reporta capacidades de agente consolidadas.
+- Capacidad multilingue: no disponible; los ejemplos son en ingles.
+- Sin vision, audio ni modo de pensamiento explicito.
 
 ## Casos de uso
 
-- Generación de escenas 3D WebGL: el modelo produce HTML válido y animado con Three.js, lo que permite prototipar visualizaciones interactivas o demos de producto a partir de una descripción textual.
-- Edición de código asistida por herramientas: con la sintaxis `edit_file` integrada, puede encadenarse en pipelines de parcheo de archivos, aunque requiere validación y pruebas posteriores por su baja tasa de acierto en pruebas unitarias.
-- Investigación en arquitecturas con bucles: sirve como banco de pruebas reproducible para estudiar el equilibrio entre número de bucles, calidad y coste computacional, dado que el checkpoint y el tokenizador exacto están publicados.
-- Experimentos de decodificación adaptativa: la compuerta de parada aprendida permite medir la asignación dinámica de cómputo por tipo de tarea (código frente a matemáticas) en un entorno de 8 GB de VRAM.
-- Entrenamiento con memoria restringida: las técnicas de INT8 más INT4 empaquetado y checkpointing de gradientes documentadas sirven de referencia para ajustar modelos en GPUs de consumo.
-- Reanudación de entrenamiento: el autor lo designa como objetivo de reanudación por defecto para Universe-LM v5, útil para laboratorios que quieran continuar el preentrenamiento con corpus propios.
-- Evaluación de atención latente comprimida: la implementación con absorción de matrices y caché de dos fragmentos permite comparar fidelidad frente a SDPA completa en tareas de contexto largo.
+- Generacion de escenas 3D WebGL y Three.js: el modelo produce HTML autocontenido con escenas interactivas (giroscopios, voxel, shaders GLSL) en torno a 22,6 tok/s con 1,61 bucles medios, util para prototipado rapido de demos visuales.
+- Edicion de codigo mediante tool calling: la sintaxis valida 20/20 en ficheros no vistos permite usarlo como generador de parches estructurados en pipelines internos, aunque sin garantia de correccion funcional.
+- Experimentacion en entrenamiento de bajo VRAM: sirve como referencia reproducible para entrenar modelos MoE con bucles en GPUs de 8 GB, dado que la model card documenta configuracion, perdidas y consumo de memoria.
+- Investigacion en atencion latente comprimida: la implementacion de MLA con absorcion de matrices y cache en dos bloques es reutilizable para estudiar eficiencia de decodificacion en contextos de 2.048 tokens.
+- Evaluacion de decodificacion adaptativa: el halt_gate permite medir el compromiso entre calidad y coste computacional variando halt_threshold (0,55 en los ejemplos).
+- Prototipado de asistentes conversacionales: solo en fase experimental; la model card reconoce que las respuestas abiertas derivan a mitad de frase, por lo que no es apto para atencion al cliente en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son las pruebas cualitativas del autor:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card incluye una comparativa propia de generacion WebGL en una RTX 4060 Ti de 8 GB:
 
-| Prueba | Resultado |
-|---|---|
-| Three.js 3D WebGL | HTML animado válido, alcanza renderer.render en el límite de 760 tokens; 19,7 tok/s en modo adaptativo |
-| Bucles medios en código estructurado | 1,87 |
-| Bucles medios en razonamiento matemático | 2,56 |
-| Tool calling `edit_file` (20 archivos no vistos) | 20/20 sintaxis válida; 0/20 pruebas unitarias superadas |
-| Pérdida de entrenamiento | 9,304 a 0,291 mejor registro; 1,716 final |
-| Throughput de entrenamiento | 1394 tok/s; 1801,6 s para 613 pasos |
+| Modelo | Parametros | VRAM pico en evaluacion | Decodificacion (tok/s) | Ejecutable en vivo (0 errores de consola) |
+|---|---|---:|---:|---|
+| Universe-LM-v5-1B | 1,05B unicos / 315,4M activos / 3,13B-4,17B efectivos | 2.966-3.043 MB | 18,3-21,8 (1,91-2,30 bucles) | 2/2 |
+| Qwen3-1.7B | 1,7B denso (BF16) | 4.181 MB | 32,3-32,6 | 0/2 |
+| Qwen3-4B | 4,0B denso (4-bit NF4) | 2.818 MB | 20,5-20,6 | 0/2 |
+
+Esta tabla mide una tarea muy concreta (generar HTML Three.js ejecutable) y no es comparable con benchmarks academicos.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el checkpoint ocupa 1,1 GB en disco con pesos INT8; el entrenamiento usó 4532 MB de pico, por lo que la inferencia en bf16 con caché de pesos debería caber holgadamente en 8 GB.
-- GPU recomendadas: RTX 4060 Ti de 8 GB validada por el autor; cualquier GPU con 8 GB o más debería ser suficiente para inferencia.
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB como la RTX 4060 Ti, la RTX 3060 Ti o la RTX 4060.
-- Opciones de despliegue: carga mediante PyTorch con el paquete `btt` (clase `UniverseV5Model` y `UniverseV5Config`), con `enable_eval_weight_cache(True)` para caché de inferencia rápida y `generate_adaptive` con umbral de parada configurable. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 19,7 tokens por segundo en modo adaptativo durante la generación de Three.js en la RTX 4060 Ti, con 1,87 bucles medios.
+- VRAM estimada para inferencia: 2.966-3.043 MB en evaluacion con pesos INT8 y cache latente; el checkpoint completo ocupa 9,8 GB en disco.
+- GPU recomendadas: RTX 4060 Ti de 8 GB es la plataforma de referencia del autor; cualquier GPU con 4 GB o mas de VRAM deberia poder cargar los pesos INT8.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4060 Ti 8 GB, RTX 4070 y superiores; no hay datos para GPUs de datacenter.
+- Opciones de despliegue: solo se documenta carga nativa en PyTorch con el paquete `btt` (`UniverseV5Model`, `enable_eval_weight_cache(True)` y `generate_adaptive`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ni pesos en GGUF o safetensors.
+- Latencia y throughput: 18,3-21,8 tok/s en RTX 4060 Ti con 1,91-2,30 bucles medios; 22,6 tok/s en el ejemplo Three.js con 1,61 bucles. El entrenamiento alcanzo unas 1.405 tok/s con max_seq_len=2048.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de tamaño o categoría similares.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Universe-LM-v5-1B-MoE | 1,05B unicos / 315,4M activos | 2.048 | Apache 2.0 | Hugging Face (0 descargas, 0 likes) | Arquitectura propia, checkpoint temprano (21,36M tokens) |
+| Qwen3-1.7B | 1,7B densos | No disponible en la informacion | No disponible en la informacion | Publico | 32,3-32,6 tok/s en la comparativa del autor; fallo 0/2 en la tarea WebGL |
+| Qwen3-4B | 4,0B densos | No disponible en la informacion | No disponible en la informacion | Publico | 20,5-20,6 tok/s en 4-bit NF4; fallo 0/2 en la tarea WebGL |
+
+La comparativa del autor no es neutral: mide una tarea especifica donde su modelo fue entrenado y los modelos Qwen no. No hay datos de benchmarks estandar que permitan una comparacion justa.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint base de 30 minutos y 2,51 millones de tokens, no un asistente terminado; el propio autor advierte que el razonamiento abierto aún deriva hacia formato de tool calling.
-- El tool calling produce sintaxis válida pero no generaliza a identificadores no vistos: 0 de 20 pruebas unitarias superadas.
-- No hay datos publicados sobre sesgos, alucinación o comportamiento multilingüe; el vocabulario de 8192 tokens limita la cobertura lingüística.
-- La longitud de contexto no está especificada; el entrenamiento usó secuencias de 1024 tokens, por lo que contextos mayores no están validados.
-- La arquitectura es personalizada y requiere el paquete `btt` y el tokenizador exacto publicado; no es compatible con ecosistemas estándar como transformers sin trabajo adicional.
-- Licencia MIT: permite uso comercial, pero al ser un checkpoint experimental de investigación conviene validar su comportamiento antes de cualquier despliegue en producción.
-- El rendimiento medido (19,7 tok/s) corresponde a una única GPU de consumo y a un estado de entrenamiento muy temprano; no es representativo de un modelo convergido.
+- Checkpoint muy temprano: 21,36M de tokens de entrenamiento (11,34M en el checkpoint de QA) desde cero, sin backbone preentrenado. La propia model card lo califica como "no un asistente general terminado".
+- Deriva conversacional: las respuestas abiertas de varias frases se cortan o desvian a mitad de frase; no es apto para chat de produccion.
+- Tool calling sin garantia funcional: 20/20 de sintaxis valida pero 0/20 de tests unitarios superados en ficheros no vistos.
+- Contexto limitado a 2.048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Idiomas no documentados; solo hay evidencia de ingles.
+- Sin soporte de ecosistema de inferencia: no hay pesos GGUF, safetensors ni integracion con vLLM, Ollama o TGI; requiere el paquete `btt` del autor.
+- Licencia Apache 2.0 permite uso comercial, pero el estado del modelo y la ausencia de evaluaciones independientes desaconsejan su uso en produccion.
+- Riesgo de alucinacion alto por el bajo volumen de entrenamiento; no hay evaluaciones de sesgo ni de seguridad.
+- La comparativa con Qwen3 publicada por el autor no es una evaluacion imparcial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/VoidOSS/Universe-LM-v5-1B-MoE
-- Corpus de razonamiento citado: https://huggingface.co/datasets/bespokelabs/Bespoke-Stratos-17k
-- Repositorio del paquete `btt` (atención y modelo): no disponible
-- Paper, blog o demo adicionales: no disponibles
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.

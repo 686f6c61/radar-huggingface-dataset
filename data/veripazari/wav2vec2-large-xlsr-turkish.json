@@ -5,7 +5,7 @@
   "author": "veripazari",
   "url": "https://huggingface.co/veripazari/wav2vec2-large-xlsr-turkish",
   "created_at": "2026-12-17T15:47:24.000Z",
-  "updated_at": "2026-12-17T15:47:26.000Z",
+  "updated_at": "2026-12-17T17:31:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 26,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

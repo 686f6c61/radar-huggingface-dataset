@@ -2,87 +2,112 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-EXL3-4.0bpw es una cuantización EXL3 a 4,0 bits por peso (bpw) del modelo DeepSeek-V4.1-Flash-1214, publicado por el usuario Tech2wild. El modelo base lo desarrolla DeepSeek y se distribuye bajo licencia MIT. Esta variante cuantizada está pensada para su despliegue en hardware con memoria unificada, en concreto una DGX Spark (GB10, 128 GB de memoria unificada), y mantiene el pipeline image-text-to-text, por lo que conserva la capacidad de visión del modelo original.
+DeepSeek-V4.1-Flash-1214-EXL3-4.0bpw es una cuantizacion EXL3 de 4.0 bits por peso (bpw) del modelo DeepSeek-V4.1-Flash-1214, publicado por el usuario Tech2wild bajo licencia MIT. Se trata de un pack de pesos en formato ExLlamaV3 con codebook `mul1`, compuesto por 41 shards y unos 289 GB en total, pensado para servir el modelo original en hardware con memoria unificada limitada, como un DGX Spark (GB10, 128 GB).
 
-El repositorio ocupa 288,6 GB repartidos en 41 shards y contiene 144.188.066.642 parámetros totales según los metadatos del Hub. La cuantización emplea ExLlamaV3 1.6.3 con codebook `mul1`, con un reparto de bits que asigna 4 bpw a los expertos enrutados, 6 bpw a la cabeza, 4 bpw a MTP, 6 bpw a la visión y 4 bpw al resto. No se almacenan las dos tablas Engram FP8 (capas 1 y 14, unos 203 GB), que el motor de inferencia debe leer de los pesos originales.
+El modelo base es multimodal (pipeline `image-text-to-text`) y emplea una arquitectura DeepSeek V4.1 con expertos enrutados (MoE), tablas Engram de n-gramas en FP8 en las capas 1 y 14, y un modulo MTP (multi-token prediction). Los pesos cuantizados conservan el reparto de bits del pack de referencia de bertholomus (4 bpw en expertos enrutados, 6 bpw en cabeza y vision, 4 bpw en MTP), con calibracion de 128 filas por 2048 tokens.
 
-Su relevancia práctica radica en que permite servir un modelo de 144.000 millones de parámetros con capacidades multimodales en un único nodo de memoria unificada de 128 GB, a cambio de descargar dos shards adicionales del repositorio original y de usar un soporte de ExLlamaV3 específico para DeepSeek V4.1.
+Su relevancia practica radica en que reduce el peso del modelo a aproximadamente la mitad frente a los pesos nativos (510 GB), permitiendo ejecutarlo en 4 DGX Sparks con TensorFold TP4 y obteniendo un throughput agregado superior al de los pesos nativos en cargas de 4 a 6 usuarios concurrentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeepSeek V4.1 (transformer con expertos enrutados, MTP y tablas Engram); familia `deepseek_v41` |
-| Parametros totales | 144.188.066.642 |
+| Arquitectura | Transformer MoE (DeepSeek V4.1) con tablas Engram y modulo MTP |
+| Parametros totales | 144.188.066.642 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 (ExLlamaV3 1.6.3, codebook `mul1`), 4,02 bpw globales; expertos enrutados 4 bpw, cabeza 6 bpw, MTP 4 bpw, visión 6 bpw |
+| Longitud de contexto | no disponible (el pool de posiciones usado en las pruebas es de 16.777.216) |
+| Tipos de cuantizacion | EXL3 (ExLlamaV3 1.6.3), codebook `mul1`; 4.02 bpw globales |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors en formato EXL3 (41 shards, 288,6 GB) |
+| Formato de pesos | safetensors EXL3 (41 shards, ~289 GB) |
+
+Detalle del reparto de bits: expertos enrutados a 4 bpw, cabeza a 6 bpw, MTP a 4 bpw, vision a 6 bpw. Calibracion: 128 filas x 2048 tokens. Tensores: 47.008, con el mismo layout que el pack 1017 4.0 bpw.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4.1-Flash-1214, de arquitectura DeepSeek V4.1, que combina capas transformer con expertos enrutados, un módulo MTP (multi-token prediction) y dos tablas Engram de n-gramas en precisión FP8 situadas en las capas 1 y 14, con un total aproximado de 203 GB. El pipeline declarado es image-text-to-text, lo que indica que el modelo incorpora un encoder de visión con pesos cuantizados a 6 bpw.
+El modelo base DeepSeek-V4.1-Flash-1214 es un transformer con mezcla de expertos (MoE) que incorpora dos tablas Engram de n-gramas en FP8 en las capas 1 y 14, con un peso conjunto de aproximadamente 203 GB. Incluye tambien un modulo MTP (multi-token prediction) y una torre de vision para la entrada de imagenes. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-Esta ficha describe una cuantización, no un entrenamiento nuevo: los pesos son los originales de DeepSeek, sin abliteración ni ajuste fino. La cuantización se realizó en una DGX Spark (GB10, 128 GB de memoria unificada) en aproximadamente 19,5 horas, a unos 28 minutos por capa, con 128 filas de calibración de 2048 tokens. Se usó ExLlamaV3 con el soporte para DeepSeek V4.1 del PR #449 de anoane, y se aplicaron parches locales solo para el empaquetado: streaming del origen de 510 GB liberando los shards de cada capa al terminar, estado de calibración residente en GPU (puerto de `--no_swap`) y exclusión de las tablas Engram. El error por capa (rfn) quedó entre 0,006 y 0,021; la capa 0 obtuvo rfn 0,013 y SQNR 44,6. Los tensores son 47.008, con el mismo layout que el pack 1017 de 4,0 bpw de bertholomus.
+Esta ficha corresponde a una cuantizacion, no a un entrenamiento nuevo: los pesos son los originales de DeepSeek sin abliterar ni ajustar. La cuantizacion se realizo en un DGX Spark (GB10, 128 GB de memoria unificada) en unas 19,5 horas, a unos 28 minutos por capa, usando ExLlamaV3 con el soporte de DeepSeek V4.1 del PR #449 de anoane. El error por capa (rfn) oscila entre 0,006 y 0,021; la capa 0 presenta rfn 0,013 y SQNR 44,6.
+
+Un detalle tecnico importante: las tablas Engram no estan incluidas en el repo. Para servir el modelo es necesario descargar tambien `model-00047-of-00048.safetensors` y `model-00048-of-00048.safetensors` del repositorio original de DeepSeek. Ademas, para cargar el pack en TensorFold se aplicaron parches en un fichero de serving adicional: reencodificacion a EXL3 de 6 modulos que ExLlamaV3 dejo en F16 (Engram `wkv` en capas 1 y 14, indexer `wk` en capas 2, 8, 14 y 20), lectura de la torre de vision (266 tensores) desde los shards originales, renombrado de la markov head y ensanchado a F32 de los tensores q/k de Engram.
 
 ## Capacidades
 
-- Generación de texto conversacional y multimodal (pipeline image-text-to-text), con plantilla de chat original de DeepSeek (`chat_template.jinja`).
-- Razonamiento y predicción multi-token mediante el módulo MTP incluido en los pesos.
-- Procesamiento de imágenes gracias al encoder de visión cuantizado a 6 bpw.
-- Memoria de n-gramas a largo alcance mediante las tablas Engram de las capas 1 y 14 (no incluidas en este repo; deben cargarse del modelo original).
-- Compatibilidad con el ecosistema ExLlamaV3 y con el servidor vLLM en la configuración TensorFold TP4 documentada por el autor.
-- Soporte de tool calling, agentes e idiomas: no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno (pipeline `conversational`).
+- Entrada multimodal imagen-texto: la torre de vision se conserva cuantizada a 6 bpw.
+- Razonamiento con modo thinking (desactivable; las pruebas de velocidad se hicieron con thinking off).
+- Prediccion multi-token (MTP) para decodificacion acelerada.
+- Capacidades de codigo, matematicas y agentes: no disponibles de forma explicita en la informacion proporcionada, aunque son funciones esperables del modelo base DeepSeek V4.1.
+- Soporte multilingue: no disponible.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en una DGX Spark: el pack de 288,6 GB está diseñado para servirse en un nodo con 128 GB de memoria unificada, sustituyendo al pack 1017 en los carriles TensorFold ya existentes sin cambiar la configuración de servicio.
-- Servicio multimodal en local: al conservar el pipeline image-text-to-text con visión a 6 bpw, permite consultas sobre imágenes y documentos escaneados en infraestructura propia.
-- Sustitución directa de versión (weight swap): al compartir layout de tensores y ajustes con el pack 1017 de 4,0 bpw, se puede actualizar de 1017 a 1214 sin recalibrar ni rediseñar el pipeline de inferencia.
-- Inferencia distribuida con TensorFold TP4: los scripts de lanzamiento y benchmarks del autor cubren el despliegue en 4 DGX Sparks con vLLM, útil para equipos que escalan horizontalmente.
-- Evaluación de cuantizaciones: el rango de error por capa (rfn 0,006-0,021) y el SQNR de la capa 0 (44,6) sirven como referencia para comparar recetas EXL3 en modelos DeepSeek de gran tamaño.
-- Prototipado de asistentes con memoria extendida: las tablas Engram de n-gramas aportan contexto de largo alcance en tareas de recuperación de información y conversación multi-turno, siempre que se carguen los dos shards FP8 adicionales.
-- Investigación reproducible: la receta completa (hardware, versión de ExLlamaV3, parches de empaquetado y parámetros de calibración) está documentada, lo que facilita reproducir o adaptar la cuantización a otros checkpoints de la familia.
+- Servicio de inferencia multimodal en cluster de DGX Sparks: el pack permite desplegar el modelo en 4 DGX Sparks con TensorFold TP4, con un throughput agregado de hasta 197,1 tok/s con 6 usuarios concurrentes, frente a 163,6 tok/s de los pesos nativos.
+- Atencion al cliente con contexto largo: el motor de serving usa un pool de 16.777.216 posiciones y el modelo procesa prompts de 46.810 tokens a 2.845 tok/s, adecuado para conversaciones con historial extenso y documentos adjuntos.
+- Procesamiento de documentos e imagenes: al conservar la torre de vision a 6 bpw, el modelo puede recibir imagenes junto con texto en tareas de extraccion de informacion o resumen.
+- Evaluacion y prototipado en memoria unificada: la cuantizacion libera unos 4,2 GiB por Spark respecto a los pesos nativos, lo que facilita ejecutar el modelo junto con otros servicios en el mismo nodo.
+- Investigacion sobre cuantizacion EXL3: el pack documenta el error por capa (rfn 0,006-0,021) y el procedimiento de calibracion, sirviendo como referencia reproducible para estudiar el impacto de 4 bpw en modelos MoE grandes.
+- Despliegue con vLLM/TensorFold en produccion interna: los scripts de lanzamiento y benchmarks estan publicados en el repositorio del autor, lo que reduce el coste de integracion.
+- Razonamiento por lotes con thinking desactivado: el modo sin thinking permite maximizar throughput en tareas de clasificacion o generacion corta donde no se requiere cadena de razonamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son de velocidad de inferencia en 4 DGX Sparks con TensorFold TP4 (temperatura 0, thinking off, pool de 16.777.216 posiciones, 8 categorias de prompt):
+
+| Usuarios | Este pack EXL3 (tok/s agregado) | Pesos nativos 1214 (tok/s agregado) |
+|---|---|---|
+| 1 | 95,3 (108,9 por stream) | 85,1 (97,4) |
+| 2 | 134,3 (79,9) | 105,8 (63,7) |
+| 3 | 116,7 (45,7) * | 128,5 (52,0) |
+| 4 | 162,7 (49,7) | 149,9 (46,1) |
+| 5 | 190,5 (47,9) | 150,6 (37,6) |
+| 6 | 197,1 (41,9) | 163,6 (34,4) |
+
+\* La fila de 3 usuarios se ejecuto junto a otro trafico en el endpoint, por lo que la cifra es baja.
+
+Lectura de prompt en frio (prefill):
+
+| Tokens de prompt | Este pack EXL3 | Pesos nativos 1214 |
+|---|---|---|
+| 2.950 | 1.939 tok/s | 2.431 tok/s |
+| 11.592 | 2.679 tok/s | 3.113 tok/s |
+| 46.810 | 2.845 tok/s | 3.150 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repo pesa 288,6 GB, pero el despliegue real requiere además las dos tablas Engram FP8 del modelo original (unos 203 GB), por lo que el total de pesos en memoria ronda los 490 GB.
-- Hardware de referencia: una DGX Spark (GB10, 128 GB de memoria unificada) se usó para cuantizar; para servir el modelo completo se documenta TensorFold TP4 sobre 4 DGX Sparks.
-- GPU consumer: no cabe en una GPU consumer individual; el tamaño total de pesos descarta RTX 4090 o similares.
-- Opciones de despliegue: ExLlamaV3 (librería declarada) y vLLM con TensorFold TP4 según los scripts del autor; llama.cpp, Ollama y TGI no están soportados en la información disponible.
-- Latencia y throughput: no disponible; el autor remite a los benchmarks del repositorio `tonyd2wild/DeepSeek-V4.1-Flash-vLLM-DGX-Spark`.
+- VRAM/memoria: el pack ocupa unos 289 GB en disco; con las tablas Engram (unos 203 GB en FP8) el total en memoria se acerca a los 500 GB, distribuidos en 4 DGX Sparks (128 GB de memoria unificada cada uno) con TensorFold TP4.
+- GPU recomendadas: 4 x DGX Spark (GB10) para el despliegue de referencia; no hay datos de despliegue en A100, H100 ni RTX 4090.
+- GPU de consumo: no cabe en una GPU consumer individual por el tamano del modelo.
+- Opciones de despliegue: ExLlamaV3 (libreria del pack), TensorFold TP4 en 4 DGX Sparks (con los parches descritos), y scripts de vLLM/TensorFold en el repositorio del autor.
+- Latencia y throughput: 95,3 tok/s agregados con 1 usuario y 197,1 tok/s con 6 usuarios en la configuracion de 4 DGX Sparks; prefill de 1.939 a 2.845 tok/s segun longitud del prompt.
+- Memoria libre: cada Spark dispone de unos 4,2 GiB mas de memoria libre que con los pesos nativos.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-EXL3-4.0bpw (este) | 144,2 B | no disponible | EXL3, 4,02 bpw, 288,6 GB | MIT | Requiere 2 shards Engram externos (~203 GB) |
-| bertholomus/DeepSeek-V4.1-Flash-1017-EXL3-4.0bpw | no disponible | no disponible | EXL3, 4,0 bpw | no disponible | Misma receta y layout; versión 1017 del modelo base |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | 144,2 B | no disponible | safetensors FP8 originales (~510 GB) | MIT | Modelo base sin cuantizar; incluye las tablas Engram |
+| Este pack (EXL3 4.0 bpw) | 144.188.066.642 | no disponible | EXL3 safetensors, ~289 GB | MIT | Requiere tablas Engram externas |
+| DeepSeek-V4.1-Flash-1214 (nativo) | no disponible | no disponible | safetensors FP8, ~510 GB | MIT | Referencia de calidad; mas lento en concurrencia |
+| bertholomus/DeepSeek-V4.1-Flash-1017-EXL3-4.0bpw | no disponible | no disponible | EXL3 safetensors | no disponible | Misma receta de cuantizacion sobre la revision 1017 |
 
 ## Limitaciones y advertencias
 
-- El repo no es autocontenido: sin los shards `model-00047-of-00048.safetensors` y `model-00048-of-00048.safetensors` del modelo original no se puede servir, porque contienen las tablas Engram FP8.
-- La cuantización a 4 bpw introduce error (rfn por capa de 0,006 a 0,021); la degradación en tareas concretas no está medida en la información disponible.
-- Requiere una versión específica de ExLlamaV3 con soporte DeepSeek V4.1 (PR #449 de anoane), no una release estándar.
-- Sesgos conocidos, riesgo de alucinación e idiomas soportados: no disponible.
-- El modelo base es MIT, pero conviene verificar las condiciones de uso comercial del modelo original y de las tablas Engram antes de producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del pack.
-- El despliegue en producción exige al menos 4 DGX Sparks en la configuración TP4 documentada, lo que implica un coste de infraestructura elevado.
+- Las tablas Engram (unos 203 GB, capas 1 y 14) no estan en el repo; sin los shards 47 y 48 del modelo original el pack no se puede servir.
+- El pack no carga tal cual en TensorFold: requiere un fichero de serving adicional con los parches descritos (reencodificacion de 6 modulos, torre de vision desde shards originales, renombrado de markov head, ensanchado a F32 de q/k de Engram).
+- El prefill en frio es entre un 10% y un 20% mas lento que con los pesos nativos (por ejemplo, 1.939 frente a 2.431 tok/s con 2.950 tokens de prompt).
+- La cuantizacion a 4 bpw introduce error por capa (rfn hasta 0,021); no hay evaluaciones de calidad publicadas que cuantifiquen la perdida en tareas concretas.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni restricciones de uso comercial mas alla de la licencia MIT.
+- El modelo base es de diciembre de 2026 segun la fecha de creacion del repo; los datos de rendimiento se midieron el 2026-12-15 en un entorno con trafico concurrente en algunas celdas.
+- El numero de descargas (120) y likes (1) indica un uso muy limitado; no hay validacion comunitaria extensa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Tech2wild/DeepSeek-V4.1-Flash-1214-EXL3-4.0bpw
+- Pack cuantizado: https://huggingface.co/Tech2wild/DeepSeek-V4.1-Flash-1214-EXL3-4.0bpw
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Pack 1017 de referencia: https://huggingface.co/bertholomus/DeepSeek-V4.1-Flash-1017-EXL3-4.0bpw
-- Scripts de servicio y benchmarks: https://github.com/tonyd2wild/DeepSeek-V4.1-Flash-vLLM-DGX-Spark
+- Pack de referencia 1017: https://huggingface.co/bertholomus/DeepSeek-V4.1-Flash-1017-EXL3-4.0bpw
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
 - PR de soporte DeepSeek V4.1: https://github.com/turboderp-org/exllamav3/pull/449
 - Fork de anoane: https://github.com/anoane/exllamav3-anemone
-- Organización DeepSeek: https://huggingface.co/deepseek-ai
+- Scripts de serving y benchmarks: https://github.com/tonyd2wild/DeepSeek-V4.1-Flash-vLLM-DGX-Spark
+- Organizacion DeepSeek: https://huggingface.co/deepseek-ai

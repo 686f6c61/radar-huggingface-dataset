@@ -2,98 +2,104 @@
 
 ## Resumen
 
-ForgePrint-detectors es un conjunto de cuatro clasificadores de autoria entrenados para predecir que modelo de lenguaje genero un texto dado, distinguiendo entre Gemini, Claude, Grok y GPT. Lo desarrolla HaohanYuan01 (Yuan, Chen, Niu, Guo, Xu y Zhang) como parte del trabajo "Forging LLM Authorship Fingerprints with Targeted Rewriting", y se publica como material de auditoria y linea base para investigacion en procedencia de texto generado por IA.
+ForgePrint-detectors es un conjunto de clasificadores de autoría de texto publicados por HaohanYuan01 como material de auditoría del artículo *Forging LLM Authorship Fingerprints with Targeted Rewriting* (arXiv:2609.38831). El repositorio agrupa cuatro detectores independientes entrenados con arquitecturas distintas (RoBERTa-base, DeBERTa-v3-base, GPT-2 con cabeza de clasificación y un SVM lineal sobre características TF-IDF) que predicen, dado un texto en inglés, cuál de cuatro modelos lo generó: Gemini, Claude, Grok o GPT.
 
-El repositorio agrupa cuatro detectores independientes: un RoBERTa-base afinado (476 MB), un DeBERTa-v3-base afinado (704 MB), un GPT-2 con cabeza de clasificacion (475 MB) y un clasificador TF-IDF con SVM lineal (14 MB). La suite alcanza un 85,9% de acierto al nombrar el modelo fuente sobre resumenes sin modificar del split CNN/DailyMail. No es un modelo generativo: es una herramienta de clasificacion de texto en ingles.
+El paquete incluye además `roberta-3detector`, un detector posterior entrenado de forma simultánea sobre tres corpus (CNN/DailyMail, ASQA y UltraChat) que alcanza un 87,4 % de exactitud combinada sobre 2.396 pasajes de test. La suite principal de cuatro clasificadores obtiene un 85,9 % de exactitud media (`mean4`) sobre resúmenes sin modificar. El objetivo declarado no es ofrecer un detector de producción, sino proporcionar una línea base reproducible para investigar señales de procedencia y demostrar que la atribución basada en estilo superficial no sobrevive a reescrituras dirigidas.
 
-Su relevancia actual es metodologica: el articulo demuestra que esa precision no sobrevive a una reescritura deliberada, de modo que estos detectores sirven precisamente para medir si una reescritura transfiere o no. El modelo reescritor estudiado contra ellos, ForgePrint-4B, se distribuye por separado y bajo peticion.
+El repositorio ocupa 2,2 GB y se distribuye bajo licencia MIT. Todos los componentes son modelos de clasificación de texto en inglés, no generativos, y se cargan mediante la librería `transformers` o el paquete propio `forgeprint`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cuatro clasificadores: RoBERTa-base, DeBERTa-v3-base, GPT-2 con cabeza de clasificacion y TF-IDF + SVM lineal |
-| Parametros totales | No disponible (RoBERTa-base y DeBERTa-v3-base son ~0,1-0,2 B; GPT-2 ~0,1 B; SVM sin parametros neuronales) |
+| Arquitectura | Ensemble de cuatro clasificadores: RoBERTa-base, DeBERTa-v3-base, GPT-2 con cabeza de clasificación y SVM lineal sobre TF-IDF; más `roberta-3detector` (RoBERTa-base) |
+| Parametros totales | No disponible (no se detalla el recuento por componente; tamaños en disco: RoBERTa 476 MB, DeBERTa 704 MB, GPT-2 475 MB, TF-IDF+SVM 14 MB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors y joblib; los transformers se pueden cuantizar de forma estandar) |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | No disponible (heredada de los modelos base: 512 tokens en RoBERTa-base y DeBERTa-v3-base, 1024 en GPT-2) |
+| Tipos de cuantizacion | No disponible (pesos safetensors en precisión original; el componente TF-IDF/SVM se sirve como joblib) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (transformers) y joblib (TF-IDF + SVM) |
-| Etiquetas de salida | Gemini, Claude, Grok, Gpt (en ese orden) |
-| Tamano del repo | 1,8 GB |
-| Pipeline | text-classification |
+| Formato de pesos | safetensors (componentes transformer), joblib (componente TF-IDF/SVM) |
 
 ## Arquitectura y entrenamiento
 
-El conjunto no es un unico modelo, sino un ensemble de cuatro clasificadores heterogeneos. Tres son transformers afinados para clasificacion de secuencias (RoBERTa-base, DeBERTa-v3-base y GPT-2 con cabeza de clasificacion), y el cuarto es un pipeline clasico de TF-IDF alimentado a una SVM lineal. Las predicciones se agregan como `mean4`, la media no ponderada de los cuatro. DeBERTa-v3 se entreno con el tokenizer lento, y el cargador lo tiene en cuenta porque usar el rapido cambia los input ids.
+La suite principal combina cuatro enfoques heterogéneos para reducir la dependencia de un único sesgo arquitectónico. RoBERTa-base y DeBERTa-v3-base se ajustan como clasificadores de secuencia con cuatro etiquetas en el orden Gemini, Claude, Grok, GPT. GPT-2 se adapta añadiendo una cabeza de clasificación sobre su representación final. El cuarto miembro es un pipeline clásico: vectorización TF-IDF seguida de un SVM lineal, que aporta una señal léxica de muy bajo coste (14 MB frente a los cientos de MB de los transformers).
 
-El entrenamiento se realizo sobre un split de CNN/DailyMail disjunto del conjunto de test reportado, con textos atribuidos a los cuatro modelos objetivo. Un detalle metodologico clave: el ataque de reescritura descrito en el articulo nunca consulta estos detectores, lo que los convierte en una prueba justa de si una reescritura transfiere de verdad. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO (no procede en clasificadores).
+El entrenamiento se realizó sobre un split de CNN/DailyMail disjunto del conjunto de test reportado en el artículo, y el ataque de reescritura descrito en el paper nunca consulta a estos clasificadores, lo que garantiza que la evaluación de transferencia sea limpia. La puntuación agregada `mean4` promedia los cuatro clasificadores sin ponderación. DeBERTa-v3 se entrenó con el tokenizador lento; el cargador del paquete `forgeprint` lo tiene en cuenta, ya que usar el tokenizador rápido altera los `input_ids`.
+
+`roberta-3detector` es un modelo posterior e independiente, no incluido en las cifras del artículo, entrenado simultáneamente sobre CNN/DailyMail, ASQA y UltraChat para mejorar la generalización entre formatos (resumen, QA y conversación). Sobre 2.396 pasajes de test combinados (599 por modelo fuente) obtiene 0,874 de exactitud global, con recall por modelo de 0,815 para Gemini, 0,985 para Claude, 0,790 para Grok y 0,907 para GPT.
 
 ## Capacidades
 
-- Clasificacion de autoria: dado un texto, predice cual de los cuatro modelos (Gemini, Claude, Grok, GPT) lo genero.
-- Ensemble multi-modelo: cuatro clasificadores independientes cuyas predicciones se pueden comparar o promediar.
-- Baseline de procedencia: proporciona una referencia medible para investigacion en deteccion de texto generado por IA.
-- Evaluacion de robustez: permite cuantificar si una reescritura (por ejemplo, con ForgePrint-4B) evade la atribucion.
-- Detector ligero: la variante TF-IDF + SVM (14 MB) permite despliegue de bajo coste.
-- No soporta tool calling, agentes, vision, audio ni modo de razonamiento; es exclusivamente un clasificador de texto.
+- Clasificación de autoría: predice cuál de los cuatro modelos (Gemini, Claude, Grok, GPT) generó un texto en inglés.
+- Detección de procedencia multiformato con `roberta-3detector`: funciona sobre resúmenes, respuestas de QA y conversaciones.
+- Salida por componente: el paquete `forgeprint` devuelve predicciones separadas para `roberta`, `deberta`, `gpt2` y `tfidf`, permitiendo analizar el acuerdo entre clasificadores.
+- Evaluación de robustez frente a reescritura: sirve como línea base para medir si una reescritura dirigida transfiere o no la atribución.
+- No soporta generación de texto, tool calling, agentes, visión, audio ni razonamiento multi-paso; es exclusivamente un clasificador.
+- Capacidad multilingüe: no disponible (solo inglés).
 
 ## Casos de uso
 
-- Auditoria de atribucion en investigacion: usar los cuatro detectores sobre un corpus de textos generados para medir la precision de cada arquitectura y comparar con el `mean4` reportado del 85,9%.
-- Evaluacion de ataques de reescritura: pasar textos originales y reescritos por ForgePrint-4B y comprobar la caida de acierto, validando si la reescritura transfiere entre modelos.
-- Linea base para nuevos detectores de procedencia: emplear la suite como referencia contra la que comparar propuestas mas robustas, tal como propone el articulo.
-- Analisis forense de documentos: en un entorno controlado en ingles, estimar que familia de modelo pudo generar un fragmento, tratando la prediccion como indicio y no como prueba.
-- Filtrado y moderacion de contenido generado: clasificar lotes de resumenes o textos para separar por modelo de origen en pipelines de curacion de datos.
-- Experimentacion docente y reproduccion: cargar los checkpoints con la libreria `forgeprint` y reproducir los resultados del paper sobre CNN/DailyMail.
-- Despliegue ligero en CPU: usar la variante TF-IDF + SVM para clasificacion de alto volumen sin GPU.
+- Auditoría de investigación en atribución de autoría: usar la suite como referencia reproducible para comparar nuevas señales de procedencia contra una línea base conocida (85,9 % en `mean4` sobre resúmenes sin modificar).
+- Evaluación de ataques de reescritura: medir la caída de exactitud de los cuatro clasificadores antes y después de aplicar un rewriter como ForgePrint-4B, para cuantificar la transferencia del ataque.
+- Detección de procedencia en corpus mixtos: emplear `roberta-3detector` sobre textos que mezclan resúmenes, QA y diálogo, donde su exactitud combinada (0,874) supera a la de un detector de un solo corpus.
+- Análisis de sesgo por modelo fuente: aprovechar el desglose de recall (Claude 0,985 frente a Grok 0,790) para identificar qué modelos son más difíciles de atribuir y orientar mejoras.
+- Filtrado de datasets de entrenamiento: aplicar el detector para etiquetar a posteriori qué modelo generó cada pasaje de un corpus sintético y estudiar la composición por fuente.
+- Línea base en sistemas de gobernanza de contenido: integrar el clasificador como primera capa de triaje en pipelines internos, aceptando que solo es fiable con aviso de que la reescritura degrada la señal.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Precision de la suite (`mean4`) sobre resumenes sin modificar | 85,9% |
-| Precision tras reescritura deliberada | No sobrevive (segun el articulo) |
-| Desglose por detector individual | No disponible |
-| Comparacion con MMLU, HumanEval, GSM8K | No aplica (es un clasificador, no un LLM generativo) |
+Resultados publicados para `roberta-3detector` sobre los tres conjuntos de test combinados (2.396 pasajes, 599 por modelo fuente):
 
-No se han publicado en la informacion disponible resultados desglosados por cada uno de los cuatro clasificadores ni comparativas numericas con otros detectores de autoria.
+| Test set | Pasajes | Exactitud |
+|---|---:|---:|
+| CNN/DM | 796 | 0,863 |
+| ASQA | 800 | 0,816 |
+| UltraChat | 800 | 0,943 |
+| Combinado | 2.396 | 0,874 |
+
+Recall por modelo en el conjunto combinado: Gemini 0,815, Claude 0,985, Grok 0,790, GPT 0,907.
+
+Suite principal de cuatro clasificadores: 85,9 % de exactitud media (`mean4`) sobre resúmenes sin modificar de CNN/DailyMail. No se publican cifras desglosadas por clasificador ni por modelo fuente para esta suite en la información disponible.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los tres transformers suman aproximadamente 1,6 GB de pesos; en fp32 caben en menos de 4 GB de VRAM, y en fp16 en torno a 1 GB. La variante TF-IDF + SVM corre en CPU sin GPU.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; tambien A100 o H100 si se procesan lotes grandes.
-- Cabe en GPU consumer: si, con amplio margen, incluso en GPUs de gama baja o en CPU para la variante TF-IDF.
-- Opciones de despliegue: transformers con la libreria `forgeprint`, o inferencia directa por modelo; el SVM requiere joblib/scikit-learn. No se documenta soporte especifico para vLLM, TGI o Ollama (son clasificadores, no generadores).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: los cuatro clasificadores transformer suman aproximadamente 1,65 GB en disco (476 MB + 704 MB + 475 MB), por lo que la inferencia completa cabe holgadamente en 2-3 GB de VRAM en fp32 y en torno a 1 GB en fp16. El componente TF-IDF/SVM requiere 14 MB y puede ejecutarse en CPU.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4090) es sobrada; también funciona en CPU para lotes pequeños, especialmente el componente TF-IDF.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con más de 2 GB de VRAM; incluso en CPU con latencia aceptable para clasificación por lotes.
+- Opciones de despliegue: `transformers` (carga directa de los safetensors), el paquete `forgeprint` (`ClassifierSet`), y joblib para el componente TF-IDF/SVM. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser modelos generativos.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Precision reportada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ForgePrint-detectors | Ensemble de 4 clasificadores | ~0,1-0,2 B por transformer | No disponible | 85,9% (`mean4`) | MIT | Hugging Face |
-| Detectores de autoria monomodelo (RoBERTa-base afinado) | Clasificador unico | ~0,1 B | No disponible | No disponible | Segun autor | Variable |
-| Clasificadores TF-IDF + SVM de procedencia | Clasico | Sin parametros neuronales | No aplica | No disponible | Variable | Variable |
+No se dispone de comparativas publicadas con otros detectores de autoría en la información proporcionada. Como referencia interna del propio repositorio, la comparativa entre componentes es la siguiente:
 
-No se dispone en la informacion proporcionada de comparativas numericas con otros detectores de autoria publicados; la tabla recoge solo categorias de referencia.
+| Componente | Arquitectura | Tamano en disco | Papel en la suite |
+|---|---|---:|---|
+| `roberta/` | RoBERTa-base ajustado | 476 MB | Miembro de la suite de cuatro |
+| `deberta/` | DeBERTa-v3-base ajustado | 704 MB | Miembro de la suite de cuatro |
+| `gpt2/` | GPT-2 con cabeza de clasificación | 475 MB | Miembro de la suite de cuatro |
+| `tfidf/` | TF-IDF + SVM lineal | 14 MB | Miembro de la suite de cuatro |
+| `roberta-3detector/` | RoBERTa-base multi-corpus | No disponible | Detector independiente servido en la demo |
 
 ## Limitaciones y advertencias
 
-- La precision del 85,9% no sobrevive a una reescritura deliberada; tratar una prediccion confiada como prueba de origen es exactamente el error que documenta el articulo.
-- Solo cubre cuatro modelos objetivo (Gemini, Claude, Grok, GPT) y solo en ingles; textos de otros modelos o idiomas quedan fuera del espacio de etiquetas.
-- Es un clasificador, no un generador: no produce texto ni razona; no admite tool calling ni agentes.
-- Riesgo de falsos positivos y de sobreconfianza en textos cortos o atipicos; el entrenamiento se limita a un split de CNN/DailyMail, lo que puede limitar la generalizacion a otros dominios.
-- No se documentan sesgos especificos ni evaluaciones de robustez fuera del escenario del paper.
-- Licencia MIT permite uso comercial, pero el uso previsto declarado es auditoria e investigacion; no se garantiza idoneidad forense.
-- DeBERTa-v3 requiere el tokenizer lento; usar el rapido altera los input ids y puede degradar las predicciones.
-- El modelo reescritor ForgePrint-4B se distribuye por separado y bajo peticion, no incluido en este repositorio.
+- Los detectores se basan en estilo superficial: la exactitud cae cuando el texto se produce con prompts distintos a los de entrenamiento, por lo que el rendimiento con prompts propios puede fluctuar.
+- El propio artículo demuestra que la exactitud no sobrevive a reescrituras dirigidas; tratar una predicción confiada como prueba de origen es precisamente el error que el trabajo documenta.
+- Sesgo por modelo fuente: el recall varía notablemente (Claude 0,985 frente a Grok 0,790), lo que implica una tasa de error desigual según el generador.
+- Solo inglés: no hay soporte ni evaluación en otros idiomas.
+- Licencia MIT: permite uso comercial, pero los autores liberan los modelos como material de auditoría, no como detector de producción.
+- El rewriter asociado, ForgePrint-4B, se distribuye por separado y bajo solicitud; no forma parte de este repositorio.
+- DeBERTa-v3 requiere el tokenizador lento para reproducir los resultados; usar el rápido cambia los `input_ids` y degrada la fidelidad de la evaluación.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de falsos positivos y negativos en la atribución, con implicaciones si se usa para acusar o filtrar contenido.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HaohanYuan01/ForgePrint-detectors
 - Paper: https://arxiv.org/abs/2609.38831
-- Pagina del proyecto: https://haohanyuan01.github.io/ForgePrint/
-- Codigo: https://github.com/HaohanYuan01/ForgePrint
+- Página del proyecto: https://haohanyuan01.github.io/ForgePrint/
+- Código: https://github.com/HaohanYuan01/ForgePrint
 - Demo: https://huggingface.co/spaces/HaohanYuan01/ForgePrint
-- Modelo reescritor (bajo peticion): https://huggingface.co/HaohanYuan01/ForgePrint-4B
+- Modelo rewriter asociado (bajo solicitud): https://huggingface.co/HaohanYuan01/ForgePrint-4B

@@ -2,106 +2,97 @@
 
 ## Resumen
 
-`0xlean/spy-lstm-forecast` es un experimento reproducible de prediccion de series temporales financieras publicado por el usuario 0xlean. Se trata de una red LSTM de dos capas y tamano muy reducido (50.497 parametros) que pronostica el cierre ajustado de la siguiente sesion del ETF SPY a partir de las ultimas 60 sesiones de cierres diarios. El modelo se distribuye como checkpoint congelado junto con scripts de entrenamiento, evaluacion e inferencia, todo bajo licencia MIT.
+`0xlean/spy-lstm-forecast` es un experimento reproducible de prediccion de series temporales financieras publicado por el usuario 0xlean. El modelo es una red LSTM pequena (50.497 parametros) entrenada en PyTorch para predecir el cierre ajustado de la sesion siguiente del ETF SPY a partir de los ultimos 60 cierres diarios ajustados. El repositorio incluye pesos congelados en formato safetensors, scripts de entrenamiento e inferencia, y un protocolo de evaluacion prospectiva.
 
-No es un modelo de lenguaje ni un transformer: es una red recurrente clásica orientada exclusivamente a forecasting de series temporales, disenada para ejecutarse en CPU. Su relevancia no reside en el rendimiento predictivo, sino en la metodologia: el autor publica un protocolo de evaluacion prospectiva, un informe de auditoria, hashes de los artefactos y resultados retrospectivos honestos que muestran que el modelo apenas supera a una regla constante simple.
+Su relevancia no reside en el rendimiento predictivo, sino en la metodologia: el autor publica una evaluacion retrospectiva honesta en la que el modelo supera por poco a una regla trivial (59/100 aciertos direccionales frente a 54/100 de "siempre bajista"), pero obtiene un error de precio (MAE de 9,84 USD) notablemente peor que simplemente arrastrar el ultimo cierre (5,50 USD). Es un ejemplo de diseno experimental riguroso con auditoria de datos, hashes de artefactos y separacion entre resultados historicos y prospectivos.
 
-El checkpoint congelado obtuvo 59 aciertos de direccion sobre 100 en un bloque retrospectivo, frente a 54 de la regla "siempre baja", con un MAE de precio de 9,84 USD frente a 5,50 USD del metodo de arrastrar el ultimo cierre. Estos resultados sugieren evidencia limitada y el propio autor advierte que los resultados prospectivos estan pendientes.
+El modelo no es un LLM ni un modelo de proposito general: es un predictor numerico de un solo activo, sin capacidades de lenguaje, vision ni tool calling. Su interes para desarrolladores e investigadores es como linea base reproducible y como caso de estudio de evaluacion sin fuga de informacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LSTM de 2 capas con hidden size 64, dropout 0.2 y cabeza lineal de salida |
+| Arquitectura | LSTM de 2 capas con hidden size 64, dropout 0,2 y cabeza lineal de salida |
 | Parametros totales | 50.497 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 60 sesiones de cierre diario (ventana de entrada) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors de precision original) |
-| Idiomas soportados | no aplica (modelo numerico de series temporales) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 60 sesiones diarias de cierre ajustado como ventana de entrada |
+| Tipos de cuantizacion | no disponible (pesos en precision de entrenamiento, sin variantes cuantizadas publicadas) |
+| Idiomas soportados | no disponible (modelo numerico, sin capacidades linguisticas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (model/model.safetensors) y config.json |
+| Formato de pesos | safetensors (con config.json y MANIFEST.json con hashes) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red LSTM de dos capas con tamano oculto 64, dropout de 0,2 entre capas y una capa lineal final que proyecta al escalar de cierre pronosticado. La entrada son 60 cierres diarios ajustados por dividendos y splits, normalizados mediante z-score. La media y la desviacion tipica del z-score se ajustaron exclusivamente sobre el segmento de entrenamiento, con fecha de corte en 2026-07-17.
+La arquitectura es una LSTM estandar de dos capas con tamano oculto 64, dropout de 0,2 entre capas y una cabeza lineal que proyecta el estado final a un unico valor escalar: el cierre ajustado previsto para la sesion siguiente. La entrada es una ventana movil de 60 cierres diarios ajustados por dividendos y splits, normalizados con z-score. La media y la desviacion estandar del z-score se ajustaron exclusivamente sobre el segmento de entrenamiento, con fecha de corte el 17 de julio de 2026.
 
-El entrenamiento se realizo sobre historia reconstruida de Yahoo Finance del SPY, con semilla 20261213, optimizador Adam a tasa 0,001, tamano de lote 32 y 10 epocas. El archivo de entrada original se perdio; el autor reconstruyo los datos y audito 3.001 sesiones solapadas contra una copia superviviente de los datos posteriores a 2015, observando una diferencia maxima absoluta de cierre de 0,000183 USD. No se menciona uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un modelo de forecasting. La innovacion metodologica destacable es el protocolo de evaluacion prospectiva con registro de predicciones antes del cierre objetivo y almacenamiento separado de predicciones y resultados en SQLite.
+El entrenamiento se realizo sobre historia reconstruida de Yahoo Finance para SPY, con semilla 20261213, optimizador Adam a tasa 0,001, batch size 32 y 10 epocas. El fichero de entrada original se perdio; la auditoria comparo 3.001 sesiones solapadas contra una copia superviviente de los datos posteriores a 2015 y observo una diferencia maxima absoluta de cierre de 0,000183 USD. No se emplearon tecnicas de RLHF, DPO ni decodificacion especulativa, dado que no es un modelo generativo de texto. El paquete excluye los datos de mercado; el evaluador verifica por defecto el SHA-256 del Parquet auditado y los hashes del modelo y la configuracion.
 
 ## Capacidades
 
-- Pronostico del cierre ajustado de la siguiente sesion del ETF SPY a partir de 60 cierres diarios previos.
-- Salida escalar unica (precio pronosticado), de la que se deriva la direccion (signo de la diferencia respecto al cierre de origen).
-- Inferencia en CPU sin dependencia de datos de mercado en el paquete (prueba de humo sintetica incluida).
-- Ejecucion de un unico pronostico mediante `code/infer_one_day.py` con entrada en Parquet, CSV o lista de cierres.
-- Reproduccion del entrenamiento y de la evaluacion historica con verificacion de hashes SHA-256.
-- Protocolo de evaluacion prospectiva con validacion de ventana de emision y registro con marca temporal de confianza.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues.
+- Prediccion univariante del cierre ajustado de SPY para la sesion siguiente a partir de 60 cierres previos.
+- Inferencia en CPU sin dependencias de datos de mercado para el smoke test sintetico.
+- Evaluacion retrospectiva reproducible con verificacion de hashes de datos y artefactos.
+- Protocolo prospectivo v2 que fija checkpoint, calendario, metrica y umbral de reporte, con almacenamiento separado de predicciones y resultados en SQLite.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio ni capacidades multilingues.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No dispone de modo de pensamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Investigacion metodologica en forecasting financiero: sirve como linea base reproducible para comparar tecnicas mas complejas (transformers, SSM, modelos con variables exogenas) sobre el mismo protocolo de evaluacion y el mismo bloque historico bloqueado.
-- Docencia y formacion en series temporales: el tamano de 50.497 parametros y la ejecucion en CPU permiten que estudiantes reproduzcan el pipeline completo (entrenamiento, evaluacion, inferencia) en minutos y estudien el efecto del sobreajuste en datos financieros.
-- Auditoria de sesgo retrospectivo: el bloqueo de la ventana 2026-07-20 a 2026-12-08 y el protocolo prospectivo permiten practicar la distincion entre evaluacion retrospectiva y prospectiva, incluyendo el registro de predicciones antes del cierre objetivo.
-- Prueba de infraestructura de evaluacion: el runner con SQLite, verificacion de hashes y validacion de ventana de emision puede reutilizarse como plantilla para montar sistemas de evaluacion de modelos predictivos con trazabilidad.
-- Comparacion de reglas ingenuas frente a modelos aprendidos: el propio autor contrasta el LSTM con reglas constantes ("siempre baja", "siempre sube", repetir direccion previa, arrastrar ultimo cierre), lo que constituye un ejercicio practico de escepticismo estadistico.
-- Generacion de senales sinteticas para pruebas de software: la prueba de humo sintetica y la inferencia con datos arbitrarios permiten validar pipelines de ingesta y monitorizacion sin depender de datos reales de mercado.
+- Linea base reproducible para investigacion en prediccion financiera: el modelo sirve como referencia minima contra la que comparar arquitecturas mas complejas (Transformers, SSM, modelos fundacionales de series temporales) bajo el mismo protocolo de evaluacion y las mismas ventanas de datos.
+- Auditoria metodologica de experimentos: el repositorio demuestra como separar resultados retrospectivos de prospectivos, verificar hashes de datos y documentar la perdida de ficheros originales, util como plantilla para equipos que publican modelos de investigacion.
+- Docencia en evaluacion sin fuga de informacion: el caso ilustra por que una precision direccional del 59 % frente a una regla trivial del 54 % no constituye evidencia solida, y por que un MAE de 9,84 USD frente a 5,50 USD del arrastre del ultimo cierre invalida el uso practico del predictor.
+- Integracion en pipelines de investigacion cuantitativa: los scripts de inferencia (`infer_one_day.py`) aceptan Parquet, CSV o listas de cierres, lo que permite encadenar el modelo a un proceso de generacion de caracteristicas en un entorno de backtesting.
+- Pruebas de infraestructura de evaluacion prospectiva: el runner del protocolo v2 deriva la siguiente sesion de mercado, valida la ventana de emision y registra predicciones en SQLite, util para validar sistemas de sellado de tiempo antes de desplegar modelos mas costosos.
+- Formacion en reproducibilidad de artefactos: el uso de `MANIFEST.json`, hashes SHA-256 y modos explicitos de reconstruccion (`--allow-reconstructed`) sirve como ejemplo de gestion de procedencia de datos en proyectos de ML aplicado.
 
 ## Benchmarks y rendimiento
 
-Resultados retrospectivos publicados en la model card sobre un bloque bloqueado de 100 sesiones (2026-07-20 a 2026-12-08):
+Resultados retrospectivos publicados en la model card sobre una ventana bloqueada de 100 sesiones (del 20 de julio de 2026 al 8 de diciembre de 2026):
 
-| Metodo | Aciertos de direccion | MAE de precio |
+| Comparativa retrospectiva | Aciertos direccionales | MAE de precio |
 |---|---:|---:|
 | LSTM publicado | 59/100 | 9,8391 USD |
-| Siempre baja | 54/100 | no disponible |
-| Siempre sube | 46/100 | no disponible |
-| Repetir direccion de la sesion previa | 53/100 | no disponible |
+| Siempre bajista | 54/100 | no disponible |
+| Siempre alcista | 46/100 | no disponible |
+| Repetir la direccion de la sesion anterior | 53/100 | no disponible |
 | Arrastrar el ultimo cierre | no disponible | 5,4980 USD |
 
-El RMSE de precio del LSTM fue de 12,5163 USD. La ventaja de 5 aciertos sobre "siempre baja" se descompone en 16 aciertos exclusivos del LSTM y 11 exclusivos de la regla. Una ejecucion anterior sin semilla fija obtuvo 61/100 sobre las mismas 100 fechas, por lo que ambas cifras cuentan como un unico periodo de evaluacion historica. No se han publicado resultados prospectivos.
+El RMSE de precio del LSTM fue de 12,5163 USD. La ventaja de 5 aciertos sobre "siempre bajista" se descompuso en 16 aciertos exclusivos del LSTM y 11 exclusivos de la regla. Una ejecucion anterior sin semilla fija obtuvo 61/100 sobre las mismas 100 fechas reservadas; ambas puntuaciones comparten ventana de test y cuentan como un unico periodo de evaluacion historica. No hay resultados prospectivos publicados: el repositorio contiene unicamente resultados retrospectivos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB; el modelo cabe holgadamente en CPU y en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; con 50.497 parametros la inferencia en CPU es inmediata.
-- Cabe en cualquier GPU consumer (RTX 3050, RTX 4090, integradas) e incluso en entornos sin GPU.
-- Opciones de despliegue: scripts Python con PyTorch (`code/infer_one_day.py`, `code/evaluate_repro.py`, `code/train_repro.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles de forma explicita; por el tamano del modelo, la inferencia de un unico pronostico es del orden de milisegundos en CPU.
+- VRAM estimada: inferior a 1 MB para los pesos (50.497 parametros en precision de entrenamiento); la memoria de inferencia esta dominada por el framework PyTorch, no por el modelo.
+- GPU recomendadas: no requiere GPU; la model card lo describe explicitamente como un experimento apto para CPU.
+- Cabe en cualquier GPU consumer, incluida una RTX 4090, y tambien en CPU de portatil.
+- Opciones de despliegue: ejecucion directa con PyTorch (`code/infer_one_day.py`, `code/smoke_test.py`); no se publican integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles de forma explicita; por el tamano del modelo y la ventana de 60 pasos, la inferencia de un dia es del orden de milisegundos en CPU, aunque el dato no esta documentado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| 0xlean/spy-lstm-forecast | 50.497 | 60 sesiones | Forecasting SPY next-close | MIT | Hugging Face + GitHub |
-| Linea base "arrastrar ultimo cierre" | 0 | 1 sesion | Forecasting SPY next-close | no aplica | Regla trivial |
-| Linea base "siempre baja" | 0 | no aplica | Clasificacion de direccion | no aplica | Regla trivial |
-
-No se dispone de informacion sobre otros modelos publicos comparables de forecasting de SPY con los que contrastar parametros, contexto y rendimiento.
+No se han publicado comparativas con modelos de la misma categoria en la informacion disponible. Las unicas referencias del propio autor son reglas triviales (siempre bajista, siempre alcista, repetir direccion previa y arrastrar el ultimo cierre), recogidas en la seccion de benchmarks. Como alternativas conceptuales de la misma tarea (prediccion de series temporales financieras) cabria citar modelos fundacionales de series temporales como Chronos o TimesFM, pero no se dispone de datos comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que los resultados retrospectivos constituyen evidencia limitada sobre fechas nuevas; los resultados prospectivos estan pendientes.
-- El LSTM tiene un MAE de precio (9,84 USD) casi el doble que el de arrastrar el ultimo cierre (5,50 USD), lo que indica escasa capacidad predictiva del nivel de precio.
-- La ventaja direccional de 5 aciertos sobre "siempre baja" es pequena y podria no ser estadisticamente significativa con 100 observaciones.
-- Riesgo de sobreajuste: 10 epocas sobre historia diaria desde 1993 con solo 50.497 parametros y ventana de 60 sesiones.
-- El modelo usa exclusivamente precios diarios; no incorpora volumen, variables macroeconomicas ni noticias.
-- No mide costes de transaccion, retornos de cartera ni rendimiento en trading real; no debe interpretarse como sistema de inversion.
-- El archivo de datos original se perdio y los datos se reconstruyeron; aunque la auditoria reporta diferencias minimas (0,000183 USD maximo), revisiones del proveedor o la serializacion Parquet pueden alterar los hashes.
-- El paquete no incluye datos de mercado; el usuario debe aportar el Parquet auditado o reconstruirlo con `yfinance`, con el riesgo de que los resultados numericos difieran.
-- La licencia MIT cubre el codigo y la documentacion; la procedencia de los datos se documenta por separado.
-- No soporta otros activos, otros idiomas ni otras tareas distintas del forecasting de SPY.
+- El modelo predice un unico activo (SPY) y una unica magnitud (cierre ajustado de la sesion siguiente); no generaliza a otros activos sin reentrenamiento.
+- El error de precio es peor que la regla trivial de arrastrar el ultimo cierre (9,84 USD frente a 5,50 USD de MAE), lo que invalida su uso como predictor de precios en produccion.
+- La ventaja direccional sobre "siempre bajista" (59 frente a 54) es pequena y se basa en un unico bloque retrospectivo de 100 sesiones; el propio autor indica que aporta evidencia limitada sobre fechas nuevas.
+- No hay resultados prospectivos: el protocolo v2 esta definido pero el repositorio solo contiene resultados retrospectivos.
+- El fichero de datos original se perdio; la reconstruccion desde Yahoo Finance puede variar por revisiones del proveedor y serializacion Parquet, alterando hashes y resultados numericos.
+- El experimento no mide costes de transaccion, rentabilidad de cartera ni rendimiento en trading en vivo.
+- Riesgo de alucinacion no aplica en el sentido habitual (no genera texto), pero si existe riesgo de sobreinterpretar una precision direccional cercana al azar como senal predictiva.
+- Licencia MIT: permite uso comercial, pero el modelo no tiene aplicacion comercial realista dada su precision.
+- La fecha de creacion y actualizacion del repositorio (diciembre de 2026) y el corte de entrenamiento (17 de julio de 2026) son posteriores a la fecha actual; conviene verificar la coherencia temporal de los artefactos antes de reutilizarlos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/0xlean/spy-lstm-forecast
-- Proyecto GitHub original: https://github.com/0xstylus-wq/huntsv2
-- Script original en commit fijo: https://github.com/0xstylus-wq/huntsv2/blob/fbf5012cb329dadc57a4533f5a67c62558f23586/simple_lstm_baseline.py
-- Codigo de reproduccion: `code/train_repro.py` (en el repositorio del modelo)
+- Experimento original en GitHub: https://github.com/0xstylus-wq/huntsv2/blob/fbf5012cb329dadc57a4533f5a67c62558f23586/simple_lstm_baseline.py
+- Codigo de reproduccion: `code/train_repro.py` (en el repositorio)
 - Nota tecnica en castellano: `docs/LECCIONES_ES.md`
-- Informe de auditoria: `docs/AUDIT_REPORT.md`
+- Informe tecnico en castellano (PDF): `docs/spy-lstm-informe-tecnico.pdf`
+- Auditoria: `docs/AUDIT_REPORT.md`
 - Resultados legibles por maquina: `docs/metrics_retrospective.json`
 - Protocolo prospectivo v2: `docs/PROSPECTIVE_PROTOCOL.md`
 - Metadatos de reconstruccion: `docs/reconstruction_meta.json`
-- Pesos: `model/model.safetensors`
-- Configuracion: `model/config.json`
-- Hashes de archivos: `MANIFEST.json`
+- Pesos: `model/model.safetensors`; configuracion: `model/config.json`; hashes: `MANIFEST.json`

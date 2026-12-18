@@ -47,16 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "A Multi-Turn LLM-as-a-Judge Synthetic Benchmark Generator - arXiv",
-      "url": "https://arxiv.org/html/2605.21748v1",
-      "snippet": "20.05.2026 ... ... keyvan, jesse}@layer6.ai Affiliation: Layer 6 AI. Abstract. As ... 8. Hyperparameter, Value. Base model and adapter. Base model, Qwen3.5-4B."
-    },
-    {
-      "title": "AMARIS: A Memory-Augmented Rubric Improvement System for ...",
-      "url": "https://aclanthology.org/2026.findings-emnlp.2152.pdf",
-      "snippet": "24.10.2026 ... default Qwen2.5-7B-Instruct model to Qwen3-4B. (Yang et al., 2025) ... Figure 23: Prompt template for rubric update (4/4) described in Section 2.3."
-    }
-  ]
+  "sources": []
 }

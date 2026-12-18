@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/ManniX-ITA-Qwen3.8-27B-Omnimerge-v6-MTP-loom",
   "created_at": "2026-12-15T05:11:05.000Z",
-  "updated_at": "2026-12-17T06:15:37.000Z",
+  "updated_at": "2026-12-17T22:51:21.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 59,
+  "downloads_30d": 88,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,96 +2,86 @@
 
 ## Resumen
 
-SraVaani Nepali-English Code-Mix ASR (MLX FP16) es una conversión a formato MLX en precisión float16 del checkpoint NeMo `ailabpvtltd/sravaani-nepali-english-codemix-asr`, un modelo de reconocimiento automático del habla (ASR) especializado en habla code-mixed nepalí-inglés. El modelo original es un fine-tune de 12 épocas sobre `ARTPARK-IISc/SraVaani-1.0` y está pensado para inferencia local rápida en Apple Silicon (M1/M2/M3/M4).
+SraVaani Nepali-English Code-Mix ASR (MLX FP16) es una conversión a Apple MLX en `float16` del checkpoint de NVIDIA NeMo `ailabpvtltd/sravaani-nepali-english-codemix-asr`, un modelo de reconocimiento automático del habla (ASR) especializado en habla con mezcla de idiomas nepalí-inglés (code-mixing). El modelo original es un fine-tune de `ARTPARK-IISc/SraVaani-1.0` sobre 12 épocas, orientado a transcripción de audio donde el hablante alterna entre nepalí e inglés dentro de la misma conversación.
 
-La arquitectura subyacente es FastConformer-TDT (`EncDecHybridRNNTCTCBPEModel`), un modelo híbrido RNNT/CTC con tokenizer BPE que combina el encoder FastConformer con decodificación TDT (Token-and-Duration Transducer). El checkpoint original en FP32 ocupa aproximadamente 1,2 GB, mientras que esta conversión MLX en float16 reduce el peso a unos 600 MB y se distribuye en `safetensors`.
+La conversión MLX reduce el checkpoint original de FP32 (~1,2 GB) a safetensors `float16` (~600 MB), con el objetivo de habilitar inferencia local rápida en Apple Silicon (M1/M2/M3/M4). El modelo tiene 448.783.255 parámetros y emplea la arquitectura FastConformer-TDT (`EncDecHybridRNNTCTCBPEModel`), una variante de conformer optimizada para ASR que combina reconocimiento transductor (RNN-T) y CTC con tokenización BPE.
 
-El interés de esta ficha radica en que cubre un caso poco común: ASR para code-switching nepalí-inglés, un escenario frecuente en Nepal y en comunidades diaspóricas, con un formato optimizado para hardware de Apple. La información pública disponible es limitada y procede únicamente de la model card del autor.
+Su relevancia radica en cubrir un caso de uso poco frecuente en la oferta open source: ASR code-mixed nepalí-inglés ejecutable localmente en hardware de consumo Apple, sin depender de GPUs NVIDIA ni de servicios en la nube.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | FastConformer-TDT (`EncDecHybridRNNTCTCBPEModel`) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s en el ejemplo de uso) |
-| Tipos de cuantizacion | float16 (MLX); el checkpoint original está en FP32 |
-| Idiomas soportados | nepalí (ne) e inglés (en), en habla code-mixed |
+| Parámetros totales | 448.783.255 (~448,8 M) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo ASR; ventana de audio no especificada en la información) |
+| Tipos de cuantización | `float16` (MLX safetensors); checkpoint original en FP32 |
+| Idiomas soportados | nepalí (`ne`), inglés (`en`), con soporte de code-mixing |
 | Licencia | no disponible |
-| Formato de pesos | MLX `safetensors` (float16, ~600 MB); original en `.nemo` (FP32, ~1,2 GB) |
+| Formato de pesos | MLX safetensors (`float16`); checkpoint original `.nemo` (FP32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura FastConformer-TDT, implementada en NVIDIA NeMo como `EncDecHybridRNNTCTCBPEModel`. Se trata de un encoder FastConformer (variante de Conformer con downsampling agresivo que reduce la longitud de secuencia) acoplado a un decodificador híbrido que soporta tanto RNNT/TDT como CTC, con tokenizer BPE. La decodificación TDT predice conjuntamente tokens y duraciones, lo que reduce el coste computacional frente a un RNNT clásico.
+El modelo se basa en FastConformer-TDT, una arquitectura de tipo conformer (transformer con convoluciones depthwise) diseñada para ASR de alta eficiencia. El checkpoint es de tipo híbrido `EncDecHybridRNNTCTCBPEModel`, que combina decodificación transductora (RNN-T) y CTC sobre representaciones BPE, lo que permite flexibilidad en el decodificador y buen rendimiento en streaming o transcripción completa.
 
-El checkpoint base `ARTPARK-IISc/SraVaani-1.0` fue ajustado durante 12 épocas sobre datos de habla code-mixed nepalí-inglés para producir `sravaani-ne-en-codemix-12ep.nemo`. No se dispone de información sobre el número de tokens de audio, la composición del dataset de fine-tuning, ni sobre si se aplicó algún tipo de optimización adicional (RLHF no aplica en ASR; podría haberse usado especulación o destilación, pero no está documentado). La conversión a MLX float16 es una cuantización de precisión, no un reentrenamiento.
+El modelo original es un fine-tune de `ARTPARK-IISc/SraVaani-1.0` sobre 12 épocas, especializado en habla code-mixed nepalí-inglés. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicó RLHF/DPO (en ASR estos métodos no son habituales; el entrenamiento suele ser supervisado con pares audio-transcripción). La conversión a MLX `float16` es una cuantización de precisión, no un reentrenamiento.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) para audio en nepalí, inglés y mezcla de ambos en una misma emisión.
-- Transcripción de audio de hasta 30 segundos por llamada en el ejemplo de uso documentado.
-- Decodificación híbrida RNNT/TDT y CTC (según la arquitectura `EncDecHybridRNNTCTCBPEModel`).
-- Inferencia local en Apple Silicon mediante la librería `parakeet-mlx`.
-- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento explícito.
-- Capacidades multilingües limitadas a los dos idiomas declarados (ne, en).
+- Reconocimiento automático del habla (ASR) en nepalí, inglés y habla code-mixed nepalí-inglés.
+- Transcripción de audio mediante la librería `parakeet-mlx` (`from_pretrained` + `transcribe`).
+- Decodificación híbrida RNNT/CTC sobre tokens BPE.
+- Inferencia local en Apple Silicon (M1/M2/M3/M4) con MLX.
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción ASR.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Transcripción de reuniones y llamadas bilingües nepalí-inglés: el modelo está específicamente ajustado para code-switching, por lo que puede transcribir conversaciones donde los hablantes alternan entre ambos idiomas sin necesidad de segmentar por idioma.
-- Subtitulado de contenido audiovisual nepalí con préstamos del inglés: adecuado para medios, podcasts y vídeos donde aparecen términos técnicos o coloquiales en inglés dentro de discurso nepalí.
-- Atención al cliente en centros de contacto de Nepal: transcripción de llamadas grabadas para análisis de calidad y generación de actas, ejecutable localmente en equipos Apple sin depender de la nube.
-- Documentación clínica o legal dictada en code-mix: transcripción de notas de voz de profesionales que mezclan nepalí e inglés, con procesamiento local para preservar privacidad.
-- Investigación lingüística sobre code-switching: generación de transcripciones anotadas para estudios sociolingüísticos y corpus de habla mixta.
-- Prototipado en Apple Silicon: gracias a la conversión MLX float16 (~600 MB) y a los tiempos de carga documentados (0,09 s en M2 Max), es viable iterar rápidamente en portátiles Apple durante el desarrollo de pipelines de ASR.
-- Transcripción offline en dispositivos: al ejecutarse con `parakeet-mlx` sin conexión, encaja en aplicaciones de notas de voz o grabadoras que requieran privacidad y funcionamiento sin red.
+- Transcripción de reuniones bilingües nepalí-inglés: el modelo está entrenado específicamente para code-mixing, por lo que puede transcribir conversaciones donde los hablantes alternan entre ambos idiomas sin segmentar manualmente por idioma.
+- Subtitulado local en Apple Silicon: al ejecutarse con MLX en un Mac, permite generar subtítulos de audio en tiempo casi real (RTFx ~21,6x en M2 Max según la model card) sin enviar audio a la nube, útil por privacidad.
+- Atención al cliente en nepalí con términos técnicos en inglés: llamadas o chats de voz donde el cliente usa inglés para productos o marcas y nepalí para el resto; el modelo transcribe ambos sin cambios de modelo.
+- Procesamiento por lotes de archivos de audio en pipelines de datos: la API `transcribe` permite iterar sobre ficheros WAV; con 448,8 M de parámetros y ~600 MB en FP16 cabe en memoria de un portátil Apple.
+- Investigación en ASR code-mixed: como checkpoint open source (sujeto a la licencia del modelo base) sirve de base para fine-tuning o evaluación en datasets nepalí-inglés.
+- Transcripción de contenido multimedia para accesibilidad: generar transcripciones de pódcasts o vídeos en nepalí-inglés en un Mac local, sin coste de API.
+- Prototipado de aplicaciones de voz en iOS/macOS: MLX es el stack nativo de Apple para inferencia en silicio propio, lo que facilita integrar el modelo en apps locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas de velocidad de inferencia en un Apple M2 Max:
-
-| Metrica | Valor (M2 Max) |
-|---|---|
-| Tiempo de carga del modelo | 0,09 s |
-| Tiempo de transcripción (audio de 30 s) | 1,388 s |
-| RTFx | 21,6x más rápido que tiempo real |
-
-No hay datos de WER, CER ni comparaciones con otros sistemas ASR en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de latencia en Apple M2 Max: tiempo de carga del modelo de 0,09 s y transcripción de un audio de 30 s en 1,388 s, lo que equivale a un RTFx de 21,6x (21,6 veces más rápido que tiempo real).
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: ~600 MB para los pesos en float16; el checkpoint original FP32 ocupa ~1,2 GB. El consumo real de memoria incluye buffers de activación del encoder FastConformer, no cuantificados en la documentación.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4) con soporte MLX. No se documenta soporte para GPU NVIDIA en este formato; para ello habría que usar el checkpoint NeMo original.
-- Cabe en cualquier equipo Apple Silicon con memoria unificada de 8 GB o superior, dado el tamaño reducido de los pesos.
-- Opciones de despliegue: `parakeet-mlx` (librería oficial usada en el ejemplo). Para el checkpoint original en `.nemo`, sería necesario NVIDIA NeMo. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo ASR de este tipo).
-- Latencia y throughput: 1,388 s para 30 s de audio en M2 Max, equivalente a RTFx 21,6x, según la model card.
+- VRAM/memoria unificada estimada: ~600 MB para los pesos en `float16` (tamaño del repo 0,9 GB), más overhead de runtime MLX; el checkpoint original FP32 ocupa ~1,2 GB.
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) con MLX; no está pensado para GPUs NVIDIA (para eso existe el checkpoint NeMo original).
+- Cabe en GPU de consumo: sí, en cualquier Mac con Apple Silicon; no aplica a GPUs dedicadas NVIDIA/AMD en este formato.
+- Opciones de despliegue: `parakeet-mlx` (librería Python con `from_pretrained` y `transcribe`); el checkpoint original `.nemo` se despliega con NVIDIA NeMo.
+- Latencia y throughput: en M2 Max, carga 0,09 s y RTFx 21,6x sobre audio de 30 s (según la model card). No hay datos para otros chips.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| SraVaani Nepali-English Code-Mix ASR (MLX FP16) | FastConformer-TDT | ne, en (code-mix) | MLX safetensors float16 | no disponible | Hugging Face (0 descargas, 0 likes) |
-| SraVaani Nepali-English Code-Mix ASR (original NeMo) | FastConformer-TDT | ne, en (code-mix) | `.nemo` FP32 | no disponible | Hugging Face |
-| SraVaani-1.0 (ARTPARK-IISc) | FastConformer (base) | no disponible | NeMo | no disponible | Hugging Face |
-| Whisper (large-v3) | Encoder-decoder Transformer | multilingüe (incluye ne, en) | safetensors, GGUF, MLX | MIT | Amplia |
+| SraVaani Nepali-English Code-Mix ASR (MLX FP16) | 448,8 M | no disponible | ne, en (code-mix) | no disponible | MLX safetensors |
+| SraVaani Nepali-English Code-Mix ASR (original NeMo) | 448,8 M | no disponible | ne, en (code-mix) | no disponible | `.nemo` FP32 |
+| SraVaani-1.0 (base) | no disponible | no disponible | no disponible | no disponible | NeMo |
+| Whisper (large-v3) | ~1.550 M | 30 s de audio | multilingüe (incluye ne, en) | MIT (según versión) | safetensors/GGUF/MLX |
 
-La comparativa con Whisper es cualitativa: Whisper es multilingüe generalista y no está específicamente ajustado para code-switching nepalí-inglés, mientras que SraVaani está especializado en ese dominio pero con menor documentación pública y sin licencia declarada. No se dispone de datos de benchmarks comparativos.
+Nota: Whisper large-v3 es un comparable genérico de ASR multilingüe, pero no está especializado en code-mixing nepalí-inglés; los datos de licencia y parámetros de SraVaani-1.0 no están en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de desplegarlo en producción.
-- Modelo con 0 descargas y 0 likes en Hugging Face: no hay evidencia pública de validación por parte de la comunidad.
-- Documentación muy escasa: no se especifican parámetros totales, composición del dataset de entrenamiento, ni métricas de calidad (WER/CER).
-- Riesgo de alucinación en ASR: los modelos transducer pueden generar transcripciones plausibles pero incorrectas en audio ruidoso o con acentos no vistos; no se documenta comportamiento en condiciones adversas.
-- Limitado a nepalí e inglés: no soporta otros idiomas ni traducción.
-- Dependencia de Apple Silicon: el formato MLX solo es utilizable en hardware Apple; para otros entornos hay que recurrir al checkpoint NeMo original.
-- El ejemplo de uso asume audio de 30 s; no se documenta el comportamiento con audios más largos ni si hay segmentación automática.
-- Es una cuantización float16 del original: puede haber una pérdida menor de precisión frente al checkpoint FP32, no cuantificada en la documentación.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; hay que consultar la licencia del modelo base `ailabpvtltd/sravaani-nepali-english-codemix-asr` y de `ARTPARK-IISc/SraVaani-1.0` antes de usarlo en producción.
+- Solo cubre nepalí e inglés; no es un modelo multilingüe general y fallará o degradará en otros idiomas.
+- Es una conversión `float16`: puede haber pérdida mínima de precisión frente al checkpoint FP32 original, aunque no se documenta evaluación comparativa.
+- Depende de `parakeet-mlx` y de Apple Silicon; no es portable a CUDA sin volver al checkpoint NeMo original.
+- No se documentan sesgos, tasa de alucinación ni métricas WER/CER en la información disponible.
+- La ventana de audio y el comportamiento en audios largos no están especificados; la model card usa un ejemplo de 30 s.
+- El modelo está orientado a ASR puro; no soporta traducción, diarización ni otras tareas.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/officialuser/sravaani-nepali-english-codemix-asr-MLX
-- Checkpoint base NeMo: https://huggingface.co/ailabpvtltd/sravaani-nepali-english-codemix-asr
+- Hugging Face (conversión MLX): https://huggingface.co/officialuser/sravaani-nepali-english-codemix-asr-MLX
+- Modelo base NeMo: https://huggingface.co/ailabpvtltd/sravaani-nepali-english-codemix-asr
 - Modelo base original SraVaani-1.0: https://huggingface.co/ARTPARK-IISc/SraVaani-1.0
-- Librería parakeet-mlx: no disponible (enlace no proporcionado en la información)
-- Paper o blog del modelo: no disponible
+- Librería `parakeet-mlx`: `pip install -U parakeet-mlx` (no se proporciona URL en la información disponible)

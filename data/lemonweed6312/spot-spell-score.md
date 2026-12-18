@@ -2,78 +2,91 @@
 
 ## Resumen
 
-Spot, Spell, Score es un paquete de recursos publicados en Hugging Face por el usuario lemonweed6312 que incluye pesos de modelo, prototipos de texto, definiciones de átomos y recursos de ejemplos orientados al reconocimiento y la puntuación de elementos técnicos en patinaje artístico. El repositorio se presenta como un conjunto de artefactos complementarios a un proyecto de código alojado en GitHub, más que como un modelo de lenguaje generativo al uso.
+Spot, Spell, Score es un sistema multimodal de evaluacion tecnica de patinaje artistico sobre video, desarrollado por el equipo happy-new-bears y presentado en el articulo "Spot, Spell, Score: Rule-Aligned Fine-Grained Figure Skating Assessment". El modelo resuelve tres tareas encadenadas: localizacion temporal de elementos tecnicos (Spot), reconocimiento del nombre exacto del elemento entre un vocabulario cerrado de 205 clases (Spell) y puntuacion tecnica alineada con las reglas ISU (Score).
 
-La información disponible en la model card es mínima: no se detallan la arquitectura, el número de parámetros, la longitud de contexto, los idiomas soportados ni la licencia. El repositorio tiene cero descargas y cero likes en el momento de la consulta, y fue creado el 9 de diciembre de 2026, lo que sugiere una publicación muy reciente y sin validación comunitaria.
+El pipeline se compone de dos checkpoints PyTorch: un modelo conjunto Spot-Spell que predice intervalos de ejecucion y una de tres categorias gruesas (salto, giro o secuencia) y, dentro de esos intervalos, el nombre exacto del elemento mediante 205 prototipos de texto y un parche de atomos aprendido; y un modelo Score que predice un residual de valor base (BV) y una diferencia de nota por pares, combinados con un banco de ejemplares para obtener notas absolutas. El repositorio ocupa aproximadamente 0,1 GB e incluye pesos, configuraciones, prototipos de texto, vocabulario de etiquetas, matriz de atomos y la tabla Scale of Values de la ISU.
 
-Por el nombre y la descripción, el proyecto parece combinar un componente de detección de elementos ("spot"), un componente de descripción o etiquetado ("spell") y un componente de puntuación ("score"), probablemente sobre vídeo de competiciones de patinaje artístico. No obstante, estos detalles son inferencias a partir de la descripción y no están confirmados por la documentación disponible.
+Es relevante porque aborda una tarea de evaluacion deportiva de grano fino con un enfoque alineado con el reglamento (rule-aligned), separando explicitamente localizacion, identificacion y puntuacion, lo que permite auditar cada etapa del pipeline en lugar de producir una puntuacion opaca de extremo a extremo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (checkpoints PyTorch; pipeline multimodal de video en dos etapas: Spot-Spell conjunto y Score) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (segun metadatos de la model card) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Formato de pesos | checkpoints PyTorch (`.pt`): `checkpoints/spot_spell.pt`, `checkpoints/score.pt`, `exemplars/score_exemplars.pt` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la documentación disponible. La model card menciona "model weights, text prototypes, atom definitions, and exemplar resources", lo que sugiere un sistema compuesto por varios artefactos: pesos de un modelo (posiblemente de visión o multimodal, dado el dominio del patinaje artístico), prototipos de texto (posiblemente para clasificación zero-shot o alineamiento texto-imagen), definiciones de átomos (probablemente unidades atómicas de movimiento o elementos técnicos) y recursos de ejemplos para entrenamiento o evaluación.
+La model card describe un pipeline de dos modelos. Spot y Spell se entrenan de forma conjunta: Spot localiza intervalos de ejecucion y clasifica en tres categorias gruesas (jump, spin, sequence); Spell reconoce el nombre exacto del elemento dentro de esos intervalos usando 205 prototipos de texto (forma `[205, 2048]`) y 3 prototipos gruesos (`[3, 2048]`), junto con un "atom patch" aprendido. Las descripciones de texto se componen de forma determinista: los saltos combinan raiz de despegue, frase de revoluciones, descripcion de aterrizaje y orden de sub-salto; los giros y secuencias de pasos combinan descripcion de familia con su frase de nivel tecnico; las secuencias coreograficas usan solo la descripcion de familia. La matriz de atomos tiene dimension 205 x 19 y codifica tipo, numero y orden de salto, y atributos y nivel de giro; las filas de secuencia son cero.
 
-No hay datos sobre el volumen de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. El repositorio de características y anotaciones enlazado en la model card podría contener información adicional, pero no se ha proporcionado su contenido.
+El modelo Score se entrena a partir de los intervalos y nombres predichos por Spot y Spell. Para saltos usa valores base Top-3 ponderados por probabilidad; para giros y secuencias usa Top-1. Score predice un residual de BV y una diferencia de nota por pares, y las notas absolutas se obtienen de un banco de ejemplares distribuido por separado (`exemplars/score_exemplars.pt`), con un plan de votacion determinista para el benchmark. El checkpoint de Score usa semilla 65537 y epoca 30; Spot-Spell usa la epoca 64. No se detallan en la informacion disponible el numero de tokens, la composicion del dataset de entrenamiento ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento de elementos técnicos de patinaje artístico, según la descripción del repositorio.
-- Puntuación de elementos técnicos, según la descripción del repositorio.
-- Uso de prototipos de texto, lo que sugiere capacidades de clasificación o alineamiento texto-visual.
-- Definiciones de átomos y recursos de ejemplos, orientados a la descomposición de elementos técnicos en unidades atómicas.
-- No se dispone de información sobre generación de texto, razonamiento, código, matemáticas, tool calling, agentes, capacidades multilingües ni modos especiales como thinking o visión.
+- Localizacion temporal de elementos tecnicos de patinaje artistico en video (intervalos de ejecucion).
+- Clasificacion gruesa en tres categorias: salto, giro y secuencia.
+- Reconocimiento del nombre exacto del elemento en un vocabulario cerrado de 205 clases.
+- Puntuacion tecnica alineada con el reglamento ISU: residual de valor base y diferencia de nota por pares, con notas absolutas via banco de ejemplares.
+- Procesamiento multimodal (video y texto) con prototipos textuales y parche de atomos aprendido.
+- Composicion determinista de descripciones textuales de elementos (`compose_descriptions.py`).
+- Integracion con la tabla Scale of Values de la ISU (`assets/isu_sov.json`) para calcular puntuaciones de elemento y TES de programa.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, razonamiento multi-paso ni otros idiomas distintos del ingles.
 
 ## Casos de uso
 
-- Análisis automático de competiciones de patinaje artístico: el modelo podría procesar vídeo de rutinas para identificar elementos técnicos y asignar puntuaciones, reduciendo el trabajo manual de los jueces o sirviendo como herramienta de apoyo.
-- Entrenamiento de patinadores y entrenadores: permitiría revisar rutinas grabadas y obtener un desglose automático de elementos ejecutados y su puntuación estimada.
-- Retransmisiones deportivas aumentadas: integración en sistemas de producción televisiva para mostrar etiquetas de elementos y puntuaciones en tiempo real durante una competición.
-- Investigación en visión por computador aplicada al deporte: el paquete de pesos, prototipos y definiciones de átomos podría servir como base para experimentos de reconocimiento de acciones finas en vídeo.
-- Docencia y arbitraje: herramienta de formación para jueces noveles que permite comparar su evaluación manual con la del sistema.
-- Análisis estadístico de rendimiento: agregación de puntuaciones por elemento y patinador a lo largo de una temporada para estudios de rendimiento deportivo.
-
-En todos los casos, la viabilidad real depende de detalles técnicos no publicados (formato de entrada, resolución de vídeo, latencia, precisión), por lo que estos usos son hipotéticos a partir de la descripción del repositorio.
+- Analisis automatico de programas de competicion: el pipeline localiza cada elemento tecnico en el video y lo identifica con su nombre exacto, lo que permite generar un desglose elemento a elemento de un programa corto o libre sin anotacion manual.
+- Asistencia a jueces y tecnicos: Spot-Spell proporciona intervalos y nombres de elementos que un tecnico puede revisar, y Score aporta una estimacion de notas alineada con la Scale of Values para contrastar con la evaluacion humana.
+- Formacion y entrenamiento deportivo: entrenadores pueden procesar videos de entrenamiento para obtener un inventario de elementos ejecutados, su nivel tecnico y una estimacion de puntuacion, util para detectar elementos infravalorados o mal ejecutados.
+- Investigacion en evaluacion de calidad de acciones (action quality assessment): el modelo sirve como linea base reproducible para tareas de localizacion temporal y evaluacion de calidad en video deportivo, con vocabulario y reglas explicitos.
+- Auditoria de puntuaciones: al separar localizacion, identificacion y puntuacion en etapas inspeccionables, permite trazar por que un elemento recibe una nota determinada, algo util en revisiones de resultados o en estudios de sesgo de jueces.
+- Procesamiento por lotes de archivos de video: el pipeline se puede ejecutar sobre lotes de programas usando los data loaders y el plan de votacion determinista descritos en la model card, por ejemplo para construir un indice de elementos por programa.
+- Prototipado de sistemas de retransmision: las etiquetas de elemento y los intervalos temporales pueden alimentar graficos o subtitulos automaticos en retransmisiones de patinaje artistico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados verificados del checkpoint Score y el banco de ejemplares sobre los 234 programas de test, usando el layout de caracteristicas publicado y las predicciones de Spot-Spell:
+
+| Programas | SRCC | MSE |
+|---|---|---|
+| Global | 0.929188 | 56.321662 |
+| Programa corto | 0.811554 | 32.285785 |
+| Programa libre | 0.830330 | 101.722762 |
+
+No se han publicado en la informacion disponible resultados de benchmarks de Spot-Spell por separado (por ejemplo, precision de localizacion temporal o exactitud de reconocimiento de nombres) ni comparaciones con modelos externos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño y la arquitectura del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; al tratarse presumiblemente de un modelo de visión y no de un LLM, estas herramientas podrían no ser aplicables.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa aproximadamente 0,1 GB, lo que sugiere que los checkpoints son pequenos, pero no se especifica el consumo de memoria en inferencia.
+- GPU recomendadas: no disponible. La model card incluye ejemplos de carga y ejecucion en CPU (`device="cpu"`), lo que indica que el modelo puede ejecutarse sin GPU.
+- Compatibilidad con GPU de consumo: no disponible de forma explicita; por el tamano del repositorio es plausible que quepa en GPU de consumo, pero no hay datos confirmados.
+- Opciones de despliegue: carga directa con PyTorch mediante `load_resources.py` y `modeling_score.py`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de reconocimiento y puntuación de elementos técnicos de patinaje artístico.
+No se han identificado en la informacion disponible modelos comparables de evaluacion tecnica de patinaje artistico con localizacion temporal, reconocimiento de nombres y puntuacion alineada con la ISU. La comparativa con alternativas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica licencia, lo que impide determinar si el uso comercial está permitido; debe consultarse al autor antes de cualquier uso en producción.
-- No se documentan sesgos conocidos, pero un sistema entrenado sobre un conjunto limitado de competiciones o patinadores podría generalizar mal a otros estilos, niveles o federaciones.
-- Riesgo de alucinación o falsos positivos en la detección de elementos: sin benchmarks publicados no es posible cuantificar la precisión.
-- No se especifican los idiomas soportados ni si el sistema gestiona texto además de vídeo.
-- El repositorio tiene cero descargas y cero likes, sin validación por parte de la comunidad; se trata de una publicación sin contrastar.
-- La fecha de creación (diciembre de 2026) y la ausencia de documentación técnica detallada aconsejan tratar el paquete como experimental.
-- No se dispone de información sobre el formato de los pesos, lo que dificulta evaluar su integración en pipelines existentes.
+- Dominio muy restringido: el modelo solo cubre patinaje artistico y un vocabulario cerrado de 205 clases de elementos; no es un modelo de proposito general.
+- Sin licencia declarada: la model card no especifica licencia, por lo que el uso comercial y la redistribucion no estan autorizados de forma explicita y deben consultarse con el autor.
+- Dependencia de recursos separados: el checkpoint Score requiere el banco de ejemplares y la tabla Scale of Values para producir notas absolutas; cargar solo el checkpoint no es suficiente.
+- Dependencia de las predicciones de Spot-Spell: los errores de localizacion o de identificacion de elementos se propagan a la puntuacion.
+- Rendimiento desigual entre modalidades: el SRCC baja de 0.929 global a 0.812 en programa corto y 0.830 en programa libre, y el MSE en programa libre (101.7) es mas del triple que en programa corto (32.3).
+- Idioma: solo se declara ingles en los metadatos; no hay soporte multilingue documentado.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; al tratarse de clasificacion sobre vocabulario cerrado el riesgo es distinto al de un modelo generativo, pero no hay datos de calibracion.
+- Sesgos: no se documentan analisis de sesgo por patinador, federacion, calidad de video o condiciones de grabacion.
+- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/lemonweed6312/spot-spell-score
-- Código en GitHub: https://github.com/happy-new-bears/spot-spell-score
-- Dataset de características y anotaciones: https://huggingface.co/datasets/lemonweed6312/spot-spell-score-features
+- Modelo en Hugging Face: https://huggingface.co/lemonweed6312/spot-spell-score
+- Articulo (referencia arXiv en metadatos): https://huggingface.co/papers/2612.26562
+- Codigo: https://github.com/happy-new-bears/spot-spell-score
+- Dataset de caracteristicas y anotaciones: https://huggingface.co/datasets/happy-new-bears/spot-spell-score-features

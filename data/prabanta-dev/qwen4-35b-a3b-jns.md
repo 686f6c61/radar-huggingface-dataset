@@ -2,106 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-JNS es una conversión al formato JNS del modelo Qwen4-35B-A3B de Alibaba Cloud, realizada por el desarrollador independiente prabanta-dev para su motor de inferencia Janas-LLM, escrito en C. El modelo original es un transformer de tipo mixture of experts (MoE) con 256 expertos, 35 mil millones de parámetros totales y 3 mil millones de parámetros activos por token, e incorpora un bloque de predicción multi-token (MTP). Esta conversión no modifica los pesos más allá de la cuantización: reordena los tensores del GGUF de ggml-org en las regiones del formato JNS y separa los tensores que llama.cpp fusiona.
+Qwen4-35B-A3B-JNS es una conversion al formato JNS del modelo Qwen4-35B-A3B de Alibaba Cloud, realizada por el desarrollador prabanta-dev para su motor de inferencia Janas-LLM. Se trata de un modelo de lenguaje de arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, disenado para ejecucion local en CPU y GPU (Vulkan) en equipos de consumo. El formato JNS permite que los expertos que no caben en memoria se lean desde disco, lo que facilita la inferencia en portatiles.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una alternativa de inferencia en CPU para un modelo MoE grande, con cifras medidas por el autor: 92,7 tokens/s de preprocesado y 23,3 tokens/s de generación para un prompt de 512 tokens en un Intel Core Ultra 9 185H, y 75,9 y 20,2 tokens/s respectivamente con 4.096 tokens de contexto. Por otro, sirve como ejemplo de un ecosistema de formatos propietarios de motores de inferencia alternativos a llama.cpp, con validación cruzada de logits frente a este último.
+El modelo base incorpora un bloque de prediccion multi-token (MTP) que acelera la decodificacion especulativa, y atencion dispersa (sparse attention) que reduce el coste computacional en contextos largos. Segun las mediciones del autor en una CPU Intel Core Ultra 9 185H, alcanza 92,7 tokens/s de prefill y 23,3 tokens/s de generacion con un prompt de 512 tokens, con una coincidencia del 97,4% en el token mas probable respecto a llama.cpp sobre 4.096 posiciones de prosa en ingles.
 
-El repositorio ocupa 70,8 GB e incluye dos cuantizaciones Q4_K_M (una de ellas con importance matrix, ya no publicada por ggml-org) y sus bloques MTP en Q8_0. La licencia de los pesos es Apache 2.0, heredada de Qwen, mientras que el motor Janas-LLM se distribuye bajo GPL-3.0-or-later. El modelo no tiene descargas ni likes en el momento de redactar esta ficha, y su model card no declara idiomas soportados.
+La relevancia de esta ficha radica en que documenta una via alternativa de despliegue para modelos MoE de gran tamano en hardware modesto, con verificacion criptografica de pesos y soporte de razonamiento configurable y tool calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture of experts (MoE) con 256 expertos y bloque de predicción multi-token (MTP); atención dispersa (sparse attention) según la model card |
-| Parametros totales | 35 mil millones (aproximado, según el nombre del modelo) |
-| Parametros activos | 3 mil millones por token |
-| Longitud de contexto | no disponible (la model card menciona lecturas de atención dispersa más allá de 2.048 posiciones y pruebas con 4.096 tokens, pero no declara la ventana máxima) |
-| Tipos de cuantizacion | Q4_K_M (con y sin importance matrix), MTP en Q8_0; formato propietario JNS |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (pesos); motor Janas-LLM bajo GPL-3.0-or-later |
-| Formato de pesos | JNS (formato del motor Janas-LLM); origen GGUF de ggml-org |
+| Arquitectura | Mixture of Experts (MoE), 256 expertos, con bloque de prediccion multi-token (MTP) y atencion dispersa |
+| Parametros totales | 35.000 millones (aproximado, segun nombre del modelo) |
+| Parametros activos | 3.000 millones (aproximado, segun nombre del modelo) |
+| Longitud de contexto | no disponible (se mencionan pruebas con 4.096 tokens) |
+| Tipos de cuantizacion | Q4_K_M (con y sin importance matrix, etiquetados como gq4km y q4km); bloque MTP en Q8_0 |
+| Idiomas soportados | no disponible (se mencionan pruebas en ingles, italiano y C) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | JNS (formato propietario de Janas-LLM); convertible desde GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer de mezcla de expertos con 256 expertos y 3 mil millones de parámetros activos por token, según la model card. Incorpora un bloque de predicción multi-token (MTP) que genera borradores del siguiente token, lo que permite decodificación especulativa interna: el autor reporta que, con el primer archivo del repositorio, el borrador del bloque MTP coincide con el siguiente token real del modelo en el 60,6% de las posiciones sobre 512 tokens de prosa en italiano. La model card menciona además atención dispersa, que en las pruebas lee posiciones más allá de 2.048 tokens.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture of Experts con 256 expertos y aproximadamente 3.000 millones de parametros activos por token, lo que permite un coste de inferencia cercano al de un modelo denso de 3B pese a contener 35.000 millones de parametros totales. Incluye un bloque de prediccion multi-token (MTP) para decodificacion especulativa y mecanismos de atencion dispersa que reducen el coste en secuencias largas (el autor reporta que la atencion dispersa lee posiciones mas alla de 2.048 tokens).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; la model card de esta conversión no los detalla y la del modelo base no se ha proporcionado. La conversión en sí no reentrena ni modifica los pesos: cada tensor del GGUF se escribe en su propio tipo dentro de las regiones del formato JNS, y los tensores que el conversor de llama.cpp fusiona (matrices down e inject de los streams, queries de atención con su gate, beta y alpha de las capas recurrentes) se separan tal como aparecen en el checkpoint original. El bloque MTP se copia tal cual del GGUF de ggml-org, omitiendo su embedding de tokens y su cabeza de salida porque se usan los del modelo principal.
+La conversion a JNS reorganiza cada tensor del GGUF original en regiones propias del formato, separando los tensores fusionados del convertidor de llama.cpp (matrices down e inject de los streams, queries con gate de la atencion, beta y alpha de las capas recurrentes) tal como aparecen en el checkpoint original. El bloque MTP se copia desde el GGUF de ggml-org excluyendo su embedding de tokens y su cabeza de salida, ya que se usan los del modelo principal. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en el formato de chat del modelo, con soporte de los niveles de esfuerzo de razonamiento `low`, `high`, `xhigh` o desactivado, según la model card.
-- Razonamiento multi-paso mediante los niveles de esfuerzo configurables y el bloque MTP de decodificación especulativa.
-- Soporte de herramientas (tools) integrado en el motor Janas-LLM, según la model card.
-- Procesamiento de imágenes no soportado todavía: la model card indica explícitamente que Janas aún no ejecuta las capacidades de visión del modelo.
-- Inferencia en CPU y en GPU mediante Vulkan, con lectura desde disco de los expertos que no caben en memoria.
-- Capacidades multilingües: la model card solo aporta evidencia empírica de C, italiano e inglés en las pruebas de validación de logits; no se declara una lista oficial de idiomas.
+- Generacion de texto en formato conversacional con el formato de chat propio del modelo.
+- Razonamiento configurable mediante niveles de esfuerzo (`low`, `high`, `xhigh` o desactivado).
+- Soporte de tool calling y function calling.
+- Ejecucion de agentes y razonamiento multi-paso.
+- Decodificacion especulativa mediante el bloque MTP (hasta tres borradores encadenados por pasada).
+- Atencion dispersa para contextos largos (mas alla de 2.048 tokens).
+- Capacidades multilingues: el autor reporta pruebas en ingles, italiano y codigo C, aunque no se detalla la lista completa de idiomas.
+- Capacidades de vision: no soportadas en Janas-LLM segun la model card ("its pictures not yet").
 
 ## Casos de uso
 
-- Inferencia local en portátiles sin GPU dedicada: el modelo corre en la CPU de un Core Ultra 9 185H a 23,3 tokens/s con prompts de 512 tokens, lo que permite asistentes de texto interactivos en equipos de consumo con 32,9 GB de disco libre para los pesos.
-- Despliegue en equipos con memoria limitada: al leer del disco los expertos que no caben en RAM, el modelo puede ejecutarse en máquinas con menos memoria que el tamaño total de los pesos, a costa de latencia adicional en la carga de expertos.
-- Generación de código asistida en local: el formato de chat y el soporte de herramientas del motor permiten integrar el modelo en editores o terminales que invoquen funciones externas, sin depender de servicios en la nube.
-- Razonamiento con esfuerzo configurable: los niveles `low`, `high` y `xhigh` permiten ajustar el coste computacional por consulta, útil en pipelines por lotes donde se prioriza el throughput frente a la profundidad del razonamiento.
-- Experimentación con formatos de inferencia alternativos: investigadores que comparan motores pueden usar los archivos JNS y las cifras de coincidencia de logits frente a llama.cpp (97,4% en prosa inglesa de 4.096 tokens) como referencia de fidelidad de la cuantización.
-- Procesamiento de prosa multilingüe en inglés, italiano y C: las pruebas del autor cubren estos idiomas con ventanas de hasta 4.096 tokens, adecuadas para resumen y análisis de documentos técnicos.
-- Decodificación especulativa con MTP: el bloque MTP en Q8_0 (0,93 GB) permite acelerar la generación en el motor Janas aprovechando que el borrador coincide con el token real en más del 60% de las posiciones en las pruebas del autor.
+- Inferencia local en portatil sin GPU: el modelo puede ejecutarse en CPU (probado en Core Ultra 9 185H con 92,7 tokens/s de prefill y 23,3 tokens/s de generacion) gracias a que los expertos no residentes en memoria se leen desde disco, lo que permite usar un MoE de 35B en equipos de consumo.
+- Asistente de programacion en editor local: con soporte de tool calling y niveles de razonamiento configurables, puede integrarse en flujos de autocompletado y refactorizacion sin depender de la nube.
+- Generacion de codigo en pipelines de CI/CD: el modelo puede invocarse desde scripts para generar pruebas, parches o documentacion, con la ventaja de que los pesos estan verificados por SHA-256 y el despliegue es reproducible.
+- Razonamiento multi-paso en agentes: los niveles `low`, `high` y `xhigh` permiten ajustar el coste de razonamiento segun la tarea, util en agentes que encadenan llamadas a herramientas.
+- Analisis de textos largos en ingles o italiano: la atencion dispersa mantiene coherencia mas alla de 2.048 tokens (97,7% de coincidencia con llama.cpp en posiciones posteriores a 2.048 sobre 4.096 tokens), adecuado para resumen y extraccion sobre documentos extensos.
+- Despliegue en entornos con GPU Vulkan: Janas-LLM soporta ejecucion en GPU via Vulkan, lo que permite acelerar la inferencia en equipos con graficas de consumo sin necesidad de CUDA.
+- Evaluacion comparativa de motores de inferencia: el repositorio incluye mediciones frente a llama.cpp (coincidencia del token mas probable y diferencia media de logits), util para investigadores que comparan implementaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card solo aporta métricas de fidelidad de la conversión y de velocidad medidas por el autor:
+El autor publica mediciones de coincidencia con llama.cpp (mismo GGUF, solo CPU) y de velocidad en CPU:
 
-| Metrica | Resultado |
-|---|---|
-| Coincidencia del token más probable frente a llama.cpp, C (2 textos de 512 tokens) | 491 y 496 posiciones de 512; diferencia media de logits 0,268 y 0,216 |
-| Coincidencia frente a llama.cpp, prosa italiana (2 textos de 512 tokens) | 457 y 462 posiciones de 512; diferencia media 0,248 y 0,278 |
-| Coincidencia frente a llama.cpp, prosa inglesa (4.096 tokens) | 3.991 posiciones (97,4%); diferencia media 0,279 |
-| Coincidencia en posiciones posteriores a 2.048 (atención dispersa) | 2.001 de 2.048 (97,7%) |
-| Velocidad en CPU (Core Ultra 9 185H), prompt 512 tokens | 92,7 tokens/s de preprocesado; 23,3 tokens/s de generación |
-| Velocidad en CPU, prompt 4.096 tokens | 75,9 tokens/s de preprocesado; 20,2 tokens/s de generación |
-| Coincidencia del borrador MTP con el siguiente token real (512 tokens de prosa italiana) | 60,6% de las posiciones |
-| Fidelidad del primer archivo frente a Q8_0 de llama.cpp (4 textos de 512 tokens) | token más probable en 480, 491, 438 y 439 posiciones; diferencia media 0,464, 0,325, 0,361 y 0,389 |
+| Prueba | Coincidencia token mas probable | Diferencia media de logits |
+|---|---:|---:|
+| C, dos textos de 512 tokens | 491 y 496 posiciones | 0,268 y 0,216 |
+| Prosa en italiano, dos textos de 512 tokens | 457 y 462 posiciones | 0,248 y 0,278 |
+| Prosa en ingles, 4.096 tokens | 3.991 (97,4%) | 0,279 |
+| Posiciones posteriores a 2.048 (atencion dispersa) | 2.001 de 2.048 (97,7%) | no disponible |
 
-Las mediciones de velocidad se tomaron el 6 de diciembre de 2026 con `janas-bench`, prosa, 64 tokens de respuesta, decodificación greedy, solo CPU, sobre el archivo `qwen4-35b-a3b-q4km.jns`. Las de fidelidad, el 7 de diciembre de 2026 con llama.cpp compilado el 4 de diciembre de 2026.
+| Metrica de velocidad (CPU, Core Ultra 9 185H) | Valor |
+|---|---:|
+| Prefill, prompt de 512 tokens | 92,7 tokens/s |
+| Generacion, prompt de 512 tokens | 23,3 tokens/s |
+| Generacion, prompt de 4.096 tokens | 20,2 tokens/s |
+| Decodificacion especulativa (3 borradores, prosa italiana) | 17,4 tokens/s, 2,10 tokens por pasada |
+| Decodificacion especulativa (3 borradores, C) | 23,0 tokens/s, 2,72 tokens por pasada |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: los pesos Q4_K_M ocupan 32,90 GB (versión con importance matrix) o 36,01 GB (versión sin importance matrix), más 0,93 GB del bloque MTP. El motor puede leer del disco los expertos que no caben en memoria, por lo que el requisito estricto es de espacio en disco, no de RAM.
-- GPU recomendadas: no disponible; la model card solo confirma soporte de GPU mediante Vulkan, sin modelos concretos ni cifras de VRAM.
-- CPU: el autor reporta funcionamiento en un Intel Core Ultra 9 185H (portátil) con las velocidades indicadas arriba.
-- ¿Cabe en GPU de consumo? No disponible; con 32,9-36 GB de pesos en Q4_K_M, no cabe en GPUs de consumo de 24 GB sin recurrir a la lectura desde disco o a cuantizaciones más agresivas no publicadas en este repositorio.
-- Opciones de despliegue: Janas-LLM (Linux, Windows y macOS) mediante `janas-get` y `janas-chat`, o conversión desde el GGUF de ggml-org con `janas-get qwen4-35b-a3b --from-gguf`. Los archivos JNS solo los lee Janas-LLM; para llama.cpp, vLLM u Ollama habría que usar el GGUF original de ggml-org.
-- Latencia y throughput: 92,7 tokens/s de preprocesado y 23,3 tokens/s de generación con 512 tokens de prompt; 75,9 y 20,2 tokens/s con 4.096 tokens, en CPU y decodificación greedy.
+- VRAM estimada: no disponible de forma explicita; el archivo principal `qwen4-35b-a3b-gq4km.jns` ocupa 32,90 GB y el bloque MTP 0,93 GB, por lo que en GPU se requiere al menos esa capacidad o el uso de lectura desde disco para los expertos no residentes.
+- GPU recomendadas: no se especifican modelos concretos; Janas-LLM soporta GPU via Vulkan, por lo que cabe en GPUs de consumo con Vulkan y suficiente VRAM o con lectura desde disco.
+- CPU: probado en Intel Core Ultra 9 185H con resultados de 23,3 tokens/s de generacion.
+- Opciones de despliegue: Janas-LLM (Linux, Windows, macOS) mediante `janas-get` y `janas-chat`; conversion desde GGUF con `janas-get --from-gguf`. No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI para el formato JNS (los archivos son leidos solo por Janas-LLM).
+- Latencia y throughput: ver tabla de benchmarks (92,7 tokens/s prefill, 23,3 tokens/s generacion en CPU con prompt de 512 tokens).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-JNS (esta ficha) | 35B / 3B | no disponible | Apache 2.0 | JNS, solo Janas-LLM |
-| Qwen4-35B-A3B (original) | 35B / 3B | no disponible | Apache 2.0 | Pesos originales en Hugging Face |
-| Qwen4-35B-A3B-GGUF (ggml-org) | 35B / 3B | no disponible | Apache 2.0 | GGUF Q4_K_M y MTP Q8_0, para llama.cpp y derivados |
-| llama.cpp (referencia de motor) | — | — | MIT | Motor de inferencia; usado como referencia de logits en las pruebas del autor |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-JNS | 35B totales / 3B activos | no disponible | Apache 2.0 | JNS | Conversion para Janas-LLM, CPU/GPU Vulkan |
+| Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors (checkpoint) | Modelo base de Alibaba Cloud |
+| Qwen4-35B-A3B-GGUF (ggml-org) | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF (Q4_K_M, Q8_0) | Cuantizaciones oficiales para llama.cpp |
 
-No se dispone de datos de benchmarks estándar para comparar el rendimiento del modelo frente a alternativas de la misma categoría; la comparativa se limita a parámetros, formato y licencia.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los archivos JNS solo los lee el motor Janas-LLM; no son compatibles con llama.cpp, vLLM, Ollama ni TGI. Para esos motores hay que usar el GGUF original de ggml-org.
-- El repositorio no tiene descargas ni likes y el autor es independiente; no está respaldado por Alibaba Cloud ni por ggml-org, según la propia model card.
-- El archivo `qwen4-35b-a3b-q4km.jns` se convirtió a partir de un Q4_K_M con importance matrix que ggml-org ya no publica en ninguna revisión, por lo que no se puede reconstruir desde fuentes públicas; solo se puede verificar su SHA-256.
-- La versión con importance matrix es la más fiel a Q8_0 según las pruebas del autor, pero la versión sin ella (`gq4km.jns`) es la que se descarga por defecto con `janas-get`.
-- Las capacidades de visión del modelo base no están implementadas en Janas-LLM.
-- No se declaran idiomas soportados oficialmente; la evidencia empírica se limita a C, italiano e inglés.
-- No hay datos publicados de sesgos, tasa de alucinación ni evaluación de seguridad en la información disponible.
-- La licencia Apache 2.0 permite uso comercial de los pesos, pero el motor Janas-LLM está bajo GPL-3.0-or-later, lo que puede afectar a la distribución de productos que lo integren.
-- Las cifras de velocidad y fidelidad son mediciones del autor en un hardware concreto y una fecha concreta; no se han replicado de forma independiente.
+- Los archivos JNS solo pueden leerse con Janas-LLM; no son compatibles con llama.cpp, vLLM, Ollama ni otras herramientas estandar.
+- El archivo `qwen4-35b-a3b-q4km.jns` (cuantizado con importance matrix) no puede reconstruirse desde lo publicado, porque ggml-org retiro ese GGUF de su repositorio.
+- Janas-LLM requiere la version v2026.12.09 o posterior para verificar los bloques MTP; versiones anteriores de `janas-get` los rechazan.
+- Las capacidades de vision del modelo base no estan implementadas en Janas-LLM.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni limitaciones de idioma mas alla de las pruebas mencionadas.
+- La licencia Apache 2.0 permite uso comercial, pero el repositorio no esta respaldado por Alibaba Cloud ni por ggml-org.
+- El rendimiento medido corresponde a una CPU concreta (Core Ultra 9 185H); no se garantizan cifras equivalentes en otro hardware.
+- El modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica un uso muy limitado y poca validacion comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/prabanta-dev/Qwen4-35B-A3B-JNS
+- Repositorio Hugging Face: https://huggingface.co/prabanta-dev/Qwen4-35B-A3B-JNS
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF de origen: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
-- Repositorio del motor Janas: https://github.com/prabanta-dev/janas
+- GGUF de ggml-org: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
+- Repositorio Janas: https://github.com/prabanta-dev/janas
 - README de Janas: https://github.com/prabanta-dev/janas#readme
-- Documentación de funcionalidades: https://github.com/prabanta-dev/janas/blob/main/docs/features.md
+- Documentacion de funcionalidades: https://github.com/prabanta-dev/janas/blob/main/docs/features.md
 - Releases de Janas: https://github.com/prabanta-dev/janas/releases/latest
-- Licencia Apache 2.0 del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE

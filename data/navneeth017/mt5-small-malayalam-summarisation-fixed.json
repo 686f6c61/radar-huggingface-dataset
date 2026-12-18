@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Navneeth017/mt5-small-malayalam-summarisation-fixed",
+  "slug": "navneeth017-mt5-small-malayalam-summarisation-fixed",
+  "author": "Navneeth017",
+  "url": "https://huggingface.co/Navneeth017/mt5-small-malayalam-summarisation-fixed",
+  "created_at": "2026-07-18T01:44:07.000Z",
+  "updated_at": "2026-12-18T16:23:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "summarization",
+  "library": null,
+  "languages": [
+    "ml"
+  ],
+  "tags": [
+    "safetensors",
+    "mt5",
+    "malayalam",
+    "summarization",
+    "domain-adaptive-pretraining",
+    "ml",
+    "dataset:Navneeth017/malayalam-abstractive-summarisation",
+    "base_model:google/mt5-small",
+    "base_model:finetune:google/mt5-small",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 300176768,
+  "parameters_human": "300.2M",
+  "storage_bytes": 1217084733,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "google/mt5-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

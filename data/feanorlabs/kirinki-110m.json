@@ -1,0 +1,178 @@
+{
+  "schema": 2,
+  "id": "FeanorLabs/Kirinki-110M",
+  "slug": "feanorlabs-kirinki-110m",
+  "author": "FeanorLabs",
+  "url": "https://huggingface.co/FeanorLabs/Kirinki-110M",
+  "created_at": "2026-12-18T02:28:22.000Z",
+  "updated_at": "2026-12-18T19:23:36.000Z",
+  "license": "cc-by-4.0-and-apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "coreml",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "coreml",
+    "onnx",
+    "nemo",
+    "safetensors",
+    "apple-silicon",
+    "neural-engine",
+    "ios",
+    "macos",
+    "keyboard-extension",
+    "fastconformer",
+    "parakeet",
+    "tdt",
+    "disfluency-removal",
+    "self-correction",
+    "itn",
+    "speech-to-text",
+    "automatic-speech-recognition",
+    "en",
+    "dataset:openslr/librispeech_asr",
+    "dataset:hf-audio/esb-datasets-test-only-sorted",
+    "dataset:amaai-lab/DisfluencySpeech",
+    "dataset:VoiceArena/Dictation_Dataset",
+    "dataset:VoiceArena/Entity_ASR_Dataset",
+    "base_model:google/electra-small-discriminator",
+    "base_model:quantized:google/electra-small-discriminator",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 900845970,
+  "storage_human": "901 MB",
+  "context_length": null,
+  "base_model": "nvidia/parakeet-tdt_ctc-110m, google/electra-small-discriminator",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech (test-clean)",
+      "metric": "WER (Open ASR norm)",
+      "value": 2.54
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech (test-other)",
+      "metric": "WER (Open ASR norm)",
+      "value": 5.41
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "SPGISpeech (test)",
+      "metric": "WER (Open ASR norm)",
+      "value": 2.61
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "VoxPopuli (AA-Cleaned)",
+      "metric": "WER (Open ASR norm)",
+      "value": 3.89
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "TED-LIUM v3 (test)",
+      "metric": "WER (Open ASR norm)",
+      "value": 3.97
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Voice Arena Monsoon (en-IN)",
+      "metric": "WER (Open ASR norm)",
+      "value": 5.97
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "GigaSpeech (Cleaned)",
+      "metric": "WER (Open ASR norm)",
+      "value": 9.49
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Earnings22-Cleaned-AA-chunked",
+      "metric": "WER (Open ASR norm)",
+      "value": 10.13
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "AMI Meeting Corpus (Cleaned)",
+      "metric": "WER (Open ASR norm)",
+      "value": 12.97
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "URGENT 2024 (Clean)",
+      "metric": "WER (Open ASR norm)",
+      "value": 7.07
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "URGENT 2024 (Noisy)",
+      "metric": "WER (Open ASR norm)",
+      "value": 15.7
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "DisfluencySpeech (cleaned transcript_c, Kirinki-110M + Edit-14M)",
+      "metric": "WER (Open ASR norm)",
+      "value": 8.93
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "DisfluencySpeech (cleaned transcript_c, Kirinki-110M + Edit-14M)",
+      "metric": "WER (filler-preserving)",
+      "value": 10.08
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "VoiceArena Dictation (intended_text, Kirinki-110M + Edit-14M + ITN v2)",
+      "metric": "WER (Open ASR norm)",
+      "value": 7.88
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "VoiceArena Dictation (intended_text, Kirinki-110M + Edit-14M + ITN v2)",
+      "metric": "WER (ITN-normalized)",
+      "value": 8.69
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "VoiceArena Dictation (intended_text, Kirinki-110M + Edit-14M + ITN v2)",
+      "metric": "WER (Basic)",
+      "value": 8.91
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "VoiceArena Entity ASR (7 English accents, + ITN v2)",
+      "metric": "WER (Open ASR norm)",
+      "value": 19.62
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "VoiceArena Entity ASR (7 English accents, + ITN v2)",
+      "metric": "WER (Basic)",
+      "value": 22.4
+    }
+  ],
+  "sources": []
+}

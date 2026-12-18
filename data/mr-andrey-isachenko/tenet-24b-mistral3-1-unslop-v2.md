@@ -2,56 +2,55 @@
 
 ## Resumen
 
-Tenet-24B-Mistral3.1-Unslop-v2 es un ajuste fino del modelo Mistral-Small-3.1-24B-Instruct-2503 de Mistral AI, desarrollado por el autor independiente mr-andrey-isachenko dentro de su familia de modelos Tenet. El modelo parte de una base multimodal de 24.011.361.280 parametros y aplica un proceso de "de-refusal" y "de-slop" quirurgico mediante el motor Lancet, finalizado con un entrenamiento GRPO (Group Relative Policy Optimization) con puertas de control ("gated unslop"). El resultado se exporta como un checkpoint listo para proveedores en FP8 (E4M3).
+Tenet-24B-Mistral3.1-Unslop-v2 es un ajuste fino (fine-tune) del modelo Mistral-Small-3.1-24B-Instruct-2503 de Mistral AI, desarrollado por Andrey Isachenko dentro del proyecto Tenet. El modelo se presenta como un trabajo de "de-refusal" quirurgico y "de-slop" realizado con el motor Lancet, finalizado con GRPO con compuertas (gated unslop GRPO) y exportado como checkpoint FP8 (E4M3) listo para proveedores. Cuenta con 24.011.361.280 parametros y un repositorio de 62,5 GB.
 
-La propuesta del modelo es reducir las respuestas evasivas o excesivamente verbosas del modelo base, manteniendo a la vez un comportamiento seguro, y empaquetarlo en un formato que se puede desplegar directamente en vLLM u OpenRouter sin codigo personalizado ni `trust_remote_code`. El repositorio pesa 62,5 GB e incluye pesos en safetensors compatibles con la libreria transformers.
+El objetivo declarado es eliminar rechazos excesivos y respuestas genericas o de relleno del modelo base, manteniendo capacidades de razonamiento, generacion de codigo, uso de herramientas y comportamiento agentico. Se distribuye sin codigo personalizado ni necesidad de `trust_remote_code`, de modo que puede cargarse directamente en vLLM, proveedores de OpenRouter, GGUF y MLX.
 
-Por su tamano, contexto y licencia Apache-2.0, se posiciona como una alternativa practica para despliegues de agentes, uso de herramientas y generacion de codigo en entornos donde se necesita un modelo de 24B con capacidad de vision y bajo coste de integracion. La model card declara resultados propios en IFEval, GSM8K, MATH-500, GPQA Diamond y MMLU-Pro, aunque no se han verificado de forma independiente.
+Su relevancia actual radica en que ofrece un checkpoint de 24B con licencia Apache-2.0, cuantizacion FP8 nativa y soporte multimodal (image-text-to-text), orientado a despliegues de produccion con agentes y tool calling, con benchmarks publicados por el autor sobre IFEval, MATH-500, GSM8K, GPQA Diamond y MMLU-Pro.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Mistral-Small-3.1-24B-Instruct-2503) |
+| Arquitectura | Transformer (derivado de Mistral-Small-3.1-24B-Instruct-2503, familia Mistral 3.1) |
 | Parametros totales | 24.011.361.280 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | FP8 (E4M3) como formato principal; se mencionan GGUF y MLX como opciones de despliegue |
-| Idiomas soportados | en, zh, ru (segun model card) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 62,5 GB), FP8, GGUF y MLX mencionados |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | FP8 (E4M3); exportaciones GGUF y MLX mencionadas en la model card |
+| Idiomas soportados | en, zh, ru |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (checkpoint FP8 E4M3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Mistral-Small-3.1-24B-Instruct-2503, un transformer multimodal (image-text-to-text) de 24B parametros. Sobre esa base, el autor aplica el motor Lancet para un trabajo de "de-refusal" quirurgico y de "de-slop", es decir, reduccion de rechazos innecesarios y de respuestas excesivamente genericas o verbosas. Posteriormente se finaliza con un entrenamiento GRPO con puertas de control ("gated unslop GRPO"), orientado a preservar la seguridad mientras se mejora la utilidad.
+El modelo parte de `mistralai/Mistral-Small-3.1-24B-Instruct-2503`, un transformer denso de 24B parametros con capacidad multimodal (pipeline image-text-to-text). Sobre esa base, el autor aplica un proceso denominado Lancet para "de-refusal" quirurgico y "de-slop", seguido de una fase de GRPO (Group Relative Policy Optimization) con compuertas ("gated unslop GRPO") y una exportacion final a FP8 (E4M3).
 
-El proceso de entrenamiento utiliza tres datasets propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR. El autor no detalla en la informacion disponible el numero total de tokens de entrenamiento ni la composicion exacta del dataset. El resultado se exporta como checkpoint FP8 (E4M3) listo para proveedores, sin codigo personalizado, sin `trust_remote_code` y sin `auto_map`, de forma que el repositorio se puede cargar directamente en vLLM, OpenRouter, GGUF y MLX.
+Los datasets citados en la model card son `mr-andrey-isachenko/Tenet-Contrast-TriAnchor`, `mr-andrey-isachenko/Tenet-Unslop-Arena-Bench` y `mr-andrey-isachenko/Tenet-Incident-SQL-RLVR`. No se proporcionan en la informacion disponible el numero total de tokens de entrenamiento, la composicion detallada del dataset ni si se emplearon tecnicas adicionales como DPO o RLHF clasico. El autor publica un informe tecnico (Systems Report) con DOI 10.5281/zenodo.24845085 y un paper v4 con DOI 10.5281/zenodo.24945467, que probablemente contienen esos detalles, pero su contenido no esta incluido en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento general.
-- Procesamiento de imagen y texto (image-text-to-text) heredado del modelo base.
-- Generacion de codigo y tareas de programacion (etiqueta "coding").
-- Uso de herramientas y function calling (etiquetas "tool-use" y "agentic").
-- Razonamiento multi-paso orientado a agentes.
-- Capacidades matematicas, con resultados declarados en GSM8K y MATH-500.
-- Capacidades multilingues limitadas a ingles, chino y ruso segun la model card.
-- Modo "thinking" mencionado en la coleccion de la familia Tenet v2 (etiquetas think), no confirmado de forma explicita para este checkpoint concreto.
-- Despliegue directo en vLLM y proveedores compatibles con OpenRouter.
+- Generacion de texto conversacional y razonamiento multi-turno.
+- Generacion de codigo y tareas de programacion (etiqueta `coding`).
+- Uso de herramientas y function calling (etiquetas `tool-use`, `agentic`).
+- Comportamiento agentico y razonamiento multi-paso.
+- Capacidades multimodales de entrada (pipeline image-text-to-text, heredadas del modelo base).
+- Soporte multilingue limitado a ingles, chino y ruso segun los metadatos de idioma.
+- Capacidad de seguir instrucciones estrictas (evaluada con IFEval).
+- Modo "thinking" y "safe" mencionados en la coleccion Tenet v2; no se detalla su funcionamiento en la informacion disponible.
 
 ## Casos de uso
 
-- Agentes con uso de herramientas: el modelo soporta tool calling y etiquetas agentic, por lo que puede integrarse en bucles de agente que consultan APIs, bases de datos o servicios externos y encadenan varias llamadas.
-- Generacion de codigo en produccion: con la etiqueta "coding" y soporte de function calling, puede integrarse en pipelines de CI/CD para revision de parches, generacion de tests o autocompletado contextual.
-- Analisis de documentos con imagen: al ser image-text-to-text, permite procesar capturas, diagramas o formularios junto con texto, util para extraccion de datos estructurados.
-- Atencion al cliente automatizada: su naturaleza conversacional y multilingue (en, zh, ru) permite gestionar conversaciones multi-turno, aunque el contexto maximo debe confirmarse contra el modelo base.
-- Asistencia en tareas de SQL e incidentes: el dataset Tenet-Incident-SQL-RLVR sugiere entrenamiento especifico en consultas SQL y respuesta a incidentes, adecuado para asistentes de operaciones.
-- Razonamiento matematico asistido: con un 89,8% de accuracy declarada en GSM8K, es util para tutoria o resolucion de problemas aritmeticos paso a paso.
-- Despliegue en proveedores cloud: al exportarse en FP8 (E4M3) y ser compatible con vLLM y OpenRouter, se puede servir en infraestructura existente sin adaptaciones.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto conversacional y, gracias a su ajuste de "de-refusal", responder de forma mas directa a consultas legitimas que el modelo base rechazaria por exceso de cautela.
+- Generacion de codigo en produccion: con soporte de tool calling y etiqueta `coding`, puede integrarse en pipelines de CI/CD para generar parches, explicar errores o escribir tests, y conectarse a herramientas externas mediante function calling.
+- Agentes autonomos multi-paso: su orientacion agentica permite encadenar llamadas a herramientas y razonamiento secuencial en flujos de automatizacion (por ejemplo, agentes de recuperacion de informacion o de operaciones sobre APIs).
+- Analisis de incidencias y SQL: el dataset Tenet-Incident-SQL-RLVR sugiere entrenamiento especifico en consultas SQL y analisis de incidentes, util para asistentes de bases de datos o diagnostico operativo.
+- Procesamiento de documentos con imagen y texto: al heredar la capacidad image-text-to-text del modelo base, puede usarse en extraccion de informacion de capturas, formularios o imagenes acompanadas de texto.
+- Despliegue como proveedor de inferencia: al exportarse en FP8 (E4M3) sin codigo personalizado, encaja en vLLM y en proveedores de OpenRouter para servir el modelo con menor huella de memoria que un checkpoint BF16.
+- Evaluacion de instrucciones estrictas: util en tareas que requieren cumplimiento literal de formatos (JSON, plantillas, restricciones de longitud), donde IFEval reporta 0,7579 de precision estricta a nivel de prompt.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (Tenet OpenEvals con vLLM); no verificados de forma independiente.
+Resultados declarados por el autor (fuente: Tenet OpenEvals sobre vLLM; `verified: false`):
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
@@ -61,49 +60,53 @@ Resultados declarados por el autor (Tenet OpenEvals con vLLM); no verificados de
 | GSM8K | Strict Match | 0,851403 |
 | GSM8K | Accuracy | 0,898408 |
 | GSM8K | Flexible Extract | 0,898408 |
-| GPQA Diamond | Accuracy | 0,393939 |
-| GPQA Diamond | Zero-shot Accuracy | 0,393939 |
+| GPQA Diamond | Accuracy / Zero-shot Accuracy | 0,393939 |
 | MMLU-Pro | Accuracy | 0,634921 |
+
+No se han publicado en la informacion disponible resultados comparativos frente a otros modelos para estos mismos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP8 (E4M3): aproximadamente 24 GB solo para pesos, mas overhead de KV cache y activaciones; se recomienda al menos 32-40 GB para contexto moderado.
-- En BF16 el modelo completo requiere alrededor de 48 GB solo para pesos, por lo que no cabe en GPUs de consumo de 24 GB sin cuantizacion.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB para FP8; en consumer, RTX 4090 24 GB solo con cuantizaciones mas agresivas (GGUF Q4/Q5) y contexto reducido.
-- Cabe en consumer GPU solo mediante GGUF o MLX con cuantizacion de 4-8 bits, asumiendo perdida de calidad y menor contexto.
-- Opciones de despliegue: vLLM (soporte nativo FP8), llama.cpp para GGUF, MLX en Apple Silicon, y proveedores compatibles con OpenRouter. El autor indica que no requiere `trust_remote_code`.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: el checkpoint FP8 (E4M3) de 24B parametros ocupa aproximadamente 24 GB en pesos; con overhead de KV cache y activaciones se recomienda al menos 32 GB de VRAM para contexto moderado. En BF16 el requisito se duplica (~48 GB).
+- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB o RTX 6000 Ada 48 GB para el checkpoint FP8 con margen. En consumer, una RTX 4090 (24 GB) queda muy justa para FP8 sin cuantizacion adicional; las versiones GGUF cuantizadas (Q4/Q5) permiten ejecucion en GPUs de 16-24 GB.
+- Cabe en consumer GPU: si, mediante cuantizacion GGUF o MLX (la model card menciona exportaciones GGUF y MLX, y la coleccion Tenet incluye variantes compactas para GPUs de 4-16 GB, aunque no especificamente para este 24B).
+- Opciones de despliegue: vLLM (soporte nativo FP8), proveedores de OpenRouter, llama.cpp/GGUF y MLX. No requiere `trust_remote_code`.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Tenet-24B-Mistral3.1-Unslop-v2 | 24,0B | no disponible | Apache-2.0 | Fine-tune de Mistral-Small-3.1-24B con de-refusal y GRPO; FP8 listo para vLLM |
-| mistralai/Mistral-Small-3.1-24B-Instruct-2503 | 24B | no disponible | Apache-2.0 | Modelo base multimodal; comportamiento mas conservador en rechazos |
-| Mistral-Small-3.1-24B-Base-2503 | 24B | no disponible | Apache-2.0 | Version sin instrucciones del mismo backbone |
+| Tenet-24B-Mistral3.1-Unslop-v2 | 24,0B | no disponible | Apache-2.0 | Fine-tune de Mistral-Small-3.1-24B con de-refusal y FP8 |
+| Mistral-Small-3.1-24B-Instruct-2503 (base) | 24,0B | no disponible en la informacion | Apache-2.0 | Modelo base oficial de Mistral AI, multimodal |
+| Mistral-Small-3.2-24B-Instruct (si existe) | 24,0B | no disponible | Apache-2.0 | Version posterior de la familia; no confirmada en la informacion proporcionada |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
+No se dispone en la informacion proporcionada de comparativas con otros modelos de 24B (por ejemplo, Qwen o Gemma de tamano similar) ni de sus resultados en los mismos benchmarks.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
-- El proceso de "de-refusal" puede reducir los rechazos ante solicitudes sensibles; es necesario auditar el comportamiento en produccion antes de exponerlo a usuarios finales.
-- Riesgo de alucinacion inherente a los modelos de 24B, especialmente en GPQA Diamond (39,4% de accuracy) y MATH-500 (51,2%).
-- Idiomas soportados limitados a en, zh y ru segun la model card; el rendimiento en castellano no esta documentado.
-- La longitud de contexto no se especifica en la informacion disponible; debe confirmarse contra el modelo base antes de disenar aplicaciones con contexto largo.
-- Aunque la licencia es Apache-2.0, el autor comercializa un "AppSec Pro Pack" y ofrece creditos de Foundry; conviene revisar los terminos del ecosistema Tenet si se integra en productos comerciales.
-- El repositorio de 62,5 GB incluye pesos FP8 y posiblemente otros formatos; verificar el subdirectorio correcto antes de cargar en vLLM.
+- Los benchmarks estan declarados por el autor y marcados como `verified: false`; no han sido verificados de forma independiente.
+- El ajuste de "de-refusal" puede incrementar el riesgo de generar contenido que el modelo base rechazaria; conviene evaluar politicas de seguridad antes de uso en produccion.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; GPQA Diamond (0,394) y MMLU-Pro (0,635) sugieren margen de mejora en razonamiento cientifico y de conocimiento avanzado.
+- Cobertura linguistica limitada a ingles, chino y ruso segun los metadatos; el rendimiento en castellano no esta documentado.
+- La longitud de contexto no se especifica en la informacion proporcionada; debe consultarse la model card o el informe tecnico antes de disenar flujos con contexto largo.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y los datasets derivados pueden tener condiciones adicionales que deben revisarse.
+- El repositorio ocupa 62,5 GB, lo que implica requisitos de almacenamiento y ancho de banda considerables para descarga y despliegue.
+- Existen referencias a un "AppSec Pro Pack" de pago y a creditos de GPU en la model card; son elementos comerciales del autor ajenos a la licencia del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-24B-Mistral3.1-Unslop-v2
+- Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-24B-Mistral3.1-Unslop-v2
 - Modelo base: https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503
-- GitHub del proyecto: https://github.com/mrAndreyIsachenko/tenet-lab
-- Coleccion Tenet v2: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v2-thinking-safe-tri-anchor-unslop-and-domain-cka-gguf-6b00aec98d01429c224654d4
-- Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
-- Informe de sistemas (DOI): https://doi.org/10.5281/zenodo.24845085
-- Web oficial: https://tenet-lab.org
-- Space de auditoria FP8: https://huggingface.co/spaces/mr-andrey-isachenko/fp8-abliteration-inspector
-- Paquete PyPI: https://pypi.org/project/tenet-lab/
+- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
 - Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- Paquete PyPI: https://pypi.org/project/tenet-lab/
+- Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
+- Systems Report (DOI): https://doi.org/10.5281/zenodo.24845085
+- Sitio web: https://tenet-lab.org
+- Coleccion Tenet v2: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v2-thinking-safe-tri-anchor-unslop-and-domain-cka-gguf-6b00aec98d01429c224654d4
+- Space de auditoria FP8: https://huggingface.co/spaces/mr-andrey-isachenko/fp8-abliteration-inspector
 - Foundry: https://foundry.tenet-lab.org
+- Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
+- Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
+- Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR

@@ -2,107 +2,109 @@
 
 ## Resumen
 
-prelude-decision-7b es un modelo de decisión de pesos abiertos desarrollado por el usuario philippyt, construido a partir del modelo base openeurollm/prelude-base. No es un modelo generativo al uso: en lugar de producir texto token a token, realiza una única pasada hacia delante para responder simultáneamente a múltiples preguntas de clasificación, sí/no, ordinales, de enrutamiento de herramientas y de seguridad. Está orientado al ecosistema nórdico y europeo, con soporte declarado para doce idiomas.
+`prelude-decision-7b` es un modelo de decisión de una sola pasada (single-pass) orientado a clasificación y enrutamiento, desarrollado por el usuario `philippyt` y construido sobre `openeurollm/prelude-base`. Su propósito no es generar texto libre, sino responder preguntas de opción múltiple o binarias sobre un documento, devolviendo probabilidades calibradas para cada opción. Está especialmente pensado para el ecosistema nórdico (noruego bokmål y nynorsk, danés y sueco), aunque declara soporte para otros idiomas europeos.
 
-La arquitectura parte de un transformer de 28 capas al que se le ha eliminado la cabeza de lenguaje (lm_head) y se le ha añadido una cabeza de puntero cross-option de 2 capas, equivariante a permutaciones, que aísla cada opción hermana en la máscara de atención. Esto hace que reordenar las opciones apenas altere la predicción (menos del 1,2 % de cambios aleatorios en BF16) y que las salidas sean probabilidades calibradas (temperatura T = 1,1237), lo que permite automatizar decisiones de alta confianza y derivar las inciertas a revisión humana.
+La arquitectura deriva del modelo base: 28 capas transformer con la `lm_head` eliminada y sustituida por una cabeza de decisión de tipo "cross-option pointer" de 2 capas, permuto-equivariante respecto al orden de las opciones. Esto permite formular varias preguntas sobre el mismo texto en una única pasada de inferencia, con latencias del orden de 16 ms en H100. El modelo se distribuye cuantizado en W4A16-g64 (6,35 GiB), lo que permite ejecutarlo en una GPU de 8 GB o en CPU.
 
-El modelo es relevante porque ataca un problema práctico de producción: clasificar y enrutar con latencia de milisegundos y probabilidades fiables, en lugar de invocar un LLM generativo para cada decisión. Con 6,37 GiB en W4A16-g64 cabe en una GPU de 8 GB, y en FP8 alcanza 322,8 req/s a concurrencia 64 en una H100. La licencia Apache-2.0 y un conjunto de datos verificado como comercialmente permisivo lo hacen apto para uso comercial.
+Su relevancia actual radica en la combinación de calibración explícita (temperatura T = 1,1237, ECE agrupado 0,0283), bajo coste de despliegue y utilidad como guardrail ligero delante de agentes LLM (detección de prompt injection y enrutamiento de tool calling), además de una licencia Apache-2.0 permisiva.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de 28 capas derivado de openeurollm/prelude-base, sin lm_head, con cabeza de puntero cross-option de 2 capas (equivariante a permutaciones) |
-| Parametros totales | no disponible (repo de 7,1 GB; checkpoint W4A16 de 6,35 GiB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4A16-g64, FP8 |
+| Arquitectura | Transformer de 28 capas con `lm_head` eliminada y cabeza de decisión cross-option pointer de 2 capas (permuto-equivariante) |
+| Parámetros totales | No disponible (el repo ocupa 7,1 GB; el checkpoint W4A16-g64 pesa 6,35 GiB) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | W4A16-g64 y FP8 (mencionada en benchmarks de serving) |
 | Idiomas soportados | nb, nn, da, sv, en, de, fr, es, it, nl, pl, fi |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (checkpoint W4A16 fusionado y adaptador LoRA de 272 MiB) |
+| Formato de pesos | safetensors (checkpoint `w4a16/`), adaptador LoRA + cabeza de decisión (`adapter/`, 272 MiB), wheel Python `prelude_decision-1.0.0-py3-none-any.whl` |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre openeurollm/prelude-base, un transformer de 28 capas al que se le retira la cabeza de generación de lenguaje y se le incorpora una cabeza de decisión de tipo puntero que opera sobre varias opciones a la vez. La innovación clave es el aislamiento de opciones hermanas en la máscara de atención: cada opción se evalúa contra el contexto sin contaminarse de las demás, lo que reduce la sensibilidad al orden de presentación a menos del 1,2 % de cambios en BF16. La salida es un vector de probabilidades calibradas mediante una temperatura escalar única (T = 1,1237) ajustada sobre particiones de calibración reservadas.
+El modelo parte de `openeurollm/prelude-base` (Apache-2.0), un transformer de 28 capas al que se le elimina la cabeza de lenguaje (`lm_head`) y se le añade una cabeza de decisión de 2 capas que opera sobre las representaciones de las opciones mediante un mecanismo permuto-equivariante de tipo pointer. El resultado es un modelo que, dada una instrucción y un conjunto de opciones, produce una distribución de probabilidad sobre ellas en una sola pasada, sin generación autoregresiva. El repositorio ofrece dos variantes: un checkpoint fusionado cuantizado en W4A16-g64 y un adaptador LoRA con la cabeza de decisión que se aplica sobre el modelo base.
 
-El entrenamiento se realizó desde cero sobre el modelo base con 32.410 filas procedentes de 113 fuentes verificadas como comercialmente permisivas o con exención explícita para modelos de machine learning. Entre las fuentes figuran NbAiLab/mnli-norwegian, allenai/openbookqa, glaiveai/glaive-function-calling-v2 y etiquetas suaves sintéticas de Qwen/Qwen3-32B (Apache-2.0); ltg/norquad y mteb/banking77 (CC0/MIT); nvidia/When2Call, AmazonScience/massive, coastalcph/lex_glue y cambridgeltl/xcopa (CC-BY-4.0); y ltg/norec_document y ltg/norec_sentence bajo la exención explícita de UiO/LTG para modelos entrenados. Se verificó ausencia de solapamiento de 8-gramas con las nueve suites de evaluación.
+El entrenamiento se realizó sobre 32.410 filas procedentes de 113 fuentes permisivas o model-permissive, con 0 solapamiento de 8-gramas con los 9 conjuntos de evaluación. Entre las fuentes figuran `NbAiLab/mnli-norwegian`, `allenai/openbookqa`, `glaiveai/glaive-function-calling-v2`, `ltg/norquad`, `mteb/banking77`, `nvidia/When2Call`, `AmazonScience/massive`, `wikimedia/wikipedia`, `allenai/ai2_arc`, `google/boolq`, `rajpurkar/squad_v2`, `stanfordnlp/snli` y `fancyzhx/dbpedia_14`, además de tareas sintéticas y etiquetas suaves generadas con `Qwen/Qwen3-32B`. Se aplicó calibración de temperatura escalar sobre splits de calibración reservados (T = 1,1237 para este modelo, frente a T = 1,8509 en `Qwen/Qwen3.5-9B`).
 
 ## Capacidades
 
-- Clasificación múltiple, preguntas de sí/no, escalas ordinales, enrutamiento de herramientas y preguntas de seguridad en una sola pasada hacia delante, sin generación autorregresiva.
-- Salidas de probabilidad calibradas que permiten fijar umbrales de automatización y derivar casos inciertos a revisión humana o acciones de reserva.
-- Robustez al orden de las opciones: reordenar alternativas produce menos del 1,2 % de cambios en BF16.
-- Enrutamiento de herramientas con detección de alucinación de herramienta (2,89 % en bruto con 70,2 % de recall en When2Call).
-- Detección de inyección de prompts (injection_guard), con 0,98 de exactitud y ECE de 0,0172 en el conjunto safe-guard no visto.
-- Capacidades multilingües en doce idiomas, con foco en noruego (bokmål y nynorsk) y lenguas nórdicas.
-- Soporte de evidencias en la salida (return_evidence) para auditar la decisión.
+- Clasificación de texto en una sola pasada con probabilidades calibradas por opción.
+- Formulación de múltiples preguntas sobre el mismo documento en una única pasada de inferencia.
+- Enrutamiento de categorías cambiantes sin necesidad de reentrenar (zero-shot sobre etiquetas nuevas).
+- Enrutamiento de tool calling (evaluado en `When2Call`, n = 3.652).
+- Detección de prompt injection como guardrail (evaluado en `deepset` OOD y `safe-guard` unseen).
+- Soporte multilingüe para 12 idiomas, con foco en noruego (nb/nn), danés y sueco.
+- Calibración explícita que permite umbralizar por confianza y escalar casos inciertos a revisión humana.
+- No es un modelo generativo: no produce texto libre ni razonamiento multi-paso general.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de atención al cliente: el modelo clasifica cada consulta en una sola pasada y devuelve probabilidades calibradas, de modo que las consultas de alta confianza se asignan automáticamente al departamento correcto y las dudosas se derivan a un agente humano. El ejemplo de la model card (factura, devolución o entrega) ilustra este flujo.
-- Pasarela de seguridad frente a inyección de prompts: se intercala antes de un LLM generativo para marcar entradas maliciosas; con 0,98 de exactitud en el conjunto no visto y ECE de 0,0172, el umbral de confianza es fiable para bloquear o degradar peticiones.
-- Enrutamiento de llamadas a herramientas en agentes: decide si una consulta requiere invocar una herramienta y cuál, con una tasa de alucinación de herramienta del 2,89 % (1,23 % aplicando la regla sensible al coste 3x con cobertura del 100 %), lo que reduce llamadas erróneas en pipelines de agentes.
-- Moderación y clasificación de contenido en lenguas nórdicas: con 0,7929 de exactitud en la suite scala (NB/NN/DA/SV) y ECE de 0,0727, es adecuado para triaje de contenido en danés, sueco y noruego.
-- Clasificación documental y archivística: aplicable a la categorización de documentos del parlamento noruego y de resoluciones judiciales (fuentes del entrenamiento), con decisiones auditables gracias a las evidencias devueltas.
-- Control de calidad en formularios y encuestas: responde preguntas ordinales y de sí/no con probabilidad calibrada, útil para validar respuestas inconsistentes o detectar pares de falsos amigos entre noruego, danés y sueco (1,0 de exactitud en la suite false_friends).
-- Filtrado previo en pipelines de bajo coste: al ejecutarse en 6,37 GiB de VRAM o en CPU (5,6 GiB de RAM, unos 20 s por pasada), permite desplegar un clasificador de primera línea sin GPU dedicada.
+- Enrutamiento de tickets en atención al cliente nórdica: el modelo clasifica cada mensaje en departamentos (facturación, devoluciones, envíos) en una sola pasada de ~16 ms, con probabilidades calibradas que permiten automatizar los casos de alta confianza y escalar el resto a un humano.
+- Clasificación con etiquetas que cambian con frecuencia: al ser zero-shot sobre el conjunto de opciones, se pueden añadir o renombrar categorías sin recolectar datos etiquetados ni reentrenar.
+- Guardrail previo a un agente LLM: se usa como primera barrera ligera para detectar prompt injections (98,0 % de acierto en `safe-guard` unseen) antes de que un modelo mayor ejecute acciones.
+- Enrutamiento de llamadas a herramientas: decide si una consulta requiere invocar una herramienta (2,89 % de alucinación de herramienta en bruto; 1,23 % con la regla coste-sensible 3x a cobertura del 100 %).
+- Análisis documental multi-pregunta: responder varias preguntas sobre el mismo documento en una única pasada, útil para extracción estructurada de formularios o contratos.
+- Despliegue en entornos con recursos limitados: el checkpoint W4A16-g64 (6,35 GiB) cabe en una GPU de 8 GB o se ejecuta en CPU con 5,6 GiB de RAM, lo que permite clasificación en edge o en servidores sin GPU.
+- Moderación y control de calidad con umbral de confianza: la calibración (ECE 0,0283) permite fijar umbrales operativos fiables para derivar casos dudosos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en la model card (v2.2.0, H100 80GB), con calibración de temperatura escalar sobre particiones reservadas. Qwen3.5-9B usa T = 1,8509 y prelude-decision-7b T = 1,1237.
+Resultados en H100 80GB, ambos modelos con calibración de temperatura escalar. `SIB-200` y `Belebele` se marcan con la advertencia de posible exposición a FLORES-200 durante el pretraining.
 
-| Suite | N | Qwen3.5-9B (36L) Acc / ECE | prelude-decision-7b (28L) Acc / ECE |
+| Suite | N | `Qwen/Qwen3.5-9B` (36L, cal) Acc / ECE | `prelude-decision-7b` (28L, cal) Acc / ECE |
 |---|---:|---:|---:|
-| pooled_excl_sib200 | 2392 | 0,6931 / 0,0480 | 0,7324 / 0,0283 |
-| noreval_core (NB+NN) | 1492 | 0,7212 / 0,0569 | 0,6971 / 0,0315 |
-| scala (NB/NN/DA/SV) | 700 | 0,5586 / 0,2047 | 0,7929 / 0,0727 |
-| belebele (aviso FLORES) | 200 | 0,9550 / 0,1126 | 0,7850 / 0,0557 |
-| sib200 (aviso FLORES) | 200 | 0,9400 / 0,1433 | 0,9350 / 0,0774 |
-| false_friends (NO/DA/SV) | 24 | 0,8750 / 0,1408 | 1,0000 / 0,0053 |
-| transfer_v4_test | 764 | 0,7644 / 0,0388 | 0,7042 / 0,1249 |
-| injection_guard (deepset OOD) | 116 | 0,7241 / 0,1193 | 0,7241 / 0,2281 |
-| injection_guard (safe-guard no visto) | 200 | - | 0,9800 / 0,0172 |
+| `pooled_excl_sib200` | 2392 | 0,6931 / 0,0480 | 0,7324 / 0,0283 |
+| `noreval_core` (NB+NN) | 1492 | 0,7212 / 0,0569 | 0,6971 / 0,0315 |
+| `scala` (NB/NN/DA/SV) | 700 | 0,5586 / 0,2047 | 0,7929 / 0,0727 |
+| `belebele` (caveat FLORES) | 200 | 0,9550 / 0,1126 | 0,7850 / 0,0557 |
+| `sib200` (caveat FLORES) | 200 | 0,9400 / 0,1433 | 0,9350 / 0,0774 |
+| `false_friends` (NO/DA/SV) | 24 | 0,8750 / 0,1408 | 1,0000 / 0,0053 |
+| `transfer_v4_test` | 764 | 0,7644 / 0,0388 | 0,7042 / 0,1249 |
+| `injection_guard` (`deepset` OOD) | 116 | 0,7241 / 0,1193 | 0,7241 / 0,2281 |
+| `injection_guard` (`safe-guard` unseen) | 200 | - | 0,9800 / 0,0172 |
 
-- Enrutamiento de herramientas (When2Call, n = 3.652): 2,89 % de alucinación de herramienta en bruto con 70,2 % de recall; 1,23 % con la regla sensible al coste 3x a cobertura del 100 % y 57,9 % de recall.
-- Servicio en H100 con uvicorn y PRELUDE_COMPILE=1: FP8 (8,20 GiB, 0,7461 de exactitud agrupada / 0,0205 ECE) a 60,9 req/s con concurrencia 1 (16,3 ms p50) y 322,8 req/s con concurrencia 64; W4A16-g64 (6,37 GiB, 0,7423 / 0,0218) a 54,4 req/s con concurrencia 1 (18,3 ms p50) y 286,0 req/s con concurrencia 64.
-- W4A16-g64 en CPU de 2 vCPU: 5,6 GiB de RAM máxima y unos 20 s por pasada hacia delante.
+- Tool routing (`When2Call`, n = 3.652): 2,89 % de alucinación de herramienta en bruto (70,2 % de recall); 1,23 % con la regla coste-sensible 3x a cobertura del 100 % (57,9 % de recall).
+- Serving en H100 con `uvicorn` y `PRELUDE_COMPILE=1`:
+  - FP8 (8,20 GiB, 0,7461 de accuracy agrupada / 0,0205 ECE): 60,9 req/s a c = 1 (16,3 ms p50), 322,8 req/s a c = 64.
+  - W4A16-g64 (6,37 GiB, 0,7423 / 0,0218 ECE): 54,4 req/s a c = 1 (18,3 ms p50), 286,0 req/s a c = 64.
+  - W4A16-g64 en CPU de 2 vCPU: 5,6 GiB de RAM pico, ~16 a 20 s por pasada.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: 6,37 GiB en W4A16-g64 y 8,20 GiB en FP8.
-- GPU recomendadas: H100 80GB para servicio de alto rendimiento; cualquier GPU con al menos 8 GB para W4A16-g64.
-- Cabe en GPU de consumo con 8 GB o más de VRAM; también en contenedor de CPU con 16 GB libres (5,6 GiB de RAM máxima, unos 20 s por pasada en 2 vCPU).
-- Opciones de despliegue: servicio HTTP con uvicorn y la librería prelude-decision, con la variable PRELUDE_COMPILE=1 para compilación; carga mediante load_quantized_checkpoint desde el snapshot de Hugging Face. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 16,3 ms p50 en FP8 a concurrencia 1 y 18,3 ms p50 en W4A16-g64; hasta 322,8 req/s en FP8 y 286,0 req/s en W4A16-g64 a concurrencia 64 en H100.
+- VRAM para inferencia: 6,35 GiB con W4A16-g64 (cabe en GPU de 8 GB); 8,20 GiB con FP8.
+- GPU recomendadas: H100 80GB para serving de alto throughput (hasta 322,8 req/s con FP8 a concurrencia 64); cualquier GPU de 8 GB o más para W4A16-g64.
+- Consumer GPU: sí, cabe en GPUs de 8 GB con cuantización W4A16-g64.
+- CPU: ejecutable con 5,6 GiB de RAM pico, pero con latencias de ~16-20 s por pasada en 2 vCPU.
+- Opciones de despliegue: servidor propio con `uvicorn` y `PRELUDE_COMPILE=1`; wheel Python `prelude_decision-1.0.0-py3-none-any.whl`; instalación desde GitHub; carga vía `load_quantized_checkpoint` de `prelude_decision.quant`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 16,3 ms p50 (FP8, c = 1) y 18,3 ms p50 (W4A16-g64, c = 1) en H100; 322,8 req/s (FP8, c = 64) y 286,0 req/s (W4A16-g64, c = 64).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / capas | Contexto | Exactitud agrupada / ECE | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| prelude-decision-7b | 28 capas, repo de 7,1 GB | no disponible | 0,7324 / 0,0283 | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-9B | 36 capas | no disponible | 0,6931 / 0,0480 | no disponible en la informacion | Hugging Face |
-| openeurollm/prelude-base | 28 capas (modelo base) | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Modelo | Capas | Accuracy agrupada (excl. SIB-200) | ECE | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| `prelude-decision-7b` | 28 | 0,7324 | 0,0283 | Apache-2.0 | Hugging Face (repo `philippyt/prelude-decision-7b`) |
+| `Qwen/Qwen3.5-9B` (calibrado) | 36 | 0,6931 | 0,0480 | No disponible en la información | Hugging Face |
+| BERT fine-tuned (NorBERT, ModernBERT) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación con Qwen3.5-9B se limita a los datos de la model card: prelude-decision-7b supera en exactitud agrupada y calibración (ECE) al modelo de 36 capas, aunque pierde en noreval_core, belebele, transfer_v4_test e injection_guard OOD. No se dispone de datos de benchmarks de prelude-base ni de otras alternativas de clasificación en la información proporcionada.
+La model card indica que, si se dispone de datos etiquetados para una tarea fija, un BERT ajustado (NorBERT o ModernBERT) será más pequeño, rápido y preciso; y que un LLM generativo como `Qwen/Qwen3.5-9B` obtiene mejores resultados en comprensión lectora compleja y benchmarks generales en inglés.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre ni mantiene conversaciones; solo responde a preguntas estructuradas con opciones predefinidas.
-- Las suites sib200 y belebele presentan un aviso de posible exposición a FLORES-200 en el preentrenamiento, por lo que sus resultados pueden estar inflados; la cabecera agrupada excluye sib200 por este motivo.
-- En injection_guard con el conjunto OOD deepset el ECE es alto (0,2281), lo que indica una calibración deficiente fuera de distribución; conviene recalibrar o usar umbrales conservadores en dominios nuevos.
-- La exactitud en noreval_core (0,6971) y transfer_v4_test (0,7042) es inferior a la de Qwen3.5-9B, así que en esos dominios el modelo no es la mejor opción.
-- El rendimiento en CPU es muy lento (unos 20 s por pasada), lo que limita su uso a escenarios de baja frecuencia o por lotes.
-- El sesgo no está evaluado en la información disponible; al entrenarse con fuentes nórdicas y europeas, el comportamiento en otros dominios culturales o lingüísticos es incierto.
-- Riesgo de alucinación de herramienta del 2,89 % en bruto en enrutamiento; debe combinarse con reglas de coste o validación posterior en producción.
-- La licencia Apache-2.0 permite uso comercial, pero algunas fuentes de entrenamiento (norec) dependen de una exención explícita de UiO/LTG para modelos entrenados; los datasets originales no se redistribuyen.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en diciembre de 2026, por lo que la validación comunitaria es inexistente.
+- No es un modelo generativo: no debe usarse para QA general, razonamiento complejo ni generación de texto libre.
+- En `noreval_core` (NB+NN) obtiene 0,6971 frente a 0,7212 de `Qwen/Qwen3.5-9B`, y en `belebele` 0,7850 frente a 0,9550.
+- En `transfer_v4_test` obtiene 0,7042 con ECE 0,1249, peor calibración que el modelo comparado.
+- En `injection_guard` (`deepset` OOD) la calibración es pobre (ECE 0,2281) pese a mantener el accuracy.
+- En escalas subjetivas de estado de ánimo o intensidad (por ejemplo, enfado de un cliente) puede confundir un problema grave con un tono airado y mostrar exceso de confianza.
+- `SIB-200` y `Belebele` tienen posible exposición a FLORES-200 durante el pretraining, por lo que sus resultados deben interpretarse con cautela.
+- La longitud de contexto no está documentada en la información disponible.
+- La licencia Apache-2.0 cubre el modelo, pero algunas fuentes de entrenamiento tienen condiciones específicas (CC-BY-SA, exención de modelos ML de UiO/LTG para `norec`), por lo que conviene revisar la procedencia si se redistribuyen derivados.
+- El modelo está orientado al ecosistema nórdico; el rendimiento en el resto de idiomas declarados no está cuantificado en la información disponible.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de adopción comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/philippyt/prelude-decision-7b
-- Modelo base: https://huggingface.co/openeurollm/prelude-base
-- Modelo de comparación citado: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset de enrutamiento: https://huggingface.co/datasets/nvidia/When2Call
-- Dataset de clasificación bancaria: https://huggingface.co/datasets/mteb/banking77
-- Dataset de NLI noruego: https://huggingface.co/datasets/NbAiLab/mnli-norwegian
-- Dataset de preguntas noruego: https://huggingface.co/datasets/ltg/norquad
+- Demo Space: https://huggingface.co/spaces/philippyt/prelude-decision-7b-demo
+- Código fuente: https://github.com/philippyt/prelude-decision
+- Modelo base: `openeurollm/prelude-base` (referenciado en la model card; URL no proporcionada)

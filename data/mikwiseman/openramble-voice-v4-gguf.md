@@ -2,107 +2,108 @@
 
 ## Resumen
 
-OpenRamble Voice v4 (GGUF) es la distribucion cuantizada en formato GGUF de OpenRamble Voice v4, un modelo de reconocimiento automatico del habla (ASR) de 0,6B parametros (~627 millones de pesos) desarrollado por mikwiseman y derivado de `moondream/parakeet-ultra` y `nvidia/parakeet-tdt-0.6b-v3`. Emplea arquitectura Parakeet con decodificacion TDT (Token-and-Duration Transducer), un esquema no autorregresivo que predice simultaneamente tokens y duraciones, lo que permite transcripcion rapida y streaming sin el coste de un decoder autoregresivo clasico.
+OpenRamble Voice v4 es un modelo de reconocimiento automático del habla (ASR) multilingüe de 0,6B parámetros (~627 millones), destilado y reentrenado desde cero a partir de `moondream/parakeet-ultra` (y, en última instancia, de `nvidia/parakeet-tdt-0.6b-v3`). Lo desarrolla el autor independiente mikwiseman dentro del proyecto OpenRamble, y está orientado a transcribir dictado "a ráfagas" (rambling) en entornos ruidosos con múltiples voces y pausas largas, en 25 idiomas europeos.
 
-El modelo esta disenado para dictado largo y ruidoso en entornos reales, con deteccion automatica de idioma, cabecera de actividad de voz (VAD) integrada y soporte para 25 idiomas europeos. Su relevancia practica radica en que un unico fichero `Q4_K_M` de 486 MB concentra el modelo completo, funciona en CPU y GPU consumer, y se integra directamente con OpenRamble, Handy y transcribe.cpp sin necesidad de VAD externo.
+Su relevancia radica en dos aspectos: primero, incorpora una cabeza de detección de actividad vocal (VAD) y detección automática de idioma, lo que permite filtrar silencios, ruido de fondo y voces ajenas sin un pipeline externo; segundo, se distribuye en GGUF cuantizado (Q4_K_M de 486 MB y Q8_0 de 740 MB) listo para ejecutarse en CPU y GPU de consumo a través de transcribe.cpp, Handy y la propia app OpenRamble (Mac, iPhone, Windows, Linux, Android).
 
-La version v4 mejora sustancialmente a v3 en griego (WER de 32,52% a 17,11% en FLEURS), en cambio de idioma trilingue EN-RU-EL (de 14,88% a 9,92%), en robustez frente a musica de fondo y en recuperacion de respuestas cortas y silenciosas, reduciendo la tasa de edicion de caracteres en Dictation Bench a 1,04%.
+El modelo se entrenó exclusivamente con corpus permisivos auditados en licencia (sin fuentes no comerciales, share-alike, EuroSpeech-GR ni Sber), y se publica bajo CC BY 4.0. La model card incluye un benchmark propio sellado de 12.491 clips ("Crowded-Rooms") con intervalos de confianza bootstrap del 95% frente a nueve rivales abiertos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Parakeet TDT (Token-and-Duration Transducer), variante `tdt-0.6b-ultra` |
-| Parametros totales | 627.265.543 (~0,6B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de audio; segmentacion automatica por VAD integrado) |
-| Tipos de cuantizacion | Q4_K_M (486 MB), Q8_0 (740 MB) |
-| Idiomas soportados | 25 idiomas europeos: en, de, fr, es, it, pt, ru, uk, hr, sl, lv, lt, et, fi, sv, da, nl, pl, cs, sk, hu, ro, bg, el, mt |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | GGUF (con metadatos de 73 claves para transcribe.cpp y Handy) |
+| Arquitectura | Parakeet TDT (Token-and-Duration Transducer) |
+| Parámetros totales | 627.265.543 (~0,6B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q4_K_M (486 MB), Q8_0 (740 MB) |
+| Idiomas soportados | 25: en, de, fr, es, it, pt, ru, uk, hr, sl, lv, lt, et, fi, sv, da, nl, pl, cs, sk, hu, ro, bg, el, mt |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | GGUF (layout de metadatos de 73 claves compatible con transcribe.cpp y Handy) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la familia Parakeet de NVIDIA, basada en un encoder de audio y una decodificacion TDT (Token-and-Duration Transducer). A diferencia de los modelos seq2seq con decoder autoregresivo, TDT predice en cada paso tanto el token siguiente como su duracion, lo que reduce el numero de pasos de decodificacion y habilita inferencia rapida y en streaming. El modelo incluye una cabecera de actividad de voz integrada que segmenta grabaciones largas sin necesidad de un VAD externo.
+El modelo emplea una arquitectura Parakeet TDT (Token-and-Duration Transducer), un transductor que predice conjuntamente tokens y su duración, lo que permite saltos temporales variables y reduce el número de pasos de decodificación frente a CTC o attention encoder-decoder clásicos. Sobre esa base, OpenRamble Voice v4 añade dos componentes propios: detección automática de idioma y una cabeza de actividad vocal integrada ("voice activity head") que decide qué segmentos contienen habla del usuario frente a silencio, ruido o voces de fondo.
 
-La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos figuran como no disponibles. Si se documenta que la variante v4 incorpora mejoras sobre v3 en robustez frente a ruido (musica de fondo, conversaciones cruzadas, cafe), en deteccion de cambio de idioma y en recuperacion de habla silenciosa, evaluadas con intervalos de confianza bootstrap al 95% sobre conjuntos emparejados. El modelo base declarado es `moondream/parakeet-ultra`, con `nvidia/parakeet-tdt-0.6b-v3` como referencia adicional.
+El entrenamiento se realizó desde cero sobre `moondream/parakeet-ultra` (CC BY 4.0), usando únicamente corpus permisivos y auditados en licencia, excluyendo explícitamente fuentes no comerciales, share-alike, EuroSpeech-GR y Sber. La model card menciona además un "Voice Profile" opcional (perfil de voz del propietario) que se evalúa en los benchmarks como modo de filtrado de locutores ajenos; los detalles de su implementación no se especifican en la información disponible. No se indican el número de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en 25 idiomas europeos con deteccion automatica de idioma.
-- Segmentacion automatica de grabaciones largas mediante cabecera VAD integrada, sin VAD externo.
-- Robustez frente a ruido de fondo, musica y habla superpuesta (talk-over), con mejoras medidas en ruso y griego.
-- Manejo de cambio de idioma dentro de una misma locucion (bilingue RU-EN y trilingue EN-RU-EL).
-- Recuperacion de respuestas cortas y de habla silenciosa que retorna tras pausas.
-- No dispone de tool calling, function calling, modo de razonamiento ni capacidades de vision o audio generativo: es exclusivamente un modelo de transcripcion.
-- Compatibilidad directa con los motores OpenRamble (`ore`), Handy (>= 0.10.0) y transcribe.cpp.
+- Transcripción automática del habla (ASR) en 25 idiomas europeos, con detección automática de idioma.
+- Detección de actividad vocal integrada: descarta silencios, ruido y música sin post-procesado externo.
+- Filtrado de locutores ajenos mediante el modo "Voice Profile" (opcional), pensado para entornos con varias voces.
+- Manejo de dictado con pausas largas (2 a 5 segundos) típico de grabaciones "a ráfagas".
+- Cambio de idioma dentro de una misma grabación (bilingüe EN-RU y trilingüe EN-RU-EL evaluados).
+- Respuestas cortas y en voz baja (suite `CR-Short-Quiet`, 1.000 clips, 99,3–99,8% retenidos).
+- Ejecución en CPU (se reportan 59,1 minutos de audio mixto RU+EN transcritos en 114,9 s con 8 hilos x86_64) y en GPU.
+- No dispone de generación de texto, razonamiento, código, visión ni tool calling: es un modelo exclusivamente ASR.
 
 ## Casos de uso
 
-- Dictado de escritorio en tiempo real: integrado en OpenRamble (Mac, iPhone, Windows, Linux, Android) o Handy, el modelo transcribe dictado largo y desordenado en el idioma activo con deteccion automatica, usando el fichero `Q4_K_M` de 486 MB en CPU o GPU local.
-- Subtitulado y transcripcion de reuniones multilingues: la segmentacion VAD integrada permite procesar grabaciones largas sin pipeline adicional, y el soporte de cambio de idioma cubre reuniones con participantes en ingles, ruso y griego.
-- Notas de voz en movil: el tamano reducido de `Q4_K_M` (486 MB) y la inferencia en CPU lo hacen viable en iPhone y Android dentro de la app OpenRamble, sin conexion a red.
-- Transcripcion de audio en entornos ruidosos: los benchmarks de cafe (Google SVQ, `N1`, `N2`) muestran WER de ~8% en ingles y ~11-13% en ruso, adecuado para grabaciones de campo, entrevistas o notas tomadas en la calle.
-- Pipeline de procesamiento por lotes con transcribe.cpp: la CLI `transcribe-cli -m openramble-voice-v4-Q4_K_M.gguf speech.wav` permite transcripcion masiva en servidores Linux x86_64 sin dependencias pesadas.
-- Accesibilidad y transcripcion asistida: la recuperacion de respuestas cortas y habla silenciosa (38/39 respuestas cortas conservadas en limpio, 21/26 en ruido) lo hace util para usuarios con volumen de voz bajo o pausas frecuentes.
-- Integracion en flujos de dictado medico o legal en varios idiomas europeos: la licencia CC-BY-4.0 permite uso comercial con atribucion, y el soporte de 25 idiomas cubre la mayoria de lenguas oficiales de la UE.
+- Dictado por voz en escritorio y móvil: la app OpenRamble (Mac, iPhone, Windows, Linux, Android) usa el Q4_K_M como modelo por defecto; el filtro VAD y el modo Voice Profile permiten dictar en oficinas o cafeterías sin que el ruido o las conversaciones ajenas contaminen la transcripción.
+- Notas de reunión en entornos ruidosos: con 25 idiomas y detección automática de idioma, el modelo transcribe reuniones multilingües con pausas largas (WER del 12,56–12,77% en la suite `CR-Ramble-Pause-EN` con Voice Profile).
+- Subtitulado y transcripción offline en dispositivos de consumo: el archivo Q4_K_M de 486 MB cabe en cualquier portátil o móvil y se ejecuta con transcribe.cpp sin dependencias de nube, útil para privacidad y cumplimiento GDPR.
+- Integración en pipelines de accesibilidad: Handy (v0.10.0+) escanea `~/.cache/huggingface/hub` y permite dictado continuo en sistemas operativos de escritorio con el Q8_0 para máxima precisión.
+- Transcripción de audio con cambio de idioma: útil en grabaciones donde el hablante alterna entre dos o tres idiomas (WER del 3,58% en EN-RU y 5,75% en EN-RU-EL con el modo Lock off).
+- Procesado por lotes en servidores sin GPU: el rendimiento en CPU (114,9 s para 59,1 minutos de audio en 8 hilos) lo hace viable para transcripción masiva de archivos en máquinas modestas.
+- Filtrado previo de audio para otros sistemas ASR: la cabeza VAD integrada puede usarse para descartar segmentos sin habla antes de enviar audio a modelos más grandes.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos en Linux x86_64 con los GGUF entregados en el motor `ore` de OpenRamble (`db3f0c8`), emparejados contra Voice v3 sobre los mismos clips con intervalos bootstrap al 95%. Menor es mejor salvo en las tasas de no edicion y palabras conservadas.
+Resultados del benchmark sellado Crowded-Rooms (12.491 clips, 500 clips por fila salvo indicación, intervalos bootstrap del 95% con 9 rivales declarados). Se muestran solo las filas publicadas en la model card:
 
-| Suite | Voice v3 (Q4_K_M) | Voice v4 (Q4_K_M) | Voice v4 (Q8_0) | Delta emparejado (v4 Q4 - v3 Q4, IC 95%) |
-|---|---:|---:|---:|---|
-| Dictation Bench (151 clips), tasa sin edicion | 52,32% | 52,98% | 51,66% | +0,66 pp [-3,97; +5,30] |
-| Dictation Bench (151 clips), caracteres a cambiar | 1,14% | 1,04% | 1,15% | -0,10 pp [-0,22; +0,02] |
-| FLEURS limpio EN / RU WER (100 clips cada uno) | 5,89% / 5,58% | 5,80% / 5,21% | 5,61% / 4,99% | -0,09 [-0,52; +0,36] / -0,37 [-1,09; +0,31] |
-| FLEURS limpio griego WER (`el`, 50 clips) | 32,52% | 17,11% | 17,03% | -15,41 pp |
-| Cambio bilingue RU-EN WER (100 clips) | 5,74% | 5,45% | 5,76% | -0,29 [-0,68; +0,09] |
-| Cambio trilingue EN-RU-EL WER (50 clips) | 14,88% | 9,92% | 9,25% | -4,96 [-6,32; -3,65] |
-| Cafe ruidoso EN / RU WER (`N1`, 100 clips cada uno) | 8,09% / 12,11% | 8,04% / 11,37% | 7,86% / 11,05% | -0,05 [-0,61; +0,56] / -0,74 [-1,89; +0,33] |
-| Google SVQ sala real EN / RU (`N2`, 730 / 761 clips) | 11,23% / 13,94% | 11,23% / 13,43% | 10,64% / 13,22% | 0,00 [-1,22; +1,33] / -0,52 [-1,35; +0,90] |
-| Talk-over ruso WER (`N6 ru`, 100 clips) | 15,30% | 13,60% | 11,74% | -1,70 [-4,01; +0,20] |
-| Griego ruidoso WER (`X1 el`, 25 clips) | 46,51% | 33,39% | 32,72% | -13,12 [-17,11; -8,97] |
-| Media WER en otros 22 idiomas europeos (1.100 clips) | 11,41% | 10,88% | 10,55% | 0 regresiones; `bg`, `ro`, `sl` significativamente mejores |
-| Respuestas cortas silenciosas conservadas (limpio / ruido / falsos positivos en ruido puro) | 35 / 13 / 0 | 38 / 21 / 0 | 39 / 26 / 0 | +3 limpio, +8 ruido, 0 falsos positivos |
-| Palabras de habla silenciosa que retorna conservadas (`joint-v1`, 6 clips) | 110 | 129 | 128 | +19 palabras (sin colapso en Q8_0) |
+| Suite | Voice v4 Q4_K_M (Lock off) | Voice v4 Q4_K_M + Voice Profile | Voice v4 Q8_0 + Voice Profile | Parakeet Ultra | Whisper large-v3 | Whisper turbo | TheStage | Qwen3-ASR 1.7B | Cohere 2.0 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| CR-Pause-EN (wpm) | 3,48 | **0,19** | **0,25** | 89,83 | 104,09 | 186,16 | 179,63 | 101,93 | 164,11 |
+| CR-Pause-RU (wpm) | 3,96 | **0,27** | **0,18** | 88,12 | 36,20 | 103,33 | 96,74 | 102,93 | 129,02 |
+| CR-Ramble-Pause-EN (WER %) | 19,93 | **12,77** | **12,56** | 23,75 | 22,05 | 17,71 | 24,16 | 20,84 | 17,84 |
+| CR-Ramble-Pause-RU (WER %) | 32,77 | **26,05** | **24,82** | 38,23 | 34,59 | 37,54 | 30,67 | 38,98 | 114,33 |
+| CR-Sounds-Open (palabras/100 clips) | 10,20 | **0,00** | **0,40** | 97,20 | 807,80 | 399,20 | 382,20 | 173,20 | 91,80 |
+| CR-Bystander EN / RU (wpm) | **141,87 / 80,92** | **23,55 / 20,41** | **23,71 / 20,60** | 153,66 / 86,33 | 153,56 / 86,48 | 154,41 / 97,63 | 153,95 / 87,09 | 153,44 / 86,62 | 154,11 / 97,25 |
+| CR-Short-Quiet (retenidos %) | 99,80% | 99,30% | 99,40% | 100,0% | 100,0% | 100,0% | 100,0% | 100,0% | 100,0% |
+| H-Switch-EN-RU (WER %, Lock off) | 3,58 | N/A | N/A | 15,64 | 53,03 | 52,28 | 61,37 | 22,87 | 36,13 |
+| H-Switch-EN-RU-EL (WER %, Lock off) | 5,75 | N/A | N/A | 33,25 | 72,99 | 68,59 | 61,59 | 48,48 | 48,78 |
+| H-Greek-Quiet (WER %) | 9,88 | 10,66 | 9,64 | 18,02 | 14,03 | 19,12 | 8,31 | 33,86 | 5,96 |
+| H-Quiet EN / RU (WER %) | 2,71 / 4,85 | 2,73 / 6,94 | 2,75 / 6,89 | 2,75 / 5,34 | 2,94 / 5,01 | 3,28 / 5,41 | 2,90 / 3,23 | 2,47 / 8,15 | 2,00 / 120,26 |
+
+Notas de la model card: en `H-Switch` los clips concatenan cláusulas de distintos locutores, por lo que Voice Profile no se evalúa en esas suites (Q8_0 Lock off alcanza 3,55% en EN-RU y 5,61% en EN-RU-EL). En las suites heredadas `judge.py` (Lock off, Q4_K_M frente a Voice v3) se reportan 0,00 wpm en silencio con pausa EN y 0,74 wpm en RU, 0 wpm en las cinco lenguas de pausas multilingües (de/el/es/fr/he), 14,42/29,32 wpm en `N5` (locutor lejano), 41/30/0 en `amiblind` (Q8_0: 42/35/0), 0/22 regresiones en los 22 idiomas europeos de holdout (media 11,35%) y 98,99% de palabras retenidas en una toma mixta RU+EN de 59,1 minutos procesada en 114,9 s con 8 hilos x86_64.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~0,5 GB para `Q4_K_M` y ~0,75 GB para `Q8_0`, mas buffers de activacion y audio; en la practica cabe holgadamente en cualquier GPU consumer moderna.
-- GPU recomendadas: cualquier GPU con >= 1 GB de VRAM libre; funciona igualmente en CPU. No requiere A100 ni H100.
-- Cabe en GPU consumer: si, en practicamente cualquier RTX o equivalente; tambien en Apple Silicon via Metal en el motor `ore`.
-- Opciones de despliegue: OpenRamble (motor `ore` en C y Metal), Handy (>= 0.10.0, basado en transcribe.cpp), `transcribe-cli` de transcribe.cpp, y carga manual del GGUF en el directorio de modelos de Handy.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El autor indica que `Q4_K_M` ofrece la carga y la velocidad CPU/GPU mas rapidas y la menor tasa de edicion en Dictation Bench.
+- VRAM/RAM para inferencia: 486 MB (Q4_K_M) y 740 MB (Q8_0) de pesos; el consumo total depende del runtime, pero cabe holgadamente en cualquier equipo.
+- GPU recomendadas: no se especifican modelos concretos en la información disponible; por tamaño, cualquier GPU de consumo (RTX 3060 o superior) o incluso iGPU es suficiente. El modelo está diseñado para ejecutarse también en CPU.
+- Cabe en GPU de consumo: sí, en todas las gamas actuales, y también en móviles (la app OpenRamble lo ejecuta en iPhone y Android).
+- Opciones de despliegue: transcribe.cpp (`transcribe-cli -m openramble-voice-v4-Q4_K_M.gguf speech.wav`), Handy v0.10.0+, app OpenRamble. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 59,1 minutos de audio mixto RU+EN transcritos en 114,9 s con 8 hilos CPU x86_64 (factor de tiempo real aproximado de 0,032, es decir, ~31x más rápido que tiempo real). No se publican cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Formato / despliegue | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| OpenRamble Voice v4 (Q4_K_M) | ~0,6B | 25 europeos | CC-BY-4.0 | GGUF, OpenRamble / Handy / transcribe.cpp | VAD integrado, deteccion automatica de idioma, 486 MB |
-| OpenRamble Voice v3 (Q4_K_M) | ~0,6B | 25 europeos | CC-BY-4.0 | GGUF | Version anterior; peor en griego y cambio de idioma |
-| `nvidia/parakeet-tdt-0.6b-v3` | ~0,6B | no disponible en la informacion | no disponible | pesos originales (no GGUF en esta ficha) | Modelo base declarado; sin cuantizacion GGUF publicada aqui |
-| `moondream/parakeet-ultra` | no disponible | no disponible | no disponible | no disponible | Modelo base declarado en los metadatos del Hub |
+| OpenRamble Voice v4 | 0,6B | No disponible | CC BY 4.0 | GGUF (Q4_K_M, Q8_0) | VAD y detección de idioma integradas; 25 idiomas europeos |
+| Parakeet Ultra (`moondream/parakeet-ultra`) | No disponible | No disponible | CC BY 4.0 | Modelo base del que deriva | Rival declarado en el benchmark; peor en pausas y ruido |
+| Whisper large-v3 | No disponible | No disponible | No disponible en la información | No disponible | Rival declarado; WER 22,05% en CR-Ramble-Pause-EN frente a 12,56–12,77% de Voice v4 |
+| Whisper turbo | No disponible | No disponible | No disponible en la información | No disponible | Rival declarado; 17,71% WER en CR-Ramble-Pause-EN |
+| Qwen3-ASR 1.7B | 1,7B | No disponible | No disponible en la información | No disponible | Rival declarado; ~3x más parámetros y peor en pausas y ruido |
+| Cohere 2.0 | No disponible | No disponible | No disponible en la información | No disponible | Rival declarado; falla gravemente en ruso (114,33% WER en CR-Ramble-Pause-RU) |
 
-No se dispone en la informacion proporcionada de comparativas directas frente a Whisper large-v3, Canary o modelos ASR de otros autores; los unicos datos comparativos publicados son los pares v4 frente a v3 de la tabla de benchmarks.
+Los datos de parámetros, contexto y licencia de los rivales no aparecen en la información proporcionada; solo se dispone de sus resultados en el benchmark de la model card.
 
 ## Limitaciones y advertencias
 
-- Es un modelo exclusivamente ASR: no genera texto libre, no hace razonamiento, no soporta tool calling ni vision.
-- El WER en griego sigue siendo elevado en condiciones ruidosas (33,39% en `X1 el` con `Q4_K_M`, 32,72% con `Q8_0`), aunque mejora notablemente respecto a v3 (46,51%).
-- El WER en ruso con habla superpuesta (talk-over) se situa en 13,60% con `Q4_K_M` y 11,74% con `Q8_0`; no es adecuado para entornos con solapamiento severo de voces.
-- La deteccion automatica de idioma puede confundirse en clips muy cortos o con cambio de idioma frecuente; los benchmarks muestran WER de 9,92% en cambio trilingue EN-RU-EL.
-- La licencia CC-BY-4.0 permite uso comercial con atribucion; es obligatorio acreditar al autor y conservar el aviso de licencia.
-- El modelo se distribuye solo en GGUF; no hay en esta ficha pesos en safetensors ni versiones para frameworks como vLLM o TGI.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-12-15; la validacion comunitaria es practicamente inexistente.
-- El rendimiento se ha medido en Linux x86_64 con el motor `ore`; no hay datos publicados de latencia o throughput en otras plataformas (Windows, Android, iPhone) mas alla de la afirmacion del autor de que funciona en todas ellas.
+- Sesgos conocidos: no se documentan en la información disponible; el entrenamiento con corpus auditados en licencia no garantiza ausencia de sesgos de acento, género o dialecto.
+- Riesgo de alucinación: el modelo puede emitir palabras en segmentos sin habla (10,20 palabras/100 clips en `CR-Sounds-Open` con Q4_K_M y Lock off; 0,00 con Voice Profile), y en `CR-Bystander` sin Voice Profile transcribe locutores ajenos a 141,87/80,92 wpm. Es imprescindible activar Voice Profile o el modo Lock en entornos con varias voces.
+- Limitaciones de idioma: cubre 25 idiomas europeos; no se reportan capacidades fuera de ese conjunto. El rendimiento en griego silencioso (9,88–10,66% WER) es peor que en inglés o ruso.
+- Restricciones de licencia: CC BY 4.0 exige atribución; es compatible con uso comercial siempre que se cite al autor y la licencia. No se indican restricciones adicionales.
+- Caveats para producción: el benchmark es propio del autor y no ha sido replicado por terceros; los resultados de `H-Switch` con Voice Profile no están disponibles porque los clips mezclan locutores; el Q4_K_M pierde algo de precisión frente al Q8_0 (p. ej., 19,93% vs. 3,55% en WER de cambio de idioma EN-RU con Lock off); no se especifica la longitud máxima de audio por inferencia ni el contexto del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mikwiseman/openramble-voice-v4-gguf
-- Codigo fuente, motor y benchmarks: https://github.com/mikwiseman/openramble
-- App OpenRamble (Mac, iPhone, Windows, Linux, Android): https://waiwai.is/ramble
+- Repositorio OpenRamble (código, motor y benchmark Crowded-Rooms): https://github.com/mikwiseman/openramble
+- App OpenRamble: https://waiwai.is/ramble
 - Handy: https://github.com/cjpais/Handy
 - transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
 - Modelo base: https://huggingface.co/moondream/parakeet-ultra
-- Modelo base adicional: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Modelo upstream original: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

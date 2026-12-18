@@ -2,85 +2,84 @@
 
 ## Resumen
 
-`pi05_yam_dispense_liquid_vial` es un checkpoint de robótica de tipo vision-language-action (VLA) publicado por el usuario ElbowPop en Hugging Face. Se trata de un fine-tuning del modelo base `pi05_base` del proyecto openpi (el modelo pi0.5 de Physical Intelligence) sobre demostraciones de teleoperación recogidas en una plataforma bimanual I2RT YAM. El modelo resuelve una única tarea concreta de manipulación: verter líquido de un vial a una taza.
+`pi05_yam_dispense_liquid_vial` es un checkpoint de política robótica publicado por el usuario ElbowPop, derivado de `pi05_base` (la familia pi0.5 de Physical Intelligence) mediante fine-tuning sobre demostraciones de teleoperación. Está entrenado para una única tarea: verter líquido de un vial a una taza con un robot bimanual I2RT YAM, usando tres cámaras (escena y dos muñecas, a 224 px) y acciones en espacio articular con pinza continua.
 
-El checkpoint contiene únicamente los parámetros finales y los assets asociados (estadísticas de normalización), en formato JAX/orbax, con un tamaño de repositorio de 12,4 GB. No incluye el estado del optimizador (`train_state`), por lo que está pensado para inferencia o para reanudar despliegue, no para continuar el entrenamiento directamente.
+El modelo se distribuye como pesos en formato JAX/orbax (unos 12 GB en el repositorio, sin `train_state`), acompañado de las estadísticas de normalización en `assets/local/<dataset>/`. No es un modelo de lenguaje: es una política de imitación que mapea observaciones visuales y estado articular a acciones motoras, pensada para ejecutarse dentro del ecosistema openpi.
 
-La relevancia de esta ficha es acotada: no es un modelo de propósito general ni un modelo de lenguaje, sino un artefacto de investigación aplicada en robótica que demuestra el flujo de trabajo de openpi para adaptar pi0.5 a una tarea de manipulación específica con un robot bimanual y tres cámaras. Su utilidad está restringida a quien disponga del hardware YAM y del fork local de openpi que define la configuración.
+Su relevancia es acotada pero concreta: sirve como ejemplo reproducible de un fine-tuning de pi0.5 para una tarea de manipulación bimanual, y requiere aplicar un parche (`openpi_yam_215abfb.patch`) sobre openpi en el commit 215abfb para cargar la configuración `pi05_yam_dispense_liquid_vial`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) derivada de pi0.5 (openpi); no se detalla la arquitectura interna en la model card |
-| Parametros totales | no disponible (el repo pesa 12,4 GB en formato orbax) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en JAX/orbax, sin variantes GGUF ni safetensors publicadas) |
-| Idiomas soportados | no disponible (las instrucciones de tarea se dan en inglés en el prompt de entrenamiento) |
-| Licencia | no disponible |
-| Formato de pesos | JAX / orbax (checkpoint openpi); incluye `assets/local/<dataset>/` con estadísticas de normalización |
+| Arquitectura | Política robótica pi0.5 (openpi, JAX); detalles internos no disponibles |
+| Parametros totales | No disponible (repositorio de 12,4 GB con parámetros y assets) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica (política de imitación; ventana de observación no especificada) |
+| Tipos de cuantizacion | No disponible (pesos en JAX/orbax, sin cuantización documentada) |
+| Idiomas soportados | No aplica; prompt de texto en inglés: "Pour the liquid from the vial into the cup." |
+| Licencia | No disponible |
+| Formato de pesos | JAX / orbax (checkpoint openpi, parámetros y assets) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `pi05_base`, el checkpoint base de pi0.5 del proyecto openpi, y se ha ajustado mediante fine-tuning sobre 49 episodios de teleoperación (18.740 fotogramas) recogidos en una plataforma bimanual I2RT YAM. La configuración de entrenamiento usa tres cámaras a 224 píxeles (una de escena y dos en las muñecas), acciones en espacio articular y una pinza modelada como valor continuo. El entrenamiento se ejecutó durante 7.000 pasos con un tamaño de lote de 32.
+El checkpoint parte de `pi05_base` y se ha afinado sobre demostraciones de teleoperación recogidas en un rig bimanual I2RT YAM. La entrada consiste en tres cámaras (`cam_high`, `cam_left_wrist`, `cam_right_wrist`) a 224 px, y el estado y la acción se representan como `[l_joint(6), l_gripper, r_joint(6), r_gripper]` en las unidades propias del YAM, con apertura de pinza continua en el rango 0-1 (1 = abierta). No se documenta en la información disponible la arquitectura interna (tipo de transformer, mecanismos de atención, etc.) más allá de la referencia a pi0.5.
 
-La model card no detalla la composición del dataset más allá de la tarea única, ni menciona fases de RLHF, DPO u otras optimizaciones posteriores al ajuste supervisado. Tampoco se especifica la innovación arquitectónica interna de pi0.5 (por ejemplo, mecanismos de atención o decodificación), por lo que cualquier afirmación al respecto sería especulativa. Un detalle técnico relevante es que la configuración `pi05_yam_dispense_liquid_vial` no existe en el repositorio upstream de openpi: proviene de un parche local YAM aplicado sobre el commit 215abfb, concretamente en `src/exp/training/config.py`. Esto implica que la reproducibilidad depende de disponer de ese fork.
+El conjunto de entrenamiento para la tarea "Dispense liquid" consta de 49 episodios y 18.740 fotogramas, con 7.000 pasos de entrenamiento a batch 32. El repositorio contiene el paso final de entrenamiento (parámetros y assets, sin `train_state`) y las estadísticas de normalización usadas durante el entrenamiento en `assets/local/<dataset>/`. No se indica si hubo RL, DPO u otras fases posteriores al aprendizaje por imitación.
 
 ## Capacidades
 
-- Control robótico de manipulación bimanual para una tarea específica: verter líquido de un vial a una taza.
-- Política visuomotora que consume tres flujos de cámara (escena y dos muñecas) a 224 píxeles y emite acciones en espacio articular con pinza continua.
-- Ejecución condicionada por instrucción en lenguaje natural mediante un prompt fijo: "Pour the liquid from the vial into the cup.".
-- Integración con el servidor de políticas de openpi (`scripts/serve_policy.py`) para despliegue en el robot.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, generación de texto, visión general, audio ni otras tareas fuera de la manipulación entrenada.
+- Ejecución de una tarea de manipulación bimanual concreta: verter líquido de un vial a una taza.
+- Política de imitación condicionada por prompt de texto (debe usarse exactamente el prompt de entrenamiento).
+- Procesamiento de tres flujos visuales simultáneos (cámara de escena y dos cámaras de muñeca) a 224 px.
+- Salida de acciones en espacio articular para dos brazos de 6 grados de libertad más pinza continua.
+- Integración con el servidor de políticas de openpi (`scripts/serve_policy.py`).
+- No se documentan capacidades de razonamiento general, generación de texto, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Investigación en imitación visuomotora: servir como referencia reproducible de fine-tuning de pi0.5 sobre una tarea de manipulación concreta, útil para comparar metodologías de adaptación con pocos datos (49 episodios).
-- Despliegue en laboratorio con el rig YAM: ejecutar la política en la plataforma bimanual I2RT YAM para validar el pipeline completo de openpi, desde la captura de demostraciones hasta el servidor de políticas.
-- Benchmark de tareas de vertido: usar la tarea de dispensación de líquido como caso de prueba controlado para medir robustez de políticas VLA en manipulación de objetos deformables o fluidos.
-- Base para fine-tuning adicional: al ser un checkpoint final sin `train_state`, puede servir como inicialización para nuevas tareas dentro del mismo rig, siempre que se reconstruya el estado de entrenamiento.
-- Docencia y formación en robótica: ejemplo práctico de cómo se estructura un repositorio de checkpoint openpi (parámetros, assets, estadísticas de normalización) y cómo se invoca el servidor de políticas.
-- Reproducción de experimentos: comparar el efecto del número de episodios y pasos de entrenamiento (49 episodios, 7.000 pasos, lote 32) en el rendimiento de una tarea de manipulación fina.
+- Automatización de laboratorio: el modelo puede controlar un robot bimanual YAM para transferir líquidos entre recipientes en tareas repetitivas de dosificación, siempre que el entorno y la disposición de los objetos coincidan con las demostraciones de entrenamiento.
+- Investigación en aprendizaje por imitación: sirve como referencia reproducible de fine-tuning de pi0.5 sobre un rig YAM concreto, útil para comparar metodologías de recogida de datos y normalización.
+- Punto de partida para fine-tuning adicional: al incluir el parche de configuración y las estadísticas de normalización, puede reentrenarse para tareas similares de vertido o manipulación de líquidos.
+- Evaluación de políticas bimanuales en simulación o banco de pruebas: el checkpoint permite medir tasas de éxito de una política entrenada con 49 episodios en una tarea de precisión.
+- Demostración de despliegue openpi: el flujo de `serve_policy.py` con `--policy.config=pi05_yam_dispense_liquid_vial` sirve para validar infraestructura de servicio de políticas en JAX.
+- Docencia y formación en robótica: ejemplo completo de pipeline (teleoperación, dataset, entrenamiento, checkpoint, servidor) para explicar el ciclo de vida de una política de imitación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de éxito, métricas de error de posición ni comparaciones cuantitativas con otros checkpoints.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 12,4 GB en orbax, lo que da una cota inferior orientativa del espacio de almacenamiento y de memoria necesaria para cargar los parámetros, sin contar activaciones ni buffers de inferencia.
-- GPU recomendadas: no disponible. El proyecto openpi está orientado a aceleradores con soporte JAX; no se especifican modelos concretos en la model card.
-- Compatibilidad con GPU de consumo: no disponible. El tamaño del checkpoint (12,4 GB) sugiere que no cabe en GPUs de gama de entrada, pero no se confirma.
-- Opciones de despliegue: servidor de políticas de openpi mediante `uv run scripts/serve_policy.py policy:checkpoint --policy.config=pi05_yam_dispense_liquid_vial --policy.dir=<ruta>`. No se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de robótica en JAX.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 12,4 GB, por lo que se necesita al menos esa cantidad de memoria para cargar los pesos completos en JAX/orbax, más el overhead de ejecución.
+- GPU recomendadas: no disponibles en la documentación; por el tamaño del checkpoint, se requiere una GPU con al menos 16 GB de memoria, y previsiblemente GPUs de datacenter (A100, H100) para un servicio cómodo.
+- Cabe en GPU de consumo: no confirmado; el tamaño de 12,4 GB sugiere que podría cargar en GPUs de 16 GB o más, pero no hay datos de consumo real.
+- Opciones de despliegue: servidor de políticas de openpi (`scripts/serve_policy.py`) sobre JAX; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| pi05_yam_dispense_liquid_vial | VLA fine-tuned (pi0.5) | no disponible | no disponible | Vertido de líquido en rig YAM | no disponible | Hugging Face (repo de 12,4 GB) |
-| pi05_base (openpi) | VLA base | no disponible | no disponible | Manipulación general | no disponible en la informacion | Proyecto openpi |
-| Otros checkpoints openpi fine-tuned | VLA fine-tuned | no disponible | no disponible | Tareas específicas | variable | Hugging Face / openpi |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `pi05_yam_dispense_liquid_vial` | Política robótica pi0.5 fine-tuned | No disponible (repo 12,4 GB) | No aplica | No disponible | Hugging Face, requiere parche openpi |
+| `pi05_base` (openpi) | Política robótica base pi0.5 | No disponible | No aplica | No disponible en la información | Repositorio openpi de Physical Intelligence |
+| Otras políticas YAM de openpi | Políticas fine-tuned para rig YAM | No disponible | No aplica | No disponible | Configuraciones incluidas en el parche del repositorio |
 
-No se dispone de datos cuantitativos de rendimiento para establecer una comparación numérica con alternativas. La comparación se limita a categoría, formato y disponibilidad.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de tarea única: solo se ha entrenado para verter líquido de un vial a una taza; no generaliza a otras tareas sin nuevo fine-tuning.
-- Dependencia de un fork local: la configuración `pi05_yam_dispense_liquid_vial` no está en openpi upstream y requiere el parche YAM sobre el commit 215abfb, lo que limita la reproducibilidad.
-- Prompt fijo: la model card exige usar exactamente el prompt de entrenamiento ("Pour the liquid from the vial into the cup."); variaciones pueden degradar el comportamiento.
-- Sin `train_state`: el checkpoint no permite reanudar el entrenamiento tal cual; solo inferencia o inicialización.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribución.
-- Idiomas no disponibles: no se documenta soporte multilingüe en las instrucciones.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible; en robótica, esto se traduce en posibles acciones erróneas o inseguras en entornos no vistos.
-- Sin métricas publicadas: no hay tasas de éxito ni validación cuantitativa que respalden el rendimiento en producción.
-- Requiere hardware específico (rig I2RT YAM, tres cámaras a 224 px) para un despliegue real.
+- Entrenado para una única tarea y un único rig (I2RT YAM bimanual); no generaliza a otras tareas, robots o disposiciones de cámara sin reentrenamiento.
+- Requiere usar exactamente el prompt de entrenamiento ("Pour the liquid from the vial into the cup."); otros prompts pueden degradar el comportamiento.
+- Depende de un parche específico (`openpi_yam_215abfb.patch`) y del commit 215abfb de openpi; versiones distintas pueden no cargar la configuración.
+- Solo se publica el paso final de entrenamiento, sin `train_state`, lo que impide reanudar el entrenamiento desde este checkpoint.
+- Con 49 episodios y 18.740 fotogramas, el dataset es pequeño; cabe esperar sensibilidad a cambios de iluminación, posición de objetos y condiciones no vistas.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
+- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de acciones erróneas o inseguras en entornos físicos; se recomienda supervisión y límites de seguridad en el robot.
+- No se documentan sesgos, idiomas ni métricas de evaluación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ElbowPop/pi05_yam_dispense_liquid_vial
-- Proyecto openpi (referenciado en la model card): no se proporciona URL explícita en la información disponible; el commit citado es 215abfb.
-- Modelo base `pi05_base`: referenciado en la model card, sin URL explícita.
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Repositorio openpi: https://github.com/Physical-Intelligence/openpi
+- Parche de configuración: `openpi_yam_215abfb.patch` incluido en el repositorio de Hugging Face

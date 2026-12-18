@@ -2,58 +2,48 @@
 
 ## Resumen
 
-`pi0_5_jax_b2d_ur5_rh56dfx_3_b128_60k` es un modelo de visión-lenguaje-acción (VLA) para robótica, publicado por el usuario Myungkyu en Hugging Face. Se trata de un fine-tune completo del checkpoint base `lerobot/pi05_base` (Pi0.5) sobre un subconjunto del dataset Bench2Dex (`Bench2Dex/teleopdata`), concretamente el escenario `ur5_rh56dfx_3` con demos de replay-generalization y cuatro vistas de cámara. El modelo se enmarca en la familia de políticas Pi0.5 y se ejecuta sobre el stack openpi en JAX, con un adaptador propio (XPolicyLab Pi_05) y la receta RoboDojo `pi05_base_aloha_full_sim_arx-x5_seed_0`.
+`pi0_5_jax_b2d_ur5_rh56dfx_3_b128_60k` es un checkpoint de ajuste fino completo del modelo de vision-lenguaje-accion (VLA) Pi0.5 de Physical Intelligence, entrenado en JAX sobre el framework openpi. Lo publica el usuario Myungkyu como baseline "vanilla" para el conjunto de datos Bench2Dex, concretamente para el escenario `ur5_rh56dfx_3` (brazo UR5 con mano diestra RH56DFX), con datos de teleoperacion y generalizacion por replay.
 
-El modelo resuelve el problema de generar acciones motrices absolutas para un brazo UR5 equipado con mano robótica RH56DFX, a partir de imágenes estéreo y de muñeca, el estado articular actual y una descripción textual de la escena. Es relevante como baseline reproducible ("vanilla baseline") para el benchmark Bench2Dex, y por publicar checkpoints intermedios con sumas de verificación, lo que facilita la reproducibilidad y el análisis de la evolución del entrenamiento.
+El modelo parte de los parametros JAX `pi05_base` (no del release PyTorch `lerobot/pi05_base`) y se ha entrenado durante 60000 pasos con batch 128, EMA 0.99 y chunk de accion de 50. Recibe cuatro vistas de camara de 224x224 (estereo izquierda/derecha y muñeca izquierda/derecha), el estado articular activo en orden canonico y una descripcion textual de la escena (hasta 280 tokens de prompt), y devuelve objetivos articulares absolutos rellenados con ceros hasta 32 dimensiones.
 
-La arquitectura subyacente es Pi0.5, un transformer VLA que combina un backbone preentrenado con un tokenizador y una cabeza de acción; el fine-tune se realizó con batch 128, 60.000 pasos, chunk de acción 50 y EMA 0.99. El repositorio ocupa 49,8 GB e incluye pesos en formato orbax (params/), no en safetensors ni GGUF.
+Es relevante porque documenta una receta reproducible de fine-tuning de Pi0.5 en JAX para manipulacion robotica bimanual/dual-view, con checkpoints intermedios publicados (pasos 15000, 30000 y 45000) que permiten estudiar la evolucion del entrenamiento y servir como referencia comparativa frente a otros metodos en Bench2Dex.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pi0.5 (VLA transformer) sobre openpi en JAX; adaptador XPolicyLab Pi_05 |
+| Arquitectura | VLA Pi0.5 (transformer vision-lenguaje-accion) sobre openpi en JAX |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 280 tokens de prompt (configuracion del fine-tune) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (prompt de hasta 280 tokens segun la model card) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (prompts en lenguaje natural, idioma no especificado) |
+| Idiomas soportados | no disponible (entrada textual en descripcion de escena) |
 | Licencia | no disponible |
-| Formato de pesos | orbax (params/), checkpoints intermedios por paso |
-| Modelo base | lerobot/pi05_base |
-| Dataset de entrenamiento | Bench2Dex/teleopdata (escenario ur5_rh56dfx_3) |
-| Entradas | 4 vistas 224x224 (estéreo izq/der + muñeca izq/der), estado articular, descripcion de escena |
-| Salidas | objetivos absolutos de articulaciones (zero-padded a 32) |
-| Pasos de entrenamiento | 60.000 (batch 128), EMA 0.99 |
-| Chunk de accion | 50 |
-| Normalizacion | quantile norm (assets/ur5_rh56dfx_sim/norm_stats.json) |
-| Tamano del repo | 49,8 GB |
+| Formato de pesos | Orbax (JAX); checkpoints intermedios en `checkpoints/step-*` con SHA256SUMS |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune completo del checkpoint `gs://openpi-assets/checkpoints/pi05_base` siguiendo la receta RoboDojo `pi05_base_aloha_full_sim_arx-x5_seed_0`, adaptada al camino de datos del fork de Bench2Dex. La política Pi0.5 procesa cuatro vistas de imagen de 224x224 (estéreo izquierdo y derecho, más muñeca izquierda y derecha), el estado de las articulaciones activas en orden canónico del registro y una descripción textual de la escena, y emite objetivos absolutos para esas mismas articulaciones, con zero-padding hasta 32 dimensiones. El prompt se limita a 280 tokens.
+El modelo es un ajuste fino completo de Pi0.5 sobre la implementacion JAX de openpi (vendorizada en el adaptador Pi_05 de XPolicyLab). Sigue la receta `pi05_base_aloha_full_sim_arx-x5_seed_0` de RoboDojo, con batch 128, 60000 pasos de optimizador, chunk de accion de 50 y EMA 0.99. Los pesos finales son los pesos EMA almacenados en `params/` en formato Orbax; el estado del optimizador no se incluye.
 
-El entrenamiento se realizó con optimizador de batch 128 durante 60.000 pasos, con chunk de acción de 50 y pesos EMA (0.99) almacenados en `params/` en formato orbax. Se aplicó normalización por cuantiles con las estadísticas del escenario simulado `ur5_rh56dfx_sim`. El repositorio incluye checkpoints intermedios en los pasos 15.000, 30.000 y 45.000, cada uno con su propio fichero `SHA256SUMS`, aunque el estado del optimizador no se incluye en ninguno de ellos. La configuración de openpi asociada es `pi05jax_bench2dex` (en `openpi.json`), y las configs referencian el backbone y el tokenizador base por su hub id.
+La entrada combina cuatro imagenes de 224x224 (estereo izquierda y derecha, mas camaras de muñeca izquierda y derecha), el estado de las articulaciones activas en orden canonico del registro y una descripcion textual de la escena. La salida son objetivos articulares absolutos para esas mismas articulaciones, rellenados con ceros hasta 32 dimensiones. Se aplica normalizacion por cuantiles con estadisticas en `assets/ur5_rh56dfx_sim/norm_stats.json`. El conjunto de datos es la exportacion LeRobot de `Bench2Dex/teleopdata` en el escenario `ur5_rh56dfx_3`, con demostraciones de teleoperacion y generalizacion por replay. No se detalla el numero de tokens ni la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO (en un VLA de control no es lo habitual).
 
 ## Capacidades
 
-- Generacion de acciones roboticas: produce objetivos absolutos de articulaciones para un brazo UR5 con mano RH56DFX a partir de observaciones visuales y de estado.
-- Percepcion multi-vista: procesa simultaneamente imagenes estéreo izquierda/derecha y de muñeca izquierda/derecha, lo que permite razonamiento espacial y de profundidad.
-- Condicionamiento por lenguaje: acepta una descripcion textual de la escena como prompt (hasta 280 tokens) para guiar la politica.
-- Control de imitacion (behavior cloning): entrenado sobre demos de teleoperacion, reproduce trayectorias y objetivos articulares.
-- Generalizacion de replay: el escenario `ur5_rh56dfx_3` corresponde a demos de replay-generalization, orientadas a evaluar la robustez ante variaciones.
-- Checkpoints intermedios: permite evaluar el rendimiento en distintos puntos del entrenamiento (15k, 30k, 45k, 60k).
-- No se documentan capacidades de tool calling, agentes multi-paso, vision general, audio ni modo thinking; el modelo es especifico de robotica.
+- Generacion de acciones de control robotico: produce objetivos articulares absolutos para un brazo UR5 con mano RH56DFX a partir de observaciones visuales y estado articular.
+- Fusion multimodal de cuatro vistas de camara (estereo y muñecas) con estado proprioceptivo y prompt textual de escena.
+- Condicionamiento por lenguaje: acepta una descripcion textual de la escena de hasta 280 tokens.
+- Control por chunks de accion: predice secuencias de 50 pasos de accion por inferencia.
+- Ejecucion en JAX/openpi, con pesos Orbax y checkpoints intermedios para analisis de convergencia.
+- No se documentan capacidades de tool calling, agentes multi-paso, vision generica, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Baseline de referencia en Bench2Dex: sirve como punto de comparacion "vanilla" para investigaciones que propongan mejoras sobre el mismo escenario `ur5_rh56dfx_3`, gracias a su receta y checkpoints publicados.
-- Manipulacion robotica con UR5 y mano RH56DFX: despliegue de la politica para tareas de agarre y manipulacion en simulacion o en banco de pruebas, usando las cuatro vistas y el estado articular como entrada.
-- Investigacion en aprendizaje por imitacion: analisis de la evolucion del entrenamiento comparando los checkpoints de 15k, 30k, 45k y 60k pasos para estudiar convergencia y sobreajuste.
-- Reproduccion de experimentos: la inclusion de `SHA256SUMS` por checkpoint y de la configuracion openpi `pi05jax_bench2dex` permite replicar exactamente la inferencia.
-- Evaluacion de generalizacion visual: el uso de vistas estéreo y de muñeca permite estudiar como afecta la oclusion o el cambio de punto de vista a la politica.
-- Integracion en pipelines de robotica con JAX/openpi: el formato orbax y la configuracion del adaptador XPolicyLab facilitan su carga en infraestructura de investigacion existente.
-- Estudio de normalizacion por cuantiles: las estadisticas publicadas (`norm_stats.json`) permiten analizar el efecto de la normalizacion en el espacio de acciones.
+- Baseline de investigacion en Bench2Dex: usar este checkpoint como referencia "vanilla" para comparar metodos propuestos en el escenario `ur5_rh56dfx_3` con las mismas entradas (cuatro vistas, estado articular, prompt de escena) y la misma metrica de evaluacion.
+- Reentrenamiento y ablation: los checkpoints intermedios (15000, 30000, 45000) permiten estudiar curvas de aprendizaje y elegir el punto de convergencia optimo antes de desplegar.
+- Manipulacion con brazo UR5 y mano diestra: ejecutar politicas de agarre y colocacion en simulacion o en banco real con la configuracion `ur5_rh56dfx_3`, aprovechando la normalizacion por cuantiles incluida.
+- Generacion de datos sinteticos de politica: rodar el modelo en bucle cerrado sobre el simulador para producir trayectorias etiquetadas que alimenten otros entrenamientos o evaluaciones.
+- Estudio de generalizacion por replay: evaluar como el modelo responde a variaciones de escena descritas en el prompt textual y a cambios en las vistas de camara.
+- Integracion en pipelines openpi/JAX: servir el checkpoint con la configuracion `pi05jax_bench2dex` (openpi.json) dentro de un stack de evaluacion robotica existente.
 
 ## Benchmarks y rendimiento
 
@@ -61,36 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el tamano del repositorio (49,8 GB) incluye pesos y checkpoints intermedios, no solo el checkpoint final.
-- GPU recomendadas: no disponible; al tratarse de un modelo JAX/orbax con backbone Pi0.5, se requiere una GPU compatible con JAX y suficiente memoria para cargar los pesos, pero no se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: openpi (JAX) con la configuracion `pi05jax_bench2dex`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para este tipo de politica VLA.
-- Latencia y throughput: no disponibles.
+- Tamano del repositorio: 49.8 GB, incluyendo el checkpoint final y tres checkpoints intermedios; el checkpoint final solo puede descargarse con `ignore_patterns="checkpoints/*"`.
+- VRAM estimada para inferencia: no disponible en la model card. Al tratarse de un VLA Pi0.5 con cuatro vistas de 224x224 y chunk de 50, se espera un requisito de GPU de gama alta, pero no hay cifras publicadas.
+- GPU recomendadas: no disponible. Por el stack JAX/openpi y el tamano del checkpoint, el despliegue tipico se realiza en GPU de datacenter (A100/H100), aunque no se confirma en la informacion.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: openpi en JAX con pesos Orbax; la configuracion `pi05jax_bench2dex` (openpi.json) y la carga via `snapshot_download` de Hugging Face con `allow_patterns`/`ignore_patterns`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pi0_5_jax_b2d_ur5_rh56dfx_3_b128_60k | no disponible | 280 tokens de prompt | VLA robotica (UR5 + RH56DFX) | no disponible | Hugging Face (Myungkyu) |
-| lerobot/pi05_base | no disponible | no disponible | VLA robotica base | no disponible | Hugging Face (lerobot) |
-| Otros baselines Bench2Dex | no disponible | no disponible | VLA robotica | no disponible | no disponible |
+| `pi0_5_jax_b2d_ur5_rh56dfx_3_b128_60k` | no disponible | no disponible (prompt 280 tokens) | no disponible | no disponible | Hugging Face (repo 49.8 GB, checkpoints intermedios) |
+| `lerobot/pi05_base` | no disponible | no disponible | no disponible | no disponible | Hugging Face (release PyTorch de Pi0.5) |
+| `pi05_base` (openpi, `gs://openpi-assets/checkpoints/pi05_base`) | no disponible | no disponible | no disponible | no disponible | Google Cloud Storage, sin repo en Hub |
 
-No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la informacion proporcionada.
+No se dispone de datos numericos de rendimiento ni de parametros para establecer una comparativa cuantitativa; la diferencia principal documentada es el origen de los pesos (JAX frente a PyTorch) y el ajuste fino especifico sobre Bench2Dex.
 
 ## Limitaciones y advertencias
 
-- Especificidad de hardware: el modelo esta entrenado para el escenario `ur5_rh56dfx_3` (UR5 + mano RH56DFX); no es directamente transferible a otras configuraciones roboticas sin reentrenamiento.
-- Dominio simulado: las estadisticas de normalizacion provienen de `ur5_rh56dfx_sim`, por lo que el gap sim-a-real no esta caracterizado en la informacion disponible.
-- Licencia no disponible: no se puede confirmar el uso comercial; debe verificarse antes de cualquier despliegue en produccion.
-- Idiomas no disponibles: no se especifica que idiomas admite el prompt de descripcion de escena.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
-- Riesgo de sobreajuste a las demos: al ser un fine-tune sobre un subconjunto concreto de Bench2Dex, la generalizacion fuera de la distribucion de teleoperacion no esta documentada.
-- Estado del optimizador no incluido: los checkpoints no permiten reanudar el entrenamiento, solo inferencia o evaluacion.
-- Repositorio de gran tamano (49,8 GB): requiere descarga selectiva mediante `allow_patterns` o `ignore_patterns` para evitar transferir todos los checkpoints.
-- Sin datos de sesgos, alucinacion o limitaciones de contexto mas alla de los 280 tokens de prompt.
+- Licencia no disponible: no se puede confirmar el uso comercial permitido; conviene verificar con el autor antes de produccion.
+- Modelo especializado en un unico escenario (`ur5_rh56dfx_3`) y en el dataset Bench2Dex/teleopdata; no se garantiza transferencia a otras morfologias o tareas.
+- Entrada limitada a cuatro vistas de 224x224 y prompt de hasta 280 tokens; escenas fuera de esa configuracion no estan soportadas por la receta.
+- Salida de 32 dimensiones con relleno de ceros: las articulaciones inactivas se rellenan y deben interpretarse correctamente en el controlador.
+- No se incluye el estado del optimizador en el checkpoint final ni en los intermedios, por lo que no es posible reanudar el entrenamiento exactamente desde estos pesos.
+- No hay informacion sobre sesgos, tasas de alucinacion ni evaluacion en banco real; el autor lo etiqueta como baseline "vanilla", sin afirmaciones de rendimiento.
+- El checkpoint base es `pi05_base` en JAX (GCS), no `lerobot/pi05_base`; mezclar pesos o configuraciones de ambos puede producir errores de carga.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Myungkyu/pi0_5_jax_b2d_ur5_rh56dfx_3_b128_60k
-- Modelo base: https://huggingface.co/lerobot/pi05_base
+- Modelo en Hugging Face: https://huggingface.co/Myungkyu/pi0_5_jax_b2d_ur5_rh56dfx_3_b128_60k
 - Dataset: https://huggingface.co/datasets/Bench2Dex/teleopdata
+- Modelo base en LeRobot (PyTorch): https://huggingface.co/lerobot/pi05_base
+- Checkpoint base openpi (JAX): gs://openpi-assets/checkpoints/pi05_base
+- Repositorio openpi: no disponible en la informacion proporcionada
+- Paper o blog de Pi0.5: no disponible en la informacion proporcionada

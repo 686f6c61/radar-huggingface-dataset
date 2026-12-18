@@ -2,71 +2,78 @@
 
 ## Resumen
 
-RegFM es un modelo de fundación (foundation model) para la regulación transcripcional humana, desarrollado por Zijing Gao y colaboradores (contacto en Tsinghua University) y publicado bajo licencia MIT. El modelo trata la regulación génica como un diálogo entre secuencias cis-reguladoras (CREs) y reguladores trans (factores de transcripción y reguladores de cromatina), acoplando representaciones de CRE de largo alcance con la actividad de TF/CR. Está entrenado con perfiles transcriptómicos a gran escala de ENCODE y CELLxGENE, y aprende representaciones regulatorias centradas en genes que generalizan a contextos celulares no vistos.
+RegFM (Regulatory Foundation Model) es un modelo fundacional de regulacion genica desarrollado por Zijing Gao (Deku21) que predice la expresion genica modelando conjuntamente secuencias cis-DNA de largo alcance y contexto celular trans. El modelo combina un codificador de DNA a escala de megabases mediante atencion dilatada con un modulo de contexto trans que integra senales de factores de transcripcion (TF) y de expresion, fusionandolas mediante cross-attention para obtener predicciones de expresion sensibles al tipo celular.
 
-La arquitectura concreta (número de parámetros, tipo de red, etc.) no se detalla en la información disponible, pero el repositorio de Hugging Face ocupa 18,8 GB, lo que sugiere un modelo de tamaño considerable. Está implementado en PyTorch y su pipeline se clasifica como "other" (no es un modelo de lenguaje estándar). Su relevancia radica en que aborda un problema central en genómica: predecir la expresión génica a partir de secuencia y contexto celular, con aplicaciones en anotación de elementos reguladores, respuesta a perturbaciones y análisis interpretable de interacciones cis-trans.
+El modelo se publica bajo licencia MIT, esta implementado en PyTorch y se distribuye a traves de Hugging Face con un repositorio de 35,7 GB. Su relevancia actual reside en su capacidad para predecir la expresion genica de forma interpretable, anotar elementos reguladores cis (CRE), predecir respuestas a perturbaciones regulatorias y ofrecer una vista interpretable de las interacciones cis-trans. El checkpoint se carga desde el Hub con `RegFM.from_pretrained("Deku21/RegFM")` y la inferencia de una sola consulta tarda del orden de unos pocos segundos en una GPU NVIDIA convencional una vez cacheados los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (framework PyTorch) |
+| Arquitectura | Transformer con atencion dilatada (cis-DNA) + transformer de contexto trans, fusionados mediante cross-attention |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | DNA: hasta 71.680 tokens (`--max_dna_seq_length`); TF/expresion: hasta 2.112 tokens (`--max_seq_length`) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Idiomas soportados | en (ingles; el dominio es secuencia genomica, no texto natural) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 18,8 GB, probablemente safetensors o binarios PyTorch) |
+| Formato de pesos | Checkpoints PyTorch cargados via `from_pretrained` (libreria `regfm` / `transformers` vendorizado) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe RegFM como un modelo "consciente del contexto" que modela la regulación transcripcional como un diálogo entre secuencias cis-reguladoras (CREs) y reguladores trans (factores de transcripción y reguladores de cromatina). Esto implica una arquitectura que combina representaciones de secuencia de ADN de largo alcance (posiblemente mediante redes convolucionales o transformers) con señales de actividad de TF/CR específicas del contexto celular. El modelo se entrena con perfiles transcriptómicos de ENCODE y CELLxGENE, dos recursos masivos de datos genómicos y de expresión génica. No se especifican detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se utilizaron técnicas como RLHF o DPO. La innovación principal declarada es el acoplamiento de representaciones de CRE de largo alcance con la actividad de reguladores trans, lo que permite generalizar a contextos celulares no vistos.
+RegFM es un modelo fundacional de dos torres. La torre cis procesa secuencias de DNA de hasta 71.680 tokens mediante atencion dilatada, lo que le permite capturar dependencias reguladoras de largo alcance a escala de megabases. La torre trans procesa senales de factores de transcripcion y expresion (secuencias de hasta 2.112 tokens, con un vector de expresion de longitud 2.103 en el orden `model.tfcr_order`) mediante un transformer de contexto. Ambas representaciones se combinan mediante cross-attention para producir una prediccion de expresion condicionada al tipo celular.
+
+El entrenamiento se realiza con el script `scripts/run_train.sh` y el modo `--task_name genepred`, con soporte para entrenamiento, evaluacion y prediccion (`--do_train`, `--do_eval`, `--do_predict`). El modelo dispone de variantes de checkpoint (`variant="HVG"` o `"AllProtein"`, con PBMC por defecto) y tokenizadores especificos para TF (`vocab.txt`), expresion (`vocab.txt`) y DNA (`.json`). No se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Predicción de expresión génica en contextos celulares no vistos (por ejemplo, tipos celulares no incluidos en el entrenamiento).
-- Anotación de elementos cis-reguladores (CREs) a partir de secuencia y contexto.
-- Análisis de promotores bivalentes y de sensibilidad a dosis génica.
-- Predicción de respuesta a perturbaciones (por ejemplo, knockout o sobreexpresión de factores de transcripción).
-- Análisis interpretable de interacciones cis-trans regulatorias, permitiendo identificar qué secuencias y qué factores contribuyen a la regulación de un gen.
-- Representaciones regulatorias centradas en genes que pueden usarse como características para tareas downstream.
+- Prediccion de expresion genica acoplando secuencias reguladoras cis de largo alcance con reguladores trans (TF/CR) de forma dependiente del contexto celular.
+- Anotacion funcional del genoma: anotacion y caracterizacion de elementos reguladores cis (CRE) a partir de las representaciones regulatorias aprendidas.
+- Prediccion de respuesta a perturbaciones: prediccion de respuestas transcripcionales bajo perturbaciones regulatorias.
+- Interpretabilidad: vista interpretable de las interacciones regulatorias cis-trans.
+- Soporte de variantes de checkpoint (`HVG`, `AllProtein`, PBMC por defecto).
+- Inferencia de una sola consulta y prediccion por lotes (salida en `pred_results_{save_name}.npy`).
+- No se mencionan capacidades de generacion de texto, codigo, matematicas, vision, tool calling ni agentes, propias de modelos de lenguaje generales.
 
 ## Casos de uso
 
-- Predicción de expresión génica en tipos celulares raros o no caracterizados: dado un perfil de cromatina y actividad de TF/CR, RegFM puede estimar la expresión de genes en contextos donde no hay datos transcriptómicos directos, útil para estudios de diferenciación celular o desarrollo.
-- Anotación de elementos cis-reguladores en genomas: el modelo puede identificar regiones reguladoras (promotores, enhancers) a partir de secuencia y contexto, facilitando la interpretación de variantes no codificantes asociadas a enfermedades.
-- Análisis de promotores bivalentes: RegFM puede ayudar a identificar promotores que mantienen marcas tanto activas como represivas, relevantes en biología de células madre y cáncer.
-- Predicción de respuesta a perturbaciones: al modelar la actividad de TF/CR, el modelo puede anticipar cómo cambios en la expresión de un factor de transcripción afectan a la expresión génica global, útil para diseño de experimentos CRISPR o terapias génicas.
-- Interpretación de interacciones reguladoras: las representaciones aprendidas permiten descomponer qué elementos cis y qué factores trans contribuyen a la regulación de un gen concreto, apoyando la generación de hipótesis mecanísticas.
-- Integración multi-ómica: las representaciones de RegFM pueden combinarse con datos de ATAC-seq, ChIP-seq o metilación para construir modelos predictivos de fenotipos celulares.
+- Prediccion de expresion genica por tipo celular: dado un gen, su secuencia de DNA cis y la matriz de expresion TF/CR de un tipo celular, RegFM predice la expresion de ese gen. Es adecuado porque modela explicitamente el contexto trans celular, lo que permite generalizar a tipos celulares no vistos (el demo incluye un tipo celular held-out, CD8 TEM 1).
+- Anotacion de elementos reguladores cis: a partir de las representaciones aprendidas, el modelo permite caracterizar CREs en regiones genomicas de hasta 71.680 tokens, util para priorizar variantes no codificantes.
+- Prediccion de respuesta a perturbaciones regulatorias: simular el efecto transcripcional de alterar factores de transcripcion o elementos reguladores, util en estudios de perturbacion in silico.
+- Analisis de interpretabilidad cis-trans: inspeccionar que señales trans y que regiones cis contribuyen a la prediccion de un gen concreto, para generar hipotesis mecanisticas.
+- Prediccion por lotes a escala de genoma: mediante `scripts/run_predict.sh` y el modo `--do_predict`, generar predicciones de expresion para muchos genes y condiciones en un solo pipeline, con salida en `.npy`.
+- Investigacion en genomica funcional: usar el modelo como backbone fundacional para tareas downstream de regulacion genica, aprovechando los checkpoints preentrenados y la licencia MIT para adaptacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un demo de "leave-one-out" en PBMC (predecir CD8 TEM 1), pero no se proporcionan métricas numéricas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible oficialmente. El tamaño del repositorio (18,8 GB) sugiere que el modelo podría requerir al menos 20-40 GB de VRAM en precisión completa (fp32), y posiblemente 10-20 GB en cuantización de 8 bits, pero esto es una estimación no confirmada.
-- GPU recomendadas: no hay especificaciones oficiales. Para inferencia en fp32, una GPU con 24 GB o más (RTX 3090/4090, A10G, A100) sería necesaria. Con cuantización, podría caber en GPUs de 16 GB.
-- Si cabe en consumer GPU: probablemente sí con cuantización (por ejemplo, GGUF o int8), pero no hay confirmación.
-- Opciones de despliegue: al ser un modelo PyTorch, puede servirse con vLLM, TGI o directamente con PyTorch. No se menciona soporte para llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- GPU NVIDIA convencional con soporte CUDA; el autor indica que no se requiere hardware no estandar.
+- Entorno probado: Ubuntu 26.04 LTS, Python 3.11.8, PyTorch 2.2.2, CUDA 11.8, cuDNN 12, transformers 4.36.0.
+- Checkpoint de aproximadamente 1,2 GB descargado en la primera llamada a `RegFM.from_pretrained`; el repositorio completo ocupa 35,7 GB.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo se ejecuta con `device="cuda"` en una GPU NVIDIA estandar.
+- Latencia: una consulta individual o un batch de uno tarda del orden de unos pocos segundos una vez cacheados los pesos; la primera llamada es mas lenta por la descarga y el calentamiento de CUDA.
+- Opciones de despliegue: libreria `regfm` instalada con `pip install -e .` (incluye `transformers` vendorizado en `src/transformers`) o `pip install git+https://github.com/ZjGaothu/RegFM.git`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en el ámbito de la regulación transcripcional humana. Existen otros modelos de genómica como Enformer, Basenji o scGPT, pero no se han encontrado comparaciones directas con RegFM en la información proporcionada. Se recomienda consultar la literatura reciente para establecer comparativas.
+No se dispone de datos de modelos comparables en la informacion proporcionada (ni parametros, ni contexto, ni rendimiento de alternativas como Enformer, Borzoi o Geneformer). No disponible.
 
 ## Limitaciones y advertencias
 
-- No se han documentado sesgos específicos, pero al entrenarse con datos de ENCODE y CELLxGENE, que provienen principalmente de líneas celulares y tejidos humanos comunes, el modelo puede tener un rendimiento inferior en contextos celulares poco representados (por ejemplo, tejidos raros o estados patológicos).
-- Riesgo de alucinación: al ser un modelo de regresión/predicción, no genera texto, pero las predicciones de expresión génica pueden ser inexactas en contextos muy alejados del entrenamiento.
-- Limitaciones de contexto: la longitud de contexto no está especificada; los elementos cis-reguladores de largo alcance pueden requerir ventanas de secuencia amplias, y no se sabe si el modelo las maneja adecuadamente.
-- Restricciones de licencia: la licencia MIT permite uso comercial sin restricciones, pero el modelo es de investigación y no se garantiza su precisión para uso clínico o diagnóstico.
-- Caveat para producción: no hay información sobre estabilidad numérica, versionado de pesos, ni soporte oficial. El modelo parece estar en fase de investigación (preprint bioRxiv 2026).
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto; el modelo es predictivo sobre secuencias genomicas, pero sus predicciones deben validarse experimentalmente.
+- Limitaciones de contexto: la secuencia de DNA esta acotada a `--max_dna_seq_length` (por ejemplo, 71.680 tokens) y las senales TF/expresion a `--max_seq_length` (por ejemplo, 2.112 tokens); las predicciones fuera de esos rangos no estan soportadas.
+- Idioma: el modelo esta orientado a secuencia genomica y datos en ingles; no es un modelo multilingue de texto natural.
+- Restricciones de licencia: MIT, permite uso comercial con atribucion; el autor solicita citar el preprint de bioRxiv si se usa en investigacion.
+- Caveats de produccion: el entorno esta probado en Ubuntu 26.04 LTS con CUDA 11.8 y PyTorch 2.2.2; la instalacion vendoriza `transformers` en `src/transformers`, lo que puede entrar en conflicto con instalaciones existentes de `transformers`. La entrada trans requiere respetar el orden exacto `model.tfcr_order` (longitud 2.103). Los scripts de entrenamiento y prediccion requieren rellenar rutas manualmente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Deku21/RegFM
-- GitHub (código y demo): https://github.com/ZjGaothu/RegFM
+- Modelo en Hugging Face: https://huggingface.co/Deku21/RegFM
+- Directorio de datos (ejemplo CD8 TEM 1): https://huggingface.co/Deku21/RegFM/tree/main/data
+- Repositorio de codigo: https://github.com/ZjGaothu/RegFM
+- Preprint (bioRxiv): https://doi.org/10.64898/2026.08.17.744355
 - Contacto: gzj21@mails.tsinghua.edu.cn

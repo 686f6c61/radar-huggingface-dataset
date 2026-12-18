@@ -2,90 +2,90 @@
 
 ## Resumen
 
-ULTRON-27B-S es un conjunto de adaptadores LoRA publicados por Mohammed Mubashir Uddin Faraz (equipo ULTRON, curso WPI CS541, otoño 2026) sobre el modelo base Qwen/Qwen3.8-27B. Se trata del brazo "S" de un estudio registrado de autoentrenamiento verificado: el adaptador se entrena únicamente con entropía cruzada sobre soluciones del propio estudiante que han sido validadas como correctas, sin término de destilación procedente de un profesor. El repositorio contiene tres adaptadores finales (pares de semilla 0, 1 y 2) en el paso 295, cada uno en su subcarpeta correspondiente.
+ULTRON-27B-S es un conjunto de adaptadores LoRA publicados por MOHDMUBASHIR (proyecto ULTRON, curso CS541 de WPI, otoño de 2026) sobre el modelo base Qwen/Qwen3.8-27B. Se trata del brazo "S" de un estudio registrado de autoentrenamiento verificado (*verified self-training*), en el que el estudiante se entrena con entropía cruzada sobre sus propias soluciones consideradas correctas, sin término de profesor (teacher). El repositorio contiene tres adaptadores finales, uno por par de semillas (pair-0, pair-1 y pair-2), todos en el paso 295.
 
-El modelo no es un modelo completo, sino un artefacto de investigación: adaptadores LoRA de rango 16 y alpha 32 aplicados sobre todas las capas lineales del base, entrenados con 4-bit NF4 con doble cuantización y cómputo en BF16. El tamaño del repositorio es de 1,4 GB, lo que refleja únicamente los pesos de los adaptadores, no el modelo base, que debe descargarse por separado en la revisión exacta indicada por el autor.
+El modelo no es un modelo completo, sino adaptadores PEFT (LoRA con r=16, alpha=32, dropout=0 y todas las capas lineales) que deben cargarse sobre Qwen/Qwen3.8-27B en una revisión concreta. El entrenamiento se realizó en 4 bits NF4 con doble cuantización y cómputo en BF16, con un pico de learning rate de 1e-5, decaimiento coseno, AdamW, una época y micro-batch 1. El conjunto de datos son soluciones verificadas a problemas de programación públicos.
 
-Su relevancia es metodológica más que de producto: documenta un protocolo de autoentrenamiento verificado con integridad criptográfica (MANIFEST.tsv con sha256 de cada fichero) y con un análisis confirmatorio que, según el propio autor, no llegó a completarse. No debe evaluarse como un modelo listo para producción, sino como un artefacto reproducible de un estudio académico sobre destilación y autoentrenamiento en modelos de razonamiento.
+Su relevancia es limitada y de carácter académico: es un artefacto de investigación sin ajuste de seguridad, con 0 descargas y 0 likes en el momento de la consulta, y el propio autor indica que el análisis confirmatorio del estudio (K=2) no se completó. No se publican resultados de benchmarks ni métricas de rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.8-27B; r=16, alpha=32, dropout=0, todas las capas lineales |
-| Parametros totales | No disponible (el repositorio solo contiene adaptadores; el base es de 27B según su denominación) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del base Qwen/Qwen3.8-27B, no declarada en la model card) |
-| Tipos de cuantizacion | Base cargado en 4-bit NF4 con doble cuantización y cómputo BF16; los adaptadores se distribuyen en safetensors |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache-2.0 con aviso de la licencia comunitaria Qwen 1.0 (apache-2.0-with-qwen-community-1.0-notice); partes derivadas del estudiante bajo Apache-2.0, condiciones del profesor aplicables a adaptadores derivados |
+| Arquitectura | Adaptadores LoRA (PEFT) sobre transformer Qwen/Qwen3.8-27B |
+| Parametros totales | No disponible (adaptadores LoRA r=16, alpha=32 sobre todas las capas lineales; el modelo base no se incluye) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Base entrenada en 4 bits NF4 con doble cuantizacion; los adaptadores se distribuyen en safetensors |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0-with-qwen-community-1.0-notice (partes derivadas del estudiante bajo Apache-2.0; condiciones de la licencia comunitaria Qwen 1.0 aplicables a derivados del profesor) |
 | Formato de pesos | safetensors (adapter_model.safetensors) + adapter_config.json + KD_IDENTITY.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de bajo rango (r=16, alpha=32, dropout=0) insertado en todas las capas lineales del transformer Qwen/Qwen3.8-27B. El base se carga en 4-bit NF4 con doble cuantización y cómputo en BF16, con modo determinista. El entrenamiento se realizó con entropía cruzada exclusivamente (el brazo S no tiene término de profesor), learning rate pico de 1e-5 con decaimiento coseno a lo largo de 295 actualizaciones, sin warm-up, optimizador AdamW, una época, micro-lote de 1 y recorte de gradiente de 1.0.
+Los adaptadores se aplican sobre Qwen/Qwen3.8-27B (revisión `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`), un modelo de la familia Qwen3.8. La configuración LoRA es r=16, alpha=32, dropout=0 y se aplica a todas las capas lineales. El entrenamiento se llevó a cabo con el modelo base cuantizado en 4 bits NF4 con doble cuantización y cómputo en BF16, en modo determinista, con AdamW, un pico de learning rate de 1e-5 con decaimiento coseno a lo largo de 295 actualizaciones, sin warm-up, una época, micro-batch 1 y recorte de gradiente de 1.0.
 
-Los datos de entrenamiento son soluciones verificadas a problemas de programación públicos; según el autor, ningún ítem del conjunto de test reservado se utilizó para entrenamiento. El estudio registrado emplea pares de semilla 0 y 1 para el análisis confirmatorio; el par 2 se publica como artefacto entrenado pero queda fuera de dicho análisis. La innovación metodológica principal es el protocolo de autoentrenamiento verificado con trazabilidad criptográfica: cada fichero del repositorio aparece en MANIFEST.tsv con su sha256 y tamaño, y se comprobó la integridad de cada adaptador antes y después de la subida.
+El método del brazo "S" es autoentrenamiento verificado: entropía cruzada únicamente sobre las soluciones del propio estudiante que resultaron correctas, sin término de destilación desde un profesor. Los datos de entrenamiento son soluciones verificadas a problemas de programación públicos, sin usar ningún elemento del conjunto de test reservado. El repositorio incluye tres adaptadores finales (pair-0, pair-1 y pair-2) en el paso 295, con un archivo MANIFEST.tsv que lista todos los ficheros con sus sha256 y tamaños, y KD_IDENTITY.json con los digests de ejecución y manifiesto. No se incluyen checkpoints del optimizador, adaptadores intermedios ni registros.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del base Qwen/Qwen3.8-27B, orientadas a tareas de razonamiento y resolución de problemas.
-- Generación de código: el entrenamiento se realizó sobre soluciones verificadas a problemas de programación, por lo que el adaptador está especializado en ese dominio.
-- Razonamiento multi-paso: el base y el ajuste están orientados a cadenas de razonamiento; la model card no detalla el uso de etiquetas think.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
+- Generación de texto y razonamiento sobre el modelo base Qwen/Qwen3.8-27B.
+- Resolución de problemas de programación: los adaptadores se entrenaron específicamente con soluciones verificadas a problemas de programación públicos.
+- La carga se realiza con `AutoModelForImageTextToText` y `PeftModel`, lo que sugiere que el modelo base soporta entrada de texto e imagen, aunque no se detallan capacidades multimodales concretas en la model card.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento (etiquetas think) específicas de estos adaptadores.
 - Capacidades multilingües: no disponibles.
-- Capacidades especiales (visión, audio, thinking mode): no disponibles; el código de carga usa AutoModelForImageTextToText, lo que sugiere que el base es multimodal, pero la model card no lo confirma.
 
 ## Casos de uso
 
-- Investigación en autoentrenamiento verificado: reproducir el protocolo del brazo S (entropía cruzada sobre soluciones propias validadas) para estudiar si el autoentrenamiento sin profesor mejora el razonamiento en código. El repositorio incluye MANIFEST.tsv y KD_IDENTITY.json para verificar la reproducibilidad.
-- Estudio de destilación sin profesor: comparar el brazo S con el brazo D2 del mismo proyecto (ULTRON-27B-D2) para aislar el efecto del término de destilación en el rendimiento final.
-- Generación de código asistida en dominios de programación competitiva: el adaptador se entrenó con soluciones verificadas a problemas públicos, por lo que es adecuado para experimentar con generación de soluciones en ese dominio, siempre con validación posterior.
-- Reproducción académica de experimentos LoRA: el repositorio documenta hiperparámetros exactos (r, alpha, lr, pasos, semillas) y permite replicar el entrenamiento con PEFT y bitsandbytes.
-- Auditoría de integridad de artefactos: el uso de MANIFEST.tsv con sha256 sirve como ejemplo práctico de publicación verificable de adaptadores en Hugging Face.
-- Análisis de sensibilidad a semillas: los tres pares de semilla publicados permiten estudiar la varianza del entrenamiento LoRA en un mismo protocolo.
+- Investigación en autoentrenamiento verificado: reproducción del estudio registrado K=2 del proyecto ULTRON, cargando los adaptadores pair-0 y pair-1 sobre Qwen/Qwen3.8-27B en la revisión indicada para replicar el protocolo de entrenamiento y evaluar la metodología.
+- Experimentos de destilación sin profesor: comparar el brazo "S" (sin término de profesor) con el brazo "D2" del mismo proyecto (ULTRON-27B-D2) para estudiar el efecto de la destilación desde un profesor frente al autoentrenamiento puro.
+- Generación asistida de soluciones de programación: el adaptador se entrenó con soluciones verificadas a problemas públicos, por lo que puede emplearse como punto de partida para tareas de síntesis de código en entornos de investigación, siempre con verificación posterior.
+- Evaluación de adaptadores LoRA de bajo rango: el repositorio sirve como caso de estudio de cómo adaptadores r=16 entrenados en 4 bits NF4 se comportan sobre un modelo de 27B en tareas de razonamiento y código.
+- Reproducibilidad de artefactos: el MANIFEST.tsv con sha256 y KD_IDENTITY.json permiten auditar la integridad de los adaptadores y reproducir la identidad de ejecución en un clúster de entrenamiento.
+- Docencia y formación: material para cursos de machine learning (CS541) que ilustran el flujo completo de entrenamiento LoRA, cuantización NF4 y publicación de artefactos con trazabilidad de licencias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que el análisis confirmatorio del estudio (K = 2) no se completó y que no existe ninguna cifra K = 2; por tanto, no se reporta ningún resultado de comparación.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que el análisis confirmatorio del estudio (K=2) no se completó y que no existe ningún número K=2; no se reporta ningún resultado de comparación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del base Qwen/Qwen3.8-27B y del esquema de cuantización empleado.
-- GPU recomendadas: no disponibles; el código de carga usa device_map="auto" con cuantización 4-bit, lo que permite repartir el modelo entre varias GPU.
-- Cabe en GPU de consumo: no confirmado; un base de 27B en 4-bit NF4 requiere aproximadamente 14-16 GB solo para pesos, más overhead de activaciones y caché KV, por lo que podría caber en GPUs de 24 GB con cuantización agresiva, pero no hay datos oficiales.
-- Opciones de despliegue: PEFT + transformers + bitsandbytes (según el código de la model card); vLLM, llama.cpp, Ollama y TGI no están documentados para este adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. El modelo base Qwen/Qwen3.8-27B cargado en 4 bits NF4 con doble cuantización (configuración usada en el ejemplo de carga de la model card) requiere aproximadamente 14-16 GB de VRAM solo para los pesos, más overhead de activaciones y contexto; los adaptadores LoRA añaden una cantidad pequeña de memoria.
+- GPU recomendadas: no especificadas por el autor. Por el tamaño del modelo base en 4 bits, serían necesarias GPU con al menos 24 GB de VRAM (por ejemplo, RTX 4090, A6000) para inferencia cómoda; A100/H100 para mayor throughput.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas de 24 GB o más con cuantización 4 bits, aunque no está confirmado por el autor.
+- Opciones de despliegue: la model card muestra carga con `transformers` + `peft` + `bitsandbytes` (4 bits NF4). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ULTRON-27B-S | Adaptador LoRA sobre base de 27B | No disponible | Sin benchmarks publicados | Apache-2.0 + aviso Qwen 1.0 | Hugging Face (0 descargas) |
-| ULTRON-27B-D2 | Adaptador LoRA sobre base de 27B | No disponible | Sin benchmarks publicados | No disponible | Hugging Face (release relacionada) |
-| Qwen/Qwen3.8-27B (base) | 27B | No disponible | No disponible en esta ficha | Apache-2.0 | Hugging Face |
+| ULTRON-27B-S (este) | Adaptadores LoRA sobre Qwen3.8-27B | No disponible | Sin benchmarks publicados | apache-2.0-with-qwen-community-1.0-notice | Hugging Face, 0 descargas |
+| ULTRON-27B-D2 (mismo proyecto) | Adaptadores LoRA sobre Qwen3.8-27B | No disponible | Sin benchmarks publicados | No disponible en la información | Hugging Face (relacionado) |
+| Qwen/Qwen3.8-27B (modelo base) | 27B (según nombre) | No disponible | No disponible en la información | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.8-Flash-Next-FP8 (profesor) | No disponible | No disponible | No disponible en la información | Qwen community licence 1.0 | Hugging Face |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de rendimiento de ninguno de los modelos comparables en la información proporcionada, por lo que la comparativa se limita a aspectos de licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación sin ajuste de seguridad: no debe desplegarse en producción sin evaluación y alineación adicionales.
-- El análisis confirmatorio del estudio (K = 2) no se completó; no existe ninguna cifra de resultado y la model card no reporta ningún resultado de comparación.
-- El adaptador del par 2 queda fuera del análisis registrado y se publica solo como artefacto entrenado.
-- Riesgo de alucinación: no evaluado en la información disponible; es esperable en un modelo de razonamiento sin ajuste específico.
-- Sesgos conocidos: no documentados.
-- Limitaciones de idioma: los idiomas soportados no están declarados; el entrenamiento se realizó sobre problemas de programación, presumiblemente en inglés.
-- Restricciones de licencia: aunque las partes derivadas del estudiante son Apache-2.0, el repositorio incorpora el aviso de la licencia comunitaria Qwen 1.0 del profesor. Uso comercial a gran escala (más de 100 millones de usuarios activos mensuales o más de 20 millones de USD de ingresos mensuales) obliga a mostrar el nombre del modelo de forma destacada; el negocio de Model-as-a-Service o AI Work Assistant requiere licencia separada de Qwen.
-- Los adaptadores no incluyen el modelo base; es obligatorio descargarlo en la revisión exacta 1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0, ya que cada adapter_config.json apunta a una ruta de clúster interna.
-- No se incluyen checkpoints de optimizador, adaptadores intermedios ni registros de entrenamiento, lo que limita la reproducibilidad completa del proceso.
+- Artefacto de investigación sin ajuste de seguridad: no debe usarse en producción sin evaluación y mitigaciones adicionales.
+- El análisis confirmatorio del estudio registrado (K=2) no se completó; no existe ningún número K=2 y la model card no reporta resultados de comparación.
+- El adaptador pair-2 se publica como artefacto entrenado pero no forma parte del análisis registrado (que usa los pares de semillas 0 y 1).
+- Los adaptadores no incluyen los pesos del modelo base: es obligatorio descargar Qwen/Qwen3.8-27B en la revisión `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0` y pasar el modelo base explícitamente, porque cada `adapter_config.json` es idéntico byte a byte al original y su `base_model_name_or_path` es una ruta de clúster.
+- Licencia: las partes derivadas del estudiante siguen Apache-2.0, pero el repositorio porta el aviso de la licencia comunitaria Qwen 1.0 del profesor. Esa licencia impone condiciones a derivados del profesor: (1) el uso comercial a gran escala (más de 100 millones de usuarios activos mensuales o más de 20 millones de dólares de ingresos mensuales) debe mostrar el nombre del modelo de forma destacada en la interfaz; (2) los negocios de Model-as-a-Service o AI Work Assistant deben obtener una licencia separada de Qwen antes de cualquier uso comercial. Los pesos del profesor no se incluyen.
+- No se documentan sesgos conocidos, riesgos de alucinación específicos ni limitaciones de contexto o idioma más allá de las del modelo base.
+- Idiomas soportados: no disponibles.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que refleja su carácter incipiente y su falta de validación por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MOHDMUBASHIR/ULTRON-27B-S
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Profesor (referencia): https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
-- Repositorio de código: https://github.com/machackgo/ULTRON-VERLX
+- Profesor: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
+- Repositorio de equipo (CS541): https://github.com/machackgo/CS541-ULTRON-Team-Research
+- Guía de entrenamiento 27B: https://github.com/machackgo/CS541-ULTRON-Team-Research/blob/main/mubashir_27b/TRAINING_27B.md
+- Código del método: https://github.com/machackgo/ULTRON-VERLX
+- Colección ULTRON / VERL-X: https://huggingface.co/collections/MOHDMUBASHIR/ultron-verl-x-termination-aware-distillation
 - Release relacionada D2-pilot: https://huggingface.co/MOHDMUBASHIR/ULTRON-27B-D2
-- Pilotos: https://huggingface.co/MOHDMUBASHIR/ULTRON-Pilot-Models
-- Adaptadores intermedios: https://huggingface.co/MOHDMUBASHIR/ULTRON-27B-Intermediate-Adapters
+- Release relacionada pilot runs: https://huggingface.co/MOHDMUBASHIR/ULTRON-Pilot-Models

@@ -52,6 +52,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "GSM8K (1,319, any format)",
+      "value": 90.9
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "IFEval (541, strict prompt)",
+      "value": 78.4
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro",
+      "metric": "MMLU-Pro (1,400 subset)",
+      "value": 78
+    }
+  ],
   "sources": []
 }

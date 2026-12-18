@@ -2,83 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-StyleTune-ninfer es un artefacto de pesos cuantizados en Q8 derivado de Gryphe/Qwen4-35B-A3B-StyleTune, publicado por el usuario juanml82. No se trata de un modelo entrenado desde cero ni de un fine-tuning original: es un empaquetado en formato ninfer del modelo base, pensado para ser ejecutado con la herramienta ninfer-all de iamwavecut. El modelo subyacente pertenece a la familia Qwen4 en su variante MoE de 35B de parámetros totales con 3B activos, según se deduce del identificador "35B-A3B".
+`juanml82/Qwen4-35B-A3B-StyleTune-ninfer` es un artefacto de pesos cuantizados en Q8 del modelo `Gryphe/Qwen4-35B-A3B-StyleTune`, un fine-tune de estilo sobre la familia Qwen4-35B-A3B (arquitectura MoE con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token). Lo publica el usuario juanml82 el 8 de diciembre de 2026 y su proposito no es entrenar un modelo nuevo, sino empaquetar el checkpoint base en un formato optimizado para el runtime `ninfer-all` de wavecut, que permite servir el modelo con residencia de expertos en host y contexto largo.
 
-La relevancia de esta ficha es acotada: el repositorio no aporta información técnica propia más allá del formato de empaquetado y la separación de ficheros. La model card remite explícitamente a los repositorios del modelo base y de la herramienta de inferencia para cualquier detalle sobre arquitectura, entrenamiento o uso. Cualquier dato no presente en la información disponible se marca como tal.
+El modelo subyacente esta orientado a conversacion, escritura creativa y roleplay, con un ajuste de estilo (style-tune) realizado por Gryphe sobre el modelo base Qwen4. El repositorio ocupa 60,1 GB, coherente con pesos en Q8 de un MoE de 35B, e incluye la tabla de n-gramas necesaria para el modo de decodificacion especulativa de ninfer. La licencia declarada es Apache 2.0 y el unico idioma soportado es ingles.
 
-El modelo base es un style-tune orientado a escritura creativa, conversación y roleplay, en inglés, con licencia Apache 2.0. El artefacto ninfer conserva esa licencia y ese alcance lingüístico.
+Su relevancia practica es limitada pero especifica: sirve para desplegar el modelo original en entornos donde `ninfer-all` ofrece ventajas de gestion de memoria (expertos en host, contexto de hasta 262.144 tokens) frente a runtimes convencionales como vLLM o llama.cpp. El repositorio no tiene descargas ni likes en el momento de la consulta y no incluye resultados de evaluacion propios.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere MoE de la familia Qwen4; no confirmado en la información) |
-| Parámetros totales | 35B (según el identificador del modelo; no confirmado en la model card) |
-| Parámetros activos | 3B (según el identificador "A3B"; no confirmado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q8 (artefacto ninfer); el modelo base admite otras cuantizaciones no especificadas |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer MoE (mixture of experts), familia Qwen4 |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | aproximadamente 3.000 millones (3B), segun el sufijo A3B |
+| Longitud de contexto | hasta 262.144 tokens en la configuracion de ejemplo de ninfer-all |
+| Tipos de cuantizacion | Q8 (artefacto publicado); otras cuantizaciones no disponibles |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ninfer (expertos y tabla n-gram separados en dos ficheros); no es safetensors ni GGUF estándar |
+| Formato de pesos | formato nativo de ninfer (expertos y tabla n-gram separados en dos ficheros); no disponible en safetensors ni GGUF en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna, los datos de entrenamiento ni el proceso de ajuste del modelo base en la información proporcionada. El identificador "Qwen4-35B-A3B" sugiere una arquitectura de mezcla de expertos (MoE) con 35B de parámetros totales y 3B activos por token, pero este dato no está confirmado en la model card ni en los metadatos del repositorio.
+El modelo sigue la arquitectura Qwen4 MoE: un transformer con mezcla de expertos en el que solo se activa una fraccion de los parametros por token (aproximadamente 3B de 35B). Esta relacion de activacion reduce el coste de inferencia respecto a un modelo denso de 35B, a cambio de requerir memoria para almacenar todos los expertos. El artefacto de este repositorio no es un entrenamiento nuevo: es una conversion a Q8 del checkpoint `Gryphe/Qwen4-35B-A3B-StyleTune`, que a su vez es un fine-tune de estilo sobre Qwen4-35B-A3B orientado a conversacion y roleplay.
 
-El artefacto en sí es un empaquetado Q8 para ninfer-all. La model card indica que los expertos y la tabla n-gram se distribuyen en dos ficheros distintos, y sugiere que la tabla n-gram podría intercambiarse con otros ficheros compatibles con ninfer. No se documenta el proceso de style-tune aplicado por Gryphe sobre el modelo Qwen4 original.
+La innovacion tecnica del empaquetado es la integracion con `ninfer-all`: los expertos se separan en un fichero y la tabla de n-gramas en otro, lo que permite decodificacion especulativa basada en n-gramas y residencia de expertos en memoria host (`--expert-residency host`) para modelos que no caben completos en VRAM. El autor indica que la tabla de n-gramas podria intercambiarse por otra compatible con ninfer. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Escritura creativa y style-tune orientado a prosa estilizada.
-- Roleplay y diálogo multi-turno (etiquetas del repositorio: conversational, creative-writing, roleplay).
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidad multilingüe limitada al inglés según el campo language de la model card.
+- Generacion de texto y conversacion multi-turno en ingles.
+- Escritura creativa y roleplay, objetivo declarado del style-tune.
+- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B (no verificados en este artefacto).
+- Soporte de vision segun la bandera `--vision` del comando de ejemplo de ninfer-all.
+- Contexto largo de hasta 262.144 tokens en la configuracion de despliegue.
+- Decodificacion especulativa mediante tabla de n-gramas en el runtime ninfer.
+- Compatibilidad con API estilo OpenAI (`/v1/chat/completions`) a traves de ninfer-all.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Roleplay y narrativa interactiva: el style-tune del modelo base está orientado a mantener personajes y tono consistente en conversaciones largas; el artefacto Q8 permite ejecutarlo con ninfer-all en entornos de escritorio.
-- Generación de ficción y prosa creativa: adecuado para borradores de relatos, descripciones y diálogos con estilo marcado, dado el ajuste específico de estilo del modelo base.
-- Prototipado de asistentes conversacionales en inglés: útil para pruebas de concepto donde prime el tono y la fluidez sobre el razonamiento técnico.
-- Experimentación con el formato ninfer: el repositorio sirve como ejemplo práctico de empaquetado Q8 con expertos y tabla n-gram separados, útil para quien quiera replicar el flujo con otros modelos compatibles.
-- Intercambio de tablas n-gram: según la model card, la tabla n-gram podría sustituirse por otras compatibles con ninfer, lo que abre experimentos de decodificación especulativa o sesgo de estilo sin recargar los expertos.
-- Evaluación local de modelos MoE de gran tamaño en hardware de consumo: la cuantización Q8 y el formato ninfer buscan reducir los requisitos de memoria frente a los pesos originales, aunque no se especifican cifras.
+- Roleplay y narrativa interactiva: el style-tune de Gryphe esta orientado a este escenario y el contexto de 262.144 tokens permite mantener personajes y tramas largas sin perder coherencia, con decodificacion especulativa que acelera la generacion de texto creativo.
+- Asistente conversacional en ingles con memoria extensa: el contexto largo permite incluir documentos o historiales completos en el prompt, util para soporte tecnico o consultoria donde se arrastra mucha informacion entre turnos.
+- Despliegue en entornos con VRAM limitada: la residencia de expertos en host permite ejecutar un modelo de 35B en Q8 (60 GB) en maquinas cuyo limite de VRAM no cubriria los pesos completos, manteniendo solo los expertos activos en GPU.
+- Servicio local compatible con OpenAI: el endpoint `/v1/chat/completions` de ninfer-all permite integrarlo como backend en aplicaciones existentes que consumen la API de OpenAI sin reescribir el cliente.
+- Generacion de texto asistida por vision: con `--vision` activado, el modelo puede procesar imagenes junto con texto, util para descripcion de imagenes o analisis de capturas en flujos conversacionales.
+- Experimentacion con decodificacion especulativa: la tabla de n-gramas separada permite probar y sustituir tablas para medir el impacto en latencia, un caso de uso orientado a investigacion de inferencia eficiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Un modelo de 35B en Q8 requeriría del orden de 35 GB solo para pesos, pero este cálculo es una estimación genérica y no está confirmado para este artefacto.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño en Q8 probablemente exceda la VRAM de GPU de consumo de 24 GB, pero no hay dato oficial.
-- Opciones de despliegue: ninfer-all (https://github.com/iamwavecut/ninfer-all). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: los pesos en Q8 ocupan aproximadamente 35-40 GB si se cargan completos en GPU; con `--expert-residency host` solo se mantienen en VRAM los expertos activos y el resto de capas, reduciendo el requisito a una fraccion de esa cifra (no cuantificada en la informacion disponible).
+- GPU recomendadas: el ejemplo usa `--gpus all` con CUDA 13.4; por tamano de pesos en Q8, GPUs como A100 80 GB o H100 80 GB cubren el modelo completo, y una RTX 4090 (24 GB) solo es viable con residencia de expertos en host.
+- Cabe en GPU de consumo: si, mediante el modo de residencia en host de ninfer-all, con penalizacion de latencia por el trafico de expertos entre host y GPU.
+- Opciones de despliegue: `ninfer-all` (contenedor `ghcr.io/iamwavecut/ninfer-all:cuda13.4`); vLLM, llama.cpp, Ollama y TGI no son compatibles con el formato nativo de este repositorio, aunque el modelo base podria ejecutarse en esos runtimes desde su repositorio original.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| juanml82/Qwen4-35B-A3B-StyleTune-ninfer | 35B (3B activos, según identificador) | no disponible | Apache 2.0 | ninfer Q8 | Hugging Face, 0 descargas |
-| Gryphe/Qwen4-35B-A3B-StyleTune (modelo base) | 35B (3B activos, según identificador) | no disponible | no disponible en esta ficha | safetensors presumiblemente | Hugging Face |
-| Otros style-tune de la familia Qwen | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| juanml82/Qwen4-35B-A3B-StyleTune-ninfer | 35B totales / 3B activos | hasta 262.144 tokens (ninfer) | Apache 2.0 | Solo formato ninfer, 0 descargas |
+| Gryphe/Qwen4-35B-A3B-StyleTune | 35B totales / 3B activos | no disponible | Apache 2.0 | Repositorio base en Hugging Face |
+| Qwen4-35B-A3B (modelo original) | 35B totales / 3B activos | no disponible | Apache 2.0 (segun familia Qwen) | Repositorio oficial de Qwen |
+| Otros MoE de ~30-40B con ~3B activos | rango similar | variable | variable | no disponible en la informacion proporcionada |
 
-No se dispone de información suficiente para comparar rendimiento con alternativas de la misma categoría.
+La diferencia clave frente al checkpoint base es el formato: este repositorio solo es utilizable con ninfer-all, mientras que el modelo de Gryphe y el Qwen4 original se despliegan con los runtimes habituales.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo día: no hay evidencia de validación por parte de la comunidad.
-- Es un artefacto de empaquetado, no un modelo original: cualquier problema de calidad, sesgo o alucinación proviene del modelo base Gryphe/Qwen4-35B-A3B-StyleTune, cuyas características no se detallan aquí.
-- Solo soporta inglés; no es adecuado para producción en castellano ni otros idiomas.
-- No se documentan capacidades de tool calling ni de agentes, por lo que no es apto para pipelines automatizados que requieran function calling.
-- El formato ninfer es específico de la herramienta ninfer-all; no es portable a vLLM, llama.cpp u otros runners sin conversión.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base y de los datos de entrenamiento originales antes de desplegarlo.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible.
-- La sustitución de la tabla n-gram por otras compatibles se menciona como posibilidad, no como función garantizada.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues en este artefacto.
+- El style-tune orientado a roleplay puede sesgar el tono hacia estilos narrativos o de personaje, poco adecuado para respuestas tecnicas neutras.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen.
+- El formato de pesos es exclusivo de ninfer-all: no se puede cargar directamente en vLLM, llama.cpp, Ollama ni TGI.
+- El comando de ejemplo del autor menciona un bug con NVIDIA y requiere personalizacion de directorios; el despliegue no esta probado de forma generica.
+- La tabla de n-gramas puede ser intercambiable, pero no se documenta que tablas son compatibles ni su efecto en la calidad.
+- El repositorio tiene 0 descargas y 0 likes y fue creado el 8 de diciembre de 2026: no hay validacion comunitaria del artefacto.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base y del fine-tune de Gryphe deberian verificarse en sus repositorios respectivos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/juanml82/Qwen4-35B-A3B-StyleTune-ninfer
-- Modelo base: https://huggingface.co/Gryphe/Qwen4-35B-A3B-StyleTune
-- Herramienta de inferencia ninfer-all: https://github.com/iamwavecut/ninfer-all
+- Repositorio del artefacto: https://huggingface.co/juanml82/Qwen4-35B-A3B-StyleTune-ninfer
+- Modelo base (fine-tune de Gryphe): https://huggingface.co/Gryphe/Qwen4-35B-A3B-StyleTune
+- Runtime ninfer-all: https://github.com/iamwavecut/ninfer-all
+- Imagen de contenedor: ghcr.io/iamwavecut/ninfer-all:cuda13.4

@@ -2,84 +2,87 @@
 
 ## Resumen
 
-Fibre-WM es un modelo de mundo (world model) publicado por el usuario Jogima-cyber en Hugging Face bajo el identificador `Jogima-cyber/fibre-wm`. Por sus etiquetas (`world-model`, `dreamerv4`, `robotics`) y su pipeline declarado (`robotics`), está orientado a la simulación y predicción de dinámicas de entornos para agentes robóticos, presumiblemente en la línea de la familia DreamerV4 de modelos de mundo basados en aprendizaje por refuerzo y representaciones latentes. El repositorio ocupa 5,1 GB en formato safetensors y el acceso está restringido: es necesario aceptar las condiciones en Hugging Face para descargarlo.
+`fibre-wm` es un modelo del tipo world model (modelo del mundo) publicado por el usuario Jogima-cyber en Hugging Face, etiquetado como `world-model`, `dreamerv4` y `robotics`, con pipeline declarado de robótica. Un world model de este tipo aprende una representación dinámica del entorno para predecir transiciones, recompensas y observaciones, lo que permite entrenar políticas de control o agentes mediante imaginación en lugar de interacción real con el entorno. El repositorio ocupa 12,3 GB en formato safetensors y su acceso está restringido (gated), por lo que requiere aceptar condiciones antes de la descarga.
 
-La información pública disponible es muy limitada. No se especifican arquitectura concreta, número de parámetros, longitud de contexto ni idiomas soportados en los metadatos. El modelo cuenta con cero descargas y un único "like" en el momento de redactar esta ficha, lo que sugiere un proyecto reciente, experimental o de nicho. La fecha de creación indicada en los metadatos (noviembre de 2026) y la de actualización (diciembre de 2026) deben tomarse con cautela, ya que podrían reflejar errores de marcado temporal en el repositorio.
-
-A pesar de la escasez de datos, el modelo resulta relevante para quienes investigan world models aplicados a robótica, ya que la etiqueta `dreamerv4` apunta a una implementación sobre la arquitectura Dreamer, conocida por aprender modelos del entorno en espacio latente y planificar sobre ellos. No obstante, cualquier evaluación rigurosa requiere solicitar acceso al repositorio y consultar la model card completa, que no está incluida en la información proporcionada.
+La relevancia de este tipo de modelos radica en su uso en robótica y aprendizaje por refuerzo basado en modelo (model-based RL), donde la capacidad de simular el entorno reduce el coste de recogida de datos reales. Sin embargo, la información pública disponible en la ficha de Hugging Face es mínima: no se especifican arquitectura, número de parámetros, longitud de contexto, idiomas ni resultados de benchmarks, y la licencia figura como "other" sin detalle de términos. La fecha de creación indicada (2026-11-27) y el escaso número de descargas (0) y likes (1) sugieren un proyecto reciente o de baja difusión, por lo que cualquier evaluación técnica debe considerarse provisional hasta disponer de la documentación completa del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `dreamerv4` sugiere world model basado en DreamerV4) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (acceso restringido, requiere aceptar condiciones) |
+| Licencia | other (términos no detallados; acceso restringido/gated) |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 12,3 GB |
+| Pipeline declarado | robotics |
+| Etiquetas | safetensors, world-model, dreamerv4, robotics, license:other, region:us |
+| Acceso | restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo. La etiqueta `dreamerv4` sugiere que sigue la línea de DreamerV4, una familia de world models que aprenden una representación latente del entorno y entrenan un modelo de dinámica y recompensa para planificar o entrenar políticas en el espacio imaginado. Este tipo de arquitecturas suele combinar un codificador de observaciones (típicamente convolucional o basado en transformer), un modelo de transición recurrente en el espacio latente y cabezas de recompensa y continuación.
+No se dispone de información detallada sobre la arquitectura interna del modelo. Las etiquetas del repositorio apuntan a un world model asociado a DreamerV4, lo que sugiere una arquitectura de aprendizaje de representación latente del entorno con dinámica recurrente y decodificadores de observación y recompensa, orientada a control robótico. No obstante, no se confirman ni el número de capas, ni el tipo de bloque (transformer, SSM, híbrido o red recurrente), ni el tamaño de la representación latente.
 
-Tampoco se especifican el volumen ni la composición de los datos de entrenamiento, ni si se emplearon técnicas de RLHF, DPO u otras fases de alineación. El tamaño del repositorio (5,1 GB en safetensors) es compatible con un modelo de tamaño medio, pero sin la model card no es posible confirmar la cifra de parámetros ni el número de tokens vistos durante el entrenamiento. Cualquier afirmación adicional sobre innovaciones técnicas (decodificación especulativa, atención lineal, etc.) sería especulativa.
+Tampoco se han publicado datos sobre el corpus de entrenamiento, el número de tokens o pasos de interacción, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF, DPO o entrenamiento con recompensa aprendida. La única información objetiva disponible es el tamaño del repositorio (12,3 GB en safetensors) y las etiquetas temáticas, que sitúan el modelo en el ámbito de la robótica y los world models.
 
 ## Capacidades
 
-- Modelado de dinámicas de entorno para agentes robóticos, según la etiqueta `robotics` y el pipeline declarado.
-- Predicción en espacio latente propia de los world models tipo Dreamer (no confirmado por documentación).
-- Posible uso para planificación basada en modelo o entrenamiento de políticas en entornos simulados (no confirmado).
-- Soporte de tool calling: no disponible.
-- Soporte de agentes multi-paso: no disponible en el sentido de LLM; el modelo no parece ser un modelo de lenguaje conversacional.
-- Capacidades multilingües: no disponibles; no se declaran idiomas.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Predicción de dinámica del entorno: por su naturaleza de world model, se orienta a modelar transiciones estado-acción-estado y recompensas, aunque no se detallan las capacidades concretas en la documentación disponible.
+- Aplicaciones de robótica: el pipeline declarado es `robotics`, lo que indica un uso previsto en control y planificación robótica.
+- Aprendizaje por refuerzo basado en modelo: probable soporte para entrenamiento de políticas mediante imaginación, no confirmado explícitamente.
+- Generación de texto, código, matemáticas o visión: no disponible; no hay evidencia de que el modelo incluya capacidades lingüísticas o multimodales generales.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (idiomas no especificados).
+- Modo de razonamiento o etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Investigación en world models para robótica: serviría como base para reproducir o extender experimentos de la familia Dreamer en entornos simulados, siempre que se obtenga acceso al repositorio y se consulte la documentación interna.
-- Entrenamiento de políticas en imaginación: si el modelo implementa un modelo de dinámica latente, podría emplearse para generar trayectorias sintéticas y reducir el coste de interacción con el entorno real.
-- Simulación de control continuo: adecuado potencialmente para tareas de control motor en robótica (manipulación, locomoción), aunque la idoneidad concreta no está documentada.
-- Benchmarking de algoritmos de RL basados en modelo: podría utilizarse como referencia comparativa frente a otras implementaciones de Dreamer, dado su empaquetado en safetensors.
-- Prototipado académico: útil en grupos de investigación que quieran partir de un checkpoint preentrenado en lugar de entrenar desde cero, sujeto a la licencia `other`.
-- Evaluación de robustez de world models: al ser un modelo de acceso restringido y reciente, puede emplearse en estudios sobre generalización y deriva del modelo en entornos simulados.
+- Entrenamiento de políticas robóticas en simulación: el modelo puede utilizarse como entorno aprendido para generar rollouts sintéticos y entrenar políticas de control sin necesidad de interacción física continua, reduciendo el coste de recogida de datos reales.
+- Planificación basada en modelo en manipulación robótica: dado un estado inicial y una secuencia de acciones, el world model permite evaluar trayectorias candidatas antes de ejecutarlas en el robot real, lo que es útil en tareas de pick-and-place o ensamblaje.
+- Aumento de datos para aprendizaje por refuerzo: al predecir transiciones y recompensas, puede generar experiencias sintéticas que complementen los datasets reales en entornos con poca cobertura.
+- Evaluación de políticas fuera de línea: permite estimar el rendimiento de una política candidata sobre estados visitados por otra política, útil para seleccionar modelos antes de desplegarlos.
+- Simulación de perturbaciones y robustez: al modelar la dinámica del entorno, puede emplearse para estudiar el comportamiento ante variaciones de fricción, carga o ruido en sensores.
+- Investigación en world models: como referencia reproducible (previa aceptación de la licencia) para comparar arquitecturas de DreamerV4 y metodologías de aprendizaje latente en robótica.
+- Integración en pipelines de simulación a gran escala: el formato safetensors y el tamaño de 12,3 GB permiten cargarlo en infraestructura GPU para experimentos de entrenamiento batch, aunque los requisitos exactos no están documentados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio de 5,1 GB en safetensors sugiere que en FP16 el modelo podría ocupar del orden de 5 GB, aunque no se confirma el número de parámetros ni la precisión de los pesos.
-- GPU recomendadas: no disponible. Por tamaño de repositorio, cabría esperar que quepa en GPUs de consumo con 8-16 GB de VRAM, pero es una estimación no verificada.
-- ¿Cabe en GPU de consumo? Probablemente sí en modelos con al menos 8 GB de VRAM, sujeto a confirmación.
-- Opciones de despliegue: no disponible. Al no ser un LLM estándar, herramientas como vLLM, llama.cpp u Ollama podrían no ser aplicables; haría falta el código de inferencia específico del autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamaño del repositorio (12,3 GB en safetensors), la carga en precisión nativa requeriría del orden de 12-16 GB de VRAM, sin contar buffers de activación ni estado recurrente; esta cifra es una estimación, no un dato publicado.
+- GPU recomendadas: no disponibles. Por el tamaño del repositorio, GPUs con 16 GB o más (RTX 4090, A100 40/80 GB, H100) serían candidatas razonables, pero no hay confirmación del autor.
+- Compatibilidad con GPU de consumo: probable en RTX 4090 (24 GB) si el modelo cabe en precisión nativa; en GPUs de 8-12 GB requeriría cuantización, cuyos formatos no están documentados.
+- Opciones de despliegue: no disponibles. No se indica soporte para vLLM, llama.cpp, Ollama, TGI ni frameworks de robótica específicos (por ejemplo, integraciones con entornos de simulación).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Fibre-WM (Jogima-cyber) | no disponible | no disponible | no disponible | other (gated) | Hugging Face, acceso restringido |
-| DreamerV3 (referencia) | ~200M (configuración típica, no confirmado para este modelo) | no aplica | resultados publicados en Atari, DMC, Minecraft | MIT (código) | Repositorio oficial de Danijar Hafner |
-| TD-MPC2 (referencia) | variable según configuración | no aplica | resultados publicados en DMC y otros | MIT (código) | Repositorio oficial |
+No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría (world models para robótica como DreamerV3/V4, TD-MPC2 o IRIS), ya que no se han publicado parámetros, contexto, benchmarks ni términos de licencia detallados de `fibre-wm`. La comparativa queda pendiente de la documentación del repositorio.
 
-No se dispone de datos suficientes para establecer una comparación cuantitativa fiable entre Fibre-WM y alternativas. La comparación anterior es meramente cualitativa y basada en la categoría de world models para control.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| fibre-wm | no disponible | no disponible | no disponible | other (gated) | Hugging Face, acceso restringido |
+| DreamerV4 (referencia) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| TD-MPC2 (referencia) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| IRIS (referencia) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede limitar su uso en pipelines automatizados.
-- Licencia `other`: no se especifican los términos exactos, por lo que el uso comercial no está garantizado y debe consultarse la model card o contactar con el autor.
-- Ausencia de model card detallada en la información disponible: no hay datos sobre arquitectura, entrenamiento, sesgos ni evaluación.
-- Riesgo de sobreajuste al entorno de entrenamiento: los world models suelen degradarse fuera de la distribución de datos vista durante el entrenamiento.
-- Posible alucinación de dinámicas: al predecir estados futuros en espacio latente, el modelo puede generar transiciones no físicamente plausibles.
-- Idiomas no declarados: no es un modelo lingüístico, por lo que las capacidades multilingües no aplican.
-- Cero descargas y un único "like": indica falta de validación comunitaria; no se recomienda su uso en producción sin una evaluación propia.
-- Fechas de creación y actualización inusuales (2026): conviene verificar la integridad y procedencia del repositorio antes de confiar en él.
+- Sesgos conocidos: no disponibles; al ser un world model entrenado sobre datos de simulación o robótica, es esperable que herede los sesgos de su entorno de entrenamiento, pero no hay documentación al respecto.
+- Riesgo de alucinación: en world models, el equivalente es la deriva del modelo de dinámica (predicciones que se desvían del entorno real en horizontes largos); no se han publicado métricas de error de predicción.
+- Limitaciones de contexto o idioma: no disponibles; no se especifican idiomas ni ventana de contexto.
+- Restricciones de licencia: la licencia figura como "other" y el acceso es restringido (gated), por lo que el uso comercial requiere revisar y aceptar los términos específicos del repositorio antes de cualquier despliegue.
+- Caveats para producción: la ausencia de documentación técnica (arquitectura, parámetros, benchmarks) y el bajo número de descargas (0) y likes (1) hacen desaconsejable su uso en producción sin una validación exhaustiva previa. El tamaño de 12,3 GB y el acceso gated añaden fricción operativa.
+- Fecha de creación indicada (2026-11-27): conviene verificar la vigencia y el mantenimiento del repositorio antes de adoptarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jogima-cyber/fibre-wm
-- No se han encontrado en la búsqueda web papers, blogs, repositorios de código ni demos adicionales asociados a este modelo.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

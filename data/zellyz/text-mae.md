@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Text-mae es un modelo publicado en Hugging Face por el usuario Zellyz bajo el identificador `Zellyz/Text-mae`. La model card asociada no contiene ninguna descripción funcional, técnica ni de uso: únicamente incluye el campo de metadatos `license: unknown`, sin texto explicativo, sin arquitectura declarada y sin ejemplos de inferencia. El repositorio no declara pipeline, idiomas soportados, ni etiquetas que permitan inferir su propósito más allá del nombre.
+Text-MAE es un modelo de reconocimiento de líneas de texto manuscrito (HTR, por sus siglas en inglés) desarrollado por el usuario Zellyz y publicado en Hugging Face. Su propuesta principal es aprender representaciones del lenguaje mediante reconstrucción visual auto-supervisada, es decir, enmascarar partes de la imagen de la línea manuscrita y reconstruirlas, en lugar de depender exclusivamente de supervisión etiquetada a nivel de carácter. El modelo se construye sobre el código fuente de Meta-DAN, un trabajo de Coquenet et al. publicado en Pattern Recognition (2026) sobre estrategias de predicción eficientes para reconocimiento de texto manuscrito a nivel de página.
 
-Por el nombre "Text-mae" podría sugerirse una relación con arquitecturas de tipo masked autoencoder aplicadas a texto (análogas a MAE en visión), pero esta interpretación no está confirmada por ninguna fuente del repositorio. No hay información sobre parámetros, longitud de contexto, datos de entrenamiento ni proceso de alineación.
+La relevancia actual del modelo radica en su enfoque auto-supervisado aplicado a un dominio con escasez crónica de datos etiquetados como es el texto manuscrito histórico y de archivo. Al reducir la dependencia de transcripciones manuales, este tipo de aproximaciones puede facilitar la digitalización de colecciones documentales a gran escala. La información pública disponible es muy limitada: no se especifican arquitectura exacta, número de parámetros, longitud de contexto, idiomas soportados ni resultados de benchmarks.
 
-El modelo registra 0 descargas y 0 likes en el momento de la consulta, y las fechas de creación y actualización (8 de diciembre de 2026) indican un artefacto reciente y sin validación comunitaria. Se trata, por tanto, de un repositorio sin documentación suficiente para evaluar su idoneidad en producción; toda la ficha se limita a reflejar lo disponible y a marcar explícitamente los datos ausentes.
+El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, no declara pipeline ni licencia estándar en los metadatos, y la model card advierte explícitamente de un uso restringido a investigación y ámbito académico, prohibiendo el uso comercial sin permiso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | unknown (declarada como desconocida en los metadatos) |
-| Formato de pesos | no disponible |
+| Arquitectura | No disponible (construido sobre el codigo de Meta-DAN; se infiere un modelo de vision para reconocimiento de texto manuscrito, sin confirmar) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Restringida a uso de investigacion/academico; prohibido el uso comercial sin permiso (metadatos de HF: unknown) |
+| Formato de pesos | No disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un MoE, un modelo híbrido o una arquitectura basada en masked autoencoding, pese a la sugerencia del nombre.
+La model card no describe la arquitectura interna del modelo. El único dato técnico explícito es que se basa en el código fuente de Meta-DAN, un trabajo de Denis Coquenet publicado en Pattern Recognition (volumen 177, 2026) sobre estrategias de predicción eficientes para reconocimiento de texto manuscrito a nivel de página. A partir del título del proyecto, "Learning Language through Self-Supervised Visual Reconstruction for Handwritten Text Line Recognition", se deduce que el entrenamiento emplea una tarea auto-supervisada de reconstrucción visual sobre líneas de texto manuscrito, presumiblemente mediante enmascarado de regiones de la imagen.
 
-Tampoco hay datos sobre el corpus de entrenamiento (número de tokens, composición, idiomas), sobre técnicas de alineación (RLHF, DPO, SFT) ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta sección queda como no disponible.
+No se dispone de información sobre el número de tokens o imágenes de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas concretas como decodificación especulativa o mecanismos de atención lineal. Tampoco se detalla si el modelo combina un codificador visual con un decodificador de lenguaje o si emplea una arquitectura puramente visual.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad concreta en la model card.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No se declaran capacidades multilingües ni idiomas cubiertos.
-- No se indica la existencia de modo de razonamiento (thinking mode), visión, audio u otras modalidades.
-- No se especifica si el modelo es de generación, de representación (embeddings) o de otra naturaleza.
+- Reconocimiento de líneas de texto manuscrito (HTR) a partir de imágenes, según el título del proyecto.
+- Aprendizaje auto-supervisado mediante reconstrucción visual, lo que sugiere capacidad de representación sin necesidad de transcripciones completas.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe ni lista de idiomas.
+- No se documenta modo de razonamiento (etiquetas think), visión general, audio ni otras modalidades más allá del reconocimiento de texto manuscrito.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin documentación técnica que valide el comportamiento del modelo. A modo de advertencia, cualquier aplicación práctica requeriría primero:
-
-- Verificar la naturaleza del modelo (generativo, encoder, embedding) mediante inspección de los pesos y la configuración del repositorio.
-- Confirmar la licencia antes de cualquier uso, dado que figura como "unknown" y ello impide asumir permisos de uso comercial.
-- Evaluar empíricamente calidad, sesgos y robustez con un conjunto de pruebas propio, al no existir benchmarks publicados.
-- Comprobar la compatibilidad con frameworks de inferencia (transformers, vLLM, llama.cpp) revisando los archivos del repositorio.
-- Validar el soporte de idiomas, especialmente el castellano, antes de plantear despliegues en producción.
-- Establecer un plan de contingencia por si el modelo no supera las pruebas mínimas de calidad o seguridad.
+- Digitalización de archivos históricos: el modelo puede procesar imágenes de líneas manuscritas de documentos de archivo para generar transcripciones, aprovechando su enfoque auto-supervisado para reducir la dependencia de transcripciones manuales en colecciones donde etiquetar es costoso.
+- Reconocimiento de formularios manuscritos: en entornos de investigación, podría aplicarse a la extracción de texto de formularios y registros manuscritos escaneados, siempre que el uso sea académico o cuente con permiso expreso.
+- Investigación en HTR: sirve como base experimental para estudiar cómo el preentrenamiento auto-supervisado con reconstrucción visual mejora el reconocimiento de texto manuscrito frente a enfoques supervisados.
+- Análisis de manuscritos en proyectos de humanidades digitales: permite transcribir corpus manuscritos para su posterior análisis lingüístico o histórico en contextos de investigación.
+- Benchmarking de métodos auto-supervisados: el modelo puede utilizarse como referencia en estudios comparativos sobre aprendizaje auto-supervisado aplicado a visión y texto.
+- Prototipado de pipelines de OCR manuscrito: en laboratorios de investigación, puede integrarse en flujos experimentales de reconocimiento de líneas para evaluar su precisión frente a modelos supervisados.
+- Nota: cualquier aplicación en producción comercial queda excluida por la licencia declarada, salvo permiso explícito del autor.
 
 ## Benchmarks y rendimiento
 
@@ -53,28 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros).
+- VRAM estimada para inferencia: no disponible (no se especifica el tamaño del modelo).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende de la arquitectura y del formato de pesos, que no se declaran.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; al tratarse de un modelo de visión para HTR, los frameworks habituales de LLM no son necesariamente aplicables.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamaño ni la tarea del modelo, no es posible establecer una comparación fundamentada con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Text-MAE (Zellyz) | No disponible | No disponible | No disponible | Solo investigacion/academico | Hugging Face (0 descargas) |
+| Meta-DAN (Coquenet et al.) | No disponible en la informacion proporcionada | No disponible | Publicado en Pattern Recognition 2026 | No disponible | Codigo en GitHub (FactoDeepLearning/META-DAN) |
+| Alternativas de HTR (p. ej. TrOCR, Kraken) | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoría. Meta-DAN es el antecedente directo del que deriva el código base; el resto de comparaciones requeriría información no presente en la fuente.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no describe el modelo, su entrenamiento ni su uso previsto.
-- Licencia "unknown": no se puede asumir permiso para uso comercial, modificación o redistribución.
-- Sin benchmarks ni evaluaciones publicadas: no hay evidencia de calidad, robustez ni seguridad.
-- Sin datos de sesgos ni de riesgo de alucinación; al desconocerse el entrenamiento, estos riesgos no pueden acotarse.
-- Sin información sobre idiomas: no se puede garantizar un comportamiento adecuado en castellano.
-- Cero descargas y cero likes: no existe validación por parte de la comunidad.
-- El nombre "Text-mae" sugiere una posible arquitectura de masked autoencoding, pero es una inferencia no confirmada; no debe tratarse como hecho.
-- No apto para producción sin una auditoría técnica y legal previa.
+- Licencia restrictiva: uso exclusivamente de investigación o académico; prohibido el uso comercial sin permiso del autor.
+- Metadatos de licencia en Hugging Face marcados como "unknown", lo que puede generar ambigüedad legal en la práctica.
+- Ausencia total de información sobre arquitectura, parámetros, contexto e idiomas, lo que impide evaluar su idoneidad técnica con rigor.
+- Riesgo de alucinación en la transcripción: como todo modelo de reconocimiento de texto, puede producir caracteres o palabras incorrectas, especialmente con caligrafías atípicas o imágenes degradadas.
+- Sin datos sobre sesgos conocidos ni sobre el dominio de entrenamiento (idiomas, épocas históricas, tipos de escritura).
+- Sin benchmarks publicados que permitan estimar su precisión frente a alternativas.
+- Repositorio sin descargas ni validación comunitaria (0 descargas, 0 likes), lo que reduce la confianza en su robustez para uso real.
+- No se documenta soporte multilingüe ni de idiomas concretos.
+- No se recomienda su uso en producción sin una evaluación previa exhaustiva y sin aclarar los términos de la licencia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Zellyz/Text-mae
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Hugging Face: https://huggingface.co/Zellyz/Text-mae
+- Código base Meta-DAN: https://github.com/FactoDeepLearning/META-DAN/tree/main
+- Publicación Meta-DAN (Pattern Recognition): https://doi.org/10.1016/j.patcog.2026.113373
+- Artículo en ScienceDirect: https://www.sciencedirect.com/science/article/pii/S0031320326003389

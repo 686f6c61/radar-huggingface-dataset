@@ -2,96 +2,101 @@
 
 ## Resumen
 
-`physics-reasoning-vla-ckpt` es una coleccion de checkpoints finales de politicas vision-language-action (VLA) desarrolladas por el usuario HoonheeCho. Cada checkpoint combina el modelo vision-language SmolVLM2-500M con un experto de accion SmolVLA, entrenado sobre un conjunto de datos de manipulacion simulada con cuatro tareas: pick, bounce, basket y curling. El repositorio ocupa 14,7 GB y esta publicado bajo licencia Apache 2.0.
+`HoonheeCho/physics-reasoning-vla-ckpt` es un repositorio de checkpoints de politicas vision-language-action (VLA) para manipulacion robotica, construidas sobre SmolVLM2-500M con un experto de acciones SmolVLA. El autor, HoonheeCho, publica aqui tanto los modelos finales de su receta de entrenamiento (denominada TRAP) como un conjunto amplio de ablaciones que comparan variantes con y sin tokens de razonamiento, con track token, con cabeza de propiedades fisicas y con modulacion FiLM.
 
-El modelo aborda el problema de dotar a un VLA de razonamiento fisico explicito durante el control robotic. Para ello, la coleccion incluye variantes con y sin tokens de razonamiento, con token de seguimiento (track token), con cabeza de prediccion de propiedades fisicas, con objetivos de timing y con modulacion FiLM. Esta ablacion sistematica permite estudiar el impacto de cada componente sobre el comportamiento de la politica, algo relevante para investigadores que trabajan en integracion de razonamiento simbólico en politicas de accion.
+El modelo final es `TRAP_final_retrain_1123_seed3000_52k`, entrenado durante 70.596 pasos (receta de 3 epocas, DDP en 2 GPU con batch 12) sobre un dataset simulado de manipulacion con cuatro tareas: pick, bounce, basket y curling. El checkpoint reporta 32 / 46 / 36 / 100 en Bounce / Catch / Curling / Pick (50 escenas cada una) en su primera evaluacion, y una media de 48,3 ± 1,4 sobre cinco desplazamientos de ruido de evaluacion.
 
-La relevancia actual radica en que los VLA de pequeno tamano (500M de parametros en la torre VLM) son candidatos viables para despliegue en robotica de bajo coste, y este repositorio publica los pesos finales tras 47.064 pasos de entrenamiento con batch de 24, lo que facilita la reproducibilidad y la comparacion entre variantes arquitectonicas.
+La relevancia de este repositorio es metodologica: expone de forma reproducible como afecta al rendimiento de una politica VLA la incorporacion de razonamiento explicito (tokens de razonamiento), seguimiento de objetos (track token), prediccion de propiedades fisicas y fusion de caracteristicas temporales, algo poco habitual en publicaciones de robotica. El tamano del repositorio es de 184,8 GB y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action: SmolVLM2-500M + experto de accion SmolVLA |
-| Parametros totales | no disponible (torre VLM de 500M; total del conjunto no especificado) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | SmolVLM2-500M (vision-language) + experto de acciones SmolVLA; variantes con cabeza de propiedades, track token y FiLM |
+| Parametros totales | no disponible (base SmolVLM2 de 500M; el total con experto de acciones no se detalla) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (directorio LeRobot `pretrained_model` con config.json, model.safetensors y ficheros de pre/post-procesado) |
+| Formato de pesos | safetensors (directorio `pretrained_model` de LeRobot con config.json, model.safetensors y ficheros de pre/post-procesado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el paradigma VLA: una torre vision-language (SmolVLM2-500M) procesa observaciones visuales y texto, y un experto de accion (SmolVLA) genera las acciones motoras. Sobre esta base, el autor anade componentes opcionales segun la variante: tokens de razonamiento (reasoning tokens), un track token para seguimiento de objetos, una cabeza de prediccion de propiedades fisicas (property head), objetivos de timing y modulacion FiLM para condicionar las representaciones internas.
+La arquitectura combina el modelo vision-language SmolVLM2-500M con un experto de acciones estilo SmolVLA, siguiendo el formato de politica `pretrained_model` de LeRobot. Sobre esa base, el autor anade componentes opcionales que se activan o desactivan en cada variante: tokens de razonamiento (reasoning tokens), un track token para seguimiento de objetos, una cabeza de prediccion de propiedades fisicas (property head), objetivos de timing y modulacion FiLM para inyectar informacion condicional en las capas del experto de acciones. La carga requiere el plugin `lerobot_policy_smolvla_phys` del repositorio de codigo del proyecto, y las rutas relativas al dataset dentro de config.json se escriben como `${DATA_ROOT}`.
 
-El entrenamiento se realizo sobre un dataset de manipulacion simulada con cuatro tareas (pick, bounce, basket, curling), durante 47.064 pasos con batch de 24. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO. Cada carpeta del repositorio corresponde a una ablacion concreta (por ejemplo, `plain1f_none`, `baseline_tokens`, `R6_tokens_track_head`, `R8b_tokens_track_head_timing_film`), y un fichero `source_run_name.txt` documenta el nombre original del run de entrenamiento. La carga requiere el plugin `lerobot_policy_smolvla_phys` del repositorio de codigo del proyecto, y las rutas relativas al dataset dentro de `config.json` estan escritas como `${DATA_ROOT}`, por lo que deben apuntarse manualmente a la raiz del dataset.
+El entrenamiento se realiza sobre un dataset simulado de manipulacion con cuatro tareas (pick, bounce, basket, curling). Los checkpoints finales de la primera tanda corresponden a 47.064 pasos con batch 24 (receta de 2 epocas). La receta final, denominada TRAP, se reentrena con 3 epocas hasta 70.596 pasos en DDP de 2 GPU con batch 12, con tres semillas (1000, 2000 y 3000); el modelo final es la semilla 3000 en el paso 52.000. El repositorio incluye tambien variantes con mascara de evidencia (property-head loss enmascarada cuando la propiedad es desconocida) y con lineas de respuesta sustituidas por tokens unknown durante el entrenamiento. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Control robotic de manipulacion en entornos simulados para cuatro tareas: pick, bounce, basket y curling.
-- Procesamiento conjunto de vision y lenguaje mediante la torre SmolVLM2-500M.
-- Generacion de acciones motoras a traves del experto SmolVLA.
-- Razonamiento explicito opcional mediante reasoning tokens (variantes `tokens`).
-- Seguimiento de objetos mediante track token (variantes `track`).
-- Prediccion de propiedades fisicas mediante property head (variantes `head`).
-- Modelado temporal con objetivos de timing (variantes `timing`).
-- Condicionamiento de representaciones mediante FiLM (variantes `film`).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes multi-step general: no disponible (el razonamiento esta orientado a la politica de accion).
+- Generacion de acciones roboticas para manipulacion en simulacion en cuatro tareas: pick, bounce, basket y curling.
+- Razonamiento explicito mediante tokens de razonamiento en las variantes que los activan (por ejemplo, `TRAP_final_retrain_1123_seed3000_52k`).
+- Seguimiento de objetos mediante track token, con variantes que usan un detector externo (`trackonly_none_extdet`).
+- Prediccion de propiedades fisicas a traves de una cabeza dedicada, con variantes que anaden objetivos de timing.
+- Condicionamiento mediante modulacion FiLM en las variantes `R8b` y `film2`.
+- Entrada multimodal: imagenes de camara (1 o 3 frames por camara segun la variante) junto con el estado y la instruccion.
 - Capacidades multilingues: no disponible.
-- Capacidades de vision general, audio o thinking mode fuera del ambito robotic: no disponible.
+- Tool calling / function calling: no disponible.
+- Modo de pensamiento o vision adicional: no disponible mas alla del propio pipeline VLA.
 
 ## Casos de uso
 
-- Investigacion en ablacion de componentes VLA: el repositorio publica variantes con y sin reasoning tokens, track token, property head, timing y FiLM, lo que permite aislar la contribucion de cada modulo comparando checkpoints bajo el mismo dataset y presupuesto de entrenamiento.
-- Manipulacion robotica simulada en tareas de pick-and-place: la variante `plain1f_none` o `plain3f_none` sirve como linea base para experimentos de agarre y colocacion en simulador con una o tres frames por camara.
-- Seguimiento de objetos en tareas dinamicas (bounce, curling): las variantes con track token (`trackonly_none_extdet`, `R6_tokens_track_head`) estan disenadas para mantener la referencia del objeto durante trayectorias no estaticas.
-- Razonamiento fisico en entornos simulados: las variantes con property head y objetivos de timing (`R8a_tokens_track_head_timing`, `R8b_tokens_track_head_timing_film`) permiten estudiar si la prediccion explicita de propiedades mejora la politica en tareas con fisica no trivial.
-- Reproduccion de experimentos academicos: al incluir `source_run_name.txt` y los pesos finales tras 47.064 pasos, el repositorio facilita la replicacion de resultados en publicaciones sobre VLA.
-- Evaluacion de SmolVLA como experto de accion de bajo coste: con una torre VLM de 500M, el conjunto es adecuado para probar pipelines LeRobot en hardware modesto antes de escalar a modelos mayores.
-- Desarrollo de plugins LeRobot: la dependencia del plugin `lerobot_policy_smolvla_phys` lo convierte en banco de pruebas para extender el ecosistema LeRobot con cabezas de accion personalizadas.
+- Investigacion en politicas VLA: el repositorio permite reproducir las ablaciones del paper (razonamiento, track token, cabeza de propiedades, FiLM, fusion temporal) cargando cada carpeta como politica LeRobot y comparando curvas de exito por tarea.
+- Manipulacion robotica simulada con tareas de rebote y curling: el modelo final obtiene 32 y 36 sobre 50 escenas en Bounce y Curling respectivamente, lo que lo hace adecuado como linea base para experimentos de control con contacto y fisica.
+- Tareas de pick-and-place: la variante final alcanza 100 sobre 50 escenas en Pick, por lo que sirve como referencia fuerte para evaluar si una modificacion arquitectonica degrada el rendimiento en tareas simples.
+- Estudio de razonamiento explicito en robotica: comparar `plain3f_none` frente a `baseline_tokens` o `R6_tokens_track_head` permite medir el coste y beneficio de anadir tokens de razonamiento en la politica.
+- Deteccion de propiedades fisicas: las variantes con property head y objetivos de timing (`R8a`, `R8b`) permiten estudiar si predecir propiedades como masa o tiempo de contacto mejora el control en tareas de rebote.
+- Reentrenamiento y ajuste fino: los checkpoints con estado de optimizador (`TRAP_final_retrain_1123_seed3000_52k_training_state`) permiten reanudar el entrenamiento desde el paso 52.000 con la misma receta DDP.
+- Evaluacion robusta a ruido: el modelo final se evalua con cinco desplazamientos de ruido (media 48,3 ± 1,4), lo que lo hace util como referencia para estudiar sensibilidad a perturbaciones en evaluacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados por el autor para el modelo final `TRAP_final_retrain_1123_seed3000_52k` (50 escenas por tarea):
+
+| Tarea | Exito (sobre 50 escenas) |
+|---|---|
+| Bounce | 32 |
+| Catch | 46 |
+| Curling | 36 |
+| Pick | 100 |
+| Media con 5 desplazamientos de ruido | 48,3 ± 1,4 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni tablas comparativas con las ablaciones en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio pesa 14,7 GB en safetensors, lo que incluye multiples checkpoints. Un unico checkpoint con torre VLM de 500M es previsiblemente ligero, pero no se especifica el tamano por carpeta.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por el tamano de la torre VLM (500M) es plausible en GPUs consumer, pero no hay datos oficiales.
-- Opciones de despliegue: LeRobot con el plugin `lerobot_policy_smolvla_phys`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (el modelo es una politica de accion, no un LLM de chat).
-- Latencia y throughput: no disponible.
-- Requisito adicional: es necesario apuntar `${DATA_ROOT}` en `config.json` a la raiz del dataset para cargar los checkpoints.
+- VRAM estimada para inferencia: no disponible de forma explicita. La base SmolVLM2-500M mas un experto de acciones es un modelo pequeno, pero el repositorio ocupa 184,8 GB por acumular decenas de checkpoints, no por el tamano de un unico modelo.
+- GPU recomendadas: no disponible. El entrenamiento se realizo con DDP en 2 GPU y batch 12, sin especificar modelo de GPU.
+- Cabe en GPU consumer: no disponible; por el tamano de la base (500M) es plausible en GPU consumer, pero no se confirma en la informacion proporcionada.
+- Opciones de despliegue: carga mediante LeRobot con el plugin `lerobot_policy_smolvla_phys` del repositorio de codigo del proyecto. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| physics-reasoning-vla-ckpt | Torre VLM 500M + experto SmolVLA | no disponible | VLA de manipulacion simulada | Apache 2.0 | Hugging Face (0 descargas) |
-| SmolVLA (base) | ~450M (segun publicacion original) | no disponible | VLA generalista | no disponible en esta ficha | Hugging Face |
-| OpenVLA | ~7B | no disponible | VLA de manipulacion | no disponible en esta ficha | Hugging Face |
-| RT-2 | no disponible | no disponible | VLA de robotica | propietaria | no publico |
+| `HoonheeCho/physics-reasoning-vla-ckpt` (TRAP final) | Base 500M + experto de acciones (total no disponible) | no disponible | 32/46/36/100 en Bounce/Catch/Curling/Pick | Apache 2.0 | Hugging Face |
+| SmolVLA baseline retrain (`SmolVLA1f_retrain_1123_47064`) | Base 500M + experto de acciones | no disponible | no disponible en la informacion | Apache 2.0 | Incluido en el mismo repo |
+| DynamicVLA temporal-fusion baseline (`DynamicVLA_tfus_retrain_1123_*`) | Base 500M + fusion temporal | no disponible | no disponible en la informacion | Apache 2.0 | Incluido en el mismo repo |
+| EO-1 baselines (`eo1_none_1epoch`, `EO1_numeric_1124_*`, `EO1_tokens_1124_*`) | no disponible | no disponible | no disponible en la informacion | Apache 2.0 | Incluido en el mismo repo |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a parametros, licencia y disponibilidad.
+Las alternativas comparables son las propias lineas base incluidas en el repositorio; no se dispone de numeros de rendimiento de esas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en simulacion con cuatro tareas (pick, bounce, basket, curling); la transferencia a robot real no esta documentada.
-- Requiere el plugin `lerobot_policy_smolvla_phys` del repositorio de codigo del proyecto; no es cargable con LeRobot estandar sin ese plugin.
-- Las rutas del dataset en `config.json` usan `${DATA_ROOT}` y deben reescribirse manualmente; una carga sin ajuste fallara.
-- El repositorio contiene multiples checkpoints (14,7 GB en total); no se especifica cual es el recomendado para cada tarea.
-- Sin datos publicados de benchmarks, tasas de exito por tarea ni comparaciones con lineas base.
-- Sin informacion sobre sesgos, riesgo de alucinacion en la parte VLM, ni comportamiento fuera de distribucion.
-- Idiomas soportados no documentados; la interfaz de lenguaje no esta caracterizada.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluacion en robot real limita su uso en produccion sin validacion adicional.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso comunitario ni de mantenimiento.
+- Entrenado exclusivamente en simulacion (dataset simulado de manipulacion); no hay evidencia de transferencia a robot real en la informacion disponible.
+- Solo cubre cuatro tareas concretas (pick, bounce, basket, curling); el rendimiento fuera de ese dominio no esta caracterizado.
+- La carga exige el plugin `lerobot_policy_smolvla_phys` del repositorio de codigo y reescribir las rutas `${DATA_ROOT}` de config.json; no es un checkpoint autocontenido en LeRobot estandar.
+- El repositorio mezcla checkpoints finales, ablaciones y copias duplicadas (por ejemplo, `TRAP_retrain_1123_seed*_48k` y `TRAP_retrain_1123_seed1000_52k` son copias de los mismos pesos), lo que puede inducir a error al seleccionar el modelo.
+- Los resultados de Bounce (32/50) y Curling (36/50) son notablemente inferiores a Pick (100/50), lo que indica fragilidad en tareas con contacto y fisica.
+- La evaluacion se hace sobre 50 escenas por tarea, una muestra pequena; la media con ruido (48,3 ± 1,4) sugiere variabilidad no despreciable.
+- Sesgos conocidos, riesgo de alucinacion en texto y limitaciones de idioma: no disponibles en la informacion proporcionada.
+- No se documentan tipos de cuantizacion ni requisitos de VRAM, por lo que el despliegue en produccion requiere validacion propia.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), el modelo depende de SmolVLM2-500M y SmolVLA, cuyas licencias deben verificarse por separado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HoonheeCho/physics-reasoning-vla-ckpt
-- Repositorio de codigo del proyecto (plugin `lerobot_policy_smolvla_phys`): no disponible en la informacion proporcionada
-- Paper de SmolVLA: no disponible en la informacion proporcionada
-- Paper de SmolVLM2: no disponible en la informacion proporcionada
-- Documentacion de LeRobot: no disponible en la informacion proporcionada
+- Repositorio de codigo del proyecto: no disponible como URL en la informacion proporcionada (se mencionan `docs/CHECKPOINTS_HF.md` y `docs/PAPER_REPRO_MAP.md` dentro de el)
+- Paper: no disponible
+- Demo: no disponible

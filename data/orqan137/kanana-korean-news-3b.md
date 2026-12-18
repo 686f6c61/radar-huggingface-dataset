@@ -2,92 +2,100 @@
 
 ## Resumen
 
-Kanana-Korean-News-3B es un modelo de clasificación de texto para titulares de noticias en coreano, publicado por el usuario orqan137 en Hugging Face. No se trata de un modelo de lenguaje afinado, sino de un cabezal lineal de clasificación de 17.927 parámetros entrenado sobre las representaciones congeladas del modelo base Kakao Kanana (kakaocorp/kanana-2-v-decide-3b-2611). El objetivo es asignar cada titular a una de siete categorías temáticas: IT/ciencia, economía, sociedad, vida/cultura, mundo, deportes y política.
+Kanana-Korean-News-3B es un clasificador de titulares de noticias en coreano desarrollado por el usuario orqan137, construido sobre el modelo base kakaocorp/kanana-2-v-decide-3b-2611 de Kakao. El modelo asigna cada titular a una de las siete categorias tematicas del conjunto de datos KLUE YNAT (it_science, economy, society, life_culture, world, sports, politics), resolviendo el problema de enrutamiento automatico de noticias hacia secciones editoriales.
 
-La relevancia de esta publicación es metodológica: documenta de forma reproducible un experimento de clasificación sobre un backbone de 3B parámetros, con código de entrenamiento, historial de épocas y resultados de evaluación separados por particiones. El autor insiste en que es una línea base de investigación y no un modelo listo para producción. No se ha realizado fine-tuning del modelo base ni LoRA; únicamente se entrena el cabezal.
+La aproximacion es inusual: en lugar de un fine-tuning completo, se entrenaron tres clasificadores lineales sobre 45.678 titulares con el encoder de Kanana congelado y se promediaron sus pesos para obtener un unico clasificador de 17.927 parametros. El repositorio contiene unicamente la cabeza clasificadora; los pesos del modelo base se descargan por separado.
 
-El modelo está pensado exclusivamente para coreano y su uso requiere descargar por separado los pesos del modelo base Kanana, que no se incluyen en el repositorio. La licencia es la Kanana Open License, distinta de las licencias permisivas habituales, lo que condiciona su uso comercial.
+Su relevancia practica reside en el mecanismo de revision humana integrado: el modo `--review` marca titulares ambiguos (con etiquetas candidatas por encima de un umbral calibrado de 0,339) para revision manual, lo que permite mantener una precision del 90,41 % sobre el 93 % de titulares no marcados, a costa de una cobertura del 93 % del total.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (base Kanana congelada) + cabezal lineal de clasificación |
-| Parametros totales | 3.665.430.640 (checkpoint base, incluye componentes de visión no usados); cabezal entrenado: 17.927 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.024 tokens tras el prompt de tarea y la plantilla de chat; entrada máxima de 16.000 caracteres |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | coreano (ko) |
-| Licencia | Kanana Open License (license: other) |
-| Formato de pesos | no disponible (artefacto del cabezal; el base se carga aparte) |
+| Arquitectura | Encoder Kanana congelado (base kakaocorp/kanana-2-v-decide-3b-2611) mas cabeza clasificadora lineal de 17.927 parametros |
+| Parametros totales | 3B (modelo base) + 17.927 parametros de la cabeza clasificadora |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; el tokenizador trunca a 1.024 tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Coreano (ko) |
+| Licencia | kanana-open-license (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | PyTorch (libreria pytorch); el repositorio contiene solo la cabeza, los pesos base se descargan aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder de Kanana con 32 capas de texto y tamaño oculto de 2.560, codificador en BF16. La característica utilizada para clasificar es el último token no de padding, normalizado L2, que produce un vector de 2.560 valores en float32. Sobre esa característica se aplica un cabezal lineal con matriz W de forma [7, 2560] y sesgo b de [7], seguido de softmax. El cabezal se ejecuta en CPU en float32.
+El modelo combina un encoder transformer de 3B parametros (Kanana 2 V Decide) mantenido congelado durante el entrenamiento con una cabeza de clasificacion lineal. Se entrenaron tres clasificadores lineales independientes sobre el mismo conjunto de 45.678 titulares del dataset KLUE YNAT y se promediaron sus pesos para producir un unico clasificador de inferencia de 17.927 parametros. No se especifica en la informacion disponible si hubo tecnicas de regularizacion, validacion cruzada o ajuste de hiperparametros adicionales.
 
-El entrenamiento utilizó 7.000 ejemplos etiquetados del dataset KLUE YNAT y 700 de desarrollo, con objetivo de entropía cruzada, optimizador AdamW (lr 0.003, weight decay 0.01), batch de 256 y semilla 137. Se completaron 9 épocas y se seleccionó la época 3 según Macro-F1 en desarrollo. El modelo base permaneció congelado en todo momento; no hubo fine-tuning completo ni LoRA. El autor documenta que el código de entrenamiento reproduce exactamente los tensores almacenados y el historial a partir de las mismas características congeladas.
+El dato de entrenamiento clave es el volumen: 45.678 titulares coreanos etiquetados en siete categorias. Los resultados reportados indican un Macro-F1 de 86,99 % en 7.707 titulares previamente evaluados (frente a 86,61 % de una version anterior) y un Macro-F1 de desarrollo de 89,49 % (frente a 89,78 %). El umbral de revision se calibro ordenando uno menos la puntuacion de la etiqueta verdadera sobre 700 titulares de calibracion separados del conjunto de desarrollo, fijando el corte en 0,6607481241226196 (correspondiente al valor 631 de la ordenacion).
 
 ## Capacidades
 
-- Clasificación de titulares de noticias en coreano en siete categorías temáticas: it_science, economy, society, life_culture, world, sports y politics.
-- Procesamiento por lotes: acepta una cadena o una lista de cadenas y devuelve resultados en el mismo orden.
-- Salida con etiqueta predicha y puntuaciones softmax por clase.
-- Manejo de entradas largas mediante truncado a 1.024 tokens.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agéntico.
-- No procesa imágenes, audio ni URLs; solo texto plano.
-- No es un modelo generativo: no produce texto libre, solo etiquetas.
+- Clasificacion de titulares de noticias en coreano en siete categorias: it_science, economy, society, life_culture, world, sports, politics.
+- Prediccion por lotes de 1 a 256 objetos JSON (formato JSONL, maximo 65.536 bytes por linea).
+- Salida con etiqueta y puntuaciones normalizadas para las siete clases.
+- Modo de revision humana (`--review`) que identifica titulares ambiguos con etiquetas candidatas por encima del umbral calibrado y marca `review_required`.
+- Integracion como herramienta (tool) en agentes y aplicaciones web mediante el SDK `or137`, con `Tool` y `Client`.
+- API de Python (`load_classifier`) para inferencia directa.
+- Inferencia en GPU CUDA o CPU (`--device cpu`).
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling generativo ni capacidades multilingues: es exclusivamente un clasificador de texto en coreano.
 
 ## Casos de uso
 
-- Enrutamiento temático de titulares en un agregador de noticias coreano: el modelo asigna cada titular a una de las siete secciones, lo que permite dirigir el contenido a la redacción o a la sección correspondiente de forma automática.
-- Etiquetado previo en pipelines de curación de contenidos: como primer filtro para clasificar grandes volúmenes de titulares antes de una revisión humana, aprovechando que el proceso es determinista y barato en cómputo por inferencia.
-- Investigación sobre clasificación con backbones congelados: sirve como línea base reproducible para comparar estrategias de probing lineal frente a fine-tuning completo o LoRA en modelos coreanos de 3B.
-- Monitorización de tendencias temáticas: al clasificar flujos continuos de titulares se pueden agregar recuentos por categoría para detectar cambios en la cobertura mediática a lo largo del tiempo.
-- Filtrado en sistemas de alertas: descartar o priorizar titulares de determinadas secciones (por ejemplo, economía o IT/ciencia) antes de enviarlos a un analista.
-- Docencia y reproducción de experimentos: el repositorio incluye código de entrenamiento, historial de épocas y un visor local que permite replicar el experimento y verificar los resultados registrados.
-- Preetiquetado para anotación humana: generar una categoría sugerida por titular que los anotadores puedan corregir, reduciendo el tiempo de etiquetado en la construcción de nuevos corpus.
+- Enrutamiento editorial automatico: el modelo clasifica titulares entrantes y los dirige a la seccion correspondiente (deportes, economia, politica, etc.) en un CMS de un medio coreano, reduciendo el trabajo manual de triaje.
+- Revision humana asistida: con `--review`, los titulares ambiguos se marcan automaticamente para que un editor los revise, manteniendo una precision del 90,41 % sobre el 93 % de titulares no marcados.
+- Moderacion y organizacion de agregadores de noticias: un agregador que recopila titulares de multiples fuentes coreanas puede etiquetarlos por tema antes de mostrarlos o indexarlos.
+- Analisis de tendencias por seccion: clasificar un corpus historico de titulares para medir la distribucion tematica a lo largo del tiempo o por medio.
+- Filtrado de contenidos en aplicaciones: un lector de noticias o un boletin puede usar las etiquetas para personalizar la seleccion de articulos por interes tematico.
+- Pipeline de datos para investigacion: etiquetar automaticamente titulares de KLUE YNAT o corpus propios para construir conjuntos de datos tematicos etiquetados.
+- Integracion en agentes conversacionales: mediante el SDK `or137`, el modelo se expone como herramienta que un agente puede invocar para clasificar titulares dentro de un flujo mayor (por ejemplo, un asistente de redaccion).
 
 ## Benchmarks y rendimiento
 
-| Partición | Ejemplos | Macro-F1 base congelada | Macro-F1 cabezal publicado |
-|---|---:|---:|---:|
-| Resto de validación KLUE | 7.707 | 0.8463 | 0.8649 |
-| Filas de entrenamiento KLUE no usadas | 38.678 | 0.8696 | 0.8800 |
+| Metrica | Valor | Conjunto |
+|---|---|---|
+| Macro-F1 | 86,99 % | 7.707 titulares KLUE YNAT previamente evaluados (frente a 86,61 % de la version anterior) |
+| Macro-F1 (desarrollo) | 89,49 % | Conjunto de desarrollo (frente a 89,78 % de la version anterior) |
+| Precision tras revision | 90,41 % | 7.164 titulares no marcados (687 errores) |
+| Cobertura de revision | 93 % | 7.164 de 7.707 titulares no marcados |
+| Titulares marcados para revision | 543 de 7.707 | Conjunto KLUE YNAT evaluado |
+| Precision conjunto completo | 87,91 % | 7.707 titulares KLUE YNAT |
 
-El autor advierte que estos datos provienen de la misma fuente KLUE y no demuestran rendimiento en editoriales nuevas, noticias posteriores, artículos completos ni cargas de trabajo de enrutamiento en producción. No hay comparación con clasificadores encoder coreanos fuertes, ni estudio de semillas repetidas, ni umbral de abstención calibrado.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El cabezal de clasificación es minúsculo (17.927 parámetros), pero la inferencia requiere cargar el modelo base Kanana de 3B parámetros congelado.
-- VRAM estimada: no disponible de forma oficial; para un modelo de 3B en BF16 se necesitan aproximadamente 7-8 GB solo para los pesos, más memoria para activaciones y el contexto de hasta 1.024 tokens.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: probable en tarjetas con 12 GB o más de VRAM en BF16, aunque el autor no lo confirma.
-- Opciones de despliegue: el autor proporciona un cargador propio (`kanana_specialist.load_classifier`) que descarga el base en una revisión fija y requiere `trust_remote_code=True`. No es compatible como pipeline estándar de transformers ni como checkpoint PEFT.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el modelo base tiene 3B parametros y la cabeza clasificadora solo 17.927 parametros, por lo que el consumo dominante es el del encoder base (tipicamente varios GB en FP16/BF16, aunque no se confirma en la model card).
+- GPU recomendadas: los ejemplos de la model card usan CUDA GPU; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
+- Opciones de despliegue: inferencia via `predict.py` (con `--device cuda` o `--device cpu`), API de Python (`load_classifier`), y SDK `or137` para integracion en agentes y aplicaciones web. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. La model card indica que los lotes aceptan de 1 a 256 objetos JSON y que el redondeo por lotes puede alterar puntuaciones y etiquetas en casos limite.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia cualitativa, el propio autor señala la ausencia de comparación con clasificadores encoder coreanos fuertes, por lo que no es posible establecer una comparativa rigurosa de rendimiento, contexto o licencia frente a alternativas.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kanana-Korean-News-3B | 3B (base) + 17.927 (cabeza) | No disponible (truncado a 1.024 tokens) | Clasificacion de titulares en 7 categorias (coreano) | kanana-open-license | Hugging Face |
+| Kanana-Korean-GroundedQA-3B (orqan137) | 3B (base) + cabeza | No disponible | QA con fundamento | kanana-open-license | Hugging Face |
+| Kanana-Korean-RequestJSON-3B (orqan137) | 3B (base) + cabeza | No disponible | Generacion de JSON de peticiones | kanana-open-license | Hugging Face |
+| Kanana-Korean-NLI-3B (orqan137) | 3B (base) + cabeza | No disponible | Inferencia de lenguaje natural | kanana-open-license | Hugging Face |
+| kakaocorp/kanana-2-v-decide-3b-2611 | 3B | No disponible | Modelo base | kanana-open-license | Hugging Face |
+
+No se dispone de datos de benchmarks comparativos con otros clasificadores de noticias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una línea base de investigación, no un modelo listo para producción; el autor lo indica explícitamente.
-- Las puntuaciones softmax no están calibradas como probabilidades del mundo real.
-- No hay umbral de abstención calibrado: el modelo siempre asigna una de las siete clases.
-- Los resultados de evaluación provienen de la misma fuente KLUE y no validan el rendimiento en editoriales nuevas, noticias posteriores ni artículos completos.
-- Solo admite coreano; no hay soporte multilingüe.
-- Entrada limitada a 16.000 caracteres y truncado a 1.024 tokens; los textos más largos pierden información.
-- No procesa URLs, herramientas ni imágenes, pese a que el checkpoint base incluye componentes de visión no utilizados.
-- La licencia Kanana Open License no es permisiva; es necesario revisar sus términos antes de cualquier uso comercial.
-- El cargador requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; debe revisarse antes del primer uso.
-- No es un checkpoint PEFT ni un pipeline estándar de transformers; requiere el cargador incluido.
-- Riesgo de sesgo: al entrenarse solo con titulares de KLUE, puede heredar los sesgos de distribución de ese corpus.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas confiadas en dominios fuera de distribución.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; el modelo se entrena con KLUE YNAT, por lo que puede heredar los sesgos de ese corpus.
+- Riesgo de alucinacion: no aplica directamente (es un clasificador, no un generador), pero las puntuaciones no son probabilidades de correccion calibradas y un puntuacion baja o cercana entre clases debe gestionarse con umbrales validados sobre datos propios.
+- Limitaciones de contexto e idioma: solo coreano; el tokenizador trunca a 1.024 tokens y la model card recomienda mantener las entradas cortas. Los titulares largos pueden perder informacion.
+- Restricciones de licencia: la licencia kanana-open-license (etiquetada como "other" en Hugging Face) debe revisarse antes de uso comercial; la model card recomienda revisar la licencia y la revision antes de ejecutar codigo.
+- Caveats para produccion: la cobertura y la precision pueden variar entre editoriales y fechas; hay que validar ambos sobre ejemplos etiquetados propios. El redondeo por lotes puede cambiar puntuaciones y etiquetas en casos limite. El modelo no juzga sentimiento, postura politica ni riesgo financiero. Los pesos base se descargan por separado y el repositorio contiene solo la cabeza clasificadora. La model card advierte de revisar el codigo Python personalizado del base Kanana y las alertas de seguridad antes del despliegue.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que sugiere que no ha sido ampliamente validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/orqan137/Kanana-Korean-News-3B
+- Hugging Face: https://huggingface.co/orqan137/Kanana-Korean-News-3B
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-v-decide-3b-2611
+- Perfil del autor: https://huggingface.co/orqan137
+- README en coreano: https://huggingface.co/orqan137/Kanana-Korean-News-3B/blob/main/README_KO.md
+- Guia de integracion SDK: https://huggingface.co/orqan137/Kanana-Korean-News-3B/blob/main/sdk/README.md
+- Modelos hermanos: https://huggingface.co/orqan137/Kanana-Korean-GroundedQA-3B, https://huggingface.co/orqan137/Kanana-Korean-RequestJSON-3B, https://huggingface.co/orqan137/Kanana-Korean-NLI-3B
 - Dataset KLUE: https://huggingface.co/datasets/klue/klue
-- Paper de KLUE (arXiv:2105.09680): https://arxiv.org/abs/2105.09680

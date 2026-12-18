@@ -5,7 +5,7 @@
   "author": "local-factories",
   "url": "https://huggingface.co/local-factories/body-check",
   "created_at": "2026-12-17T16:41:00.000Z",
-  "updated_at": "2026-12-17T16:56:26.000Z",
+  "updated_at": "2026-12-18T04:05:29.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -17,6 +17,7 @@
     "anatomy",
     "artifact-detection",
     "safetensors",
+    "video",
     "image-classification",
     "license:cc-by-4.0",
     "region:us"

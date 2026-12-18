@@ -2,110 +2,110 @@
 
 ## Resumen
 
-GenClass runtime model es un encoder de decisión tipada desarrollado por genclass para su runtime de diagnóstico en navegador, `@genclass/runtime`. El modelo resuelve un problema muy concreto: detectar y clasificar condiciones anómalas en aplicaciones web (respuestas obsoletas, peticiones duplicadas, estado inconsistente, tormentas de fallos) directamente en el dispositivo del usuario, sin enviar datos a un servidor. Se distribuye como artefacto ONNX (q8 y fp16) para ejecutarse con onnxruntime-web sobre WebGPU o WASM.
+GenClass runtime model es un encoder de 8,8 millones de parametros desarrollado por genclass, afinado a partir del backbone `jhu-clsp/ettin-encoder-17m` (con vocabulario podado a 16.364 tokens). Su proposito es diagnosticar condiciones de carrera y otros fallos de concurrencia en aplicaciones web en tiempo de ejecucion, clasificando una descripcion textual de lo que el runtime acaba de observar (una "situation") en una de diez categorias de diagnostico (`expected`, `stale`, `duplicate`, `conflict`, `failing`, etc.) y sugiriendo una accion generica asociada.
 
-Técnicamente es un encoder derivado de `jhu-clsp/ettin-encoder-17m`, con 8,8 millones de parámetros (8,1 M de encoder más 0,7 M de cabezas tras la poda de vocabulario) y una ventana de 2.048 tokens por rama de pregunta, con un máximo total de 8.192. Una única pasada hacia delante lee una "situación" (texto estructurado con app, trigger, facts, in_flight, timeline, state y stats) junto con preguntas tipadas de opción múltiple, sí/no y puntuación, y devuelve respuestas calibradas con aislamiento atencional entre opciones.
+El modelo se distribuye en formato ONNX y esta disenado para ejecutarse integramente en el dispositivo del usuario, dentro de un Web Worker mediante `onnxruntime-web` sobre WebGPU o WASM. No accede al codigo fuente de la aplicacion ni envia datos a ningun servidor. Forma parte de la libreria open source `@genclass/runtime`, publicada en npm, que monitoriza peticiones, respuestas y escrituras de estado de una aplicacion web y consulta al modelo cuando detecta patrones anómalos.
 
-Su relevancia actual radica en que demuestra un caso de uso de modelos de lenguaje ultracompactos en producción de frontend: inferencia en el navegador con latencias de decenas a cientos de milisegundos, licencia Apache 2.0 y sin dependencia de infraestructura de servidor.
+Su relevancia actual radica en que demuestra un caso de uso de IA en el navegador con un modelo de tamano muy reducido (10,2 MB en cuantizacion q8 para WASM, 13,6 MB en fp16 para WebGPU con `shader-f16`), lo que permite despliegue sin infraestructura de servidor y con latencias de cientos de milisegundos por pasada en un solo hilo WASM.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ettin-encoder-17m) con atención global en capas 1, 4 y 7, y ventanas deslizantes de 64 tokens en el resto; dimensión 256, 7 capas |
-| Parámetros totales | 8,8 M (8,1 M encoder + 0,7 M cabezas tras poda de vocabulario) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens (`max_len`: estado más la rama de pregunta más larga); `max_total` 8.192 |
-| Tipos de cuantización | q8 (MatMulNBits 8 bits, bloque 16, embeddings int8 por filas) y fp16 (pesos fp16 con embeddings int8) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`genclass-runtime-r17-q8.onnx` de 10,16 MB; `genclass-runtime-r17-fp16.onnx` de 13,57 MB) |
+| Arquitectura | Encoder transformer (backbone `jhu-clsp/ettin-encoder-17m`, vocabulario podado a 16.364 tokens) |
+| Parametros totales | 8,8 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 2.048 posiciones |
+| Tipos de cuantizacion | q8 (10,2 MB, para WASM) y fp16 (13,6 MB, para WebGPU con `shader-f16`) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (ejecucion via `onnxruntime-web`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de 7 capas y dimensión 256 construido sobre ettin-encoder-17m, con un esquema de atención híbrido: atención global en las capas 1, 4 y 7, y atención de ventana deslizante de 64 tokens en las demás. El vocabulario se podó a 16.364 tokens (los primeros 16.000 merges del tokenizador ettin más los marcadores `[Q]`, `[O]`, `[L]`, `[T]` y `[F]`, con ids 16359–16363). La salida se organiza en tres cabezas: `choice_logits`, `score_logits` y `noul_logits`. Las opciones están aisladas por atención, de modo que el orden de las alternativas no puede alterar la respuesta.
+El modelo es un encoder transformer derivado de `jhu-clsp/ettin-encoder-17m`, afinado para clasificacion de texto con un vocabulario reducido a 16.364 tokens. La entrada es una "situation": una descripcion textual corta de lo que el runtime ha observado (peticiones, respuestas, escrituras de estado), acompanada de preguntas tipadas (eleccion multiple, si/no, puntuacion). El modelo responde a todas las preguntas en una sola pasada hacia delante, con salidas calibradas e invariantes al orden de las opciones.
 
-Se entrenó sobre datos `situation-v2` más los incrementos `situation-v2.3` (simulados y reales), bajo la ejecución de entrenamiento `r17-v2dT` y la versión de modelo `genclass-runtime-r17` 2.0.0-rc4t. La innovación principal es la "gain gate": las etiquetas de acción se calculan como `softmax(gain / τ)` con τ = 1, donde gain es el coste contrafactual esperado que ahorra cada acción frente a no hacer nada. El runtime solo actúa cuando la ganancia esperada de la mejor acción no pasiva supera el margen del perfil y trigger, y además el diagnóstico principal no es `expected`. Existen tres perfiles de agresividad en `meta.json` (el nivel superior es `balanced`). La paridad entre onnxruntime-web q8 y PyTorch es de 223/223 decisiones; el bloque 32 perdía paridad y el bloque 16 la restauró.
+El entrenamiento se realizo exclusivamente con datos generados para el proyecto: un simulador, 158 aplicaciones web reales ejecutadas en Chromium headless y un curriculum programatico. No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card no detalla innovaciones tecnicas adicionales mas alla del diseno de preguntas tipadas y la invarianza al orden de opciones.
 
 ## Capacidades
 
-- Clasificación de decisiones tipadas sobre texto estructurado de situación: preguntas de elección múltiple, sí/no y puntuación.
-- Diagnóstico de condiciones de runtime: `expected`, `stale`, `conflict`, `duplicate`, `inconsistent`, `failing`, `slow`, `overload`, `unusual`, `transient`.
-- Selección de acción con descripción, mediante la gain gate y perfiles de agresividad configurables.
-- Respuestas calibradas con aislamiento atencional entre opciones (el orden no afecta al resultado).
-- Inferencia en el dispositivo: ejecución en navegador vía onnxruntime-web sobre WebGPU o WASM.
-- Soporte de hilos WASM en páginas con `crossOriginIsolated`.
-- Capacidad multilingüe: no disponible (solo inglés).
-- Tool calling, agentes, visión, audio o modo de razonamiento: no disponibles en la información proporcionada.
+- Clasificacion de texto en diez clases de diagnostico de runtime: `expected`, `stale`, `duplicate`, `conflict`, `failing` y otras no detalladas en la informacion disponible.
+- Respuesta a preguntas tipadas en una sola pasada: eleccion multiple, si/no y puntuacion.
+- Salidas calibradas con probabilidades por pregunta.
+- Invarianza al orden de las opciones en preguntas de eleccion multiple.
+- Ejecucion en navegador mediante `onnxruntime-web` en Web Worker, sobre WebGPU o WASM.
+- Modo observacion (perfil por defecto): informa de lo observado sin modificar peticiones, respuestas ni escrituras de estado.
+- Modo guardia: puede actuar sobre casos claros, con baja tasa de intervenciones falsas.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto libre.
+- Soporte multilingue limitado al ingles.
 
 ## Casos de uso
 
-- Diagnóstico de respuestas obsoletas en aplicaciones web: el runtime envía la situación con el timeline y el modelo clasifica si una respuesta llegó tarde (`stale`) y qué acción tomar, sin llamar a un servidor.
-- Detección de peticiones duplicadas: ante un trigger de petición, el modelo distingue `duplicate` de `expected` y decide si conviene deduplicar o dejar pasar, usando la gain gate para evitar intervenciones innecesarias.
-- Resolución de estado inconsistente: con los campos `state` y `facts` de la situación, el modelo diagnostica `inconsistent` y propone la acción correctiva con mayor ganancia esperada.
-- Mitigación de tormentas de fallos: clasifica `failing` u `overload` y selecciona acciones de contención (por ejemplo, backoff o desactivación temporal) cuando la ganancia supera el margen del perfil.
-- Telemetría y observabilidad en cliente: el modelo genera detecciones locales que pueden registrarse o agregarse sin exponer datos de usuario, útil en aplicaciones con requisitos de privacidad estrictos.
-- Clasificación de latencia anómala: con la pregunta de puntuación y el diagnóstico `slow`, permite priorizar intervenciones en función del coste contrafactual estimado.
-- Integración en SDK de frontend: al distribuirse como ONNX de 10–14 MB y ejecutarse en WebGPU o WASM, puede empaquetarse en una librería npm y activarse solo en situaciones salientes, con coste nulo en tráfico normal.
+- Deteccion de condiciones de carrera en aplicaciones web en produccion: el runtime monitoriza peticiones y escrituras de estado y consulta al modelo para clasificar situaciones anomalas (respuestas obsoletas que sobrescriben datos nuevos, peticiones concurrentes que compiten). El modelo cabe en el navegador y no requiere servidor.
+- Diagnostico de doble envio en formularios: el modelo identifica patrones de `duplicate` cuando un usuario pulsa dos veces un boton de envio y sugiere una accion generica, integrándose en el modo observacion para registrar el incidente.
+- Monitorizacion de aplicaciones offline o con Content-Security-Policy estricta: al ejecutarse en WebGPU o WASM dentro del navegador, el modelo funciona sin conexion a servicios externos y sin CDN de terceros.
+- Telemetria local de calidad sin fuga de datos: el modelo procesa descripciones de situacion en el dispositivo del usuario y no envia informacion a ningun servidor, lo que facilita el cumplimiento de requisitos de privacidad.
+- Prototipado de asistentes de depuracion en el navegador: la demo publica muestra un caso de busqueda con condicion de carrera y un boton de doble envio, y el modelo clasifica en vivo lo que ocurre con sus probabilidades.
+- Integracion en pipelines de pruebas end-to-end: el runtime puede cargarse en aplicaciones de prueba para registrar diagnosticos durante ejecuciones automatizadas en Chromium headless, aprovechando que el modelo fue entrenado con 158 aplicaciones reales ejecutadas en ese entorno.
 
 ## Benchmarks y rendimiento
 
-La model card menciona métricas de calidad (accuracy, tasas de falsa intervención, recall, detecciones y calibración) sobre datos held-out, pero los valores concretos no están incluidos en la información disponible. Los datos de latencia publicados son los siguientes:
+Datos declarados por el autor en el model-index de la model card (no verificados):
 
-| Medición | Condición | Resultado |
-|---|---|---|
-| Pasada hacia delante, 500 tokens | onnxruntime-web 1.30, WASM, 1 hilo, q8 | ~182 ms (estimación por ajuste de mínimos cuadrados) |
-| Pasada hacia delante, 780 tokens | onnxruntime-web 1.30, WASM, 1 hilo, q8 | ~330 ms (estimación) |
-| Pasada hacia delante, 1.170 tokens | onnxruntime-web 1.30, WASM, 1 hilo, q8 | ~599 ms (estimación) |
-| Warm-up ~430 tokens | WebGPU, una GPU Apple | 49–74 ms |
-| Primera decisión real | WebGPU, una GPU Apple | 137 ms |
-| WASM 4 hilos vs 1 hilo | Chromium headless, modelo de 32 M de GenClass 0.1 | ~3× más rápido (271–360 ms frente a 837–981 ms a 780 tokens) |
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Runtime diagnosis (10 clases) | real3e (aplicaciones web reales held-out, situation-v2.3) | Diagnosis accuracy | 86,4 % |
+| Runtime diagnosis (10 clases) | real3e (aplicaciones web reales held-out, situation-v2.3) | Action accuracy | 71,9 % |
+| Runtime diagnosis (10 clases) | sim3e (aplicaciones simuladas held-out, situation-v2.3) | Diagnosis accuracy | 84,2 % |
+| Runtime diagnosis (10 clases) | sim3e (aplicaciones simuladas held-out, situation-v2.3) | Action accuracy | 70,7 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Rendimiento operativo declarado en la model card:
+
+| Metrica | Valor |
+|---|---|
+| Velocidad (WASM, un hilo, ajustado desde ejecuciones en Node) | ~182 ms / 330 ms / 599 ms por pasada a 500 / 780 / 1.170 tokens |
+| Modo observacion (perfil por defecto, apps reales held-out) | Detecta el 75 % de doble envio, el 30 % de sobrescrituras obsoletas y el 6 % de roturas genuinas, con diagnostico correcto |
+| Modo guardia (perfil por defecto) | Actua en el 7,8 % de los casos claros donde actuar ayudaria; intervenciones falsas del 0,13 % en simuladas y 0,00 % en reales held-out |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el sentido tradicional; el modelo se ejecuta en el navegador. El artefacto q8 ocupa 10,16 MB y el fp16 13,57 MB en memoria o caché del navegador.
-- GPU: cualquier GPU compatible con WebGPU; el artefacto fp16 requiere la extensión `shader-f16`. En WebGPU se midió una GPU Apple con warm-up de 49–74 ms a ~430 tokens.
-- CPU: ejecución WASM viable en un solo hilo (182–599 ms según longitud); con 4 hilos en página `crossOriginIsolated` se observó ~3× de mejora en una medición anterior.
-- Cabe en cualquier dispositivo consumer con navegador moderno; no requiere GPU dedicada.
-- Despliegue: onnxruntime-web (WebGPU o WASM), integrado en `@genclass/runtime` 0.1.0-beta.1 o posterior. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este artefacto.
-- Latencia y throughput: ver tabla de benchmarks; no se ha publicado un benchmark sistemático de latencia en WebGPU.
+- VRAM estimada para inferencia: no disponible como requisito de GPU dedicada; el modelo pesa 10,2 MB (q8) o 13,6 MB (fp16) y se ejecuta en el navegador del usuario.
+- GPU recomendadas: no aplica en el sentido habitual; se ejecuta sobre WebGPU (requiere `shader-f16` para fp16) o WASM en CPU.
+- Cabe en cualquier GPU consumer con soporte WebGPU, y en CPU mediante WASM en un solo hilo.
+- Opciones de despliegue: `onnxruntime-web` en Web Worker (WebGPU o WASM); la libreria `@genclass/runtime` (npm) carga el modelo automaticamente cuando el navegador esta inactivo, lo cachea y verifica el sha256 de cada archivo. Para aplicaciones offline o CSP estricta, los archivos pueden servirse desde el propio repositorio.
+- Latencia y throughput estimados: ~182 / 330 / 599 ms por pasada a 500 / 780 / 1.170 tokens en un hilo WASM (ajustado desde ejecuciones en Node). El trafico normal no genera llamadas al modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| genclass/runtime-model | 8,8 M | 2.048 por rama (8.192 total) | Clasificación de decisiones de runtime en navegador | Apache 2.0 | ONNX en Hugging Face |
-| jhu-clsp/ettin-encoder-17m (modelo base) | ~17 M | no disponible | Encoder de propósito general | no disponible | Hugging Face |
-| GenClass 0.1 (research) | 32 M | no disponible | Encoder de decisión tipada (predecesor) | no disponible | Repositorio GenClass |
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El modelo es un encoder de clasificacion de 8,8 M de parametros afinado para diagnostico de condiciones de carrera en navegador, una categoria muy especifica sin alternativas documentadas en la informacion disponible.
 
-No se dispone de datos de benchmarks comparativos con alternativas de la misma categoría en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| genclass/runtime-model | 8,8 M | 2.048 posiciones | Apache-2.0 | Hugging Face, npm (`@genclass/runtime-model`) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay capacidades multilingües declaradas.
-- El modelo está diseñado exclusivamente para el formato de situación del runtime de GenClass; no es un modelo de propósito general.
-- La ventana por rama es de 2.048 tokens, lo que limita situaciones muy largas; el total de 8.192 se reparte entre estado y preguntas.
-- Las latencias WASM publicadas son estimaciones por ajuste de mínimos cuadrados en Node sobre la VM de entrenamiento, no mediciones en navegador.
-- No se ha re-medido el rendimiento con 4 hilos WASM para la versión 0.2.0.
-- El artefacto fp16 requiere `shader-f16` en WebGPU; sin esa extensión debe usarse q8.
-- Las métricas de calidad (falsas intervenciones, calibración) están referenciadas pero no incluidas en la información disponible; conviene consultar `training/EVAL.md` y `docs/runtime/RESULTS.md`.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo depende del ecosistema `@genclass/runtime` para su funcionamiento previsto.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un encoder clasificador, el riesgo se manifiesta como clasificaciones erróneas más que como texto inventado.
-- Sesgos conocidos: no disponibles.
+- El modelo esta afinado para "no estorbar": rara vez actua y pierde la mayoria de problemas. En modo observacion detecta el 75 % de doble envio, el 30 % de sobrescrituras obsoletas y solo el 6 % de roturas genuinas en aplicaciones reales held-out, por lo que su valor principal hoy es el modo observacion.
+- En modo guardia actua en solo el 7,8 % de los casos claros donde actuar ayudaria, aunque con tasas de intervencion falsa muy bajas (0,13 % en simuladas, 0,00 % en reales).
+- Solo soporta ingles; no hay soporte multilingue.
+- No ve codigo fuente: depende exclusivamente de la descripcion textual de la situacion que le proporciona el runtime.
+- Riesgo de alucinacion no evaluado en la informacion disponible; al ser un clasificador con salidas calibradas, el riesgo se limita a clasificaciones erroneas dentro de las diez clases.
+- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados (`verified: false`).
+- La licencia Apache-2.0 permite uso comercial, pero no se detallan restricciones adicionales en la informacion disponible.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica un proyecto muy reciente o poco adoptado.
+- La fecha de creacion registrada (2026-12-08) debe tratarse con cautela como metadato de la plataforma.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/genclass/runtime-model
-- Paquete npm del runtime: https://www.npmjs.com/package/@genclass/runtime
-- Repositorio GenClass: https://github.com/genclass-dev/GenClass
-- Evaluación de entrenamiento: https://github.com/genclass-dev/GenClass/blob/main/training/EVAL.md
-- Resultados del runtime: https://github.com/genclass-dev/GenClass/blob/main/docs/runtime/RESULTS.md
-- Changelog del runtime: https://github.com/genclass-dev/GenClass/blob/main/packages/runtime/CHANGELOG.md
-- README del modelo en el runtime: https://github.com/genclass-dev/GenClass/blob/main/packages/runtime/src/model/README.md
-- Aplicaciones reales: https://github.com/genclass-dev/GenClass/blob/main/realapps/README.md
-- Documentación de investigación: https://github.com/genclass-dev/GenClass/tree/main/research
-- Descripción de GenClass: https://github.com/genclass-dev/GenClass/blob/main/research/GENCLASS.md
-- Script de validación onnxruntime-web: https://github.com/genclass-dev/GenClass/blob/main/training/ortweb/validate.mjs
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-17m
+- Demo en vivo: https://huggingface.co/spaces/genclass/runtime-demo
+- Sitio del proyecto: https://genclass.dev
+- Documentacion: https://genclass.dev/docs
+- Benchmarks: https://genclass.dev/benchmarks
+- Repositorio GitHub: https://github.com/genclass-dev/GenClass
+- Licencia en GitHub: https://github.com/genclass-dev/GenClass/blob/main/LICENSE
+- Paquete npm del runtime: https://www.npmjs.com/package/@genclass/runtime
+- Paquete npm del modelo: https://www.npmjs.com/package/@genclass/runtime-model
+- Discord: https://discord.gg/KyKbg6HR76

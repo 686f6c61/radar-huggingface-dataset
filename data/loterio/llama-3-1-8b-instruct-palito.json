@@ -23,7 +23,7 @@
     "text-generation",
     "en",
     "base_model:meta-llama/Llama-3.1-8B-Instruct",
-    "base_model:finetune:meta-llama/Llama-3.1-8B-Instruct",
+    "base_model:drafter:meta-llama/Llama-3.1-8B-Instruct",
     "license:llama3.1",
     "region:us"
   ],

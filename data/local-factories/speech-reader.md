@@ -2,89 +2,80 @@
 
 ## Resumen
 
-`local-factories/speech-reader` no es un modelo entrenado por su autor, sino un espejo de descarga (download mirror) que aloja copias byte a byte de archivos publicados por terceros. En concreto, el repositorio contiene una copia sin modificaciones de `openai/whisper-small` (revision 973afd24), el modelo de reconocimiento automatico del habla (ASR) desarrollado por OpenAI. El autor declara explicitamente que no ha reentrenado, convertido ni editado ningun archivo, y que cada fichero conserva el mismo SHA-256 que el original.
+`local-factories/speech-reader` no es un modelo entrenado por su autor, sino un repositorio espejo de descarga que aloja copias byte a byte idénticas de ficheros publicados por terceros. En concreto, contiene una única carpeta, `faster-whisper-large-v3-turbo/`, que corresponde a la conversión a formato CTranslate2 del modelo Whisper large-v3-turbo de OpenAI, tal y como la publicó el usuario Purfview en Hugging Face (revisión `09b34be5`).
 
-El interes practico del repositorio es limitado pero claro: ofrece un punto de descarga alternativo de Whisper Small con la misma licencia permisiva (Apache-2.0 en la model card, MIT en codigo y pesos) y sin dependencia del repositorio original de OpenAI. No aporta mejoras de rendimiento, ni cuantizaciones nuevas, ni ajustes finos; su valor es la disponibilidad y la verificabilidad de la integridad del contenido.
+El modelo subyacente es, por tanto, Whisper large-v3-turbo: un modelo de reconocimiento automático del habla (ASR) de OpenAI, de arquitectura transformer encoder-decoder, distribuido en el formato optimizado de CTranslate2 que consume la librería `faster-whisper`. Su relevancia práctica radica en que permite transcripción de audio con latencia y huella de memoria reducidas frente a la implementación original de Whisper, y este repositorio ofrece una copia con licencia MIT para descarga directa.
 
-Whisper Small es un modelo transformer encoder-decoder de aproximadamente 244 millones de parametros, disenado para transcripcion multilingue y traduccion de voz a texto. Al tratarse de un espejo, todas las especificaciones tecnicas corresponden al modelo original de OpenAI y no a un desarrollo propio del autor del repositorio.
+El tamaño total del repositorio es de 2,6 GB. El autor declara explícitamente que no ha reentrenado, convertido ni editado ningún fichero, y que la página no está afiliada ni respaldada por los creadores originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper, OpenAI) |
-| Parametros totales | 244 millones (whisper-small) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1500 posiciones de audio (ventana de 30 segundos de audio) |
-| Tipos de cuantizacion | no disponible en el repositorio (los pesos originales son fp16/fp32; conversiones a GGUF u otras no estan incluidas) |
-| Idiomas soportados | multilingue (Whisper Small cubre transcripcion y traduccion a ingles; el repositorio no detalla la lista) |
-| Licencia | Apache-2.0 (model card) y MIT (codigo y pesos, segun OpenAI) |
-| Formato de pesos | safetensors/bin propios de Whisper (no se especifica en el repositorio) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo de OpenAI), empaquetado en formato CTranslate2 |
+| Parametros totales | No disponible en la informacion proporcionada (el modelo original Whisper large-v3-turbo tiene aproximadamente 809 M de parametros, dato no confirmado en la model card) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (ventana de audio de 30 segundos por segmento en Whisper, dato no explicitado en la model card) |
+| Tipos de cuantizacion | No disponible (los ficheros CTranslate2 de faster-whisper suelen incluir variantes float16 e int8; no confirmado en la informacion proporcionada) |
+| Idiomas soportados | No disponible en la model card (Whisper large-v3-turbo soporta multitud de idiomas, pero el repositorio no lo detalla) |
+| Licencia | MIT (Copyright (c) 2022 OpenAI) |
+| Formato de pesos | CTranslate2 (carpeta `faster-whisper-large-v3-turbo/`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio aloja una copia de `openai/whisper-small`, un modelo de la familia Whisper. La arquitectura es un transformer encoder-decoder que procesa espectrogramas de audio (log-Mel) como entrada y genera tokens de texto de forma autoregresiva. El encoder consume una ventana fija de 30 segundos de audio, lo que condiciona el contexto efectivo del modelo.
+El repositorio no contiene informacion sobre el entrenamiento del modelo. Lo que aloja es una copia sin modificar de la conversión a CTranslate2 de Whisper large-v3-turbo, realizada por Purfview y publicada en `Purfview/faster-whisper-large-v3-turbo`. Whisper es un modelo transformer encoder-decoder diseñado para tareas de reconocimiento y traduccion del habla; la variante "turbo" de large-v3 reduce el numero de capas del decoder respecto a large-v3 para acelerar la inferencia.
 
-No hay informacion en el repositorio sobre el proceso de entrenamiento, el numero de tokens, la composicion del dataset ni el uso de RLHF o DPO, ya que el autor no ha entrenado ni modificado el modelo. Cualquier detalle de entrenamiento debe consultarse en la documentacion original de OpenAI (paper de Whisper y model card de `openai/whisper-small`), no en este espejo.
+El autor del repositorio espejo indica que todos los ficheros son byte a byte idénticos a los del creador original (mismo SHA-256) y que no se ha realizado ningun reentrenamiento, conversion o edicion. No se proporcionan datos sobre tokens de entrenamiento, composicion del dataset, RLHF/DPO ni innovaciones tecnicas adicionales.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto).
-- Traduccion de voz a texto en ingles para audio en otros idiomas.
-- Deteccion de idioma en el audio de entrada.
-- Segmentacion y marcas temporales a nivel de segmento (timestamps).
-- Procesamiento de audio en ventanas de 30 segundos.
-- No incluye tool calling ni function calling.
-- No incluye modo de razonamiento extendido (thinking mode).
-- No incluye vision ni audio generativo; solo entrada de audio y salida de texto.
-- Capacidades multilingues heredadas de Whisper Small (no detalladas en el repositorio).
+- Reconocimiento automatico del habla (transcripcion de audio a texto) mediante el modelo Whisper large-v3-turbo.
+- Ejecucion optimizada con la libreria `faster-whisper` (backend CTranslate2), orientada a menor uso de memoria y mayor velocidad que la implementacion original.
+- Capacidad multilingue heredada de Whisper (el detalle de idiomas no se especifica en la model card).
+- Traduccion de audio a texto en ingles (capacidad estandar de Whisper, no detallada en la model card).
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y entrevistas: el modelo convierte audio en texto con marcas temporales, util para generar actas y buscar fragmentos por minuto.
-- Subtitulado automatico de video: se puede usar para generar subtitulos en lote sobre clips de hasta 30 segundos por ventana, encadenando segmentos.
-- Indexacion y busqueda de archivos de audio: transcribir una biblioteca de podcasts o grabaciones para habilitar busqueda por texto.
-- Traduccion de contenido hablado a ingles: util para equipos que necesitan entender material en otros idiomas sin transcripcion manual.
-- Prototipado rapido de asistentes de voz: al ser un modelo pequeno, sirve para validar pipelines de ASR antes de escalar a modelos mayores.
-- Investigacion en ASR: como linea base reproducible y verificable por SHA-256 para experimentos comparativos.
-- Despliegue en entornos con restricciones de acceso a repositorios originales: el espejo permite obtener los pesos desde una ubicacion alternativa.
+- Transcripcion de reuniones y videollamadas: el modelo convierte grabaciones de audio en texto para generar actas o resumenes, aprovechando el formato CTranslate2 para procesar audio de forma eficiente en CPU o GPU.
+- Subtitulado automatico de video: integrado en pipelines de postproduccion, genera subtitulos a partir de la pista de audio con la velocidad de inferencia que ofrece `faster-whisper`.
+- Indexacion y busqueda de contenido audiovisual: transcribir podcasts, clases o archivos de audio permite construir indices de texto buscables y alimentar sistemas RAG sobre grabaciones.
+- Atencion al cliente con analisis de llamadas: transcripcion de llamadas telefonicas para control de calidad, deteccion de incidencias y analisis de sentimiento posterior.
+- Accesibilidad: generacion de transcripciones para personas con discapacidad auditiva en contenidos formativos o institucionales.
+- Procesamiento por lotes de archivos de audio: al ser una copia espejo con licencia MIT, puede desplegarse en servidores propios para transcribir grandes volumenes de audio sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas propias ni comparaciones; cualquier dato de rendimiento debe consultarse en la documentacion original de Whisper Small de OpenAI.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1-2 GB en fp16 para los 244 millones de parametros, mas memoria para activaciones y buffers de audio.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; A100, H100 o RTX 4090 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, incluidas RTX 3060, RTX 4060 y superiores.
-- Opciones de despliegue: el repositorio no incluye instrucciones; al ser una copia de Whisper Small, puede servirse con las herramientas habituales de la familia Whisper (por ejemplo, la libreria `openai-whisper`, `faster-whisper` o `transformers`), aunque estas no se mencionan en el repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio ocupa 2,6 GB, lo que da una cota superior del espacio en disco necesario; el consumo en VRAM depende de la precision de los pesos y del backend.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el formato CTranslate2 de `faster-whisper` esta diseñado para ejecutarse tanto en CPU como en GPU.
+- Opciones de despliegue: la libreria `faster-whisper` (backend CTranslate2) es el entorno natural para estos pesos; no se documentan otras opciones en la model card.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `local-factories/speech-reader` (espejo de whisper-small) | 244 M | 30 s por ventana | Apache-2.0 / MIT | Espejo en Hugging Face |
-| `openai/whisper-small` (original) | 244 M | 30 s por ventana | Apache-2.0 / MIT | Repositorio original de OpenAI |
-| `openai/whisper-base` | 74 M | 30 s por ventana | Apache-2.0 / MIT | Hugging Face |
-| `openai/whisper-medium` | 769 M | 30 s por ventana | Apache-2.0 / MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `local-factories/speech-reader` (espejo de faster-whisper-large-v3-turbo) | No disponible en la model card | No disponible | No disponible | MIT | Hugging Face (espejo) |
+| `Purfview/faster-whisper-large-v3-turbo` (original) | No disponible en la informacion proporcionada | No disponible | No disponible | MIT | Hugging Face |
+| Whisper large-v3 (OpenAI) | No disponible en la informacion proporcionada | No disponible | No disponible | MIT | Hugging Face / OpenAI |
 
-La comparativa se limita a la familia Whisper porque el repositorio no menciona alternativas de otros autores. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos de rendimiento ni de parametros detallados en la informacion proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo propio: es un espejo sin garantias de mantenimiento ni soporte por parte del autor.
-- No hay informacion sobre sesgos; los sesgos heredados de Whisper Small dependen del dataset original de OpenAI.
-- Riesgo de alucinacion en transcripcion, especialmente con audio ruidoso o silencios largos, inherente al modelo original.
-- Limitacion de contexto: ventana fija de 30 segundos de audio por inferencia.
-- No se detalla la lista de idiomas soportados en el repositorio.
-- Licencia permisiva (Apache-2.0 y MIT) que permite uso comercial, pero el autor no ofrece garantia alguna ("AS IS").
-- El repositorio no esta afiliado, patrocinado ni respaldado por OpenAI.
-- Verificar la integridad de los archivos (SHA-256) antes de usarlos en produccion, tal como sugiere el propio autor.
+- El repositorio es un espejo de terceros sin afiliacion con los creadores originales; la procedencia debe verificarse contra el repositorio original `Purfview/faster-whisper-large-v3-turbo`.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma en la model card; dichas limitaciones deben consultarse en la documentacion oficial de Whisper.
+- La licencia MIT permite uso comercial, pero se recomienda revisar el texto completo en `faster-whisper-large-v3-turbo/LICENSE`.
+- Los ficheros se proporcionan "AS IS", sin garantia de ningun tipo.
+- No hay informacion sobre cuantizaciones disponibles, por lo que el despliegue en hardware limitado requiere inspeccionar los ficheros del repositorio.
+- El repositorio no detalla la pipeline ni los idiomas soportados en Hugging Face.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/local-factories/speech-reader
-- Modelo original: https://huggingface.co/openai/whisper-small
-- Codigo y pesos originales: https://github.com/openai/whisper
+- Repositorio original de la conversion: https://huggingface.co/Purfview/faster-whisper-large-v3-turbo

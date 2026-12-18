@@ -2,103 +2,97 @@
 
 ## Resumen
 
-Neo Orion Tiny es un modelo de lenguaje de tipo decoder-only, estilo Llama, entrenado desde cero por Northeasterly One para el turco. Con solo 5,51 millones de parametros, es el miembro mas pequeno de la familia Neo (que incluye modelos de sintesis de voz, reconocimiento de voz y generacion de imagen) y esta pensado como base linguistica, no como asistente conversacional. Su tokenizador tambien se entreno desde cero sobre datos propios, sin reutilizar pesos ni vocabulario de otros modelos.
+Neo Orion Tiny es un modelo de lenguaje de tipo decoder-only, de arquitectura Llama, entrenado desde cero en turco por el desarrollador Northeasterly One. Con solo 5,51 millones de parámetros (de los cuales 1,57 M corresponden a embeddings), es un modelo de escala extremadamente reducida concebido para ejecutarse en dispositivos con recursos muy limitados: Raspberry Pi, teléfonos, navegadores (ONNX, WebGPU, WASM) o incluso sin GPU. El archivo de pesos en fp32 ocupa 21 MB y en bf16 unos 11 MB.
 
-El modelo emplea una arquitectura compacta y de perfil "profundo y estrecho": 10 capas con anchura 192, atencion con 6 cabezas y 2 cabezas clave-valor (GQA), RoPE, RMSNorm, SwiGLU y embeddings atados. Su ventana de contexto es de 1024 tokens y el vocabulario es un BPE a nivel de byte de 8192 tokens. En fp32 ocupa 21 MB y en bf16 unos 11 MB, lo que permite ejecutarlo en CPU, en un navegador o en una Raspberry Pi sin GPU.
+Se trata de un modelo base, no afinado para instrucciones ni para conversación: su función es continuar texto en turco. Aprende gramática, sufijos, puntuación y estructura del idioma, pero su conocimiento del mundo es muy limitado y sus salidas pueden ser incorrectas. Es relevante ahora como ejemplo de entrenamiento reproducible desde cero (el autor publica detalles de hardware, duración, tokens y datos) y como herramienta barata para experimentos de tokenización, cuantización, filtrado de datos o ajuste fino en tareas muy acotadas. El contexto máximo es de 1024 tokens y el modelo está publicado bajo licencia Apache 2.0.
 
-Es relevante ahora como pieza educativa y de prototipado: es un modelo base que completa texto en turco, no sigue instrucciones ni mantiene conversacion. Sirve para demostrar el ciclo completo de entrenamiento de un LLM (tokenizador, filtrado de datos, WSD, cuantizacion) con un coste de calculo minimo, y como punto de partida para fine-tuning en tareas muy estrechas.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo Llama (RoPE, RMSNorm, SwiGLU, GQA, embeddings atados) |
-| Parametros totales | 5.509.056 (5,51 M; 1,57 M en embeddings) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Llama decoder-only (RoPE, RMSNorm, SwiGLU, GQA, embeddings atados) |
+| Parámetros totales | 5.509.056 (5,51 M); embeddings: 1,57 M |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | fp32 (21 MB), bf16 (~11 MB); el autor menciona experimentos int8/int4 pero no publica pesos cuantizados |
+| Tipos de cuantización | no disponible (el autor menciona experimentos con int8/int4 como caso de uso, no cuantizaciones publicadas) |
 | Idiomas soportados | turco (tr) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
-| Capas x anchura | 10 x 192 |
-| Cabezas de atencion | 6 cabezas, 2 cabezas clave-valor (GQA) |
-| Vocabulario | 8192 tokens (BPE a nivel de byte, digitos individuales) |
-| Tamano del repo | 0.0 GB (segun Hugging Face; el autor indica 21 MB en fp32) |
+| Licencia | Apache 2.0 (el paquete pip `neo-orion` es MIT) |
+| Formato de pesos | safetensors (librería transformers); fp32 ~21 MB, bf16 ~11 MB |
+| Capas × anchura | 10 × 192 |
+| Cabezas de atención | 6 cabezas, 2 cabezas clave-valor (GQA) |
+| Tokenizador | BPE a nivel de byte propio, 8192 tokens (dígitos individuales) |
+| Pipeline | text-generation |
+| Descargas / likes | 361 descargas, 1 like |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de tipo Llama con atencion causal, RoPE para codificacion posicional, RMSNorm en pre-normalizacion, activacion SwiGLU en la MLP y atencion con query grouping (GQA) de 6 cabezas de consulta y 2 de clave-valor. El diseno es deliberadamente profundo y estrecho (10 capas de anchura 192) y ata los embeddings de entrada y salida, lo que reduce el recuento de parametros. El tokenizador es un BPE a nivel de byte entrenado por el autor con 8192 tokens, que separa los digitos uno a uno.
+El modelo sigue el diseño Llama: transformer decoder-only con RoPE para codificación posicional, RMSNorm, activación SwiGLU, atención con query grouping (6 cabezas de consulta y 2 de clave-valor) y embeddings de entrada y salida atados. La configuración es profunda y estrecha (10 capas de anchura 192), una elección habitual en modelos pequeños para maximizar capacidad por parámetro. El tokenizador es un BPE a nivel de byte entrenado por el propio autor con 8192 tokens, en el que los dígitos se tokenizan uno a uno.
 
-El entrenamiento se realizo desde cero en una unica NVIDIA L4 (24 GB) en Google Colab durante aproximadamente 2,8 horas, con AdamW, precision bf16 y un schedule de learning rate WSD (warmup, fase constante y decaimiento en el ultimo 20 %). Vio 1,78 mil millones de tokens en una sola epoca, procedentes de unos 8,08 mil millones de caracteres de texto turco limpio: 940 M de epfml/FineWeb2-HQ (tur_Latn), 600 M de HuggingFaceFW/fineweb-2 (tur_Latn) y 242 M de HuggingFaceFW/finepdfs (tur_Latn), todas con licencia ODC-By 1.0. El pipeline de limpieza elimino Wikipedia y derivados (por URL y firma de texto), contenido de apuestas, adulto y spam, documentos muy cortos, no turcos, con codigo o muy repetitivos, deduplico documentos y enmascaro correos, telefonos e IPs. El conjunto de validacion se mantuvo disjunto del de entrenamiento. No se menciona RLHF, DPO ni ajuste por instrucciones.
+El entrenamiento se realizó desde cero (sin pesos de ningún otro modelo) en una única NVIDIA L4 de 24 GB en Google Colab, durante aproximadamente 2,8 horas, con 1,78 mil millones de tokens vistos en una época. Los datos proceden de tres corpus en turco (`tur_Latn`): epfml/FineWeb2-HQ (940 M tokens), HuggingFaceFW/fineweb-2 (600 M tokens) y HuggingFaceFW/finepdfs (242 M tokens), todos bajo licencia ODC-By 1.0. El pipeline de limpieza eliminó Wikipedia y derivados (por URL e huella de texto), filtró contenidos de apuestas, adultos, spam, documentos muy cortos, no turcos, código y documentos con mucha repetición, deduplicó y enmascaró correos, teléfonos e IP. La optimización usó AdamW con bf16 y un schedule WSD (warmup, stable, decay del 20 % final). No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion y continuacion de texto en turco: completa frases y parrafos a partir de un prompt, sin dialogo ni seguimiento de instrucciones.
-- Modelado del lenguaje a nivel formal: gramatica, sufijos aglutinantes, puntuacion y estructura oracional turca.
-- Puntuacion de fluidez mediante perplejidad: util para ordenar o filtrar candidatos de OCR, ASR o traduccion automatica.
-- Base para fine-tuning en tareas estrechas: clasificacion, plantillas cortas, autocompletado o sugerencia ortografica.
-- Inferencia en CPU y entornos sin GPU: tamano de 11-21 MB que permite ejecucion en navegador (ONNX, WebGPU, WASM), Raspberry Pi o movil.
+- Generación y continuación de texto en turco, con modelado de gramática, sufijos, puntuación y formato.
+- Puntuación de fluidez mediante perplejidad (útil para ordenar o filtrar textos).
+- Aprendizaje de representaciones de bajo nivel para ajuste fino en tareas estrechas.
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- No dispone de modo thinking, vision ni audio.
-- Capacidad multilingue practicamente nula: solo turco.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No es un modelo de chat: no sigue instrucciones ni mantiene conversaciones.
+- Capacidad multilingüe: solo turco.
+- No dispone de visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Educacion y talleres: mostrar en una laptop, en segundos, como un LLM completa texto y como afectan el tokenizador, la temperatura y el contexto, sin necesidad de GPU ni de descargar pesos grandes.
-- Dispositivos embebidos y offline: completar texto en turco en una Raspberry Pi o en el navegador mediante ONNX/WebGPU/WASM, en entornos sin conexion y con 11-21 MB de peso.
-- Puntuacion de fluidez para pipelines de datos: calcular perplejidad sobre candidatos de OCR o ASR y descartar los que no suenan a turco natural, o detectar texto de traduccion automatica deficiente.
-- Generacion de contenido para juegos: producir replicas de NPC, nombres y arranques de historia en turco con coste de calculo despreciable y latencia de milisegundos en CPU.
-- Fine-tuning de tareas estrechas: ajustar el modelo con pocos datos para clasificacion de textos cortos, autocompletado de formularios o correccion ortografica basica, aprovechando que cabe en cualquier equipo.
-- Investigacion en tokenizacion y cuantizacion: banco de pruebas barato para comparar vocabularios BPE, tecnicas de filtrado de datos o esquemas int8/int4 antes de escalar a modelos mayores.
-- Prototipado rapido de pipelines: validar la infraestructura de entrenamiento e inferencia (transformers, TGI, endpoints) antes de migrar a un modelo de mayor tamano.
+- Docencia y formación: mostrar en segundos cómo funciona un modelo de lenguaje y permitir experimentos de ajuste fino en un portátil durante talleres, cursos o competiciones.
+- Dispositivos embebidos y sin conexión: completar texto en turco en Raspberry Pi, teléfonos o navegador mediante ONNX, WebGPU o WASM, sin GPU y con un archivo de 21 MB.
+- Videojuegos y contenido interactivo: generar réplicas de NPC o inicios aleatorios de frases, nombres e historias en turco con latencia muy baja.
+- Puntuación de fluidez: calcular la perplejidad de textos para ordenar salidas de OCR o de reconocimiento de voz, o para detectar textos corruptos o traducciones automáticas deficientes.
+- Punto de partida para ajuste fino: adaptar el modelo a clasificación, plantillas cortas, autocompletado o sugerencia ortográfica con conjuntos de datos pequeños.
+- Investigación en tokenización, filtrado de datos, escalado y cuantización (int8/int4) con un modelo base turco rápido y barato.
+- Prototipado rápido: montar la tubería de una idea antes de pasar a un modelo grande.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor unicamente reporta metricas de validacion sobre un conjunto disjunto:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor proporciona únicamente métricas de validación sobre un conjunto de validación separado:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Perdida de validacion | 3,2647 |
+| Pérdida de validación | 3,2647 |
 | Perplejidad | 26,2 |
 | Bits por byte | 1,188 |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: practicamente nula; el modelo cabe en CPU. En fp32 ocupa 21 MB y en bf16 unos 11 MB, mas el overhead del runtime.
-- GPU recomendadas: ninguna imprescindible; cualquier GPU con al menos 1 GB de memoria libre es suficiente. El entrenamiento se realizo en una NVIDIA L4 (24 GB).
-- GPU de consumo: cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en iGPU y en CPU.
-- Opciones de despliegue: transformers (referencia del autor), text-generation-inference (TGI, etiqueta presente en el repo), llama.cpp/Ollama si se convierte a GGUF, y exportacion a ONNX para WebGPU/WASM.
-- Latencia y throughput: no disponibles de forma medida; por tamano, la generacion en CPU deberia ser de milisegundos por token, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (21 MB de pesos más activaciones y KV cache para 1024 tokens); en bf16 ~11 MB.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (RTX 3060, RTX 4090, etc.) es sobrada. El entrenamiento se realizó en una NVIDIA L4 de 24 GB.
+- Cabe en cualquier GPU consumer y en dispositivos sin GPU (Raspberry Pi, teléfonos, navegador).
+- Opciones de despliegue: transformers, text-generation-inference (el repo incluye el tag `text-generation-inference` y `endpoints_compatible`), paquete pip `neo-orion` / `northeasterlyone`, y exportación a ONNX, WebGPU o WASM según el autor.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparables en la informacion proporcionada. A continuacion se comparan caracteristicas estructurales con alternativas de la misma categoria (modelos muy pequenos de proposito general o centrados en turco), marcando como "no disponible" lo que no se puede verificar:
+No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada para modelos de este tamaño en turco. Como referencia estructural, se indica la categoría:
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| Neo Orion Tiny | 5,51 M | 1024 | tr | Apache 2.0 | Entrenado desde cero; base, sin instrucciones |
-| Modelos tipo TinyStories / nanoGPT | 1-15 M (variable) | variable | en mayoritariamente | variable | No disponibles datos concretos para comparar |
-| Modelos turcos de tamano pequeno de terceros | no disponible | no disponible | tr | no disponible | No disponibles datos verificables |
-
-No se han identificado en la informacion disponible alternativas turcas de tamano comparable con metricas publicadas que permitan una comparacion cuantitativa.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Neo Orion Tiny | 5,51 M | 1024 | Apache 2.0 | Hugging Face, pip |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: no mantiene conversacion, no sigue instrucciones y no responde a preguntas; solo continua texto.
-- Conocimiento del mundo muy limitado: los ejemplos de la model card muestran derivas factuales claras (por ejemplo, respuestas incoherentes sobre la capital de Turquia), por lo que no es apto para contenido que requiera veracidad.
-- Riesgo alto de alucinacion y de texto gramaticalmente plausible pero sin sentido.
-- Ventana de contexto de solo 1024 tokens, insuficiente para documentos largos.
-- Solo turco; no se ha entrenado para otros idiomas.
-- No debe usarse en decisiones de salud, legal o financieras, ni como asistente de atencion al cliente.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias y el modelo no incluye clausulas de seguridad ni filtros.
-- No se han publicado evaluaciones de sesgos; al entrenarse sobre web turca filtrada, puede heredar sesgos del corpus.
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, y el tamano reportado por Hugging Face (0.0 GB) no coincide con el indicado por el autor (21 MB), lo que conviene verificar antes de integrarlo en produccion.
+- Es un modelo base: no sigue instrucciones, no conversa y no debe usarse como asistente.
+- Conocimiento del mundo muy limitado: los ejemplos de la model card muestran continuaciones incoherentes o falsas (por ejemplo, respuestas erróneas a preguntas factuales). Riesgo alto de alucinación.
+- Contexto máximo de 1024 tokens, insuficiente para documentos largos.
+- Solo turco; no soporta otros idiomas.
+- No apto para contenido que requiera exactitud ni para decisiones de salud, derecho o finanzas.
+- Licencia Apache 2.0: permite uso comercial con atribución y aviso de cambios; el paquete pip asociado es MIT.
+- En producción, conviene validar las salidas y no confiar en la coherencia factual.
+- Los datos de entrenamiento proceden de corpus web bajo ODC-By 1.0; el autor aplicó filtrado, pero no se detallan auditorías de sesgo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/northeasterlyone/neo-orion-tiny
-- Organizacion del autor: https://huggingface.co/northeasterlyone
+- Familia de modelos: https://huggingface.co/northeasterlyone
 - Dataset epfml/FineWeb2-HQ: https://huggingface.co/datasets/epfml/FineWeb2-HQ
 - Dataset HuggingFaceFW/fineweb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
 - Dataset HuggingFaceFW/finepdfs: https://huggingface.co/datasets/HuggingFaceFW/finepdfs

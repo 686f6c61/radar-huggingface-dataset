@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`moosemandada/sitemap-v4-model` es un repositorio de modelo alojado en Hugging Face por el usuario `moosemandada`, publicado bajo licencia MIT y con acceso restringido (gated), lo que obliga a aceptar condiciones en la plataforma antes de poder descargar los pesos. En el momento de la consulta el repositorio acumula 0 descargas y 1 like, y fue creado el 7 de diciembre de 2026 con una actualizacion posterior ese mismo dia.
+`moosemandada/sitemap-v4-model` es un repositorio publicado en Hugging Face por el usuario `moosemandada` el 7 de diciembre de 2026 y actualizado al dia siguiente. La informacion disponible sobre el modelo es practicamente inexistente: la model card contiene unicamente un encabezado de licencia (`license: other`, `license_name: custom`, `license_link: https://example.com/`) y el texto "license link probe" seguido de "body". No se describe arquitectura, tamano, datos de entrenamiento ni capacidades.
 
-La informacion publica disponible es extremadamente limitada: no se especifica pipeline, no se declaran idiomas soportados, no hay model card con detalles de arquitectura, tamano, contexto ni datos de entrenamiento. El nombre del repositorio (`sitemap-v4-model`) sugiere un posible uso relacionado con generacion o procesamiento de sitemaps, pero no hay evidencia tecnica que lo confirme.
+El repositorio acumula 0 descargas y 3 likes, y no tiene pipeline declarado ni idiomas especificados. Por el nombre y el contenido de la model card, todo apunta a un repositorio de prueba o de sondeo (probe) para validar el parseo de metadatos de licencia en Hugging Face, mas que a un modelo entrenado y distribuido para uso real.
 
-Por tanto, esta ficha documenta lo que se puede verificar y marca explicitamente como "no disponible" todo aquello que no consta en la informacion proporcionada. Se recomienda precaucion antes de evaluar el modelo para cualquier caso de produccion.
+Dado que no existe informacion tecnica verificable, esta ficha documenta el estado del repositorio y marca explicitamente como "no disponible" todos los campos que no pueden confirmarse. No debe asumirse ninguna capacidad de inferencia sin comprobar los archivos del repositorio.
 
 ## Especificaciones tecnicas
 
@@ -18,35 +18,39 @@ Por tanto, esta ficha documenta lo que se puede verificar y marca explicitamente
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
+| Licencia | custom (campo `license: other` con `license_name: custom`) |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un modelo hibrido. Tampoco hay datos sobre el numero de parametros, la longitud de contexto nativa ni las tecnicas de atencion empleadas.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un SSM, ni se indican parametros, ventana de contexto o tipo de tokenizador.
 
-Respecto al entrenamiento, no se dispone de informacion sobre el volumen de tokens, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre posibles innovaciones como decodificacion especulativa. La model card del repositorio no aporta estos datos en la informacion consultada.
+Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, RLVR) o innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card se limita a un bloque de frontmatter de licencia y dos lineas de texto sin contenido tecnico.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No se declaran capacidades multilingues.
-- No se declaran modos especiales (thinking, vision, audio, etc.).
-- El nombre del repositorio sugiere una posible orientacion a tareas de sitemap, sin confirmacion tecnica.
+No se han documentado capacidades en la informacion disponible. En concreto, no puede confirmarse:
+
+- Generacion de texto, razonamiento, codigo o matematicas.
+- Soporte de tool calling o function calling.
+- Soporte de agentes o razonamiento multi-paso.
+- Capacidades multilingues.
+- Capacidades especiales como modo de razonamiento (etiquetas think), vision o audio.
+
+Cualquier afirmacion sobre estas capacidades seria especulativa y no esta respaldada por la model card ni por los metadatos del repositorio.
 
 ## Casos de uso
 
-- Evaluacion exploratoria: descargar el modelo tras aceptar las condiciones de acceso y ejecutar pruebas controladas para determinar su comportamiento real, dado que no hay documentacion publica.
-- Procesamiento de sitemaps (hipotesis): si el nombre refleja su proposito, podria emplearse para generar o analizar ficheros sitemap XML en pipelines SEO, aunque esto requiere validacion empirica.
-- Prototipado interno: usar el modelo en entornos de investigacion con licencia MIT, que permite uso comercial y modificacion, siempre que se valide su calidad previamente.
-- Comparacion de referencia: incluirlo como baseline en experimentos internos frente a modelos documentados, midiendo perplejidad y calidad de generacion con vuestro propio dataset.
-- Filtrado o clasificacion de URLs: posible uso en tareas de extraccion o validacion de enlaces dentro de sitemaps, sujeto a pruebas.
-- Integracion en herramientas de SEO: si el modelo resulta adecuado en pruebas, podria incorporarse a utilidades de auditoria de sitios web.
-- Educacion y experimentacion: util para estudiar el ciclo de publicacion de modelos en Hugging Face con acceso gated y licencia permisiva.
+No es posible proponer casos de uso concretos y realistas sin informacion sobre arquitectura, tamano, contexto y licencia efectiva. Los unicos escenarios que el repositorio permite documentar con rigor son:
 
-En todos los casos, la ausencia de benchmarks y model card obliga a realizar una evaluacion propia antes de cualquier despliegue.
+- Pruebas de parseo de metadatos de licencia: el contenido de la model card ("license link probe") sugiere que el repositorio se creo para validar como Hugging Face interpreta los campos `license`, `license_name` y `license_link`. Se usaria como fixture en tests de herramientas que leen model cards.
+- Verificacion de flujos de publicacion en Hugging Face: util como repositorio de ejemplo para comprobar el comportamiento del Hub ante licencias personalizadas con enlace externo.
+- Auditoria de repositorios vacios o de sondeo: permite comprobar como se muestran en el Hub los repositorios sin pipeline, sin idiomas y con 0 descargas.
+- Deteccion de contenido placeholder en catalogos de modelos: sirve para disenar filtros que descarten repositorios sin informacion tecnica antes de incluirlos en un indice.
+- Formacion sobre licencias custom: el caso ilustra como una licencia `other` con `license_name: custom` y un enlace de ejemplo no aporta terminos utilizables en produccion.
+- Control de calidad de model cards: puede emplearse como caso negativo en revisiones que exijan secciones minimas de arquitectura, datos y limitaciones.
+
+Para cualquier uso de inferencia real, seria necesario inspeccionar los archivos del repositorio (pesos, configuracion, tokenizador) y obtener la licencia efectiva, ya que el enlace apunta a `https://example.com/`, un dominio de ejemplo sin terminos reales.
 
 ## Benchmarks y rendimiento
 
@@ -54,28 +58,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el tamano del modelo.
+No es posible estimar requisitos de hardware sin conocer el tamano del modelo, la arquitectura y el formato de pesos. En concreto:
+
+- VRAM estimada para inferencia: no disponible.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer parametros y cuantizaciones.
-- Opciones de despliegue: no documentadas; podrian probarse vLLM, llama.cpp, Ollama o TGI una vez conocido el formato de pesos.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables al no haberse especificado la categoria, el tamano ni la tarea del modelo.
+No disponible. No hay informacion suficiente para identificar modelos comparables de la misma categoria, tamano o tarea.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre arquitectura, entrenamiento ni evaluacion.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede limitar la reproducibilidad.
-- Cero descargas y un unico like: no hay evidencia de uso por parte de la comunidad.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no conocerse el proceso de alineacion.
-- Sesgos desconocidos: no se ha documentado la composicion del dataset ni posibles sesgos.
-- Idiomas no declarados: no se puede garantizar un rendimiento adecuado en castellano ni en otros idiomas.
-- Licencia MIT: permite uso comercial y modificacion, pero conviene verificar los terminos adicionales que se aceptan al solicitar acceso gated.
-- No apto para produccion sin una evaluacion previa exhaustiva por parte del equipo que lo adopte.
+- Ausencia total de informacion tecnica: la model card no describe arquitectura, parametros, contexto ni datos de entrenamiento, por lo que no puede evaluarse el modelo.
+- Licencia no operativa: el campo `license_link` apunta a `https://example.com/`, un dominio de ejemplo. No existen terminos legales reales que permitan determinar si el uso comercial esta autorizado.
+- Repositorio probablemente de prueba: el texto "license link probe" y las 0 descargas indican que no es un artefacto destinado a produccion.
+- Riesgo de confusion en catalogos: incluir este repositorio en indices o comparativas sin verificacion previa puede introducir entradas sin contenido real.
+- Sin garantias de inferencia: no consta que el repositorio contenga pesos utilizables ni configuracion de ejecucion.
+- Sin datos de sesgos ni alucinacion: al no haber informacion sobre entrenamiento ni evaluaciones, no pueden caracterizarse sesgos conocidos ni tasas de alucinacion.
+- Sin soporte multilingue confirmado: el campo de idiomas no esta disponible.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/moosemandada/sitemap-v4-model
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Enlace de licencia declarado en la model card: https://example.com/

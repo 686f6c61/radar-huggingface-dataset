@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/HauhauCS-Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-loom",
   "created_at": "2026-12-15T04:21:05.000Z",
-  "updated_at": "2026-12-17T04:40:47.000Z",
+  "updated_at": "2026-12-17T18:19:29.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 97,
+  "downloads_30d": 128,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

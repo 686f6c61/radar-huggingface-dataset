@@ -2,62 +2,56 @@
 
 ## Resumen
 
-Max-CQ-LeWM es una cabeza de planificación cuasimétrica conservadora y libre de grafos, denominada q_psi SN-IQE, que se acopla sobre un backbone LeWorldModel congelado (lucas-maes/le-wm / quentinll/lewm). Lo desarrolla metazero (metazero-dev) dentro del proyecto jepa-forge, y su objetivo es sustituir los bancos de soporte y los grafos k-NN que los métodos de planificación en el espacio latente necesitan en tiempo de inferencia por un criterio de coste paramétrico de coste constante. La cabeza añade únicamente 371.842 parámetros (+2,06 %) al modelo base y mantiene las ventanas de contexto y la arquitectura del backbone intactas.
+Max-CQ-LeWM es una cabeza de planificacion cuasimetrica conservadora (head `q_ψ`, SN-IQE) que se acopla sobre backbones congelados de LeWorldModel (`lucas-maes/le-wm` / `quentinll/lewm`) para tareas de control predictivo por modelo (MPC) en robotica basada en pixeles. Lo desarrolla el autor `metazero` y anade solo 371.842 parametros (+2,06 %) al backbone, eliminando en tiempo de inferencia los bancos de soporte y los grafos k-NN que requieren alternativas como NGC.
 
-El modelo resuelve un problema concreto de los world models basados en JEPA para robótica: planificar con control predictivo por modelo (MPC) sobre representaciones latentes requiere una métrica de distancia fiable, y los enfoques previos (LeWM-L2 ambiente o NGC con Dijkstra sobre el grafo latente) escalan mal con el tamaño del dataset y sufren en horizontes largos y en distribución fuera de entrenamiento (OOD). Max-CQ-LeWM aprende una cuasi-métrica asimétrica con normalización espectral y regularización de monotonicidad, de modo que el coste de evaluar el criterio es O(1) en memoria y latencia.
+El problema que resuelve es el coste de evaluacion de la funcion de coste en planificacion de horizonte largo: frente a NGC, que escala como O(M) en memoria y latencia (hasta 57,33 MB y 140,26 ms en frio con M = 65.536), Max-CQ-LeWM mantiene un coste constante O(1) de 0,654 ms y 1,42 MB, independiente del tamano del dataset. Sobre 7 splits de benchmark obtiene una media macro de 0,789 de exito frente a 0,615 de LeWM-L2 y 0,782 de NGC, y gana 4 de 4 en los splits duros de horizonte 50 y OOD.
 
-Es relevante ahora porque los resultados reportados por el autor superan tanto a LeWM-L2 como a NGC en los cuatro splits duros (TwoRoom h=50, TwoRoom OOD, Push-T h=50, OGBench-Cube h=50) con tres semillas, y porque reduce el coste del criterio de planificación de 4,22 ms / 57,33 MB (NGC con M=65.536) a 0,654 ms / 1,42 MB constantes. El repositorio de Hugging Face tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo es de 0,0 GB.
+Es relevante ahora porque demuestra que una cabeza ligera con normalizacion espectral y desigualdad triangular puede sustituir a metodos de planificacion basados en grafos en world models JEPA, con mejor escalado y sin perder precision en tareas de robotica como TwoRoom, Push-T y OGBench-Cube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza de planificación cuasimétrica (SN-IQE) sobre backbone LeWorldModel congelado (JEPA) |
-| Parametros totales | 371.842 parámetros adicionales de la cabeza; total del backbone no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (depende del backbone LeWorldModel) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica, no lingüístico) |
+| Arquitectura | Cabeza cuasimetrica SN-IQE (`q_ψ`) sobre backbone JEPA LeWorldModel congelado; planificacion MPC con CEM |
+| Parametros totales | No disponible para el backbone; la cabeza anade 371.842 parametros (+2,06 %) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de world model, no de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de robotica/vision, no linguistico) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (q_head.safetensors) + config.json |
-| Dimension latente (iqe_latent_dim) | configurable, valor concreto no disponible |
-| Dimension oculta (iqe_hidden_dim) | configurable, valor concreto no disponible |
-| Numero de componentes (iqe_num_components) | configurable, valor concreto no disponible |
-| Group size (iqe_group_size) | configurable, valor concreto no disponible |
-| Normalizacion espectral | sí (use_spectral_norm) |
-| Dataset de entrenamiento | quentinll/lewm |
-| Pipeline | robotics |
+| Formato de pesos | safetensors (`q_head.safetensors`) con configuracion JSON (`config.json`) |
 
 ## Arquitectura y entrenamiento
 
-La cabeza q_psi SN-IQE es una red de embedding cuasimétrico por intervalos (Interval Quasimetric Embeddings, Wang e Isola 2022) con normalización espectral, entrenada sobre representaciones latentes de un LeWorldModel congelado. La distancia aprendida es asimétrica por diseño (ratio reverso/directo de 1,968 ± 0,029 en el modelo completo) y se combina con la distancia L2 ambiente mediante un operador max(L2, q), lo que el autor describe como "despliegue métrico de la desigualdad triangular" con normalización espectral. El entrenamiento usa negativos duros y una regularización de consistencia L_cons sobre puntos fuera de la variedad, además de una preservación de bola local basada en r_knn90.
+Max-CQ-LeWM no es un modelo de lenguaje sino una cabeza de planificacion para world models JEPA basados en pixeles. La cabeza `IQEHead` (Interval Quasimetric Embeddings, Wang e Isola 2022) se normaliza espectralmente y se entrena sobre un backbone LeWorldModel congelado, de modo que el coste de planificacion se define como `max(L2, q)` para preservar la desigualdad triangular. El entrenamiento incorpora negativos duros, preservacion de bola local (`r_knn90`) y una regularizacion de monotonicidad fuera de variedad (`L_cons`).
 
-Según las ablaciones OFAT del autor sobre Push-T h=50 con tres semillas, los factores causales dominantes son el despliegue métrico max(L2, q) con normalización espectral, la preservación de bola local r_knn90 y la regularización de monotonicidad L_cons; la simetrización explícita (ablat_sym) rinde dentro del ruido (0,627 frente a 0,613 del modelo completo). El número de tokens de entrenamiento, la composición exacta del dataset y si hubo RLHF/DPO no están disponibles en la información proporcionada. El modelo se entrena por semilla (el quickstart referencia el checkpoint max-cq-lewm-pusht-s42).
+Las ablaciones OFAT sobre Push-T h=50 (3 semillas) muestran que los factores causales dominantes son el despliegue metrico con normalizacion espectral (`max(L2, q)`), la preservacion de la bola local `r_knn90` y la regularizacion `L_cons`: al anular `w_cons` el ratio `d_min_ratio` cae de 0,912 a 0,539 y la fraccion de muestras por debajo de 0,95 sube de 0,010 a 0,823. La simetrizacion (`--symmetrize`) no aporta mejoria significativa (0,627 frente a 0,613, dentro del ruido). El dataset de entrenamiento referenciado es `quentinll/lewm`.
 
 ## Capacidades
 
-- Planificación en espacio latente para control predictivo por modelo (MPC) en tareas de robótica basadas en píxeles.
-- Evaluación de un criterio de coste cuasimétrico con coste O(1) en latencia y memoria, independiente del tamaño del dataset.
-- Planificación en horizontes largos (h=25 y h=50) y en distribución fuera de entrenamiento (OOD) sobre los entornos TwoRoom, Push-T y OGBench-Cube.
-- Eliminación de bancos de soporte y grafos k-NN en tiempo de inferencia, lo que evita la construcción de estructuras auxiliares.
-- Integración con el bucle de planificación CEM de horizonte de recurrencia de 5 pasos (5-step receding-horizon CEM) según las ablaciones del autor.
-- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingües, visión general, audio ni modo de razonamiento textual: es un componente de planificación para robótica, no un modelo de lenguaje.
+- Planificacion de control predictivo por modelo (MPC) con CEM en entornos de robotica basados en pixeles.
+- Evaluacion de coste cuasimetrica O(1) en latencia y memoria, independiente del tamano del dataset de soporte.
+- Planificacion de horizonte largo (h = 25 y h = 50) en tareas TwoRoom, Push-T y OGBench-Cube.
+- Generalizacion OOD en TwoRoom OOD (0,600 de exito frente a 0,573 de NGC y 0,307 de LeWM-L2).
+- Preservacion de asimetria direccional (`asym_q` = 1,968 ± 0,029) para modelar distancias no simetricas en el espacio latente.
+- Robustez fuera de variedad mediante regularizacion de monotonicidad (`L_cons`).
+- No soporta generacion de texto, tool calling, agentes conversacionales ni capacidades multilingues: es un modulo de robotica.
 
 ## Casos de uso
 
-- Planificación de manipulación robótica con Push-T: la cabeza evalúa el coste cuasimétrico entre el estado latente actual y el objetivo en cada iteración de CEM, sustituyendo el cálculo de distancias L2 ambiente que rinde 0,447 ± 0,074 en h=50 frente a 0,613 ± 0,068 del modelo propuesto.
-- Navegación en entornos de dos habitaciones (TwoRoom): con h=50 y OOD, el criterio O(1) permite planificar sin reconstruir el grafo k-NN en cada episodio, lo que reduce el tiempo de 197,2 s (LeWM-L2) a 116,1 s.
-- Despliegue en robots con recursos limitados: al requerir 0,654 ms y 1,42 MB constantes en una RTX 5060 Ti, el criterio cabe en hardware de consumo y no crece con el dataset, a diferencia de NGC (57,33 MB y 140,26 ms en frío con M=65.536).
-- Benchmarking de world models: sirve como criterio de planificación de referencia para comparar backbones JEPA sobre los splits TwoRoom, Push-T y OGBench-Cube con semillas 42, 43 y 44.
-- Investigación en métricas latentes: la cabeza es un módulo aislado (IQEHead) que se puede cargar por separado y acoplar a otros backbones LeWorldModel congelados para estudiar el efecto de la cuasi-métrica en la planificación.
-- Control predictivo en producción con requisitos de latencia estables: al ser O(1) en memoria, el criterio evita picos de RAM asociados a la caché del grafo y facilita el despliegue en bucles de control de tiempo real.
-- Evaluación de robustez OOD: el modelo permite medir la degradación del criterio bajo cambios de textura o dominio visual, aunque en ese escenario el encoder congelado colapsa antes de evaluar el coste (ver limitaciones).
+- Planificacion de manipulacion robotica en Push-T: la cabeza evalua costes de trayectoria en 0,654 ms constantes, lo que permite ejecutar CEM de horizonte 50 en 180,1 s con 0,613 de exito, frente a 194,1 s y 0,593 de NGC.
+- Navegacion en entornos de dos habitaciones (TwoRoom): con horizonte 50 alcanza 1,000 de exito en 116,1 s, eliminando el cuello de botella de grafos k-NN en despliegues con datasets de soporte grandes.
+- Control de cubo en OGBench-Cube: obtiene 0,660 en h=50 y 0,760 en h=25, adecuado para pipelines de evaluacion de world models en robotica de precision.
+- Despliegue en hardware de consumo: con 1,42 MB constantes de memoria de criterio y 0,654 ms por evaluacion cabe en una RTX 5060 Ti, lo que permite prototipado en estaciones de trabajo sin GPU de datacenter.
+- Integracion en bucles de MPC en tiempo real: al ser O(1) frente a O(M), el coste de planificacion no crece al aumentar el banco de estados de soporte, util en sistemas embebidos con presupuesto de latencia fijo.
+- Evaluacion comparativa de world models JEPA: sirve como cabeza de referencia para medir si un backbone concreto (LeWorldModel u otro) mejora en planificacion de horizonte largo y OOD.
+- Investigacion en metricas cuasimetricas: la implementacion `IQEHead` con normalizacion espectral y ablaciones documentadas facilita reproducir y extender el metodo en nuevos entornos.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor con semillas 42, 43 y 44 (media ± desviación típica). Éxito (tiempo en segundos):
+Resultados de planificacion (semillas 42, 43, 44; media ± desviacion):
 
-| Split | LeWM-L2 | NGC | Max-CQ-LeWM |
+| Split | LeWM-L2 exito (tiempo) | NGC exito (tiempo) | Max-CQ-LeWM exito (tiempo) |
 |---|---|---|---|
 | TwoRoom h=25 | 0,853 ± 0,009 (116,2 s) | 1,000 ± 0,000 (102,1 s) | 1,000 ± 0,000 (101,8 s) |
 | TwoRoom h=50* | 0,573 ± 0,068 (197,2 s) | 0,993 ± 0,009 (120,3 s) | 1,000 ± 0,000 (116,1 s) |
@@ -71,61 +65,51 @@ Resultados reportados por el autor con semillas 42, 43 y 44 (media ± desviació
 
 Escalado del criterio (RTX 5060 Ti, B=1, S=300, T=5):
 
-| Método | Latencia | Memoria |
+| Metodo | Latencia | Memoria |
 |---|---|---|
 | LeWM-L2 | 0,024 ms | 0,000 MB |
 | Max-CQ-LeWM | 0,654 ms constante | 1,42 MB constante |
-| NGC (M=65.536) | 4,22 ms en caché; 140,26 ms en frío (Dijkstra) | 57,33 MB |
+| NGC (M = 65.536, cacheado) | 4,22 ms (6,5x mas lento) | 57,33 MB (40,4x RAM) |
+| NGC (M = 65.536, Dijkstra en frio) | 140,26 ms (214x mas lento) | 57,33 MB |
 
-Ablaciones OFAT en Push-T h=50 (3 semillas):
-
-| Variante | Éxito | asym_q (rev/fwd) | d_min_ratio σ=0,5 (frac<0,95) |
-|---|---|---|---|
-| Max-CQ-LeWM completo | 0,613 ± 0,068 | 1,968 ± 0,029 | 0,912 (0,010) |
-| ablat_sym | 0,627 ± 0,050 | 1,000 | 0,828 (0,157) |
-| ablat_nohn | 0,613 ± 0,034 | 1,475 | 0,935 (0,007) |
-| ablat_nolb | 0,600 ± 0,043 | — | — |
-| ablat_nocons | 0,593 ± 0,052 | 2,071 | 0,539 (0,823) |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que el modelo no es lingüístico.
+Ablaciones OFAT en Push-T h=50 (3 semillas): Full 0,613 ± 0,068; `ablat_sym` 0,627 ± 0,050; `ablat_nohn` 0,613 ± 0,034; `ablat_nolb` 0,600 ± 0,043; `ablat_nocons` 0,593 ± 0,052.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; la cabeza añade 371.842 parámetros y 1,42 MB de memoria constante en el criterio, por lo que el grueso del coste corresponde al backbone LeWorldModel congelado.
-- GPU recomendadas: el autor reporta mediciones en una RTX 5060 Ti; no especifica requisitos mínimos para el backbone.
-- Cabe en GPU de consumo: sí, según las mediciones del autor en RTX 5060 Ti para el criterio de planificación.
-- Opciones de despliegue: carga mediante huggingface_hub y safetensors.torch con la clase IQEHead de jepa_forge.models.q_lewm. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de robótica).
-- Latencia y throughput: 0,654 ms por evaluación del criterio con B=1, S=300, T=5; el throughput agregado no está disponible.
-- Almacenamiento: repositorio de 0,0 GB según Hugging Face.
+- VRAM estimada para inferencia: la cabeza anade 371.842 parametros y 1,42 MB constantes de memoria de criterio; el backbone LeWorldModel congelado no publica requisitos en la informacion disponible.
+- GPU recomendadas: los benchmarks se ejecutaron en una RTX 5060 Ti, por lo que una GPU de consumo de gama media es suficiente para el criterio de planificacion.
+- Cabe en GPU de consumo: si, segun los datos de la RTX 5060 Ti.
+- Opciones de despliegue: carga directa con `huggingface_hub` + `safetensors.torch.load_file` y la clase `IQEHead` de `jepa_forge.models.q_lewm`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a world models de robotica).
+- Latencia y throughput: 0,654 ms por evaluacion de criterio con B=1, S=300, T=5 en RTX 5060 Ti; tiempos totales de planificacion entre 101,8 s y 198,8 s segun split.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento (4 splits duros) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Exito medio (7 splits) | Exito 4 splits duros | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Max-CQ-LeWM | Cabeza cuasimétrica sobre LeWM | +371.842 (cabeza) | no disponible | 0,718 | MIT | Hugging Face |
-| LeWM-L2 | Backbone LeWM con distancia L2 | no disponible | no disponible | 0,468 | no disponible | lucas-maes/le-wm, quentinll/lewm |
-| NGC | Planificación con distancias sobre la variedad latente (arXiv:2610.25013) | no disponible | no disponible | 0,702 | no disponible | no disponible |
+| Max-CQ-LeWM | +371.842 sobre backbone congelado | No disponible | 0,789 | 0,718 | MIT | Hugging Face `metazero/max-cq-lewm` |
+| LeWM-L2 | Backbone LeWorldModel | No disponible | 0,615 | 0,468 | No disponible | `lucas-maes/le-wm` / `quentinll/lewm` |
+| NGC | No disponible | No disponible | 0,782 | 0,702 | No disponible | Paper arXiv:2610.25013 |
+
+Max-CQ-LeWM iguala o supera a NGC en exito con un coste de criterio O(1) frente a O(M), y supera ampliamente a LeWM-L2 en horizonte largo y OOD.
 
 ## Limitaciones y advertencias
 
-- La varianza multi-semilla en Push-T h=50 (±0,068) y OGBench-Cube h=50 (±0,082) solapa con diferencias de +1,3 a +2,0 pp frente a NGC, por lo que la ventaja en esos splits no es concluyente.
-- Cambios severos de dominio visual o textura (Push-T OOD) colapsan el encoder de píxeles congelado antes de evaluar el coste de planificación; el autor reporta 0,00 para LeWM-L2 y NGC en ese escenario.
-- El modelo depende del backbone LeWorldModel congelado: no mejora la representación latente ni corrige fallos del encoder.
-- No es un modelo de lenguaje: no dispone de capacidades multilingües, de generación de texto ni de tool calling.
-- Riesgo de alucinación no aplicable en el sentido lingüístico; el riesgo equivalente es una estimación de distancia errónea fuera de la variedad de entrenamiento, mitigada parcialmente por L_cons.
-- Licencia MIT, que permite uso comercial con atribución; conviene revisar las licencias de los backbones LeWM y de las dependencias (jepa-forge).
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy limitado y sin evidencia de uso independiente.
-- Los checkpoints están organizados por semilla (por ejemplo, max-cq-lewm-pusht-s42); no se documenta un checkpoint único multi-tarea.
+- En Push-T h=50 (±0,068) y OGBench-Cube h=50 (±0,082) la varianza multi-semilla se solapa con diferencias de +1,3 a +2,0 pp frente a NGC, por lo que la ventaja en esos splits no es concluyente.
+- Desplazamientos severos de dominio visual o de textura (Push-T OOD) colapsan el encoder de pixeles congelado antes de evaluar el coste de planificacion (0,00 de exito para LeWM-L2 y NGC).
+- La cabeza depende de un backbone LeWorldModel congelado; no es un modelo autonomo ni genera texto, codigo o conversacion.
+- La simetrizacion de la cabeza no aporta mejoria medible; el rendimiento depende de `max(L2, q)`, `r_knn90` y `L_cons`.
+- Licencia MIT: uso comercial permitido, pero el backbone subyacente tiene su propia licencia no detallada en la informacion disponible.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez de produccion no demostrada.
+- No se dispone de datos de sesgo, alucinacion o cobertura idiomatica porque el modelo no es linguistico.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/metazero/max-cq-lewm
-- Repositorio de código: https://github.com/metazero-dev/jepa-forge
-- Dataset de evaluación: https://huggingface.co/datasets/metazero/max-cq-lewm-eval
-- Space interactivo: https://huggingface.co/spaces/metazero/max-cq-lewm-demo
-- Paper técnico: paper/q_lewm.md (en el repositorio de código)
-- Backbone LeWorldModel: https://huggingface.co/lucas-maes/le-wm y https://huggingface.co/quentinll/lewm
-- Dataset de entrenamiento: https://huggingface.co/datasets/quentinll/lewm
+- GitHub: https://github.com/metazero-dev/jepa-forge
+- Perfil del autor en Hugging Face: https://huggingface.co/metazero
+- Dataset de evaluacion: https://huggingface.co/datasets/metazero/max-cq-lewm-eval
+- Paper tecnico (Markdown): https://github.com/metazero-dev/jepa-forge/blob/main/paper/max_cq_lewm.md
 - Paper LeWorldModel: arXiv:2603.19312
 - Paper NGC: arXiv:2610.25013
-- Paper IQE (Wang e Isola, 2022): Improved Representation of Asymmetrical Distances with Interval Quasimetric Embeddings
+- Paper IQE (Wang e Isola, 2022): NeurIPS NeurReps Workshop Proceedings Track
+- Dataset de entrenamiento: https://huggingface.co/datasets/quentinll/lewm

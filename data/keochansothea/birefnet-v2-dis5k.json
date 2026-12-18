@@ -1,0 +1,238 @@
+{
+  "schema": 2,
+  "id": "keochansothea/BiRefNet-V2-DIS5K",
+  "slug": "keochansothea-birefnet-v2-dis5k",
+  "author": "keochansothea",
+  "url": "https://huggingface.co/keochansothea/BiRefNet-V2-DIS5K",
+  "created_at": "2026-12-18T15:10:09.000Z",
+  "updated_at": "2026-12-18T15:10:10.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "birefnet_v2",
+    "image-segmentation",
+    "background-removal",
+    "mask-generation",
+    "Dichotomous Image Segmentation",
+    "Camouflaged Object Detection",
+    "Salient Object Detection",
+    "transformers.js",
+    "custom_code",
+    "arxiv:2611.11272",
+    "arxiv:2203.03041",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 312370807,
+  "parameters_human": "312.4M",
+  "storage_bytes": 3209654015,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE1",
+      "metric": "max F",
+      "value": 0.914
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE1",
+      "metric": "weighted F",
+      "value": 0.89
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE1",
+      "metric": "MAE",
+      "value": 0.022
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE1",
+      "metric": "S-measure",
+      "value": 0.927
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE1",
+      "metric": "mean E",
+      "value": 0.949
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE1",
+      "metric": "HCE",
+      "value": 94
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE2",
+      "metric": "max F",
+      "value": 0.939
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE2",
+      "metric": "weighted F",
+      "value": 0.915
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE2",
+      "metric": "MAE",
+      "value": 0.02
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE2",
+      "metric": "S-measure",
+      "value": 0.94
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE2",
+      "metric": "mean E",
+      "value": 0.96
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE2",
+      "metric": "HCE",
+      "value": 225
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE3",
+      "metric": "max F",
+      "value": 0.951
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE3",
+      "metric": "weighted F",
+      "value": 0.926
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE3",
+      "metric": "MAE",
+      "value": 0.019
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE3",
+      "metric": "S-measure",
+      "value": 0.942
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE3",
+      "metric": "mean E",
+      "value": 0.968
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE3",
+      "metric": "HCE",
+      "value": 473
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE4",
+      "metric": "max F",
+      "value": 0.939
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE4",
+      "metric": "weighted F",
+      "value": 0.908
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE4",
+      "metric": "MAE",
+      "value": 0.027
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE4",
+      "metric": "S-measure",
+      "value": 0.933
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE4",
+      "metric": "mean E",
+      "value": 0.959
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-TE4",
+      "metric": "HCE",
+      "value": 2150
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-VD",
+      "metric": "max F",
+      "value": 0.932
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-VD",
+      "metric": "weighted F",
+      "value": 0.907
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-VD",
+      "metric": "MAE",
+      "value": 0.024
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-VD",
+      "metric": "S-measure",
+      "value": 0.935
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-VD",
+      "metric": "mean E",
+      "value": 0.956
+    },
+    {
+      "task": "Dichotomous Image Segmentation",
+      "dataset": "DIS-VD",
+      "metric": "HCE",
+      "value": 731
+    }
+  ],
+  "sources": []
+}

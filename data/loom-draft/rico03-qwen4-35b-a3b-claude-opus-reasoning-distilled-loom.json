@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/rico03-Qwen4-35B-A3B-Claude-Opus-Reasoning-Distilled-loom",
   "created_at": "2026-12-17T05:19:56.000Z",
-  "updated_at": "2026-12-17T05:19:56.000Z",
+  "updated_at": "2026-12-18T09:56:25.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 7,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

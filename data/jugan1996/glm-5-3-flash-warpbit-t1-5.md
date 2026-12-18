@@ -2,99 +2,98 @@
 
 ## Resumen
 
-GLM-5.3-Flash-WarpBit-T1.5 es un checkpoint cuantizado del modelo base `zai-org/GLM-5.3-Flash`, una arquitectura MoE de aproximadamente 328B parametros totales con 288 expertos enrutados, publicado por el usuario Jugan1996. El checkpoint aplica el formato de cuantizacion propietario WarpBit v0.6 (`warpbit_v6_moe_native`) para comprimir el modelo desde los 305,8 GiB en FP8 (o ~611 GiB en BF16) hasta 68,657 GiB, lo que supone una reduccion de 4,45x respecto a FP8 y ~8,9x respecto a BF16.
+GLM-5.3-Flash-WarpBit-T1.5 es un checkpoint cuantizado de forma agresiva del modelo MoE GLM-5.3-Flash (zai-org), publicado por el usuario Jugan1996 bajo licencia MIT. El modelo base tiene aproximadamente 328.000 millones de parámetros totales con arquitectura de mezcla de expertos de 288 expertos enrutados y ocupa unos 305,8 GiB en FP8 (unos 611 GiB en BF16). Esta versión aplica el formato de cuantizacion propietario WarpBit v0.6 para reducir el peso a 68,657 GiB, lo que permite ejecutar un modelo de 328B en una única GPU de 80-96 GB.
 
-El objetivo declarado es permitir la ejecucion de un MoE de 328B en una unica GPU de centro de datos de 80 GB (A100/H100/H800), en una RTX PRO 6000 de 96 GB, en una AMD MI300X de 192 GB o en 2x Hygon DCU de 64 GB. La cuantizacion es "100% data-free, zero-distillation", es decir, no requiere datos de calibracion ni destilacion de un modelo profesor. El checkpoint se publica bajo licencia MIT y el runtime asociado (WarpBit) es open source.
-
-La relevancia de esta ficha es limitada: el repositorio tiene 2 descargas y 0 likes, la model card no documenta el modelo base (solo el proceso de cuantizacion) y las metricas de calidad reportadas son SQNR de cuantizacion, no benchmarks de capacidades. Debe tratarse como un artefacto experimental de cuantizacion, no como un modelo listo para produccion.
+La relevancia de esta ficha radica en que demuestra una compresion de 4,45x respecto a FP8 (unas 8,9x respecto a BF16) manteniendo el modelo operativo en hardware de centro de datos de una sola tarjeta, algo inusual para un MoE de este tamano. El checkpoint se distribuye en formato safetensors con etiquetas de compatibilidad para CUDA, ROCm y vLLM, y requiere el runtime WarpBit (AGPL-3.0 con licencia comercial alternativa) para su carga y ejecucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (transformer con 288 expertos enrutados, capas 3-45) |
+| Arquitectura | Transformer MoE (288 expertos enrutados, Top-8; 45 capas) |
 | Parametros totales | ~328B (modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | WarpBit v0.6 (`warpbit_v6_moe_native`): expertos MoE a 1,50 b/w (`F2-Chirp` + `Native64 Gauge Key Vault`), capas densas/atencion/shared experts/embeddings a 4,125 b/w (`WarpBit-H4`), routers/norms/Conv1D/gates/MTP en BF16/FP32 sin perdida |
+| Tipos de cuantizacion | WarpBit v0.6: 1,50 b/w payload + 0,25 b/w side-info (1,75 b/w efectivo) en expertos MoE; WarpBit-H4 4,125 b/w en capas densas, atencion, expertos compartidos y embeddings; BF16/FP32 sin perdida en routers, norms, Conv1D, gates y MTP |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (formato WarpBit; requiere runtime WarpBit) |
-| Tamano del repo | 73,8 GB |
-| Modelo base | zai-org/GLM-5.3-Flash |
-| Hardware objetivo | A100/H100/H800 80 GB, RTX PRO 6000 96 GB, MI300X 192 GB, 2x Hygon DCU 64 GB |
+| Licencia | MIT (pesos); runtime WarpBit AGPL-3.0 / comercial |
+| Formato de pesos | safetensors (formato nativo `warpbit_v6_moe_native`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de ~328B parametros con 288 expertos enrutados distribuidos en las capas 3 a 45. La cuantizacion WarpBit v0.6 aplica esquemas distintos segun el tipo de capa: los expertos enrutados usan un esquema de 1,50 bits por peso (`F2-Chirp` con `384-Byte Native64 Gauge Key Vault` y decodificacion CUDA Viterbi `F2-FastReg-v3`), mientras que las capas densas (0-2), atencion, shared experts y embeddings usan `WarpBit-H4` a 4,125 bits por peso. Routers, normalizaciones, Conv1D, gates y MTP se mantienen en BF16/FP32 sin cuantizar.
+El modelo hereda la arquitectura del base GLM-5.3-Flash: un transformer de mezcla de expertos con 45 capas y 288 expertos enrutados con Top-8. La cuantizacion WarpBit v0.6 se aplica de forma diferenciada por tipo de capa: las capas 3 a 45 (los 288 expertos MoE enrutados) usan Mod-01 F2-Chirp y Mod-02/12 con un "Gauge Key Vault" nativo de 384 bytes y decodificacion CUDA Viterbi F2-FastReg-v3, con un payload de 1,50 b/w y un SQNR medido de 8,872 dB. Las capas densas 0-2, la atencion, los expertos compartidos y los embeddings usan WarpBit-H4 a 4,125 b/w F2-Chirp con SQNR de 19,872 dB. Routers, normas, Conv1D, gates y MTP se mantienen en BF16/FP32 sin perdida.
 
-El proceso es data-free y zero-distillation: no se emplean datasets de calibracion ni destilacion desde un modelo profesor. El autor reporta SQNR de 8,872 dB para los expertos y 19,872 dB para las capas densas H4-Chirp, y una prueba de sensibilidad forward en A100-40GB con cosine de SwiGLU de 0,817 (reduccion del 43% de MSE relativo frente al "cliff" de 1,00 bit). No se documenta en la informacion disponible el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO), ni innovaciones de arquitectura del base mas alla del propio esquema WarpBit.
+El autor describe el proceso como "100% Data-Free, Zero-Distillation": no se emplean datos de calibracion ni destilacion de un modelo profesor. Como prueba de sensibilidad del forward, se reporta una similitud coseno de SwiGLU de 0,817 en A100-40GB, que reduce el MSE relativo un 43% frente a un "cliff" de 1,00 bit. No se dispone de informacion sobre los datos de entrenamiento originales del modelo base, el numero de tokens vistos ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: heredadas del modelo base GLM-5.3-Flash, no verificadas en este checkpoint.
-- Codigo y matematicas: no disponible (no documentado para este checkpoint).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
-- MTP (multi-token prediction): presente en el checkpoint en BF16/FP32 sin cuantizar, segun la model card.
+- Generacion de texto y razonamiento heredados del modelo base GLM-5.3-Flash (las capacidades concretas del base no se detallan en la informacion disponible).
+- Soporte de tool calling / function calling: no confirmado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Capacidad especial: decodificacion con CUDA Graph (49,51 tok/s medianos en `n=5`), modo Eager y modo Lean (Triton mHC Sinkhorn-20, Triton KDA B=1, Triton 288E TopK).
+- Ejecucion en una sola GPU de 80-96 GB y en configuraciones multi-GPU (2x Hygon DCU 64 GB, AMD MI300X 192 GB).
 
 ## Casos de uso
 
-- Investigacion en cuantizacion de MoE de gran escala: el checkpoint sirve como referencia reproducible para evaluar el esquema WarpBit v0.6 sobre un MoE de 328B, comparando SQNR y cosine de SwiGLU frente a otros esquemas de baja precision.
-- Despliegue en una unica GPU de 80 GB: al ocupar 68,657 GiB, permite cargar un MoE de ~328B en una A100/H100/H800 de 80 GB, escenario inviable con el modelo en FP8 (305,8 GiB).
-- Pruebas de inferencia en AMD MI300X o Hygon DCU: el runtime WarpBit declara soporte CUDA y ROCm/HIP, lo que habilita validar el checkpoint en aceleradores no NVIDIA.
-- Evaluacion de impacto de la cuantizacion en calidad: util para medir la degradacion real (perplejidad, benchmarks) frente al modelo base `zai-org/GLM-5.3-Flash` en FP8 o BF16.
-- Prototipado de pipelines con vLLM: el tag `vllm` sugiere integracion con ese servidor, aunque no se documenta el grado de soporte.
-- Benchmarking de latencia y throughput en hardware consumer de gama alta: con 68,657 GiB no cabe en RTX 4090 (24 GB) ni en consumer estandar; solo en RTX PRO 6000 96 GB o configuraciones multi-GPU.
+- Despliegue de un MoE de 328B en una unica GPU de centro de datos: el checkpoint cabe en 67,33 GiB residentes (68,93 GiB pico) en una RTX PRO 6000 96 GB, lo que permite servir un modelo de esta escala sin sharding ni infraestructura multi-nodo.
+- Investigacion en cuantizacion extrema de MoE: el checkpoint sirve como referencia reproducible para estudiar el efecto de bitrates de 1,50 b/w en expertos enrutados frente a capas densas a 4,125 b/w, con telemetria JSON publicada.
+- Evaluacion de calidad bajo compresion: util para medir perplejidad (WikiText-2 PPL 9,1973 en un subconjunto de 16.352 tokens con ctx=512) y comparar con el modelo base FP8/BF16.
+- Prototipado de inferencia de alto rendimiento: el runtime WarpBit con CUDA Graph alcanza 49,51 tok/s en decodificacion de 45 capas, adecuado para pruebas de latencia en entornos Blackwell `sm_120`.
+- Pruebas de portabilidad CUDA/ROCm: las etiquetas del repo indican soporte para CUDA y ROCm/HIP, lo que permite validar el mismo checkpoint en NVIDIA y AMD (MI300X) con el mismo runtime.
+- Benchmarking de kernels: la telemetria de micro-kernels (H4 LM-Head 0,226 ms a 1.444,7 GB/s; 42L 288E MoE 8,78 ms/tok) permite comparar implementaciones de decodificacion Viterbi y TopK.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Las unicas metricas reportadas son de cuantizacion:
-
-| Metrica | Valor |
+| Metrica | Valor medido |
 |---|---|
-| Tamano original FP8 / BF16 | 305,8 GiB / ~611 GiB |
-| Tamano WarpBit (T1.5) | 68,657 GiB |
-| Ratio de compresion | 4,45x vs FP8 / ~8,9x vs BF16 |
-| SQNR expertos | 8,872 dB |
-| SQNR capas densas H4-Chirp | 19,872 dB |
-| SwiGLU Forward Cosine (A100-40GB) | 0,817 |
-| Reduccion de MSE relativo | 43% vs cliff de 1,00 bit |
+| Bitrate efectivo (expertos MoE) | 1,75 b/w (1,50 payload + 0,25 side-info) |
+| Bitrate efectivo (capas densas H4) | 4,125 b/w |
+| SQNR expertos / densas | 8,872 dB / 19,872 dB |
+| VRAM residente / pico | 67,33 GiB / 68,93 GiB |
+| Decodificacion CUDA Graph (n=5) | 49,51 tok/s mediana (IQR 0,35) |
+| Decodificacion Eager / Lean | 30,67 tok/s / 35,25 tok/s |
+| WikiText-2 PPL (16.352 tok, ctx=512) | 9,1973 |
+| H4 LM-Head | 0,226 ms (1.444,7 GB/s) |
+| 42L 288E MoE | 8,78 ms/tok |
+| Similitud coseno SwiGLU (A100-40GB) | 0,817 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 68,657 GiB de pesos en GPU, mas overhead de activaciones y KV cache no documentado.
-- GPU recomendadas: NVIDIA A100/H100/H800 80 GB, RTX PRO 6000 96 GB, AMD MI300X 192 GB, 2x Hygon DCU 64 GB.
-- GPU consumer: no cabe en RTX 4090 (24 GB) ni en GPUs consumer estandar; solo en RTX PRO 6000 96 GB.
-- Opciones de despliegue: runtime WarpBit (repositorio `Lishu-Technologies/WarpBit`, instalacion via `pip install --no-build-isolation -e .` y `warpbit build` con autodeteccion CUDA/ROCm). El tag `vllm` aparece en el repo, pero no se documenta el procedimiento de integracion.
-- Latencia y throughput: no disponible.
+- VRAM estimada: 67,33 GiB residentes y 68,93 GiB pico para el checkpoint T1.5 completo.
+- GPU recomendadas: NVIDIA A100/H100/H800 80 GB, RTX PRO 6000 96 GB (verificado en `sm_120`), AMD MI300X 192 GB, 2x Hygon DCU 64 GB.
+- Consumer GPU: no cabe en GPUs de consumo (24 GB o menos); el requisito minimo practico es una tarjeta de 80 GB.
+- Opciones de despliegue: runtime WarpBit (build con `warpbit build`, autodetecta CUDA o ROCm/HIP); etiquetas de vLLM presentes en el repo; no se menciona soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 49,51 tok/s en decodificacion CUDA Graph; 30,67 tok/s en Eager y 35,25 tok/s en Lean; 8,78 ms/tok en el bloque MoE de 42 capas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GLM-5.3-Flash-WarpBit-T1.5 | ~328B MoE (68,657 GiB cuantizado) | no disponible | MIT | Hugging Face (2 descargas) |
-| zai-org/GLM-5.3-Flash (base) | ~328B MoE (305,8 GiB FP8) | no disponible | no disponible | Hugging Face |
-| Alternativas de cuantizacion MoE de baja precision | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GLM-5.3-Flash-WarpBit-T1.5 | ~328B (MoE 288E) | no disponible | WarpBit v0.6, 68,657 GiB | MIT (pesos) | Hugging Face, ModelScope |
+| GLM-5.3-Flash (base) | ~328B (MoE 288E) | no disponible | FP8 ~305,8 GiB / BF16 ~611 GiB | MIT | Hugging Face |
+| Alternativas de 300B+ MoE cuantizado | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento de benchmarks para comparar calidad frente a otros esquemas de cuantizacion (GPTQ, AWQ, FP8 nativo) ni frente a otros MoE de tamano similar.
+No se dispone de datos de modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- SQNR de expertos muy bajo (8,872 dB) y cosine de SwiGLU de 0,817: la calidad de generacion puede degradarse de forma significativa respecto al modelo base; no hay benchmarks que lo confirmen o desmientan.
-- Requiere un runtime propietario (WarpBit) para cargar los pesos; no es un checkpoint estandar safetensors cargable directamente por transformers, vLLM o llama.cpp sin el runtime.
-- Repositorio con 2 descargas y 0 likes: sin validacion comunitaria, sin issues ni discusion documentada.
-- Model card centrada en la cuantizacion; no documenta contexto, idiomas, capacidades ni datos de entrenamiento del modelo base.
-- Licencia MIT declarada, pero el modelo base `zai-org/GLM-5.3-Flash` tiene su propia licencia no documentada aqui; verificar antes de uso comercial.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible.
-- Hardware objetivo restringido a GPUs de centro de datos; no apto para consumer estandar.
+- La cuantizacion a 1,50 b/w en expertos produce un SQNR de 8,872 dB, muy bajo en terminos absolutos; la calidad final depende del modelo base y no se han publicado benchmarks de tareas que la validen.
+- El checkpoint requiere el runtime WarpBit, cuya licencia es AGPL-3.0 con licencia comercial alternativa; el uso en produccion puede exigir la licencia comercial del runtime aunque los pesos sean MIT.
+- El modelo base tiene 328B de parametros y 288 expertos; el checkpoint solo es viable en GPUs de 80 GB o superiores, no en hardware de consumo.
+- La perplejidad WikiText-2 reportada (9,1973) se midio sobre un subconjunto no estandar de 16.352 tokens con contexto 512, por lo que no es directamente comparable con evaluaciones estandar.
+- No hay informacion sobre idiomas soportados, sesgos, riesgo de alucinacion ni contexto maximo; estos aspectos deben validarse con el modelo base.
+- El repo tiene 56 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- La prueba de sensibilidad del forward (coseno 0,817) se realizo en A100-40GB y no garantiza el mismo comportamiento en otras arquitecturas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jugan1996/GLM-5.3-Flash-WarpBit-T1.5
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
 - Runtime WarpBit: https://github.com/Lishu-Technologies/WarpBit
+- Licencia comercial del runtime: https://github.com/Lishu-Technologies/WarpBit/blob/main/COMMERCIAL_LICENSE.md
+- Telemetria JSON (Blackwell 96 GB): https://github.com/Lishu-Technologies/WarpBit/blob/main/results/v0.6/verify_blackwell_g4_96g_3models.json
 - Portal y licencias enterprise: https://github.lishudijun.com
-- Contacto: founder@lishudijun.com
+- Mirror en ModelScope: https://modelscope.cn/models/jugan96/GLM-5.3-Flash-WarpBit-T1.5

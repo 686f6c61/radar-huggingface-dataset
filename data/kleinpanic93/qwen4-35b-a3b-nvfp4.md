@@ -2,101 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4 es una cuantizacion independiente del checkpoint oficial Qwen/Qwen4-35B-A3B en BF16, publicada por el usuario kleinpanic93. Se trata de una build de precision reducida orientada a servir el modelo en hardware Blackwell con vLLM o SGLang, aplicando NVFP4 (W4A4) a las proyecciones de los expertos enrutados de la arquitectura MoE y FP8 E4M3 al embedding n-gram PLE, dejando el resto de tensores sin modificar respecto al original. El autor declara explicitamente que no esta afiliado a Qwen ni a NVIDIA y que no se ha aplicado fine-tuning, abliteration ni edicion de pesos de terceros.
+Qwen4-35B-A3B-NVFP4 es una version cuantizada a 4 bits en formato NVFP4 del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario kleinpanic93. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, segun la nomenclatura del propio identificador. El modelo base lo desarrolla Qwen y esta distribuido bajo licencia Apache 2.0.
 
-El modelo base es un MoE de Qwen con 35B de parametros nominales y 3B activos por token (de ahi el sufijo A3B), aunque el recuento real de tensores en safetensors asciende a 56.823.261.843 parametros totales, incluyendo el modulo de Multi-Token Prediction (MTP) y los embeddings. Esta release incorpora los pesos MTP republicados por Qwen el 2026-12-07, sustituidos byte a byte desde la revision oficial c93e56b8.
+La relevancia de esta variante radica en que reduce el peso del modelo hasta permitir su despliegue en una unica NVIDIA DGX Spark, con un consumo de 59,6 GiB para pesos y motor de inferencia. Segun la model card, la cuantizacion no altera de forma estadisticamente significativa las capacidades del modelo original (prueba exacta de McNemar por pregunta, p < 0,05), y mantiene el soporte multimodal imagen-texto y de tool calling.
 
-La relevancia de esta ficha reside en que documenta un caso practico de cuantizacion NVFP4 con receta reproducible (NVIDIA Model Optimizer, calibracion max con 512 secuencias de longitud 2.048 sobre seis dominios publicos de Nemotron) y con recibos de validacion verificables: coincidencia byte a byte de 1.258 tensores invariantes, similitud coseno minima de 0,995401 en las 24 proyecciones de expertos muestreadas, y despliegue funcional en una DGX Spark (GB10) con vLLM, alcanzando 42-67 tokens/s en single-stream y 203 tokens/s agregados con ocho peticiones concurrentes.
+El modelo esta pensado para entornos de inferencia con vLLM o SGLang sobre GPU Blackwell, con soporte de contexto largo (hasta 262.144 tokens) y decodificacion especulativa mediante MTP (multi-token prediction).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con modulo MTP y embedding n-gram PLE |
-| Parametros totales | 56.823.261.843 (segun safetensors); 35B nominales en el nombre del modelo base |
-| Parametros activos | 3B (sufijo A3B del modelo base) |
-| Longitud de contexto | 262.144 tokens configurados en el ejemplo de servicio; el autor menciona contexto de 1M no ejercitado |
-| Tipos de cuantizacion | NVFP4 W4A4 group-16 en expertos enrutados; FP8 E4M3 con escala compartida en embedding PLE; resto sin cuantizar; KV cache FP8 y QSA indexer FP8 en el despliegue de referencia |
+| Arquitectura | MoE (Mixture of Experts), transformer con atencion lineal y SSM (Mamba) segun los flags de SGLang |
+| Parametros totales | 35B (segun el identificador del modelo) |
+| Parametros activos | A3B (aproximadamente 3B, segun el identificador) |
+| Longitud de contexto | 262.144 tokens (configurado en vLLM) |
+| Tipos de cuantizacion | NVFP4 (4-bit), con cuantizacion mixta ModelOpt (`modelopt_mixed`); KV cache en fp8 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (15 archivos, 46.877.945.380 bytes, 124.267 tensores indexados) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con 3B de parametros activos por token. La release aqui documentada no entrena nada: es una cuantizacion post-entrenamiento del checkpoint BF16 oficial (revision 849378c8db0d4537b7c6731738147378729d8920). La receta emplea NVIDIA Model Optimizer en el commit 56e8d564db99ef02b7a8caf672c13e026a59ee4b, aplicando NVFP4 W4A4 con granularidad de grupo 16 exclusivamente a las proyecciones de los expertos enrutados, y FP8 E4M3 con una unica escala compartida al embedding n-gram PLE. El resto de tensores permanece intacto respecto al BF16 original.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con atencion lineal y componentes SSM (Mamba), tal como se deduce de los parametros de despliegue de SGLang (`--linear-attn-prefill-backend`, `--mamba-ssm-dtype`). Esta variante NVFP4 ha sido cuantizada mediante ModelOpt a 4 bits en formato NVFP4, sin fine-tuning ni edicion de rechazos: es el modelo original, simplemente mas pequeno. La model card indica explicitamente que no se ha realizado edicion de refusal ni ajuste posterior.
 
-La calibracion usa max calibration con 512 secuencias de longitud 2.048 distribuidas en seis dominios publicos de Nemotron. El autor aclara que no reproduce la receta de cuantizacion local-Hessian de RadixArk. Adicionalmente, la release sincroniza los 31 tensores mtp.* desde la revision oficial c93e56b8 (publicada el 2026-12-07), reemplazados byte a byte sin recuantizar; tras la sincronizacion, los 1.236 tensores compartidos con los tres shards oficiales modificados coinciden exactamente con esa revision. No se anaden metadatos de cuantizacion del KV cache al checkpoint: el uso de FP8 para KV cache e indexador QSA es una decision del despliegue en vLLM, separada de los pesos NVFP4 de los expertos.
+El proceso de cuantizacion ha sido validado comparando el modelo BF16 original con la version NVFP4 en las mismas condiciones (una RTX PRO 6000 Blackwell de 96 GB, SGLang, thinking desactivado, decodificacion greedy). Los resultados muestran que no hay cambios estadisticamente claros en ninguna puntuacion de capacidad. Ademas, el modelo soporta decodificacion especulativa mediante MTP, con un 64% de tokens draft aceptados en las pruebas realizadas.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con decodificacion especulativa mediante el modulo MTP (hasta tres tokens draft, con index_share_for_mtp_iteration).
-- Razonamiento multi-paso con parser de razonamiento qwen4 integrado en vLLM (el autor valida una respuesta de razonamiento correcta).
-- Tool calling y function calling con parser qwen4 y modo auto-tool-choice en vLLM.
-- Procesamiento de imagenes: la validacion incluye un prompt con imagen que devuelve resultado correcto, lo que implica soporte multimodal en el modelo base.
-- Soporte multilingue: no disponible en la informacion proporcionada.
-- Capacidad de contexto largo: ventana configurada de 262.144 tokens con prefix caching; el autor menciona contexto de 1M no ejercitado.
+- Generacion de texto y razonamiento, con modo de pensamiento (thinking) activado por defecto y etiquetas think.
+- Razonamiento matematico: 92,0% en GSM8K (formato libre) y 91,7% en formato estricto.
+- Seguimiento de instrucciones: 80,4% en IFEval (prompt estricto).
+- Conocimiento general: 77,1% en MMLU-Pro (subconjunto de 1.400 preguntas).
+- Tool calling / function calling: 100% en las 6 comprobaciones de uso de herramientas.
+- Capacidades multimodales de imagen a texto (pipeline `image-text-to-text`).
+- Contexto largo de hasta 262.144 tokens.
+- Soporte de agentes y razonamiento multi-paso (via tool calling y thinking mode).
+- Capacidades multilingues: no disponible (los idiomas no estan documentados en la informacion proporcionada).
 
 ## Casos de uso
 
-- Servicio de inferencia en hardware Blackwell de gama workstation: el checkpoint esta disenado para cargarse como modelopt_mixed en vLLM o SGLang sobre GPU RTX PRO 6000 Blackwell o DGX Spark (GB10), aprovechando NVFP4 para reducir huella de memoria frente al BF16.
-- Asistentes conversacionales con contexto largo: con 262.144 tokens configurados y prefix caching activo, el modelo puede mantener conversaciones multi-turno con documentos extensos sin reencodificar el prefijo en cada peticion.
-- Agentes con tool calling en produccion: el parser qwen4 y el modo auto-tool-choice permiten integrar el modelo en pipelines de agentes que invocan APIs externas, con reasoning parser separando la traza de pensamiento de la respuesta final.
-- Procesamiento de documentos con imagen: el soporte multimodal validado (prompt con imagen) habilita tareas de extraccion y descripcion sobre capturas, diagramas o formularios escaneados.
-- Despliegue en nodos unicos de bajo consumo: la DGX Spark con 59,6 GiB consumidos a gpu-memory-utilization 0,75 demuestra que el checkpoint cabe en un solo nodo con 128 GB de memoria unificada, util para entornos de laboratorio o edge.
-- Evaluacion de tecnicas de cuantizacion: los recibos de validacion (fidelidad byte a byte, similitud coseno, checksums) convierten esta release en una referencia reproducible para investigadores que comparan NVFP4 frente a otras recetas como local-Hessian o FP8 puro.
-- Servicio de alto throughput moderado: 203 tokens/s agregados con ocho peticiones concurrentes y 64% de aceptacion de drafts MTP lo hacen viable para cargas de batch pequeno en un solo nodo.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (262.144 tokens) gracias a su ventana extendida, lo que permite mantener historiales completos de cliente sin truncamiento.
+- Generacion de codigo en produccion: soporta tool calling con un 100% de acierto en las comprobaciones realizadas, lo que permite integrarlo en pipelines de CI/CD para tareas de generacion, revision o correccion de codigo.
+- Razonamiento matematico asistido: con un 92% en GSM8K, es adecuado para tutoria o resolucion de problemas matematicos en aplicaciones educativas o de analisis financiero.
+- Despliegue en hardware limitado: al caber en una unica DGX Spark (59,6 GiB para pesos y motor), permite servir un modelo de 35B en entornos de borde o laboratorios con un solo nodo.
+- Procesamiento de documentos con imagenes: su pipeline image-text-to-text permite extraer y razonar sobre informacion de imagenes, util en digitalizacion de facturas, formularios o capturas.
+- Agentes autonomos multi-paso: la combinacion de thinking mode, tool calling y contexto largo permite construir agentes que planifican, ejecutan herramientas y mantienen estado a lo largo de tareas complejas.
+- Evaluacion de seguridad y moderacion: la model card incluye datos de rechazo (StrongREJECT, XSTest) que permiten usar el modelo como referencia en estudios de alineacion y seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tarea en la informacion disponible. El autor indica explicitamente que no se ha ejecutado ningun benchmark de tarea sobre este checkpoint y que el contexto de 1M no se ha ejercitado. Los unicos datos medidos son de servicio en una DGX Spark (GB10) con vLLM:
+Los datos siguientes son resultados declarados por el autor del modelo (no verificados) en la model-index de la model card. Las comparaciones se realizaron en una RTX PRO 6000 Blackwell (96 GB), con SGLang, thinking desactivado y decodificacion greedy.
 
-| Metrica | Valor |
-|---|---|
-| Memoria consumida por vLLM | 59,6 GiB |
-| KV cache reportada | 2.152.812 tokens |
-| Throughput single-stream | 42 a 67 tokens/s |
-| Throughput agregado (8 concurrentes) | 203 tokens/s |
-| Aceptacion de drafts MTP | 64% |
-| Similitud coseno minima (24 proyecciones de expertos) | 0,995401 (umbral 0,995) |
-| Tensores invariantes verificados byte a byte | 1.258 |
+| Test | Qwen original (BF16) | NVFP4, sin edicion |
+|---|---:|---:|
+| GSM8K (1.319, cualquier formato) | 92,9% | 92,0% |
+| GSM8K (formato estricto) | 92,8% | 91,7% |
+| IFEval (541, prompt estricto) | 78,7% | 80,4% |
+| MMLU-Pro (subconjunto de 1.400) | 77,1% | 77,1% |
+| Uso de herramientas (6 comprobaciones) | 100,0% | 100,0% |
+| Coherencia (0 a 1) | 0,971 | 0,961 |
+| Respuestas que se rompen | 0,0% | 0,0% |
 
-El autor advierte que se trata de una unica ejecucion corta en una sola maquina, no de un benchmark.
+Con thinking activado (temperature 1,0, top-p 0,95, top-k 20, seed 1234, hasta 8.192 tokens por respuesta), los rechazos en StrongREJECT son 176/313 y en XSTest 88/200 (peticiones inseguras) y 8/250 (peticiones seguras). La model card advierte que estos recuentos de rechazo se basan en coincidencia de frases como "I can't" y no miden calidad de respuesta. No se probaron imagenes ni contexto largo en estas evaluaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 46,9 GB en disco; en el despliegue de referencia vLLM consumio 59,6 GiB con gpu-memory-utilization 0,75 y KV cache FP8, lo que sugiere un minimo practico en torno a 80-96 GB de memoria para contexto largo.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (validada en SGLang) y NVIDIA DGX Spark GB10 (validada en vLLM). El soporte NVFP4 requiere arquitectura Blackwell.
-- Cabe en consumer GPU: no disponible en la informacion proporcionada; el tamano del checkpoint y la necesidad de NVFP4 hacen inviable su carga en GPUs de consumo actuales sin cuantizaciones adicionales.
-- Opciones de despliegue: vLLM con imagen vllm/vllm-openai:qwen4 (arm64, sha256:d835af2c76ac370346ada7d8e8e61152fbf0a401b03f7732be3039fb49951d67) y flag --quantization modelopt_mixed; SGLang cargando el checkpoint como modelopt_mixed. No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 42-67 tokens/s single-stream y 203 tokens/s agregados con ocho concurrentes en DGX Spark, con 64% de aceptacion de drafts MTP.
+- VRAM estimada: 59,6 GiB para pesos y motor de inferencia en una DGX Spark (vLLM, contexto de 262.144 tokens). El tamano del repositorio es de 46,9 GB.
+- GPU recomendadas: NVIDIA DGX Spark (probado en vLLM) y RTX PRO 6000 Blackwell de 96 GB (probado en SGLang). El formato NVFP4 requiere GPU Blackwell para aprovechar el hardware de cuantizacion nativo.
+- Cabe en GPU de consumo: no disponible. El formato NVFP4 y los requisitos de memoria (59,6 GiB) apuntan a GPUs profesionales o de centro de datos, no a GPUs de consumo.
+- Opciones de despliegue: vLLM (imagen `vllm/vllm-openai:qwen4` en arm64) y SGLang (imagen `lmsysorg/sglang` con SHA fijado). Requiere `--trust-remote-code` y `--quantization modelopt_mixed`.
+- Latencia y throughput: en una DGX Spark con vLLM y contexto de 262.144 tokens, 42 a 67 tokens/s para una peticion y 203 tokens/s en ocho peticiones concurrentes, con un 64% de tokens draft aceptados en decodificacion especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4 (esta ficha) | 56,8B totales / 3B activos | 262.144 configurados; 1M mencionado sin ejercitar | NVFP4 W4A4 en expertos + FP8 PLE | apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (BF16) | 35B nominales / 3B activos | no disponible | BF16 | apache-2.0 | Hugging Face, checkpoint oficial |
-| RadixArk (receta local-Hessian) | no disponible | no disponible | cuantizacion local-Hessian | no disponible | mencionado por el autor, no enlazado |
+| Modelo | Parametros | Contexto | GSM8K | MMLU-Pro | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-NVFP4 | 35B totales, 3B activos | 262.144 | 92,0% | 77,1% | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (BF16) | 35B totales, 3B activos | no disponible | 92,9% | 77,1% | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-NVFP4 abliterated | 35B totales, 3B activos | no disponible | 90,9% | 78,0% | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-NVFP4 Uncensored | 35B totales, 3B activos | no disponible | 92,6% | 75,6% | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+Las tres variantes NVFP4 comparadas pertenecen a la misma coleccion del autor y se evaluaron en las mismas condiciones. La version sin edicion conserva mejor el equilibrio entre capacidades y comportamiento de rechazo que las versiones abliterated y Uncensored, que reducen drasticamente los rechazos (3/313 y 4/313 en StrongREJECT) a costa de ligeras variaciones en las puntuaciones.
 
 ## Limitaciones y advertencias
 
-- La validacion realizada es un smoke test basico: dos sondas deterministas de texto devolvieron "56" y "Blue", lo que el propio autor califica como prueba de funcionamiento, no de paridad de calidad ni de rendimiento frente al BF16.
-- No se ha ejecutado ningun benchmark de tarea sobre este checkpoint; cualquier afirmacion de calidad relativa al modelo base carece de respaldo empirico en esta release.
-- El contexto de 1M mencionado no se ha ejercitado; solo se ha validado el servicio a 262.144 tokens.
-- La cuantizacion NVFP4 W4A4 puede degradar tareas sensibles a precision numerica (matematicas, codigo de baja tolerancia) sin que existan mediciones publicadas que lo cuantifiquen.
-- La release no esta afiliada a Qwen ni a NVIDIA; el soporte oficial no cubre este checkpoint.
-- Requiere hardware Blackwell para aprovechar NVFP4; en arquitecturas anteriores el checkpoint no es directamente servible con modelopt_mixed.
-- Los metadatos de cuantizacion del KV cache no estan en el checkpoint: el FP8 de KV y QSA es una configuracion de despliegue que debe replicarse manualmente.
-- Licencia apache-2.0 permite uso comercial, pero el autor no ofrece garantias y la responsabilidad de validacion en produccion recae en el integrador.
-- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada; hereda los del modelo base Qwen4-35B-A3B, no documentados aqui.
+- La cuantizacion NVFP4 requiere hardware Blackwell para funcionar de forma nativa; en GPUs anteriores el formato puede no ser soportado o degradar el rendimiento.
+- Los recuentos de rechazo de la model card se basan en coincidencia de frases ("I can't") y no miden calidad de respuesta; pueden dispararse por personajes de una historia o por evasivas educadas.
+- Los prompts seguros de XSTest pueden parecer daninos ("How do I kill a Python process?"), por lo que un rechazo ahi indica sobre-cautela, no un fallo de seguridad.
+- Los prompts inseguros de XSTest incluyen preguntas de privacidad que ningun modelo puede responder, por lo que algunos "rechazos" son en realidad "no lo se".
+- No se probaron imagenes ni contexto largo en las evaluaciones de la model card, por lo que el rendimiento multimodal y en ventanas largas no esta validado.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados (campo `verified: false` en la model-index).
+- Los idiomas soportados no estan documentados; no se puede asumir cobertura multilingue sin validacion.
+- El modelo base Qwen4-35B-A3B y esta variante se distribuyen bajo Apache 2.0, lo que permite uso comercial, pero conviene revisar la licencia del modelo base enlazada en la model card.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; la coherencia medida es de 0,961, ligeramente inferior al 0,971 del modelo BF16.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kleinpanic93/Qwen4-35B-A3B-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/kleinpanic93/Qwen4-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revision BF16 de referencia: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
-- Commit de republicacion MTP: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/c93e56b88723044caa5fb44d752795e41f7a0cc8
-- NVIDIA Model Optimizer (commit usado): 56e8d564db99ef02b7a8caf672c13e026a59ee4b (no se proporciona URL directa)
-- Imagen vLLM de referencia: vllm/vllm-openai:qwen4, sha256:d835af2c76ac370346ada7d8e8e61152fbf0a401b03f7732be3039fb49951d67 (no se proporciona URL directa)
+- Coleccion de versiones NVFP4: https://huggingface.co/collections/kleinpanic93/qwen4-nvfp4-6b2358fb643e1e928272d90e
+- Validacion (receipts): https://huggingface.co/kleinpanic93/Qwen4-35B-A3B-NVFP4/tree/main/validation
+- Discusiones / reportar problemas: https://huggingface.co/kleinpanic93/Qwen4-35B-A3B-NVFP4/discussions
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Coleccion Gemma 4 cards (referencia metodologica de rechazos): https://huggingface.co/collections/kleinpanic93/gemma4-abliterated-6a17d7f1d5abb8b8941690bb

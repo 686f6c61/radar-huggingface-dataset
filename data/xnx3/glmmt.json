@@ -5,7 +5,7 @@
   "author": "xnx3",
   "url": "https://huggingface.co/xnx3/glmmt",
   "created_at": "2026-12-16T01:46:36.000Z",
-  "updated_at": "2026-12-16T06:47:38.000Z",
+  "updated_at": "2026-12-18T06:19:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "translation",
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 393,
+  "downloads_30d": 426,
   "trending_score": 0,
   "parameters": 1791084544,
   "parameters_human": "1.79B",

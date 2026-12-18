@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenLimi/Nanbeige4.3-3B-Uncensored-GGUF-v1",
+  "renamed_at": "2026-12-18T15:54:40.808Z",
   "benchmarks": [],
   "sources": []
 }

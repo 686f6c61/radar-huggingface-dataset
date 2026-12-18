@@ -2,95 +2,88 @@
 
 ## Resumen
 
-MoBridge es un modelo de generación de vídeo y modelado de mundo (world model) orientado a robótica, desarrollado por Henglei Lv, Bailin Deng, Xiaoqiang Liu, Yan Zhou, Pengfei Wan y Lin Gao. Su propuesta central es aprender acciones latentes transferibles entre distintas morfologías de robot (cross-embodiment) para predecir y generar secuencias de vídeo en primera persona (egocéntricas) de 61 fotogramas a resolución 832×480, incluyendo manipulación de objetos y movimiento de cámara.
+MoBridge es un modelo de generacion de video orientado a la modelizacion del mundo (world modeling) para robotica, desarrollado por Henglei Lv, Bailin Deng, Xiaoqiang Liu, Yan Zhou, Pengfei Wan y Lin Gao, y publicado por el usuario sagileo en Hugging Face. Su objetivo es aprender acciones latentes transferibles entre distintas morfologias roboticas (cross-embodiment), de modo que un mismo modelo pueda predecir la evolucion visual de una escena de manipulacion a partir de una instruccion de movimiento, independientemente del robot concreto que la ejecute.
 
-El modelo se distribuye como un único fichero de pesos portable (`mobridge.pt`, variante `mobridge_weights_v1`) que no funciona de forma autónoma: requiere los backbones preentrenados Wan2.1-I2V-14B-480P y Wan2.2-TI2V-5B (con su VAE), además de los extractores de características `dino_video` y `vjepa2_1_vitG_384.pt`. Es decir, MoBridge actúa como una capa de adaptación sobre modelos generativos de vídeo de gran tamaño ya existentes.
+El modelo genera clips egocentricos de 61 fotogramas a resolucion 832x480, combinando transferencia de movimiento de manipulacion y de camara. Se apoya en backbones preentrenados externos: Wan2.1-I2V-14B-480P, Wan2.2-TI2V-5B con su VAE, DINOv2 en variante de video y V-JEPA 2.1 ViT-G (384). Los pesos propios se distribuyen en un unico fichero `mobridge.pt` (formato `mobridge_weights_v1`) dentro de un repositorio de 77,2 GB.
 
-Es relevante porque aborda uno de los cuellos de botella clásicos del aprendizaje robótico: la escasez de datos por plataforma. Al aprender acciones latentes compartidas entre embodimentos, permite entrenar y evaluar políticas o modelos predictivos que generalizan entre robots distintos sin necesidad de datos pareados masivos. El repositorio ocupa 77,2 GB y la licencia es Apache 2.0, aunque los backbones externos conservan sus licencias originales.
+Es relevante porque propone un enfoque de world model compartido entre robots heterogeneos, una linea de investigacion activa para reducir el coste de entrenar politicas por cada plataforma y para habilitar planificacion basada en simulacion visual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de mundo generativo de vídeo con acciones latentes transferibles, construido sobre backbones Wan2.1-I2V-14B-480P y Wan2.2-TI2V-5B (no se detalla la topología interna en la información disponible) |
-| Parametros totales | no disponible (los pesos distribuidos son un componente portable; el cómputo depende de los backbones externos) |
+| Arquitectura | no disponible (modelo de generacion de video condicionado por acciones latentes; usa backbones Wan2.1-I2V-14B-480P, Wan2.2-TI2V-5B, DINOv2 video y V-JEPA 2.1 ViT-G) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no aplica en el sentido de LLM; ventana temporal de 61 fotogramas por secuencia |
+| Longitud de contexto | no disponible (horizonte de generacion: 61 fotogramas) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el modelo opera sobre vídeo e instrucciones de acción, no sobre texto multilingüe) |
-| Licencia | Apache 2.0 (backbones externos sujetos a sus licencias originales) |
-| Formato de pesos | `.pt` (PyTorch, fichero `mobridge.pt`) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (los backbones externos mantienen sus licencias originales) |
+| Formato de pesos | `mobridge.pt` (formato propietario `mobridge_weights_v1`), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la topología interna del modelo más allá de su dependencia de backbones de difusión para vídeo (Wan2.1-I2V-14B-480P para image-to-video y Wan2.2-TI2V-5B con su VAE). MoBridge añade una representación de acciones latentes que se pretende transferible entre distintos embodimentos, combinando características visuales extraídas con DINOv2 (`dino_video`) y V-JEPA 2 (`vjepa2_1_vitG_384.pt`). El pipeline declarado en Hugging Face es `robotics`.
+La model card no detalla la arquitectura interna del difusor ni del modulo de acciones latentes. Por los activos requeridos se infiere que MoBridge es un pipeline de generacion de video condicionado por imagen y accion, que combina un modelo de video-imagen-a-video (Wan2.1-I2V-14B-480P), un modelo texto-imagen-a-video (Wan2.2-TI2V-5B con Wan2.2_VAE.pth) y codificadores de representacion visual (DINOv2 en version de video y V-JEPA 2.1 ViT-G a 384). La innovacion declarada en el titulo es el aprendizaje de acciones latentes transferibles entre encarnaciones (cross-embodiment), es decir, una representacion de movimiento comun a distintos robots.
 
-No se especifican en la model card el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. El título del paper indica aprendizaje de acciones latentes para modelado de mundo cross-embodiment, pero los detalles cuantitativos de entrenamiento no están publicados en la información proporcionada.
+No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, si se empleo RLHF, DPO u otro ajuste por preferencias, ni detalles sobre tecnicas de decodificacion especulativa o atencion lineal. Tampoco se especifica el procedimiento de entrenamiento del modulo de acciones latentes ni el numero de encarnaciones roboticas incluidas.
 
 ## Capacidades
 
-- Generación de vídeo egocéntrico de 61 fotogramas a 832×480 píxeles.
-- Transferencia de movimiento de cámara y de manipulación entre embodimentos.
-- Modelado de mundo: predicción de la evolución visual de una escena bajo acciones dadas.
-- Aprendizaje de acciones latentes compartidas entre morfologías de robot distintas.
-- Extracción de características visuales mediante backbones DINOv2 y V-JEPA 2.
-- Condicionamiento image-to-video a través de Wan2.1-I2V-14B-480P.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso en lenguaje: no disponible.
-- Capacidades multilingües: no disponible.
+- Generacion de video egocentrico de 61 fotogramas a 832x480 a partir de una imagen inicial y una instruccion de movimiento.
+- Transferencia de movimiento de manipulacion (motion transfer) entre distintas morfologias roboticas.
+- Transferencia de movimiento de camara.
+- Modelizacion del mundo (world modeling) para prediccion de la evolucion visual de una escena.
+- Aplicaciones de robotica: planificacion y evaluacion de acciones en espacio visual.
+- No se documentan capacidades de generacion de texto, razonamiento simbolico, codigo, matematicas, vision general, tool calling, agentes, modo de pensamiento ni audio.
+- Soporte multilingue: no disponible (el modelo no es linguistico; las instrucciones de movimiento se expresan como acciones latentes o condiciones de movimiento, no como texto libre segun la informacion disponible).
 
 ## Casos de uso
 
-- Planificación robótica con modelo de mundo: usar MoBridge para simular visualmente las consecuencias de acciones candidatas antes de ejecutarlas en un robot real, reduciendo el coste de ensayo y error en entornos físicos.
-- Entrenamiento cross-embodiment: aprovechar las acciones latentes transferibles para entrenar políticas en un robot y desplegarlas en otro con morfología distinta, mitigando la escasez de datos por plataforma.
-- Aumento de datos para manipulación: generar secuencias egocéntricas sintéticas de manipulación de objetos para ampliar datasets de entrenamiento de políticas de agarre y desplazamiento.
-- Evaluación de políticas en simulación visual: sustituir parte del renderizado físico por predicciones del modelo de mundo para acelerar la validación de controladores.
-- Investigación en representaciones de acción: estudiar si las acciones latentes aprendidas son realmente invariantes a la morfología, comparando transferencia entre brazos, manos y bases móviles.
-- Generación de vídeo condicionado por movimiento de cámara: producir clips egocéntricos con trayectorias de cámara controladas para datasets de navegación o inspección.
-- Prototipado de interfaces de teleoperación: previsualizar el resultado esperado de comandos de movimiento antes de enviarlos a un robot remoto.
+- Simulacion visual de politicas roboticas: dado un fotograma inicial y una trayectoria de accion, MoBridge predice los 61 fotogramas siguientes para evaluar el resultado de una politica antes de ejecutarla en hardware real, reduciendo el desgaste y el riesgo en robots fisicos.
+- Transferencia entre encarnaciones: entrenar una politica en un brazo robotico y validar su comportamiento previsto en otra morfologia distinta generando el video correspondiente con el mismo modelo, gracias a las acciones latentes compartidas.
+- Aumento de datos para robotica: generar clips egocentricos sinteticos de manipulacion a 832x480 para ampliar datasets de entrenamiento de politicas de imitacion.
+- Planificacion basada en modelos: usar el world model como simulador interno en bucles de planificacion por muestreo, comparando visualmente varias secuencias de accion candidatas.
+- Transferencia de movimiento de camara: reproducir movimientos de camara egocentricos de un video de referencia en una escena nueva, util para generar datos de navegacion o de inspeccion.
+- Investigacion en representaciones latentes de accion: servir como base para estudiar si las acciones latentes aprendidas generalizan entre robots, tareas y entornos.
+- Evaluacion de modelos de video para robotica: usar los clips generados como referencia cualitativa en benchmarks de consistencia fisica y de preservacion de la escena.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio de pesos ocupa 77,2 GB; a ello se suman los backbones externos (Wan2.1-I2V-14B-480P, Wan2.2-TI2V-5B y VAE), por lo que el espacio en disco total supera ampliamente esa cifra.
-- El backbone Wan2.1-I2V-14B implica un modelo de 14 000 millones de parámetros solo en la parte image-to-video, lo que exige VRAM elevada para inferencia en precisión nativa.
-- GPU recomendadas: no disponible de forma explícita; por el tamaño de los backbones, se requiere al menos una GPU de数据中心 (A100 80 GB, H100) para ejecución cómoda, y probablemente varias para el pipeline completo.
-- Viabilidad en GPU de consumo (RTX 4090, 24 GB): no confirmada; requeriría cuantización o descarga parcial de componentes, no documentada.
-- El script de demo (`scripts/demo.sh`) fija `CUDA_VISIBLE_DEVICES=0`, lo que sugiere una ejecución de referencia en una sola GPU, aunque sin datos de latencia.
-- Opciones de despliegue: el repositorio oficial de GitHub con el script de demo; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de vídeo de este tipo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 77,2 GB e incluye pesos de modelos de 14B y 5B parametros (Wan2.1-I2V-14B-480P y Wan2.2-TI2V-5B), ademas de V-JEPA 2.1 ViT-G; en precision completa esto exige varias decenas de GB de VRAM. No se documentan cifras oficiales.
+- GPU recomendadas: no disponible en la model card. Por el tamano de los backbones, el escenario tipico seria A100 80 GB, H100 80 GB o configuraciones multi-GPU; no se confirma.
+- GPU de consumo: no disponible. Con los backbones indicados, una RTX 4090 de 24 GB no permitiria cargar el pipeline completo en precision nativa segun la informacion disponible.
+- Opciones de despliegue: el autor solo documenta ejecucion mediante el repositorio oficial con `scripts/demo.sh` y las variables `MOBRIDGE_WEIGHTS` y `MOBRIDGE_EXTERNAL`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de video de este tipo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / ventana | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MoBridge | no disponible (depende de backbones Wan de 14B y 5B) | 61 fotogramas a 832×480 | Modelo de mundo de vídeo egocéntrico cross-embodiment | Apache 2.0 | Pesos en HF, código en GitHub |
-| Wan2.1-I2V-14B-480P | 14 000 M | image-to-video | Generación de vídeo image-to-video | Sujeta a licencia upstream | Backbone externo requerido por MoBridge |
-| Wan2.2-TI2V-5B | 5 000 M | text/image-to-video | Generación de vídeo | Sujeta a licencia upstream | Backbone externo requerido por MoBridge |
-| Alternativas de world models robóticos | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones comparables en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas de world modeling para robotica o de generacion de video condicionada por accion.
 
-No se dispone de datos de rendimiento comparativo entre MoBridge y otros modelos de mundo robóticos en la información proporcionada.
+| Modelo | Parametros | Contexto / horizonte | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MoBridge | no disponible (backbones de 14B y 5B) | 61 fotogramas a 832x480 | Apache 2.0 (backbones con licencias propias) | Pesos en Hugging Face, codigo en GitHub |
+| Alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere descargar y configurar backbones externos (Wan2.1-I2V-14B-480P, Wan2.2-TI2V-5B, VAE, DINOv2, V-JEPA 2) con sus propias licencias y restricciones.
-- La model card no documenta sesgos, tasas de alucinación visual ni límites de generalización entre embodimentos más allá de la afirmación del título.
-- Ventana temporal fija de 61 fotogramas: no se documenta soporte para secuencias más largas ni mecanismos de extensión.
-- Resolución fija de 832×480: no se indican variantes de mayor resolución.
-- Sin información sobre idiomas ni instrucciones en lenguaje natural; el condicionamiento es visual y de acción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- El enlace de arXiv está vacío en la model card; la referencia al paper es un preprint sin identificador confirmado.
-- Uso comercial: la licencia Apache 2.0 cubre los pesos de MoBridge, pero los backbones upstream pueden imponer restricciones adicionales que deben verificarse por separado.
-- No se documentan requisitos de VRAM, latencia ni procedimientos de cuantización, lo que dificulta la planificación de despliegue en producción.
+- No se documentan sesgos conocidos del modelo; al ser un generador de video entrenado con datos de robotica, puede heredar sesgos de los datasets de manipulacion empleados (escenas, objetos y morfologias sobrerrepresentadas).
+- Riesgo de alucinacion visual: como modelo generativo de video, puede producir transiciones fisicamente inconsistentes o artefactos en objetos y contactos; no se aportan metricas de fidelidad.
+- Horizonte limitado a 61 fotogramas y resolucion fija de 832x480; no se documenta soporte para clips mas largos ni para otras resoluciones.
+- Dependencia fuerte de activos externos (Wan2.1-I2V-14B-480P, Wan2.2-TI2V-5B, Wan2.2_VAE.pth, dino_video, vjepa2_1_vitG_384.pt) cuyas licencias pueden restringir el uso comercial aunque MoBridge sea Apache 2.0; el propio autor lo advierte.
+- Formato de pesos propietario (`mobridge_weights_v1` en `mobridge.pt`), no compatible directamente con safetensors, GGUF ni con herramientas estandar de inferencia.
+- No hay informacion sobre idiomas, tool calling, agentes ni capacidades linguisticas; no debe asumirse ningun uso fuera de generacion de video condicionada por movimiento.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no existe validacion comunitaria publica del funcionamiento de los pesos.
+- No se publican benchmarks, latencias ni requisitos de hardware verificados, lo que dificulta estimar su viabilidad en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sagileo/MoBridge
-- Página del proyecto: https://sagileo.github.io/MoBridge/
+- Pagina del proyecto: https://sagileo.github.io/MoBridge/
 - Paper (PDF): https://sagileo.github.io/MoBridge/assets/paper/MoBridge.pdf
+- arXiv: https://arxiv.org/abs/2612.13011
 - Repositorio GitHub: https://github.com/sagileo/MoBridge
-- arXiv: no disponible (enlace vacío en la model card)
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

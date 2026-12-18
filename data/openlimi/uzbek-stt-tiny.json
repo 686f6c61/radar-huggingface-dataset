@@ -35,7 +35,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 2,
+  "likes": 3,
   "downloads_30d": 96,
   "trending_score": 0,
   "parameters": 18835200,
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "openlimiuzz/uzbek-stt-tiny",
-  "renamed_at": "2026-12-15T18:26:22.356Z",
+  "renamed_to": "OpenLimi/uzbek-stt-tiny-v1",
+  "renamed_at": "2026-12-18T15:54:40.794Z",
   "benchmarks": [],
   "sources": []
 }

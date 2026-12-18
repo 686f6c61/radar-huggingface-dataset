@@ -2,85 +2,86 @@
 
 ## Resumen
 
-ReTone es un conjunto de pesos en formato ONNX publicado por SorenShi para la demo en navegador del proyecto ReTone, cuyo titulo completo es "Adapting Joint Impedance Beneath Frozen Humanoid Motion Trackers". No se trata de un modelo de lenguaje ni de un modelo generativo de proposito general: son grafos de control para un robot humanoide simulado (un Unitree G1) que combinan un rastreador de movimiento corporal completo congelado con un adaptador de impedancia de articulaciones entrenado por el autor.
+ReTone es un conjunto de ficheros de modelo publicados en Hugging Face por SorenShi para la demo en navegador del proyecto ReTone ("Adapting Joint Impedance Beneath Frozen Humanoid Motion Trackers"). No es un modelo de lenguaje: son grafos ONNX de control robótico para un humanoide simulado Unitree G1, que combinan un rastreador de movimiento corporal completo congelado (SuperMimic o GEAR-SONIC) con un adaptador de impedancia articular entrenado por el autor.
 
-El repositorio contiene tres tipos de artefactos: el rastreador SuperMimic exportado a ONNX (procedente de una reproduccion independiente, no de los pesos oficiales), el decodificador y el codificador GEAR-SONIC de NVIDIA en su rama `g1`, y los adaptadores propios de ReTone (`actor.onnx` y `fm.onnx`) para cada uno de los dos rastreadores. El tamano total del repositorio es de aproximadamente 0,1 GB, coherente con redes de politica de baja dimension para control motor.
+El problema que resuelve es la rigidez del seguimiento de movimiento en humanoides: en lugar de reentrenar el rastreador, ReTone inserta un adaptador de impedancia por debajo del mismo, manteniendo las ganancias PD oficiales del tracker. La demo ejecuta estos grafos con ONNX Runtime Web y física MuJoCo compilada a WebAssembly, de modo que el repositorio actúa como artefacto de despliegue para una simulación interactiva, no como un controlador autónomo listo para producción.
 
-La relevancia del proyecto es acotada pero tecnica: demuestra que es posible modificar el comportamiento de rigidez de un rastreador de movimiento humanoide ya entrenado y congelado sin reentrenarlo, mediante un adaptador que actua sobre las ganancias PD. Los grafos no constituyen un controlador autonomo; requieren el ensamblado de observaciones, el estimador de estado y el contrato de comandos implementados en el codigo JavaScript de la pagina del proyecto.
+Su relevancia es acotada pero concreta: muestra un patrón de adaptación modular (adaptador ligero sobre política congelada) aplicado a control de humanoides, con artefactos reproducibles y código de referencia en Python (`retone_deploy`). El repositorio ocupa 0,5 GB y no tiene descargas ni métricas de uso publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes de politica neuronal para control motor (rastreador de movimiento + adaptador de impedancia), exportadas a ONNX |
+| Arquitectura | Políticas de control robótico exportadas a ONNX (rastreador de movimiento + adaptador de impedancia con estado recurrente y modelo directo nominal) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de control robotico, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuyen grafos ONNX en precision original) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
-| Licencia | no disponible; los ficheros del adaptador ReTone indican "not chosen yet" y se ofrecen solo para ejecutar la demo; los pesos de los rastreadores conservan las licencias de sus repositorios de origen |
-| Formato de pesos | ONNX (ejecutables con ONNX Runtime Web) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; observación de 930 dimensiones y objetivo de 680 en el caso SuperMimic) |
+| Tipos de cuantizacion | no disponible (grafos ONNX en precisión de exportación; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | MIT para los adaptadores ReTone (`*/actor.onnx`, `*/fm.onnx`); pesos de los trackers bajo licencias de terceros (`mit-and-third-party`) |
+| Formato de pesos | ONNX; checkpoints PyTorch en `deploy/v1.0.0/` |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de dos capas. La primera es un rastreador de movimiento corporal completo congelado: para la variante SuperMimic, una politica que recibe una observacion de 930 dimensiones y un objetivo de 680 dimensiones y produce 29 acciones articulares, correspondiente al Unitree G1; para la variante SONIC, el codificador y decodificador de GEAR-SONIC publicados por NVIDIA dentro de GR00T-WholeBodyControl. La segunda capa es el adaptador ReTone, formado por un `actor.onnx` que ejecuta un paso de control con estado recurrente de entrada y salida, y un `fm.onnx` que actua como modelo forward nominal.
+El repositorio contiene dos familias de artefactos. Por un lado, los rastreadores congelados: `supermimic/policy.onnx` es la exportación ONNX del checkpoint de la reproducción independiente CuboiLeo/SuperMimic-Reproduced (MIT), con observación de 930 dimensiones, objetivo de 680 y 29 acciones articulares; `sonic/model_decoder.onnx` y `sonic/model_encoder_g1.onnx` provienen de GEAR-SONIC (NVIDIA GR00T-WholeBodyControl), donde el encoder `g1` es un subgrafo del original y su salida es bit-idéntica en modo 0 (seguimiento de referencia) según el autor, verificado sobre 200 entradas.
 
-La innovacion declarada es la adaptacion de la impedancia articular por debajo de un rastreador congelado, es decir, modular las ganancias PD oficiales del rastreador sin modificar sus pesos. No se documentan en la informacion disponible el numero de tokens ni la composicion del dataset de entrenamiento, ni si se emplearon RLHF, DPO u otras tecnicas de alineacion, algo por otra parte ajeno a este tipo de modelos. Tampoco se detalla el algoritmo de aprendizaje del adaptador ni el volumen de datos de movimiento empleado.
+Por otro lado, los adaptadores ReTone: para cada tracker se publican `actor.onnx` (un paso de control con estado recurrente de entrada y salida) y `fm.onnx` (modelo directo nominal). El adaptador se sitúa por debajo del tracker congelado y modula la impedancia articular manteniendo las ganancias PD oficiales del tracker. No se documentan en la información disponible el número de tokens, la composición del dataset de entrenamiento ni si se empleó RL, imitación o ajuste supervisado para entrenar los adaptadores.
 
 ## Capacidades
 
-- Seguimiento de movimiento corporal completo en simulacion para un robot humanoide Unitree G1.
-- Adaptacion de la rigidez e impedancia de las articulaciones bajo un rastreador congelado, mediante el adaptador ReTone.
-- Ejecucion en navegador: los grafos estan preparados para ONNX Runtime Web con fisica MuJoCo compilada a WebAssembly.
-- Modelo forward nominal (`fm.onnx`) para predecir la dinamica esperada del sistema bajo el adaptador.
-- Soporte de dos rastreadores alternativos: SuperMimic (reproduccion independiente) y GEAR-SONIC (NVIDIA).
-- Estado recurrente explicito entre pasos de control en el actor del adaptador.
-- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling, capacidades multilingues ni modo de razonamiento extendido.
+- Control de locomoción y seguimiento de movimiento de un humanoide Unitree G1 en simulación MuJoCo.
+- Adaptación de impedancia articular bajo un rastreador congelado, sin reentrenar la política base.
+- Ejecución en navegador mediante ONNX Runtime Web con física MuJoCo en WebAssembly.
+- Dos backends de rastreo intercambiables: SuperMimic (reproducción independiente) y GEAR-SONIC (encoder `g1` y decoder de NVIDIA).
+- Modelo directo nominal (`fm.onnx`) para predicción del siguiente estado dentro del bucle de control.
+- No soporta generación de texto, código, visión, tool calling, agentes ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Demo interactiva en navegador: la pagina del proyecto descarga los ficheros ONNX y ejecuta la simulacion del G1 en el cliente, lo que permite probar el comportamiento del adaptador sin instalacion ni GPU dedicada.
-- Investigacion en control de humanoides: sirve como banco de pruebas para estudiar como cambia la respuesta articular al variar la impedancia bajo un rastreador fijo, sin reentrenar el rastreador.
-- Comparacion de rastreadores: al incluir adaptadores para SuperMimic y SONIC con la misma interfaz, permite contrastar el comportamiento de dos politicas de seguimiento bajo condiciones de impedancia equivalentes.
-- Validacion de portabilidad de politicas: el par codificador/decodificador de SONIC en ONNX y la exportacion de SuperMimic facilitan verificar que una politica entrenada en Python mantiene su salida al ejecutarse en otro runtime.
-- Prototipado de despliegue web de roboticos: el conjunto sirve de referencia para integrar inferencia ONNX y fisica Wasm en aplicaciones educativas o de divulgacion.
-- Reproduccion de resultados: al estar el codigo de referencia en el paquete `retone_deploy`, los grafos permiten replicar experimentos del articulo en un entorno controlado.
+- Demo interactiva en navegador: la página del proyecto descarga los ONNX y ejecuta la simulación con ONNX Runtime Web y MuJoCo en WebAssembly, permitiendo probar el adaptador de impedancia sin instalación local.
+- Investigación en control de humanoides: comparar el comportamiento del tracker congelado con y sin el adaptador ReTone bajo las mismas ganancias PD, usando las mismas condiciones de referencia.
+- Prototipado de adaptadores modulares: reutilizar el patrón actor + modelo directo nominal para adaptar otras políticas congeladas sin reentrenarlas.
+- Integración en pipelines de simulación MuJoCo: cargar los grafos ONNX desde el paquete Python de referencia `retone_deploy` para reproducir los resultados de la demo fuera del navegador.
+- Evaluación de exportaciones ONNX: el encoder `g1` de SONIC permite ejecutar solo la rama G1 del encoder original, útil para reducir el grafo en despliegues embebidos.
+- Docencia y divulgación: ilustrar el acoplamiento entre rastreador de movimiento, adaptador de impedancia y ganancias PD en un caso reproducible y de código abierto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo de verificación es que la salida del encoder `g1` de SONIC es bit-idéntica a la del grafo original de NVIDIA en modo 0, comprobado sobre 200 entradas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el repositorio completo ocupa unos 0,1 GB, por lo que los grafos son de baja dimension y cabe esperar un consumo de memoria muy reducido, aunque no se documenta una cifra concreta.
-- GPU recomendadas: no se especifican; el diseno apunta a ejecucion en el navegador del cliente mediante ONNX Runtime Web, sin requisito de GPU dedicada.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del repositorio, aunque no se confirma en la documentacion.
-- Opciones de despliegue: ONNX Runtime Web (navegador) y, por extension del formato, ONNX Runtime en Python; el codigo de referencia es el paquete `retone_deploy`.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,5 GB en disco y los grafos están pensados para ejecutarse en navegador con ONNX Runtime Web.
+- GPU recomendadas: no disponible; la demo está diseñada para ejecución en cliente (navegador) sin GPU dedicada documentada.
+- Cabe en GPU de consumo: no disponible como requisito; el despliegue previsto es en navegador.
+- Opciones de despliegue: ONNX Runtime Web (demo oficial), ONNX Runtime en Python mediante `retone_deploy`, y checkpoints PyTorch en `deploy/v1.0.0/`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ReTone (este repositorio) | Adaptador de impedancia + rastreadores ONNX | no disponible | no aplica | no disponible (pendiente de eleccion) | Hugging Face, demo web |
-| SuperMimic (reproduccion CuboiLeo) | Rastreador de movimiento humanoide | no disponible | no aplica | MIT (segun la model card) | GitHub |
-| GEAR-SONIC (NVIDIA GR00T-WholeBodyControl) | Codificador/decodificador de control corporal completo | no disponible | no aplica | la del repositorio de NVIDIA | Repositorio de NVIDIA |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ReTone (SorenShi) | Adaptador de impedancia sobre trackers congelados (ONNX) | no disponible | no aplica | sin benchmarks publicados | MIT (adaptadores) + terceros | Hugging Face, 0 descargas, 1 like |
+| SuperMimic-Reproduced (CuboiLeo) | Política de seguimiento de movimiento para humanoide | no disponible | no aplica | no disponible | MIT | GitHub |
+| GEAR-SONIC (NVIDIA GR00T-WholeBodyControl) | Encoder/decoder de control corporal completo | no disponible | no aplica | no disponible | licencia de NVIDIA (no especificada aquí) | Repositorio de NVIDIA |
 
-No se dispone de datos de rendimiento comparables entre estas alternativas en la informacion proporcionada.
+No se dispone de datos de parámetros ni de rendimiento de los tres proyectos en la información proporcionada, por lo que la comparación se limita a tipo de artefacto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Los grafos no son un controlador autonomo: requieren el ensamblado de observaciones, el estimador de estado y el contrato de comandos implementados en el codigo de la pagina (`play/sim/*.js`) o en el paquete `retone_deploy`.
-- La licencia del adaptador ReTone no esta elegida; hasta que se publique una, los ficheros se ofrecen unicamente para ejecutar la demo, lo que impide asumir uso comercial.
-- Los pesos de los rastreadores conservan las licencias de sus repositorios de origen; en el caso de SuperMimic se trata de una reproduccion independiente y no de los pesos oficiales de los autores originales.
-- El codificador SONIC incluido es un subgrafo de la rama `g1`; su equivalencia bit a bit con el grafo original solo se verifico en el modo 0 (seguimiento de referencia) sobre 200 entradas.
-- El alcance esta limitado a un robot concreto (Unitree G1) y a un entorno simulado; no hay evidencia de transferencia a hardware real en la informacion disponible.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma porque el modelo no procesa lenguaje natural; los riesgos relevantes son de validez del control y de fidelidad de la simulacion.
-- No se especifican regimenes de entrenamiento, datos ni metricas de exito, lo que dificulta evaluar la robustez del adaptador fuera de la demo.
+- Los grafos no son un controlador autónomo: requieren el ensamblado de observaciones, el estimador de estado embarcado, el contrato de comandos del adaptador y el robot simulado, implementados en `play/sim/*.js` y en el paquete Python `retone_deploy`.
+- Los pesos de los trackers son de terceros y conservan sus propias licencias; el uso comercial de esos ficheros depende de los términos de SuperMimic-Reproduced y de NVIDIA, no de la licencia MIT de los adaptadores.
+- El encoder `sonic/model_encoder_g1.onnx` solo cubre la rama `g1`; no sustituye al encoder completo con las ramas `teleop` y `smpl`.
+- `supermimic/policy.onnx` es la exportación de una reproducción independiente, no los pesos originales de los autores de SuperMimic.
+- No hay información sobre sesgos, alucinación o idiomas porque no es un modelo de lenguaje; los riesgos se limitan al ámbito del control robótico simulado.
+- No se documentan métricas de éxito de la tarea, estabilidad del controlador ni resultados en hardware real; toda la evidencia es de simulación.
+- El repositorio no tiene descargas registradas y la licencia se declara como "other" con nombre `mit-and-third-party`, lo que exige revisar el fichero `LICENSE` antes de cualquier uso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SorenShi/ReTone
-- Pagina del proyecto ReTone: https://sorenshi.github.io/retone/
-- Reproduccion de SuperMimic: https://github.com/CuboiLeo/SuperMimic-Reproduced
-- GEAR-SONIC / GR00T-WholeBodyControl (NVIDIA): no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/SorenShi/ReTone
+- Página del proyecto: https://sorenshi.github.io/retone-project-page/
+- Demo en vivo: https://sorenshi.github.io/retone-project-page/play/
+- Código: https://github.com/SorenShi/retone
+- Reproducción de SuperMimic: https://github.com/CuboiLeo/SuperMimic-Reproduced
+- GEAR-SONIC (NVIDIA GR00T-WholeBodyControl): repositorio de NVIDIA citado en la model card, sin URL explícita en la información disponible

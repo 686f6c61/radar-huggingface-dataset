@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/DavidAU-Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NEO-CODER-MAX-MTP-loom",
   "created_at": "2026-12-17T04:26:42.000Z",
-  "updated_at": "2026-12-17T04:26:44.000Z",
+  "updated_at": "2026-12-17T06:36:59.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 126,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

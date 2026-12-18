@@ -2,97 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Ascend-2bit-VQ4-W2A8 es un checkpoint de cuantizacion post-entrenamiento (PTQ) del modelo Qwen4-35B-A3B-FP8, publicado por el usuario ai-v5. Se trata de una variante de investigacion que aplica cuantizacion vectorial (VQ4) sobre los expertos enrutados de una arquitectura Mixture-of-Experts, reduciendo el peso medio de esos expertos a 2,356 bits por peso, incluidos los metadatos de cuantizacion. El checkpoint es la base en el mismo formato que un modelo VQ4-SFT complementario, y se distribuye como artefacto de investigacion antes de la fase de ajuste supervisado.
+Qwen4-35B-A3B-Ascend-2bit-VQ4-W2A8 es un checkpoint de Qwen4-35B-A3B-FP8 (modelo MoE de 35.000 millones de parametros totales y 3.000 millones activos) sometido a cuantizacion post-entrenamiento (PTQ) en formato VQ4 de 2 bits, publicado por el usuario ai-v5. El objetivo es reducir el peso de los expertos enrutados hasta una media de 2,356 bits por peso (incluyendo metadatos) mediante codebooks VQ4 compartidos, grupos de 32 pesos y codificacion delta de escalas de 3 bits, lo que permite desplegar el modelo en hardware Ascend con un repo de 56,1 GB.
 
-El modelo hereda del upstream Qwen4-35B-A3B la arquitectura MoE con 35B parametros totales y 3B activos por token (segun la nomenclatura del ID), aunque la model card no detalla la configuracion exacta de capas ni el numero de expertos. La innovacion principal es el esquema de cuantizacion: codebooks VQ4 compartidos, agrupacion de 32 pesos y codificacion de deltas de escala a 3 bits. En la ruta de inferencia evaluada, la rama W2 de los expertos enrutados usa W2A8 con activaciones MXFP8, mientras el resto de ramas de esos expertos mantiene BF16 en la multiplicacion matricial.
+La relevancia de esta ficha radica en que documenta un compromiso agresivo de compresion: en la evaluacion publicada, el checkpoint pierde 11,33 puntos porcentuales en MMLU-Pro con razonamiento largo respecto al FP8 oficial, mientras que en respuestas cortas con el modo de pensamiento desactivado mejora ligeramente (51,33 % frente a 49,33 %). Es, por tanto, la linea base en el mismo formato para el modelo VQ4-SFT que el autor publica como companero.
 
-Su relevancia actual es doble: por un lado, demuestra que es viable comprimir expertos enrutados a ~2,36 bits por peso manteniendo un rendimiento razonable en tareas de razonamiento; por otro, esta orientado al ecosistema Ascend, lo que lo convierte en una pieza relevante para quienes despliegan modelos abiertos en hardware no-NVIDIA. La licencia Apache 2.0 facilita su reutilizacion, aunque el uso practico queda limitado por el soporte de kernels especificos.
+El checkpoint es solo texto, esta en ingles y chino, se distribuye bajo licencia Apache 2.0 y se presenta como artefacto de investigacion, no como modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer, derivada de Qwen4-35B-A3B |
-| Parametros totales | 35B (segun nomenclatura del ID; no detallado en la model card) |
-| Parametros activos | 3B (segun nomenclatura del ID; no detallado en la model card) |
+| Arquitectura | MoE (mixture of experts) derivada de Qwen4-35B-A3B |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | PTQ con codebooks VQ4 compartidos, grupos de 32 pesos, deltas de escala a 3 bits; peso medio 2,356 bits/peso en expertos enrutados; rama W2A8 con activaciones MXFP8; resto de ramas en BF16 |
+| Tipos de cuantizacion | VQ4 post-entrenamiento (2 bits) con codebooks compartidos, grupos de 32 pesos y codificacion delta de escala de 3 bits; W2A8 en la rama W2 de los expertos enrutados con activaciones MXFP8; resto de ramas en BF16 |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Modelo base | Qwen/Qwen4-35B-A3B-FP8 |
-| Tamano del repositorio | 56,1 GB |
-| Pipeline | text-generation |
-| Region | us |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint Qwen4-35B-A3B-FP8 y aplica cuantizacion post-entrenamiento sobre los expertos enrutados de la arquitectura MoE. La tecnica combina cuantizacion vectorial (VQ4) con codebooks compartidos entre expertos, agrupacion de 32 pesos por bloque y codificacion de los deltas de escala a 3 bits. El resultado es un payload de precision mixta que promedia 2,356 bits por peso en los expertos enrutados, metadatos incluidos. En la ruta de inferencia evaluada, la rama W2 de esos expertos opera con W2A8 y activaciones MXFP8, mientras el resto de ramas de los expertos enrutados mantiene multiplicaciones matriciales en BF16.
+El modelo parte de Qwen4-35B-A3B-FP8, un transformer de tipo mixture of experts con 35.000 millones de parametros totales de los que se activan 3.000 millones por token. La cuantizacion se aplica unicamente a los expertos enrutados: cada grupo de 32 pesos comparte codebooks VQ4 y las escalas se codifican como deltas de 3 bits. El payload mixto de los expertos enrutados promedia 2,356 bits por peso, metadatos incluidos.
 
-No se especifican en la model card el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; el checkpoint es explicitamente previo al ajuste supervisado (PTQ baseline). La innovacion tecnica destacable es el esquema de compresion vectorial aplicado a expertos enrutados, que reduce drasticamente el coste de almacenamiento frente a cuantizaciones escalares convencionales, a costa de requerir kernels y rutas de inferencia especificos (orientados a Ascend) para materializar la decodificacion de codebooks.
+En la ruta de inferencia evaluada, la rama W2 de los expertos enrutados opera en W2A8 (pesos VQ4 empaquetados con activaciones MXFP8), mientras que las demas ramas de los expertos se ejecutan en multiplicacion de matrices BF16. No se documentan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO), ni innovaciones adicionales como decodificacion especulativa o atencion lineal. El checkpoint corresponde al estado posterior a la cuantizacion y previo al ajuste supervisado (SFT).
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino, con foco en tareas de razonamiento y respuesta a preguntas.
-- Razonamiento logico y silogistico: evaluado especificamente en SemEval-2026 Task 11, Subtask 1 (validez silogistica en ingles).
-- Conocimiento general y razonamiento multidisciplinar: evaluado en MMLU-Pro.
-- Capacidad multilingue limitada a en y zh segun los metadatos de la model card.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
-- No se documenta modo thinking, vision ni audio; el checkpoint es text-only.
-- Capacidades de codigo y matematicas: no documentadas especificamente en la model card.
+- Generacion de texto en ingles y chino.
+- Razonamiento con modo de pensamiento configurable: el autor evalua tanto "default high thinking" como "thinking off", con un limite combinado de 16.384 tokens para razonamiento y respuesta final.
+- Razonamiento simbolico: obtiene 78,53 % (150/191) en el subtask 1 de SemEval-2026 Task 11, una prueba de validez silogistica en ingles.
+- Conocimiento general y razonamiento academico: 52,78 % (6.351/12.032) en MMLU-Pro en el protocolo historico.
+- Capacidad de seguir restricciones de formato: en la evaluacion de respuestas cortas se limita la salida a las opciones de respuesta disponibles.
+- No se documentan capacidades de vision, audio, tool calling ni uso de agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion en cuantizacion de modelos MoE: sirve como referencia reproducible para estudiar el impacto de VQ4 con codebooks compartidos y codificacion de deltas de escala a 3 bits sobre el rendimiento en razonamiento, comparando contra el upstream FP8.
-- Base para ajuste supervisado: al ser el checkpoint PTQ del que deriva el modelo VQ4-SFT complementario, es el punto de partida natural para experimentos de SFT sobre pesos ya comprimidos, evitando re-cuantizar desde el modelo completo.
-- Despliegue en hardware Ascend: pensado para entornos con aceleradores Ascend donde el ahorro de memoria y ancho de banda de los expertos enrutados es critico para servir modelos MoE de 35B.
-- Evaluacion de robustez en razonamiento silogistico: util para medir como afecta una compresion agresiva a tareas de logica formal, usando el conjunto de 191 items de SemEval-2026 Task 11.
-- Benchmarking de pipelines de cuantizacion: permite comparar rutas W2A8 con MXFP8 frente a rutas BF16 en las ramas de expertos, aislando el efecto de cada decision de precision.
-- Prototipado de asistentes en ingles y chino: para aplicaciones de generacion de texto donde el contexto no sea extremadamente largo y se priorice el ahorro de memoria sobre la maxima calidad.
+- Linea base de investigacion en cuantizacion extrema: sirve para medir la degradacion de un MoE de 35B al comprimir los expertos a 2,356 bits por peso, comparando con el FP8 oficial bajo prompts y decodificacion fijos.
+- Evaluacion de razonamiento simbolico: el resultado en SemEval-2026 Task 11 (78,53 %) permite usar el modelo como referencia en tareas de silogistica y logica formal en ingles.
+- Despliegue con restricciones de memoria en aceleradores Ascend: el formato VQ4 reduce el repo a 56,1 GB, lo que facilita cargar el modelo en entornos donde el FP8 no cabe.
+- Clasificacion por puntuacion de siguiente token: el protocolo de MMLU-Pro usado (mayor score de siguiente token entre las opciones) es replicable para tareas de eleccion multiple con opciones cerradas.
+- Generacion en modo sin pensamiento para respuestas cortas: con el modo thinking off y un limite de 32 tokens, el modelo mantiene un 51,33 % en MMLU-Pro, adecuado para consultas rapidas de baja latencia.
+- Punto de partida para SFT: el autor lo publica como base en el mismo formato que el modelo VQ4-SFT companero, por lo que es el checkpoint de referencia para reproducir ese ajuste.
+- Investigacion sobre codebooks VQ4 compartidos: la configuracion de grupos de 32 pesos y escalas delta de 3 bits es un caso practico para estudiar el impacto de la compresion en expertos enrutados.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado (checkpoint PTQ) | Detalle de evaluacion |
-|---|---:|---|
-| SemEval-2026 Task 11, Subtask 1 | 78,53% (150/191) | Generacion greedy sobre 191 items en ingles de validez silogistica; respuestas no parseables cuentan como incorrectas |
-| MMLU-Pro | 52,78% (6.351/12.032) | Puntuacion del siguiente token mas alto entre las opciones disponibles, sobre 12.032 items |
+Resultados publicados por el autor:
 
-No se han publicado en la informacion disponible resultados comparativos frente al modelo base FP8 ni frente a otros modelos, ni datos de HumanEval, GSM8K u otros benchmarks estandar.
+| Benchmark | PTQ checkpoint |
+|---|---:|
+| SemEval-2026 Task 11, Subtask 1 | 78,53 % (150/191) |
+| MMLU-Pro (protocolo historico, 12.032 items) | 52,78 % (6.351/12.032) |
+
+Repeticion de 150 preguntas de MMLU-Pro (mismas preguntas, prompts, decodificacion greedy y semilla 20261206; intervalos con 10.000 remuestras bootstrap pareadas):
+
+| Checkpoint | Respuestas largas con pensamiento por defecto | Respuestas cortas sin pensamiento | Respuestas largas truncadas | Respuestas largas no parseables | Peticiones largas fallidas |
+|---|---:|---:|---:|---:|---:|
+| 2bit-VQ4-W2A8 | 74,00 % (111/150) | 51,33 % (77/150) | 17 | 17 | 0 |
+| Qwen4 FP8 oficial | 85,33 % (128/150) | 49,33 % (74/150) | 2 | 2 | 0 |
+
+La diferencia en respuestas largas respecto al FP8 oficial es de -11,33 puntos porcentuales, con intervalo de confianza al 95 % de [-17,33, -5,33]. El aumento de truncamientos (17 frente a 2) y de respuestas no parseables (17 frente a 2) explica buena parte de la perdida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 56,1 GB en safetensors, lo que da una cota inferior del orden de 56 GB solo para pesos; a ello hay que sumar activaciones MXFP8, cache KV y overhead del runtime. No se detalla en la model card el consumo exacto.
-- GPU recomendadas: el modelo esta orientado explicitamente al ecosistema Ascend (tag `ascend`), por lo que el hardware de referencia son aceleradores Ascend. No se documenta compatibilidad ni rendimiento en A100, H100 o RTX 4090.
-- GPU de consumo: no cabe en GPUs de consumo convencionales (24 GB o menos) por el tamano del repositorio; se requiere hardware con al menos ~56 GB de memoria para los pesos.
-- Opciones de despliegue: no se especifican en la model card frameworks soportados (vLLM, llama.cpp, Ollama, TGI). El esquema VQ4 con codebooks y la ruta W2A8/MXFP8 requieren kernels especificos, por lo que el soporte generico no esta garantizado.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 56,1 GB en disco, lo que da una cota inferior del espacio de pesos en memoria.
+- GPU recomendadas: no disponible. El nombre del checkpoint indica orientacion a hardware Ascend, pero no se detallan modelos concretos.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible. El formato VQ4 empaquetado con codebooks y escalas delta no es estandar en vLLM, llama.cpp, Ollama o TGI; la model card no menciona ninguno.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | MMLU-Pro (150 preguntas, largo) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Ascend-2bit-VQ4-W2A8 (este) | 35B totales / 3B activos (segun ID) | no disponible | Apache 2.0 | safetensors, VQ4 + W2A8/MXFP8 | PTQ, orientado a Ascend, text-only, en/zh |
-| Qwen/Qwen4-35B-A3B-FP8 (upstream) | 35B totales / 3B activos (segun ID) | no disponible | no disponible en la informacion | safetensors, FP8 | Modelo base sin cuantizacion vectorial; referencia de calidad |
-| Qwen4-35B-A3B-Ascend-2bit-VQ4-SFT (companion) | 35B totales / 3B activos (segun ID) | no disponible | no disponible en la informacion | safetensors, VQ4 | Version con ajuste supervisado sobre el mismo formato |
+| Qwen4-35B-A3B-Ascend-2bit-VQ4-W2A8 | 35B totales / 3B activos | no disponible | 74,00 % | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-FP8 | 35B totales / 3B activos | no disponible | 85,33 % | no disponible en la informacion | Hugging Face |
+| Qwen4-35B-A3B (upstream) | 35B totales / 3B activos | no disponible | no disponible | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento del upstream FP8 ni del companion SFT en la informacion proporcionada, por lo que la comparacion cuantitativa de calidad no puede establecerse.
+La comparativa se limita a las variantes del mismo modelo base, ya que la informacion proporcionada no incluye otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El checkpoint es previo al ajuste supervisado; su calidad conversacional y de instrucciones puede ser inferior a la de un modelo SFT.
-- La cuantizacion agresiva a ~2,356 bits por peso en expertos enrutados puede degradar tareas de razonamiento fino; el MMLU-Pro de 52,78% debe interpretarse en ese contexto.
-- Idiomas soportados limitados a ingles y chino; no hay evidencia de rendimiento en castellano.
-- No se documenta longitud de contexto, por lo que no debe asumirse una ventana larga.
-- Riesgo de alucinacion y de respuestas incorrectas o incompletas, tal como advierte el propio autor en la model card.
-- El despliegue requiere kernels y rutas de inferencia especificos (Ascend, VQ4, W2A8/MXFP8); el soporte en frameworks genericos no esta garantizado.
-- Aunque la licencia es Apache 2.0, el uso y redistribucion se rigen por las licencias aplicables del modelo base; conviene verificar las condiciones del upstream Qwen4-35B-A3B-FP8.
-- Modelo publicado como artefacto de investigacion; el autor recomienda validar de forma independiente antes de confiar en sus salidas.
-- Sin descargas registradas en el momento de la consulta y con un solo like, lo que sugiere escasa validacion por parte de la comunidad.
+- Perdida de precision significativa en razonamiento largo: -11,33 puntos porcentuales en MMLU-Pro frente al FP8 oficial, con un intervalo de confianza que no incluye el cero.
+- Mayor tasa de truncamiento y de respuestas no parseables en modo de pensamiento por defecto (17 de 150 en ambos casos).
+- Solo texto y solo dos idiomas (ingles y chino); no se documenta soporte multilingue adicional.
+- El autor declara que los modelos son artefactos de investigacion y que las salidas pueden ser inexactas, incompletas o sesgadas; recomienda validacion independiente antes de depender de ellos.
+- Los resultados publicados aplican solo a los ajustes de evaluacion indicados (prompts, decodificacion greedy, semilla y limites de tokens fijos); no son extrapolables a otras configuraciones.
+- El formato VQ4 con codebooks compartidos y escalas delta no es estandar, lo que puede limitar el soporte en herramientas de inferencia habituales.
+- No hay informacion sobre sesgos, contexto maximo ni restricciones adicionales de la licencia Apache 2.0 mas alla de las condiciones estandar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ai-v5/Qwen4-35B-A3B-Ascend-2bit-VQ4-W2A8
 - Modelo base upstream: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- SemEval-2026 Task 11 (repositorio): https://github.com/neuro-symbolic-ai/semeval_2026_task_11
+- Modelo base FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- SemEval-2026 Task 11: https://github.com/neuro-symbolic-ai/semeval_2026_task_11
 - Dataset MMLU-Pro: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro
+- Version fijada de MMLU-Pro: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro/tree/b189ec765aa7ed75c8acfea42df31fdae71f97be

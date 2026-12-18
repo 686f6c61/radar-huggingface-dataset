@@ -2,75 +2,78 @@
 
 ## Resumen
 
-MBGen es un modelo publicado en Hugging Face por el usuario Exchen bajo licencia Apache 2.0. La model card asociada al repositorio no contiene ninguna descripcion tecnica: unicamente incluye la declaracion de licencia, sin informacion sobre arquitectura, tamano, datos de entrenamiento ni capacidades. El repositorio no registra descargas ni interacciones en el momento de la consulta.
+MBGen es un modelo de generacion de moleculas *de novo* a partir de espectros de masas, presentado en el articulo "De Novo Molecular Generation from Mass Spectra via Many-Body Enhanced Diffusion" (AAAI 2026) y publicado en Hugging Face por el usuario Exchen. El repositorio contiene dos checkpoints de PyTorch Lightning: `mbgen_canopus.ckpt`, entrenado sobre el conjunto CANOPUS (NPLIB1), y `mbgen_msg.ckpt`, entrenado sobre MassSpecGym. Ambos incluyen parametros del modelo y estado de entrenamiento, lo que permite reanudar el entrenamiento o realizar inferencia directamente.
 
-Por la informacion disponible no es posible determinar que problema resuelve el modelo, a que categoria pertenece (lenguaje, vision, generacion de audio u otra) ni que innovaciones tecnicas incorpora. El identificador "MBGen" sugiere generacion de algo, pero no hay datos que permitan confirmarlo. El repositorio fue creado y actualizado en la misma fecha (9 de diciembre de 2026), lo que apunta a una publicacion reciente y sin documentacion asociada.
+El modelo aborda un problema clasico de la quimica analitica y la metabolomica: la identificacion estructural de compuestos desconocidos a partir de su espectro de masas. Frente a los enfoques de recuperacion en bases de datos, MBGen propone una difusion aumentada por interacciones many-body para generar estructuras moleculares plausibles que no estan necesariamente presentes en ninguna biblioteca. Es relevante porque combina generacion generativa con una senal experimental (el espectro), un area con aplicaciones directas en descubrimiento de farmacos, metabolomica y control de calidad quimico.
 
-Esta ficha se redacta con caracter de advertencia: cualquier evaluacion tecnica del modelo requerira inspeccionar directamente los pesos y la configuracion del repositorio, ya que la informacion publica es practicamente inexistente.
+El repositorio ocupa 2,9 GB y se distribuye bajo licencia Apache 2.0. No se proporcionan en la informacion disponible datos sobre arquitectura concreta, numero de parametros, contexto o idiomas, por lo que esos campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (difusion aumentada por interacciones many-body, segun el titulo del articulo) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Idiomas soportados | no disponible (modelo de dominio quimico, no de texto) |
+| Licencia | apache-2.0 |
+| Formato de pesos | checkpoints de PyTorch Lightning (`.ckpt`) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura del modelo (transformer, MoE, SSM, hibrida u otra), el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card no incluye ningun apartado tecnico mas alla de la licencia.
+Segun la model card, MBGen se basa en un esquema de difusion aumentada por interacciones many-body ("Many-Body Enhanced Diffusion"), descrito en el articulo de AAAI 2026. El modelo se entrena para generar moleculas *de novo* condicionadas por un espectro de masas. No se detallan en la informacion disponible el numero de capas, dimensiones ocultas, tipo de encoder del espectro ni el volumen total de tokens o ejemplos de entrenamiento.
 
-Tampoco se documentan innovaciones como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Cualquier afirmacion al respecto seria especulativa y no debe asumirse.
+Se publican dos variantes entrenadas sobre conjuntos de datos distintos: CANOPUS (NPLIB1) y MassSpecGym, ambos benchmarks habituales en la literatura de prediccion estructural desde espectros de masas. Los checkpoints incluyen tanto los parametros del modelo como el estado del entrenamiento (optimizador, scheduler, etc.), lo que sugiere que el autor espera que se usen para continuar el entrenamiento o para inferencia con el codigo del repositorio de GitHub. No se menciona en la informacion disponible si hubo RLHF, DPO ni ninguna otra etapa de alineacion.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad en la informacion disponible: ni generacion de texto, ni razonamiento, ni codigo, ni matematicas, ni vision.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion *de novo* de estructuras moleculares condicionada por un espectro de masas.
+- Inferencia sobre dos dominios de entrenamiento: CANOPUS (NPLIB1) y MassSpecGym.
+- Reanudacion de entrenamiento gracias a que los checkpoints incluyen el estado completo de PyTorch Lightning.
+- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, audio, tool calling ni agentes.
+- No se documentan capacidades multilingues; el modelo opera sobre representaciones quimicas y espectros, no sobre lenguaje natural.
+- No se documenta ningun modo de razonamiento explicito ni etiquetas think.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin conocer la modalidad, el tamano y las capacidades del modelo. A modo de orientacion para una evaluacion preliminar:
-
-- Inspeccion del repositorio: descargar los pesos y revisar los ficheros de configuracion (config.json, tokenizer, etc.) para determinar arquitectura y parametros antes de plantear cualquier uso.
-- Pruebas de humo en entorno aislado: ejecutar inferencias de prueba con prompts controlados para verificar que el modelo carga y responde de forma coherente.
-- Evaluacion de licencia: al estar bajo Apache 2.0, el uso comercial seria en principio posible, pero conviene verificar que los pesos y datos subyacentes no tengan restricciones adicionales no declaradas.
-- Prototipado interno: solo tras confirmar el comportamiento real del modelo en tareas acotadas.
-- Benchmarking comparativo: medir su rendimiento frente a modelos conocidos de la misma categoria una vez identificada esta.
-- Integracion en pipelines: unicamente despues de validar formato de pesos, tokenizador y requisitos de hardware.
+- Identificacion de metabolitos desconocidos en metabolomica: dado un espectro de masas experimental de un compuesto no anotado, MBGen genera estructuras candidatas que pueden priorizarse para sintesis o validacion con estandares.
+- Descubrimiento de farmacos asistido por espectrometria: en cribados de bibliotecas quimicas, el modelo puede proponer estructuras compatibles con un espectro observado, reduciendo el espacio de busqueda frente a la recuperacion en bases de datos.
+- Control de calidad y analisis de impurezas: en entornos industriales o farmaceuticos, un espectro de una impureza no registrada puede traducirse en candidatos estructurales para investigacion de causa raiz.
+- Analisis forense y de drogas de diseno: para nuevas sustancias psicoactivas no presentes en bibliotecas, la generacion *de novo* permite obtener hipotesis estructurales que orienten el analisis posterior.
+- Investigacion en ciencias medioambientales: identificacion de contaminantes emergentes a partir de espectros de masas de muestras de agua o suelo, donde muchas sustancias carecen de espectro de referencia.
+- Benchmarking y desarrollo de metodos: los dos checkpoints (CANOPUS y MassSpecGym) sirven como linea base reproducible para comparar nuevos metodos de prediccion estructural en la comunidad de quimica computacional.
+- Reentrenamiento y ajuste fino: al incluir el estado de entrenamiento de PyTorch Lightning, el modelo se puede reanudar o adaptar a conjuntos de espectros propietarios de un laboratorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de resultados ni comparaciones numericas con otros metodos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, desconocido).
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 2,9 GB, lo que da una cota superior aproximada del espacio en disco necesario para los dos checkpoints, pero no se especifica el consumo de VRAM en inferencia.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; dependera del formato de pesos, que no se especifica.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el tamano de 2,9 GB para dos checkpoints sugiere que cada uno podria caber en GPUs de consumo con 8-16 GB de VRAM, pero es una estimacion no confirmada por el autor.
+- Opciones de despliegue: el autor indica que la implementacion esta en https://github.com/biomed-AI/MBGen, por lo que el despliegue se realizaria a traves de ese codigo con PyTorch Lightning. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables sin conocer la categoria, el tamano ni la modalidad de MBGen.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de MBGen en la informacion proporcionada, por lo que no es posible establecer una comparativa numerica fiable con alternativas como MSNovelist, SIRIUS/CSI:FingerID o modelos de difusion para generacion molecular. La comparativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, datos, capacidades ni limitaciones, lo que impide una evaluacion responsable.
-- Riesgo de sesgos y alucinacion: desconocido, pero inherente a cualquier modelo sin informacion de entrenamiento ni evaluaciones publicadas.
-- Idiomas y contexto: sin datos; no se puede garantizar soporte de castellano ni de ninguna otra lengua.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero el autor no declara la procedencia de los datos de entrenamiento ni posibles restricciones heredadas.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Recomendacion: no desplegar en produccion sin una auditoria tecnica previa de los pesos y una evaluacion empirica del comportamiento.
+- No se documentan sesgos conocidos, pero al ser un modelo generativo entrenado sobre conjuntos de espectros de masas concretos (CANOPUS y MassSpecGym), su cobertura estara limitada a la distribucion quimica de esos datasets.
+- Riesgo de alucinacion estructural: al generar moleculas *de novo*, el modelo puede producir estructuras quimicamente validas pero incorrectas respecto al espectro real; se recomienda validacion experimental o con herramientas ortogonales.
+- No se especifican limitaciones de contexto ni de idioma porque el modelo no procesa texto libre.
+- La licencia Apache 2.0 permite uso comercial con atribucion, pero el autor no detalla restricciones adicionales sobre los datasets de entrenamiento (CANOPUS, MassSpecGym), que podrian tener sus propias condiciones.
+- No se proporcionan pesos en formatos alternativos (safetensors, GGUF) ni versiones cuantizadas, lo que limita el despliegue en entornos sin PyTorch Lightning.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia publica de validacion por parte de la comunidad.
+- No se incluyen instrucciones de uso, ejemplos de inferencia ni requisitos de dependencias en la model card; es necesario consultar el repositorio de GitHub.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Exchen/MBGen
+- Repositorio de implementacion: https://github.com/biomed-AI/MBGen
+- Articulo de referencia: "De Novo Molecular Generation from Mass Spectra via Many-Body Enhanced Diffusion" (AAAI 2026); no se proporciona URL directa en la informacion disponible.

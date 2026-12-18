@@ -2,114 +2,109 @@
 
 ## Resumen
 
-Tenet-26B-A4B-Gemma4-Unslop-v2 es un ajuste fino (fine-tune) del modelo multimodal google/gemma-4-26B-A4B-it, desarrollado por el autor independiente mr-andrey-isachenko dentro de su linea de trabajo Tenet. El modelo parte de la arquitectura Mixture of Experts (MoE) del Gemma 4 de Google, con aproximadamente 25.800 millones de parametros totales y un subconjunto de parametros activos por token (la nomenclatura A4B indica alrededor de 4.000 millones de parametros activos). El autor describe el proceso como un trabajo de "de-refusal quirurgico" y "de-slop" mediante su motor Lancet, finalizado con GRPO con compuertas (gated unslop GRPO) y exportado como checkpoint FP8 (E4M3).
+Tenet-26B-A4B-Gemma4-Unslop-v2 es un ajuste fino (fine-tune) de `google/gemma-4-26B-A4B-it` publicado por el usuario mr-andrey-isachenko dentro de la familia Tenet v2. El modelo parte de la arquitectura Gemma 4 en configuracion MoE (26B parametros totales, 4B activos por token) y sobre ella aplica un proceso que el autor denomina "Lancet" de de-rechazo quirurgico y eliminacion de "slop" (texto generico o de relleno), finalizado con un entrenamiento GRPO con compuertas ("gated unslop GRPO") y exportado como checkpoint FP8 (E4M3) listo para proveedores.
 
-El objetivo declarado es ofrecer un modelo listo para proveedores de inferencia: sin codigo personalizado, sin trust_remote_code ni auto_map, de forma que el repositorio pueda cargarse directamente en vLLM, en proveedores de OpenRouter, en GGUF y en MLX. El modelo conserva la naturaleza image-text-to-text del Gemma 4 base y anade capacidades orientadas a agentes, uso de herramientas (tool-use), codigo y conversacion multi-turno.
+Su relevancia practica es que se distribuye sin codigo personalizado, sin `trust_remote_code` ni `auto_map`, de modo que el repositorio se puede cargar directamente en vLLM, proveedores de OpenRouter, GGUF y MLX. La licencia declarada es Apache-2.0, lo que facilita su uso comercial, aunque conviene verificar la compatibilidad con la licencia del modelo base Gemma, que tiene sus propios terminos.
 
-Es relevante porque combina una ventana de contexto amplia heredada del modelo base con un formato de pesos FP8 optimizado para despliegue en produccion, y porque su licencia Apache-2.0 (heredada del Gemma 4 base segun el autor) facilita el uso comercial. No obstante, los benchmarks publicados son declarados por el autor y no estan verificados de forma independiente.
+El modelo se presenta como orientado a casos agenticos, uso de herramientas (tool calling), programacion y conversacion multilingue (ingles, chino y ruso), con una ventana de contexto y cuantizaciones cuyo detalle no se especifica en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), base google/gemma-4-26B-A4B-it |
-| Parametros totales | 25.805.936.206 (~25,8 mil millones) |
-| Parametros activos | ~4 mil millones (denominacion A4B del modelo base) |
+| Arquitectura | Transformer MoE (familia Gemma 4), heredada de `google/gemma-4-26B-A4B-it` |
+| Parametros totales | 25.805.936.206 (26B) |
+| Parametros activos | 4B (segun el sufijo A4B del nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (E4M3) en el checkpoint principal; GGUF y MLX mencionados como formatos de despliegue |
-| Idiomas soportados | en, zh, ru (segun model card) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (FP8 E4M3); compatible con GGUF y MLX |
+| Tipos de cuantizacion | FP8 (E4M3) en el checkpoint principal; el autor menciona disponibilidad de GGUF y MLX, sin detallar niveles |
+| Idiomas soportados | en, zh, ru |
+| Licencia | apache-2.0 (verificar terminos del modelo base Gemma) |
+| Formato de pesos | safetensors (transformers); GGUF y MLX mencionados como formatos de exportacion |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura MoE del Gemma 4 de Google, con unos 25,8 mil millones de parametros totales y aproximadamente 4 mil millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano total. Al ser un fine-tune, hereda las innovaciones del modelo base (mecanismos de atencion, tokenizador y capacidades multimodales image-text-to-text), aunque la informacion proporcionada no detalla la composicion exacta de la arquitectura interna.
+La arquitectura es la de Gemma 4 en configuracion Mixture-of-Experts: 26B parametros totales con 4B activos por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano. El modelo es multimodal en origen (tag `image-text-to-text`), aunque la ficha se publica con pipeline `text-generation`.
 
-El entrenamiento se describe en la model card como un proceso en varias fases: un trabajo de "de-refusal quirurgico y de-slop" mediante el motor Lancet, seguido de un ajuste con GRPO (Group Relative Policy Optimization) con compuertas para eliminar comportamientos indeseados ("unslop"). Se citan tres datasets propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, este ultimo orientado a tareas de SQL y agentes. No se especifica el numero de tokens de entrenamiento ni la composicion detallada del dataset. El checkpoint final se exporta en FP8 (E4M3) sin codigo personalizado, lo que facilita su integracion directa en vLLM y otros motores.
+El entrenamiento de este fine-tune se articula en tres fases segun la model card: primero un proceso "Lancet" de de-rechazo quirurgico y eliminacion de "slop"; despues un entrenamiento GRPO con compuertas ("gated unslop GRPO"); y finalmente exportacion a FP8 (E4M3). El autor referencia tres datasets propios: `Tenet-Contrast-TriAnchor`, `Tenet-Unslop-Arena-Bench` y `Tenet-Incident-SQL-RLVR`. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO adicional. El autor menciona un informe tecnico y un paper v4 con DOI en Zenodo.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento matematico (resultados declarados en MATH-500 y GSM8K).
-- Generacion y asistencia de codigo, con soporte declarado para tareas de SQL (dataset Tenet-Incident-SQL-RLVR).
-- Uso de herramientas y function calling (tags: tool-use, agentic).
+- Generacion de texto y conversacion multilingue en ingles, chino y ruso.
+- Razonamiento y resolucion de problemas matematicos (segun los benchmarks declarados).
+- Programacion y tareas de codigo (tag `coding`).
+- Uso de herramientas y function calling (tags `tool-use`, `agentic`).
 - Razonamiento multi-paso orientado a agentes.
-- Capacidades multimodales image-text-to-text heredadas del Gemma 4 base.
-- Soporte multilingue limitado a ingles, chino y ruso segun la model card.
-- Modo de razonamiento explicito (mencionado como "thinking" en la familia Tenet v2; la model card no detalla etiquetas think concretas para este checkpoint).
-- Instrucciones estrictas (alto rendimiento declarado en IFEval).
+- Capacidad multimodal heredada del modelo base (tag `image-text-to-text`), aunque el pipeline publicado es `text-generation`.
+- Modo de pensamiento ("thinking") segun la descripcion de la familia Tenet v2.
+- Exportacion lista para vLLM, OpenRouter, GGUF y MLX sin codigo personalizado.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto amplio y seguir instrucciones estrictas (IFEval prompt-level ~0,88), lo que lo hace adecuado para flujos de soporte con politicas rigidas.
-- Generacion de codigo en produccion: con soporte de tool calling y un ajuste especifico en SQL, puede integrarse en pipelines de CI/CD o en asistentes de bases de datos para generar y validar consultas.
-- Agentes autonomos multi-paso: la orientacion agentic del ajuste (GRPO, tool-use) permite construir agentes que encadenen llamadas a herramientas y razonamiento intermedio.
-- Analisis de documentos con imagen y texto: al heredar la capacidad image-text-to-text del Gemma 4 base, sirve para extraer informacion de capturas, formularios o diagramas combinados con instrucciones textuales.
-- Asistencia matematica y STEM: con un 87% declarado en MATH-500, es util para tutoria o resolucion de problemas matematicos de nivel avanzado, aunque su rendimiento en GSM8K es bajo (~46%).
-- Despliegue en infraestructura propia con vLLM: el formato FP8 E4M3 y la ausencia de trust_remote_code permiten servirlo en clusters con GPUs modernas y exponerlo via API compatible con OpenAI.
-- Routing y moderacion de contenido: el trabajo de de-refusal puede emplearse en escenarios donde se requiere menor tasa de rechazos, siempre con las cautelas de seguridad correspondientes.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con tool calling para consultar sistemas internos; la ventana de contexto no esta publicada, por lo que conviene medirla antes de desplegar.
+- Generacion de codigo en produccion: con soporte de function calling y tags de agentic/coding, se puede integrar en pipelines de CI/CD para sugerir parches o generar tests, con revision humana obligatoria.
+- Agentes de automatizacion de incidencias: el dataset `Tenet-Incident-SQL-RLVR` sugiere entrenamiento especifico para consultas SQL en contextos de incidentes, util para asistentes de operaciones que diagnostican fallos sobre bases de datos.
+- Asistentes de analisis matematico: los resultados en MATH-500 (0,87) lo hacen adecuado para tutoria o resolucion asistida de problemas de nivel escolar y universitario.
+- Procesamiento multilingue en ingles, chino y ruso: util para soporte o documentacion en entornos con esos tres idiomas, con cautela en otros idiomas no declarados.
+- Despliegue en proveedores gestionados: al no requerir `trust_remote_code` ni `auto_map`, se puede servir directamente en vLLM o en proveedores de OpenRouter para equipos que no quieren gestionar infraestructura propia.
+- Evaluacion de comportamiento "sin rechazo": el ajuste de de-rechazo puede interesar en aplicaciones donde el modelo base rechaza peticiones legitimas, siempre con filtros de seguridad propios.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (Tenet OpenEvals con vLLM), no verificados de forma independiente:
+Resultados declarados por el autor (no verificados, `verified: false`) medidos con Tenet OpenEvals sobre vLLM:
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
-| IFEval | Prompt-level Strict Accuracy | 0,8799 |
-| IFEval | Instruction-level Strict Accuracy | 0,9137 |
+| IFEval | Prompt-level Strict Accuracy | 0,879852 |
+| IFEval | Instruction-level Strict Accuracy | 0,913669 |
 | MATH-500 | Accuracy | 0,87 |
-| GSM8K | Strict Match | 0,4329 |
-| GSM8K | Accuracy (math_acc) | 0,4640 |
-| GSM8K | Flexible Extract | 0,4640 |
-| GPQA Diamond | Accuracy / Zero-shot | 0,3232 |
-| MMLU-Pro | Accuracy | 0,2460 |
+| GSM8K | Strict Match | 0,432904 |
+| GSM8K | Accuracy | 0,463988 |
+| GSM8K | Flexible Extract | 0,463988 |
+| GPQA Diamond | Accuracy | 0,323232 |
+| GPQA Diamond | Zero-shot Accuracy | 0,323232 |
+| MMLU-Pro | Accuracy | 0,246032 |
 
-El perfil es desigual: muy buen seguimiento de instrucciones y matematicas avanzadas, pero resultados bajos en GSM8K, GPQA Diamond y MMLU-Pro, lo que sugiere posibles problemas de formato de respuesta o de extraccion en tareas de conocimiento general.
+No se han publicado resultados de benchmarks adicionales en la informacion disponible. Los valores de GSM8K y MMLU-Pro son notablemente bajos en relacion con los de MATH-500 e IFEval, lo que sugiere que el ajuste puede haber degradado el rendimiento en razonamiento general y matematicas escolares; conviene validar en el caso de uso concreto antes de adoptarlo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en FP8 (E4M3) el checkpoint ronda los 26 GB de pesos, por lo que se necesitan al menos ~30-32 GB de VRAM para inferencia con overhead de activaciones y KV cache.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB; en consumer, RTX 4090 (24 GB) queda justa y probablemente requiera cuantizacion adicional (GGUF Q4/Q5) o descarga parcial.
-- Cabe en consumer GPU solo con cuantizacion GGUF agresiva (Q4_K_M o inferior) o mediante offloading.
-- Opciones de despliegue: vLLM (soporte nativo declarado), GGUF (llama.cpp/Ollama), MLX, y proveedores de OpenRouter.
-- Latencia y throughput: no disponibles en la informacion proporcionada; al ser MoE con ~4B parametros activos, el throughput por token deberia ser favorable frente a un denso de 26B, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: el checkpoint FP8 (E4M3) de 26B parametros totales requiere del orden de 26-30 GB de VRAM para pesos, mas overhead de activaciones y KV cache; no se publica una cifra oficial.
+- GPU recomendadas: A100 40GB/80GB, H100, L40S o similares con al menos 40 GB para FP8 sin cuantizacion adicional.
+- Cabe en GPU de consumo: no en su forma FP8 completa; las versiones GGUF mencionadas por el autor (familia Tenet v4 con variantes Q4_K_M) apuntan a equipos de 4-16 GB, pero no se detalla el nivel de cuantizacion de este modelo concreto.
+- Opciones de despliegue: vLLM (soportado de forma nativa), OpenRouter, llama.cpp/GGUF, MLX. El autor indica que no requiere `trust_remote_code`.
+- Latencia y throughput: no disponibles. Al ser MoE con 4B activos, el throughput esperado es superior al de un denso de 26B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Tenet-26B-A4B-Gemma4-Unslop-v2 | ~25,8B totales / ~4B activos | no disponible | Apache-2.0 | Fine-tune de Gemma 4 con de-refusal y GRPO; FP8 listo para vLLM |
-| google/gemma-4-26B-A4B-it | ~26B totales / ~4B activos | no disponible | Gemma license (segun Google) | Modelo base sin de-refusal; referencia de rendimiento original |
-| Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4-GGUF | ~14B (MoE) | no disponible | Apache-2.0 | Variante mas pequena de la misma familia, orientada a <10 GiB |
-| Tenet-Qwen3.6-16B-A3B-Compact-Terse-Unslop-v4-GGUF | ~16B (MoE) | no disponible | Apache-2.0 | Alternativa de la familia Tenet sobre base Qwen |
+| Tenet-26B-A4B-Gemma4-Unslop-v2 | 26B totales / 4B activos (MoE) | no disponible | apache-2.0 | Fine-tune de Gemma 4 con de-rechazo y GRPO; checkpoint FP8 |
+| google/gemma-4-26B-A4B-it | 26B totales / 4B activos (MoE) | no disponible | terminos Gemma | Modelo base oficial; referencia obligada |
+| Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4-GGUF | 14B (MoE) | no disponible | Apache-2.0 | Variante mas pequena del mismo autor, en GGUF (~9,66 GiB) |
+| Tenet-Gemma-4-E4B-Terse-Unslop-v4-GGUF | no disponible | no disponible | Apache-2.0 | Variante edge (~4,97 GiB) del mismo autor |
 
-No se dispone de comparativas independientes con modelos de terceros en la informacion proporcionada.
+No se dispone de comparativas con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no estan verificados; deben tomarse con cautela.
-- El rendimiento bajo en GSM8K (~46%), MMLU-Pro (~25%) y GPQA Diamond (~32%) sugiere limitaciones en conocimiento general y en tareas de razonamiento cientifico.
-- El trabajo de "de-refusal" puede reducir los mecanismos de seguridad del modelo base; es necesario evaluar el riesgo antes de usarlo en produccion y anadir filtros propios.
-- Soporte idiomatico limitado a ingles, chino y ruso; el castellano no figura entre los idiomas declarados.
-- La longitud de contexto no esta documentada en la ficha, pese a heredarse del modelo base.
-- Aunque la licencia declarada es Apache-2.0, conviene verificar los terminos del modelo base Gemma 4 de Google, que pueden imponer condiciones adicionales.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; sin datos especificos de evaluacion de fidelidad.
-- El repositorio ocupa 154,9 GB, lo que implica un coste de almacenamiento y descarga considerable.
-- Modelo con pocas descargas (2496) y sin likes, por lo que la validacion comunitaria es escasa.
+- Los benchmarks declarados no estan verificados (`verified: false`) y proceden del propio autor; conviene reproducirlos.
+- Los resultados en GSM8K (0,46) y MMLU-Pro (0,25) son bajos y sugieren posible degradacion del razonamiento general tras el ajuste.
+- El ajuste de de-rechazo ("de-refusal") puede aumentar la probabilidad de respuestas a peticiones sensibles; es imprescindible anadir filtros de seguridad propios en produccion.
+- La licencia declarada es Apache-2.0, pero el modelo base Gemma tiene terminos propios; verificar compatibilidad antes de uso comercial.
+- Solo se declaran tres idiomas (en, zh, ru); el rendimiento en castellano no esta documentado.
+- La longitud de contexto no esta publicada, lo que dificulta planificar despliegues con conversaciones largas.
+- El repositorio ocupa 154,9 GB, muy por encima de los pesos FP8 esperados; revisar que artefactos se descargan antes de desplegar.
+- Riesgo de alucinacion no cuantificado; aplicar validacion en dominios criticos (SQL, codigo, matematicas).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-26B-A4B-Gemma4-Unslop-v2
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
 - GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
-- Informe tecnico (DOI): https://doi.org/10.5281/zenodo.24845085
-- Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
-- Web del proyecto: https://tenet-lab.org
-- Foundry: https://foundry.tenet-lab.org
 - Coleccion Tenet v2: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v2-thinking-safe-tri-anchor-unslop-and-domain-cka-gguf-6b00aec98d01429c224654d4
-- Space de auditoria FP8: https://huggingface.co/spaces/mr-andrey-isachenko/fp8-abliteration-inspector
+- Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
+- Informe tecnico (DOI): https://doi.org/10.5281/zenodo.24845085
+- Web: https://tenet-lab.org
+- Space de auditoria: https://huggingface.co/spaces/mr-andrey-isachenko/fp8-abliteration-inspector
+- PyPI: https://pypi.org/project/tenet-lab/
 - Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
-- Paquete PyPI: https://pypi.org/project/tenet-lab/
-- Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
-- Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
-- Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR

@@ -5,7 +5,7 @@
   "author": "ukisai",
   "url": "https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-GGUF",
   "created_at": "2026-09-24T09:57:22.000Z",
-  "updated_at": "2026-09-24T18:20:03.000Z",
+  "updated_at": "2026-12-18T12:15:37.000Z",
   "license": "swift-open-license-1.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 80,
-  "downloads_30d": 41975,
+  "downloads_30d": 41929,
   "trending_score": 10,
   "parameters": 176943899520,
   "parameters_human": "176.94B",

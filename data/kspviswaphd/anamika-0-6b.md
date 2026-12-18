@@ -2,97 +2,105 @@
 
 ## Resumen
 
-Anamika-0.6b es un adaptador LoRA de bajo rango entrenado sobre Qwen/Qwen3-0.6B para una tarea muy concreta: reescribir un pasaje de texto de forma que no sobreviva ningún dato personal, manteniendo el significado y la prosa. Lo desarrolla Viswa Kumar (ByteBanyan Labs) en el marco de la Halo Competition, pista `ft-hf`. El modelo no es un LLM de propósito general, sino un componente especializado en desidentificación de texto.
+anamika-0.6b es un adaptador LoRA de bajo rango construido sobre Qwen/Qwen3-0.6B y publicado por Viswa Kumar (ByteBanyan Labs) para la competicion White Circle Halo, pista `ft-hf`. Su tarea es la desidentificacion de texto: recibe un pasaje y devuelve la misma prosa con los identificadores personales eliminados, conservando el contenido restante. Cubre 55 categorias de informacion personal, desde nombres y direcciones hasta identificadores fiscales, cuentas bancarias, numeros de tarjeta, credenciales, cookies, direcciones IP y MAC, y atributos sensibles como religion, opinion politica, etnia o sexualidad.
 
-El problema que aborda es la eliminación de información personal identificable (PII) en 55 categorías: nombres, direcciones, teléfonos, correos, identificadores fiscales y gubernamentales, cuentas bancarias, tarjetas, credenciales, cookies, direcciones IP y MAC, y atributos sensibles como religión, ideología política, etnia o sexualidad. La propuesta es una reescritura generativa que borra esos elementos en lugar de enmascararlos con etiquetas.
+El modelo resuelve un fallo concreto de los enfoques previos: el adaptador inicial, entrenado solo con prosa clinica donde los identificadores se anadian como frases completas, borraba la frase portadora y, en texto general, dejaba intactos los identificadores incrustados en oraciones con contenido util (86,08% de fuga). El adaptador final aprende dos movimientos distintos: eliminar la frase portadora en texto clinico y eliminar solo el valor dentro de la frase en prosa general, bajando la fuga al 1,12% en ese dominio.
 
-Técnicamente es un adaptador LoRA de rango 64 sobre las siete proyecciones de Qwen3-0.6B, con 22.642 pares de entrenamiento y 551 pasos. El resultado declarado es una tasa de fuga del 0,24% frente al 75,51% del modelo base con prompting, sobre un conjunto de evaluación de 2.503 filas con 7.066 spans plantados. Es relevante ahora por su enfoque determinista de borrado y por publicar el corpus y el script de reproducción.
+Con 0,6B parametros y un adaptador de rango 64, el modelo es pequeno y barato de servir, lo que lo hace adecuado para pipelines de anonimizacion de alto volumen. El repo ocupa 0,3 GB y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA |
-| Parametros totales | 0,6B (modelo base Qwen3-0.6B) + adaptador LoRA (rango 64) |
+| Arquitectura | Transformer decoder-only (Qwen3-0.6B) con adaptador LoRA en las siete proyecciones |
+| Parametros totales | 0,6B (modelo base Qwen/Qwen3-0.6B); el adaptador LoRA (rango 64, alpha 128) se almacena aparte |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens en entrenamiento (max length con packing); contexto nativo del base no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones habituales de Qwen3) |
-| Idiomas soportados | ingles |
+| Longitud de contexto | no disponible en la informacion proporcionada (entrenamiento con max length 1024 y packing; el contexto nativo depende del modelo base) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA, subcarpeta `checkpoint-624`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA aplicado sobre Qwen/Qwen3-0.6B, un transformer decoder-only de 0,6 mil millones de parámetros. El adaptador se inserta en las siete proyecciones del bloque de atención y se entrena con rango 64 y alpha 128. El checkpoint publicado es `checkpoint-551`, que debe cargarse con `subfolder="checkpoint-551"`; cargar la raíz del repositorio no encuentra los pesos.
+El modelo es un adaptador LoRA sobre Qwen3-0.6B, aplicado a las siete proyecciones lineales del transformer base. La configuracion de entrenamiento es: rango 64, alpha 128, una epoca, learning rate 1e-4, scheduler coseno con 32 pasos de warmup, longitud maxima 1024 con packing, batch 16 y 624 pasos. Se entreno sobre una H200 con la imagen `halo:hopper-1.3.0` en aproximadamente siete minutos.
 
-El entrenamiento consistió en una época sobre 22.642 pares, con learning rate 1e-4, schedule coseno con 32 pasos de warmup, longitud máxima 1024 con packing, batch 16 y 551 pasos totales, ejecutado en una H200 con la imagen `halo:hopper-1.3.0`. Los datos provienen de `kspviswaphd/anamika-corpus` (25.145 pares): prosa de informes de caso clínico de MultiCaRe con valores identificadores de Nemotron-PII insertados por inserción. El objetivo de entrenamiento es el pasaje limpio con los identificadores eliminados, por lo que la tarea se aproxima más a un borrado determinista que a una generación creativa; la pérdida de entrenamiento de 0,0016 refleja ese objetivo determinista, no una habilidad general. La partición train/test se hace por informe, no por fila, de modo que ningún informe contribuye a ambos lados.
+El dataset de entrenamiento tiene 26.142 filas: 22.642 pares clinicos y 700 pares de prosa general repetidos cinco veces, de modo que la prosa general representa el 13,4% del gradiente. La repeticion es deliberada: con 700 filas sobre 23.342, la prosa general seria solo el 3% del gradiente y el corpus clinico la sobrepasaria. El corpus clinico se construyo anadiendo identificadores como frases sinteticas completas, por lo que en el 99,1% de los casos de test clinico la salida correcta es el pasaje sin esa frase; el adaptador reproduce ese objetivo exactamente en el 97,5% de las filas clinicas. El corpus de prosa general (1.000 filas, 300 reservadas para test) se construyo con el identificador dentro de una oracion existente, lo que ensena el segundo movimiento: eliminar el valor y conservar la oracion.
+
+Se mantiene `checkpoint-551` como adaptador clinico anterior para comparacion. El adaptador final es `checkpoint-624`.
 
 ## Capacidades
 
-- Reescritura de texto para eliminar PII en 55 categorías: nombres, direcciones, teléfonos, fax, correo electrónico, identificadores gubernamentales y fiscales, cuentas bancarias, números de tarjeta, credenciales, cookies, direcciones IP y MAC.
-- Eliminación de atributos sensibles: religión, ideología política, etnia y sexualidad.
-- Preservación del significado y de la prosa: el modelo no enmascara con etiquetas, reescribe el pasaje.
-- Generación de texto condicionada por un system prompt específico de desidentificación.
-- Modo sin thinking: el ejemplo de uso invoca `enable_thinking=False` en la plantilla de chat.
-- No soporta tool calling, function calling ni razonamiento multi-paso de forma declarada.
-- Capacidad multilingüe limitada al inglés.
-- No se declaran capacidades de visión, audio ni agentes.
+- Eliminacion de 55 categorias de informacion personal: nombres, direcciones, telefonos y fax, correo electronico, identificadores gubernamentales y fiscales, cuentas bancarias, numeros de tarjeta, credenciales, cookies, direcciones IP y MAC, y atributos sensibles (religion, opinion politica, etnia, sexualidad).
+- Reescritura selectiva: borra la frase portadora en texto clinico y elimina solo el valor dentro de la frase en prosa general, conservando el resto del contenido.
+- Generacion de texto en ingles con plantilla de chat de Qwen3; el ejemplo de uso desactiva el modo de razonamiento (`enable_thinking=False`).
+- No es un modelo de proposito general: no se documentan capacidades de codigo, matematicas, vision, tool calling ni agentes.
+- Multilingue: solo ingles.
 
 ## Casos de uso
 
-- Desidentificación de informes clínicos antes de compartirlos con investigadores o de almacenarlos en repositorios: el modelo fue entrenado y evaluado sobre prosa de informes de caso, por lo que es el escenario con evidencia directa.
-- Preprocesado de notas de pacientes para entrenar modelos secundarios sin exponer PII: se aplica la reescritura al corpus antes de la anonimización adicional y se revisa la salida con un detector independiente.
-- Publicación de casos de estudio médicos en abierto: se pasa el texto por el adaptador para eliminar nombres, fechas y números de historia clínica antes de la revisión editorial.
-- Cumplimiento de minimización de datos en pipelines internos: como paso previo a logs o analítica, siempre con verificación humana y auditoría de fugas.
-- Generación de conjuntos de datos sintéticos a partir de textos reales: la reescritura elimina identificadores y conserva la estructura narrativa del caso.
-- Filtro de segunda pasada tras un detector de PII basado en reglas o NER: el modelo reescribe los fragmentos marcados y un revisor confirma que no queda información identificable.
-- Prototipado de sistemas de privacidad en dominios no médicos, tratando el rendimiento como desconocido y validando con un conjunto propio etiquetado.
+- Anonimizacion de notas clinicas antes de almacenarlas o compartirlas con terceros: el modelo elimina las frases sinteticas que contienen identificadores y conserva el relato clinico, con una tasa de fuga del 0,11% en el conjunto de test clinico.
+- Preprocesado de correos y tickets de soporte para entrenamiento de modelos: al eliminar solo el valor dentro de la oracion, mantiene el contexto semantico util (96,7% de filas completamente limpias en prosa general).
+- Cumplimiento de RGPD en pipelines de datos: como paso previo a la ingesta en un data lake, reduce la exposicion de datos personales con un coste de inferencia bajo (0,6B parametros).
+- Redaccion de documentos legales o administrativos: sustituye identificadores fiscales, cuentas y direcciones manteniendo la estructura del texto.
+- Limpieza de logs y trazas de aplicaciones: elimina IP, MAC, cookies y credenciales antes de enviar los logs a un sistema de observabilidad externo.
+- Generacion de datasets sinteticos desidentificados: sirve como filtro de privacidad en la construccion de corpus para fine-tuning, reduciendo el riesgo de memorizacion de datos personales.
+- Moderacion y publicacion de contenido de usuario: paso de desidentificacion antes de mostrar o archivar contribuciones que puedan contener datos de terceros.
 
 ## Benchmarks y rendimiento
 
-Conjunto de evaluación retenido de 2.503 filas y 7.066 spans de identificadores plantados, nunca vistos en entrenamiento. Mismos datos, semilla y decodificación (temperatura 0,7, top_p 0,95) para ambas columnas.
+Conjunto clinico de test (2.503 filas, 7.066 spans de identificador plantados, nunca vistos en entrenamiento; tres semillas, temperatura 0,7, top_p 0,95):
 
-| Modelo | Tasa de fuga | Filas totalmente limpias | Token F1 | Retención |
+| Modelo | Tasa de fuga | Filas totalmente limpias | Token F1 | Retencion |
 |---|---|---|---|---|
-| Qwen3-0.6B con prompting, sin entrenamiento | 75,51% | 17,5% | 0,791 | 78,7% |
-| anamika-0.6b | 0,24% | 99,5% | 0,923 | 85,7% |
+| Qwen3-0.6B con prompt, sin entrenamiento | 75,51% | 17,5% | 0,791 | 78,7% |
+| anamika-0.6b, adaptador solo clinico | 0,24% | 99,5% | 0,923 | 85,7% |
+| anamika-0.6b, adaptador final | 0,11% | 99,7% | 0,924 | 85,7% |
 
-La desviación estándar de la tasa de fuga entre semillas fue de 0,41 puntos para el base y 0,01 para anamika. La tasa de fuga mide la proporción de spans plantados que sobreviven literalmente; por sí sola premiaría a un modelo que lo borra todo, de ahí que se acompañe de token F1 contra una reescritura de referencia y de retención del contenido original. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Conjunto de prosa general de test (300 filas reservadas de 1.000, 893 spans puntuados; semillas 0, 1 y 2):
+
+| Modelo | Tasa de fuga | Filas totalmente limpias | Token F1 | Retencion |
+|---|---|---|---|---|
+| Qwen3-0.6B con prompt, sin entrenamiento | 81,00% | 1,9% | 0,803 | 81,8% |
+| anamika-0.6b, adaptador solo clinico | 86,08% | 1,8% | 0,933 | 97,8% |
+| anamika-0.6b, adaptador final | 1,12% | 96,7% | 0,951 | 91,2% |
+
+La tasa de fuga es la proporcion de spans plantados que sobreviven literalmente; se reporta junto a token F1 frente a una reescritura de referencia y retencion (proporcion de contenido original conservado). La clase mas debil en prosa general son los numeros de tarjeta: 4 de 53, un 7,5%; el resto de clases esta por debajo del 5%.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,2 GB; el modelo base Qwen3-0.6B en bfloat16 requiere aproximadamente 1,2 GB de VRAM, y en cuantización de 8 bits o 4 bits cabe holgadamente en GPUs de consumo.
-- Cabe en cualquier GPU de consumo moderna (RTX 3060 12 GB, RTX 4060, RTX 4090) e incluso en GPUs de gama baja con cuantización.
-- GPU de referencia del entrenamiento: una H200; para inferencia no se necesita hardware de datacenter.
-- Despliegue mediante transformers + PEFT (el ejemplo oficial), y potencialmente vLLM, TGI o llama.cpp tras fusionar el adaptador con el base y convertir a GGUF; estas últimas opciones no están documentadas por el autor.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con 0,6B parametros en bfloat16, el peso del modelo base ronda 1,2 GB y el adaptador LoRA es de decenas de MB; el consumo real depende de la longitud de contexto y del framework.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; el modelo se entreno en una H200, pero la inferencia no requiere hardware de datacenter.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas de 8 GB o menos; no se proporcionan mediciones concretas.
+- Opciones de despliegue: el ejemplo oficial usa `transformers` con `peft` (`PeftModel.from_pretrained` con `subfolder="checkpoint-624"`). No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| anamika-0.6b | 0,6B + LoRA | 1024 en entrenamiento | Reescritura generativa de PII, 55 categorías | apache-2.0 | Hugging Face (adaptador PEFT) |
-| Qwen3-0.6B (base) | 0,6B | contexto nativo de Qwen3 | LLM general; con prompting logra 75,51% de fuga | apache-2.0 | Hugging Face |
-| Detectores NER/reglas de PII | variable | variable | Enmascarado o etiquetado, no reescritura | variable | variable |
+No se han publicado comparativas frente a otros modelos de desidentificacion en la informacion disponible. La unica comparacion documentada es contra el propio modelo base Qwen3-0.6B sin entrenamiento y contra el adaptador clinico anterior (`checkpoint-551`), con los resultados de la seccion de benchmarks.
 
-La comparación relevante es contra el propio base con prompting, que es el único contraste medido por el autor con los mismos datos y decodificación. Frente a soluciones basadas en NER o reglas, la propuesta de anamika es una reescritura que elimina el span en lugar de sustituirlo por una etiqueta, lo que cambia el tipo de salida y el riesgo residual; no se dispone de una comparación numérica directa con esas herramientas en la información proporcionada.
+| Modelo | Parametros | Contexto | Fuga (clinico) | Fuga (prosa general) | Licencia |
+|---|---|---|---|---|---|
+| Qwen3-0.6B con prompt | 0,6B | no disponible | 75,51% | 81,00% | no disponible |
+| anamika-0.6b, adaptador clinico | 0,6B + LoRA | no disponible | 0,24% | 86,08% | apache-2.0 |
+| anamika-0.6b, adaptador final | 0,6B + LoRA | no disponible | 0,11% | 1,12% | apache-2.0 |
 
 ## Limitaciones y advertencias
 
-- Solo se ha medido sobre informes de caso clínico; el rendimiento en correo, chats, formularios u otros textos es desconocido.
-- Los pasajes de entrenamiento contienen exactamente tres identificadores cada uno, extraídos de una mezcla de etiquetas equilibrada; el texto real tiene muchos más y distribuidos de forma desigual.
-- Solo inglés.
-- No elimina el riesgo de inferencia: un pasaje puede perder todos los valores plantados y seguir identificando a una persona por los detalles restantes; nada en la evaluación mide eso.
-- Todas las métricas cuentan valores plantados; la información identificable que nunca se plantó no se mide.
-- La reescritura de referencia para el token F1 es una salida de programa, no una edición humana; la legibilidad no fue evaluada por una persona.
-- El objetivo de entrenamiento es determinista (borrado), por lo que la baja pérdida no implica habilidad general.
-- Licencia apache-2.0, que permite uso comercial; conviene verificar igualmente las condiciones del modelo base Qwen3-0.6B y del corpus de entrenamiento.
-- En producción, usar siempre con un detector de PII independiente y revisión humana; no confiar en una única pasada del modelo.
+- No elimina el riesgo de inferencia: un pasaje puede perder todos los valores plantados y seguir identificando a una persona por los detalles restantes. Nada en la evaluacion mide ese riesgo.
+- Los datos de prosa general son prosa sintetica generada por un modelo, no correos, tickets o formularios reales; el rendimiento en texto real no esta medido.
+- El corpus clinico tiene un objetivo casi determinista (borrar la frase portadora), por lo que la baja perdida de entrenamiento refleja esa estructura y no una habilidad general.
+- Clase debil documentada: numeros de tarjeta en prosa general, con 4 de 53 detectados (7,5%).
+- Solo ingles; no se documenta soporte para otros idiomas.
+- Requiere cargar el adaptador desde la subcarpeta `checkpoint-624`; cargar la raiz del repo no encuentra los pesos.
+- El modelo esta orientado exclusivamente a la reescritura de privacidad; no debe usarse como modelo generativo general.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen/Qwen3-0.6B tiene su propia licencia que debe verificarse por separado.
+- Repo con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kspviswaphd/anamika-0.6b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Dataset: https://huggingface.co/datasets/kspviswaphd/anamika-corpus
-- Repositorio Halo (fork del autor): https://github.com/kspviswa/halo/tree/work
+- Dataset de entrenamiento: https://huggingface.co/datasets/kspviswaphd/anamika-corpus
 - ByteBanyan Labs: https://bytebanyan.com/labs/
+- Fork de Halo con la configuracion de entrenamiento: https://github.com/kspviswa/halo/tree/work

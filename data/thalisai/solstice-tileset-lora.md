@@ -2,89 +2,85 @@
 
 ## Resumen
 
-Solstice Tileset es un adaptador LoRA de rango 16 (2,4 millones de parametros, fp32) para el modelo de generacion de imagenes Solstice 80M, especializado en producir tilesets de terreno de 32×32 píxeles con layout Wang de 16 tiles. Lo desarrolla ThalisAI (thalismind) y resuelve un problema muy concreto en el flujo de trabajo de pixel art para videojuegos: generar conjuntos de tiles que encajen entre si de forma geometricamente correcta, algo que los modelos text-to-image genericos no garantizan.
+Solstice Tileset LoRA es un adaptador LoRA de bajo rango (rank 16) desarrollado por ThalisAI para el modelo base Solstice 62M, un generador de imágenes de pixel art de 62 millones de parámetros. El LoRA está especializado en la generación de tilesets de terreno de 32×32 píxeles siguiendo el layout Wang de 16 tiles (también conocido como marching squares), donde cada tile representa una combinación específica de dos materiales que deben encajar de forma continua con sus vecinos.
 
-El adaptador recibe dos nombres de material (el que ocupa ciertas esquinas y el que queda debajo) y dibuja los 16 tiles del conjunto, con fronteras que cruzan cada borde por su punto medio, de modo que cualquier par de tiles que coincida en sus esquinas compartidas encaja. Segun la model card, generaliza a materiales no vistos en entrenamiento (monedas de oro, arandanos, miel, limo toxico, escamas de dragon, corteza de arbol, entre otros).
+El adaptador recibe como entrada los nombres de dos materiales (el superior y el inferior) y genera el conjunto completo de 16 tiles que forman un tileset cohesivo y sin costuras visibles. Una de sus características destacadas es la capacidad de generalizar a materiales que no aparecieron durante el entrenamiento, como monedas de oro, arándanos, miel o slime tóxico, lo que lo hace útil para prototipado rápido de assets en videojuegos 2D.
 
-Es relevante ahora porque ataca una carencia tipica de los modelos de difusion aplicados a arte de videojuegos: la coherencia espacial entre assets. En lugar de generar una imagen bonita pero no reutilizable, produce un set completo y consistente a partir de una descripcion textual minima. El modelo base es pequeno (80M de parametros) y la licencia es Apache 2.0.
+El modelo se publica bajo licencia Apache 2.0, con pesos en formato safetensors (fp32 y bf16), y dispone de integración con ComfyUI mediante un nodo específico. Su tamaño reducido (2,4 millones de parámetros el LoRA) y el hecho de que el modelo base pueda ejecutarse en 1,0-1,4 GB de VRAM lo hacen accesible en GPUs de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 16, alpha 16) sobre todas las capas lineales de atencion y MLP del modelo base Solstice 80M (text-to-image) |
-| Parametros totales | 2,4 millones (adaptador); modelo base: 80 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (adaptador en fp32; cuantizacion del modelo base no especificada) |
-| Idiomas soportados | no disponible (prompts de entrenamiento en ingles) |
+| Arquitectura | LoRA (Low-Rank Adaptation) sobre modelo de difusión text-to-image Solstice 62M |
+| Parametros totales | 2,4 millones (LoRA, rank 16) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp32 y bf16 (pesos del LoRA); el modelo base admite cuantizaciones adicionales no detalladas |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`tileset.safetensors`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 16 aplicado a cada capa lineal de atencion y MLP del modelo base Solstice 80M, en su variante Regular (teacher), release l62-1204. El entrenamiento uso AdamW con tasa de aprendizaje 1e-4, batch de 16 y 12.000 pasos, con mirroring desactivado (el espejo cambia el numero de tile y romperia la correspondencia con el layout Wang). Se completo en unos 80 minutos en una sola GPU compartida con otros trabajos.
+El LoRA se aplica sobre Solstice 62M, un modelo de generación de imágenes de pixel art de 62 millones de parámetros. El adaptador tiene rango 16 y 2,4 millones de parámetros, y se distribuye en dos variantes: `tileset.safetensors` en fp32 y `tileset.bf16.safetensors` en bf16 (la mitad de tamaño). La versión actual es d62-1211 (fecha 2026-12-13) y está diseñada para usarse con la versión Regular del modelo base Solstice 62M (release d62-1211).
 
-Los datos consisten en 11.872 tiles organizados en 371 pares de materiales. Se usaron 104 texturas de material dibujadas como rellenos de pixel art por modelos de imagen, cada una verificada para descartar marcos incrustados y recortada para repetirse sin costuras, mas 14 colores planos (incluido negro sobre blanco en ambos ordenes). Un script compone cada tile a partir de dos rellenos y una mascara de esquinas: la frontera es irregular dentro del tile y cruza cada borde por su punto medio, con una sombra de 1 píxel sobre el material inferior. Los pares son aleatorios, de modo que cada material aparece tres veces arriba y tres veces debajo. Diez materiales se reservaron por completo para evaluar generalizacion: arandanos, monedas de oro, limo verde toxico, terciopelo rojo, suelo a cuadros blanco y negro, lava naranja brillante, miel, escamas de dragon, nieve blanca y corteza de arbol.
+El entrenamiento se realizó con captions que describen cada material junto con las esquinas que ocupa en el tile, siguiendo el orden top-left, top-right, bottom-right, bottom-left. Por ejemplo: "pixel art, 32px, tileset, gold coins top-left and top-right, red velvet fabric bottom-right and bottom-left". El LoRA aprende a generar los 16 tiles del layout Wang (marching squares), donde el bit N indica qué esquinas contienen el material superior. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+
+Una innovación destacable es la capacidad de generalización a materiales no vistos durante el entrenamiento (monedas de oro, arándanos, miel, slime tóxico, nieve, lava, etc.), lo que sugiere que el modelo base ya contiene conocimiento visual suficiente y el LoRA actúa principalmente como un mecanismo de estructuración espacial del layout Wang.
 
 ## Capacidades
 
-- Generacion de tilesets de terreno de 32×32 píxeles en formato RGBA con layout Wang de 16 tiles (marching squares).
-- Composicion de dos materiales por conjunto: uno que ocupa las esquinas indicadas y otro como material de fondo.
-- Generalizacion a materiales no vistos en entrenamiento (monedas de oro, arandanos, miel, limo toxico, escamas de dragon, corteza, nieve, lava, terciopelo, tablero a cuadros).
-- Acepta colores planos ("solid black", "solid red") utiles para mascaras de layout o bases de palette-swap.
-- Coherencia de ruido: los 16 tiles se dibujan desde el mismo ruido, de modo que sus rellenos coinciden.
-- Integracion con ComfyUI mediante el nodo Pixel Art LoRA, cargando el safetensors como cualquier LoRA de Solstice.
-- Script auxiliar `make_tileset.py` que genera los 16 PNG, una hoja de sprites (`sheet.png`) y un mapa aleatorio (`map.png`) para verificar que los tiles encajan.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un adaptador de generacion de imagen.
-- Capacidades multilingues: no disponibles; los prompts de entrenamiento estan en ingles y la model card recomienda nombres de material en ese idioma.
+- Generación de tilesets de pixel art de 32×32 píxeles en formato RGBA, con 16 tiles por conjunto siguiendo el layout Wang (marching squares).
+- Generación de mapas aleatorios a partir de los tiles generados para verificar que encajan sin costuras.
+- Tres modos de muestreo: `sheet` (por defecto, los 16 tiles se dibujan juntos en una hoja con bordes compartidos), `compose` (tile0 y tile15 se dibujan para envolverse sobre sí mismos y el resto se reconstruye a partir de ellos) y `plain` (cada tile se dibuja de forma independiente).
+- Generalización a materiales no vistos en entrenamiento, incluyendo colores planos ("solid black", "solid red") útiles para máscaras de layout o bases de palette-swap.
+- Integración con ComfyUI mediante el nodo Pixel Art Tileset Sampler del repositorio Pixel Art Nodes, con los mismos tres modos y resultados idénticos píxel a píxel para la misma semilla.
+- No dispone de capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio; es exclusivamente un modelo text-to-image especializado.
 
 ## Casos de uso
 
-- Prototipado rapido de mapas en videojuegos 2D: el adaptador genera un set completo de 16 tiles que encajan entre si, lo que permite montar mapas jugables en minutos sin dibujar assets a mano. El script `make_tileset.py` produce directamente un `map.png` de prueba.
-- Generacion de variantes tematicas para un mismo bioma: partiendo de un tileset base, se cambian los nombres de material ("hierba" por "musgo", "arena" por "nieve") para obtener reskins coherentes sin rehacer la geometria de las fronteras.
-- Creacion de paletas y mascaras de layout: usando colores planos como materiales se generan tiles neutros que sirven como base para palette-swap o como mascara de composicion en el pipeline de arte.
-- Iteracion de direccion artistica: al aceptar materiales organicos (liquidos, frutas, vegetacion, minerales) con buen rendimiento, el equipo de arte puede explorar combinaciones de texturas para un tileset antes de comprometerse a dibujarlo a mano.
-- Generacion de assets para game jams y prototipos: el modelo base de 80M y un adaptador de 2,4M permiten ejecutar el pipeline en hardware modesto, adecuado para equipos pequenos o entornos con recursos limitados.
-- Integracion en ComfyUI dentro de un flujo de produccion de pixel art: el nodo Pixel Art LoRA carga el adaptador y permite encadenar la generacion de tilesets con otros nodos de postproceso (escalado nearest-neighbor, paletizado, exportacion de atlas).
-- Pruebas de generalizacion en investigacion: el conjunto de diez materiales retenidos y la metrica de corner accuracy ofrecen un banco de pruebas reproducible para estudiar la adherencia de LoRAs a restricciones espaciales.
+- Prototipado rápido de assets para videojuegos 2D: un desarrollador puede generar en segundos un tileset completo de 16 piezas para un terreno concreto (por ejemplo, "hierba" sobre "tierra") y usarlo directamente en un editor de mapas basado en autotiles Wang, acelerando la iteración de arte.
+- Generación de mapas de prueba para validar mecánicas de juego: el script `make_tileset.py` produce un `map.png` aleatorio a partir de los tiles generados, lo que permite comprobar visualmente que las uniones son correctas antes de integrar el tileset en el motor.
+- Creación de paletas y máscaras de layout: usando materiales de color plano ("solid black", "solid red") se pueden generar tilesets que sirvan como base para aplicar paletas de color o como máscaras en pipelines de post-procesado.
+- Variaciones temáticas de terrenos existentes: el LoRA generaliza a materiales no vistos, por lo que se pueden generar tilesets temáticos (por ejemplo, "monedas de oro" sobre "terciopelo rojo") para eventos estacionales o mods sin reentrenar el adaptador.
+- Integración en flujos de trabajo con ComfyUI: el nodo Pixel Art Tileset Sampler permite incorporar la generación de tilesets dentro de grafos de ComfyUI junto con otros nodos de post-procesado, facilitando pipelines reproducibles para artistas técnicos.
+- Generación de assets para juegos roguelike o procedurales: los tilesets generados se pueden usar como entrada para algoritmos de generación procedural de mapas que seleccionan cada tile según los valores de las cuatro esquinas, aprovechando que el layout Wang garantiza que cualquier par de tiles que coincida en sus esquinas compartidas encaja.
+- Exploración de materiales y estilos: los atlas de LoRA y de embeddings publicados por el autor permiten explorar visualmente los resultados antes de ejecutar el modelo, útil para seleccionar combinaciones de materiales prometedoras.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una evaluacion de corner accuracy: para cada conjunto generado, cada esquina de los 14 tiles mixtos se etiqueta segun a que material se parece mas su color (tomado de `tile15` y `tile0` de ese conjunto) y se mide la proporcion que coincide con el numero de tile; el 50% equivale al azar. Se usan dos semillas por par.
-
-| Pairs | Corner accuracy |
-|---|---:|
-| Train | dato no disponible en el extracto proporcionado |
-
-No se han publicado en la informacion disponible resultados completos de esta tabla ni benchmarks estandar (MMLU, HumanEval, GSM8K u otros), que ademas no aplican a un adaptador text-to-image.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 2,4 millones de parametros en fp32 (unos 9,6 MB) y se suma a un modelo base de 80M de parametros, por lo que el conjunto es muy ligero.
-- VRAM estimada: no disponible de forma explicita; por el tamano del modelo base (80M) cabe holgadamente en GPUs de consumo, aunque la cifra exacta depende de la implementacion de inferencia de Solstice.
-- GPU recomendadas: cualquier GPU consumer moderna deberia bastar; el entrenamiento se hizo en una sola GPU en unos 80 minutos.
-- Opciones de despliegue: el script `make_tileset.py` del repositorio y el nodo Pixel Art LoRA para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 1,0-1,4 GB de GPU si se usa el codificador de texto Solstice Prism 60M (`--text-encoder prism-60m`) en lugar del codificador por defecto, que está gated.
+- GPU recomendadas: no se especifican modelos concretos; por el rango de VRAM indicado, cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4070 o superiores.
+- Cabe en consumer GPU: sí, según el dato de 1,0-1,4 GB de VRAM con el codificador Prism 60M.
+- Opciones de despliegue: scripts propios del repositorio (`make_tileset.py`, `generate.py`), integración con ComfyUI mediante el nodo Pixel Art Tileset Sampler del repositorio Pixel Art Nodes. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión text-to-image).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros adaptadores de tileset ni con modelos text-to-image de pixel art. Como referencia interna, el propio modelo base Solstice 80M en su variante Turbo se menciona como alternativa, pero la model card advierte que sigue peor el layout de esquinas con este adaptador (los materiales se difuminan y algunas esquinas caen mal), por lo que recomienda usar la variante Regular.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base Solstice 62M y este LoRA son proyectos específicos del autor ThalisAI, y no se han encontrado referencias a alternativas directas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Las fronteras encajan por el punto medio de cada borde, pero los rellenos pueden variar ligeramente de tono entre tiles, lo que se manifiesta como cuadrados tenues en areas planas grandes.
-- Los patrones precisos son el punto debil: un tablero de ajedrez blanco y negro sale como parches de cuadros y rayas. Los materiales organicos (hierba, arena, musgo, monedas, fruta, liquidos) funcionan mejor.
-- Es un adaptador de terreno cenital: dibuja suelo y superficies planas, no paredes con altura, acantilados ni tiles isometricos.
-- La variante Turbo del modelo base degrada la adherencia al layout de esquinas; hay que usar la Regular.
-- El mirroring esta desactivado en entrenamiento porque un espejo cambia el numero de tile; cualquier aumento por volteo rompe la correspondencia con el layout Wang.
-- Los prompts de entrenamiento estan en ingles y la model card recomienda nombres de material simples y descriptivos; no hay datos sobre soporte de otros idiomas.
-- No se han publicado datos sobre sesgos, riesgo de alucinacion en el sentido de materiales inventados ni sobre el comportamiento con prompts fuera de distribucion mas alla de los materiales retenidos.
-- Licencia Apache 2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base Solstice 80M por separado.
+- El LoRA fue evaluado únicamente con la versión Regular de Solstice 62M (release d62-1211). Con la versión anterior (l62-1204) y los modelos Turbo, el seguimiento del layout de esquinas era peor: los materiales se difuminaban y algunas esquinas quedaban mal colocadas.
+- El codificador de texto por defecto está gated, lo que requiere aceptar condiciones de acceso; como alternativa se puede usar Solstice Prism 60M con `--text-encoder prism-60m`.
+- En el modo `plain`, cada tile se dibuja de forma independiente, por lo que pueden aparecer cuadrados tenues en un mapa; para tiles que encajen en cualquier mapa se recomienda el modo `sheet` (por defecto).
+- Los nombres de materiales simples funcionan mejor que descripciones complejas; el modelo lee con más fiabilidad colores y materiales.
+- No se dispone de información sobre sesgos, riesgo de alucinación, limitaciones de idioma ni restricciones adicionales de licencia más allá de Apache 2.0.
+- Al ser un LoRA de un modelo de 62M de parámetros, la calidad y diversidad de los resultados están acotadas por las capacidades del modelo base.
+- El repositorio tiene un tamaño de 0,1 GB y 0 descargas en el momento de la consulta, lo que indica que es un modelo recién publicado sin validación comunitaria extensa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-tileset-lora
-- Modelo base Solstice 80M: https://huggingface.co/ThalisAI/solstice-80m-pixel-art
+- Hugging Face: https://huggingface.co/ThalisAI/solstice-tileset-lora
+- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=tileset
+- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Repositorio ComfyUI Pixel Art Nodes: https://github.com/thalismind/comfyui-pixel-art-nodes
 - Perfil del autor en GitHub: https://github.com/thalismind
-- Nodo Pixel Art LoRA para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Lista de todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

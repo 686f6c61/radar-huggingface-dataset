@@ -2,97 +2,98 @@
 
 ## Resumen
 
-Tenet-Inkling-2-Mini-26B-A3B-Unslop-v3-loom es un paquete de despliegue en formato AMD Loom (`hrx-loom`) derivado de `thinkingmachines/Inkling-2-Mini`, un modelo Mixture-of-Experts (MoE) de 26B parametros totales con aproximadamente 3B activos por token (designacion A3B). Lo publica el desarrollador independiente mr-andrey-isachenko dentro de su linea "Tenet v3", que aplica una cirugia de pesos sobre el checkpoint base para eliminar comportamientos residuales no deseados ("unslop") y lo empaqueta para ejecutarse en sistemas AMD Ryzen AI Max+ 395 con memoria unificada de 128 GB, conocidos como "Strix Halo" (objetivo `gfx1151`).
+Tenet-Inkling-2-Mini-26B-A3B-Unslop-v3-loom es un paquete de pesos en formato AMD Loom (`.loom` + manifiesto `model.json` con hashes SHA-256) publicado por el usuario mr-andrey-isachenko, derivado del modelo base thinkingmachines/Inkling-2-Mini mediante el pipeline de "cirugía" Tenet v3 (H21 Strata Tier-Aware MoE Lancet y H22 Coupled MTP/Looped Drafter Sync). El modelo se presenta como un MoE con 26B de parámetros totales y 3B activos (A3B), con decodificación especulativa integrada y orientado a sistemas AMD Ryzen AI Max+ 395 ("Strix Halo", `gfx1151`) con 128 GB de memoria unificada.
 
-El paquete no es un modelo nuevo entrenado desde cero, sino un artefacto de inferencia: incluye programas de kernel `.loom` y un manifiesto `model.json` con bloqueo SHA-256, y su proposito es permitir ejecutar el modelo derivado `Tenet-26B-A3B-Inkling2-Unslop-v3` (distribuido en GGUF) sobre hardware AMD sin GPU discreta. La relevancia actual radica en que aborda uno de los cuellos de botella practicos del ecosistema open source: llevar un MoE de 26B a un equipo de sobremesa con memoria unificada, manteniendo paridad de layout binario con los GGUF de referencia y decodificacion especulativa.
+El paquete está diseñado para ejecutarse con `hrx-loom` (0.3.0) y `loom-serve`, con paridad binaria verificada (0 diferencias de forma y `ggml_type`) frente a loom-fun/unsloth-Inkling-2-Mini-loom. Es relevante porque ejemplifica el ecosistema emergente de despliegue local de MoE en hardware AMD con memoria unificada, y porque publica artefactos de ajuste ("unslop") y datasets propios (Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench, Tenet-Incident-SQL-RLVR) junto con un informe de sistemas con DOI.
 
-El modelo declara soporte para ingles, chino y ruso, licencia MIT y una arquitectura MoE con decodificacion especulativa mediante un drafter MTP acoplado ("H22"). No se han publicado en la informacion disponible datos de contexto maximo, numero de tokens de entrenamiento ni resultados de benchmarks.
+La información pública disponible es escasa en cuanto a arquitectura interna detallada, datos de entrenamiento y benchmarks; esta ficha refleja únicamente lo que consta en la model card y en los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) tipo transformer, derivada de `thinkingmachines/Inkling-2-Mini`; empaquetada como kernels AMD Loom (`hrx-loom`) |
-| Parametros totales | 26B (segun nomenclatura del modelo) |
-| Parametros activos | ~3B por token (designacion A3B) |
+| Arquitectura | MoE con bucle (looped MoE, K=3) según la model card; detalles internos no disponibles |
+| Parametros totales | 26B (según nombre del modelo; no confirmado en la model card) |
+| Parametros activos | 3B (A3B, según nombre del modelo; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (el paquete referencia la distribucion GGUF `Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-GGUF`); niveles concretos no disponibles |
+| Tipos de cuantizacion | no disponible (la model card menciona GGUF en el pipeline de origen y exportación LoRA 4-bit con la CLI tenet-lab, pero no lista cuantizaciones del paquete) |
 | Idiomas soportados | en, zh, ru |
 | Licencia | MIT |
-| Formato de pesos | GGUF (origen) y paquete AMD Loom (`.loom` + `model.json` con manifiesto SHA-256) |
+| Formato de pesos | AMD Loom (`.loom` + `model.json` / `model.json.lock`); derivado de GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer con capas Mixture-of-Experts, segun la designacion 26B-A3B (26.000 millones de parametros totales, aproximadamente 3.000 millones activos por token). El paquete anade dos componentes propios de la linea Tenet v3: por un lado, una cirugia de pesos denominada `H21` "Strata Tier-Aware MoE Lancet", que segun la model card congela 144 claves de loop/router con deriva 0.0; por otro, `H22` "Coupled MTP/Looped Drafter Sync", que sincroniza un drafter de decodificacion especulativa basado en Multi-Token Prediction con el modelo principal. El resultado es un MoE con bucle K=3 y decodificacion especulativa integrada.
+La model card describe un MoE con bucle ("Looped MoE K=3") en el que se han congelado 144 claves de bucle/router con deriva 0.0, y sincronización H22 MTP (multi-token prediction) para decodificación especulativa. El paquete se obtiene aplicando las técnicas Tenet v3 H21 (Strata Tier-Aware MoE Lancet) y H22 (Coupled MTP/Looped Drafter Sync) sobre los pesos de thinkingmachines/Inkling-2-Mini, y se distribuye con paridad binaria verificada frente a loom-fun/unsloth-Inkling-2-Mini-loom.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO. Los datasets citados en la model card (`Tenet-Contrast-TriAnchor`, `Tenet-Unslop-Arena-Bench`, `Tenet-Incident-SQL-RLVR`) corresponden al proceso de cirugia y evaluacion de Tenet Lab, no necesariamente al preentrenamiento del modelo base. La innovacion tecnica destacable es la verificacion de paridad de layout binario: cada tensor GGUF y su `ggml_type` se comprueba contra `loom-fun/unsloth-Inkling-2-Mini-loom` con 0 diferencias, lo que garantiza compatibilidad con el ecosistema de inferencia existente.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Los datasets referenciados en los metadatos (Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench, Tenet-Incident-SQL-RLVR) sugieren etapas de ajuste contrastivo, evaluación tipo arena y RLVR sobre tareas SQL de incidentes, pero la model card no detalla su uso ni sus hiperparámetros. La innovación técnica destacable es la integración de decodificación especulativa mediante MTP sincronizado con el bucle del MoE, junto con el formato de despliegue Loom específico para Strix Halo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en ingles, chino y ruso.
-- Modo de razonamiento con etiquetas think (el CLI de Tenet se describe como "think-safe", es decir, preserva el comportamiento de dichas etiquetas durante la cirugia).
-- Decodificacion especulativa integrada mediante drafter MTP acoplado, orientada a reducir latencia en hardware AMD.
-- Inferencia sobre memoria unificada de 128 GB en APU AMD Ryzen AI Max+ 395 (`gfx1151`), sin GPU discreta.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles en la informacion proporcionada.
+- Generación de texto en inglés, chino y ruso (idiomas declarados en los metadatos).
+- Razonamiento y ajuste "unslop" (eliminación de estilo redundante o "slop") según la nomenclatura del paquete.
+- Decodificación especulativa mediante MTP sincronizado (H22), orientada a reducir latencia en inferencia local.
+- Ejecución de MoE con bucle K=3 y claves de router congeladas, lo que sugiere comportamiento determinista en las capas de enrutamiento.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada; la model card menciona que la CLI tenet-lab es "think-safe", lo que implica manejo de etiquetas think en el pipeline, no una capacidad declarada del modelo.
+- Capacidad específica inferida por los datasets: ajuste para tareas SQL de incidentes (Tenet-Incident-SQL-RLVR), aunque no se documenta su rendimiento.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo AMD Strix Halo: el paquete esta disenado especificamente para ejecutarse con `loom-serve` sobre un Ryzen AI Max+ 395 con 128 GB de memoria unificada, lo que permite tener un MoE de 26B en un equipo de sobremesa sin GPU dedicada.
-- Asistencia de codigo y generacion de SQL en local: la existencia del dataset `Tenet-Incident-SQL-RLVR` sugiere un enfoque en tareas de generacion y correccion de SQL; el modelo puede usarse como asistente de consultas en entornos con requisitos de privacidad donde no se permite enviar datos a la nube.
-- Procesamiento multilingue ingles-chino-ruso: util para equipos que gestionan documentacion o atencion al cliente en esos tres idiomas con un unico modelo desplegado en infraestructura propia.
-- Prototipado e investigacion en MoE: al incluir kernels y manifiesto reproducible, sirve para estudiar el efecto de la cirugia de pesos y de la decodificacion especulativa sobre un MoE real, comparando con el checkpoint base.
-- Evaluacion de pipelines de cuantizacion GGUF: el paquete verifica paridad de layout binario, por lo que es un banco de pruebas para validar exportaciones GGUF y recetas de cuantizacion (`cka_quant_recipe.json`).
-- Despliegue en entornos aislados (air-gapped): la distribucion como paquete con manifiesto SHA-256 permite instalar y verificar integridad sin conexion, adecuado para laboratorios con restricciones de red.
-- Servicio de chat sobre API local: `loom-serve` expone el modelo como endpoint de chat, lo que facilita integrarlo en aplicaciones internas sin depender de proveedores externos.
+- Inferencia local en equipos AMD Strix Halo: el paquete está pensado para ejecutarse con `loom-serve` sobre Ryzen AI Max+ 395 con 128 GB de memoria unificada, aprovechando el formato `.loom` y la decodificación especulativa para servir un MoE de 26B con 3B activos en un solo equipo.
+- Asistente multilingüe en inglés, chino y ruso: el modelo declara soporte para estos tres idiomas, por lo que es adecuado para aplicaciones de chat o generación de contenido en esos mercados, siempre que se valide la calidad real por idioma.
+- Evaluación de técnicas de "unslop" y ajuste de estilo: al proceder de una línea de trabajo centrada en eliminar redundancia en las respuestas, puede usarse como referencia en experimentos de control de estilo y concisión.
+- Prototipado de decodificación especulativa con MTP: la sincronización H22 y las claves de bucle congeladas permiten estudiar el impacto del drafter acoplado en latencia y throughput sin modificar el modelo base.
+- Tareas de análisis SQL de incidentes: el dataset Tenet-Incident-SQL-RLVR sugiere ajuste para consultas SQL en contextos de incidentes; puede emplearse como base para asistentes de diagnóstico de bases de datos, con validación previa.
+- Reproducción de cirugía de pesos MoE: la model card documenta que la CLI `tenet-lab` permite reproducir el proceso en un Colab T4 de 16 GB o en local, por lo que el paquete sirve como caso de estudio reproducible de compactación y ajuste de MoE.
+- Despliegue en entornos con memoria unificada y sin GPU dedicada: al no requerir VRAM separada en Strix Halo, encaja en estaciones de trabajo o mini-PC con 128 GB de memoria compartida para cargas de inferencia moderadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el paquete esta pensado para 128 GB de memoria unificada (Ryzen AI Max+ 395, "Strix Halo", `gfx1151`). No se especifica el consumo real en otros niveles de cuantizacion.
-- GPU recomendadas: APU AMD Ryzen AI Max+ 395 con 128 GB de memoria unificada. No se documenta soporte para A100, H100 ni RTX 4090.
-- GPU de consumo: el modelo esta orientado a memoria unificada, no a GPU discreta; el autor distribuye variantes "Compact/Edge" separadas de menos de 10 GiB para GPUs de 4-16 GB, pero no corresponden a este paquete.
-- Despliegue: `hrx-loom==0.3.0` con `loom-fetch` y `loom-serve`; el ecosistema general admite llama.cpp y GGUF, pero la informacion disponible no detalla compatibilidad con vLLM, Ollama o TGI para este paquete concreto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El paquete está orientado a 128 GB de memoria unificada en AMD Ryzen AI Max+ 395 ("Strix Halo", `gfx1151`), por lo que no se especifica un requisito de VRAM dedicada.
+- GPU recomendadas: AMD Ryzen AI Max+ 395 con 128 GB de memoria unificada (objetivo declarado). No se documentan otras GPU compatibles.
+- Compatibilidad con GPU de consumo: no disponible. El formato `.loom` es específico de AMD Loom y no se indica soporte para NVIDIA u otras arquitecturas.
+- Opciones de despliegue: `hrx-loom==0.3.0` con `loom-fetch` y `loom-serve` sobre `amdgpu://`. La model card menciona también la CLI `tenet-lab` para exportar LoRA GGUF de 4 bits en 16 GB de VRAM, pero como herramienta de reproducción, no como vía de despliegue del paquete Loom.
+- Latencia y throughput estimados: no disponible. La decodificación especulativa con MTP sincronizado se presenta como mecanismo de reducción de latencia, pero sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
-|---|---|---|---|---|---|
-| Tenet-Inkling-2-Mini-26B-A3B-Unslop-v3-loom | 26B totales, ~3B activos | no disponible | MIT | GGUF + AMD Loom | Paquete especifico para Strix Halo con decodificacion especulativa |
-| `thinkingmachines/Inkling-2-Mini` (base) | 26B totales, ~3B activos | no disponible | no disponible en esta ficha | no disponible | Checkpoint original sin cirugia Tenet |
-| `loom-fun/unsloth-Inkling-2-Mini-loom` | 26B totales, ~3B activos | no disponible | MIT (kernels adaptados) | AMD Loom | Referencia de paridad binaria; sin cirugia Unslop |
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
+|---|---|---|---|---|
+| Tenet-Inkling-2-Mini-26B-A3B-Unslop-v3-loom | 26B totales / 3B activos (según nombre) | no disponible | MIT | AMD Loom (`.loom` + `model.json`) |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | no disponible |
+| loom-fun/unsloth-Inkling-2-Mini-loom | no disponible | no disponible | no disponible | AMD Loom (referencia de paridad binaria) |
+| mr-andrey-isachenko/Tenet-26B-A3B-Inkling2-Unslop-v3 | 26B totales / 3B activos (según nombre) | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparado (benchmarks) entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La model card tiene un marcado caracter promocional (enlaces a packs de pago, creditos y servicios B2B); conviene tratar las afirmaciones de calidad con cautela hasta verificar de forma independiente.
-- No hay benchmarks publicados que respalden mejoras de rendimiento frente al modelo base.
-- La cirugia "unslop" modifica pesos del checkpoint original; puede alterar comportamientos no documentados y no existe una evaluacion exhaustiva publicada de sus efectos.
-- El soporte de idiomas declarado es limitado (en, zh, ru); el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible, comun a todos los modelos de este tamano.
-- La licencia MIT del paquete se aplica a los kernels adaptados y al artefacto; la licencia del modelo base debe verificarse por separado antes de uso comercial.
-- El despliegue esta fuertemente acoplado a hardware AMD Strix Halo y a la version `hrx-loom==0.3.0`; no se documenta soporte para otras plataformas.
-- El repositorio tiene 0.0 GB y 278 descargas, lo que sugiere que los pesos reales se obtienen mediante `loom-fetch` desde artefactos referenciados, no incluidos directamente.
+- Sesgos conocidos: no disponibles; no se documenta evaluación de sesgos ni de seguridad.
+- Riesgo de alucinación: no evaluado en la información disponible; al tratarse de un ajuste "unslop" sobre un modelo base, el comportamiento factual depende del modelo original.
+- Limitaciones de contexto e idioma: solo se declaran inglés, chino y ruso; no se especifica la longitud de contexto soportada, lo que impide planificar cargas de contexto largo.
+- Restricciones de licencia: el paquete se distribuye bajo MIT, pero los pesos derivan de thinkingmachines/Inkling-2-Mini y los kernels `.loom` de loom-fun/unsloth-Inkling-2-Mini-loom (MIT); conviene verificar la licencia del modelo base antes de uso comercial.
+- Dependencia de hardware y software muy específicos: el formato `.loom` y `hrx-loom==0.3.0` están orientados a AMD Strix Halo; no hay indicios de portabilidad a CUDA, llama.cpp u Ollama.
+- Paridad binaria declarada: la model card afirma 0 diferencias de forma y `ggml_type` frente a la referencia, pero no se aportan logs de verificación en la información disponible.
+- Nomenclatura y trazabilidad: el repositorio tiene 0.0 GB de tamaño y 318 descargas, sin likes; la información técnica detallada (arquitectura, entrenamiento, benchmarks) es escasa y procede mayoritariamente de la propia model card.
+- Advertencia sobre el contenido promocional: la model card incluye enlaces a productos de pago y créditos; no constituyen documentación técnica verificable.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-Inkling-2-Mini-26B-A3B-Unslop-v3-loom
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Modelo derivado GGUF: https://huggingface.co/mr-andrey-isachenko/Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-GGUF
-- Modelo derivado (pesos): https://huggingface.co/mr-andrey-isachenko/Tenet-26B-A3B-Inkling2-Unslop-v3
-- Referencia de kernels Loom: https://huggingface.co/loom-fun/unsloth-Inkling-2-Mini-loom
+- Referencia de paridad Loom: https://huggingface.co/loom-fun/unsloth-Inkling-2-Mini-loom
+- Modelo Tenet v3 relacionado: https://huggingface.co/mr-andrey-isachenko/Tenet-26B-A3B-Inkling2-Unslop-v3
+- GGUF relacionado: https://huggingface.co/mr-andrey-isachenko/Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-GGUF
 - Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
-- PyPI: https://pypi.org/project/tenet-lab/
-- Web del proyecto: https://tenet-lab.org
-- Foundry: https://foundry.tenet-lab.org
-- AMD Loom: https://loom-fun.dev
-- Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
-- Systems Report (DOI): https://doi.org/10.5281/zenodo.24845085
-- Coleccion HF Tenet v3: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v3-strata-and-tier-aware-moe-lancet-h21-h22-6b095c687e525659415bd6f1
 - Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- PyPI: https://pypi.org/project/tenet-lab/
+- Informe de sistemas (DOI): https://doi.org/10.5281/zenodo.24845085
+- Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
+- Sitio web: https://tenet-lab.org
+- Colección HF Tenet v3: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v3-strata-and-tier-aware-moe-lancet-h21-h22-6b095c687e525659415bd6f1
+- AMD Loom: https://loom-fun.dev

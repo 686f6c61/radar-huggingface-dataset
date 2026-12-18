@@ -2,96 +2,86 @@
 
 ## Resumen
 
-El modelo `debyzebua/ibm-hr-employee-attrition` es un clasificador tabular binario entrenado con scikit-learn para predecir la rotacion de empleados (attrition) a partir de caracteristicas laborales y demograficas. Lo publica el usuario de Hugging Face debyzebua como proyecto de evaluacion final (UAS) de la asignatura Business Data Science, y no se trata de un modelo de lenguaje ni de una red neuronal profunda, sino de una regresion logistica serializada con joblib sobre el dataset publico IBM HR Analytics Employee Attrition & Performance.
+`debyzebua/ibm-hr-employee-attrition` es un clasificador binario tabular publicado en Hugging Face por el usuario debyzebua. Su objetivo es predecir la rotación de empleados (attrition) a partir de 31 variables demográficas y laborales del conocido dataset IBM HR Analytics Employee Attrition & Performance. No es un modelo de lenguaje: se serializa en formato joblib y se ejecuta con scikit-learn 1.6.1.
 
-El modelo resuelve un problema acotado de clasificacion supervisada: dado un conjunto de 45 caracteristicas codificadas (edad, ingresos mensuales, satisfaccion laboral, horas extra, anos en la empresa, etc.), estima la probabilidad de que un empleado abandone la organizacion. Su interes practico es limitado fuera del ambito academico, pero resulta ilustrativo como ejemplo de pipeline tabular completo con preprocesado, escalado y serializacion de artefactos.
+El modelo se entrenó sobre las 1470 filas del dataset de Kaggle y reporta métricas perfectas (accuracy, precision, recall y F1 de 1.0000) en el conjunto de prueba, lo que constituye una señal de alerta clara de sobreajuste o fuga de datos. El repositorio ocupa 0.0 GB, no tiene descargas ni likes, y la model card está redactada en indonesio.
 
-La relevancia actual del artefacto es escasa: cuenta con cero descargas y cero likes, un tamano de repositorio practicamente nulo (0.0 GB) y una unica version publicada. No emplea arquitectura transformer ni dispone de contexto, tokenizador ni pesos en safetensors o GGUF. Es, en la practica, un modelo de juguete para demostracion educativa.
+Su relevancia es limitada: sirve como ejemplo didáctico de pipeline de clasificación tabular, pero no es apto para producción sin una revalidación exhaustiva y sin corregir la fuga de información que sugiere el resultado perfecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica (scikit-learn 1.6.1) |
-| Parametros totales | no disponible (coeficientes de regresion logistica sobre 45 caracteristicas; el numero exacto no se detalla) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular, sin contexto secuencial) |
-| Tipos de cuantizacion | no disponible (joblib no soporta cuantizacion; requiere el escalador y el codificador asociados) |
-| Idiomas soportados | id (indonesio) |
+| Arquitectura | No disponible (clasificador tabular de scikit-learn, tipo concreto no especificado) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Indonesio (etiqueta del repo); los datos son numéricos y categóricos en inglés |
 | Licencia | MIT |
-| Formato de pesos | joblib (`model_saya.joblib`, `scaler.joblib`, `feature_names.joblib`, `metadata.joblib`) |
+| Formato de pesos | joblib (serialización de scikit-learn) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una regresion logistica con regularizacion L2, configurada con los hiperparametros `{'C': 0.01, 'class_weight': None, 'solver': 'liblinear'}`. El pipeline incluye codificacion de variables categoricas (BusinessTravel, Department, EducationField, Gender, JobRole, MaritalStatus, OverTime) y escalado de variables numericas, resultando en 45 caracteristicas de entrada tras el encoding. El modelo se serializa junto con el escalador y la lista de nombres de caracteristicas para garantizar la coherencia en inferencia.
+No se especifica el algoritmo concreto (regresión logística, random forest, gradient boosting, etc.) ni los hiperparámetros. La model card solo indica que se trata de una clasificación binaria sobre la variable objetivo `Attrition` (Yes/No) y que se usó scikit-learn 1.6.1. El dataset de entrenamiento es el IBM HR Analytics Employee Attrition & Performance, con 1470 filas y 31 características de entrada.
 
-El entrenamiento se realiza sobre el dataset IBM HR Analytics Employee Attrition & Performance, con 1470 observaciones y la variable objetivo `Attrition` binarizada (0 = No, 1 = Yes). No se documenta el numero de tokens (no aplica), la composicion del dataset mas alla de su origen en Kaggle, ni si se aplicaron tecnicas de reequilibrado, validacion cruzada estratificada o ajuste de umbral. El autor menciona una busqueda de hiperparametros con cross-validation, cuyo mejor score reportado es 1.0000.
+No se documenta el proceso de partición train/test, validación cruzada, ni técnicas de preprocesado (codificación de categóricas, escalado, tratamiento de desbalance). Tampoco hay información sobre calibración de probabilidades ni sobre selección de umbral. La aparición de `AttritionBin` como feature de entrada, junto con la variable objetivo `Attrition`, sugiere una posible fuga de datos que explicaría las métricas perfectas reportadas.
 
 ## Capacidades
 
-- Clasificacion binaria tabular: predice si un empleado presenta patron de riesgo de attrition (0/1).
-- Entrada estructurada: requiere las 45 caracteristicas codificadas en el orden y formato esperados por el escalador y el codificador.
-- Analisis de riesgo a nivel individual: permite priorizar empleados con mayor probabilidad estimada de abandono.
-- Integracion en Python: se carga con `joblib.load` y se usa como cualquier estimador de scikit-learn (`predict`, `predict_proba`).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
-- No dispone de capacidades multimodales (vision, audio) ni de modo thinking.
-- Capacidad multilingue: no aplica; las etiquetas y el contexto del dataset estan en indonesio/ingles.
+- Clasificación binaria tabular: predice si un empleado abandonará la empresa (Yes) o permanecerá (No).
+- Procesamiento de 31 características mixtas (numéricas y categóricas) relacionadas con demografía, salario, satisfacción, antigüedad y condiciones laborales.
+- Inferencia local mediante joblib y scikit-learn, sin necesidad de GPU.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión ni audio.
+- No soporta tool calling, function calling ni agentes.
+- No tiene capacidades multilingües en sentido estricto: los valores categóricos del dataset están en inglés.
 
 ## Casos de uso
 
-- Analisis exploratorio de rotacion en RRHH: cargar el modelo y el escalador para puntuar una plantilla historica y contrastar la probabilidad estimada con las bajas reales, como ejercicio de validacion del pipeline.
-- Docencia y formacion en ciencia de datos: usar el repositorio como ejemplo reproducible de pipeline tabular completo (encoding, escalado, regresion logistica, serializacion con joblib) en un curso de Business Data Science.
-- Prototipado de un panel de riesgo: integrar `predict_proba` en un notebook o script para generar una lista ordenada de empleados con mayor probabilidad de attrition y revisarla manualmente con RRHH.
-- Pruebas de integracion de artefactos joblib: verificar en un entorno de CI que el modelo, el escalador y la lista de caracteristicas se cargan y producen predicciones coherentes con la version de scikit-learn fijada (1.6.1).
-- Comparacion de algoritmos en un trabajo academico: emplear la regresion logistica como linea base frente a otros clasificadores (random forest, gradient boosting) sobre el mismo dataset IBM HR.
-- Simulacion de escenarios contrafactuales: modificar variables como `OverTime` o `MonthlyIncome` en un registro y observar como cambia la probabilidad estimada, siempre con caracter ilustrativo y sin valor causal.
+- Análisis exploratorio de rotación en RRHH: el modelo puede usarse como punto de partida para identificar qué variables correlacionan con el abandono, siempre que se audite antes la fuga de datos.
+- Prototipado docente: sirve para ilustrar un flujo completo de clasificación tabular con scikit-learn, joblib y Hugging Face Hub en cursos de machine learning.
+- Pruebas de integración de pipelines: útil para validar que un sistema de inferencia batch puede cargar un artefacto joblib desde el Hub y devolver predicciones.
+- Reproducción de tutoriales: coincide con el dataset clásico de Kaggle, por lo que encaja en cuadernos de ejemplo sobre attrition prediction.
+- Evaluación de riesgos de fuga de datos: el caso reportado de métricas perfectas lo convierte en un ejemplo útil para enseñar a detectar leakage en pipelines de clasificación.
+- Base para reentrenamiento: puede servir como referencia inicial para construir un modelo de attrition más robusto con partición estratificada, validación cruzada y métricas realistas.
 
 ## Benchmarks y rendimiento
 
-El autor reporta las siguientes metricas sobre el conjunto de test, sin detallar el tamano de la particion ni si hubo fuga de datos:
+Resultados reportados por el autor en el conjunto de prueba:
 
-| Metrica | Valor reportado |
-|---|---:|
+| Metrica | Valor |
+|---|---|
 | Accuracy | 1.0000 |
 | Precision | 1.0000 |
 | Recall | 1.0000 |
-| F1-score | 1.0000 |
-| Mejor score de cross-validation | 1.0000 |
+| F1-Score | 1.0000 |
 
-No se han publicado resultados comparativos con otros modelos en la informacion disponible. Los valores perfectos en todas las metricas son altamente sospechosos y sugieren fuga de informacion (por ejemplo, inclusion de `AttritionBin` como caracteristica de entrada, que aparece listada entre las features numericas) o una particion de evaluacion inadecuada. No deben interpretarse como rendimiento real en produccion.
+No se han publicado resultados de benchmarks adicionales ni comparaciones con otros modelos en la información disponible. Las métricas perfectas son sospechosas y probablemente reflejan fuga de datos o una partición inadecuada; no deben interpretarse como rendimiento real en producción.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB; el modelo es una regresion logistica serializada en joblib y se ejecuta en CPU.
-- GPU recomendadas: no aplica; no requiere aceleracion por hardware.
-- Cabe en cualquier equipo consumer: basta con CPU, unos pocos MB de RAM y Python con scikit-learn 1.6.1 y joblib instalados.
-- Opciones de despliegue: script Python, notebook Jupyter, API ligera con FastAPI o Flask, o integracion en un pipeline de scikit-learn. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada; en la practica seran del orden de microsegundos a milisegundos por prediccion en CPU.
+- VRAM estimada: no aplica; es un modelo tabular de scikit-learn que se ejecuta en CPU.
+- GPU recomendadas: no aplica; no requiere GPU.
+- Cabe en cualquier CPU consumer; el repositorio ocupa 0.0 GB.
+- Opciones de despliegue: carga directa con joblib en Python, o exposición mediante FastAPI, Flask o un servicio batch. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles; dependen del tamaño del clasificador subyacente y del hardware, pero para 1470 filas serían del orden de milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| debyzebua/ibm-hr-employee-attrition | Regresion logistica tabular | no disponible | no aplica | MIT | Hugging Face (0 descargas) |
-| Alternativas de clasificacion tabular sobre el mismo dataset (random forest, XGBoost, LightGBM) | Ensemble de arboles | no disponible | no aplica | variable | Requieren entrenamiento propio |
-| Modelos de lenguaje de proposito general (p. ej. Llama, Mistral) | Transformer | miles de millones | miles de tokens | variable | Hugging Face |
-
-No se dispone de comparativas publicadas con modelos equivalentes en la informacion proporcionada. Cualquier comparacion cuantitativa con otros clasificadores tabulares exigiria reentrenar y evaluar sobre el mismo split, algo que el autor no documenta.
+No disponible. No se han identificado en la información proporcionada modelos comparables de clasificación tabular de attrition publicados en Hugging Face con los que contrastar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Metricas perfectas (1.0000 en accuracy, precision, recall y F1) que indican probable fuga de datos; la feature `AttritionBin` aparece listada como entrada y es una derivacion directa del target.
-- El modelo no generaliza: entrenado sobre 1470 filas de una unica empresa simulada (IBM HR), no es representativo de plantillas reales.
-- Riesgo de sesgos: el dataset incluye variables sensibles como `Gender`, `Age` y `MaritalStatus`; su uso en decisiones laborales puede constituir discriminacion y vulnerar normativa de proteccion de datos y no discriminacion.
-- No debe usarse para decisiones reales de despido, promocion o contratacion; su unico proposito documentado es academico.
-- Dependencia estricta de la version de scikit-learn (1.6.1) y de los artefactos `scaler.joblib` y `feature_names.joblib`; cargarlo sin ellos o con otra version puede romper la inferencia.
-- Idioma: el contexto y la documentacion estan en indonesio; no hay soporte multilingue ni localizacion de etiquetas.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
-- Cero descargas y cero likes: no hay evidencia de uso ni validacion por parte de la comunidad.
+- Métricas perfectas (1.0000 en todas las medidas) que sugieren sobreajuste severo o fuga de datos; no son creíbles en un problema real de attrition con 1470 filas.
+- La presencia de `AttritionBin` como feature de entrada, junto con la variable objetivo `Attrition`, es un indicio fuerte de leakage.
+- No se documenta el algoritmo, los hiperparámetros, la partición train/test ni el preprocesado, lo que impide reproducir o auditar el entrenamiento.
+- El dataset IBM HR es sintético y pequeño (1470 filas), por lo que el modelo no generaliza a plantillas reales de empresa.
+- Sesgos potenciales derivados de variables sensibles incluidas como features (Gender, MaritalStatus, Age), con implicaciones legales y éticas en decisiones de RRHH.
+- Licencia MIT permite uso comercial, pero el modelo no está validado para producción y su uso en decisiones de despido o retención conlleva riesgo legal y ético.
+- La model card está en indonesio y la etiqueta de idioma del repo es `id`, lo que puede dificultar su integración en equipos hispanohablantes o angloparlantes.
+- Repositorio sin descargas ni likes; no hay evidencia de uso o mantenimiento por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/debyzebua/ibm-hr-employee-attrition
+- Hugging Face: https://huggingface.co/debyzebua/ibm-hr-employee-attrition
 - Dataset original en Kaggle: https://www.kaggle.com/datasets/pavansubhasht/ibm-hr-analytics-attrition-dataset
-- Documentacion de scikit-learn: https://scikit-learn.org/stable/
-- Documentacion de joblib: https://joblib.readthedocs.io/

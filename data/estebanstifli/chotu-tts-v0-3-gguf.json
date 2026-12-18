@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "estebanstifli/Chotu-TTS-v0.3-GGUF",
+  "slug": "estebanstifli-chotu-tts-v0-3-gguf",
+  "author": "estebanstifli",
+  "url": "https://huggingface.co/estebanstifli/Chotu-TTS-v0.3-GGUF",
+  "created_at": "2026-12-18T14:48:34.000Z",
+  "updated_at": "2026-12-18T14:54:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "audio.cpp",
+    "text-to-speech",
+    "cpu",
+    "fp32",
+    "streaming",
+    "en",
+    "base_model:KingNish/Chotu-TTS-v0.3",
+    "base_model:quantized:KingNish/Chotu-TTS-v0.3",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 884817,
+  "parameters_human": "884817",
+  "storage_bytes": 3691648,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": "KingNish/Chotu-TTS-v0.3",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

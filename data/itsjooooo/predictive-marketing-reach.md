@@ -2,84 +2,79 @@
 
 ## Resumen
 
-Predictive Marketing Reach es un modelo de regresion tabular publicado por el usuario itsjooooo en Hugging Face, disenado para predecir el alcance de mercado (`market_reach`) de campanas de marketing en el sector retail y comercio electronico. No se trata de un modelo de lenguaje ni de una red neuronal profunda: es un artefacto de scikit-learn serializado con `joblib` que estima el numero de clientes unicos alcanzados por una campana a partir de variables como el gasto publicitario, el precio, la tasa de descuento, la region, el canal, la categoria de producto y el segmento de cliente.
+Predictive Marketing Reach es un modelo de regresion tabular desarrollado por el usuario itsjooooo y publicado en Hugging Face. Su objetivo es predecir el alcance de mercado (`market_reach`), es decir, el numero estimado de clientes unicos alcanzados por una campana de marketing en retail y comercio electronico. Esta pensado para que responsables de marketing y toma de decisiones simulen escenarios de asignacion de presupuesto publicitario (`ad_spend`), tasas de descuento (`discount_rate`) y segmentos de producto y cliente.
 
-El modelo se entrena sobre un dataset tabular de 6.000 filas (5.765 tras limpieza) denominado "Marketing Campaigns Selected Performance Data", con 8 caracteristicas de entrada mas un identificador y la variable objetivo. Su proposito es permitir a gestores de marketing simular escenarios de asignacion presupuestaria y segmentacion para optimizar el retorno de la inversion publicitaria.
-
-Es relevante unicamente como ejemplo de publicacion de un pipeline de regresion clasico en Hugging Face, no como un modelo de IA generativa. El rendimiento reportado es modesto (R² de 0,2547 y MAE de 164,01), lo que indica una capacidad explicativa limitada y un uso apropiado solo en contextos exploratorios o educativos.
+No es un modelo de lenguaje ni una red neuronal profunda: se trata de un estimador de regresion clasico de scikit-learn (version 1.6.1) serializado con `joblib`, entrenado sobre un conjunto tabular de 6.000 filas (5.765 tras eliminar filas con el objetivo vacio) con 8 caracteristicas de entrada. El rendimiento reportado es modesto: R² de 0,2547 y MAE de 164,01 sobre un conjunto de test del 20 %. Su relevancia es limitada y practica: sirve como ejemplo de pipeline de regresion tabular reproducible, no como solucion de produccion de alto rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion tabular clasica (scikit-learn 1.6.1), algoritmo concreto no disponible |
-| Parametros totales | no disponible (modelo no neuronal) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | no aplica (serializacion joblib) |
-| Idiomas soportados | id (indonesio; etiqueta de idioma del repositorio) |
+| Arquitectura | Regresion tabular clasica de scikit-learn (tipo de estimador concreto no disponible) |
+| Parametros totales | No disponible (modelo no neuronal; no aplica el concepto de parametros) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica (modelo tabular, no secuencial) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | Ingles (etiqueta `language: en` en la model card; la metadata de Hugging Face indica `id`) |
 | Licencia | MIT |
-| Formato de pesos | joblib (modelo, scaler, feature_names y metadata en archivos separados) |
+| Formato de pesos | `joblib` (`model_saya.joblib`, `scaler.joblib`, `feature_names.joblib`, `metadata.joblib`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un regresor tabular construido con scikit-learn 1.6.1. La model card no especifica el algoritmo concreto empleado (podria ser regresion lineal, ridge, random forest, gradient boosting u otro). El pipeline incluye un escalador (`scaler.joblib`) y una lista de nombres de caracteristicas (`feature_names.joblib`), lo que sugiere un preprocesamiento con codificacion de variables categoricas y escalado numerico antes de la prediccion.
+El modelo es un regresor tabular construido con scikit-learn 1.6.1. La model card no especifica el algoritmo concreto (por ejemplo, regresion lineal, bosque aleatorio, gradient boosting o red neuronal MLP); solo indica que se trata de una tarea de regresion y que se acompaña de un `scaler` para normalizar las variables de entrada. Las 8 caracteristicas de entrada son `ad_spend`, `price`, `discount_rate`, `campaign_year`, `campaign_month`, `region`, `channel`, `product_category` y `customer_segment` (la model card lista 9 filas en la tabla de features aunque menciona 8 caracteristicas principales, lo que sugiere que las variables de fecha se derivan de una unica columna original).
 
-El entrenamiento se realizo sobre 5.765 filas tras eliminar registros con valor objetivo vacio, a partir de un conjunto original de 6.000. Las caracteristicas de entrada son: `ad_spend`, `price`, `discount_rate`, `campaign_year`, `campaign_month` (extraidos de la fecha), `region` (North, East, West, Central, South), `channel` (Social Media, Search, Email, Affiliate, TV, Influencer), `product_category` y `customer_segment`. No se menciona el uso de validacion cruzada, ajuste de hiperparametros, tecnicas de regularizacion ni pesos por clase. La evaluacion se realizo sobre un 20% de datos de prueba.
+El entrenamiento se realizo sobre el dataset "Marketing Campaigns Selected Performance Data", con 6.000 filas antes del preprocesado y 5.765 tras eliminar registros con el objetivo ausente. Se aplico una division 80/20 para entrenamiento y test. No se documenta el uso de tecnicas de regularizacion, validacion cruzada, seleccion de hiperparametros ni ajuste de sesgo; tampoco se menciona ningun tipo de refinamiento posterior al entrenamiento.
 
 ## Capacidades
 
-- Prediccion de regresion continua: estima el valor de `market_reach` (numero de clientes unicos alcanzados) a partir de 8 caracteristicas de entrada.
-- Simulacion de escenarios de asignacion presupuestaria: permite variar `ad_spend`, `discount_rate` y segmentacion para observar el impacto estimado en el alcance.
-- Procesamiento de variables categoricas: soporta regiones, canales, categorias de producto y segmentos de cliente predefinidos.
-- Extraccion de caracteristicas temporales: utiliza anio y mes de la campana como entradas numericas.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni capacidades multilingues.
-- No dispone de modo de razonamiento ni de etiquetas think.
+- Prediccion de regresion continua: estima el numero de clientes unicos alcanzados (`market_reach`) a partir de variables de campana.
+- Simulacion de escenarios: permite variar `ad_spend`, `discount_rate`, `region`, `channel`, `product_category` y `customer_segment` para explorar el impacto en el alcance.
+- Manejo de variables categoricas y numericas: la model card indica que requiere codificacion y escalado previos mediante el `scaler` incluido.
+- Sin soporte de tool calling, function calling ni agentes: es un modelo tabular, no un modelo de lenguaje.
+- Sin capacidades multilingues, de vision, audio ni modo de razonamiento extendido.
+- Carga sencilla en Python mediante `joblib.load`, con artefactos separados para modelo, escalador, nombres de caracteristicas y metadatos.
 
 ## Casos de uso
 
-- Planificacion de presupuesto publicitario: un gestor puede introducir distintos niveles de `ad_spend` y `discount_rate` para estimar el alcance esperado antes de comprometer gasto, usando el modelo como herramienta de simulacion rapida.
-- Comparacion de canales de marketing: dado un presupuesto fijo, se puede evaluar el alcance estimado por canal (Social Media, Search, Email, Affiliate, TV, Influencer) y priorizar la inversion.
-- Segmentacion por region: permite estimar el alcance en cada region (North, East, West, Central, South) para decidir donde concentrar una campana.
-- Analisis de sensibilidad a descuentos: variando `discount_rate` se puede observar la relacion estimada entre profundidad de descuento y alcance, util para calibrar promociones.
-- Priorizacion de categorias de producto: comparar el alcance estimado entre categorias de producto y segmentos de cliente para orientar el catalogo promocionado.
-- Prototipado educativo de pipelines de regresion: sirve como ejemplo reproducible de serializacion y despliegue de un modelo scikit-learn con scaler y metadata en Hugging Face.
-- Analisis exploratorio de estacionalidad: usando `campaign_month` y `campaign_year` se pueden explorar patrones temporales estimados de alcance.
+- Planificacion de presupuesto publicitario: introduciendo distintos valores de `ad_spend` y `discount_rate` para una region y canal concretos, el modelo devuelve una estimacion de alcance que ayuda a comparar asignaciones antes de lanzar la campana.
+- Priorizacion de canales de marketing: fijando presupuesto y segmento, se pueden evaluar canales alternativos (redes sociales, busqueda, email, afiliacion, television, influencers) para identificar cual predice mayor alcance.
+- Analisis de sensibilidad a descuentos: variando `discount_rate` de forma controlada se observa la respuesta estimada del alcance, util para decidir si un descuento adicional justifica el coste.
+- Segmentacion de clientes: comparando `customer_segment` y `product_category` se estima que combinaciones de producto y publico generan mayor alcance esperado.
+- Prototipado de pipelines de marketing analytics: sirve como referencia reproducible de un flujo completo (carga con `joblib`, escalado, prediccion) para equipos que quieran montar su propio modelo tabular.
+- Evaluacion academica o didactica: por su simplicidad y su licencia MIT, es adecuado como ejemplo de regresion con metricas R² y MAE en cursos o talleres de ciencia de datos aplicada a marketing.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| R² Score (test, 20%) | 0,2547 |
-| Mean Absolute Error (MAE) | 164,01 |
+| R² (conjunto de test, 20 %) | 0,2547 |
+| MAE (conjunto de test) | 164,01 |
 
-No se han publicado resultados comparativos con otros modelos en la informacion disponible. El R² de 0,2547 indica que el modelo explica aproximadamente el 25,5% de la varianza del alcance, lo que supone una capacidad predictiva limitada.
+No se han publicado resultados de benchmarks adicionales ni comparaciones con otros modelos en la informacion disponible. El R² de 0,2547 indica que el modelo explica aproximadamente el 25 % de la varianza del objetivo, lo que sugiere un ajuste bajo para uso en produccion sin mejoras.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo no requiere GPU.
-- CPU: cualquier procesador convencional es suficiente para inferencia; el coste computacional es minimo.
-- GPU recomendadas: no aplica.
-- Cabe en GPU consumer: no aplica (no usa GPU).
-- Despliegue: carga mediante `joblib` en Python con scikit-learn 1.6.1; puede servirse con Flask, FastAPI, BentoML o integrarse en notebooks y scripts.
-- Latencia y throughput: no disponibles; al tratarse de un regresor tabular, la inferencia es del orden de microsegundos a milisegundos por muestra en CPU.
-- Almacenamiento: el repositorio ocupa 0,0 GB segun Hugging Face, por lo que los artefactos son muy ligeros.
+- VRAM: no aplica; es un modelo tabular de scikit-learn que se ejecuta en CPU.
+- GPU recomendadas: no aplica; no requiere GPU.
+- Cabe en cualquier equipo consumer: si, en CPU, con requisitos de memoria minimos (del orden de megabytes para los artefactos `joblib`).
+- Opciones de despliegue: carga directa en Python con `joblib`; puede envolverse en una API (FastAPI, Flask) o integrarse en un pipeline de datos. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada; en modelos tabulares de este tamano suelen ser del orden de milisegundos por prediccion en CPU, pero no hay datos publicados.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado modelos comparables de la misma categoria (regresion tabular para marketing) en la informacion disponible.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni resultados de benchmarks frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Rendimiento predictivo bajo: un R² de 0,2547 implica que la mayor parte de la varianza del alcance no queda explicada por las variables de entrada.
-- Deriva temporal: el modelo se entrena con datos historicos; cambios en tendencias de mercado, estacionalidad extrema o algoritmos de plataformas publicitarias pueden degradar la precision.
-- Correlacion no implica causalidad: la relacion entre `ad_spend` y `market_reach` es asociativa, no causal; no debe usarse para inferir el efecto causal de aumentar el gasto.
-- Valores extremos: al ser un modelo de regresion, entradas fuera de rango (outliers) pueden producir estimaciones poco realistas, incluidos valores negativos de alcance.
-- Cobertura limitada de categorias: las variables categoricas solo admiten los valores vistos en entrenamiento; valores nuevos requieren reentrenamiento o codificacion especifica.
-- Idioma: la documentacion y el contexto del modelo estan en indonesio; no es un modelo multilingue.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero no hay garantias de idoneidad para produccion.
-- No es un modelo de lenguaje: no debe evaluarse ni desplegarse como si lo fuera; su ambito es exclusivamente la regresion tabular.
+- Rendimiento bajo: un R² de 0,2547 y un MAE de 164,01 indican capacidad predictiva limitada; no es adecuado para decisiones de negocio de alto impacto sin validacion adicional.
+- Deriva temporal: el modelo se entreno sobre un dataset historico concreto; cambios en tendencias de mercado, estacionalidad o algoritmos de plataformas publicitarias pueden degradar la precision.
+- Correlacion frente a causalidad: la relacion positiva entre `ad_spend` y `market_reach` es asociativa, no causal; no debe interpretarse como que aumentar el gasto garantiza mayor alcance.
+- Predicciones fuera de rango: al ser un regresor, puede producir valores negativos o poco realistas ante entradas atipicas fuera del dominio de entrenamiento.
+- Inconsistencia de idioma: la model card declara `en` pero la metadata de Hugging Face indica `id`; conviene verificar el idioma real de los datos.
+- Dependencia de version: el modelo se construyo con scikit-learn 1.6.1; versiones distintas pueden provocar incompatibilidades al cargar los artefactos `joblib`.
+- Licencia MIT: permite uso comercial y modificacion con atribucion; no obstante, la ausencia de documentacion sobre el dataset original limita la evaluacion de riesgos de datos.
+- Sin mantenimiento aparente: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de soporte o actualizaciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/itsjooooo/predictive-marketing-reach
+- Hugging Face: https://huggingface.co/itsjooooo/predictive-marketing-reach

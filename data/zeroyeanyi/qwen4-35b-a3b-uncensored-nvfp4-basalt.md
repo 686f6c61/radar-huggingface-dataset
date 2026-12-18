@@ -2,107 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt es un paquete de pesos en formato `.basalt` para el motor de inferencia Basalt, derivado por conversion directa del checkpoint NVFP4 `dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4`. El modelo subyacente es un transformer de tipo Mixture-of-Experts (arquitectura `qwen4exp`) con 35 mil millones de parametros totales y aproximadamente 4 mil millones activos por token, afinado para eliminar los filtros de rechazo del modelo base Qwen4-35B-A3B. Lo publica el usuario ZeroYeanyi como empaquetado listo para servir, no como un nuevo entrenamiento.
+Qwen4-35B-A3B-Uncensored-NVFP4-Basalt es un paquete de modelo en formato `.basalt` (un unico archivo de 41,11 GiB) creado por el usuario ZeroYeanyi para el motor de inferencia Basalt. Se obtiene por conversion del checkpoint `dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4`, que a su vez deriva del modelo base `Qwen/Qwen4-35B-A3B`, un transformer de mezcla de expertos (MoE) con 35.000 millones de parametros totales y aproximadamente 4.000 millones activos por token.
 
-La relevancia de esta ficha es fundamentalmente practica: el autor reporta ejecutar el modelo a 120-129,6 tok/s de decodificacion y 3236 tok/s de prefill en una GPU de portatil con solo 12 GB de VRAM (RTX 5070 Ti Laptop), gracias a la cuantizacion NVFP4 de los expertos y a una capa de decodificacion especulativa MTP incluida en el paquete. Es, por tanto, un ejemplo de como un MoE de 35B puede caber y rendir en hardware de consumo de gama alta reciente.
+La propuesta principal es el rendimiento en hardware de gama consumer con poca VRAM: el autor reporta 150-200 tokens por segundo en una GPU NVIDIA Blackwell de 12 GB (RTX 5070 Ti Laptop) acompanada de 32 GB de RAM, gracias a que el paquete incluye pesos en NVFP4, una capa de borrador MTP para decodificacion especulativa y un codificador visual. La variante "Uncensored" implica que se han reducido o eliminado las capas de rechazo del modelo original, algo relevante para quien necesite respuestas sin filtros editoriales, pero tambien un riesgo importante en produccion.
 
-La contrapartida es una dependencia de hardware muy estricta: Basalt requiere instrucciones FP4 nativas de la arquitectura Blackwell (sm_120), de modo que las GPU Ampere y Ada (series RTX 30 y 40) no pueden ejecutarlo. Ademas, la licencia del checkpoint upstream (DealignAI Community Model License v0.3) restringe el hosting de inferencia para terceros.
+El modelo esta orientado a generacion de texto en chino e ingles, con capacidad de vision opcional, y su licencia (DealignAI Community Model License v0.3) permite uso personal, de investigacion y comercial interno, pero exige un acuerdo separado con DealignAI para ofrecer inferencia alojada a terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE, familia `qwen4exp`, 40 capas, 256 expertos (8 activos por token), PLE de ancho 128 |
-| Parametros totales | 35B (aproximado, segun denominacion del modelo) |
-| Parametros activos | ~4B (denominacion A3B; la model card indica 4B activos) |
-| Longitud de contexto | Hasta 131072 tokens en el ejemplo de servicio (`--max-context 131072`); mediciones realizadas a 8K |
-| Tipos de cuantizacion | NVFP4 en expertos; int8 en KV cache (`--kv int8`); copias int8/fp8 de cabeza y proyecciones (`head_i8`, `hc_fp8`) |
+| Arquitectura | Transformer MoE (`qwen4exp`), 40 capas, 256 expertos con 8 activos por token, PLE de ancho 128 |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | Aproximadamente 4.000 millones (4B, segun el nombre A3B del checkpoint) |
+| Longitud de contexto | Hasta 131.072 tokens (valor usado en el ejemplo de despliegue con `--max-context 131072`) |
+| Tipos de cuantizacion | NVFP4 para pesos de expertos y KV cache; int8 para la cabeza de salida; FP8 para proyecciones |
 | Idiomas soportados | Chino (zh) e ingles (en) |
-| Licencia | DealignAI Community Model License v0.3 (base Qwen4-35B-A3B en Apache 2.0) |
-| Formato de pesos | `.basalt` (paquete unico de 41,11 GiB), no safetensors ni GGUF |
-| Tamano del repositorio | 44,7 GB |
-| Vision | Codificador visual incluido en el paquete; desactivado por defecto (`--vision off`), activable con `--vision dynamic` |
-| Decodificacion especulativa | Capa MTP incluida (`--spec 8`), desactivable con `--spec 0` |
-| Motor de inferencia | Basalt (licencia MIT) |
+| Licencia | DealignAI Community Model License v0.3 (modelo base Qwen4-35B-A3B bajo Apache 2.0) |
+| Formato de pesos | `.basalt` (archivo unico propietario del motor Basalt), con pesos NVFP4, GGUF interno para tensores residuales, capa MTP y torre de vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos de 40 capas con 256 expertos y 8 expertos activos por token, identificado internamente como `qwen4exp`. El checkpoint upstream incorpora una tabla PLE de ancho 128, dato relevante porque difiere de la del paquete oficial de Qwen (ancho 160), lo que indica que el modelo uncensored no es un simple fine-tuning del original sino una variante con estructura propia. El paquete Basalt conserva la estructura del checkpoint: capas densas, pesos de expertos en NVFP4 con su fichero de layout, tensores del resto del modelo en formato GGUF interno, tokenizer y chat template, capa de borrador MTP y torre de vision.
+El modelo es un transformer de mezcla de expertos con 40 capas y 256 expertos, de los cuales se activan 8 por token. El checkpoint original ha sido cuantizado a NVFP4 (formato de 4 bits con escalado por bloque disenado para las instrucciones FP4 de las GPU Blackwell, sm_120). El paquete `.basalt` no modifica los valores de los pesos: es una conversion de formato que reorganiza los tensores en secciones diferenciadas (dense, experts con su layout de bloques, tensores GGUF para el resto del modelo de lenguaje, cabeza int8 y proyecciones FP8).
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO) del checkpoint upstream en la informacion proporcionada. El proceso de conversion documentado es puramente de formato: `tools/convert/convert.py` transforma el checkpoint en un paquete `.basalt` sin alterar los valores de los pesos, y el autor advierte explicitamente de que no debe usarse `--sections-from` con el paquete oficial por la discrepancia de ancho de la tabla PLE.
+El paquete anade dos componentes que no estan presentes en un GGUF convencional: una capa MTP (Multi-Token Prediction) usada como borrador para decodificacion especulativa, activada con `--spec 8`, y una torre de vision con su proyeccion, activable con `--vision dynamic`. La model card no proporciona datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esa informacion no esta disponible en la documentacion consultada. La variante "Uncensored" procede de DealignAI, que en su model card original indica que se ha trabajado sobre el modelo Qwen4-35B-A3B oficial (Apache 2.0) para reducir los mecanismos de rechazo.
 
 ## Capacidades
 
-- Generacion de texto en chino e ingles.
-- Razonamiento y conversacion multi-turno con contexto de hasta 131072 tokens.
-- Procesamiento de imagenes mediante el codificador visual incluido, activable con `--vision dynamic` (consume VRAM adicional).
-- Decodificacion especulativa mediante capa MTP integrada, que acelera la generacion sin necesidad de un modelo borrador externo.
-- Comportamiento "uncensored": el afinado upstream elimina los rechazos por defecto del modelo base, lo que amplia el rango de respuestas generadas.
-- Servicio como API local compatible con el motor Basalt (`basalt serve`, endpoint HTTP en el puerto configurado).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente o razonamiento multi-paso nativo: no disponible en la informacion proporcionada.
+- Generacion de texto en chino e ingles con contexto largo (hasta 131.072 tokens).
+- Razonamiento de multiples pasos y conversaciones multi-turno extensas.
+- Generacion y comprension de codigo (heredada de la familia Qwen4, aunque no hay benchmarks publicados para esta variante concreta).
+- Capacidad de vision opcional: el paquete incluye torre de vision y proyeccion, activables mediante `--vision dynamic` en el motor Basalt (consume VRAM adicional).
+- Decodificacion especulativa mediante capa MTP integrada (`--spec 8`), que acelera la generacion en el motor Basalt.
+- Respuestas sin filtros editoriales gracias al ajuste "Uncensored" del checkpoint original.
+- No se documenta soporte explicito de tool calling, function calling ni modo de razonamiento con etiquetas think en la informacion disponible; debe considerarse no disponible.
 
 ## Casos de uso
 
-- Inferencia local en portatil con GPU Blackwell de 12 GB: el escenario medido por el autor. Un desarrollador puede servir el modelo en una RTX 5070 Ti Laptop con 32 GB de RAM y obtener ~120 tok/s de decodificacion, suficiente para asistentes interactivos sin depender de la nube.
-- Prototipado de aplicaciones de chat con contexto largo: con `--max-context 131072` y KV cache en int8, el modelo puede mantener conversaciones o analizar documentos extensos en una sola sesion, aunque el rendimiento medido corresponde a 8K de contexto.
-- Procesamiento de documentos con imagenes: activando `--vision dynamic`, el codificador visual permite extraer informacion de capturas, diagramas o paginas escaneadas, asumiendo el coste extra de VRAM.
-- Generacion de texto sin filtros para investigacion: el caracter uncensored lo hace util para estudiar comportamiento de modelos sin rechazos, red teaming controlado y analisis de sesgos, siempre con revision humana.
-- Evaluacion comparativa de cuantizacion NVFP4 frente a GGUF: el autor senala que las versiones publicas existentes son GGUF para llama.cpp, por lo que este paquete sirve para medir la diferencia de throughput entre ambos formatos en el mismo hardware.
-- Despliegue de un endpoint HTTP interno: `basalt serve` expone el modelo con alias y puerto configurables, adecuado para integrarlo en herramientas internas de un equipo con hardware Blackwell.
-- Pruebas de decodificacion especulativa: comparar `--spec 8` frente a `--spec 0` permite cuantificar la ganancia de la capa MTP en un flujo de produccion concreto.
+- Asistente de escritura bilingue chino-ingles en portatil con GPU de 12 GB: el modelo cabe en el presupuesto de VRAM indicado (pico de ~11 GiB) y ofrece 150-200 tok/s en hardware equivalente a una RTX 5070 Ti Laptop, lo que permite redaccion interactiva de articulos, correos y resumenes largos sin depender de la nube.
+- Analisis de documentos extensos: con 131.072 tokens de contexto, puede procesar informes tecnicos, contratos o libros completos en una sola pasada para extraccion de datos, resumenes estructurados o preguntas y respuestas sobre el contenido.
+- Investigacion sobre seguridad y alineamiento: al ser una variante "Uncensored", sirve para estudiar el comportamiento de modelos sin rechazo, comparar tasas de cumplimiento de peticiones sensibles y evaluar riesgos antes de desplegar variantes filtradas.
+- Prototipado local de agentes conversacionales: la capa MTP integrada y el motor Basalt permiten iterar rapidamente sobre prompts y flujos multi-turno en una maquina de desarrollo, sin costes de API.
+- Generacion de codigo en entornos con requisitos de privacidad: al ejecutarse completamente en local, es adecuado para equipos que no pueden enviar codigo propietario a servicios externos, con la advertencia de que no hay benchmarks publicados que confirmen su calidad en programacion.
+- Transcripcion visual asistida (con `--vision dynamic` activado): descripcion de capturas, extraccion de texto de imagenes o analisis de diagramas en un flujo multimodal local, aceptando el coste adicional de VRAM.
+- Evaluacion comparativa de cuantizaciones NVFP4 frente a GGUF: util para ingenieros que quieran medir el rendimiento real de FP4 en Blackwell frente a llama.cpp en el mismo modelo.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de inferencia (no de calidad) en RTX 5070 Ti Laptop con 12 GB de VRAM y 32 GB de RAM, contexto de 8K y `--kv int8`:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible. El autor solo publica mediciones de rendimiento de inferencia en su plataforma de pruebas:
 
-| Metrica | Valor |
+| Metrica | Valor medido |
 |---|---|
-| Decodificacion (contexto corto) | 120,0 tok/s |
-| Decodificacion (contexto largo) | 129,6 tok/s |
-| Prefill | 3236 tok/s |
-| Pico de VRAM | 11,1 GiB |
-| RSS del proceso | 16,7 GiB |
+| Decode, salidas largas (6K+ tokens) | 155-165 tok/s |
+| Decode, salidas medias (1K-3.500 tokens) | 170-195 tok/s |
+| Decode, salidas cortas (<200 tokens) | 210-260 tok/s |
+| Prefill | 200-900 tok/s (segun longitud del prompt) |
+| VRAM pico | ~11 GiB |
+| Memoria del proceso (RSS) | ~16,7 GiB |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Plataforma de prueba: RTX 5070 Ti Laptop (12 GB, core +200 MHz, memoria +1000 MHz), Intel Core Ultra 9 275HX, 32 GB DDR5-5600. El autor advierte que la velocidad de decode depende sobre todo del ancho de banda de memoria y de la CPU, no de la GPU, porque aproximadamente la mitad de los expertos residen en RAM y se calculan en CPU. En plataformas con memoria a 4800-5200 MT/s espera un 10-20 % menos; en CPU de bajo consumo (125H, 155H), hasta un 30-40 % menos.
 
 ## Requisitos de hardware
 
-- GPU: exclusivamente NVIDIA Blackwell (sm_120), es decir, RTX 50 series o DGX Spark. Las series RTX 30 (Ampere) y RTX 40 (Ada) no pueden ejecutar Basalt porque dependen de las instrucciones FP4 de Blackwell.
-- VRAM: minimo 12 GB; el pico medido es de 11,1 GiB con contexto de 8K y KV en int8.
-- RAM: minimo 32 GB; el RSS medido es de 16,7 GiB.
-- Almacenamiento: el paquete ocupa 41,11 GiB (repositorio de 44,7 GB).
-- Despliegue: motor Basalt (`basalt serve`), con parametros recomendados `--expert-cache auto`, `--vram-reserve-mib 700`, `--ram-reserve-mib 1024`, `--max-running 1` y `--spec 8`. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.basalt` es propio del motor.
-- Latencia y throughput: ver tabla de benchmarks. El autor advierte de que, con solo 12 GB, ejecutar otras aplicaciones que consuman VRAM puede impedir el llenado completo de los bloques de expertos y degradar gravemente la velocidad.
+- VRAM: minimo 12 GB para el modo texto con `--expert-cache auto`; el pico medido es de ~11 GiB. Activar vision o abrir muchas aplicaciones que consuman VRAM puede impedir cargar todos los bloques de expertos y degradar gravemente la velocidad.
+- RAM: al menos 32 GB; el proceso ocupa ~16,7 GiB de RSS en el escenario de prueba.
+- GPU compatibles: solo NVIDIA Blackwell (sm_120), es decir, RTX 50 Series y DGX Spark. Las GPU Ampere y Ada (RTX 30 y 40) no pueden ejecutar este paquete porque Basalt depende de las instrucciones FP4 de Blackwell.
+- CPU: el rendimiento depende fuertemente de la CPU y de la memoria; se recomienda memoria DDR5 a 5600 MT/s o superior con perfiles XMP activados.
+- Despliegue: unicamente mediante el motor Basalt (licencia MIT), con el comando `basalt serve` documentado en la model card. No hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI con este formato `.basalt`.
+- Latencia y throughput: segun las cifras del autor, 150-260 tok/s de decode y 200-900 tok/s de prefill en la plataforma de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / motor | Hardware | Licencia |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-NVFP4-Basalt | 35B totales, ~4B activos | hasta 131072 (medido a 8K) | `.basalt` / Basalt | Solo Blackwell, 12 GB VRAM | DealignAI Community v0.3 |
-| dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4 (upstream) | 35B totales, ~4B activos | no disponible | NVFP4 (checkpoint) | Requiere motor compatible con NVFP4 | DealignAI Community v0.3 |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, ~4B activos | no disponible | safetensors | GPU con suficiente VRAM | Apache 2.0 |
-| Versiones GGUF del mismo modelo (llama.cpp) | 35B totales, ~4B activos | no disponible | GGUF / llama.cpp | CPU, GPU con offload parcial o total | segun publicador |
+| Qwen4-35B-A3B-Uncensored-NVFP4-Basalt (este) | 35B totales / ~4B activos | 131.072 | `.basalt` (NVFP4) | DealignAI Community v0.3 | Solo Blackwell; 12 GB VRAM + 32 GB RAM; MTP y vision integrados |
+| dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4 | 35B totales / ~4B activos | no disponible | Checkpoint NVFP4 | DealignAI Community v0.3 | Checkpoint de origen; requiere motor compatible con NVFP4 |
+| Qwen/Qwen4-35B-A3B | 35B totales / ~4B activos | no disponible | Safetensors | Apache 2.0 | Modelo base oficial, sin ajuste "uncensored" |
+| Versiones GGUF del mismo modelo (mencionadas por el autor) | 35B totales / ~4B activos | no disponible | GGUF | segun checkpoint de origen | Ejecutables con llama.cpp; el autor indica que son mas lentas que este paquete en Blackwell de 12 GB |
 
-No se dispone de datos de rendimiento de calidad para establecer una comparacion cuantitativa con alternativas; la comparacion anterior se limita a formato, hardware y licencia.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento en tareas de razonamiento o codigo frente a estos u otros modelos de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del motor Basalt y del formato `.basalt`: no hay pesos en safetensors ni GGUF en este repositorio, lo que limita la portabilidad.
-- Requiere GPU Blackwell; el modelo es inutilizable en Ampere, Ada, Turing o hardware no NVIDIA.
-- Con 12 GB de VRAM, la convivencia con otras aplicaciones que usen GPU provoca degradacion severa del rendimiento por fallo en el llenado de expertos.
-- El caracter uncensored implica mayor probabilidad de generar contenido inapropiado, ofensivo o factualmente incorrecto; requiere moderacion y supervision en cualquier uso con usuarios finales.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual en la informacion disponible.
-- Idiomas limitados a chino e ingles; el rendimiento en castellano no esta documentado.
-- Licencia DealignAI Community Model License v0.3: permite uso personal, de investigacion y comercial interno, pero el hosting de inferencia para terceros exige un acuerdo separado con DealignAI.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta, creado en diciembre de 2026: sin validacion de la comunidad ni historial de uso.
-- El rendimiento medido por el autor corresponde a un unico equipo y a 8K de contexto; no hay datos a 131072 tokens.
-- El proceso de conversion advierte de incompatibilidades con el paquete oficial de Qwen por diferencias en la tabla PLE; mezclar secciones de ambos rompe la carga.
+- El ajuste "Uncensored" reduce los filtros de seguridad del modelo base; puede producir contenido sensible, ofensivo o inseguro y no es apto para aplicaciones orientadas al publico sin una capa de moderacion adicional.
+- Riesgo de alucinacion no evaluado: no hay benchmarks ni evaluaciones publicadas de fidelidad factual para esta variante.
+- Cobertura linguistica limitada a chino e ingles; el rendimiento en castellano no esta documentado.
+- Restriccion de hardware severa: requiere GPU NVIDIA Blackwell (sm_120); no funciona en Ampere ni Ada, lo que excluye la mayoria de GPU de generaciones anteriores.
+- Restriccion de licencia: el uso comercial interno esta permitido, pero ofrecer inferencia alojada a terceros exige un acuerdo separado con DealignAI.
+- Dependencia total del motor Basalt: el formato `.basalt` es propietario y no es portable a otros motores de inferencia.
+- En entornos de 12 GB de VRAM, la apertura de otras aplicaciones que consuman GPU puede impedir cargar todos los expertos y provocar caidas drasticas de velocidad.
+- El rendimiento depende criticamente de la memoria RAM y la CPU; en portatiles con memoria a 4800 MT/s o CPU de bajo consumo la velocidad puede reducirse entre un 10 % y un 40 %.
+- El repositorio tiene 0 descargas en el momento de la consulta, por lo que no existe validacion independiente de la comunidad sobre la integridad o el comportamiento del paquete.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ZeroYeanyi/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt
-- Checkpoint upstream: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4
-- Licencia upstream: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4/blob/main/LICENSE
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo en Hugging Face: https://huggingface.co/ZeroYeanyi/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt
+- Checkpoint de origen: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4
+- Licencia DealignAI Community v0.3: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4/blob/main/LICENSE
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Motor Basalt: https://basalt.jgulfo.com

@@ -2,63 +2,61 @@
 
 ## Resumen
 
-PekBilen PII NER es un modelo de reconocimiento de entidades nombradas (NER) especializado en la detección de datos personales en textos jurídicos y correspondencia cotidiana en turco. Lo desarrolla webbrain-one y se distribuye como un clasificador de tokens ligero construido mediante fine-tuning de `dbmdz/bert-base-turkish-cased`, un transformer BERT en versión cased (sensible a mayúsculas) para turco. Su propósito es identificar tres categorías de información personal: nombres de persona (PER), organizaciones privadas (ORG) y direcciones postales explícitas (ADDR).
+PekBilen PII NER es un modelo de clasificación de tokens (token classification) especializado en la detección de información personal identificable en texto en turco. Lo desarrolla webbrain-one y está afinado a partir de `dbmdz/bert-base-turkish-cased`, un BERT base en turco con atención a mayúsculas y minúsculas. Detecta tres categorías de entidades: nombres de persona (PER), organizaciones privadas (ORG) y direcciones postales explícitas (ADDR), usando etiquetado BIO.
 
-El modelo está pensado para ejecutarse localmente en el escritorio del usuario, dentro de la aplicación PekBilen, enmascarando los datos personales antes de que el texto se envíe a un modelo en la nube. Esta arquitectura de "anonimización en el borde" es relevante porque reduce la exposición de datos sensibles a servicios externos y permite cumplir con requisitos de privacidad sin depender de un proveedor. La distribución se hace en formato ONNX cuantizado a int8 (111 MB), lo que permite inferencia en CPU sin GPU.
+El modelo está pensado para su uso dentro de la aplicación de escritorio PekBilen, donde se ejecuta localmente para enmascarar datos personales antes de enviar texto a modelos en la nube. Se distribuye en formato ONNX int8 con un tamaño de 111 MB y funciona en CPU, lo que lo hace adecuado para entornos sin GPU. Su entrenamiento se ha realizado íntegramente con datos sintéticos (32.211 líneas), sin datos reales de personas.
 
-La ventana de entrada es de 384 tokens y el modelo no cubre datos de formato fijo (número de identidad turco, teléfono, IBAN, matrícula), que deben capturarse mediante reglas. Tampoco etiqueta deliberadamente instituciones públicas como ministerios, tribunales o ayuntamientos. Es, por tanto, una pieza dentro de un pipeline de anonimización, no una solución completa por sí sola.
+Su relevancia actual radica en la combinación de tres factores: soporte nativo para turco (un idioma con menos cobertura en herramientas de anonimización), despliegue ligero en local y licencia MIT que permite uso comercial sin restricciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT (encoder), fine-tuning de `dbmdz/bert-base-turkish-cased` |
-| Parametros totales | no disponible (modelo base BERT base turco; el repo pesa 0,1 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 384 tokens de entrada |
-| Tipos de cuantizacion | ONNX int8 (111 MB) |
-| Idiomas soportados | turco (tr) |
+| Arquitectura | BERT base (transformer encoder) afinado para token classification, exportado a ONNX |
+| Parametros totales | no disponible (modelo base `dbmdz/bert-base-turkish-cased`, tamaño de fichero ONNX int8 de 111 MB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 384 tokens (límite de entrada) |
+| Tipos de cuantizacion | ONNX int8 |
+| Idiomas soportados | Turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`model.int8.onnx`); tokenizador de Hugging Face |
-| Etiquetas | `O, B-PER, I-PER, B-ORG, I-ORG, B-ADDR, I-ADDR` (esquema BIO) |
+| Formato de pesos | ONNX (`model.int8.onnx`); tokenizador de transformers |
+| Etiquetas | O, B-PER, I-PER, B-ORG, I-ORG, B-ADDR, I-ADDR (BIO) |
+| Tokenizador | `do_lower_case=false` (sensible a mayúsculas) |
 | Entradas | `input_ids`, `attention_mask` |
 | Salidas | `logits` |
-| Tokenizador | sensible a mayúsculas (`do_lower_case=false`) |
-| Region | us |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder BERT base adaptado al turco sobre el que se aplica una cabeza de clasificación de tokens con esquema BIO de siete etiquetas. La inferencia se realiza con ONNX Runtime sobre un grafo cuantizado a int8, lo que reduce el tamaño a 111 MB y permite ejecución en CPU. El tokenizador es cased, de modo que distingue mayúsculas y minúsculas, algo relevante en turco por la presencia de caracteres como İ/ı.
+El modelo parte de `dbmdz/bert-base-turkish-cased`, un encoder BERT base preentrenado en turco con tokenizador sensible a mayúsculas. Sobre esa base se ha realizado un ajuste fino para clasificación de tokens con etiquetado BIO de tres tipos de entidad (PER, ORG, ADDR). La inferencia se realiza con ONNX Runtime sobre un fichero cuantizado a int8 de 111 MB, orientado a ejecución en CPU.
 
-El entrenamiento se realizó íntegramente con datos sintéticos: 32.211 líneas generadas a partir de nombres, organizaciones y direcciones ficticias insertadas en plantillas de textos jurídicos, más 922 textos de escritura libre producidos por Qwen 3.8 27B con entidades predefinidas y verificación de código. Se introdujeron variaciones ortográficas: todo en mayúsculas, todo en minúsculas, escritura sin caracteres turcos, sufijos sin apóstrofo y el formato de apellido en mayúsculas habitual en UYAP (sistema judicial turco), por ejemplo "Ahmet YILMAZ". No se documenta el uso de RLHF ni DPO; el ajuste es supervisado sobre etiquetas de entidades.
+El conjunto de entrenamiento es completamente sintético y consta de 32.211 líneas. Se generó combinando nombres, organizaciones y direcciones ficticias dentro de plantillas de texto legal, más 922 textos de escritura libre producidos por un modelo Qwen de 27B (denominado en la model card como "Qwen 3.8 27B"), donde las entidades se proporcionaban al generador y este las insertaba y etiquetaba, con verificación por código. Se incluyen variaciones ortográficas: todo en minúsculas, todo en mayúsculas, escritura sin caracteres turcos, sufijos sin apóstrofo y formato de apellidos UYAP (por ejemplo, "Ahmet YILMAZ"). No se especifican detalles sobre hiperparámetros, número de épocas ni estrategia de optimización.
 
 ## Capacidades
 
-- Detección de nombres de persona (PER) en textos jurídicos y correspondencia informal en turco.
+- Detección de nombres de persona (PER) en texto turco, incluyendo variantes en mayúsculas, minúsculas y sin caracteres turcos.
 - Detección de organizaciones privadas (ORG).
 - Detección de direcciones postales explícitas (ADDR).
-- Clasificación de tokens con esquema BIO, apta para extracción de entidades y enmascaramiento posterior.
-- Robustez ante variaciones de capitalización: entrenado con textos en mayúsculas, minúsculas y sin caracteres turcos.
-- Manejo de sufijos turcos sin apóstrofo y del formato de apellido en mayúsculas de UYAP.
-- Ejecución en CPU mediante ONNX Runtime, sin necesidad de GPU.
-- No cubre datos de formato fijo (T.C. kimlik no, teléfono, IBAN, matrícula): deben capturarse con reglas.
-- No etiqueta instituciones públicas (tribunales, ministerios, ayuntamientos) de forma deliberada.
-- No soporta tool calling, function calling ni razonamiento multi-paso; es un clasificador de tokens puro.
-- Capacidad multilingüe limitada al turco.
+- Etiquetado BIO a nivel de token con offsets para reconstruir las entidades sobre el texto original.
+- Ejecución en CPU mediante ONNX Runtime int8, sin necesidad de GPU.
+- Procesamiento local de texto para anonimización previa al envío a servicios en la nube.
+- No cubre datos de formato fijo (número de identidad T.C., teléfono, IBAN, matrícula), que deben capturarse con reglas adicionales.
+- No etiqueta deliberadamente instituciones públicas (juzgados, ministerios, ayuntamientos).
+- No detecta identificadores indirectos (profesión + lugar + fecha).
+- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Anonimización previa al envío a la nube: el modelo se ejecuta localmente sobre el texto del usuario y enmascara PER, ORG y ADDR antes de reenviar el contenido a un LLM externo, reduciendo la exposición de datos personales.
-- Procesamiento de expedientes jurídicos: extracción de nombres y organizaciones en resoluciones, demandas y escritos para construir índices anonimizados o para revisión interna de documentos.
-- Cumplimiento de privacidad en herramientas de escritorio: integración en aplicaciones de escritorio que necesitan una capa de redacción ligera sin GPU ni conexión a servicios externos.
-- Preprocesado de corpus para investigación: limpieza de conjuntos de textos turcos antes de su publicación o compartición, marcando entidades personales.
-- Enmascaramiento en registros de conversación: detección de nombres y direcciones en logs o transcripciones antes de almacenarlos o analizarlos.
-- Filtro de primera pasada en pipelines de DLP: combinado con reglas para datos de formato fijo (IBAN, teléfono, identidad), forma una capa de detección híbrida en herramientas de prevención de fuga de datos.
-- Etiquetado asistido para anotación humana: el modelo propone entidades en textos jurídicos turcos y un revisor las corrige, acelerando la creación de corpus anotados.
+- Anonimización previa al envío a la nube: el modelo se ejecuta en local sobre el texto del usuario y enmascara nombres, organizaciones y direcciones antes de que el texto salga del dispositivo. Es el caso de uso principal declarado en la model card (integración en la aplicación PekBilen).
+- Procesamiento de documentos legales en turco: permite preprocesar expedientes o contratos para eliminar datos personales antes de almacenarlos o compartirlos con terceros, gracias a su ajuste sobre plantillas de texto legal.
+- Cumplimiento de protección de datos (KVKK/RGPD) en pipelines de datos: como paso previo a la indexación o al entrenamiento de otros modelos, se aplica el NER para redactar entidades personales y reducir el riesgo de tratamiento no autorizado.
+- Redacción de correos y correspondencia cotidiana: la model card menciona "gündelik yazışmalar" (correspondencia cotidiana), por lo que el modelo puede usarse en clientes de correo o mensajería para ocultar identidades antes de reenviar o registrar conversaciones.
+- Enmascaramiento en registros de auditoría y logs: al procesar logs de aplicaciones que contienen texto libre en turco, el modelo identifica y redacta nombres y direcciones antes de almacenar los registros.
+- Preprocesado para sistemas de búsqueda o extracción de información: las etiquetas PER/ORG/ADDR permiten construir índices o extraer entidades estructuradas de corpus turcos sin exponer los datos originales.
+- Filtrado en herramientas de escritorio sin GPU: al ejecutarse en CPU con ONNX int8 (111 MB), encaja en aplicaciones de escritorio o portátiles donde no hay aceleración por hardware.
 
 ## Benchmarks y rendimiento
 
-Métricas publicadas por el autor sobre un conjunto de test sintético, en int8. Cada celda muestra F1 / tasa de ocultación (si la entidad completa queda cubierta por alguna predicción).
+La model card publica métricas sobre un conjunto de test sintético (int8), con formato F1 / tasa de enmascaramiento (porcentaje de entidades completamente cubiertas por alguna predicción):
 
 | Conjunto | PER | ORG | ADDR |
 |---|---|---|---|
@@ -67,40 +65,43 @@ Métricas publicadas por el autor sobre un conjunto de test sintético, en int8.
 | Textos del profesor (escritura libre) | 0,974 / 99,9 % | 0,967 / 97,5 % | 0,815 / 88,0 % |
 | Todo en minúsculas | 0,974 / 99,7 % | 0,923 / 98,4 % | 0,975 / 98,7 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado comparaciones con otros modelos NER en turco ni resultados sobre conjuntos de test reales (no sintéticos).
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo ONNX int8 de 111 MB se ejecuta en CPU.
-- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
-- Cabe en GPU de consumo: sí, aunque no es necesario; el modelo es lo bastante pequeño para ejecutarse en CPU.
-- Opciones de despliegue: ONNX Runtime (uso documentado en la model card); el tokenizador se carga con `transformers`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no aplica en el modo previsto; el modelo está pensado para ejecutarse en CPU con ONNX Runtime (fichero int8 de 111 MB).
+- GPU recomendadas: no se especifican; el modelo no requiere GPU. En caso de usarse GPU, cualquier tarjeta con soporte ONNX Runtime sería suficiente, pero no hay datos publicados.
+- Cabe en cualquier equipo consumer: el tamaño del fichero (111 MB) y la ejecución en CPU permiten usarlo en portátiles y equipos de escritorio sin GPU.
+- Opciones de despliegue: ONNX Runtime (ejemplo en la model card con `onnxruntime` y `transformers.AutoTokenizer`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de clasificación de tokens).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Tamaño | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| PekBilen PII NER | BERT base turco | 0,1 GB (int8 111 MB) | 384 tokens | tr | MIT | ONNX |
-| dbmdz/bert-base-turkish-cased | BERT base turco | no disponible | 512 tokens (BERT estándar) | tr | no disponible | safetensors / PyTorch |
-| Modelos NER multilingües genéricos (p. ej. XLM-R NER) | XLM-R | no disponible | no disponible | multilingüe | no disponible | PyTorch |
+No se han publicado comparativas en la información disponible. Como referencia estructural, el modelo base `dbmdz/bert-base-turkish-cased` es un encoder BERT base en turco ampliamente usado; este modelo es un ajuste fino de ese base para NER de PII. No hay datos de benchmarks frente a otros modelos NER en turco en la información proporcionada.
 
-La comparativa con alternativas específicas de PII en turco no está disponible en la información proporcionada. Frente al modelo base, PekBilen añade la cabeza de clasificación de entidades y la cuantización int8 para despliegue en CPU.
+| Modelo | Tipo | Idioma | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| webbrain-one/pekbilen-pii-ner | BERT base afinado, ONNX int8 | Turco | 384 tokens | MIT | Hugging Face |
+| dbmdz/bert-base-turkish-cased | BERT base preentrenado | Turco | no disponible en la información | no disponible en la información | Hugging Face |
+| Alternativas NER en turco | no disponible | — | — | — | — |
 
 ## Limitaciones y advertencias
 
-- El conjunto de test es sintético y proviene de los mismos generadores que el entrenamiento; el rendimiento en documentos reales puede ser inferior.
-- Puede fallar con apellidos con sufijo escritos en minúsculas y sin apóstrofo (por ejemplo, "tunalıya").
-- No detecta identificadores indirectos (profesión + lugar + fecha).
-- No es una garantía de anonimización por sí solo; debe combinarse con reglas para datos de formato fijo y con revisión humana.
-- No etiqueta instituciones públicas de forma intencionada, lo que puede dejar sin cubrir organizaciones que el usuario considere sensibles.
-- Riesgo de alucinación de entidades en textos atípicos no representados en el corpus sintético.
-- Capacidad limitada al turco; no debe usarse con otros idiomas.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
-- La ventana de 384 tokens obliga a fragmentar documentos largos, lo que puede partir entidades en los límites de fragmento.
+- El conjunto de test es sintético y proviene de los mismos generadores que el de entrenamiento; el rendimiento sobre documentos reales puede ser inferior.
+- Pueden escaparse apellidos con sufijos escritos en minúsculas y sin apóstrofo (por ejemplo, "tunalıya").
+- No detecta identificadores indirectos (combinaciones de profesión, lugar y fecha).
+- No cubre datos de formato fijo (número de identidad T.C., teléfono, IBAN, matrícula); deben capturarse con reglas adicionales.
+- No etiqueta instituciones públicas de forma deliberada (juzgados, ministerios, ayuntamientos).
+- En textos de escritura libre, el rendimiento en ADDR cae a F1 0,815 y tasa de enmascaramiento del 88,0 %, el punto más débil del modelo.
+- No es una garantía de anonimización por sí solo; la model card lo indica explícitamente.
+- Solo soporta turco; no hay capacidades multilingües.
+- Ventana de contexto limitada a 384 tokens, lo que obliga a trocear documentos largos.
+- No se han publicado evaluaciones sobre datos reales ni comparativas con otros modelos.
+- Licencia MIT: permite uso comercial, modificación y redistribución con atribución; no hay restricciones adicionales conocidas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/webbrain-one/pekbilen-pii-ner
 - Modelo base: https://huggingface.co/dbmdz/bert-base-turkish-cased
 - Aplicación PekBilen: https://pekbilen.com
+- WebBrain: https://webbrain.one/

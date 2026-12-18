@@ -2,117 +2,115 @@
 
 ## Resumen
 
-Spectra-AASIST3 es un modelo de deteccion de audio falsificado (anti-spoofing) desarrollado por el usuario lab260 y publicado en Hugging Face bajo licencia Apache 2.0. No es un modelo generativo de lenguaje, sino un clasificador binario de audio cuyo objetivo es distinguir voz genuina (bona fide) de voz sintetica o convertida, un problema critico para la seguridad de sistemas de verificacion de locutor y para la deteccion de deepfakes de voz.
+Spectra-AASIST3 es un modelo de clasificación de audio para detección de spoofing y deepfakes de voz, desarrollado por lab260. Su tarea es distinguir voz genuina (bona fide) de voz sintética o manipulada, un problema central para la seguridad de sistemas de verificación biométrica y la autenticación por voz. El modelo combina un front-end wav2vec 2.0 XLS-R de 300M parámetros (fine-tuned de extremo a extremo) con un puente MLP y un back-end AASIST3 que sustituye las proyecciones lineales por capas Kolmogorov-Arnold (KAN) en la atención de grafo y el pooling.
 
-Arquitectura y tamano: combina un front-end auto-supervisado wav2vec 2.0 (XLS-R-300m) con un back-end AASIST mejorado con Kolmogorov-Arnold Networks (KAN-AASIST). El checkpoint en safetensors declara 319.051.189 parametros totales y el repositorio ocupa 2,7 GB e incluye pesos en formato ONNX y safetensors. La entrada es una forma de onda de voz cruda y la salida es una puntuacion donde valores mas altos indican mayor probabilidad de audio genuino.
+Con 319M parámetros totales (de los cuales solo 3,46M pertenecen al back-end), el modelo se entrenó sobre una mezcla de aproximadamente 26.000 horas procedentes de 42 fuentes en más de 40 idiomas, con aumentación de códec, forma de onda y RawBoost. Es el checkpoint seleccionado de la búsqueda de learning rate y la fila AASIST3 del estudio AASIST4 (arXiv:2612.23279), publicado para reproducir las comparativas del informe; el modelo final más fuerte de ese estudio es AASIST4, con un EER agrupado de 4,05% frente al 7,70% de este checkpoint.
 
-Su relevancia actual radica en los resultados reportados en la model card sobre un conjunto amplio de benchmarks de anti-spoofing (ASVspoof 2019/2021/5, ADD, InTheWild, SONAR, CVoiceFake, entre otros), con tasas de error igual a error (EER) muy bajas en varios de ellos. La disponibilidad de pesos en ONNX facilita su integracion en pipelines de produccion orientados a inferencia de baja latencia.
+Su relevancia actual radica en la creciente amenaza de audio sintético de alta calidad generado por TTS y clonación de voz: un detector con EER por debajo del 1% en ASVspoof 2019 LA (0,72%) y en In-the-Wild (0,96%) resulta directamente desplegable como filtro previo en sistemas de autenticación de locutor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec 2.0 (XLS-R-300m) como front-end + AASIST con KAN (KAN-AASIST) como back-end |
-| Parametros totales | 319.051.189 |
+| Arquitectura | wav2vec 2.0 XLS-R 300M (front-end) + MLP bridge 1024→128 + back-end AASIST3 con capas KAN |
+| Parametros totales | 319.051.189 (319M; 3,46M en el back-end) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; opera sobre formas de onda de voz) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX |
+| Longitud de contexto | no disponible (modelo de audio; entrenado con recortes de 4,04 s) |
+| Tipos de cuantizacion | no disponible (repo con safetensors y ONNX; sin variantes GGUF declaradas) |
+| Idiomas soportados | no disponible (entrenado con datos de más de 40 idiomas, según la model card) |
+| Licencia | CC BY-NC 4.0 (no comercial) |
+| Formato de pesos | safetensors, ONNX, PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseno en dos etapas. El front-end es wav2vec 2.0 en su variante XLS-R-300m, un codificador auto-supervisado preentrenado sobre habla multilingue que transforma la forma de onda cruda en representaciones latentes. El back-end es una variante de AASIST (Audio Anti-Spoofing using Integrated Spectro-Temporal Graph Attention Networks) en la que se incorporan capas de Kolmogorov-Arnold Networks (KAN), una familia de redes con funciones de activacion aprendibles en los bordes que sustituye las activaciones fijas tradicionales. La combinacion busca mejorar la capacidad de discriminacion entre artefactos de sintesis y caracteristicas acusticas genuinas.
+El modelo sigue una arquitectura en tres etapas. El front-end es wav2vec 2.0 XLS-R 300M de Facebook, fine-tuned de extremo a extremo, del que se extraen las características de la última capa. Un puente MLP de 1024 a 128 dimensiones con activación GELU proyecta esas características al back-end. El back-end es AASIST3: el back-end AASIST clásico con capas Kolmogorov-Arnold (KAN) en lugar de las proyecciones lineales de la atención de grafo y el pooling, con un codificador residual y cuatro ramas de dos capas HS-GAL.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens o horas de audio empleadas en el entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de aumento de datos, RLHF/DPO (no aplicables a este tipo de tarea de clasificacion) o estrategias de decodificacion especulativa. La model card no documenta el proceso de entrenamiento mas alla de la descripcion arquitectonica.
+El entrenamiento utiliza la mezcla de datos del estudio AASIST4: aproximadamente 26.000 horas de 42 fuentes en más de 40 idiomas. La receta emplea entropía cruzada, AdamW con learning rate pico de 10⁻⁵, warm-up y decaimiento coseno, recortes de 4,04 segundos con aumentación de códec, forma de onda y RawBoost. El checkpoint liberado corresponde al de menor EER agrupado sobre los nueve conjuntos de desarrollo.
 
 ## Capacidades
 
-- Deteccion de audio falsificado: clasifica una forma de onda de voz como genuina o sintetica devolviendo una puntuacion (mayor = mas bona fide).
-- Anti-spoofing para verificacion de locutor: pensado para integrarse como contramedida en sistemas ASV (automatic speaker verification).
-- Deteccion de deepfakes de voz generados por TTS y conversion de voz.
-- Evaluacion sobre multiples dominios y corpus: la model card reporta resultados en mas de veinte benchmarks distintos, lo que sugiere capacidad de generalizacion entre dominios y condiciones.
-- Soporte multilingue: aunque no se documenta explicitamente la lista de idiomas, varios de los benchmarks evaluados incluyen corpus en arabe (ArAD, PyAra), chino (CD-ADD), espanol (HABLA) y otros, lo que indica robustez en distintos idiomas.
-- Inferencia en formato ONNX: permite despliegue optimizado en entornos de produccion.
-- No dispone de tool calling, function calling, razonamiento multi-paso ni generacion de texto: es un clasificador de audio, no un LLM.
+- Clasificación binaria de audio: distingue voz genuina (bona fide) de voz sintética o manipulada.
+- Detección de deepfakes de audio y ataques de spoofing (TTS, voice conversion, replay).
+- Procesamiento de audio multilingüe: entrenado con datos de más de 40 idiomas.
+- Extracción de características de voz mediante el front-end XLS-R 300M.
+- Inferencia en PyTorch y ONNX (el repo incluye pesos en ambos formatos).
+- No dispone de generación de texto, razonamiento, tool calling ni capacidades de agente: es un clasificador de audio puro.
 
 ## Casos de uso
 
-- Verificacion de locutor en banca telefonica: el modelo actua como contramedida anti-spoofing antes de autenticar al usuario, filtrando intentos de suplantacion mediante voz sintetica o conversion de voz.
-- Deteccion de deepfakes en medios y periodismo: analisis de fragmentos de audio recibidos para verificar autenticidad antes de su publicacion o difusion.
-- Moderacion de contenido en plataformas: clasificacion automatica de audios subidos por usuarios para detectar voces generadas por IA y aplicar politicas de contenido.
-- Control de acceso biometrico por voz: integracion en sistemas de autenticacion por voz como capa de seguridad adicional frente a ataques de presentacion y ataques logicos.
-- Monitorizacion de centros de atencion al cliente: deteccion de llamadas fraudulentas generadas con TTS para prevencion de fraude.
-- Evaluacion de sistemas TTS y de conversion de voz: uso del modelo como discriminador de referencia en pipelines de investigacion para medir la naturalidad y detectabilidad de audios generados.
-- Investigacion en seguridad de voz: banco de pruebas para estudiar la robustez de contramedidas anti-spoofing frente a nuevos ataques de sintesis.
+- Filtro previo en autenticación biométrica por voz: el modelo se coloca delante de un sistema de verificación de locutor (ASV) para descartar audio sintético antes de la comparación de embeddings. Su EER de 0,72% en ASVspoof 2019 LA lo hace adecuado como primera barrera en entornos controlados.
+- Detección de llamadas fraudulentas en banca y telecomunicaciones: análisis en tiempo casi real de segmentos de 4 segundos para marcar llamadas con voz clonada antes de autorizar operaciones.
+- Moderación de contenido en plataformas de audio: clasificación automática de clips subidos por usuarios para detectar voz generada por IA en podcasts, redes sociales o mensajería de voz.
+- Verificación de autenticidad de grabaciones en contextos legales o periodísticos: análisis de audio como prueba para señalar posibles manipulaciones, siempre como indicador complementario y no como veredicto único.
+- Investigación en anti-spoofing: reproducción de las comparativas del estudio AASIST4 (secciones 4.2, 4.3.1 y 4.5.2) y establecimiento de líneas base para nuevos back-ends.
+- Auditoría de pipelines de datos de voz: filtrado de datasets de entrenamiento para eliminar muestras sintéticas que contaminarían modelos de ASR o TTS.
+- Evaluación de sistemas TTS/voice conversion: uso del detector como métrica objetiva de la calidad de naturalidad de un generador de voz propio.
 
 ## Benchmarks y rendimiento
 
-La model card reporta los siguientes valores de EER (tasa de error igual a error; menor es mejor) y, en algunos casos, 1-SRR (tasa de rechazo de locutor, mayor es mejor). Los datos proceden de la model card del autor y de la arena de evaluacion SpeechAntiSpoofingArena.
+Resultados declarados por el autor (EER en %, menor es mejor; no verificados):
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| CD-ADD | EER | 0,00 % |
-| SONAR | EER | 0,44 % |
-| CVoiceFake_small | EER | 0,51 % |
-| CFAD | EER | 0,71 % |
-| LibriSeVoc | EER | 0,83 % |
-| ASVspoof2019_LA | EER | 0,97 % |
-| InTheWild | EER | 1,20 % |
-| ASVspoof2021_DF | EER | 4,30 % |
-| ASVspoof2021_LA | EER | 4,38 % |
-| ASVspoof5 | EER | 15,09 % |
-| DeepVoice | EER | 3,62 % |
-| ArAD | EER | 0,00 % |
-| DECRO | EER | 0,78 % |
-| J-SPAW_LA | EER | 0,00 % |
-| ODSS | EER | 0,25 % |
-| HABLA | EER | 0,03 % |
-| DFADD | EER | 0,40 % |
-| PyAra | EER | 0,02 % |
-| XMAD | EER | 0,03 % |
-| LRLspoof | 1-SRR | 2,32 % |
-| ADD22_eval_31 | EER | 1,67 % |
-| ADD2023_track12_test_r1 | EER | 6,64 % |
-| EmoFake_test | EER | 0,29 % |
-| EmoSpoofTTS | 1-SRR | 0,06 % |
+| Conjunto de evaluación | EER (%) |
+|---|---|
+| ASVspoof 2019 LA eval | 0,72 |
+| ASVspoof 5 eval | 13,82 |
+| In-the-Wild | 0,96 |
+| ADD 2022 track 1 eval | 15,19 |
+| ADD 2023 round 1 | 6,50 |
+| ADD 2023 round 2 | 14,48 |
+| VoiceWukong | 7,43 |
+| SONAR | 1,47 |
 
-No se han publicado en la informacion disponible comparaciones directas con otros modelos en forma de tabla comparativa; los valores anteriores son los reportados por el autor para este modelo.
+Comparativa del estudio AASIST4 (EER en %, Tabla 7 del informe; este modelo es la columna AASIST3 (KAN)):
+
+| Test set | AASIST | AASIST3 (KAN) | AASIST+ | Conformer | ECAPA-TDNN | AASIST4 |
+|---|---:|---:|---:|---:|---:|---:|
+| ADD 2022 R1 | 0,94 | 0,73 | 0,86 | 0,94 | 1,58 | 0,54 |
+| ADD 2022 R2 | 1,80 | 1,81 | 1,71 | 1,90 | 2,37 | 0,55 |
+| ADD 2022 eval | 15,21 | 15,19 | 15,30 | 16,82 | 14,72 | 8,09 |
+| ADD 2023 R1 | 6,43 | 6,50 | 6,50 | 6,85 | 6,54 | 0,97 |
+| ADD 2023 R2 | 12,97 | 14,48 | 10,35 | 15,01 | 15,15 | 3,96 |
+| ASVspoof 2019 LA | 0,16 | 0,72 | 0,13 | 0,12 | 0,18 | 0,05 |
+| ASVspoof 5 | 14,06 | 13,82 | 14,01 | 14,48 | 14,43 | 10,3 |
+
+Según el informe, AASIST3 (KAN) ocupa la tercera posición de cinco back-ends en EER agrupado de test. Tiene el menor EER agrupado de desarrollo de los cinco, pero no el menor de test: las capas KAN se ajustan ligeramente mejor a desarrollo y no transfieren; un AASIST de tamaño equivalente sin KAN (AASIST+) es mejor en ambos agregados de test. El EER agrupado sobre 15 conjuntos de test es 7,70% para este modelo frente a 4,05% de AASIST4.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con 319 millones de parametros, en precision FP32 los pesos ocupan aproximadamente 1,3 GB; en FP16 unos 0,64 GB; en INT8 unos 0,32 GB. A ello hay que sumar el coste de activaciones y buffers de audio, no cuantificado en la model card.
-- GPU recomendadas: no especificadas por el autor. Por tamano, el modelo es apto para GPUs de consumo como RTX 3060, RTX 4060, RTX 4070 o RTX 4090, asi como para GPUs de datacenter (A100, H100) si se requiere alto throughput.
-- Cabe en GPU de consumo: si, previsiblemente en la mayoria de GPUs consumer modernas con al menos 4-6 GB de VRAM, aunque el dato exacto no esta documentado.
-- Opciones de despliegue: el repositorio incluye pesos en ONNX, lo que permite usar ONNX Runtime para inferencia optimizada en CPU y GPU. Tambien se dispone de safetensors para cargar con PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLMs, no aplicables a este clasificador).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,3 GB en FP32 (319M parámetros × 4 bytes) más activaciones; alrededor de 0,7 GB en FP16/BF16. El tamaño del repo (2,7 GB) incluye pesos en safetensors y ONNX.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para inferencia en FP16; RTX 3060/4070 o superiores para procesamiento por lotes; A100/H100 solo si se necesita alto throughput en producción.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer recientes (GTX 1660 6 GB, RTX 2060, RTX 3060, RTX 4090) con margen amplio.
+- Opciones de despliegue: PyTorch nativo (librería declarada: pytorch), runtime de ONNX Runtime para los pesos ONNX incluidos; no se declaran integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de audio).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos comparativos con otros modelos de anti-spoofing (por ejemplo, AASIST original, RawNet2, WavLM-based contramedidas) en terminos de parametros, contexto, rendimiento o licencia. Por tanto, la comparativa se indica como no disponible.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento comparado |
+| Modelo | Parámetros | Contexto / entrada | EER agrupado (15 test sets) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Spectra-AASIST3 | 319.051.189 | no disponible | Apache 2.0 | Hugging Face (safetensors, ONNX) | Ver tabla de benchmarks |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Spectra-AASIST3 (este) | 319M | recortes de 4,04 s | 7,70% | CC BY-NC 4.0 | Hugging Face (lab260) |
+| AASIST4 | no disponible en la información | no disponible | 4,05% | no disponible | Hugging Face (lab260/AASIST4) |
+| AASIST+ (sin KAN, tamaño equivalente) | no disponible | no disponible | mejor que AASIST3 en ambos agregados de test (según el informe) | no disponible | no disponible |
+| AASIST (back-end clásico) | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+El propio autor recomienda AASIST4 para el mejor rendimiento del estudio; Spectra-AASIST3 se publica principalmente para reproducir las comparativas del informe.
 
 ## Limitaciones y advertencias
 
-- El modelo es un clasificador binario de audio; no genera texto ni mantiene conversaciones, por lo que no debe emplearse como LLM.
-- Riesgo de falsos positivos y falsos negativos: aunque las EER reportadas son bajas en muchos benchmarks, en ASVspoof5 la EER es del 15,09 %, lo que indica degradacion en determinadas condiciones o ataques.
-- La model card no documenta sesgos conocidos por idioma, genero, edad o acento; los resultados por subgrupo no estan disponibles.
-- No se especifica la lista de idiomas soportados ni el rendimiento por idioma, mas alla de los corpus evaluados.
-- La robustez frente a ataques no vistos (zero-shot) no esta cuantificada de forma independiente; los benchmarks reportados son los del autor.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero se recomienda revisar los terminos exactos del repositorio y de los corpus de evaluacion empleados, que pueden tener licencias propias.
-- Para produccion, es recomendable validar el modelo sobre el dominio concreto de despliegue y considerar umbrales de decision calibrados, dado que la salida es una puntuacion continua.
-- No se documentan requisitos de preprocesado (frecuencia de muestreo, normalizacion, duracion de audio) en la informacion disponible; es imprescindible consultar la model card y el codigo asociado antes de integrarlo.
+- Licencia CC BY-NC 4.0: prohíbe el uso comercial. No es apta para productos o servicios comerciales sin licencia adicional.
+- EER elevado en varios conjuntos: 13,82% en ASVspoof 5, 15,19% en ADD 2022 eval y 14,48% en ADD 2023 R2, lo que indica degradación significativa ante ataques y condiciones fuera de distribución.
+- Las capas KAN sobreajustan ligeramente al desarrollo: el propio informe señala que no transfieren bien y que AASIST+ (sin KAN) es mejor en test.
+- Sesgos conocidos: no disponibles en la información proporcionada; la mezcla de entrenamiento cubre más de 40 idiomas, pero no se documentan sesgos por idioma, acento o género.
+- Riesgo de falsos positivos y negativos: como clasificador binario, un EER no nulo implica errores; en producción debe combinarse con otras señales (puntuación de ASV, metadatos) y no usarse como veredicto único.
+- Limitación de entrada: entrenado con recortes de 4,04 s; el comportamiento con audios mucho más cortos o más largos no está documentado.
+- Resultados de benchmarks declarados por el autor y marcados como no verificados en el model-index.
+- Modelo de investigación: el autor lo describe como el run seleccionado de un barrido de learning rate, no como el modelo final recomendado del estudio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lab260/Spectra-AASIST3
-- SpeechAntiSpoofingArena (evaluacion): https://huggingface.co/spaces/SpeechAntiSpoofingBenchmarks/SpeechAntiSpoofingArena?system=spectra-aasist3
-- Repositorio de codigo/checkpoint: el enlace indicado en la model card aparece truncado en la informacion disponible (referencia a `lab260/Spec...`); no se puede confirmar la URL completa.
-- Paper de AASIST: no disponible en la informacion proporcionada.
-- Paper de wav2vec 2.0 / XLS-R: no disponible en la informacion proporcionada.
-- Paper de Kolmogorov-Arnold Networks (KAN): no disponible en la informacion proporcionada.
+- Modelo sucesor AASIST4: https://huggingface.co/lab260/AASIST4
+- Paper (AASIST4 study): https://arxiv.org/abs/2612.23279
+- Código de entrenamiento en GitHub: https://github.com/lab260ai/AASIST4
+- Speech Anti-Spoofing Arena (Space de benchmarks): https://huggingface.co/spaces/SpeechAntiSpoofingBenchmarks/SpeechAntiSpoofingArena?system=spectra-aasist3
+- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
+- Modelo base: https://huggingface.co/facebook/wav2vec2-xls-r-300m

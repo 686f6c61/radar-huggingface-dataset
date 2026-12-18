@@ -2,89 +2,87 @@
 
 ## Resumen
 
-tw-lid-cmn-nan-hak es un modelo de identificacion de idioma (language identification, LID) para audio, desarrollado por el usuario twmht y publicado en Hugging Face. Se trata de un fine-tuning del modelo speechbrain/lang-id-voxlingua107-ecapa, que emplea la arquitectura ECAPA-TDNN de SpeechBrain, especializada en embeddings de locutor y clasificacion de audio. El modelo distingue entre tres variedades linguisticas siniticas: chino mandarin (zh), min nan (nan) y hakka (hak).
+`twmht/tw-lid-cmn-nan-hak` es un adaptador LoRA de identificación de idioma (language identification, LID) sobre el modelo base `FireRedTeam/FireRedLID`, publicado por el usuario twmht. Su tarea es clasificar audio de habla en tres variedades lingüísticas: chino mandarín (`zh`), min del sur o hokkien taiwanés (`nan`) y hakka (`hak`). El pipeline declarado en Hugging Face es `audio-classification` y la librería de carga es SpeechBrain.
 
-El problema que resuelve es la discriminacion automatica entre lenguas y variedades estrechamente emparentadas, un caso especialmente dificil dentro de la identificacion de idioma porque comparten inventario fonologico y lexico parcial. Un clasificador generico entrenado sobre VoxLingua107 tiende a confundir estas variedades; este fine-tuning las separa como clases explicitas.
+El modelo se distribuye como un repositorio pequeño (0,1 GB) con pesos adaptadores LoRA, lo que permite reutilizar el backbone de FireRedLID y ajustarlo a la discriminación fina entre estas tres lenguas, que comparten espacio geográfico y cierta proximidad tipológica en Taiwán y el sureste de China. Es relevante para desarrolladores que construyen sistemas de enrutado de ASR multilingüe o pipelines de transcripción que deben decidir primero en qué variedad está hablando el usuario.
 
-Es relevante para investigadores en linguistica computacional, para el desarrollo de sistemas de transcripcion o subtitulado que necesitan enrutar audio hacia el modelo ASR adecuado, y para aplicaciones de archivado y busqueda de contenido audiovisual en comunidades sinofonas. El repositorio es pequeno (0,1 GB) y el acceso esta restringido, por lo que requiere aceptar condiciones en Hugging Face antes de su descarga.
+No se dispone de información pública sobre arquitectura interna del adaptador, datos de entrenamiento, hiperparámetros de entrenamiento ni resultados de evaluación en la información proporcionada. El acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ECAPA-TDNN (SpeechBrain) |
+| Arquitectura | Adaptador LoRA sobre el modelo base FireRedTeam/FireRedLID (arquitectura del backbone no disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible (modelo de audio, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | zh (mandarin), nan (min nan), hak (hakka) |
+| Idiomas soportados | zh (mandarín), nan (min del sur / hokkien), hak (hakka) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de SpeechBrain, 0,1 GB) |
+| Formato de pesos | no disponible (repositorio de 0,1 GB, librería SpeechBrain) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en ECAPA-TDNN (Emphasized Channel Attention, Propagation and Aggregation Time Delay Neural Network), una arquitectura de red neuronal convolucional con atencion por canales disenada originalmente para verificacion de locutor y reutilizada con exito en tareas de clasificacion de audio como la identificacion de idioma. ECAPA-TDNN opera sobre caracteristicas acusticas tipo MFCC o filtro-bank, agrega informacion temporal mediante pooling estadistico atencional y produce un embedding que se clasifica con una capa softmax.
+El modelo es un adaptador LoRA (Low-Rank Adaptation) montado sobre `FireRedTeam/FireRedLID`, un sistema de identificación de idioma desarrollado por FireRedTeam. La técnica LoRA congela los pesos del modelo base e introduce matrices de bajo rango entrenables en determinadas capas, lo que reduce drásticamente el número de parámetros a entrenar y el tamaño del artefacto resultante (0,1 GB en el repositorio). La librería declarada es SpeechBrain, lo que indica que la carga y la inferencia se realizan mediante las utilidades de SpeechBrain para modelos de audio.
 
-El punto de partida es speechbrain/lang-id-voxlingua107-ecapa, entrenado sobre VoxLingua107 (un corpus de aproximadamente 107 idiomas recopilado de YouTube). El autor ha realizado un fine-tuning sobre ese checkpoint para especializarlo en las tres variedades siniticas indicadas. No se dispone de informacion sobre el volumen de datos de fine-tuning, la composicion exacta del dataset, la duracion del entrenamiento ni si se aplicaron tecnicas de aumento de datos o balanceo de clases. Tampoco consta si se emplearon datos de validacion independientes ni que metricas se obtuvieron.
+No se ha publicado en la información disponible el número de tokens o horas de audio empleadas en el entrenamiento, la composición del dataset, si hubo aumento de datos, ni los hiperparámetros del LoRA (rango, alpha, capas objetivo). Tampoco se especifica si el adaptador se entrenó solo con datos de las tres variedades o con datos adicionales de otras lenguas para evitar falsos positivos. No hay información sobre innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Clasificacion de audio en tres clases de idioma: mandarin (zh), min nan (nan) y hakka (hak).
-- Identificacion de variedades linguisticas estrechamente emparentadas, tarea mas fina que la LID multilingue generica.
-- Procesamiento de segmentos de audio de entrada y salida de etiqueta de idioma con puntuacion de confianza (segun el pipeline audio-classification de Hugging Face).
-- Integracion con la libreria SpeechBrain para inferencia y evaluacion.
-- No soporta generacion de texto, razonamiento, codigo, vision ni tool calling: es un clasificador de audio, no un modelo generativo.
-- Capacidades multilingues limitadas a las tres variedades siniticas listadas; no se documenta cobertura de otros idiomas.
-- No dispone de modo de razonamiento, etiquetas think ni capacidades de agente.
+- Clasificación de audio de habla en tres clases: `zh`, `nan` y `hak`.
+- Identificación de idioma a nivel de utterance (etiqueta única por clip), según el pipeline `audio-classification`.
+- Reutilización del backbone FireRedLID mediante LoRA, lo que permite cargar el adaptador sobre el modelo base sin duplicar los pesos completos.
+- Integración con SpeechBrain para carga, preprocesado de audio y ejecución de inferencia.
+- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso, visión, audio generativo ni modo de pensamiento.
+- Capacidades multilingües limitadas a las tres variedades declaradas (`zh`, `nan`, `hak`); no hay información sobre detección de otras lenguas.
 
 ## Casos de uso
 
-- Enrutamiento en pipelines ASR multilingues: dado un audio en una comunidad sinofona, el modelo etiqueta el segmento como mandarin, min nan o hakka y lo deriva al modelo de reconocimiento de voz especifico de esa variedad, evitando transcripciones erroneas por desajuste de idioma.
-- Archivado y catalogacion de fondos audiovisuales: bibliotecas y archivos sonoros con material en variedades siniticas pueden clasificar automaticamente grabaciones y generar metadatos de idioma para busqueda y preservacion.
-- Moderacion y analisis de contenido en plataformas: deteccion de la variedad linguistica de videos subidos para aplicar politicas de contenido, subtitulado o recomendacion por comunidad linguistica.
-- Investigacion en linguistica computacional: estudio de la discriminacion acustica entre variedades siniticas, evaluacion de representaciones ECAPA-TDNN sobre lenguas de bajos recursos y generacion de corpus etiquetados.
-- Subtitulado automatico selectivo: en sistemas que ofrecen subtitulos solo en la variedad detectada, el clasificador evita generar subtitulos en mandarin para audio en min nan o hakka.
-- Preprocesado de datasets de voz: filtrado y segmentacion de corpus multilingues para entrenar modelos ASR o TTS especificos, separando las tres clases antes del etiquetado manual.
-- Analisis de audiencia y demografia linguistica: agregacion de estadisticas sobre la proporcion de cada variedad en un conjunto de emisiones o grabaciones.
+- Enrutado previo a ASR multilingüe: el modelo clasifica un clip entrante en `zh`, `nan` o `hak` y el sistema despacha el audio al modelo de reconocimiento de habla específico de esa variedad, evitando que un ASR único degrade la transcripción en hokkien o hakka.
+- Transcripción de archivos de archivo o radio en Taiwán: en pipelines de digitalización de contenido audiovisual donde conviven mandarín, hokkien taiwanés y hakka, el LID permite segmentar y etiquetar automáticamente cada intervención antes de transcribir.
+- Moderación y análisis de contenido en plataformas: clasificar el idioma de clips subidos por usuarios para aplicar políticas de contenido o dirigir la moderación humana al equipo lingüístico correspondiente.
+- Segmentación de corpus para investigación lingüística: filtrar grabaciones de campo y separar automáticamente las muestras de `nan` y `hak` de las de mandarín antes de construir datasets anotados.
+- Sistemas de atención al ciudadano con detección de variedad: en servicios públicos de Taiwán, detectar si el usuario habla hokkien o hakka para activar mensajes o agentes en la variedad correcta.
+- Control de calidad de datasets de ASR: verificar que las etiquetas de idioma de un corpus coinciden con el audio real, detectando muestras mal etiquetadas antes de entrenar modelos posteriores.
+- Filtrado en pipelines de minería de datos de audio: descartar clips que no pertenecen a las tres variedades objetivo en procesos de recolección masiva de habla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el repositorio ocupa 0,1 GB, por lo que el modelo cabe holgadamente en cualquier GPU consumer (menos de 1 GB en FP32 para los pesos, sin contar activaciones).
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; modelos como RTX 3060, RTX 4090, T4, A100 o H100 funcionan sin problema, aunque el modelo no aprovecha la capacidad de las GPU de gama alta.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: SpeechBrain (nativo), ONNX Runtime si se exporta, y contenedores Python con la libreria speechbrain. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles; al ser un modelo convolucional pequeno se espera inferencia en tiempo real o superior en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,1 GB, pero la inferencia requiere cargar el backbone `FireRedTeam/FireRedLID` completo, cuyo tamaño no se especifica en la información proporcionada.
+- GPU recomendadas: no disponible. Al tratarse de un modelo de clasificación de audio de tamaño reducido, es previsible que funcione en GPU consumer, pero no hay datos confirmados.
+- Cabe en GPU consumer: no confirmado; no hay información sobre requisitos mínimos.
+- Opciones de despliegue: SpeechBrain (librería declarada). No hay información sobre soporte en vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo de audio.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Idiomas | Parametros | Licencia | Acceso |
-|---|---|---|---|---|---|
-| twmht/tw-lid-cmn-nan-hak | LID de variedades siniticas | zh, nan, hak | no disponible | no disponible | Restringido (gated) |
-| speechbrain/lang-id-voxlingua107-ecapa | LID multilingue generica | 107 idiomas | no disponible | no disponible | Publico |
-| whisper-large-v3 (deteccion de idioma) | LID integrada en ASR | ~99 idiomas | ~1.550 M | MIT (pesos) | Publico |
-| facebook/mms-lid-256 | LID multilingue | 256 idiomas | no disponible | CC-BY-NC 4.0 | Publico |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de este adaptador, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia cualitativa de la categoría:
 
-El modelo de twmht se diferencia del checkpoint base de SpeechBrain por su especializacion en tres variedades siniticas, a costa de perder cobertura multilingue. Frente a detectores de idioma integrados en sistemas ASR como Whisper, ofrece una granularidad mayor en la distincion entre mandarin, min nan y hakka, aunque no proporciona transcripcion. La comparacion cuantitativa de precision no es posible porque no hay benchmarks publicados para este fine-tuning.
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| twmht/tw-lid-cmn-nan-hak | LoRA sobre FireRedLID | zh, nan, hak | no disponible | Gated en Hugging Face |
+| FireRedTeam/FireRedLID | Modelo base LID | no disponible en la información | no disponible | Público en Hugging Face |
+| Otros sistemas LID (p. ej. VoxLingua, SpeechBrain LID) | Modelos LID generales | decenas de idiomas | variable | Públicos |
+
+La comparativa con modelos concretos de la misma categoría (LID para variedades siníticas) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado metricas de evaluacion, por lo que se desconoce la precision real del modelo en cada clase y el posible sesgo hacia una de las tres variedades.
-- El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar el despliegue automatizado.
-- La licencia no esta disponible, lo que impide confirmar si el uso comercial esta permitido; debe consultarse con el autor antes de integrarlo en produccion.
-- Al derivar de VoxLingua107, el modelo puede heredar sesgos de ese corpus (predominio de audio de YouTube, desequilibrio por idioma y variedad, sesgos de genero y registro).
-- La distincion entre min nan y hakka es acusticamente dificil y propensa a confusiones en audio ruidoso, con solapamiento de hablantes o segmentos muy cortos.
-- No se documenta el volumen ni la procedencia de los datos de fine-tuning, lo que limita la evaluacion de su robustez y de su cobertura dialectal interna.
-- El modelo solo clasifica; no transcribe ni traduce, por lo que necesita combinarse con un ASR especifico para cada variedad.
-- No hay informacion sobre el rendimiento en audio de baja calidad, llamadas telefonicas o grabaciones con musica de fondo.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible verificar la licencia del modelo base `FireRedTeam/FireRedLID` y del adaptador antes de desplegar en producción.
+- Sin métricas publicadas: no hay datos de precisión, F1 ni matriz de confusión, por lo que no se puede evaluar la fiabilidad de la clasificación entre `zh`, `nan` y `hak`, variedades con solapamiento léxico y fonético.
+- Riesgo de confusión entre variedades: el hokkien taiwanés y el hakka comparten préstamos del mandarín y fenómenos de code-switching frecuentes en hablantes reales; sin datos de evaluación no se puede estimar la tasa de error en audio espontáneo.
+- Dominio de entrenamiento desconocido: no se especifica si el adaptador se entrenó con audio limpio de laboratorio o con audio real, lo que afecta a su robustez ante ruido, música o canales telefónicos.
+- Sin información sobre detección de fuera de dominio: no se sabe cómo se comporta el modelo ante lenguas distintas de las tres declaradas.
+- Artefacto de 0,1 GB: es un adaptador LoRA, no un modelo autónomo; requiere descargar y cargar el backbone FireRedLID, con los requisitos de hardware y licencia asociados.
+- Sin soporte documentado de cuantización ni de despliegue en servidores de inferencia estándar de texto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/twmht/tw-lid-cmn-nan-hak
-- Modelo base: https://huggingface.co/speechbrain/lang-id-voxlingua107-ecapa
-- Repositorio SpeechBrain: https://github.com/speechbrain/speechbrain
-- Paper de ECAPA-TDNN (Desplanques et al., 2020): https://arxiv.org/abs/2005.07143
-- Paper de VoxLingua107 (Valk y Alumae, 2021): https://arxiv.org/abs/2011.12998
+- Hugging Face: https://huggingface.co/twmht/tw-lid-cmn-nan-hak
+- Modelo base: https://huggingface.co/FireRedTeam/FireRedLID
+- Librería SpeechBrain: https://speechbrain.github.io/

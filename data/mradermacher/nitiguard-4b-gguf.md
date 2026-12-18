@@ -2,90 +2,90 @@
 
 ## Resumen
 
-NitiGuard-4B-GGUF es la distribucion en formato GGUF del modelo NitiGuard-4B, un modelo de guardarrail (guardrail) orientado a la seguridad y al cumplimiento normativo, desarrollado originalmente por el usuario akhilvarsh y cuantizado por mradermacher. El modelo esta disenado para detectar y clasificar contenido problematico, ataques de inyeccion de prompt y posibles incumplimientos regulatorios en entornos conversacionales multilingues. Con aproximadamente 4.205 millones de parametros, se posiciona como un modelo compacto que puede desplegarse en hardware de consumo.
+NitiGuard-4B-GGUF es la version cuantizada en formato GGUF del modelo NitiGuard-4B, desarrollado originalmente por el usuario akhilvarsh y empaquetado por mradermacher. Se trata de un modelo especializado en seguridad y guardrails, disenado para detectar prompt injection, filtrar contenido y verificar cumplimiento normativo (regulatory compliance) en aplicaciones de IA generativa. Su nombre y conjunto de datos asociado (NitiCorpus) sugieren un enfoque en politicas y normativas, probablemente orientado a despliegues que requieren moderacion automatizada.
 
-El modelo se ha afinado mediante SFT y DPO sobre el corpus NitiCorpus y evaluado con NitiBench-50, segun declara el autor. Su relevancia actual radica en la necesidad creciente de capas de seguridad dedicadas en pipelines de LLM, donde un modelo pequeno y especializado puede filtrar entradas y salidas sin el coste de un modelo grande de proposito general. La licencia Apache 2.0 facilita su integracion comercial.
+El modelo cuenta con aproximadamente 4.200 millones de parametros (4.205.751.296 segun los metadatos del Hub) y soporta 50 idiomas, lo que lo convierte en una opcion interesante para sistemas de moderacion multilingues. Ha sido entrenado mediante SFT y DPO segun las etiquetas de la model card, y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial.
 
-Esta ficha describe la version GGUF, que ofrece 12 variantes de cuantizacion (desde Q2_K hasta f16) para adaptarse a distintos presupuestos de memoria y latencia.
+La relevancia actual de este modelo radica en la creciente necesidad de capas de proteccion dedicadas en pipelines de IA: clasificadores de prompt injection, filtros de contenido y verificadores de cumplimiento que se ejecutan de forma independiente al modelo generativo principal. Al estar disponible en multiples cuantizaciones GGUF (desde Q2_K de 2,1 GB hasta f16 de 8,5 GB), puede desplegarse en hardware muy modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla la variante concreta) |
-| Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
-| Longitud de contexto | no disponible |
+| Arquitectura | No disponible (modelo transformer, base akhilvarsh/NitiGuard-4B) |
+| Parametros totales | 4.205.751.296 (~4,2B) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | 50 idiomas, entre ellos am, ar, bg, bn, ca, cs, da, de, el, en, es, fa, fi, fil, fr, gu, ha, hi, hr, hu, id, it, ja, kn, ko, ml, mr, ms, my, nl, no, pa, pl, pt, ro, ru, si, sk, sl, sv, sw, ta, te, th, tr, uk, ur, vi, yo, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (y safetensors en el modelo base) |
+| Idiomas soportados | 50 idiomas: am, ar, bg, bn, ca, cs, da, de, el, en, es, fa, fi, fil, fr, gu, ha, hi, hr, hu, id, it, ja, kn, ko, ml, mr, ms, my, nl, no, pa, pl, pt, ro, ru, si, sk, sl, sv, sw, ta, te, th, tr, uk, ur, vi, yo, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base original en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un transformer con aproximadamente 4.200 millones de parametros. El modelo base akhilvarsh/NitiGuard-4B se entreno con un pipeline que combina SFT (supervised fine-tuning) y DPO (direct preference optimization), segun las etiquetas de la model card. Los datos de entrenamiento provienen del dataset NitiCorpus, y la evaluacion se realiza con NitiBench-50. No se especifica el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+La informacion disponible no detalla la arquitectura interna del modelo base akhilvarsh/NitiGuard-4B. Las etiquetas de la model card indican que fue entrenado con SFT (supervised fine-tuning) y DPO (direct preference optimization), tecnicas habituales para alinear modelos en tareas de clasificacion y moderacion. El conjunto de datos utilizado es akhilvarsh/NitiCorpus, cuyo contenido no se describe en la informacion proporcionada.
 
-La especializacion del modelo es la seguridad y el cumplimiento normativo: se orienta a tareas de clasificacion de contenido, deteccion de inyeccion de prompt y evaluacion de conformidad regulatoria. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La cuantizacion la realiza mradermacher con su pipeline habitual (convert_type hf, quantize_version 2), generando cuantizaciones estaticas sin versiones ponderadas/imatrix en el momento de la publicacion.
+El proceso de cuantizacion realizado por mradermacher es estatico (quantize_version 2, output_tensor_quantised 1, convert_type hf). No se ofrecen cuantizaciones ponderadas con imatrix en el momento de la publicacion, segun indica el propio autor de la cuantizacion. El modelo esta etiquetado como compatible con vLLM y con endpoints de inferencia, lo que sugiere que el modelo base expone una interfaz conversacional estandar.
 
 ## Capacidades
 
-- Deteccion de prompt injection: clasificacion de entradas que intentan manipular el comportamiento de un LLM.
-- Evaluacion de guardarrailes: identificacion de contenido que viola politicas de seguridad.
-- Cumplimiento normativo: etiquetado de respuestas o peticiones segun criterios regulatorios.
-- Multilingue: cobertura declarada de 50 idiomas, incluidos espanol, ingles, arabe, chino, hindi y la mayoria de lenguas europeas.
-- Clasificacion conversacional: formato conversacional (tag conversational) apto para turnos multiples.
-- Integracion con vLLM: etiqueta vllm presente, lo que sugiere compatibilidad con dicho motor de inferencia.
-- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito.
+- Deteccion de prompt injection y ataques de manipulacion de instrucciones.
+- Clasificacion y filtrado de contenido como guardrail en pipelines de IA generativa.
+- Verificacion de cumplimiento normativo (regulatory compliance) segun las etiquetas del modelo.
+- Soporte multilingue en 50 idiomas, incluyendo espanol, ingles, frances, aleman, arabe, hindi, chino, japones y muchos otros.
+- Formato conversacional (etiqueta conversational en el Hub).
+- Compatibilidad con tooling de inferencia estandar: transformers, llama.cpp (via GGUF), vLLM y endpoints compatibles.
+- No se documentan capacidades de vision, audio, generacion de codigo ni razonamiento multi-paso mas alla de lo implicito en un modelo de 4B.
 
 ## Casos de uso
 
-- Filtro de entrada en un chatbot: colocar NitiGuard-4B delante del LLM principal para detectar intentos de prompt injection antes de que lleguen al modelo generativo, aprovechando su especializacion en seguridad.
-- Moderacion de salidas: evaluar las respuestas generadas por otro modelo para bloquear contenido que incumpla politicas antes de mostrarlo al usuario.
-- Cumplimiento normativo en atencion al cliente: clasificar conversaciones segun requisitos regulatorios (por ejemplo, sectores financiero o sanitario) y generar alertas para revision humana.
-- Despliegue en el borde: gracias a sus cuantizaciones Q4_K_M (2,8 GB) puede ejecutarse en portatiles o mini-PC con llama.cpp u Ollama, sirviendo como capa de seguridad local sin conexion.
-- Pipeline de moderacion multilingue: al cubrir 50 idiomas, puede clasificar contenido en plataformas internacionales con un unico modelo en lugar de varios especializados por idioma.
-- Evaluacion de calidad de datasets: usar el modelo para etiquetar conversaciones de un corpus y filtrar ejemplos toxicos o no conformes antes del entrenamiento.
-- Auditoria de agentes: monitorizar las trazas de un agente multi-paso para detectar desviaciones de politica o intentos de manipulacion en las herramientas invocadas.
+- Moderacion de entrada en chatbots: el modelo puede actuar como primera capa que inspecciona el prompt del usuario antes de pasarlo al LLM principal, detectando intentos de prompt injection o jailbreak. Su tamano de 4B y las cuantizaciones Q4 permiten ejecutarlo en la misma GPU o incluso en CPU junto al modelo generativo.
+- Filtrado de salidas en produccion: como guardrail de salida, clasifica las respuestas generadas para bloquear contenido no permitido o que incumpla politicas internas, usando la etiqueta de regulatory-compliance del modelo.
+- Cumplimiento normativo multilingue: en organizaciones que operan en varios paises, el soporte de 50 idiomas permite usar un unico modelo para verificar que las interacciones cumplen con normativas locales (por ejemplo, proteccion de datos o comunicaciones reguladas).
+- Proteccion de agentes autonomos: antes de que un agente ejecute una herramienta o accion, NitiGuard puede validar que la instruccion recibida no ha sido manipulada por un tercero, reduciendo el riesgo de tool injection.
+- Sistemas de atencion al cliente: como capa de seguridad en el backend de un asistente virtual, filtrando mensajes abusivos o intentos de extraccion de informacion sensible antes de que lleguen al modelo conversacional.
+- Auditoria y registro: integrado en pipelines de logging, el modelo puede etiquetar conversaciones historicas para revision de cumplimiento y deteccion de incidentes de seguridad, aprovechando su bajo coste de inferencia en cuantizacion Q4_K_M (2,8 GB).
+- Despliegue en entornos con recursos limitados: gracias a las cuantizaciones Q2_K (2,1 GB) y Q3_K_S (2,2 GB), puede ejecutarse en portatiles o servidores sin GPU dedicada mediante llama.cpp, sirviendo como filtro rapido en aplicaciones de escritorio o edge.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona el dataset NitiBench-50 como referencia de evaluacion, pero no incluye cifras de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (tamano del fichero GGUF): Q2_K 2,1 GB; Q3_K_S 2,2 GB; Q3_K_M 2,4 GB; Q3_K_L 2,6 GB; Q4_K_S 2,7 GB; IQ4_XS 2,7 GB; Q4_K_M 2,8 GB; Q5_K_S 3,1 GB; Q5_K_M 3,2 GB; Q6_K 3,6 GB; Q8_0 4,6 GB; f16 8,5 GB.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM para cuantizaciones Q4; RTX 3060/4060 o superiores para Q5/Q6; RTX 4090, A100 o H100 no son necesarias para este tamano, salvo para alto throughput en f16.
-- Cabe en GPU consumer: si, practicamente en todas las GPU modernas con 6 GB o mas; las cuantizaciones Q2/Q3 pueden ejecutarse incluso en iGPU con memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM (etiqueta presente), y cualquier runtime compatible con GGUF. El modelo base tambien puede servirse con transformers y TGI.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~2,1 GB, Q3_K_S ~2,2 GB, Q4_K_M ~2,8 GB, Q5_K_M ~3,2 GB, Q6_K ~3,6 GB, Q8_0 ~4,6 GB, f16 ~8,5 GB (mas overhead de contexto KV).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para Q4_K_M; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobradamente suficientes. En f16 se recomienda una GPU con 12 GB o mas (RTX 3060 12GB, RTX 4070, etc.).
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna con 4 GB o mas usando cuantizaciones Q4 o inferiores; incluso en CPU via llama.cpp con Q2_K o Q3_K_S.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama (importando el GGUF), vLLM (etiqueta vllm en el Hub), transformers con el modelo base, y endpoints compatibles (endpoints_compatible en los tags).
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| NitiGuard-4B-GGUF | 4,2 B | no disponible | Apache 2.0 | GGUF | Guardarrail multilingue especializado |
-| Llama Guard 3 (8B) | 8 B | 128k (segun documentacion publica de Meta) | Llama 3 Community License | safetensors, GGUF | Guardarrail de Meta, mas grande y con licencia restrictiva |
-| ShieldGemma (2B/9B) | 2 B / 9 B | no disponible | Gemma Terms of Use | safetensors | Guardarrail de Google, licencia no comercial en la practica |
+No se dispone de datos de rendimiento de NitiGuard-4B ni de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, los modelos de guardrail de tamano similar (4B) suelen compararse con clasificadores de seguridad dedicados y con modelos generalistas de 3-8B, pero no se incluyen aqui datos verificables.
 
-La comparacion con Llama Guard 3 y ShieldGemma se basa en conocimiento general de esos modelos; no se dispone de datos de rendimiento de NitiGuard-4B para contrastar. La principal ventaja de NitiGuard-4B-GGUF es su licencia Apache 2.0 plenamente permisiva y su tamano compacto con 50 idiomas declarados.
+| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
+|---|---|---|---|---|---|
+| NitiGuard-4B-GGUF | ~4,2B | No disponible | Apache 2.0 | GGUF | No disponible |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No se han publicado benchmarks que permitan validar la eficacia real del modelo como guardarrail; las capacidades declaradas no estan cuantificadas.
-- Riesgo de alucinacion y falsos positivos/negativos en la clasificacion de contenido, especialmente en idiomas de bajos recursos dentro de los 50 declarados.
-- La longitud de contexto no esta documentada, lo que impide planificar su uso en conversaciones o documentos largos.
-- El modelo es una cuantizacion de terceros (mradermacher); la calidad puede degradarse en las variantes Q2 y Q3, y el autor advierte que las cuantizaciones ponderadas/imatrix no estan disponibles.
-- Aunque la licencia es Apache 2.0, el uso como guardarrail en produccion requiere validacion propia con datos del dominio; no debe asumirse cumplimiento regulatorio automatico.
-- No se documentan sesgos especificos, pero al ser un modelo multilingue entrenado con un corpus no descrito en detalle, es probable que presente sesgos culturales y linguisticos.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- No se documentan sesgos conocidos en la informacion disponible, pero al ser un modelo entrenado con SFT y DPO sobre un corpus propio (NitiCorpus), puede heredar sesgos del dataset no descritos.
+- Riesgo de alucinacion: como modelo de 4B orientado a clasificacion, puede producir falsos positivos o falsos negativos en la deteccion de prompt injection; se recomienda validacion en produccion con conjuntos de prueba propios.
+- Limitaciones de contexto: la longitud de contexto no esta documentada, lo que impide planificar su uso en conversaciones largas sin pruebas previas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, el modelo base akhilvarsh/NitiGuard-4B debe verificarse por si tuviera condiciones adicionales no reflejadas en esta ficha.
+- Caveat de produccion: las cuantizaciones Q2_K y Q3_K_S reducen la calidad; para tareas de seguridad donde la precision importa, se recomienda Q4_K_M o superior (Q6_K, Q8_0).
+- No hay cuantizaciones ponderadas con imatrix disponibles en el momento de la publicacion, lo que puede afectar la calidad de las cuantizaciones de baja precision.
+- El modelo no incluye datos de benchmarks publicos, por lo que su eficacia real frente a otros guardrails no esta verificada en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/mradermacher/NitiGuard-4B-GGUF
+- Modelo GGUF en Hugging Face: https://huggingface.co/mradermacher/NitiGuard-4B-GGUF
 - Modelo base: https://huggingface.co/akhilvarsh/NitiGuard-4B
 - Dataset NitiCorpus: https://huggingface.co/datasets/akhilvarsh/NitiCorpus
-- Dataset NitiBench-50: https://huggingface.co/datasets/akhilvarsh/NitiBench-50
-- Pagina de resumen del cuantizador: https://hf.tst.eu/model#NitiGuard-4B-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#NitiGuard-4B-GGUF
+- FAQ y solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del cuantizador: https://www.nethype.de/

@@ -2,97 +2,98 @@
 
 ## Resumen
 
-LaYA game sentiment weights es un repositorio de pesos que agrupa siete modelos de clasificación de sentimiento binario (positivo/negativo) entrenados específicamente sobre reseñas de videojuegos en inglés. Lo publica el usuario keinan21 como artefacto complementario de un proyecto académico alojado en GitHub, e incluye tanto baselines transformer clásicos (DeBERTa-v3, RoBERTa, DistilBERT) como un artefacto propio denominado LaYA, construido sobre ModernBERT-large con una cabeza de decisión y un agente de razonamiento.
+`keinan21/laya-game-sentiment-weights` es un repositorio de pesos que agrupa siete modelos de clasificación de sentimiento binario (positivo/negativo) entrenados sobre reseñas de videojuegos en inglés. Lo publica el usuario `keinan21` como material complementario de un proyecto académico (LaYA) cuyo código y evaluación están en un repositorio de GitHub. El paquete incluye cinco transformadores clásicos de la familia encoder (DeBERTa-v3-base, RoBERTa-large, RoBERTa-base, DistilRoBERTa-base y DistilBERT-base), un clasificador lineal TF-IDF + regresión logística y un artefacto propio denominado LaYA, que combina un encoder ModernBERT-large con una cabeza de decisión.
 
-El problema que aborda es acotado pero concreto: la clasificación de opiniones en un dominio con jerga propia, ironía frecuente y reseñas mixtas (por ejemplo, "Best gameplay with the absolute worst storyline"). El repositorio empaqueta los pesos en formato safetensors dentro de subcarpetas por modelo, con un total de 0,7 GB, y ofrece métricas de evaluación cruzada sobre 13 títulos no vistos durante el entrenamiento.
+El interés práctico no está en un único modelo, sino en la comparativa controlada: todos se entrenaron con el mismo corpus (61.482 reseñas de Steam de 2025, con 6.832 de validación) y se evaluaron sobre un conjunto externo de 7.079 reseñas de 13 juegos no vistos durante el entrenamiento. Los resultados sitúan a RoBERTa-large (macro-F1 medio de 0,9376) y DeBERTa-v3-base (0,9369) en cabeza, con LaYA en 0,9282, mientras que el clasificador TF-IDF alcanza 0,8621 con un coste de inferencia dos órdenes de magnitud menor.
 
-Es relevante ahora por dos motivos: por un lado, proporciona una comparativa controlada entre arquitecturas encoder de distinto tamaño (de 67 a 421 millones de parámetros) bajo el mismo protocolo de evaluación; por otro, el autor advierte explícitamente de que los pesos son para investigación y no para producción, lo que conviene tener en cuenta antes de integrarlos en cualquier sistema.
+El repositorio ocupa 4,1 GB y no está pensado para producción: el propio autor indica que es material de investigación de un trabajo de curso y que las etiquetas provienen de las recomendaciones de las plataformas (Steam y PlayStation Store), no de anotación humana experta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoders transformer (ModernBERT-large, DeBERTa-v3, RoBERTa, DistilRoBERTa, DistilBERT) y TF-IDF + regresión logística |
-| Parámetros totales | De 67,0 M (DistilBERT) a 421,3 M (LaYA); DeBERTa-v3 184,4 M; RoBERTa-large 355,4 M; RoBERTa-base 124,6 M; DistilRoBERTa 82,1 M |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens para los baselines; 512 tokens para LaYA |
-| Tipos de cuantización | No disponible (pesos en FP32 para DeBERTa-v3 y FP16 para el resto, según la model card) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer encoder (DeBERTa-v3, RoBERTa, DistilRoBERTa, DistilBERT, ModernBERT-large) + cabeza de clasificación; TF-IDF + regresión logística como baseline lineal |
+| Parametros totales | Variable por submodelo: LaYA 421,3 M; DeBERTa-v3 184,4 M; RoBERTa-large 355,4 M; RoBERTa-base 124,6 M; DistilRoBERTa 82,1 M; DistilBERT 67,0 M; TF-IDF no aplica |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 256 tokens para los baselines; 512 tokens para LaYA (longitud máxima de entrenamiento) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors en FP16/FP32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors; el artefacto LaYA usa un formato propio de runtime cargable con el paquete `laya` |
+| Formato de pesos | `safetensors` para los transformadores; `joblib` para el modelo TF-IDF; artefacto propio de runtime LaYA (encoder, `questions.json`, `rl_agent_config.json`, tokenizer, `train_report.json`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene siete artefactos independientes. Seis de ellos son clasificadores de secuencia estándar de tipo encoder: DeBERTa-v3-base, RoBERTa-large, RoBERTa-base, DistilRoBERTa-base y DistilBERT-base, más un modelo TF-IDF con regresión logística implementado con scikit-learn. El séptimo, LaYA, combina un encoder ModernBERT-large con una "decision head" y un agente de razonamiento configurable mediante `questions.json` y `rl_agent_config.json`; no es un checkpoint de `transformers` al uso y requiere el paquete `laya` para cargarse.
+La mayoría de submodelos son encoders transformer estándar con cabeza de clasificación de secuencia (`AutoModelForSequenceClassification`), con `id2label` 0 = negativo y 1 = positivo. LaYA sustituye la cabeza convencional por una "decision head" sobre un encoder ModernBERT-large, y se carga mediante el paquete `laya` en lugar de `transformers`. El baseline TF-IDF usa `TfidfVectorizer` y `LogisticRegression` de scikit-learn.
 
-El entrenamiento se realizó sobre 61.482 reseñas de Steam de 2025, con un conjunto de validación de 6.832 y un conjunto de test externo de 7.079 reseñas procedentes de 13 juegos (Steam API y PlayStation Store) no vistos durante el entrenamiento. Los transformers se entrenaron durante 2 épocas con learning rate de 2×10⁻⁵ (2,5×10⁻⁵ para el encoder de LaYA), batch size de 64 y longitud máxima de 256 tokens para los baselines y 512 para LaYA. DeBERTa-v3 se entrenó en FP32; el resto, en FP16 con micro-batch de 4 y acumulación de gradiente de 16. No se conservó el historial de pérdida por época, por lo que no hay curvas de entrenamiento disponibles. Las etiquetas provienen de las recomendaciones de las plataformas (Steam y PS Store), no de anotación humana experta.
+El entrenamiento se realizó sobre 61.482 reseñas de Steam de 2025, con 6.832 reservadas para validación, y se evaluó en 7.079 reseñas externas de 13 juegos (Steam API y PlayStation Store). Los transformadores se entrenaron 2 épocas con `learning_rate` de 2×10⁻⁵ (2,5×10⁻⁵ para el encoder de LaYA), `batch_size` 64 y longitud máxima de 256 tokens (512 en LaYA). DeBERTa-v3 se entrenó en FP32; el resto en FP16 con micro-batch 4 y acumulación de gradiente 16. No se guardó el historial de pérdida por época, por lo que no hay curvas de entrenamiento disponibles.
 
 ## Capacidades
 
-- Clasificación de sentimiento binario (negativo/positivo) sobre texto en inglés, con salida de probabilidad vía softmax.
-- Procesamiento de reseñas de videojuegos con jerga del dominio y construcciones mixtas o irónicas.
-- Evaluación cruzada entre arquitecturas: los siete modelos comparten protocolo, lo que permite comparar macro-F1 y latencia de forma directa.
-- LaYA añade un modo de consulta estructurada mediante preguntas con criterios y tipos de respuesta definidos en JSON.
-- No soporta tool calling, function calling, agentes multi-paso generales, visión, audio ni generación de texto libre.
-- Capacidad multilingüe limitada al inglés.
+- Clasificación de sentimiento binario (positivo/negativo) sobre texto en inglés, específicamente reseñas de videojuegos.
+- Inferencia por lotes con `transformers` (`AutoTokenizer` + `AutoModelForSequenceClassification`) para los cinco modelos encoder.
+- Predicción con criterios declarativos en LaYA: se define una pregunta de tipo `choice` con instrucciones y criterios, y el agente devuelve la respuesta en `answers`.
+- Baseline lineal ultraligero (8,8 MB) para escenarios con restricciones severas de cómputo o latencia.
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
+- Capacidad multilingüe: limitada al inglés; no se documenta rendimiento en otros idiomas.
 
 ## Casos de uso
 
-- Moderación y triaje de reseñas en tiendas de videojuegos: clasificar automáticamente el tono de las opiniones de usuarios para priorizar las negativas en colas de soporte, usando DeBERTa-v3 o RoBERTa-large por su macro-F1 (0,9369 y 0,9376 respectivamente).
-- Análisis de recepción de un lanzamiento: procesar en lote las reseñas de un título recién publicado y agregar la proporción de sentimiento positivo por ventana temporal, con la ventaja de que el modelo se ha evaluado en 13 juegos fuera de entrenamiento.
-- Investigación académica sobre clasificación de sentimiento en dominios específicos: el repositorio incluye baselines de distinto tamaño y un modelo TF-IDF de referencia (macro-F1 0,8621) que sirve como suelo para comparar mejoras arquitectónicas.
-- Filtrado previo en pipelines de análisis de opinión a gran escala: el modelo TF-IDF, con 1,08 ms por reseña en 2×T4, permite descartar casos triviales antes de pasar el resto por un encoder más costoso.
-- Despliegue en entornos con recursos limitados: DistilBERT (67,0 M de parámetros, 257 MB) o DistilRoBERTa (82,1 M, 317 MB) ofrecen latencias de 4,73 y 4,44 ms por reseña respectivamente, adecuadas para servicios con throughput alto y presupuesto de cómputo reducido.
-- Extracción de señales para sistemas de recomendación: usar la probabilidad de sentimiento como característica adicional en un ranker de juegos, combinándola con metadatos de la reseña.
-- Prototipado de agentes de análisis con LaYA: su modo de preguntas estructuradas permite formular consultas de clasificación con criterios explícitos, útil para experimentar con flujos de razonamiento sobre texto corto.
+- Moderación y triaje de reseñas en tiendas de videojuegos: clasificar automáticamente reseñas de usuario en positivas y negativas para alimentar paneles de reputación o alertas de crisis, usando RoBERTa-large o DeBERTa-v3 por su macro-F1 superior a 0,93 en juegos no vistos.
+- Análisis de sentimiento a escala en pipelines de datos: procesar lotes de decenas de miles de reseñas con TF-IDF + regresión logística a 1,08 ms por reseña en 2×T4, adecuado cuando el volumen prima sobre la precisión.
+- Investigación académica sobre robustez de clasificadores: el repositorio ofrece siete modelos con el mismo protocolo de entrenamiento y evaluación externa por juego, útil para estudios comparativos con tests de Friedman, corrección de Holm y bootstrap.
+- Monitorización de lanzamientos: evaluar el sentimiento de las reseñas de un juego recién publicado para detectar caídas de recepción en las primeras horas, con DeBERTa-v3 (11,96 ms/reseña) como compromiso entre precisión y coste.
+- Clasificación en dispositivos con recursos limitados: DistilBERT (257 MB, 4,73 ms/reseña) o DistilRoBERTa (317 MB, 4,44 ms/reseña) permiten ejecutar el clasificador en GPUs modestas o en CPU con latencias aceptables.
+- Extracción de señales para sistemas de recomendación: generar una etiqueta de polaridad por reseña que alimente un motor de recomendación o un sistema de ranking de juegos.
+- Evaluación de preguntas declarativas con LaYA: usar el artefacto `laya_combined_v1` para definir criterios de clasificación en JSON y obtener respuestas estructuradas sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card: macro-F1 medio sobre 13 juegos no vistos (7.079 reseñas) y latencia medida sobre 7.097 textos en 2×T4.
+Macro-F1 medio sobre el conjunto externo de 13 juegos (7.079 reseñas), según la model card:
 
-| Modelo | Parámetros | Tamaño | Macro-F1 medio | Latencia (ms/reseña) |
+| Modelo | Parametros (M) | Tamano | Macro-F1 medio (13 juegos) | Latencia (ms/reseña, 2×T4) |
 |---|---|---|---|---|
-| RoBERTa-large | 355,4 M | 1,36 GB | 0,9376 | 24,55 |
-| DeBERTa-v3-base | 184,4 M | 712 MB | 0,9369 | 11,96 |
-| LaYA (ModernBERT-large + decision head) | 421,3 M | 842 MB | 0,9282 | 32,80 (p50 en 1×T4, no medido en este pipeline) |
-| RoBERTa-base | 124,6 M | 479 MB | 0,9246 | 8,31 |
-| DistilRoBERTa-base | 82,1 M | 317 MB | 0,9134 | 4,44 |
-| DistilBERT-base | 67,0 M | 257 MB | 0,8986 | 4,73 |
+| RoBERTa-large | 355,4 | 1,36 GB | 0,9376 | 24,55 |
+| DeBERTa-v3-base | 184,4 | 712 MB | 0,9369 | 11,96 |
+| LaYA (ModernBERT-large + decision head) | 421,3 | 842 MB | 0,9282 | 32,80 (p50 reportado por el autor en 1×T4, no medido en este pipeline) |
+| RoBERTa-base | 124,6 | 479 MB | 0,9246 | 8,31 |
+| DistilRoBERTa-base | 82,1 | 317 MB | 0,9134 | 4,44 |
+| DistilBERT-base | 67,0 | 257 MB | 0,8986 | 4,73 |
 | TF-IDF + regresión logística | — | 8,8 MB | 0,8621 | 1,08 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Las latencias se midieron sobre 7.097 textos en 2×T4. No se publican resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo es un clasificador de sentimiento, no un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB para DistilBERT y DistilRoBERTa en FP16; en torno a 1,5 GB para DeBERTa-v3-base; cerca de 3 GB para RoBERTa-large; alrededor de 1,7 GB para el encoder de LaYA, aunque el runtime completo puede requerir más.
-- GPU recomendadas: T4 es suficiente para todos los modelos (el autor midió latencias en 2×T4); A100 o H100 aportan margen para lotes grandes y despliegues concurrentes.
-- Cabe en GPU de consumo: sí, cualquiera de los modelos cabe en tarjetas con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090).
-- Opciones de despliegue: `transformers` con PyTorch para los seis clasificadores; el paquete `laya` para el artefacto LaYA; TF-IDF requiere scikit-learn y joblib. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que son modelos de clasificación y no de generación.
-- Latencia y throughput: según la model card, de 1,08 ms (TF-IDF) a 24,55 ms (RoBERTa-large) por reseña en 2×T4; LaYA reporta 32,80 ms p50 en una T4, aunque esa cifra procede del desarrollador y no del pipeline de evaluación.
+- VRAM estimada para inferencia en FP16: aproximadamente 0,5 GB para DistilBERT, 0,6 GB para DistilRoBERTa, 1 GB para RoBERTa-base, 1,4 GB para DeBERTa-v3, 2,7 GB para RoBERTa-large y 1,7 GB para el encoder de LaYA, más overhead de activaciones y batch.
+- GPU recomendadas: T4 (referencia de las mediciones del autor), A100, H100 o RTX 4090 para lotes grandes; cualquier GPU consumer con 4-8 GB de VRAM es suficiente para los modelos pequeños.
+- Cabe en GPU consumer: sí, todos los submodelos caben en GPUs como RTX 3060, RTX 4060 o superiores; el baseline TF-IDF funciona en CPU.
+- Opciones de despliegue: `transformers` con PyTorch para los encoders; el paquete `laya` para `laya_combined_v1`; scikit-learn o `joblib` para el baseline TF-IDF. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no son modelos generativos.
+- Latencia y throughput: las latencias por reseña en 2×T4 van de 1,08 ms (TF-IDF) a 24,55 ms (RoBERTa-large); el throughput no se reporta explícitamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Macro-F1 (13 juegos) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Macro-F1 (13 juegos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LaYA (este repo) | 421,3 M | 512 | 0,9282 | No disponible | Hugging Face |
-| DeBERTa-v3-base (este repo) | 184,4 M | 256 | 0,9369 | No disponible | Hugging Face |
-| RoBERTa-large (este repo) | 355,4 M | 256 | 0,9376 | No disponible | Hugging Face |
-| TF-IDF + logreg (este repo) | — | No aplica | 0,8621 | No disponible | Hugging Face |
+| RoBERTa-large (este repo) | 355,4 M | 256 tokens | 0,9376 | No disponible | Hugging Face |
+| DeBERTa-v3-base (este repo) | 184,4 M | 256 tokens | 0,9369 | No disponible | Hugging Face |
+| LaYA (este repo) | 421,3 M | 512 tokens | 0,9282 | No disponible | Hugging Face |
+| RoBERTa-base (este repo) | 124,6 M | 256 tokens | 0,9246 | No disponible | Hugging Face |
+| TF-IDF + LogReg (este repo) | — | No aplica | 0,8621 | No disponible | Hugging Face |
 
-La comparación se limita a los modelos del propio repositorio porque la información proporcionada no incluye referencias externas de la misma categoría con métricas equivalentes sobre este conjunto de evaluación. No disponible para alternativas de terceros.
+La comparativa interna muestra que DeBERTa-v3-base iguala prácticamente a RoBERTa-large (0,9369 frente a 0,9376) con la mitad de parámetros y la mitad de latencia, lo que lo convierte en la opción más eficiente del conjunto. No se dispone de comparación con clasificadores de sentimiento externos porque la información proporcionada no incluye resultados de terceros.
 
 ## Limitaciones y advertencias
 
-- Los pesos están entrenados para investigación de un trabajo de curso, no para producción, según advierte el propio autor.
-- Las etiquetas provienen de recomendaciones de plataforma (Steam, PS Store), no de anotación experta, por lo que existe ruido de etiqueta, especialmente en la clase positiva.
-- El modelo solo cubre inglés y está especializado en reseñas de videojuegos; su rendimiento fuera de ese dominio no está evaluado.
-- La licencia no está especificada, lo que impide confirmar si se permite uso comercial.
-- Riesgo de alucinación no aplica en sentido estricto al ser un clasificador, pero sí de clasificaciones erróneas en reseñas ambiguas, irónicas o mixtas.
-- No se conservaron las curvas de pérdida ni los historiales de entrenamiento, lo que dificulta auditar la convergencia.
-- Los resultados de LaYA (macro-F1 0,9282 y latencia p50) proceden del desarrollador y no de la misma medición que el resto, por lo que no son estrictamente comparables.
-- El artefacto LaYA no es un checkpoint estándar de `transformers` y requiere el paquete `laya`, lo que añade dependencia y complejidad de despliegue.
+- Etiquetas derivadas de las recomendaciones de Steam y PlayStation Store, no de anotación experta; el autor advierte de ruido en las etiquetas positivas.
+- Entrenado exclusivamente en inglés; no hay evidencia de rendimiento en otros idiomas.
+- Ventana de contexto limitada a 256 tokens (512 en LaYA), lo que trunca reseñas largas.
+- Modelo de investigación de un trabajo de curso, no destinado a producción según el propio autor.
+- Licencia no especificada: no se puede asumir uso comercial sin consultar al autor.
+- Riesgo de sobreajuste al dominio de reseñas de videojuegos; el rendimiento en otros dominios no está evaluado.
+- No se guardó el historial de pérdida por época, lo que impide auditar la convergencia del entrenamiento.
+- No se documentan sesgos específicos más allá del ruido de etiquetas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/keinan21/laya-game-sentiment-weights
-- Repositorio GitHub del proyecto (código, informe y artefactos de evaluación): https://github.com/keinan21/laya-game-sentiment
+- Código, informe y artefactos de evaluación: https://github.com/keinan21/laya-game-sentiment

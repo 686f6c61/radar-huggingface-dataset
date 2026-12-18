@@ -2,120 +2,113 @@
 
 ## Resumen
 
-AFM Juri 68M es un modelo de decisión de pequeno tamano desarrollado por Aneurologic (AFM son las siglas de Aneurologic Foundational Model). No es un modelo generativo: recibe un contexto y una o varias preguntas de tipo si/no o de eleccion entre opciones descritas, y devuelve en un unico forward pass una probabilidad calibrada para cada opcion. Con 68,9 millones de parametros, esta pensado para ejecutarse en CPU de portatil o en dispositivos embebidos como una Jetson Orin Nano.
+AFM Juri 68M es un modelo de decisión de 68,1 millones de parámetros desarrollado por Aneurologic (AFM corresponde a Aneurologic Foundational Model). No genera texto: recibe un contexto y una o varias preguntas (de tipo sí/no o de elección entre varias opciones) y devuelve, en una única pasada forward, una probabilidad para cada opción. Está construido sobre el checkpoint `cross-encoder/ettin-reranker-68m-v1`, de arquitectura ModernBERT, y se distribuye bajo licencia Apache-2.0.
 
-El modelo parte del checkpoint `cross-encoder/ettin-reranker-68m-v1`, construido sobre la arquitectura ModernBERT, y se ha afinado especificamente para tareas de decision: deteccion de intencion, comprobacion de llamadas a funciones, clasificacion de phishing o decisiones de tipo llamar/preguntar/responder en agentes. Su relevancia actual reside en que ofrece una alternativa ligera, con licencia Apache-2.0 y sin restricciones de uso comercial, a modelos de decision de tamano similar con licencias mas restrictivas.
+Su relevancia radica en el nicho que ocupa: clasificación y enrutamiento de decisiones de baja latencia en dispositivos, con 68 M de parámetros que caben en memoria de un portátil y que se ejecutan en torno a 10 ms por pasada en una NVIDIA Jetson Orin Nano Super con grafos CUDA capturados. En la suite pública Decision Index 0.3 obtiene 38,07 (media de cuatro entrenamientos: 37,78), en línea con Amber 68M (37,89), pero con una licencia permisiva para uso comercial.
 
-Aneurologic lo presenta como un clasificador de primera pasada rapido, no como un modelo de conocimiento ni como una barrera de seguridad. Soporta entradas de hasta 8.192 tokens sin truncado y ejecuta todas las preguntas de una misma llamada como un lote de secuencias en un solo paso.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), derivada de `cross-encoder/ettin-reranker-68m-v1` |
-| Parametros totales | 68.932.097 (68,1 M segun model card) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 8.192 tokens (sin truncado) |
-| Tipos de cuantizacion | no disponible (fp32 y fp16 documentados en las mediciones de velocidad) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer tipo encoder (ModernBERT), modelo de decisión con cabeza de clasificación |
+| Parámetros totales | 68.932.097 (68,1 M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 8.192 tokens, sin truncado |
+| Tipos de cuantización | No disponible (pesos en safetensors; el modelo base admite fp16/fp32 en la documentación de velocidad) |
+| Idiomas soportados | Inglés |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
+| Modelo base | cross-encoder/ettin-reranker-68m-v1 |
+| Pipeline | text-classification |
+| Tamaño del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia ModernBERT, heredado del reranker Ettin de 68 M de parametros (a su vez derivado de `jhu-clsp/ettin-encoder-68m`, con licencia MIT). Sobre esa base se realizo un afinamiento de decision de 2 epocas, 100.807 pasos de optimizador y 3.000 millones de tokens, con secuencias de hasta 8.192 tokens y aproximadamente 1,26 millones de registros de decision.
+El modelo parte de `cross-encoder/ettin-reranker-68m-v1` (Apache-2.0), un reranker basado en ModernBERT procedente de `jhu-clsp/ettin-encoder-68m` (MIT). Sobre esa base se añade una cabeza de decisión que puntúa descripciones de opciones: cada pregunta se procesa como su propia secuencia dentro de una misma pasada forward batcheada, de modo que varias preguntas sobre un mismo contexto se resuelven de una vez. La entrada admite cadenas de texto o diccionarios planos (renderizados como líneas `clave: valor`), y las preguntas pueden ser de tipo `yes_no` (con opciones personalizables para "sí" y "no") o `choice` (dos o más opciones con descripción).
 
-Los objetivos de entrenamiento combinan la respuesta correcta de cada pregunta con, para la mayoria de preguntas, las probabilidades predichas por dos modelos de decision propios de 400 M de parametros de Aneurologic. Cada uno de esos dos modelos etiqueto solo la mitad de los registros que no habia visto durante su propio entrenamiento, y se excluyeron las familias de tareas en las que apenas superaban la linea base de responder siempre la opcion mas frecuente. El checkpoint publicado es el mejor de cuatro ejecuciones de entrenamiento que solo difieren en la semilla aleatoria.
-
-La innovacion practica no esta en la arquitectura sino en el paradigma de uso: en lugar de generar texto, el modelo puntua directamente las descripciones de las opciones en un unico forward pass, lo que elimina la necesidad de decodificacion autoregresiva y reduce la latencia a decenas de milisegundos en CPU y a unos 10 ms en una Jetson Orin Nano Super con fp16 y CUDA graph capturado.
+El entrenamiento de decisión consistió en 2 épocas, 100.807 pasos de optimizador y 3.000 millones de tokens, con secuencias de hasta 8.192 tokens y aproximadamente 1,26 millones de registros de decisión. Como objetivos, cada pregunta se entrenó con su respuesta correcta y, en la mayoría de los casos, con las probabilidades de dos modelos de decisión propios de 400 M de parámetros, cada uno etiquetando únicamente registros fuera de su conjunto de entrenamiento. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Clasificacion de intencion en dominios de banca y atencion al cliente (BANKING77, CLINC150).
-- Decisiones de tipo si/no con opciones descritas opcionalmente (`true`/`false`).
-- Decisiones de eleccion unica entre dos o mas opciones con descripcion libre.
-- Comprobacion de llamadas a funciones y decisiones de uso de herramientas (BFCL, API-Bank, When2Call).
-- Deteccion de phishing sobre el benchmark PhishNChips.
-- Puntuacion calibrada por opcion (probabilidades, no etiquetas duras).
-- Procesamiento por lotes: todas las preguntas de una llamada se ejecutan como un lote de secuencias en un solo paso.
-- No genera texto, no razona, no responde preguntas de conocimiento y no soporta tool calling generativo.
-- Solo ingles.
+- Clasificación de decisiones con probabilidades por opción en una sola pasada forward, sin generación de texto.
+- Preguntas de tipo sí/no y de elección entre varias opciones descritas.
+- Detección de intención en diálogo: BANKING77 con skill 0,92 y CLINC150 con 0,89.
+- Decisiones de phishing sobre el benchmark PhishNChips (0,85).
+- Comprobación de llamadas a funciones (BFCL 0,79) y decisiones de llamar, preguntar o responder en formato When2Call (0,76) y API-Bank (0,63).
+- Procesamiento batcheado de varias preguntas sobre el mismo contexto.
+- Ejecución en dispositivo (on-device), con ruta optimizada mediante grafos CUDA para Jetson.
+- Solo inglés; no soporta generación, razonamiento de conocimiento ni otras modalidades.
 
 ## Casos de uso
 
-- Enrutado de intencion en atencion al cliente: dado el mensaje de un cliente, el modelo devuelve la probabilidad de cada intencion (tarjeta perdida, saldo, transferencia, comisiones) en un unico forward pass, lo que permite derivar la conversacion al flujo adecuado antes de invocar un LLM generativo.
-- Clasificacion previa en pipelines de agentes: decidir si una peticion requiere llamar a una herramienta, preguntar al usuario o responder directamente, usando preguntas de eleccion con opciones descritas; encaja como primer filtro barato antes de un modelo mayor.
-- Filtrado de phishing y contenido sospechoso: el modelo obtiene 0,85 en PhishNChips, por lo que puede actuar como clasificador de primera pasada en correos o mensajes, siempre con validacion sobre datos propios.
-- Despliegue en dispositivos embebidos: con 68 M de parametros y unos 10 ms por forward pass en Jetson Orin Nano Super, es viable para decidir en local en robots, camaras o pasarelas IoT sin conexion a la nube.
-- Moderacion y triaje en CPU: en un servidor x86 con 4 hilos y fp32 el forward pass tarda unos 75 ms, suficiente para clasificar en tiempo casi real sin GPU.
-- Etiquetado y aumento de datos: usar las probabilidades por opcion como senal blanda para preetiquetar grandes volumenes de texto en tareas de clasificacion, reduciendo el coste de anotacion manual.
-- Comprobacion de argumentos en function calling: validar si una llamada a funcion propuesta por otro modelo cumple los requisitos esperados (BFCL 0,79) antes de ejecutarla.
+- Enrutamiento de intención en atención al cliente: clasificar el mensaje del usuario entre un conjunto cerrado de intenciones (tarjeta perdida, consulta de saldo, transferencia, comisiones) con probabilidades calibradas, usando preguntas `choice` con descripciones específicas de cada opción.
+- Filtro de primera pasada en pipelines de agentes: decidir si una llamada a herramienta propuesta es correcta o si debe bloquearse, aprovechando su rendimiento en BFCL y API-Bank antes de invocar el modelo generativo principal.
+- Detección de phishing y contenido sospechoso: puntuar mensajes o URLs candidatas con la pregunta adecuada, como paso rápido previo a un análisis más costoso.
+- Clasificación de tickets y correos en servidores sin GPU: con 75 ms por pasada en CPU x86 de 4 hilos, puede procesar lotes moderados en infraestructura convencional.
+- Decisiones en el borde (edge): en una Jetson Orin Nano Super, con fp16 y grafos CUDA, cada pasada tarda unos 10,2 ms, lo que permite enrutar decisiones en tiempo real en dispositivos embebidos.
+- Enrutamiento de consultas en sistemas RAG: elegir entre varias rutas o fuentes de recuperación descritas como opciones, con una sola pasada y contexto de hasta 8.192 tokens.
+- Moderación de flujos de trabajo: decidir entre acciones predefinidas (aprobar, escalar, pedir más información) en formularios o procesos internos, siempre que se valide con datos propios.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (Decision Index 0.3, 37 benchmarks en cinco areas, corregido por azar; 0 = aleatorio):
-
-| Modelo | Parametros | Indice publico | Licencia |
+| Modelo | Parámetros | Índice público (Decision Index 0.3) | Licencia |
 |---|---:|---:|---|
 | AFM Juri 68M (este checkpoint) | 68 M | 38,07 | Apache-2.0 |
-| AFM Juri 68M, media de 4 ejecuciones | 68 M | 37,78 (rango 37,43-38,07) | Apache-2.0 |
-| Amber 68M (segun el board) | 68 M | 37,89 | CC BY-NC 4.0 |
+| AFM Juri 68M, media de 4 entrenamientos | 68 M | 37,78 (rango 37,43 a 38,07) | Apache-2.0 |
+| Amber 68M (según el tablero) | 68 M | 37,89 | CC BY-NC 4.0 |
 
-Desglose por area de este checkpoint (0 = azar):
+Desglose por área del Decision Index 0.3 (0 = azar):
 
-| Area | Puntuacion |
+| Área | Puntuación |
 |---|---:|
 | Conocimiento y razonamiento | 0,107 |
 | Lenguaje | 0,353 |
-| Recuperacion y clasificacion | 0,631 |
-| Herramientas y automatizacion | 0,569 |
+| Recuperación y clasificación | 0,631 |
+| Herramientas y automatización | 0,569 |
 | Artes | 0,315 |
 
-Resultados en familias de tareas no vistas en entrenamiento (6.179 preguntas): exactitud 0,55, Brier score 0,53, error de calibracion esperado 0,080.
+En familias de tareas no vistas en entrenamiento (6.179 preguntas): precisión 0,55, Brier score 0,53 y error de calibración esperado 0,080.
 
-Habilidades concretas destacadas: BANKING77 0,92, CLINC150 0,89, PhishNChips 0,85, BFCL 0,79, When2Call 0,76, API-Bank 0,63. En pruebas de conocimiento y razonamiento esta practicamente en azar: HLE 0,00, GSM8K 0,01, MMLU-Pro 0,05, GPQA Diamond ~0,06, WinoGrande 0,17.
+Rendimiento por tarea destacado: BANKING77 0,92, CLINC150 0,89, PhishNChips 0,85, BFCL 0,79, When2Call 0,76, API-Bank 0,63. En pruebas de conocimiento y razonamiento está cerca del azar: HLE 0,00, GSM8K 0,01, MMLU-Pro 0,05, GPQA Diamond ~0,06, WinoGrande 0,17.
 
-Velocidad del forward pass (entrada de 256 tokens con 4 opciones, lote 1, mediana):
+Velocidad de la pasada forward (entrada de 256 tokens, 4 opciones, batch 1, mediana):
 
-| Hardware | Configuracion | Tiempo por forward pass |
+| Hardware | Configuración | Tiempo por pasada |
 |---|---|---:|
-| CPU x86 (Xeon 8375C, 4 hilos) | PyTorch fp32 | 75 ms |
-| NVIDIA Jetson Orin Nano Super | fp16, CUDA graph capturado | 10,2 ms |
+| CPU x86 (AWS m6i.2xlarge, Xeon 8375C), 4 hilos | PyTorch fp32 | 75 ms |
+| NVIDIA Jetson Orin Nano Super | fp16, grafo CUDA capturado | 10,2 ms |
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy baja; con 68 M de parametros en fp16 ocupa aproximadamente 140 MB de pesos y en fp32 unos 280 MB, mas el coste de activaciones para secuencias de hasta 8.192 tokens.
-- GPU recomendadas: cualquier GPU moderna sirve; el modelo esta pensado para CPU y para NVIDIA Jetson Orin Nano Super. En servidor, una L40S se uso para las evaluaciones, pero no es necesaria.
-- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, etc.) e incluso en CPU de portatil.
-- Opciones de despliegue: libreria transformers con safetensors; el repositorio incluye el wrapper `juri.py` con `Juri.load(path)` y `Juri.load(path, graph=True)` para la ruta rapida con CUDA graph en Jetson. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no es un modelo generativo).
-- Latencia: 75 ms por forward pass en CPU x86 con 4 hilos (fp32) y 10,2 ms en Jetson Orin Nano Super (fp16 con CUDA graph). No se han publicado mediciones en portatiles Apple ni cifras de throughput agregado.
+- VRAM estimada: el repositorio ocupa 0,3 GB; en fp32 los 68,9 M de parámetros equivalen a unos 276 MB de pesos, y en fp16 a unos 138 MB. Con activaciones y overhead de runtime, cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte CUDA; el autor reporta mediciones en NVIDIA L40S (evaluación) y Jetson Orin Nano Super (inferencia). Funciona también en CPU.
+- Cabe en GPU consumer: sí, en modelos como RTX 3060, RTX 4090 o inferiores, y en portátiles sin GPU dedicada.
+- Opciones de despliegue: librería `transformers` con safetensors y el código `juri.py` incluido en el repositorio; ruta con grafos CUDA mediante `Juri.load(path, graph=True)`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 75 ms por pasada en CPU x86 de 4 hilos (fp32) y 10,2 ms en Jetson Orin Nano Super (fp16 con grafos CUDA), para 256 tokens y 4 opciones. No hay mediciones en portátiles Apple ni cifras end-to-end de `juri.py` para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Indice publico (Decision Index 0.3) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| AFM Juri 68M | 68 M | 8.192 | 38,07 (media 4 ejecuciones 37,78) | Apache-2.0 | Hugging Face |
-| Amber 68M | 68 M | no disponible | 37,89 | CC BY-NC 4.0 | Hugging Face |
-| AFM Juri Lite 32M (misma familia) | 32 M | no disponible | no disponible en esta ficha | Apache-2.0 (presumible, no confirmado) | Hugging Face |
+| Modelo | Parámetros | Contexto | Índice público | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| AFM Juri 68M | 68 M | 8.192 tokens | 38,07 (media 4 runs: 37,78) | Apache-2.0 | Hugging Face |
+| Amber 68M | 68 M | No disponible | 37,89 | CC BY-NC 4.0 | Tablero Decision Index |
+| AFM Juri Lite 32M | 32 M | No disponible | No disponible | No disponible | Model card propia |
 
-La comparacion principal es con Amber 68M: mismo tamano, puntuacion practicamente identica dentro del ruido entre ejecuciones (diferencia de 0,11), pero con licencia Apache-2.0 que permite uso comercial sin las restricciones de CC BY-NC 4.0. Como alternativa dentro de la propia familia, AFM Juri Lite 32M ofrece un modelo aun mas pequeno, con cifras end-to-end de latencia documentadas en su propia model card.
+La diferencia entre AFM Juri 68M y Amber 68M está dentro de la variabilidad entre semillas (0,11 puntos sobre la media de cuatro entrenamientos); la ventaja principal de AFM Juri es la licencia Apache-2.0, que permite uso comercial, frente a la CC BY-NC 4.0 de Amber.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de conocimiento ni de razonamiento: obtiene practicamente azar en HLE, GSM8K, MMLU-Pro, GPQA Diamond, CLadder, ChessBench y WinoGrande. No debe usarse para responder preguntas factuales.
-- Las preguntas de tipo si/no sobre tareas nuevas son el punto debil de la familia: en el modelo de 32 M, comprobaciones manuales dieron probabilidades similares para entradas claramente distintas, y las decisiones libres de agente (llamar herramienta, preguntar, responder, rechazar) resultaron poco fiables. No se han repetido esas comprobaciones para este checkpoint, por lo que debe asumirse la misma debilidad y validarse con datos propios.
-- No es una barrera de seguridad ni un filtro de contenido, y no se ha probado en decisiones de alto riesgo.
-- Solo soporta ingles; no hay capacidades multilingues.
-- No genera texto ni soporta tool calling generativo; es un clasificador de opciones.
-- El checkpoint publicado es el mejor de cuatro ejecuciones, lo que puede inflar ligeramente la expectativa de rendimiento frente a la media real (37,78).
-- Licencia Apache-2.0: permite uso comercial y no comercial, pero conviene revisar las condiciones del modelo base (`cross-encoder/ettin-reranker-68m-v1`, Apache-2.0) y de `jhu-clsp/ettin-encoder-68m` (MIT) por si se redistribuyen pesos.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si de calibracion: las probabilidades deben validarse con el error de calibracion esperado observado (0,080) y pueden degradarse fuera de la distribucion de entrenamiento.
+- Solo inglés; no hay soporte multilingüe.
+- Cerca del azar en conocimiento y razonamiento (HLE 0,00, GSM8K 0,01, MMLU-Pro 0,05, WinoGrande 0,17): no es un modelo de conocimiento.
+- Las preguntas sí/no sobre tareas nuevas son el punto débil de la familia: en el modelo de 32 M, comprobaciones manuales dieron probabilidades similares para entradas claramente distintas, y las decisiones libres de agente (llamar a herramienta, preguntar al usuario, responder, rechazar) resultaron poco fiables. No se repitieron esas pruebas en este checkpoint; conviene asumir la misma debilidad y validar con datos propios.
+- Se recomienda usar preguntas de elección con opciones descritas y descripciones cortas y específicas, ya que el modelo puntúa esas descripciones.
+- No es un guardarraíl de seguridad ni un filtro de contenido, y no se ha probado en decisiones de alto riesgo.
+- Las cifras de velocidad corresponden a mediciones de la arquitectura con la misma forma, tomadas antes de existir este checkpoint, no a tiempos end-to-end de `juri.py`.
+- El checkpoint publicado es el mejor de cuatro entrenamientos; la media de los cuatro (37,78) es la comparación más justa frente a otros modelos.
+- Licencia Apache-2.0: permite uso comercial y no comercial, pero el modelo base y el encoder subyacente tienen sus propias licencias (Apache-2.0 y MIT) que conviene conservar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Aneurologic/afm-juri-68m
+- Hugging Face: https://huggingface.co/Aneurologic/afm-juri-68m
 - Modelo base: https://huggingface.co/cross-encoder/ettin-reranker-68m-v1
-- Encoder original Ettin: https://huggingface.co/jhu-clsp/ettin-encoder-68m
-- Repositorio con `example.py` y wrapper `juri.py`: incluido en el propio repositorio de Hugging Face del modelo
-- Decision Index (suite de evaluacion): no disponible como enlace en la informacion proporcionada
-- Paper, blog o demo adicionales: no disponible
+- Encoder subyacente: https://huggingface.co/jhu-clsp/ettin-encoder-68m

@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Qwen3.5-27B-IDP-PDX es una distribucion empaquetada del modelo Qwen3.5-27B (desarrollado por el equipo Qwen de Alibaba Cloud) publicada por el usuario s1mply-parad0x1cal. No se trata de un ajuste fino de pesos en el sentido habitual, sino de una conversion del checkpoint original a un contenedor propietario `.pdx v2` del runtime Paradox Engine, disenado para ejecutar el modelo completo con su ventana de contexto de 65.536 tokens dentro de una arena GPU estatica de 13.705.961.472 bytes (unos 12,76 GiB) sin derrame a memoria GTT.
+Qwen3.5-27B-IDP-PDX es un contenedor `.pdx v2` (formato propietario de Paradox Engine) que empaqueta una version comprimida del checkpoint Qwen/Qwen3.5-27B, un modelo de lenguaje de 27.000 millones de parametros desarrollado originalmente por el equipo Qwen de Alibaba Cloud. El contenedor, publicado por el usuario s1mply-parad0x1cal, aplica una compresion de pesos IDP-Trellis de 3,11 bits por peso (bpw) que reduce el checkpoint de 16,00 bpw (BF16) a 10,77 GB, con una perdida de fidelidad medida de 0,01173 nats de KL medio frente a BF16.
 
-El interes tecnico de esta publicacion reside en el motor de inferencia, no en el modelo subyacente: el autor reporta que el modelo corre en una AMD RX 6900 XT (gfx1030, 16 GiB) manteniendo una divergencia media de 0,01173009 nats de KL respecto a BF16, con cero flips de alta confianza sobre 12.552 evaluados. Es, por tanto, una propuesta de despliegue de bajo nivel orientada a hardware consumer AMD y a un control fino de energia y latencia.
+El modelo base Qwen3.5-27B emplea una arquitectura hibrida GDN (Gated DeltaNet) mas GQA (Grouped-Query Attention), y este contenedor esta disenado para ejecutarse con el runtime `paradox-run` (>=0.5.1) sobre una arena GPU estatica de 13,71 GB, permitiendo contexto completo de 65.536 tokens en una GPU de 16 GiB (probado en RX 6900 XT, gfx1030). La relevancia del proyecto radica en su estrategia de despliegue: mediante verificacion especulativa Hot K=6 alcanza 93,19 tok/s a 4.096 tokens de contexto y 63,33 tok/s a 65.536, con una telemetria de energia de 4,5750 J/tok.
 
-La relevancia es limitada y muy especifica: el formato `.pdx` no es compatible con llama.cpp, Ollama, LM Studio, Transformers ni vLLM, y exige el binario `paradox-run` (>=0.5.1). Para la mayoria de desarrolladores esta ficha sirve como referencia de un experimento de empaquetado y de las metricas de rendimiento asociadas, no como sustituto directo del checkpoint Qwen3.5-27B original.
+Es importante senalar que este contenedor no es un GGUF para llama.cpp, Ollama o LM Studio, ni un checkpoint compatible con Hugging Face Transformers o vLLM. Requiere exclusivamente el runtime `paradox-run`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen3.5-27B; no se detalla en la model card) |
-| Parametros totales | 27B (segun el nombre del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 65.536 tokens (soportada en una unica arena GPU) |
-| Tipos de cuantizacion | no disponible (formato propietario `.pdx v2`; no se especifica precision interna) |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Hibrida GDN (Gated DeltaNet) + GQA (Grouped-Query Attention) |
+| Parametros totales | 27.000 millones (modelo base Qwen3.5-27B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 65.536 tokens |
+| Tipos de cuantizacion | IDP-Trellis a 3,11 bpw (rango 2,77-3,12 bpw); contenedor `.pdx v2` de 10,77 GB |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pdx v2` (contenedor propietario de Paradox Engine; no es safetensors ni GGUF) |
+| Formato de pesos | `.pdx v2` (formato propietario de Paradox Engine; no es GGUF ni safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base Qwen3.5-27B ni detalla el proceso de entrenamiento (numero de tokens, composicion del dataset, RLHF/DPO). Lo que si se documenta es el proceso de empaquetado: el checkpoint original se convierte a un contenedor `.pdx v2` (version de formato 2, actualizacion sin perdida desde `.pdx v1`) que se carga como una arena estatica en GPU. El autor declara que la conversion mantiene una divergencia media de 0,01173009 nats de KL frente a BF16, con 0 de 12.552 flips de alta confianza, lo que sugiere una preservacion numerica muy alta de las capacidades del modelo original.
+El modelo base Qwen3.5-27B utiliza una arquitectura hibrida que combina Gated DeltaNet (GDN) con Grouped-Query Attention (GQA). El contenedor `.pdx v2` aplica una compresion ahead-of-time de pesos mediante IDP-Trellis en el rango de 2,77 a 3,12 bpw, reduciendo el checkpoint BF16 de 16,00 bpw a 10,77 GB. La compresion es explicitamente lossy respecto a BF16, con un KL medio de 0,01173 nats frente a BF16 y 0 flips de alta confianza sobre 12.552 tokens evaluados (frente a 6 flips de la alternativa `UD-IQ3_XXS.gguf` de llama.cpp).
 
-La innovacion tecnica destacable no esta en el modelo sino en el runtime: Paradox Engine v2 organiza los pesos en una arena fija de 13.705.961.472 bytes que cabe en los 16 GiB de una RX 6900 XT sin spill a GTT, e incorpora un modo `Hot K=6` (decodificacion especulativa con K=6) que acelera la generacion estocastica. Tambien incluye gestion de estados de potencia en GPUs NVIDIA (transicion P2 -> P5 -> P8 y asentamiento en 4,894 W en idle cargado sobre una GTX 1070 FE con driver 580.196.07).
+La innovacion tecnica principal es la verificacion especulativa Hot K=6, que proporciona paridad exacta con la distribucion objetivo tanto en decodificacion greedy como estocastica respecto a K=0, multiplicando el throughput por 2,51-2,63x a contextos largos. El runtime `paradox-run` permite ademas `PDXE_HOST_Q4`, `--pdxe-demand-paged` y `--pdxe-vram` a partir de la version 0.5.3. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: hereda las capacidades del Qwen3.5-27B original, aunque la model card no las enumera.
-- Codigo y matematicas: no confirmado explicitamente en la informacion disponible.
-- Tool calling / function calling: no disponible en la documentacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (la model card no lista idiomas).
-- Decodificacion especulativa `Hot K=6`: modo de generacion acelerada propio del runtime, con ganancias de 2,511x a 2,630x frente al modo estocastico K=0.
-- Telemetria de energia por token: el runtime reporta consumo energetico (4,5750 J/tok en contexto 65.536 con `Hot K=6`, 4,1955 J/tok en modo greedy).
-- Verificacion de integridad: el bundle incluye `SHA256SUMS` y la herramienta `paradox-probe` para validacion por etapas (inventario, operadores, cualificacion).
+- Generacion de texto, razonamiento y codigo (HumanEval 94,51% pass@1, 155/164).
+- Matematicas: GSM8K 98,00% exact match sobre test[0:100] en modo no-think.
+- Tool calling / function calling: ToolUse-24 con 100,00% (24/24, incluyendo 18 llamadas y 6 abstenciones).
+- Razonamiento agente multi-paso.
+- Contexto largo de 65.536 tokens con throughput sostenido (63,33 tok/s en Hot K=6 greedy).
+- Decodificacion especulativa Hot K=6 con verificacion exacta de la distribucion objetivo.
+- Modo no-think (los benchmarks reportados se ejecutan con T=0 y no-think).
+- Capacidades multilingues: no disponible.
+- Vision y audio: no disponible.
 
 ## Casos de uso
 
-- Despliegue en GPU AMD consumer de gama alta: el modelo completo con 65.536 tokens de contexto cabe en una RX 6900 XT de 16 GiB sin derrame, lo que permite ejecutar un modelo de 27B en hardware que normalmente no lo soportaria a esa ventana.
-- Investigacion en motores de inferencia: el bundle sirve para reproducir y auditar las metricas de divergencia (KL frente a BF16) y de rendimiento (tok/s) declaradas por el autor, comparando el runtime Paradox Engine con otras implementaciones.
-- Evaluacion de decodificacion especulativa: el modo `Hot K=6` permite medir en produccion la ganancia real de una estrategia especulativa sobre un modelo de 27B, con datos de throughput a distintos contextos (4.096, 32.768 y 65.536 tokens).
-- Monitorizacion energetica de inferencia: la telemetria J/tok y la gestion de estados P2/P5/P8 permiten construir perfiles de consumo para despliegues con restricciones de energia o coste electrico.
-- Procesamiento de documentos largos: la ventana de 65.536 tokens habilita tareas de resumen, extraccion o analisis sobre corpus extensos en una sola pasada, sin troceado.
-- Entornos de investigacion con hardware heterogeneo: la combinacion de soporte AMD (gfx1030) y NVIDIA (sm_61, Ada/Blackwell) permite desplegar el mismo bundle en estaciones de trabajo mixtas.
-- Servicio local con `paradox-run --serve --coexist`: el modo servidor con coexistencia permite mantener el modelo residente compartiendo GPU con otras cargas, con un consumo en idle cargado de 4,894 W documentado.
+- Generacion de codigo en produccion: con un 94,51% de pass@1 en HumanEval y soporte de tool calling, puede integrarse en pipelines de CI/CD para generacion y revision de codigo asistida.
+- Razonamiento matematico automatizado: el 98% de exact match en GSM8K lo hace adecuado para tutoria o resolucion de problemas aritmeticos en entornos educativos.
+- Agentes con tool calling: el 100% en ToolUse-24 (18 llamadas y 6 abstenciones) lo posiciona para flujos agenticos que requieren decidir cuando invocar herramientas y cuando abstenerse.
+- Procesamiento de documentos largos: los 65.536 tokens de contexto permiten analizar contratos, informes o bases de codigo completas en una sola pasada, con throughput de 63,33 tok/s en Hot K=6.
+- Despliegue en hardware de consumo: la arena estatica de 13,71 GB cabe en una GPU de 16 GiB (probado en RX 6900 XT), habilitando inferencia local de un modelo de 27B en equipos de gama alta de consumo.
+- Servicios de inferencia con control de energia: la telemetria de 4,5750 J/tok (4,1955 J/tok greedy) y el ajuste de potencia en reposo (4,894 W en GTX 1070 FE) permiten operar workers residentes con bajo consumo.
+- Evaluacion y benchmarking reproducible: el flujo con `paradox-probe` y verificacion SHA256 permite auditar la fidelidad de la compresion frente a BF16.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.). Los unicos datos disponibles son metricas de rendimiento del runtime y de fidelidad numerica:
+| Benchmark / Metrica | Qwen3.5-27B-idp-v2 (10,77 GB, 3,11 bpw) | llama.cpp UD-IQ3_XXS.gguf (12,00 GB) |
+|---|---:|---:|
+| KL medio sellado (16.384 tokens, BF16\|\|Modelo) | 0,01173 nats | 0,02200 nats |
+| Flips de alta confianza (p > 0,90) | 0 / 12.552 (0,000%) | 6 / 12.552 (0,048%) |
+| Perplejidad WikiText-2 (ctx=512) | 7,7156 | 7,4141 |
+| HumanEval (pass@1, T=0, no-think) | 94,51% (155/164 a 79,7 tok/s) | no disponible |
+| GSM8K (test[0:100], exact match, T=0) | 98,00% (98/100 a 78,1 tok/s) | no disponible |
+| ToolUse-24 (18 llamadas + 6 abstenciones) | 100,00% (24/24) | no disponible |
 
-| Metrica | Valor |
-|---|---|
-| Divergencia KL media vs BF16 | 0,01173009 nats |
-| Flips de alta confianza | 0 / 12.552 |
-| Throughput greedy `Hot K=6`, contexto 4.096 | 93,19 tok/s |
-| Throughput greedy `Hot K=6`, contexto 32.768 | 70,52 tok/s |
-| Throughput greedy `Hot K=6`, contexto 65.536 | 63,33 tok/s |
-| Throughput estocastico K=0 (T=0.6), contexto 32.768 | 24,71 tok/s |
-| Throughput estocastico `Hot K=6` (T=0.6, top_p=0.95), contexto 32.768 | 65,01 tok/s (2,630x) |
-| Throughput estocastico `Hot K=6` (T=0.6, top_p=0.95), contexto 65.536 | 58,12 tok/s (2,511x) |
-| Energia por token, contexto 65.536, `Hot K=6` | 4,5750 J/tok |
-| Energia por token, contexto 65.536, greedy | 4,1955 J/tok |
-| Arena GPU estatica | 13.705.961.472 bytes (0 B GTT spill) |
-| Consumo en idle cargado (GTX 1070 FE) | 4,894 W |
+Throughput en RX 6900 XT (gfx1030):
 
-No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+| Contexto | K=0 greedy | Hot K=6 greedy | Hot K=6 estocastico (T=0,6, top_p=0,95) | Energia Hot K=6 |
+|---:|---:|---:|---:|---:|
+| 4.096 | 26,44 tok/s | 93,19 tok/s | — | — |
+| 32.768 | 25,19 tok/s | 70,52 tok/s | 65,01 tok/s (2,63x) | — |
+| 65.536 | 23,24 tok/s | 63,33 tok/s | 58,12 tok/s (2,51x) | 4,5750 J/tok (4,1955 J/tok greedy) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 13.705.961.472 bytes (unos 12,76 GiB) de arena GPU estatica; el bundle completo en disco ocupa 10,8 GB.
-- GPU verificada por el autor: AMD RX 6900 XT (gfx1030, 16 GiB), ejecutando 65.536 tokens de contexto sin spill.
-- GPU NVIDIA verificada: GTX 1070 FE (sm_61) con driver 580.196.07, arena residente de 5,17 GiB en modo `--coexist` (configuracion de menor contexto).
-- Cabe en GPU consumer: si, en tarjetas con al menos 16 GiB de VRAM para el contexto completo; configuraciones de menor contexto reducen la arena.
-- Opciones de despliegue: exclusivamente `paradox-run` (>=0.5.1) con `paradox-probe` (v0.2.1) para validacion. No es compatible con vLLM, llama.cpp, Ollama, LM Studio, TGI ni Transformers.
-- Latencia y throughput: 93,19 tok/s a 4.096 tokens de contexto y 58,12 tok/s a 65.536 tokens en modo estocastico con `Hot K=6`; el throughput decae aproximadamente un 38% entre el contexto minimo y el maximo.
+- VRAM para inferencia: arena GPU estatica de 13.705.961.472 bytes (13,71 GB) para contexto completo de 65.536 tokens, con `alloc=1, free=1` y 0 B de spill a GTT.
+- GPU probada: AMD RX 6900 XT (gfx1030, 16 GiB). Tambien se reporta un worker residente en NVIDIA GTX 1070 FE (sm_61) con arena de 5,17 GiB y CUDA Graphs.
+- Cabe en GPU de consumo de 16 GiB; no se dispone de datos para GPUs de menor VRAM.
+- Opciones de despliegue: exclusivamente `paradox-run` >=0.5.1 (>=0.5.3 para `PDXE_HOST_Q4`, `--pdxe-demand-paged` y `--pdxe-vram`). No es compatible con vLLM, llama.cpp, Ollama, LM Studio ni Hugging Face Transformers.
+- Latencia y throughput: 93,19 tok/s a 4.096 tokens y 63,33 tok/s a 65.536 en Hot K=6 greedy sobre RX 6900 XT; 26,44 y 23,24 tok/s en K=0 greedy.
+- Consumo en reposo: 4,894 W en GTX 1070 FE con driver NVIDIA 580.196.07, tras transicion P2->P5->P8 en 23,02 s. En drivers 590+ puede requerirse `CUDA_DISABLE_PERF_BOOST=1` y `CUDA_DROP_TO_IDLE=1000`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento relevante |
 |---|---|---|---|---|---|
-| Qwen3.5-27B-IDP-PDX | 27B | 65.536 | `.pdx v2` | Apache 2.0 | Hugging Face, requiere `paradox-run` |
-| Qwen/Qwen3.5-27B (base) | 27B | no disponible en la informacion | safetensors (presumible) | Apache 2.0 | Hugging Face, compatible con Transformers y vLLM |
-| Alternativas de 27B en formato GGUF | no disponible | no disponible | GGUF | segun modelo | llama.cpp, Ollama, LM Studio |
+| Qwen3.5-27B-IDP-PDX | 27B | 65.536 | `.pdx v2` (10,77 GB, 3,11 bpw) | Apache 2.0 | KL 0,01173; HumanEval 94,51%; GSM8K 98% |
+| Qwen3.5-27B (BF16) | 27B | 65.536 | safetensors BF16 (16,00 bpw) | Apache 2.0 | Referencia de fidelidad (KL 0) |
+| llama.cpp UD-IQ3_XXS.gguf | 27B (derivado) | no disponible | GGUF (12,00 GB) | Apache 2.0 (heredada) | KL 0,02200; WikiText-2 7,4141 |
 
-No se dispone de datos de benchmarks de calidad que permitan comparar el rendimiento del modelo frente a alternativas de la misma categoria. La comparativa relevante es de formato y runtime: frente al checkpoint original, esta distribucion ofrece un contenedor optimizado para un motor propietario pero pierde compatibilidad con el ecosistema estandar.
+La comparativa se limita a variantes del mismo modelo base, ya que la informacion disponible no incluye datos de modelos alternativos de otros desarrolladores. Frente a la cuantizacion GGUF de llama.cpp, el contenedor `.pdx v2` ofrece menor KL (0,01173 frente a 0,02200) y cero flips de alta confianza, a costa de un formato propietario y una perplejidad ligeramente superior en WikiText-2 (7,7156 frente a 7,4141).
 
 ## Limitaciones y advertencias
 
-- Incompatibilidad de formato: el contenedor `.pdx v2` no funciona con llama.cpp, Ollama, LM Studio, Transformers ni vLLM; requiere el binario `paradox-run` >=0.5.1, lo que limita su adopcion a usuarios de ese runtime.
-- Dependencia de un runtime propietario y de un unico autor: la herramienta y el formato no son estandar de la comunidad, lo que introduce riesgo de mantenimiento y de continuidad.
-- Ausencia de benchmarks de calidad: no hay datos publicados de MMLU, HumanEval, GSM8K ni similares, por lo que no se puede evaluar el rendimiento cognitivo del modelo a partir de esta ficha.
-- Idiomas no documentados: la model card no especifica la cobertura linguistica, lo que impide garantizar calidad multilingue.
-- Sesgos y alucinacion: no documentados en la informacion disponible; se heredan los del modelo base Qwen3.5-27B, no evaluados aqui.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la validacion externa de las metricas declaradas.
-- Licencia Apache 2.0: permite uso comercial, pero la atribucion a Qwen Team / Alibaba Cloud debe mantenerse segun `LICENSE` y `NOTICE`.
-- Requisito de VRAM: el contexto completo exige al menos 16 GiB; en GPUs menores hay que reducir la ventana o el modo de coexistencia.
-- Verificacion obligatoria: el autor recomienda validar con `sha256sum --strict -c SHA256SUMS` y `paradox-probe` antes de servir, lo que anade pasos operativos.
+- La compresion IDP-Trellis es lossy respecto a BF16; el termino "lossless" solo aplica a la verificacion especulativa Hot K=6 y a la transcodificacion `.pdx v1 -> v2`.
+- El formato `.pdx v2` es propietario y requiere `paradox-run`; no es compatible con llama.cpp, Ollama, LM Studio, Transformers ni vLLM. Esto limita la portabilidad y el ecosistema de herramientas disponibles.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos del modelo base.
+- El repositorio registra 0 descargas y 0 likes, sin pipeline declarado, lo que indica ausencia de validacion comunitaria.
+- La licencia Apache 2.0 permite uso comercial, pero el runtime `paradox-run` tiene su propia licencia y requisitos de version que deben verificarse.
+- Los benchmarks reportados (HumanEval, GSM8K, ToolUse-24) se ejecutan en modo no-think y T=0; el rendimiento en modo thinking o con temperatura mayor no esta documentado.
+- El ajuste de potencia en reposo puede requerir variables de entorno externas en drivers NVIDIA 590+ (Ada/Blackwell).
+- El modelo base Qwen3.5-27B no dispone de informacion publica en esta ficha sobre datos de entrenamiento, composicion del dataset o tecnicas de alineacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/s1mply-parad0x1cal/Qwen3.5-27B-IDP-PDX
+- Repositorio Hugging Face: https://huggingface.co/s1mply-parad0x1cal/Qwen3.5-27B-IDP-PDX
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-27B
-- Repositorio del runtime Paradox Engine: referenciado en la model card como `paradox-engine` (documentacion de ajuste de energia en `docs/power-tuning.md`); URL no disponible en la informacion proporcionada.
+- Repositorio Paradox Engine: https://github.com/s1mply-parad0x1cal/paradox-engine
+- Documentacion de evaluacion de calidad: https://github.com/s1mply-parad0x1cal/paradox-engine/blob/main/docs/quality-evaluation.md
+- Documentacion de ajuste de potencia: https://github.com/s1mply-parad0x1cal/paradox-engine/blob/main/docs/power-tuning.md

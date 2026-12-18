@@ -2,90 +2,97 @@
 
 ## Resumen
 
-`codingFriends/multilingual-e5-small-coreml` es una conversión a Core ML del modelo de embeddings de frases `intfloat/multilingual-e5-small`, publicada por el usuario codingFriends para su uso en la aplicación macOS Synpose. No se trata de un modelo nuevo ni de un fine-tuning: es el mismo encoder de la familia E5, empaquetado en formato `mlprogram` compilado para ejecutarse en Apple Silicon, con pesos en FP16 y un tamaño de repositorio de 0,3 GB.
+`codingFriends/multilingual-e5-small-coreml` es la conversión a Core ML del modelo de embeddings de frases `intfloat/multilingual-e5-small` de Microsoft, publicada por el usuario codingFriends para su uso en la aplicación macOS Synpose. Se trata de un encoder de tipo transformer (familia E5, "EmbEddings from bidirectional Encoder rEpresentations") que transforma textos en vectores densos de 384 dimensiones aptos para búsqueda semántica, recuperación de información y clustering, sin generar texto.
 
-El modelo original de Microsoft (intfloat) es un transformer encoder de tipo BERT pequeño, con 384 dimensiones de embedding y una ventana fija de 512 tokens. Su función es producir representaciones vectoriales densas para búsqueda semántica, recuperación de información y clustering de textos, con soporte multilingüe. La conversión mantiene la licencia MIT del original y expone una interfaz mínima: `input_ids` y `attention_mask` de entrada, y un único tensor `embedding` de salida.
+El modelo no es un LLM generativo: su única salida es un embedding. La conversión está optimizada para ejecutarse casi por completo en el Neural Engine de Apple, en formato FP16 y como `mlprogram` para macOS 15, con entradas fijas de `input_ids` y `attention_mask` de forma `[1, 512]`. El repositorio ocupa aproximadamente 0,3 GB y mantiene la licencia MIT del modelo original.
 
-Su relevancia es acotada pero práctica: permite ejecutar un embedder multilingüe en el Neural Engine de macOS 15 sin dependencias de Python ni de frameworks de inferencia pesados, lo que simplifica el despliegue de recuperación semántica local en aplicaciones de escritorio. Al tener cero descargas y un solo like, es un artefacto de nicho orientado a un caso de uso concreto, no un modelo de propósito general.
+Su relevancia radica en que permite ejecutar búsqueda semántica multilingüe en local, sin conexión y con bajo consumo, dentro del ecosistema Apple; el modelo base E5-small es una referencia habitual por su equilibrio entre tamaño (unos 118 millones de parámetros) y calidad de recuperación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT pequeño (modelo base `intfloat/multilingual-e5-small`) |
-| Parametros totales | no disponible (el modelo base E5-small ronda los 118 M, dato no confirmado en la informacion proporcionada) |
+| Arquitectura | Transformer encoder (familia E5, base `intfloat/multilingual-e5-small`) |
+| Parametros totales | no disponible en la informacion proporcionada (el modelo base E5-small tiene del orden de 118 M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (forma de entrada fija `[1, 512]`) |
-| Tipos de cuantizacion | FP16 (pesos del `mlprogram`); no se documentan otras variantes |
-| Idiomas soportados | no disponibles en la model card; el modelo base E5 es multilingüe |
+| Longitud de contexto | 512 tokens (forma fija de entrada `[1, 512]`) |
+| Tipos de cuantizacion | FP16 (formato de la conversion Core ML); no se indican otras |
+| Idiomas soportados | no disponible en la informacion proporcionada (el modelo base E5 es multilingue) |
 | Licencia | MIT |
-| Formato de pesos | Core ML `mlprogram` compilado (no safetensors ni GGUF) |
+| Formato de pesos | Core ML (`mlprogram`, compilado), tamano de repo ~0,3 GB |
+| Libreria | coreml |
+| Entradas | `input_ids`, `attention_mask`, int32, forma `[1, 512]` |
+| Salida | `embedding`, forma `[1, 384]`, pooling medio bajo la mascara, sin normalizar |
+| Requisito de sistema | macOS 15, ejecucion casi completa en Neural Engine |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del `multilingual-e5-small` de intfloat: un encoder transformer bidireccional de tamaño pequeño que genera embeddings de 384 dimensiones. El pooling aplicado en la conversión es la media de los vectores de token bajo la máscara de atención, que es el pooling estándar de E5. La salida no está normalizada, por lo que el consumidor debe aplicar normalización L2 si va a usar similitud coseno.
+El modelo es un encoder transformer bidireccional de la familia E5, entrenado por Microsoft con objetivos de contraste para producir representaciones de frases y pasajes comparables en el espacio vectorial. La conversión a Core ML preserva la arquitectura del modelo base y aplica el pooling medio de E5 sobre los vectores de token enmascarados, devolviendo un vector de 384 dimensiones sin normalizar.
 
-La conversión a Core ML se realizó con el script `scripts/export_embedder_coreml.py` del repositorio Synpose, partiendo de la revisión `614241f622f53c4eeff9890bdc4f31cfecc418b3` del modelo original. El resultado es un `mlprogram` en FP16 que se ejecuta casi por completo en el Neural Engine de macOS 15. No se aporta información sobre el entrenamiento original (número de tokens, composición del corpus, uso de RLHF) más allá de lo que documenta la model card del modelo base, que no se incluye en la información proporcionada.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de ajuste con datos sinteticos o preferencias; esa informacion corresponde al modelo base `intfloat/multilingual-e5-small` y no se reproduce aqui. La innovacion practica de esta publicacion es el empaquetado para Apple: entrada fija de 512 tokens, precision FP16 y ejecucion en el Neural Engine mediante `mlprogram`, lo que reduce la latencia y el consumo en equipos macOS 15.
 
-Una particularidad operativa importante: los prefijos de E5 (`query: ` para consultas y `passage: ` para textos) no se añaden automáticamente, sino que debe hacerlo el integrador antes de tokenizar. Omitirlos degrada la calidad de los embeddings.
+Un detalle operativo importante: el modelo no aplica los prefijos de E5 por si mismo. El usuario debe anteponer `query: ` a las consultas y `passage: ` a los textos indexados para obtener los mejores resultados de recuperacion.
 
 ## Capacidades
 
-- Generación de embeddings de frases de 384 dimensiones para búsqueda semántica y recuperación densa.
-- Similitud semántica entre pares de textos y detección de duplicados.
-- Clustering y clasificación no supervisada de documentos a partir de sus vectores.
-- Soporte multilingüe heredado del modelo base E5 (la model card de la conversión no detalla la lista de idiomas).
-- Ejecución en el Neural Engine de Apple Silicon mediante Core ML, con entrada de máscara de atención para manejar texto con padding.
-- No soporta generación de texto, tool calling, agentes, visión ni audio: es exclusivamente un encoder de embeddings.
-- No incluye modo de razonamiento ni decodificación especulativa.
+- Generacion de embeddings de frases y pasajes de 384 dimensiones para busqueda semantica y recuperacion.
+- Similitud semantica entre textos (coseno o producto escalar tras normalizar el vector).
+- Recuperacion densa multilingue (segun el modelo base E5; los idiomas concretos no se detallan en la informacion disponible).
+- Clustering y deduplicacion de documentos por proximidad vectorial.
+- Clasificacion zero-shot mediante comparacion de embeddings con etiquetas textuales.
+- No genera texto, no razona de forma autoregresiva, no soporta tool calling ni agentes.
+- No tiene modo de vision, audio ni thinking.
+- Ejecucion local en macOS 15 con aceleracion por Neural Engine.
 
 ## Casos de uso
 
-- Búsqueda semántica local en aplicaciones macOS: indexar documentos del usuario y recuperar los pasajes más relevantes con similitud coseno, aprovechando que el modelo corre en el Neural Engine sin servidor.
-- Deduplicación de contenido en una app de notas: generar embeddings de cada nota y agrupar las que superan un umbral de similitud para sugerir fusiones.
-- Clasificación de tickets o correos por temática: calcular el embedding de cada mensaje y asignarlo al centroide más cercano de un conjunto de categorías previamente etiquetado.
-- Recomendación de artículos o recursos: comparar el embedding de la consulta del usuario con el de un catálogo de elementos y ordenar por afinidad semántica.
-- Detección de similitud entre lenguajes en un pipeline multilingüe: emparejar textos en distintos idiomas (por ejemplo, una consulta en castellano con documentación en inglés) usando el espacio compartido de E5.
-- Filtrado previo en un sistema RAG de escritorio: recuperar los fragmentos candidatos con este embedder ligero y reservar un modelo mayor solo para la generación, reduciendo el coste computacional.
-- Agrupación de reseñas o feedback: generar embeddings de comentarios y aplicar clustering para descubrir temas recurrentes sin etiquetas.
+- Busqueda semantica local en aplicaciones macOS: indexar notas, correos o documentos con el prefijo `passage: ` y consultar con `query: `, obteniendo los vecinos mas cercanos por similitud de coseno sin salir del dispositivo.
+- Asistente de conocimiento personal (estilo Synpose): recuperar fragmentos relevantes de una base de notas para alimentar un LLM generativo en un pipeline RAG, aprovechando la ejecucion en Neural Engine para no depender de la nube.
+- Deduplicacion de contenido: comparar embeddings de articulos o tickets para detectar duplicados o casi duplicados por umbral de similitud.
+- Clasificacion de correos o tickets por tema: calcular el embedding del mensaje y compararlo con embeddings de etiquetas predefinidas para asignar categoria sin entrenamiento adicional.
+- Moderacion o filtrado por similitud: detectar mensajes cercanos a patrones conocidos de spam o abuso comparando con embeddings de referencia.
+- Recomendacion de contenido: construir un indice vectorial de articulos y sugerir lecturas relacionadas a partir del embedding de la consulta o del ultimo documento leido.
+- Agrupacion de feedback de usuarios: aplicar clustering sobre embeddings de encuestas o resenas para descubrir temas recurrentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de la conversión no incluye métricas de recuperación (MTEB, BEIR) ni comparaciones con el modelo original; solo describe la interfaz de entrada/salida y el hecho de que se ejecuta casi por completo en el Neural Engine.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de recuperacion (mRR@k, nDCG) ni comparativas con otros modelos; para evaluaciones del modelo base habria que consultar la documentacion de `intfloat/multilingual-e5-small`.
 
 ## Requisitos de hardware
 
-- Diseñado para Apple Silicon con macOS 15; requiere el runtime de Core ML y el Neural Engine para el rendimiento previsto.
-- El repositorio ocupa 0,3 GB, coherente con un encoder pequeño en FP16; la huella en memoria es reducida en comparación con modelos generativos.
-- No está pensado para GPU NVIDIA ni para despliegue en servidores x86 convencionales; el formato `mlprogram` no es portable a vLLM, llama.cpp, Ollama ni TGI.
-- Entrada fija de `[1, 512]` en int32: no admite batching dinámico ni secuencias más largas sin reexportar el modelo.
-- No se documentan latencias ni throughput concretos; al ejecutarse en el Neural Engine, la latencia esperada es de milisegundos por texto en equipos Apple Silicon, pero no hay cifras publicadas.
+- VRAM/uso de memoria: el repositorio pesa unos 0,3 GB en FP16; la huella en ejecucion es del orden de cientos de MB, aunque no se proporciona una cifra exacta.
+- GPU recomendadas: no aplica GPU dedicada; el modelo esta pensado para el Neural Engine de Apple Silicon en macOS 15.
+- Equipos compatibles: Mac con chip Apple Silicon (M1 o posterior) ejecutando macOS 15; no se indica soporte para GPU NVIDIA ni para otros sistemas operativos.
+- Opciones de despliegue: Core ML en aplicaciones macOS; el script de conversion indicado es `scripts/export_embedder_coreml.py` del repositorio Synpose. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este formato).
+- Latencia y throughput: no disponibles en la informacion proporcionada. La model card solo indica que la ejecucion es casi completamente en Neural Engine.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Dimension de embedding | Licencia | Formato / disponibilidad |
 |---|---|---|---|---|---|
-| `codingFriends/multilingual-e5-small-coreml` | no disponible (base E5-small) | 512 tokens | Core ML `mlprogram` FP16 | MIT | Hugging Face, 0 descargas |
-| `intfloat/multilingual-e5-small` (original) | no disponible en la informacion | 512 tokens | safetensors / PyTorch | MIT | Hugging Face, ampliamente usado |
-| `intfloat/multilingual-e5-base` | no disponible en la informacion | 512 tokens | safetensors / PyTorch | MIT | Hugging Face |
+| codingFriends/multilingual-e5-small-coreml | no disponible (~118 M en el base) | 512 tokens | 384 | MIT | Core ML (macOS 15) |
+| intfloat/multilingual-e5-small | ~118 M | 512 tokens | 384 | MIT | PyTorch / safetensors en Hugging Face |
+| intfloat/multilingual-e5-base | no disponible en esta ficha | 512 tokens | 768 | MIT | PyTorch / safetensors en Hugging Face |
+| sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | no disponible en esta ficha | 128 tokens | 384 | Apache 2.0 (segun su model card) | PyTorch / sentence-transformers |
 
-La comparación se limita al modelo base y a su variante `base`, ya que no se dispone de datos de benchmarks ni de otros conversores Core ML en la información proporcionada. La diferencia principal frente al original es el formato de despliegue (Core ML frente a PyTorch/safetensors) y la pérdida de flexibilidad (entrada fija, sin batching dinámico).
+La diferencia clave frente al modelo base es el formato: esta version solo es utilizable en Core ML sobre macOS 15, mientras que el original se ejecuta con PyTorch o sentence-transformers en cualquier plataforma. Los datos de rendimiento comparativo no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un encoder de embeddings, no un modelo generativo: no produce texto, no razona y no soporta tool calling ni agentes.
-- La ventana está fijada a 512 tokens con forma `[1, 512]`; textos más largos deben truncarse y los más cortos rellenarse con máscara a 0.
-- Los prefijos `query: ` y `passage: ` deben añadirse manualmente; su omisión reduce la calidad de la recuperación.
-- La salida no está normalizada; hay que aplicar normalización L2 antes de usar similitud coseno.
-- Solo funciona en el ecosistema Apple (macOS 15, Core ML, Neural Engine); no es portable a otros runtimes.
-- No se documentan sesgos, riesgos de alucinación ni cobertura idiomática en la model card de la conversión; se heredan los del modelo base E5, que no se detallan en la información disponible.
-- La licencia MIT permite uso comercial, pero conviene verificar los términos del modelo base original antes de redistribuir.
-- El repositorio tiene cero descargas y un solo like: es un artefacto de nicho sin validación comunitaria documentada.
+- No es un modelo generativo: no produce texto, no responde preguntas y no debe usarse como LLM.
+- Requiere aplicar manualmente los prefijos `query: ` y `passage: `; omitirlos degrada la calidad de recuperacion.
+- Entrada fija de 512 tokens: los textos mas largos deben truncarse o dividirse en fragmentos, con perdida de contexto.
+- La salida no esta normalizada; hay que normalizar el vector antes de usar similitud de coseno si se requiere.
+- Formato y plataforma restringidos: `mlprogram` para macOS 15 y Neural Engine; no es portable a Linux, Windows ni GPU NVIDIA sin reconversion.
+- Idiomas soportados no detallados en la informacion disponible; aunque el base E5 es multilingue, no se enumeran coberturas concretas.
+- Riesgo de sesgos heredados del corpus de entrenamiento del modelo base; no se documentan analisis de sesgo en la model card.
+- Licencia MIT: permite uso comercial, pero conviene conservar el aviso de copyright y la atribucion a Microsoft y al autor de la conversion.
+- Repositorio con 0 descargas y 2 likes: sin validacion comunitaria ni mantenimiento demostrado; conviene verificar la integridad de los pesos antes de usarlo en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/codingFriends/multilingual-e5-small-coreml
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-small
-- Revisión del modelo base usada en la conversión: `614241f622f53c4eeff9890bdc4f31cfecc418b3`
-- Script de conversión: `scripts/export_embedder_coreml.py` en el repositorio Synpose (no se proporciona URL)
-- Aplicación Synpose: no disponible
+- Revision del modelo base citada en la model card: `614241f622f53c4eeff9890bdc4f31cfecc418b3`
+- Repositorio Synpose (script de conversion `scripts/export_embedder_coreml.py`): no disponible como URL en la informacion proporcionada
+- Paper o blog de E5: no disponible en la informacion proporcionada

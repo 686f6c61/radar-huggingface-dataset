@@ -2,53 +2,56 @@
 
 ## Resumen
 
-Locai-N-3.5-59GB es un modelo multimodal de tipo imagen-texto a texto desarrollado por Locai Labs, obtenido mediante compresión del modelo propietario de NVIDIA Nemotron 3.5 Super VL 120B-A12B en su variante NVFP4. La compresión se realiza con SPACE, un algoritmo propietario de poda de expertos que reduce el total de parámetros de 120B a 93B (eliminando el 25% de los expertos) manteniendo los 12B activos por token, y conserva la precisión NVFP4 de 4 bits. El resultado es un checkpoint de 58,7 GB que cabe en una única GPU RTX Pro 6000 de 96 GB con espacio para la caché de contexto.
+Locai-N-3.5-59GB es una version comprimida y cuantizada del modelo multimodal NVIDIA Nemotron 3.5 Super VL 120B-A12B, desarrollada por Locai Labs mediante su algoritmo propietario de compresion SPACE. El modelo original, de arquitectura MoE (Mixture of Experts) con 120.000 millones de parametros totales y 12.000 millones activos por token, se ha podado hasta 93.000 millones de parametros totales (eliminando el 25% de los expertos) manteniendo los mismos 12.000 millones activos por token, y se ha cuantizado en NVFP4 (punto flotante de 4 bits).
 
-El modelo está pensado para cargas de trabajo agénticas y de generación de código, con una ventana de contexto de 1M de tokens y decodificación especulativa mediante cabecera MTP. La poda se dirige deliberadamente al conocimiento enciclopédico memorizado (closed-book), de modo que el modelo pierde capacidad de recuerdo factual sin herramientas pero mantiene aproximadamente el 99% del rendimiento del modelo base en tareas agénticas, de código, de contexto largo y de seguimiento de instrucciones cuando dispone de búsqueda web.
+El resultado es un checkpoint de 58,7 GB, un 22% mas pequeno que el original (75,0 GB), disenado para caber en una unica GPU NVIDIA RTX Pro 6000 de 96 GB con espacio suficiente para la cache de contexto. La propuesta de Locai es dirigir la compresion hacia el conocimiento memoristico de libro cerrado (hechos enciclopedicos que un modelo almacena durante el preentrenamiento y que pueden resolverse mejor con busqueda web), sacrificando rendimiento en tareas de recuperacion factual sin herramientas mientras se preserva aproximadamente el 99% del rendimiento en tareas agenticas, codigo, contexto largo y seguimiento de instrucciones.
 
-Es relevante ahora porque demuestra que la compresión agresiva de un MoE de gran tamaño puede preservar las capacidades operativas que importan en producción (agentes, código, instrucciones) a costa de sacrificar conocimiento paramétrico, un intercambio razonable en despliegues con acceso a herramientas de recuperación. La licencia es OpenMDW-1.1 y el modelo solo declara soporte para inglés.
+Es relevante ahora porque demuestra un enfoque practico de despliegue en produccion: modelos MoE de gran escala comprimidos y cuantizados para inferencia local o en un solo nodo, con soporte de vLLM, decodificacion especulativa mediante cabezal MTP y capacidad de servir hasta 60 agentes de codigo concurrentes en una sola GPU.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (nemotron_h_omni), transformer multimodal con poda de expertos |
-| Parametros totales | 93B (51.303.156.106 según safetensors del repo) |
+| Arquitectura | MoE (Mixture of Experts), familia nemotron_h_omni, multimodal texto e imagen a texto |
+| Parametros totales | 93B (podado desde 120B; 25% de expertos eliminados) |
 | Parametros activos | 12B por token |
 | Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | NVFP4 (4 bits, modelopt_mixed, 8-bit reportado en tags) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | NVFP4 (punto flotante de 4 bits); tags adicionales: 8-bit, modelopt_mixed |
+| Idiomas soportados | Ingles (en) |
 | Licencia | OpenMDW-1.1 |
-| Formato de pesos | safetensors (custom_code, transformers) |
+| Formato de pesos | safetensors (libreria transformers, con soporte vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de NVIDIA Nemotron 3.5 Super VL 120B-A12B, un MoE multimodal con 120B parámetros totales y 12B activos por token, en precisión NVFP4. Locai Labs aplica SPACE, su algoritmo propietario de compresión, que poda el 25% de los expertos dirigiendo la pérdida hacia el conocimiento cerrado (hechos enciclopédicos memorizados durante el preentrenamiento) y preservando las rutas asociadas a habilidades agénticas, código y seguimiento de instrucciones. El checkpoint resultante tiene 93B parámetros totales con los mismos 12B activos por token, y mantiene la cuantización NVFP4 original, pasando de 75,0 GB a 58,7 GB (22% menos).
+El modelo hereda la arquitectura MoE del base NVIDIA Nemotron 3.5 Super VL 120B-A12B: un transformer con mezcla de expertos donde solo una fraccion de los parametros (12B) se activa por token, lo que permite un coste computacional de inferencia cercano al de un modelo denso de 12B pese a almacenar 93B de pesos. La compresion aplicada por Locai Labs mediante SPACE consiste en una poda estructurada que elimina el 25% de los expertos (reduciendo de 120B a 93B parametros totales) sin alterar el numero de parametros activos por token, seguida de cuantizacion a NVFP4. El checkpoint incluye un cabezal MTP (Multi-Token Prediction) que habilita decodificacion especulativa.
 
-Incluye una cabecera MTP (multi-token prediction) para decodificación especulativa, lo que acelera la generación en despliegues compatibles. La model card no detalla la composición del dataset de entrenamiento ni si hubo fases de RLHF o DPO posteriores a la poda; esos datos no están disponibles. La evaluación se realizó con NVIDIA NeMo Gym v0.7.0 y vLLM 0.30 sobre los pesos NVFP4, con temperatura 1.0, top_p 0.95 y modo thinking activado.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo original utilizo RLHF o DPO. La model card indica que la evaluacion se realizo con NVIDIA NeMo Gym v0.7.0 y vLLM 0.30 sobre los pesos NVFP4, con temperatura 1.0, top_p 0.95 y modo thinking activado. Tampoco se detalla el proceso de calibracion de la cuantizacion ni los datos empleados en la poda.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: acepta texto e imágenes como entrada y produce texto.
-- Generación de código y resolución de problemas de software, con resultados cercanos al modelo base en LiveCodeBench v6 y SWE-bench Verified.
-- Razonamiento agéntico multi-paso y uso de herramientas (tool calling / function calling), incluyendo búsqueda web y lectura de páginas.
-- Modo thinking (etiquetas think) activable, usado en todas las evaluaciones reportadas.
-- Contexto largo de hasta 1M tokens, adecuado para trazas agénticas de 70-80K tokens y documentos extensos.
-- Seguimiento de instrucciones complejas (IFBench) y tareas de razonamiento de conocimiento abierto con búsqueda.
-- Capacidades multilingües limitadas: solo se declara inglés.
-- Decodificación especulativa mediante cabecera MTP incluida en el checkpoint.
+- Generacion de texto e inferencia multimodal: acepta texto e imagen como entrada y produce texto como salida (pipeline image-text-to-text).
+- Razonamiento y modo thinking: la evaluacion se ejecuta con thinking activado, lo que indica soporte de cadenas de razonamiento internas.
+- Generacion de codigo: evaluado en LiveCodeBench v6 (87,1%) y SWE-bench Verified (68,9%).
+- Razonamiento agentico y multi-paso: evaluado con el agente OpenCode en SWE-bench y con tareas de busqueda y lectura de paginas web.
+- Tool calling y uso de herramientas: soporta busqueda web y lectura de paginas como herramientas; el rendimiento con busqueda iguala al modelo base en tres benchmarks de conocimiento.
+- Contexto largo: ventana de 1M tokens, evaluada en AA-LCR v1.1 (67,4%).
+- Seguimiento de instrucciones: evaluado en IFBench (69,6%).
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Decodificacion especulativa: cabezal MTP incluido en el checkpoint.
 
 ## Casos de uso
 
-- Agentes de codificación concurrentes: el modelo sirve hasta 60 agentes de codificación simultáneos en una sola RTX Pro 6000 con Locai OS, gracias a su contexto de 1M tokens y a la poda que reduce la huella de memoria; encaja en plataformas de desarrollo asistido con múltiples sesiones paralelas.
-- Automatización de revisión de código en CI/CD: con soporte de tool calling y SWE-bench Verified de 68,9, puede integrarse en pipelines que abren pull requests, ejecutan tests y proponen parches de forma autónoma.
-- Asistentes de investigación con recuperación: al conservar el 98-100% del rendimiento del base en QA de dominio abierto con búsqueda, es adecuado para flujos que combinan búsqueda web y lectura de páginas para responder preguntas actuales.
-- Razonamiento sobre documentos largos: su ventana de 1M tokens permite procesar expedientes, informes o bases de código completas en una sola pasada sin troceado.
-- Despliegue en hardware de una sola GPU: al caber en 96 GB de VRAM, permite servir un MoE de 93B en estaciones de trabajo o servidores compactos sin clúster multi-GPU.
-- Análisis de imágenes con salida textual: al ser un modelo imagen-texto a texto, puede describir, interpretar o extraer información de capturas, diagramas y documentos escaneados.
-- Evaluación de instrucciones y formato: su IFBench de 69,6 lo hace útil en tareas que exigen cumplimiento estricto de formatos de salida y restricciones.
+- Agentes de codigo concurrentes en produccion: el modelo puede servir hasta 60 agentes de codigo simultaneos en una sola RTX Pro 6000 con Locai OS, con prompts de 70-80K tokens, gracias a su contexto de 1M tokens y a la reduccion de huella de memoria del 22%. Es adecuado para pipelines de CI/CD y entornos de desarrollo asistido donde multiples agentes trabajan en paralelo sobre repositorios.
+- Asistente de programacion con acceso a herramientas: con un 87,1% en LiveCodeBench v6 y 68,9% en SWE-bench Verified, puede integrarse en flujos que combinan generacion de codigo, ejecucion de tests y lectura de documentacion mediante tool calling.
+- Investigacion y QA con busqueda web: aunque el conocimiento de libro cerrado se degrada (SimpleQA-Verified cae de 21,6% a 4,1%), con herramientas de busqueda y lectura de paginas alcanza paridad con el modelo base en QA de dominio abierto (75,4% frente a 76,7%), HLE-Diamond (33,2% frente a 33,5%) y AA-Omniscience (61,2% frente a 60,9%). Adecuado para asistentes de investigacion que siempre operan con recuperacion.
+- Analisis de documentos e imagenes de contexto largo: la combinacion de entrada de imagen y ventana de 1M tokens permite procesar informes extensos, capturas de pantalla o diagramas junto a texto largo en una sola pasada.
+- Despliegue en entornos con restricciones de memoria: al caber en una GPU de 96 GB con margen para la cache de contexto, es una opcion para equipos que no pueden desplegar el modelo original de 75 GB en el mismo hardware.
+- Atencion al cliente o asistentes conversacionales en ingles: el modelo esta orientado a conversacion (tag conversational) y seguimiento de instrucciones (IFBench 69,6%), aunque su limitacion al ingles restringe su uso en entornos multilingues.
+- Evaluacion e investigacion de tecnicas de compresion: sirve como referencia practica de como la poda de expertos y la cuantizacion NVFP4 afectan a distintas familias de tareas (conocimiento cerrado frente a tareas agenticas).
 
 ## Benchmarks y rendimiento
+
+Resultados publicados en la model card (porcentajes, avg@k es la media sobre k muestras; todos los modelos evaluados con los mismos ajustes):
 
 | Benchmark | Locai-N-3.5-59GB | Nemotron 3.5 Super 120B NVFP4 |
 |---|---|---|
@@ -57,50 +60,65 @@ Incluye una cabecera MTP (multi-token prediction) para decodificación especulat
 | AA-LCR v1.1 (avg@16) | 67,4 | 69,1 |
 | LiveCodeBench v6 (avg@3) | 87,1 | 86,9 |
 | SWE-bench Verified (avg@3) | 68,9 | 70,1 |
-| Open-domain QA (con búsqueda) | 75,4 | 76,7 |
-| HLE-Diamond (con búsqueda) | 33,2 | 33,5 |
-| AA-Omniscience (con búsqueda) | 61,2 | 60,9 |
-| Open-domain QA (sin herramientas) | 40,6 | 64,5 |
-| HLE-Diamond (sin herramientas) | 10,7 | 11,4 |
-| AA-Omniscience (sin herramientas) | 16,3 | 22,4 |
+| Open-domain QA (con busqueda) | 75,4 | 76,7 |
+| HLE-Diamond (con busqueda) | 33,2 | 33,5 |
+| AA-Omniscience (con busqueda) | 61,2 | 60,9 |
+| Open-domain QA (sin busqueda) | 40,6 | 64,5 |
+| HLE-Diamond (sin busqueda) | 10,7 | 11,4 |
+| AA-Omniscience (sin busqueda) | 16,3 | 22,4 |
 | SimpleQA-Verified | 4,1 | 21,6 |
 | MMLU-Pro | 82,6 | 86,3 |
 
-Recuperación media de puntuación en el conjunto preservado: 99% (mediana 99%). Verbosidad media: +8% (mediana +10%) en tokens de salida generados.
+Recuperacion de puntuacion en el conjunto de preservacion (Locai como porcentaje de Nemotron):
+
+| Benchmark | Recuperacion | Cambio de verbosidad |
+|---|---|---|
+| IFBench | 97% | -1% |
+| APEX Shortlist | 100% | +8% |
+| AA-LCR v1.1 | 98% | +11% |
+| LiveCodeBench v6 | 100% | +12% |
+| SWE-bench Verified | 98% | no disponible |
+| Open-domain QA (con busqueda) | 98% | no disponible |
+| HLE-Diamond (con busqueda) | 99% | no disponible |
+| AA-Omniscience (con busqueda) | 100% | no disponible |
+| Media | 99% | +8% |
+| Mediana | 99% | +10% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 58,7 GB de pesos en NVFP4; con caché KV para contexto largo se recomienda al menos 96 GB.
-- GPU recomendada: NVIDIA RTX Pro 6000 (96 GB), objetivo de diseño del modelo; también válida cualquier GPU con 96 GB o más.
-- Cabe en GPU de consumo: no en RTX 4090 (24 GB) ni en GPUs de 48 GB; requiere una GPU profesional de 96 GB.
-- Opciones de despliegue: vLLM (versión 0.30 o superior según la model card), transformers con custom_code, y Locai OS en la gama Locai 1.
-- Rendimiento: en trazas agénticas de codificación (prompts de 70-80K tokens), Locai OS sirve hasta 60 agentes concurrentes en una RTX Pro 6000; con vLLM estándar y la receta de NVIDIA, el modelo colapsa a 30 agentes (el base colapsa a 20). Se considera colapso una caída de throughput superior al 30% o un p90 de time to first token superior a 60 s.
+- VRAM estimada para inferencia: el checkpoint ocupa 58,7 GB en NVFP4; se necesita ademas memoria para la cache de contexto, por lo que una GPU de 96 GB permite margen amplio. En GPUs de 80 GB el margen para contexto seria mucho menor y no se garantiza el funcionamiento con contextos largos.
+- GPU recomendadas: NVIDIA RTX Pro 6000 (96 GB) es el objetivo declarado del modelo; no se proporcionan datos para A100, H100 ni otras GPUs.
+- GPU de consumo: no disponible; el modelo no cabe en GPUs consumer de 24-48 GB en su formato NVFP4 de 58,7 GB.
+- Opciones de despliegue: vLLM (probado con vLLM 0.30 y 0.32), transformers; la model card menciona Locai OS sobre Locai 1. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en trazas agenticas de codigo AgentX (prompt medio de 70-80K tokens) sobre una RTX Pro 6000 sin decodificacion especulativa, el modelo sirve hasta 60 agentes concurrentes con Locai OS. Con vLLM estandar y la receta de NVIDIA, el modelo original colapsa a 20 agentes y Locai-N-3.5-59GB a 30. Se considera colapso una caida de throughput superior al 30% o un p90 de tiempo hasta el primer token superior a 60 s. No se publican cifras absolutas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato |
+| Modelo | Parametros totales / activos | Contexto | Precisión | Licencia | Rendimiento clave |
 |---|---|---|---|---|---|
-| Locai-N-3.5-59GB | 93B | 12B | 1M | OpenMDW-1.1 | safetensors NVFP4 |
-| Nemotron 3.5 Super VL 120B-A12B NVFP4 | 120B | 12B | 1M | OpenMDW-1.1 | safetensors NVFP4 |
-| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Locai-N-3.5-59GB | 93B / 12B | 1M | NVFP4 | OpenMDW-1.1 | SWE-bench Verified 68,9; LiveCodeBench v6 87,1; SimpleQA-Verified 4,1 |
+| NVIDIA Nemotron 3.5 Super VL 120B-A12B NVFP4 | 120B / 12B | 1M | NVFP4 | OpenMDW-1.1 | SWE-bench Verified 70,1; LiveCodeBench v6 86,9; SimpleQA-Verified 21,6 |
+| Otros modelos de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con el modelo base muestra una pérdida de 2,5 puntos en MMLU-Pro, 17,5 puntos en SimpleQA-Verified y 23,9 puntos en QA sin herramientas, compensada por una retención del 99% en tareas agénticas y de código. No se dispone de datos de otros modelos comparables en la información proporcionada.
+La comparativa directa disponible es con el modelo base: Locai-N-3.5-59GB reduce el tamano del checkpoint un 22% y mantiene el 99% de rendimiento en el conjunto de preservacion, a costa de una caida pronunciada en conocimiento de libro cerrado (SimpleQA-Verified de 21,6% a 4,1%; MMLU-Pro de 86,3% a 82,6%). No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pérdida severa de conocimiento factual memorizado: SimpleQA-Verified cae de 21,6 a 4,1 y MMLU-Pro de 86,3 a 82,6; no es fiable para responder de memoria sin herramientas de búsqueda.
-- Solo inglés declarado; no hay soporte multilingüe verificado.
-- Riesgo de alucinación elevado en preguntas de conocimiento cerrado, precisamente el área que la poda degrada.
-- Mayor verbosidad: entre un 8% y un 10% más de tokens de salida de media, lo que incrementa coste y latencia.
-- Licencia OpenMDW-1.1: es necesario revisar sus términos para uso comercial; el modelo base es de NVIDIA y la compresión es propietaria de Locai Labs.
-- Requiere hardware específico (96 GB de VRAM); no desplegable en GPUs de consumo.
-- El rendimiento óptimo depende de Locai OS; con vLLM estándar la concurrencia sostenible baja de 60 a 30 agentes.
-- No se han publicado detalles sobre sesgos, composición del dataset ni procesos de alineación posteriores a la poda.
+- Degradacion severa del conocimiento factual sin herramientas: SimpleQA-Verified cae de 21,6% a 4,1% y MMLU-Pro de 86,3% a 82,6%. El modelo no es adecuado para tareas de recuperacion de hechos sin acceso a busqueda.
+- Dependencia de herramientas externas: para igualar al modelo base en QA de dominio abierto y tareas de conocimiento es necesario proporcionar herramientas de busqueda y lectura de paginas.
+- Solo ingles: la model card declara unicamente el idioma ingles; no hay soporte multilingue documentado.
+- Mayor verbosidad: el modelo genera de media un 8% mas de tokens (mediana +10%) en el conjunto de preservacion, con incrementos de hasta el 12% en LiveCodeBench v6 y el 11% en AA-LCR v1.1.
+- Riesgo de alucinacion: al haberse podado precisamente el conocimiento memoristico, el modelo puede producir respuestas plausibles pero incorrectas en preguntas factuales sin herramientas; la evaluacion sin busqueda muestra caidas de 10,7% a 10,7% en HLE-Diamond y de 16,3% frente a 22,4% en AA-Omniscience.
+- Restricciones de licencia: OpenMDW-1.1 ("other" en Hugging Face); es necesario revisar los terminos en https://openmdw.ai/license/1-1/ antes de uso comercial. No se detallan restricciones especificas en la informacion disponible.
+- Hardware especifico: el modelo esta optimizado para NVFP4 y para la RTX Pro 6000; el rendimiento en otras GPUs o precisiones no esta documentado.
+- Codigo personalizado: el modelo requiere custom_code y la libreria transformers; la compatibilidad con otros motores de inferencia no esta garantizada mas alla de vLLM.
+- Datos de entrenamiento no disponibles: no se documenta el proceso de poda ni la calibracion, lo que dificulta evaluar sesgos introducidos por la compresion.
+- Sesgos conocidos: no disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/locailabs/Locai-N-3.5-59GB
+- Modelo en Hugging Face: https://huggingface.co/locailabs/Locai-N-3.5-59GB
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Locai 1: https://locailabs.com/locai-1
-- DeepResearcher (benchmark QA): https://github.com/GAIR-NLP/DeepResearcher
+- Locai 1 (equipos de IA de Locai Labs): https://locailabs.com/locai-1
+- DeepResearcher (benchmark de QA de dominio abierto): https://github.com/GAIR-NLP/DeepResearcher

@@ -2,79 +2,86 @@
 
 ## Resumen
 
-AI_chess_torch_version es un modelo Transformer especializado en ajedrez, publicado por el usuario thonypythony en Hugging Face bajo licencia MIT. Se trata de una adaptación del motor "pawn" del autor d3xvn, orientada a la inferencia en entornos PyTorch/ONNX y con soporte declarado para MLX. El modelo resuelve el problema de evaluación de posiciones y selección de jugadas sin búsqueda explícita (searchless chess), es decir, predice directamente movimientos y probabilidades de victoria a partir del estado del tablero.
+AI_chess_torch_version es un modelo de ajedrez de tipo "searchless chess" publicado por el usuario thonypythony en Hugging Face, derivado del modelo original d3xvn/pawn. Se trata de un transformer de muy pequeno tamano que predice directamente movimientos de ajedrez y una probabilidad de victoria desde la perspectiva del bando que tiene el turno, sin necesidad de busqueda en arbol (alpha-beta ni MCTS). El modelo se distribuye en formatos MLX y ONNX, con una version cuantizada en int8 de aproximadamente 1,1 MB, lo que lo hace ejecutable en CPU.
 
-La relevancia del modelo es acotada: es un proyecto de nicho con cero descargas y cero likes en el momento de la ficha, y el repositorio tiene un tamaño de 0.0 GB, lo que sugiere que los pesos no están alojados en el propio repositorio o que este solo contiene scripts. La model card mezcla instrucciones de instalación en ruso e inglés y remite a un repositorio origen distinto (d3xvn/pawn), por lo que parte de la documentación no es directamente aplicable al artefacto publicado.
+La relevancia de este tipo de modelos radica en su caracter didactico y de investigacion: demuestran que un transformer pequeno puede aprender a jugar al ajedrez razonablemente bien mediante imitacion de partidas de alto nivel, prescindiendo de motores de busqueda. El repositorio incluye scripts de demostracion con interfaz web local, exportacion a ONNX y ejemplos de juego contra el modelo con control de temperatura.
 
-No se dispone de información sobre arquitectura detallada, número de parámetros, longitud de contexto ni datos de entrenamiento en la información proporcionada. La ficha se completa con los datos disponibles y se marcan explícitamente como "no disponible" los campos que no han podido verificarse.
+No se dispone de informacion sobre parametros totales, longitud de contexto ni datos de entrenamiento en la informacion proporcionada; el repositorio tiene un tamano de 0.0 GB y 0 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (searchless chess); detalles no disponibles |
+| Arquitectura | Transformer (searchless chess) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada basada en estado del tablero) |
-| Tipos de cuantizacion | INT8 (exportación ONNX documentada); otras no disponibles |
-| Idiomas soportados | no disponible (modelo específico de ajedrez, sin procesamiento de lenguaje natural) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 (version ONNX `pawn_int8.onnx`, ~1,1 MB) |
+| Idiomas soportados | no disponible (modelo especifico de ajedrez, no de lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (según instrucciones), ONNX (exportación), MLX |
+| Formato de pesos | MLX, ONNX, safetensors (segun instrucciones de instalacion) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que se trata de un Transformer orientado a ajedrez sin búsqueda (searchless chess), con salida de dos tipos: una política de movimientos y una probabilidad `p` de que gane el bando que tiene el turno (perspectiva side-to-move). Según la model card, `p > 0.6` se interpreta como ventaja clara del jugador al que le toca mover y `0.5` como posición equilibrada. El modelo se distribuye con scripts de demostración (`demo.py`), exportación a ONNX (`export_onnx.py`, `export_onnx_int8.py`) y un motor de inferencia ONNX (`engine_onnx.py`).
+La model card indica que el modelo es un transformer orientado a "searchless chess", es decir, predice movimientos y evaluacion de posicion directamente a partir del estado del tablero sin busqueda. El modelo original (d3xvn/pawn) se entrena con perspectiva del bando que tiene el turno: la salida `p` representa la probabilidad de que gane quien mueve, donde 0.5 es posicion equilibrada y valores superiores a 0.6 indican ventaja clara del bando al que le toca mover.
 
-No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste por refuerzo. Tampoco se detalla si la arquitectura incluye atención lineal, decodificación especulativa u otras innovaciones. El repositorio origen citado es d3xvn/pawn, pero no se aportan métricas de entrenamiento ni curvas de aprendizaje.
+No se especifican en la informacion disponible el numero de capas, dimensiones del modelo, numero de tokens de entrenamiento, composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El repositorio incluye scripts para exportar el modelo a ONNX (`export_onnx.py`, `export_onnx_int8.py`) y un motor de inferencia (`engine_onnx.py`) que permite jugar partidas con el modelo.
 
 ## Capacidades
 
-- Evaluación de posiciones de ajedrez: devuelve una probabilidad `p` de victoria para el bando que tiene el turno.
-- Selección de movimientos: genera jugadas en notación UCI (por ejemplo, `d2d4` desde la posición inicial).
-- Inferencia determinista o estocástica: el script `play_onnx.py` permite modo determinista y modo con temperatura (`--temperature 0.7`).
-- Juego con ambos colores: opción `--color black` para jugar con negras.
-- Exportación a ONNX e INT8: permite reducir el tamaño del modelo (ejemplo documentado de `pawn_int8.onnx` de aproximadamente 1.1 MB).
-- Soporte de despliegue vía MLX (etiqueta de librería) y vía PyTorch/ONNX en CPU.
-- No se documentan capacidades de tool calling, agentes, multilingüismo, visión ni audio.
+- Prediccion de movimientos de ajedrez en formato UCI (por ejemplo, `d2d4` desde la posicion inicial).
+- Evaluacion de posicion mediante una probabilidad `p` de victoria desde la perspectiva del bando que mueve.
+- Juego completo de partidas de ajedrez sin busqueda en arbol.
+- Control de temperatura para introducir aleatoriedad en la seleccion de movimientos (`--temperature 0.7`).
+- Juego con blancas o negras (`--color black`).
+- Inferencia en CPU mediante PyTorch o ONNX Runtime.
+- Exportacion a ONNX e int8 para despliegue ligero.
+- Interfaz web local de demostracion en el puerto 8000.
+- No soporta tool calling, agentes, vision, audio ni capacidades multilingues de lenguaje natural.
 
 ## Casos de uso
 
-- Análisis de posiciones en herramientas de ajedrez: el modelo puede integrarse como evaluador ligero que devuelve una probabilidad de victoria para el bando al que le toca mover, útil en visores de partidas o entrenadores.
-- Motor de ajedrez embebido en aplicaciones de escritorio o web: gracias a la exportación ONNX e INT8 (modelo de ~1.1 MB), puede desplegarse en entornos con recursos limitados sin GPU dedicada.
-- Generación de jugadas en modo determinista para tests de regresión: el modo determinista de `play_onnx.py` permite reproducir partidas y validar pipelines de ajedrez.
-- Experimentación con modelos searchless: sirve como base para investigadores que quieran estudiar la predicción directa de movimientos sin árbol de búsqueda.
-- Prototipado de interfaces de juego: el `demo.py` y `demo_onnx_int8.py` levantan un servidor local en el puerto 8000 para probar el modelo de forma interactiva.
-- Integración en pipelines de exportación ONNX: los scripts `export_onnx.py` y `export_onnx_int8.py` permiten incorporar el modelo a flujos de despliegue con onnxruntime.
-- Comparación de cuantizaciones: el par de scripts permite medir el impacto de INT8 frente a FP32 en tamaño y jugadas generadas.
+- Demostracion educativa de searchless chess: el modelo permite ilustrar en clase o en articulos como un transformer pequeno puede aprender a jugar al ajedrez por imitacion sin busqueda, ejecutandose en CPU con dependencias minimas (torch CPU, safetensors, numpy, chess).
+- Integracion en aplicaciones de analisis de partidas: la salida `p` (probabilidad de victoria del bando que mueve) puede usarse como evaluacion rapida de posiciones en visores o herramientas de estudio, con la ventaja de que la inferencia es casi instantanea al no requerir busqueda.
+- Prototipado de motores de ajedrez ligeros: al exportarse a ONNX int8 (~1,1 MB), el modelo puede incrustarse en aplicaciones de escritorio, moviles o entornos embebidos donde no cabe un motor tradicional con tablas de aperturas y libros de finales.
+- Generacion de datos sinteticos de ajedrez: el modelo puede generar movimientos plausibles para aumentar datasets de posiciones, con control de temperatura para diversificar las partidas generadas.
+- Benchmarking de tecnicas de cuantizacion: comparar el comportamiento del modelo en precision completa frente a int8 ONNX permite evaluar el impacto de la cuantizacion en una tarea discreta y verificable como el ajedrez.
+- Base para investigacion en searchless chess: sirve como punto de partida para experimentos de destilacion, aumento de datos o hibridacion con busqueda ligera, dado que la licencia MIT permite modificarlo y redistribuirlo libremente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión de jugadas, Elo estimado, ni comparaciones cuantitativas con otros motores.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye un GIF de demostracion (`pawn-vs-stockfish.gif`) que sugiere partidas contra Stockfish, pero no se aportan cifras de Elo, tasa de acierto ni resultados numericos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el ejemplo INT8 documentado ocupa aproximadamente 1.1 MB en disco, lo que sugiere un modelo muy pequeño apto para CPU.
-- GPU recomendadas: no se especifican; el flujo documentado usa PyTorch para CPU (`--index-url https://download.pytorch.org/whl/cpu`).
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del artefacto INT8, aunque no se confirma en la información.
-- Opciones de despliegue: PyTorch (CPU), ONNX Runtime, MLX; servidor de demo local en el puerto 8000.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en todos los formatos; la version ONNX int8 ocupa aproximadamente 1,1 MB en disco.
+- GPU recomendadas: no se requiere GPU; el modelo esta pensado para ejecutarse en CPU con PyTorch CPU (instalacion de ~180 MB) u ONNX Runtime.
+- Cabe en cualquier GPU consumer e incluso en CPU de gama baja o dispositivos embebidos.
+- Opciones de despliegue: PyTorch CPU, ONNX Runtime (precision completa e int8), MLX (segun la libreria declarada en el repositorio).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; al tratarse de un transformer de ~1 MB en int8 y sin busqueda, la inferencia por movimiento es de milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para establecer una comparativa rigurosa con otros modelos de ajedrez (por ejemplo, Leela Chess Zero, Stockfish NNUE u otros Transformers searchless). La información proporcionada no incluye parámetros, contexto ni métricas de rendimiento de este modelo ni de alternativas, por lo que la comparativa se marca como no disponible.
+| Modelo | Parametros | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AI_chess_torch_version (thonypythony) | no disponible | Transformer searchless chess | MIT | Hugging Face, formatos MLX/ONNX |
+| d3xvn/pawn | no disponible | Transformer searchless chess (original) | no disponible | Hugging Face |
+| Stockfish | no aplica (motor de busqueda) | Alpha-beta con evaluacion clasica | GPL | Distribucion estandar |
+| Leela Chess Zero | no disponible | Red neuronal + MCTS | GPL | Distribucion estandar |
+
+La comparativa con motores clasicos no es directa: Stockfish y Leela Chess Zero emplean busqueda en arbol y tienen una fuerza muy superior, mientras que este modelo apuesta por inferencia directa sin busqueda. Frente a su modelo origen d3xvn/pawn, esta version anade scripts de exportacion a ONNX e int8 y una interfaz web de demostracion.
 
 ## Limitaciones y advertencias
 
-- Documentación incompleta y parcialmente en ruso, con instrucciones que apuntan a un repositorio distinto (d3xvn/pawn) del artefacto publicado.
-- El repositorio tiene 0.0 GB, por lo que no se confirma que los pesos estén efectivamente alojados en Hugging Face.
-- Sin descargas ni likes: no hay evidencia de uso comunitario ni validación externa.
-- No se documentan sesgos, pero al ser un modelo de ajedrez no se esperan sesgos lingüísticos; sí puede heredar sesgos de su dataset de entrenamiento (no especificado).
-- Riesgo de alucinación en el sentido de generar jugadas ilegales o evaluaciones erróneas; no se documenta validación de legalidad de movimientos.
-- No hay información sobre el rendimiento en posiciones de finales, aperturas o variantes.
-- Licencia MIT permite uso comercial, pero al no estar claros los pesos ni el origen de los datos, conviene verificar la procedencia antes de producción.
-- El campo "idiomas soportados" no aplica realmente; el modelo no procesa lenguaje natural.
+- Fuerza de juego limitada: al no emplear busqueda, el modelo comete errores tacticos que un motor tradicional evitari­a; no es apto para competicion ni analisis de alto nivel.
+- Riesgo de alucinacion en el sentido de movimientos ilegales: la model card no detalla el mecanismo de enmascaramiento de movimientos legales, por lo que conviene validar las salidas con la libreria `chess` antes de aplicarlas.
+- Sin datos publicados de entrenamiento, parametros ni evaluacion, lo que dificulta reproducir resultados o estimar su calidad de forma objetiva.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano de 0.0 GB; conviene verificar la integridad de los pesos antes de usarlo en produccion.
+- La model card contiene instrucciones en ruso y referencias a un repositorio distinto (d3xvn/pawn), lo que indica que este repositorio es una adaptacion no oficial.
+- Licencia MIT: permite uso comercial y modificacion sin restricciones, pero sin garantia alguna.
+- No es un modelo de lenguaje: no procesa texto natural ni responde preguntas; su unico dominio es el ajedrez.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/thonypythony/AI_chess_torch_version
-- Repositorio origen citado: https://huggingface.co/d3xvn/pawn
+- Repositorio en Hugging Face: https://huggingface.co/thonypythony/AI_chess_torch_version
+- Modelo original: https://huggingface.co/d3xvn/pawn

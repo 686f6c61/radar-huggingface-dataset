@@ -2,93 +2,91 @@
 
 ## Resumen
 
-SigLIP 2 Base/32 (256 px) ONNX w8 es una cuantización de solo pesos a 8 bits del export ONNX del modelo de visión-lenguaje SigLIP 2 de Google, en su variante base con parches de 32x32 y resolución de entrada de 256 píxeles. Lo publica el usuario wilwil2468 y está pensado para clasificación de imágenes zero-shot en dispositivos móviles y CPUs sin aceleración int8. El modelo base, google/siglip2-base-patch32-256, es un encoder dual imagen-texto de la familia SigLIP 2, sucesora de SigLIP, que empareja un vision transformer con un encoder de texto para calcular similitudes imagen-texto.
+SigLIP 2 Base/32 (256 px) ONNX w8 es una version cuantizada a 8 bits (weight-only) del export ONNX del modelo de vision-lenguaje google/siglip2-base-patch32-256, publicada por el usuario wilwil2468. Se trata de un modelo de clasificacion de imagenes zero-shot basado en la arquitectura SigLIP 2, que combina un codificador de vision y un codificador de texto para calcular similitudes entre imagenes y descripciones textuales. El modelo original fue desarrollado por Google y esta disponible bajo licencia Apache 2.0.
 
-La contribución concreta de esta ficha no es arquitectónica sino de despliegue: los pesos de las operaciones MatMul se cuantizan simétricamente a 8 bits en bloques de 32, mientras que las activaciones se cuantizan por bloque en tiempo de ejecución mediante el operador MatMulNBits de ONNX Runtime. Según el autor, esto corrige la deriva de precisión del export int8 estándar en CPUs sin extensión i8mm, manteniendo una velocidad prácticamente idéntica.
+El problema que resuelve esta variante concreta es la degradacion de precision que sufre el export int8 convencional en CPUs sin instrucciones i8mm (como el Snapdragon 695), donde los vectores de vision promedian una similitud coseno de 0.75 frente al modelo fp32. Esta version aplica cuantizacion simetrica en bloques de 32 sobre los pesos de las operaciones MatMul, manteniendo las activaciones cuantizadas por bloque en tiempo de ejecucion mediante MatMulNBits con accuracy_level 4 en ONNX Runtime 1.32. El resultado es una similitud coseno media de 0.999 en vision y 0.9998 en texto, con un rendimiento practicamente identico (114 ms frente a 117 ms por foto).
 
-Es relevante para quien necesite ejecutar clasificación de imágenes zero-shot en hardware modesto (por ejemplo, un Snapdragon 695) con una fidelidad de embeddings cercana al modelo fp32, sin depender de GPUs ni de frameworks de inferencia pesados. La licencia Apache 2.0 del modelo base se mantiene.
+La relevancia actual reside en que permite desplegar un modelo de clasificacion zero-shot de calidad cercana a fp32 en dispositivos moviles y CPUs sin aceleracion int8 nativa, con un tamano de repositorio de 0.4 GB y pesos de 116 MB (vision) y 296 MB (texto).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer dual imagen-texto (vision transformer + encoder de texto), familia SigLIP 2 |
+| Arquitectura | SigLIP 2 (vision encoder + text encoder con atencion por pares) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión; el texto se procesa como etiquetas cortas) |
-| Tipos de cuantizacion | Solo pesos int8 en bloques de 32 (simétrica) con activaciones int8 por bloque en runtime (MatMulNBits, accuracy_level 4) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 weight-only, bloques de 32 simetricos, activaciones por bloque en runtime (MatMulNBits, accuracy_level 4) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (export cuantizado w8) |
+| Formato de pesos | ONNX (vision_model_w8.onnx, text_model_w8.onnx) + tokenizer.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es SigLIP 2 en configuración base con parches de 32 y entrada de 256x256 píxeles. SigLIP 2 es una familia de modelos de alineación imagen-texto que sustituye la pérdida contrastiva con softmax por una pérdida sigmoide por pares, lo que permite entrenar con batches más grandes y mejora la calidad de los embeddings. La arquitectura es un encoder dual: un vision transformer que produce embeddings de imagen y un encoder de texto que produce embeddings de la consulta o etiquetas, comparados mediante similitud coseno para clasificación zero-shot.
+El modelo base google/siglip2-base-patch32-256 es un modelo SigLIP 2 con parches de 32x32 pixeles y resolucion de entrada de 256x256. SigLIP 2 emplea una funcion de perdida sigmoidea sobre pares imagen-texto en lugar de la softmax contrastiva de CLIP, lo que permite entrenar con lotes mas grandes y mejora el rendimiento en tareas de clasificacion zero-shot y recuperacion multimodal. El codificador de vision procesa la imagen en parches y el codificador de texto procesa la descripcion; ambos producen embeddings que se comparan mediante similitud coseno.
 
-Sobre el entrenamiento del modelo base no se aporta información en la documentación disponible (número de tokens, composición del dataset, uso de RLHF o DPO). La intervención de esta ficha es exclusivamente de cuantización: se parte de los ficheros fp32 de onnx-community/siglip2-base-patch32-256-ONNX y se aplica cuantización weight-only de 8 bits en bloques de 32 sobre las MatMul, con activaciones cuantizadas por bloque en tiempo de ejecución. No hay cambios en la arquitectura ni en los datos de entrenamiento.
+Esta variante concreta no reentrena el modelo: parte de los ficheros fp32 del export ONNX de onnx-community/siglip2-base-patch32-256-ONNX y aplica cuantizacion weight-only a 8 bits en bloques de 32 sobre los pesos de las MatMul. La tabla de palabras del modelo de texto se almacena como int8 con una escala por fila y se desquantiza tras la busqueda. No se modifica ningun otro componente. La validacion reportada por el autor muestra una similitud coseno media de 0.999 (peor caso 0.998) en vision sobre 38 fotos de movil en un Snapdragon 695, y 0.9998 (peor caso 0.997) en texto sobre 92 frases de busqueda.
 
 ## Capacidades
 
-- Clasificación de imágenes zero-shot: asigna etiquetas de texto libre a una imagen sin entrenamiento específico, calculando similitud entre el embedding visual y los embeddings de las etiquetas.
-- Búsqueda y recuperación imagen-texto: genera embeddings comparables para imágenes y descripciones textuales.
-- Verificación imagen-texto: puntuación de compatibilidad entre una imagen y una frase.
-- Inferencia en CPU y dispositivos móviles: el export ONNX con MatMulNBits está orientado a entornos sin GPU y sin instrucciones i8mm.
-- No soporta tool calling ni function calling: es un modelo de embeddings, no un modelo generativo de instrucciones.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponible; el encoder de texto del modelo base está entrenado principalmente en inglés, pero no se documenta en esta ficha.
-- No dispone de modo thinking, visión generativa, audio ni generación de texto libre.
+- Clasificacion de imagenes zero-shot: asigna etiquetas textuales arbitrarias a una imagen sin entrenamiento adicional.
+- Recuperacion imagen-texto y texto-imagen mediante embeddings comparables por similitud coseno.
+- Codificacion de imagenes con el codificador de vision (vision_model_w8.onnx, 116 MB).
+- Codificacion de texto con el codificador de texto (text_model_w8.onnx, 296 MB) y tokenizer.json incluido.
+- Ejecucion en CPU y dispositivos moviles mediante ONNX Runtime 1.32 con MatMulNBits.
+- No soporta generacion de texto, razonamiento, codigo, tool calling ni agentes: es un modelo discriminativo de embeddings, no generativo.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Clasificación de fotos en aplicaciones móviles: el modelo puede etiquetar imágenes con categorías definidas en tiempo de ejecución (por ejemplo, "perro", "paisaje", "documento") sin reentrenamiento, y su tamaño y cuantización permiten ejecutarlo en un teléfono de gama media.
-- Moderación de contenido visual en el dispositivo: comparar imágenes contra un conjunto de descripciones de contenido no permitido y filtrar localmente antes de subir a servidores, reduciendo latencia y coste de ancho de banda.
-- Organización automática de galerías fotográficas: generar embeddings de imagen y agrupar o buscar por descripciones textuales ("playa al atardecer", "recibo") en aplicaciones de gestión de fotos.
-- Búsqueda visual en catálogos de producto: indexar imágenes de un catálogo y permitir consultas en lenguaje natural, usando los embeddings normalizados del encoder de imagen y de texto.
-- Etiquetado de datasets de visión: preetiquetar grandes colecciones de imágenes con categorías zero-shot para acelerar la anotación humana, aprovechando la fidelidad de embeddings reportada (coseno medio 0.999 frente a fp32).
-- Control de calidad en líneas de producción: clasificar imágenes de cámara contra descripciones de defectos o estados, ejecutando el modelo en CPU industrial sin GPU dedicada.
-- Filtrado previo en pipelines de visión: descartar imágenes irrelevantes antes de pasarlas a modelos más grandes, reduciendo el coste computacional global.
+- Clasificacion automatica de fotos en galerias moviles: el modelo asigna etiquetas zero-shot a cada imagen en aproximadamente 114 ms por foto en un Snapdragon 695, adecuado para indexacion local sin conexion.
+- Moderacion de contenido en el dispositivo: comparar imagenes contra un conjunto de descripciones textuales de contenido no permitido usando similitud coseno, sin enviar datos a la nube.
+- Busqueda semantica de imagenes: generar embeddings de vision y de consultas textuales con los dos codificadores y recuperar las imagenes mas cercanas por similitud coseno.
+- Etiquetado de productos en comercio electronico: clasificar fotos de productos contra catalogos de categorias textuales sin reentrenamiento, aprovechando la naturaleza zero-shot.
+- Filtrado de imagenes en pipelines de datos: descartar o priorizar imagenes segun criterios textuales antes de un entrenamiento posterior, con un coste de 0.4 GB de repositorio.
+- Clasificacion en aplicaciones de accesibilidad: describir o categorizar escenas para usuarios con discapacidad visual mediante comparacion contra vocabularios predefinidos.
+- Despliegue en entornos con CPU sin i8mm: esta variante mantiene una fidelidad de 0.999 de similitud coseno frente a fp32 donde el int8 convencional cae a 0.75, lo que la hace adecuada para hardware movil de gama media.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta métricas de fidelidad y latencia de la cuantización:
+No se han publicado resultados de benchmarks estandar (MMLU, ImageNet zero-shot, etc.) en la informacion disponible. El autor reporta unicamente metricas de fidelidad frente al modelo fp32:
 
-| Metrica | Valor reportado por el autor |
-|---|---|
-| Similitud coseno media de vectores visuales frente a fp32 (Snapdragon 695) | 0.999 (esta versión) frente a 0.75 (export int8 estándar) |
-| Latencia por foto (Snapdragon 695) | 114 ms (esta versión) frente a 117 ms (export int8 estándar) |
-
-No se aportan resultados de MMLU, HumanEval, GSM8K ni de benchmarks de clasificación de imágenes como ImageNet zero-shot.
+| Metrica | Vision (38 fotos, Snapdragon 695) | Texto (92 frases) |
+|---|---|---|
+| Similitud coseno media vs fp32 | 0.999 | 0.9998 |
+| Similitud coseno peor caso vs fp32 | 0.998 | 0.997 |
+| Latencia por foto | 114 ms (vs 117 ms del int8 convencional) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; al ser un modelo base con cuantización int8 de solo pesos, la huella de memoria es sustancialmente menor que la del fp32, pero no se publica el tamaño exacto de los ficheros.
-- GPU recomendadas: no requiere GPU; está diseñado para CPU y móvil. En GPU podría ejecutarse vía ONNX Runtime con proveedor CUDA, pero no es el objetivo del export.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con unos pocos GB de memoria, aunque el caso de uso declarado es CPU.
-- Opciones de despliegue: ONNX Runtime (versión 1.32 citada por el autor), con el operador MatMulNBits; también puede cargarse desde bibliotecas que consuman ONNX, como Transformers.js u Optimum, aunque no se documenta explícitamente.
-- Latencia y throughput estimados: 114 ms por foto en Snapdragon 695 según el autor; no se reportan cifras para otras plataformas.
+- VRAM/RAM estimada para inferencia: el repositorio ocupa 0.4 GB; los pesos cuantizados son 116 MB (vision) y 296 MB (texto), mas el tokenizer de 34 MB. La inferencia cabe en menos de 1 GB de RAM en CPU.
+- GPU recomendadas: no se especifican; el modelo esta orientado a CPU y dispositivos moviles con ONNX Runtime.
+- Cabe en GPU consumer: si, en cualquier GPU con al menos 1 GB de VRAM, aunque el caso de uso principal es CPU.
+- Dispositivos validados: Snapdragon 695 (probado por el autor con 114 ms por foto).
+- Opciones de despliegue: ONNX Runtime 1.32 o superior con soporte de MatMulNBits y accuracy_level 4; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: 114 ms por foto en Snapdragon 695; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| wilwil2468/siglip2-base-patch32-256-ONNX-w8 | no disponible | 256x256 px | ONNX int8 weight-only | Apache 2.0 | Esta ficha; fidelidad 0.999 frente a fp32 en Snapdragon 695 |
-| onnx-community/siglip2-base-patch32-256-ONNX | no disponible | 256x256 px | ONNX fp32 e int8 | Apache 2.0 | Export de referencia; su variante int8 deriva a 0.75 de coseno en CPU sin i8mm |
-| google/siglip2-base-patch32-256 | no disponible | 256x256 px | safetensors (PyTorch) | Apache 2.0 | Modelo original de Google; requiere framework de deep learning |
-| SigLIP (primera generación) | no disponible | variable | varios | Apache 2.0 | Familia anterior; SigLIP 2 mejora la alineación imagen-texto según Google |
+| wilwil2468/siglip2-base-patch32-256-ONNX-w8 | no disponible | no disponible | ONNX int8 weight-only | Apache 2.0 | Fidelidad 0.999 vs fp32 en CPU sin i8mm |
+| onnx-community/siglip2-base-patch32-256-ONNX | no disponible | no disponible | ONNX fp32 | Apache 2.0 | Referencia fp32; mayor tamano |
+| Export int8 convencional de SigLIP 2 | no disponible | no disponible | ONNX int8 | Apache 2.0 | Similitud coseno 0.75 en Snapdragon 695 segun el autor |
+| google/siglip2-base-patch32-256 | no disponible | no disponible | PyTorch/safetensors | Apache 2.0 | Modelo base original de Google |
 
 ## Limitaciones y advertencias
 
-- Es un modelo de embeddings y clasificación, no un modelo generativo: no produce texto libre ni responde a instrucciones.
-- La cuantización introduce una pérdida de precisión pequeña pero no nula (coseno medio 0.999 frente a fp32 en el hardware probado); en otras CPUs el comportamiento puede variar y no se documenta.
-- El rendimiento reportado se limita a un único dispositivo (Snapdragon 695); no hay datos para otras plataformas.
-- No se documentan sesgos del modelo base ni del proceso de cuantización; el modelo base puede heredar sesgos de sus datos de entrenamiento, no disponibles en esta ficha.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero la clasificación zero-shot puede asignar etiquetas incorrectas con alta confianza si las descripciones son ambiguas.
-- Limitaciones de idioma: no se documenta qué idiomas soporta el encoder de texto; el modelo base está orientado principalmente al inglés.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del export ONNX de origen.
-- Para producción: fijar la versión de ONNX Runtime (el autor cita 1.32) y validar la fidelidad de embeddings en el hardware objetivo antes de desplegar.
+- Es un modelo discriminativo de embeddings: no genera texto ni responde preguntas; no debe usarse para tareas generativas.
+- La cuantizacion introduce una perdida minima pero no nula de fidelidad (peor caso 0.997 en texto, 0.998 en vision frente a fp32).
+- Las metricas de fidelidad reportadas se obtuvieron sobre conjuntos pequenos (38 fotos y 92 frases) en un unico dispositivo (Snapdragon 695); no hay validacion en otros hardware ni en benchmarks estandar.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni rendimiento multilingue en la model card.
+- Requiere ONNX Runtime 1.32 o superior con soporte de MatMulNBits y accuracy_level 4; versiones anteriores pueden no ejecutar correctamente la cuantizacion.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero el modelo base y los exports de origen deben cumplir tambien sus terminos.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; es una publicacion reciente sin validacion comunitaria extensa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wilwil2468/siglip2-base-patch32-256-ONNX-w8
 - Modelo base: https://huggingface.co/google/siglip2-base-patch32-256
-- Export ONNX de referencia: https://huggingface.co/onnx-community/siglip2-base-patch32-256-ONNX
+- Export ONNX fp32 de referencia: https://huggingface.co/onnx-community/siglip2-base-patch32-256-ONNX

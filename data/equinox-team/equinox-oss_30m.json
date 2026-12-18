@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "Equinox-Team/Equinox-OSS_30M",
+  "slug": "equinox-team-equinox-oss_30m",
+  "author": "Equinox-Team",
+  "url": "https://huggingface.co/Equinox-Team/Equinox-OSS_30M",
+  "created_at": "2026-12-18T19:13:11.000Z",
+  "updated_at": "2026-12-18T19:27:54.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 299880959,
+  "storage_human": "300 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Equinox - Toute l'actu de Barcelone et les bons plans",
+      "url": "https://www.equinoxmagazine.fr/",
+      "snippet": "[VIDÉO] Une wedding planner française à Barcelone pour un mariage sur mesure Equinox Factory"
+    },
+    {
+      "title": "Accueil | EQUINOX",
+      "url": "https://equinox.sciencespo-aix.fr/?time=1467324000",
+      "snippet": "Le Campus Numérique de Sciences Po Aix Bienvenue sur EQUINOX EQUINOX est la plateforme pédagogique de Sciences Po Aix …"
+    },
+    {
+      "title": "Equinox - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Equinox",
+      "snippet": "Northward equinox and southward equinox: names referring to the apparent direction of motion of the Sun. The northward equinox …"
+    },
+    {
+      "title": "équinoxe - Définitions, significations, synonymes | Le Robert",
+      "url": "https://dictionnaire.lerobert.com/definition/equinoxe",
+      "snippet": "équinoxe : définition, synonymes, orthographe et exemples. Chacune des deux périodes de l'année où le jour a une durée égale à …"
+    }
+  ]
+}

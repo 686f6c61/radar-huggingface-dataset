@@ -2,85 +2,103 @@
 
 ## Resumen
 
-`packsone/vlalora` es un adaptador LoRA de bajo rango para el modelo base Octo-Small 1.5, un modelo de visión-lenguaje-acción (VLA) orientado a control robótico. Lo publica el usuario `packsone` como artefacto final de un proyecto de curso sobre fine-tuning ligero de VLAs, y no redistribuye los pesos base: el adaptador debe cargarse junto al checkpoint de Octo-Small 1.5 en el paso 300000.
+`packsone/vlalora` es un repositorio de artefactos de dos proyectos academicos de Vision-Language-Action (VLA) centrados en el ajuste fino ligero de politicas roboticas sobre el simulador SimplerEnv con el brazo WidowX. No es un modelo fundacional, sino un contenedor de adaptadores LoRA y checkpoints derivados de dos bases distintas: StarVLA Qwen3VL-PI_v3 Bridge-RT-1 (proyecto A) y Octo-Small 1.5 (proyecto B). El tamano del repositorio es de 0,6 GB.
 
-El adaptador se ha entrenado sobre el entorno SimplerEnv con tareas de manipulación del robot WidowX (por ejemplo, `widowx_spoon_on_towel` y `widowx_put_eggplant_in_basket`). Se trata de un LoRA de rango 8 y alpha 16 aplicado únicamente a las proyecciones query y value del transformer de Octo, con 147.456 parámetros entrenables y 5.000 pasos de entrenamiento con semilla fija 42.
+El proyecto A entrena un LoRA de rango 8 sobre las proyecciones de atencion del backbone Qwen3-VL-4B-Instruct, congelando el resto, durante 500 pasos sobre 2.048 episodios de Bridge, tras una fase previa de ajuste de la cabeza de accion y del proyector. El proyecto B entrena un LoRA de rango 8 (alpha 16) sobre las proyecciones query y value del transformer de Octo, con 147.456 parametros entrenables y 5.000 pasos, seleccionando el checkpoint fijo en el paso 5.000 con semilla 42.
 
-El repositorio (0,6 GB) incluye el checkpoint completo en formato Orbax, el adaptador independiente en `lora_adapter.npz`, estadísticas de normalización y dataset, configuración de entrenamiento, metadatos LoRA, métricas y vídeos de evaluación comparativos base/final. Es relevante como ejemplo reproducible de fine-tuning eficiente de un VLA pequeño, no como modelo de propósito general.
+La relevancia es metodologica: ambos proyectos documentan de forma reproducible el efecto de adaptadores de bajo rango en politicas VLA, publicando configuraciones, manifiestos, registros de entrenamiento, videos de evaluacion y resultados por episodio. El adaptador final del proyecto A mejora la tasa de exito del modelo base de 94/120 (78,33%) a 97/120 (80,83%) en el conjunto de evaluacion "Later".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer Octo-Small 1.5 (VLA) |
-| Parametros totales | 147.456 parametros entrenables (adaptador LoRA); pesos base no incluidos |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (sujeta a las condiciones de Octo, datos y dependencias) |
-| Formato de pesos | Orbax checkpoint y `lora_adapter.npz` |
+| Arquitectura | Adaptadores LoRA sobre bases VLA: StarVLA (backbone Qwen3-VL-4B-Instruct) en proyecto A; Octo-Small 1.5 en proyecto B |
+| Parametros totales | No disponible (depende del modelo base; no se redistribuyen los pesos base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible (sujeto a las licencias del modelo base, datos de entrenamiento y dependencias) |
+| Formato de pesos | Orbax checkpoint, `lora_adapter.npz`, `steps_500_qwen_lora.pt` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Octo-Small 1.5, un transformer de política visomotora que consume observaciones de imagen y produce acciones discretizadas para control robótico. El fine-tuning emplea LoRA con rango 8, alpha 16 y módulos objetivo limitados a las proyecciones query y value, lo que reduce los parámetros entrenables a 147.456. El checkpoint base de partida es el paso 300000 de Octo-Small 1.5.
+El proyecto A parte de StarVLA Qwen3VL-PI_v3 Bridge-RT-1 con backbone Qwen3-VL-4B-Instruct. La secuencia de entrenamiento fue: primero 500 pasos actualizando la cabeza de accion y el proyector con Qwen congelado; despues, reiniciando desde la Base publicada, un LoRA de rango 8 sobre la atencion de Qwen durante 500 pasos con 2.048 episodios de Bridge; finalmente, una exploracion de 100 pasos de ajuste por preferencia con flow-loss. El adaptador final elegido es el LoRA de Qwen. El checkpoint de cabeza de accion permanece en el espacio de experimentacion en la nube y solo se publican sus 270 registros de episodios y su configuracion.
 
-El entrenamiento se ejecutó durante 5.000 pasos con semilla 42 y selección de checkpoint en el paso fijo 5000. No se documentan en la model card el número de tokens, la composición exacta del dataset, ni si hubo RLHF o DPO; el autor remite al repositorio de código público para configuración, versiones de entorno, listas de estados iniciales y resultados por episodio. No se describe ninguna innovación técnica adicional más allá del propio esquema LoRA.
+El proyecto B aplica LoRA de rango 8 y alpha 16 sobre las proyecciones query y value del transformer de Octo-Small 1.5 (checkpoint base en el paso 300000), con 147.456 parametros entrenables, 5.000 pasos de entrenamiento, semilla 42 y seleccion del checkpoint fijo en el paso 5000. El directorio `checkpoint/task_b_bridge_lora_20261019_201008/` incluye el checkpoint Orbax completo, el `lora_adapter.npz` independiente, estadisticas de normalizacion y del dataset, configuracion de entrenamiento, metadatos LoRA y metricas de entrenamiento.
 
 ## Capacidades
 
-- Control robótico visomotor: genera acciones a partir de observaciones de imagen en tareas de manipulación del entorno SimplerEnv con robot WidowX.
-- Fine-tuning específico de tarea: el adaptador está entrenado para tareas concretas (`widowx_spoon_on_towel`, `widowx_put_eggplant_in_basket`).
-- Evaluación comparativa base/final: el repositorio incluye vídeos emparejados por episodio para comparar el modelo base y el ajustado.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, multilingüismo, thinking mode, visión general ni audio.
+- Control roboticode tipo Vision-Language-Action en el simulador SimplerEnv con el brazo WidowX.
+- Ejecucion de tareas de manipulacion: `widowx_spoon_on_towel`, `widowx_put_eggplant_in_basket`, tareas de zanahoria y apilamiento (stacking), segun la tabla de evaluacion del proyecto A.
+- Aprendizaje por adaptadores de bajo rango (LoRA) que deben cargarse junto con su modelo base correspondiente.
+- Evaluacion nativa de SimplerEnv con control a 5 Hz y sin intervencion de acciones.
+- No se documentan capacidades de generacion de texto, codigo, matematicas, tool calling, agentes, vision general ni multilingues fuera del contexto VLA.
 
 ## Casos de uso
 
-- Reproducción de experimentos de fine-tuning VLA: cargar el adaptador junto al checkpoint base de Octo-Small 1.5 en el paso 300000 para repetir la evaluación del proyecto con semilla 42 y 5.000 pasos.
-- Investigación en eficiencia de adaptación: usar el LoRA de rango 8 sobre query/value como referencia de cuántos parámetros (147.456) bastan para modificar el comportamiento de una política visomotora.
-- Docencia y proyectos de curso: servir como ejemplo completo de pipeline (checkpoint Orbax, adaptador NPZ, estadísticas, métricas y vídeos) para enseñar fine-tuning de VLAs.
-- Análisis de éxito/fallo por tarea: comparar los vídeos emparejados (`t1` y `t2`) para estudiar por qué el adaptador mejora en `widowx_put_eggplant_in_basket` (episodio 8) y no en `widowx_spoon_on_towel` (episodio 0).
-- Punto de partida para nuevos adaptadores: reutilizar la configuración de entrenamiento y los metadatos LoRA como base para experimentar con otras tareas de SimplerEnv.
-- Integración en pipelines de evaluación robótica: cargar el checkpoint Orbax en el entorno de simulación correspondiente para medir tasas de éxito por episodio con estados iniciales fijos.
+- Reproduccion de experimentos academicos de ajuste fino VLA: el repositorio publica configuraciones, manifiestos, registros y resultados por episodio, lo que permite replicar el LoRA de Qwen sobre StarVLA y el LoRA de Octo sobre Octo-Small 1.5 con el codigo asociado.
+- Comparacion controlada de estrategias de adaptacion: los datos del proyecto A permiten contrastar el ajuste de cabeza de accion y proyector (77/120, 64,17%) frente al LoRA de atencion de Qwen (97/120, 80,83%) sobre el mismo conjunto de estados iniciales "Later".
+- Estudio del efecto del ajuste por preferencia con flow-loss: la exploracion de 100 pasos adicionales no aporto ganancia neta (97/120 antes y despues), lo que sirve como referencia negativa documentada para diseno de experimentos.
+- Analisis cualitativo mediante videos emparejados Base/Final: los archivos en `videos/` usan los mismos identificadores de episodio por tarea, lo que facilita la inspeccion visual de aciertos y fallos (por ejemplo, `t2_final_ep008_success.mp4` frente a `t2_base_ep008_failure.mp4`).
+- Integracion en pipelines de investigacion sobre SimplerEnv: el adaptador se carga con el checkpoint base correspondiente y el codigo de entrenamiento y evaluacion disponible en el repositorio Gitee enlazado.
+- Auditoria de trazabilidad experimental: el repositorio incluye 390 registros de episodios nuevos y 270 anteriores del proyecto A, ademas de listas de estados iniciales y resultados por episodio, utiles para verificar afirmaciones de rendimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numéricos en la información disponible. La model card solo aporta resultados cualitativos por episodio:
+Resultados del proyecto A (evaluacion nativa de SimplerEnv, 4 tareas con 30 episodios cada una, control a 5 Hz, sin intervencion de acciones):
 
-| Tarea | Episodio | Modelo base | Modelo final |
-|---|---:|---|---|
-| `widowx_spoon_on_towel` | 0 | Fallo | Fallo |
-| `widowx_put_eggplant_in_basket` | 8 | Fallo | Éxito |
+| Conjunto | Modelo | Spoon | Eggplant | Carrot | Stack | Total |
+|---|---|---:|---:|---:|---:|---:|
+| Earlier | Base | 26/30 | 29/30 | 13/30 | 21/30 | 89/120 (74,17%) |
+| Earlier | Action head + projector, 500 pasos | 23/30 | 16/30 | 20/30 | 18/30 | 77/120 (64,17%) |
+| Later | Base | 27/30 | 30/30 | 19/30 | 18/30 | 94/120 (78,33%) |
+| Later | Qwen LoRA Final, 500 pasos | 27/30 | 30/30 | 19/30 | 21/30 | 97/120 (80,83%) |
+| Later | Flow preference exploration, +100 pasos | 27/30 | 30/30 | 19/30 | 21/30 | 97/120 (80,83%) |
+
+Los modelos dentro de un mismo conjunto comparten estados iniciales; los conjuntos "Earlier" y "Later" usan estados iniciales distintos y no son directamente comparables entre si. La ruta de cabeza de accion perdio 12 exitos respecto a su Base; el LoRA de Qwen gano 3 respecto a su Base, todos en apilamiento; el ajuste por preferencia no anadio ganancia neta.
+
+Para el proyecto B no se han publicado resultados numericos agregados en la informacion disponible; solo se documentan videos representativos con resultado por episodio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; depende del checkpoint base Octo-Small 1.5, que no se redistribuye aquí.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Depende del modelo base (Qwen3-VL-4B-Instruct en el proyecto A; Octo-Small 1.5 en el proyecto B), cuyos pesos no se redistribuyen en este repositorio.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: carga del checkpoint Orbax y del adaptador `lora_adapter.npz` con el stack de Octo; el autor remite al repositorio de código para comandos exactos y versiones de entorno.
-- Latencia y throughput: no disponibles.
+- Opciones de despliegue: no disponible. La carga requiere el checkpoint base correspondiente y el codigo del repositorio Gitee enlazado; el proyecto B usa checkpoints en formato Orbax.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `packsone/vlalora` | LoRA sobre Octo-Small 1.5 | 147.456 entrenables | no disponible | no disponible | Hugging Face (adaptador) |
-| Octo-Small 1.5 | VLA base | no disponible | no disponible | no disponible | Checkpoint base referenciado, no redistribuido aquí |
-| Alternativas VLA comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| packsone/vlalora (proyecto A, LoRA sobre StarVLA Qwen3VL-PI_v3) | LoRA rango 8; base Qwen3-VL-4B-Instruct | No disponible | 97/120 (80,83%) en conjunto "Later" | No disponible | Repositorio HF publico; requiere base StarVLA |
+| packsone/vlalora (proyecto B, LoRA sobre Octo-Small 1.5) | 147.456 parametros entrenables; LoRA rango 8 | No disponible | Sin resultados agregados publicados | No disponible | Repositorio HF publico; requiere Octo-Small 1.5 paso 300000 |
+| StarVLA Qwen3VL-PI_v3 Bridge-RT-1 (base del proyecto A) | No disponible | No disponible | 89/120 (Earlier), 94/120 (Later) | No disponible | Publicado en Hugging Face (StarVLA/Qwen3VL-PI_v3-Bridge-RT_1) |
+| Octo-Small 1.5 (base del proyecto B) | No disponible | No disponible | No disponible | No disponible | No redistribuido en este repositorio |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere cargarse junto al checkpoint base Octo-Small 1.5 (paso 300000), que no se incluye en el repositorio.
-- Específico de tarea y entorno: entrenado para tareas concretas de SimplerEnv con WidowX; no se documenta generalización a otras tareas, robots o escenarios reales.
-- Resultados mixtos: de los dos pares de vídeos publicados, solo uno muestra mejora (éxito frente a fallo); el otro sigue fallando tanto en base como en final.
-- Licencia no declarada: el uso comercial queda sujeto a las condiciones de Octo, los datos de entrenamiento y las dependencias, sin una licencia explícita en el repositorio.
-- Sin datos de sesgos, alucinación o cobertura idiomática: la model card no aporta información sobre estos aspectos.
-- Reproducibilidad dependiente del código externo: configuración, versiones de entorno y resultados por episodio están en un repositorio de código público no enlazado en la información disponible.
-- Cero descargas y cero likes en el momento de la consulta: sin validación comunitaria ni mantenimiento documentado.
+- El repositorio no contiene pesos base: cualquier uso requiere descargar StarVLA Qwen3VL-PI_v3 Bridge-RT-1 y Qwen3-VL-4B-Instruct (proyecto A) u Octo-Small 1.5 en el paso 300000 (proyecto B).
+- Los dos proyectos son independientes y no intercambiables: sus modelos base, ejecuciones de entrenamiento y cohortes de evaluacion son distintos.
+- Los conjuntos "Earlier" y "Later" del proyecto A usan estados iniciales diferentes, por lo que sus cifras no deben compararse directamente entre si.
+- El ajuste por preferencia con flow-loss no produjo mejora neta, y la ruta de cabeza de accion empeoro el rendimiento frente a su Base en 12 exitos.
+- El checkpoint de cabeza de accion del proyecto A no esta publicado en el repositorio, solo sus registros y configuracion.
+- La licencia no esta declarada en la informacion disponible; el propio autor indica que el checkpoint queda sujeto a las licencias y condiciones de uso del modelo base, los datos de entrenamiento y las dependencias de software.
+- El ambito de evaluacion se limita a SimplerEnv con WidowX y cuatro tareas; no hay evidencia publicada de transferencia a robot real ni a otros entornos.
+- No hay informacion sobre sesgos, riesgo de alucinacion, cobertura idiomatica ni requisitos de contexto, al no tratarse de un modelo de lenguaje general.
+- El proyecto B no presenta resultados numericos agregados, solo videos representativos de cuatro episodios.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/packsone/vlalora
-- Repositorio de código acompañante: no disponible (mencionado en la model card sin URL)
-- Paper o blog de Octo-Small 1.5: no disponible en la información proporcionada
-- Demos adicionales: no disponibles
+- Repositorio Hugging Face: https://huggingface.co/packsone/vlalora
+- Modelo base del proyecto A: https://huggingface.co/StarVLA/Qwen3VL-PI_v3-Bridge-RT_1
+- Model card del proyecto A: `starvla_a/README.md`
+- Resultados del proyecto A: `starvla_a/results/`
+- Configuraciones y registros del proyecto A: `starvla_a/training/`
+- Videos del proyecto A: `starvla_a/videos/`
+- Adaptador exploratorio de flow-preference: `starvla_a/exploration/`
+- Codigo de entrenamiento y evaluacion: https://gitee.com/karlshaus/vlalora/tree/master/scripts
+- Informe detallado del proyecto A: https://gitee.com/karlshaus/vlalora/blob/master/submission/report/StarVLA_A_Report.md
+- Checkpoint del proyecto B: `checkpoint/task_b_bridge_lora_20261019_201008/`
+- Videos del proyecto B: `videos/`

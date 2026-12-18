@@ -2,106 +2,99 @@
 
 ## Resumen
 
-Lime-Qwen4-35B-A3B-GGUF es una variante intermedia de investigación publicada por aidevgen sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer MoE de 35.000 millones de parámetros totales con 3.000 millones activos. La variante cuantiza los tensores densos con la receta de Mango (413 tensores siempre leídos en Q4_K, con el grupo de hiperconexión en Q5_K) y baja además los expertos enrutados a Q3_K en todas las capas MoE, explorando hasta dónde se puede comprimir el modelo sin degradar la calidad.
+Lime-Qwen4-35B-A3B-GGUF es una variante de investigación intermedia, publicada por aidevgen, que cuantiza el modelo base Qwen/Qwen4-35B-A3B a formato GGUF. Se trata de una mezcla de expertos (MoE) de aproximadamente 56.400 millones de parámetros totales, con unos 35.000 millones activos según la nomenclatura del modelo (35B-A3B), orientada a inferencia local en CPU y GPU mediante llama.cpp y el motor propio de aidevgen.
 
-El propio autor indica explícitamente que esta variante no superó su control de calidad interno y no está recomendada para producción. Los resultados de evaluación arrojan un KLD medio de 0,1516 ± 0,0064 frente al archivo original, un same-top-token del 84,98 % ± 0,71 % y un ratio de perplejidad de 1,0147 ± 0,0149, valores que incumplen tanto el umbral estricto (KL ≤ 0,024, same-top ≥ 93 %) como el presupuesto más laxo (~0,10) aprobado para variantes con pérdida. Se mantiene pública únicamente por transparencia investigadora, como evidencia de por qué las variantes publicadas del autor se detienen un nivel k-quant antes en los expertos (Cherry).
+El interés de esta variante es metodológico: combina la receta de tensores densos de Mango (413 tensores siempre leídos en Q4_K, salvo el grupo de hiperconexión en Q5_K) con expertos enrutados bajados a Q3_K en todas las capas MoE. El propio autor declara que el archivo falló su puerta de calidad (KLD media de 0,1516 frente a un umbral de 0,024) y no lo recomienda para producción; se mantiene público como sonda de investigación para documentar por qué sus variantes publicadas se detienen en un nivel k-quant menos agresivo para expertos.
+
+La relevancia ahora es doble: por un lado, muestra los límites prácticos de la cuantización k-quant agresiva en modelos MoE; por otro, sirve de referencia para quien quiera reproducir la evaluación de calidad (KLD, same-top-token, ratio de perplejidad) antes de desplegar un GGUF cuantizado en local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer MoE (arquitectura GGUF `qwen4exp`) |
-| Parametros totales | 35B (35.000 millones) |
-| Parametros activos | 3B (3.000 millones) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de ejecucion usa `-c 8192`) |
-| Tipos de cuantizacion | GGUF k-quant: tensores densos Q4_K, grupo de hiperconexion Q5_K, expertos enrutados Q3_K, tabla de embeddings n-grama IQ4_NL |
-| Idiomas soportados | Ingles (segun metadatos del repo) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF en dos partes (`-00001-of-00002.gguf` y `-00002-of-00002.gguf`, esta ultima de 11,52 GB) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); nomenclatura del modelo: 35B-A3B |
+| Parametros activos | 35B (según nomenclatura 35B-A3B; no se detalla el desglose exacto) |
+| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de ejecución usa `-c 8192`) |
+| Tipos de cuantizacion | GGUF k-quant: tensores densos en Q4_K, grupo de hiperconexión en Q5_K, expertos enrutados en Q3_K; etiqueta `imatrix` |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | aidevgen-community-license-1.0 (`license: other`) |
+| Formato de pesos | GGUF en dos partes (16,27 GB + 11,52 GB; repo de 27,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de 35B parámetros totales y 3B activos por token, con arquitectura identificada en GGUF como `qwen4exp`. Incluye grupos de tensores de hiperconexión, router de expertos y una cabeza MTP (multi-token prediction), además de una tabla de embeddings n-grama (`per_layer_token_embd.weight`) cuantizada en IQ4_NL que ocupa la segunda parte del archivo.
+El modelo es una cuantización GGUF del base Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos. La receta de cuantización de Lime parte de la de Mango: 413 tensores densos siempre leídos en Q4_K, con el grupo de hiperconexión mantenido en Q5_K, y añade un descenso adicional de dos niveles k-quant en los expertos enrutados de todas las capas MoE hasta Q3_K (un nivel por debajo de la variante publicada Cherry). La cuantización emplea una matriz de importancia (`imatrix`) y está pensada para cargarse en llama.cpp b12969 o superior, ik_llama.cpp o el motor aidevgen.
 
-Esta variante concreta parte del GGUF `UD-Q4_K_M` de Unsloth (`unsloth/Qwen4-35B-A3B-GGUF`), que a su vez cuantiza Qwen/Qwen4-35B-A3B. aidevgen re-cuantiza únicamente los grupos de tensores descritos (densos en Q4_K, hiperconexión en Q5_K, expertos enrutados en Q3_K); el resto de tensores (embeddings, router, cabeza MTP) se copian sin cambios del archivo de Unsloth. La segunda parte del split es idéntica a la de Unsloth `UD-Q4_K_M`. No se proporcionan datos sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información disponible.
+No se proporcionan datos de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información disponible. Como innovación técnica destacable del ecosistema de ejecución, la model card menciona decodificación especulativa MTP (`--spec-type draft-mtp` con vocabulario de borrador de 65.536 tokens) y un conjunto de optimizaciones del motor aidevgen (`AIDEV_RANGEKERN`, `AIDEV_HC_FAST`, `AIDEV_FUSED_GATE`, `AIDEV_GDN_STATE_DIRECT`, entre otras). No se midió velocidad para este archivo concreto: se evaluó como sonda de puerta de calidad.
 
 ## Capacidades
 
-- Generación de texto en inglés (pipeline `text-generation`).
-- Razonamiento y matemáticas: capacidades heredadas del modelo base Qwen4-35B-A3B, aunque degradadas por la cuantización agresiva de expertos (KLD 0,1516 frente al original).
-- Generación de código: heredada del modelo base, no medida específicamente en esta variante.
-- Soporte de tool calling / function calling: no confirmado en la información disponible; depende de la plantilla del modelo base y del servidor (`--jinja` en llama.cpp).
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
-- Capacidades multilingües: limitadas al inglés según los metadatos del repo.
-- Cabeza MTP (multi-token prediction) presente en los tensores del modelo base.
-- No se mencionan capacidades de visión, audio ni modo de razonamiento extendido.
+- Generación de texto conversacional en inglés (`pipeline_tag: text-generation`, etiqueta `conversational`).
+- Razonamiento y respuesta multi-turno mediante plantilla Jinja (`--jinja`).
+- Ejecución local en CPU y en GPU (backends CUDA y Vulkan incluidos en el paquete del motor).
+- Decodificación especulativa MTP para acelerar la generación.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Capacidades de visión, audio, tool calling o agentes: no disponibles en la información proporcionada.
+- Modo de razonamiento con etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre cuantización de MoE: este archivo sirve como sonda controlada para medir el impacto de bajar los expertos enrutados a Q3_K frente a Q4_K, con métricas KL y same-top-token publicadas. Es su caso de uso principal y el único recomendado por el autor.
-- Reproducción de resultados de calidad: el repositorio companion `aidevgen-findings` contiene los datos crudos; este GGUF permite reproducir el KLD de 0,1516 y el same-top del 84,98 % en un entorno local con llama.cpp b12969 o superior.
-- Evaluación comparativa de recetas de cuantización: comparar frente a Mango (Q4_K en expertos), Cherry (un nivel k-quant por debajo) y Citron (sonda análoga de Pomelo) en el mismo hardware para validar la metodología del autor.
-- Pruebas de carga y compatibilidad de llama.cpp: verificar que la arquitectura `qwen4exp` y el split en dos partes cargan correctamente en llama.cpp, ik_llama.cpp o el motor de aidevgen.
-- Experimentos de decodificación especulativa o MTP: al conservar la cabeza MTP del archivo de Unsloth, puede usarse para probar pipelines de predicción multi-token, aunque sin garantías de calidad.
-- Docencia y divulgación técnica: ilustrar en un artículo o taller cómo un umbral de KL detecta degradación que una métrica de precisión de 300 preguntas (96,33 % frente a 95,33 % de Mango, no significativa) no detecta.
-- No se recomienda su uso en atención al cliente, generación de código en producción, agentes autónomos ni ningún despliegue con requisitos de calidad, según el propio aviso del autor.
+- Investigación sobre cuantización k-quant en MoE: usar Lime como referencia negativa para medir el coste de calidad (KLD 0,1516, same-top 84,98 %) al bajar expertos a Q3_K y justificar umbrales de compresión en futuros despliegues.
+- Auditoría de puertas de calidad: reproducir el protocolo del autor (KLD frente al archivo original, same-top-token, ratio de perplejidad y comparación de 300 preguntas) para validar que una métrica de precisión de 300 preguntas no detecta el daño que sí captura el KLD.
+- Inferencia local en equipos con RAM limitada: con ~28 GB de descarga y ejecución en CPU (`-dev none`, `-ngl 0`), permite probar un MoE grande en máquinas sin GPU dedicada, aceptando la pérdida de calidad documentada.
+- Experimentación con decodificación especulativa MTP: el comando de ejemplo con `--spec-type draft-mtp` y `draft_vocab_65536.txt` sirve para estudiar el equilibrio entre velocidad y aceptación de borradores en modelos MoE.
+- Evaluación comparativa de recetas de cuantización: contrastar Lime (expertos Q3_K) con Mango (CPU), Cherry (GPU) y Durian (sin censura) sobre el mismo modelo base para caracterizar la frontera calidad/tamaño.
+- Desarrollo de pipelines de servidor local: el ejemplo con `llama-server` en `127.0.0.1:8080`, CORS restringido a localhost y `-np 1` sirve como base para prototipos de API local en inglés, siempre que no se exija calidad de producción.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Lime (esta variante) | Umbral estricto del autor | Presupuesto laxo (~0,10) |
+| Metrica | Lime (Q3_K en expertos) | Umbral exacto del autor | Umbral laxo del autor |
 |---|---|---|---|
-| KLD medio vs. original | 0,1516 ± 0,0064 | ≤ 0,024 | ~0,10 |
+| KLD media vs. original | 0,1516 ± 0,0064 | ≤ 0,024 | ~0,10 |
 | Same-top-token | 84,98 % ± 0,71 % | ≥ 93 % | no disponible |
 | Ratio de perplejidad | 1,0147 ± 0,0149 | no disponible | no disponible |
-| Precisión en 300 preguntas | 96,33 % (mitad Q3_K) | no aplica | no significativo frente a Mango (95,33 %) |
+| Precisión en 300 preguntas | 96,33 % (vs. 95,33 % de Mango) | no significativo | no aplica |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Tampoco se realizó medición de velocidad para este archivo; se evaluó únicamente como sonda de control de calidad.
+El autor indica que el archivo falla la puerta exacta por un factor de aproximadamente 6 y también el presupuesto laxo por alrededor de un 50 %. La comparación de 300 preguntas no es estadísticamente significativa y el propio autor advierte de que esa métrica no es lo bastante sensible para detectar el daño que captura el KLD. No se publicaron resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni mediciones de velocidad en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. La parte 2 del split ocupa 11,52 GB (tabla de embeddings n-grama en IQ4_NL); la parte 1 contiene el resto de pesos cuantizados (densos Q4_K, hiperconexión Q5_K, expertos Q3_K) y su tamaño no se indica en la información proporcionada.
-- GPU recomendadas: no especificadas. El autor etiqueta este archivo como variante de investigación; para GPU recomienda Cherry y para CPU recomienda Mango.
-- Cabe en GPU de consumo: no confirmado; el tamaño total del repo figura como 0,0 GB en los metadatos, lo que impide estimarlo con fiabilidad.
-- Opciones de despliegue: llama.cpp b12969 o superior (`llama-server -hf aidevgen/Lime-Qwen4-35B-A3B-GGUF`), ik_llama.cpp y el motor de aidevgen (`aidevgen-engine`). El ejemplo del autor usa `-ngl 0 -ot per_layer_token_embd.weight=CPU -c 8192 --jinja`, lo que sugiere un despliegue con capas en CPU y la tabla de embeddings n-grama en CPU.
-- Latencia y throughput: no disponibles; el autor no midió velocidad para este archivo.
+- VRAM/RAM: descarga de ~28 GB (16,27 GB + 11,52 GB); el comando recomendado es de CPU (`-dev none`, `-ngl 0`), por lo que el modelo se ejecuta en memoria del sistema.
+- RAM recomendada: el autor aconseja añadir `--cache-ram 0` en equipos con menos de ~40 GB de RAM, porque la caché de prompt por defecto de 8 GB compite con el modelo.
+- GPU: el paquete del motor incluye backends CUDA y Vulkan, seleccionables con `-dev CUDA0` o `-dev Vulkan0`; no se especifican modelos de GPU concretos ni VRAM mínima para modo GPU.
+- Despliegue: llama.cpp b12969 o superior, ik_llama.cpp, el motor aidevgen (lanzador para Windows y Linux) y `llama-server` con plantilla Jinja.
+- Latencia y throughput: no disponibles; el autor no realizó medición de velocidad para este archivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Expertos | Contexto | Calidad (KLD) | Licencia | Uso recomendado |
-|---|---|---|---|---|---|---|
-| Lime (esta variante) | 35B / 3B activos | Q3_K | no disponible | 0,1516 (falla control) | Apache 2.0 | Solo investigación |
-| Mango-Qwen4-35B-A3B-GGUF | 35B / 3B activos | Q4_K | no disponible | no disponible (receta base aceptada) | Apache 2.0 | CPU, finalista recomendado |
-| Cherry-Qwen4-35B-A3B-GPU-GGUF | 35B / 3B activos | un nivel k-quant por debajo de Mango | no disponible | no disponible (aceptado por el autor) | Apache 2.0 | GPU, máxima velocidad |
-| Durian-Qwen4-35B-A3B-Uncensored-GGUF | 35B / 3B activos | no disponible | no disponible | no disponible | Apache 2.0 | CPU, variante sin censura |
-| Kiwi-Qwen4-35B-A3B-1bit-GGUF | 35B / 3B activos | UD-IQ1_S (1 bit, Unsloth) | no disponible | ~3x la pérdida de Mango | Apache 2.0 | Equipos con poca RAM (~21 GB) |
-| Citron-Qwen4-35B-A3B-GGUF | 35B / 3B activos | Q3_K (sonda análoga de Pomelo) | no disponible | no disponible | Apache 2.0 | Solo investigación |
+| Modelo | Parametros | Contexto | Calidad (KLD) | Licencia | Uso recomendado |
+|---|---|---|---|---|---|
+| Lime-Qwen4-35B-A3B-GGUF | 56,4B totales (35B-A3B) | no disponible | 0,1516 (falla puerta) | aidevgen-community-license-1.0 | Investigación, no producción |
+| Mango-Qwen4-35B-A3B-GGUF | mismo base | no disponible | no disponible | aidevgen-community-license-1.0 | CPU, uso diario |
+| Cherry-Qwen4-35B-A3B-GPU-GGUF | mismo base | no disponible | no disponible | aidevgen-community-license-1.0 | GPU |
+| Durian-Qwen4-35B-A3B-Uncensored-GGUF | mismo base | no disponible | no disponible | aidevgen-community-license-1.0 | Variante sin censura |
 
-Todas las variantes derivan del mismo modelo base Qwen/Qwen4-35B-A3B y comparten arquitectura `qwen4exp` y licencia Apache 2.0. La diferencia clave de Lime frente a Cherry es que baja los expertos dos niveles k-quant por debajo de Mango en lugar de uno, lo que el autor documenta como fuera de presupuesto de calidad.
+Los tres modelos comparables comparten el mismo base Qwen/Qwen4-35B-A3B y la misma familia de licencia; la diferencia está en la receta de cuantización y en el caso de uso previsto. No se dispone de datos de benchmarks de Mango, Cherry ni Durian en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que esta variante falló su control de calidad y no está recomendada para producción; es un archivo de investigación mantenido por transparencia.
-- La degradación de calidad es sustancial: KLD de 0,1516 frente a un umbral estricto de 0,024 (unas 6 veces por encima) y same-top-token del 84,98 % frente a un mínimo de 93 %. Incluso supera en un ~50 % el presupuesto laxo de ~0,10.
-- La métrica de precisión en 300 preguntas (96,33 % frente a 95,33 % de Mango) no es estadísticamente significativa y el propio autor advierte de que no es lo bastante sensible para detectar el daño que sí captura el KLD; no debe usarse como autoridad cuando contradice al KLD.
-- Riesgo de alucinación elevado por la cuantización agresiva de expertos; no se han medido tasas de alucinación específicas.
-- Idiomas: solo inglés según los metadatos; no hay soporte multilingüe confirmado.
-- Licencia Apache 2.0 heredada del modelo base y del GGUF de Unsloth; permite uso comercial en teoría, pero el autor desaconseja su uso en producción por calidad.
-- Requiere llama.cpp b12969 o superior (o ik_llama.cpp / aidevgen-engine); versiones anteriores pueden no cargar la arquitectura `qwen4exp`.
-- El archivo viene en dos partes que deben descargarse en la misma carpeta; la parte 2 es idéntica a la de Unsloth `UD-Q4_K_M` y puede reutilizarse.
-- No hay mediciones de velocidad ni de latencia para este archivo.
-- Los metadatos del repo muestran 0 descargas y 0 likes, y el tamaño del repo figura como 0,0 GB, lo que sugiere que los archivos pueden no estar subidos o que los metadatos están incompletos; conviene verificar antes de descargar.
+- El autor declara explícitamente que esta variante falló su puerta de calidad y no se recomienda para producción; el lanzador de aidevgen no la selecciona automáticamente.
+- Riesgo elevado de degradación de calidad: KLD de 0,1516 frente a un umbral de 0,024 y same-top de 84,98 % frente a un mínimo de 93 %.
+- La métrica de 300 preguntas (96,33 % frente a 95,33 % de Mango) no es fiable para detectar el daño de cuantización; no debe usarse como única validación.
+- Solo soporta inglés (`en`); no hay evidencia de capacidades multilingües.
+- La licencia aidevgen-community-license-1.0 es de tipo `other`: deben revisarse las condiciones del archivo LICENSE antes de cualquier uso comercial.
+- No hay mediciones de velocidad ni de latencia; el rendimiento en producción es desconocido.
+- La longitud de contexto no está documentada; el ejemplo de ejecución limita a 8192 tokens.
+- Requiere llama.cpp b12969 o superior, ik_llama.cpp o el motor aidevgen; no se garantiza compatibilidad con otras herramientas GGUF.
+- En equipos con menos de ~40 GB de RAM es necesario desactivar la caché de prompt (`--cache-ram 0`) para evitar contención de memoria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/aidevgen/Lime-Qwen4-35B-A3B-GGUF
+- Hugging Face: https://huggingface.co/aidevgen/Lime-Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF de Unsloth sobre el que se construye: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Variante Mango (receta base, finalista CPU): https://huggingface.co/aidevgen/Mango-Qwen4-35B-A3B-GGUF
-- Variante Cherry (finalista GPU): https://huggingface.co/aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF
-- Variante Durian (sin censura): https://huggingface.co/aidevgen/Durian-Qwen4-35B-A3B-Uncensored-GGUF
-- Variante Kiwi (1 bit, ~21 GB): https://huggingface.co/aidevgen/Kiwi-Qwen4-35B-A3B-1bit-GGUF
-- Variante Citron (sonda Q3_K análoga de Pomelo): https://huggingface.co/aidevgen/Citron-Qwen4-35B-A3B-GGUF
-- Variantes Lemon, Yuzu y Pomelo: https://huggingface.co/aidevgen/Lemon-Qwen4-35B-A3B-GGUF , https://huggingface.co/aidevgen/Yuzu-Qwen4-35B-A3B-GGUF , https://huggingface.co/aidevgen/Pomelo-Qwen4-35B-A3B-GGUF
-- Repositorio de resultados técnicos: https://github.com/aiddevgen-dev/aidevgen-findings
-- Motor de aidevgen: https://github.com/aiddevgen-dev/aidevgen-engine
-- Sitio del autor: https://aidevgen.org
+- Mango (CPU): https://huggingface.co/aidevgen/Mango-Qwen4-35B-A3B-GGUF
+- Cherry (GPU): https://huggingface.co/aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF
+- Durian (uncensored): https://huggingface.co/aidevgen/Durian-Qwen4-35B-A3B-Uncensored-GGUF
+- Web del autor: https://aidevgen.org
+- Motor aidevgen: https://github.com/aiddevgen-dev/aidevgen-engine
+- Releases del motor: https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest

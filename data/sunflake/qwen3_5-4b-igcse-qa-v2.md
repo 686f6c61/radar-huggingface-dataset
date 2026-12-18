@@ -2,51 +2,49 @@
 
 ## Resumen
 
-`sunflake/qwen3_5-4b-igcse-qa-v2` es un ajuste fino (fine-tuning) del modelo base `unsloth/Qwen3.5-4B`, publicado por el usuario sunflake en Hugging Face. Segun el nombre del repositorio, el modelo esta especializado en respuesta a preguntas del programa IGCSE (International General Certificate of Secondary Education), aunque la model card no detalla el dataset de entrenamiento ni el procedimiento exacto.
+`sunflake/qwen3_5-4b-igcse-qa-v2` es un ajuste fino (fine-tuning) del modelo base `unsloth/Qwen3.5-4B`, publicado por el usuario sunflake en Hugging Face. Se trata de un modelo multimodal de tipo image-text-to-text orientado a la generacion de respuestas conversacionales en ingles, entrenado sobre el dataset `phinniaspp/igcse-past-papers`, lo que sugiere una especializacion en preguntas y respuestas del examen IGCSE (International General Certificate of Secondary Education).
 
-El modelo se distribuye en formato safetensors bajo licencia Apache 2.0, con un tamano de repositorio de 5,3 GB, lo que es coherente con un modelo de aproximadamente 4.000 millones de parametros en precision de 16 bits. La pipeline declarada es `image-text-to-text`, lo que sugiere que hereda capacidades multimodales del modelo base Qwen3.5-4B.
+El modelo cuenta con aproximadamente 4.660 millones de parametros (4.659.865.088 segun los metadatos del Hub), se distribuye en formato safetensors con un tamano de repositorio de 9,3 GB y se publica bajo licencia Apache 2.0. Su relevancia radica en ser un ejemplo de ajuste fino economico y accesible (realizado con Unsloth y TRL) de un modelo multimodal de ~4B de parametros, util para tareas educativas y de evaluacion automatica de examenes.
 
-Es relevante porque representa un ejemplo de adaptacion ligera de un modelo de ~4B para una tarea educativa concreta, desplegable en hardware de consumo. No obstante, la informacion publicada es muy escasa: no hay datos de benchmarks, ni detalles de entrenamiento, ni documentacion sobre el dataset utilizado.
+No obstante, la model card es extremadamente escasa: no documenta hiperparametros de entrenamiento, longitud de contexto, datos de benchmarks, ni detalles sobre el proceso de ajuste, por lo que muchas especificaciones figuran como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen3.5-4B; detalles no disponibles) |
-| Parametros totales | ~4.000 millones (inferido del nombre y del tamano del repo; no confirmado en la model card) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text), base Qwen3.5; detalles internos no disponibles |
+| Parametros totales | 4.659.865.088 (~4,66B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors; no se publican versiones GGUF) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; sin GGUF publicado por el autor) |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna del modelo base Qwen3.5-4B ni sobre posibles innovaciones tecnicas (atencion lineal, decodificacion especulativa, etc.). Se sabe que el modelo es un ajuste fino de `unsloth/Qwen3.5-4B` y que el entrenamiento se realizo con Unsloth y la libreria TRL de Hugging Face, lo que segun la propia card permitio un entrenamiento "2x mas rapido".
+El modelo hereda la arquitectura del base `unsloth/Qwen3.5-4B`, un transformer multimodal de la familia Qwen3.5 con capacidad de procesar texto e imagenes (pipeline `image-text-to-text`). No se dispone de informacion detallada sobre el numero de capas, dimensiones de atencion, mecanismos de vision o si emplea tecnicas como atencion lineal o decodificacion especulativa, ya que la model card no lo documenta.
 
-No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT. Tampoco se indica si el ajuste fino congela capas o actualiza todos los parametros (full fine-tuning vs. LoRA/QLoRA). Toda esta informacion figura como no disponible.
+El ajuste fino se realizo con Unsloth (que segun el autor acelera el entrenamiento 2x) y la libreria TRL de Hugging Face. El dataset de entrenamiento es `phinniaspp/igcse-past-papers`, un conjunto de examenes pasados de IGCSE. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset, la metodologia (SFT, DPO, RLHF) ni los hiperparametros empleados. No hay informacion sobre innovaciones tecnicas adicionales introducidas en este ajuste.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas (pipeline `image-text-to-text` y `text-generation-inference`).
-- Capacidad multimodal heredada del modelo base (entrada de imagen y texto), aunque no se documenta su alcance.
-- Conversacional (tag `conversational`).
-- Especializacion inferida por el nombre del repositorio: preguntas y respuestas del programa IGCSE.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles declarado.
-- Modo thinking u otras capacidades especiales: no disponible.
+- Generacion de texto conversacional en ingles.
+- Procesamiento de entradas imagen-texto (pipeline multimodal image-text-to-text), lo que permite responder preguntas sobre imagenes o documentos escaneados.
+- Especializacion probable en preguntas y respuestas de examenes IGCSE (ciencias, matematicas, humanidades, segun el dataset).
+- Soporte de conversaciones multi-turno (tag `conversational`).
+- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`) y text-generation-inference.
+- No se documenta soporte explicito de tool calling, function calling, modo thinking ni capacidades de audio.
 
 ## Casos de uso
 
-- **Tutoria educativa para estudiantes de IGCSE**: el modelo puede responder preguntas de asignaturas del programa IGCSE en ingles, aprovechando su ajuste fino especifico para este dominio. Adecuado por su tamano reducido (~4B) que permite despliegue local.
-- **Generacion de bancos de preguntas y respuestas de examen**: util para crear material de practica y simulacros de IGCSE a partir de temarios, integrandolo en pipelines de generacion de contenido educativo.
-- **Asistente de estudio en aplicaciones moviles o de escritorio**: su tamano permite ejecutarlo en GPUs de consumo o incluso en portatiles con cuantizacion, ofreciendo respuestas en ingles sin depender de la nube.
-- **Evaluacion automatica de respuestas abiertas**: puede usarse como componente de un sistema de correccion que compare la respuesta del estudiante con una respuesta de referencia generada por el modelo.
-- **Chatbot conversacional en ingles para entornos educativos**: el tag `conversational` y el pipeline `text-generation-inference` facilitan su integracion en servidores de inferencia compatibles con TGI.
-- **Prototipado rapido de aplicaciones multimodales**: al heredar la pipeline `image-text-to-text`, puede emplearse en demos que combinen imagen y texto (por ejemplo, explicar diagramas o figuras de un temario), aunque la calidad en esta modalidad no esta documentada.
-- **Base para nuevos ajustes finos**: al estar bajo Apache 2.0 y en safetensors, sirve como punto de partida para especializaciones adicionales en otros curriculos o idiomas.
+- Evaluacion automatica de examenes IGCSE: el modelo puede recibir la imagen de una pregunta de examen (o su transcripcion) y generar una respuesta candidata en ingles, util para construir sistemas de correccion asistida o generacion de solucionarios.
+- Tutoria educativa conversacional: dado su tag `conversational`, puede gestionar dialogos multi-turno en ingles para resolver dudas de asignaturas de secundaria, aprovechando su capacidad multimodal para interpretar diagramas o figuras.
+- Generacion de bancos de preguntas: a partir de examenes pasados, el modelo puede reformular o ampliar preguntas y respuestas, apoyando la creacion de material de estudio.
+- Procesamiento de documentos escaneados con preguntas: al aceptar entrada imagen-texto, puede extraer y responder preguntas contenidas en capturas o fotografias de examenes, integrandose en pipelines de digitalizacion educativa.
+- Asistente de estudio para estudiantes internacionales: interfaz conversacional en ingles que combina texto e imagenes para explicar conceptos y verificar respuestas.
+- Prototipado rapido de aplicaciones QA educativas: al ser un modelo de ~4,66B con licencia Apache 2.0, es adecuado para desplegar en entornos de investigacion o pruebas de concepto con recursos moderados.
+- Clasificacion y respuesta a preguntas cortas en ingles: puede emplearse en tareas de question answering de dominio especifico (educacion secundaria) con latencia baja.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: aproximadamente 8-9 GB en FP16 para un modelo de ~4B; alrededor de 4-5 GB en cuantizacion de 8 bits y 2,5-3 GB en 4 bits (estimaciones basadas en el tamano de parametros, no en mediciones publicadas).
-- **GPU recomendadas**: A100, H100 o L40S para inferencia en servidor; RTX 4090, RTX 3090 o RTX A6000 para estaciones de trabajo.
-- **GPU de consumo**: cabe en GPUs con 8 GB o mas de VRAM si se cuantiza a 4 bits (por ejemplo, RTX 3060 Ti, RTX 4060 Ti 16 GB, RTX 4070). En FP16 requiere al menos 10-12 GB de VRAM.
-- **Opciones de despliegue**: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), y potencialmente vLLM, llama.cpp u Ollama si se generan conversiones GGUF (no publicadas por el autor). No se distribuyen pesos cuantizados.
-- **Latencia y throughput estimados**: no disponible.
+- VRAM estimada para inferencia: con pesos en fp16/bf16 (~9,3 GB de repositorio), se requieren aproximadamente 10-12 GB de VRAM para cargar el modelo completo, mas overhead de contexto y activaciones. En cuantizacion de 8 bits, alrededor de 5-6 GB; en 4 bits, aproximadamente 3-4 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: A100 40GB, H100, L40S o RTX A6000 para inferencia en precision completa y mayor throughput; RTX 4090 (24 GB) permite cargar el modelo en bf16 con margen.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en bf16 (RTX 3060 12GB, RTX 4070, RTX 4090) y en tarjetas de 8 GB si se cuantiza a 4-8 bits.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag), Hugging Face Inference Endpoints (`endpoints_compatible`). No se ha publicado version GGUF, por lo que llama.cpp/Ollama requeririan conversion manual. vLLM es compatible con arquitecturas transformer estandar, aunque no esta verificado para esta variante multimodal.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sunflake/qwen3_5-4b-igcse-qa-v2 | ~4B (inferido) | no disponible | sin benchmarks publicados | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| unsloth/Qwen3.5-4B (modelo base) | ~4B (inferido) | no disponible | no disponible en la informacion | Apache 2.0 (heredada) | Hugging Face |
-| Qwen3.5-4B (original) | ~4B (inferido) | no disponible | no disponible en la informacion | Apache 2.0 (segun el repo) | Hugging Face / Qwen |
+| sunflake/qwen3_5-4b-igcse-qa-v2 | ~4,66B | no disponible | Si (image-text-to-text) | Apache 2.0 | Hugging Face (42 descargas) |
+| unsloth/Qwen3.5-4B (base) | ~4B | no disponible | Si | Apache 2.0 (heredada) | Hugging Face |
+| Qwen3.5-4B (modelo original) | ~4B | no disponible | Si | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con alternativas de la misma categoria. La unica diferencia documentada frente al modelo base es el ajuste fino para preguntas IGCSE.
+La comparativa se limita al modelo base y su version original, ya que no se dispone de datos de rendimiento del ajuste fino ni de modelos comparables de la misma especializacion (QA de IGCSE). No disponible informacion adicional para comparar benchmarks, contexto o throughput.
 
 ## Limitaciones y advertencias
 
-- **Sesgos conocidos**: no documentados; al entrenarse sobre un curriculo educativo britanico (IGCSE), puede reflejar sesgos del material educativo utilizado.
-- **Riesgo de alucinacion**: no evaluado; como todo modelo de ~4B, puede generar respuestas plausibles pero incorrectas, especialmente en matematicas o ciencias.
-- **Limitaciones de contexto o idioma**: solo se declara ingles; no se especifica la longitud de contexto efectiva.
-- **Restricciones de licencia**: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `unsloth/Qwen3.5-4B` antes de desplegar en produccion.
-- **Documentacion insuficiente**: la model card es una plantilla generada por Unsloth sin informacion sobre dataset, hiperparametros, evaluacion ni limitaciones. No se recomienda su uso en produccion sin una evaluacion propia.
-- **Sin versiones cuantizadas**: solo se publican safetensors; para ejecutar en hardware limitado habra que convertir manualmente a GGUF o cuantizar.
-- **Cero adopcion**: el repositorio registra 0 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad.
-- **Fecha de creacion atipica**: la fecha de creacion indicada (2026-12-15) debe verificarse, ya que puede tratarse de un error de metadatos.
+- Sesgos conocidos: no documentados por el autor; al entrenarse sobre examenes IGCSE en ingles, puede reflejar sesgos curriculares y culturales del sistema educativo britanico/internacional.
+- Riesgo de alucinacion: presente como en cualquier modelo generativo; la ausencia de benchmarks y de evaluacion de fidelidad impide cuantificarlo.
+- Limitaciones de contexto o idioma: solo se declara ingles (`en`); la longitud de contexto no esta documentada, lo que dificulta planificar tareas de contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin restricciones copyleft, pero el dataset de entrenamiento (`phinniaspp/igcse-past-papers`) puede tener derechos de terceros sobre los examenes originales; conviene revisar su licencia antes de uso comercial.
+- Caveats para produccion: model card minima sin evaluacion, sin hiperparametros y sin datos de robustez; el numero de descargas (42) y likes (0) indica un modelo poco validado por la comunidad. No hay versiones cuantizadas oficiales (GGUF/GPTQ/AWQ) publicadas por el autor, lo que anade trabajo de conversion para despliegues optimizados.
+- Al ser un ajuste fino de un modelo multimodal, el comportamiento en tareas fuera del dominio IGCSE puede degradarse respecto al base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sunflake/qwen3_5-4b-igcse-qa-v2
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-4B
+- Dataset de entrenamiento: https://huggingface.co/datasets/phinniaspp/igcse-past-papers
 - Unsloth (repositorio): https://github.com/unslothai/unsloth
-- Unsloth + TRL (mencionado en la model card): https://github.com/huggingface/trl
+- TRL (Hugging Face): https://github.com/huggingface/trl

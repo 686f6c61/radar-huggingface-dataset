@@ -2,81 +2,81 @@
 
 ## Resumen
 
-LendMeYourHands-pretrain es un world-action model (WAM) desarrollado por el usuario kevin0002, orientado a robótica de manipulación y entrenado exclusivamente con vídeo egocéntrico humano: 17.500 horas de grabaciones en primera persona y cero horas de datos de robot. El modelo parte de Wan-AI/Wan2.2-TI2V-5B, un modelo generativo de vídeo de 5.000 millones de parámetros, y se presenta como checkpoint de inicialización para posterior entrenamiento (post-training) sobre datos de robot.
+Lend Me Your Hands (pretrain) es un world action model (WAM) para robótica de manipulación desarrollado por Kaiwen Song y colaboradores (repositorio de usuario kevin0002). El modelo se ha preentrenado exclusivamente con 17.500 horas de vídeo egocéntrico humano, sin una sola hora de datos de robots, durante 90.000 pasos de entrenamiento. Su propósito es servir como punto de partida (inicialización) para el post-entrenamiento en tareas robóticas concretas, demostrando que el vídeo egocéntrico humano es una fuente suficiente para aprender priors de manipulación transferibles.
 
-El interés técnico reside en su planteamiento de transferencia: aprender la dinámica de la manipulación a partir de manos humanas y reutilizar ese conocimiento como punto de partida para políticas robóticas. El entrenamiento se realizó durante 90.000 pasos con condicionamiento de cámara PRoPE (projective positional encoding), una técnica que incorpora la geometría de la cámara en la atención para mejorar la coherencia espacial en vídeo generado.
+El modelo parte del modelo base Wan-AI/Wan2.2-TI2V-5B, un modelo generativo vídeo/texto-imagen de aproximadamente 5.000 millones de parámetros, y le añade condicionamiento de cámara mediante PRoPE junto con módulos de codificación de propiocepción y de acción-propiocepción. La relevancia actual reside en que propone una vía de escalado para la robótica basada en datos humanos masivos, evitando la necesidad de grandes volúmenes de teleoperación robótica para la fase de preentrenamiento.
 
-El repositorio ocupa 12,4 GB y contiene los pesos en formato PyTorch (`.pt`), no en safetensors ni GGUF. Se distribuye bajo licencia MIT y no está pensado para inferencia directa de usuario final, sino como base para investigación en modelos de mundo aplicados a robótica.
+La ficha se centra en el checkpoint `ego_step090000.pt`, publicado bajo licencia MIT, con un tamaño de repositorio de 12,4 GB y pipeline declarado como `robotics`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | World-action model derivado de Wan2.2-TI2V-5B (transformer de difusión para vídeo) |
-| Parametros totales | 5B (heredados del modelo base Wan2.2-TI2V-5B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | World action model derivado de Wan-AI/Wan2.2-TI2V-5B con condicionamiento de cámara PRoPE y encoders de propiocepción y acción-propiocepción |
+| Parametros totales | No disponible de forma explícita; el modelo base Wan2.2-TI2V-5B tiene aproximadamente 5.000 millones |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`, archivo `ego_step090000.pt`) |
+| Formato de pesos | Checkpoint PyTorch (`.pt`), con claves `mot`, `proprio_encoder`, `action_proprio_encoder` y `step` |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Wan2.2-TI2V-5B, un transformer de difusión texto-imagen-a-vídeo de 5.000 millones de parámetros. Sobre esa base, el autor añade módulos específicos para el WAM: `mot` (modelo de movimiento o tokens de acción), `proprio_encoder` (codificador de propiocepción), `action_proprio_encoder` (codificador conjunto de acción y propiocepción) y un contador de `step`. La carga de pesos se realiza mediante `wam.training.checkpoint.load_wam_checkpoint`, lo que confirma que el artefacto es un checkpoint de entrenamiento y no un modelo listo para `transformers`.
+El modelo se construye sobre Wan-AI/Wan2.2-TI2V-5B, un modelo de difusión/generativo de vídeo de 5B de parámetros, y lo adapta a la tarea de world action modeling: predecir la evolución visual del entorno y las acciones de manipulación a partir de observaciones egocéntricas. Sobre el backbone se incorporan tres componentes clave: condicionamiento de cámara mediante PRoPE (projective positional encoding), un `proprio_encoder` para codificar el estado propioceptivo y un `action_proprio_encoder` para codificar la acción junto con la propiocepción. El checkpoint se carga mediante `wam.training.checkpoint.load_wam_checkpoint`.
 
-El entrenamiento consistió en 90.000 pasos sobre 17.500 horas de vídeo egocéntrico humano, sin ningún dato de robot. La innovación destacada es el condicionamiento de cámara mediante PRoPE (projective positional encoding), que inyecta la matriz de proyección de la cámara en el mecanismo de atención para que el modelo respete la geometría 3D de la escena. No se especifican en la información disponible el número de tokens, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO.
+El preentrenamiento se realizó únicamente con 17.500 horas de vídeo egocéntrico humano, sin datos de robots, durante 90.000 pasos. Las anotaciones procesadas provienen de OpenAoE y Gen-HumanEgo, publicadas en el dataset `LendMeYourHands-data`. No se detalla en la información disponible el número total de tokens, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación principal es precisamente la hipótesis de trabajo: que el preentrenamiento exclusivo con vídeo egocéntrico humano produce una inicialización útil para el post-entrenamiento robótico, algo que el proyecto evalúa con variantes post-entrenadas en LIBERO y RoboTwin 2.0.
 
 ## Capacidades
 
-- Modelado de dinámica de manipulación a partir de vídeo egocéntrico humano.
-- Codificación de propiocepción y acciones mediante módulos dedicados (`proprio_encoder`, `action_proprio_encoder`).
-- Condicionamiento de cámara con PRoPE para coherencia geométrica en la generación de vídeo.
-- Punto de partida (inicialización) para post-entrenamiento en robots manipuladores.
-- Generación de vídeo condicionada a texto e imagen, heredada del modelo base Wan2.2-TI2V-5B.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modelado de mundo y acción para manipulación robótica: genera/representa la evolución del entorno y las acciones asociadas a partir de observaciones egocéntricas.
+- Condicionamiento de cámara mediante PRoPE, que permite incorporar la geometría de la cámara en la predicción.
+- Codificación de propiocepción y de acción-propiocepción mediante encoders dedicados.
+- Punto de partida para post-entrenamiento en benchmarks robóticos (LIBERO, RoboTwin 2.0).
 - Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible como capacidades de usuario final.
+- Soporte de tool calling o function calling: no disponible (no es un modelo de lenguaje conversacional).
+- Soporte de agentes y razonamiento multi-paso: no disponible en el sentido de agentes LLM; el modelo opera como world action model.
 
 ## Casos de uso
 
-- Inicialización de políticas robóticas: el checkpoint sirve como punto de partida antes de hacer fine-tuning sobre datos de robot (por ejemplo, los repositorios LIBERO o RoboTwin 2.0 del mismo autor), reduciendo la cantidad de datos de robot necesarios.
-- Investigación en modelos de mundo: permite estudiar cómo se aprende la dinámica física de la manipulación a partir de vídeo humano y cómo se transfiere a un agente.
-- Pre-entrenamiento con datos egocéntricos a escala: el pipeline de 17.500 horas y los datos procesados publicados (OpenAoE y Gen-HumanEgo) sirven de referencia para replicar entrenamientos con vídeo en primera persona.
-- Generación de vídeo condicionado para simulación: al heredar Wan2.2-TI2V-5B, puede generar secuencias de vídeo que alimenten entornos simulados de manipulación.
-- Estudio de condicionamiento geométrico: PRoPE permite investigar cómo la codificación de cámara afecta a la coherencia espacial en tareas de manipulación.
-- Base para benchmarks de manipulación: combinado con las variantes LIBERO y RoboTwin, permite comparar el efecto del post-entrenamiento sobre un mismo preentrenamiento egocéntrico.
+- Inicialización para post-entrenamiento en manipulación robótica: cargar `ego_step090000.pt` como checkpoint base y ajustar con datos de teleoperación o demostraciones de un robot concreto, aprovechando los priors de manipulación aprendidos de 17.500 horas de vídeo humano.
+- Evaluación de transferencia egocéntrico-a-robot: reproducir el protocolo del paper post-entrenando en LIBERO o RoboTwin 2.0 para medir cuánto del rendimiento proviene del preentrenamiento humano.
+- Investigación en world action models: usar el modelo como referencia para estudiar cómo el condicionamiento PRoPE y los encoders de propiocepción afectan a la predicción de acciones.
+- Generación de datos sintéticos de manipulación: emplear el modelo de mundo para simular trayectorias y observaciones egocéntricas que augmenten datasets de entrenamiento robótico.
+- Planificación basada en modelo: integrar el WAM en un bucle de planificación donde se evalúan acciones candidatas prediciendo su resultado visual antes de ejecutarlas en el robot.
+- Benchmarking de representaciones egocéntricas: comparar representaciones aprendidas de vídeo humano frente a alternativas entrenadas con datos de robot en tareas de manipulación estandarizadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper (arXiv:2612.15069) para los resultados experimentales, pero no incluye cifras en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 5B parámetros en precisión completa (fp32) se requieren aproximadamente 20 GB solo para pesos, y en bf16 unos 10 GB, más memoria para activaciones y vídeo.
-- GPU recomendadas: no disponible en la información; por tamaño, cabría esperar A100, H100 o RTX 4090 para bf16, pero no está confirmado por el autor.
-- Cabe en GPU de consumo: no confirmado; probablemente en RTX 4090 (24 GB) en bf16, pero sin validación publicada.
-- Opciones de despliegue: carga mediante el código del repositorio `wam.training.checkpoint.load_wam_checkpoint`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 12,4 GB y el backbone es de aproximadamente 5B de parámetros; en precisión completa (fp32) se requerirían del orden de 20 GB solo para pesos, y en fp16/bf16 alrededor de 10-12 GB, sin contar activaciones ni el coste de generación de vídeo.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño del backbone, cabría esperar GPU de datacenter (A100, H100) o consumer de gama alta (RTX 4090) para inferencia en precisión reducida, pero el autor no lo especifica.
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: carga mediante `wam.training.checkpoint.load_wam_checkpoint` del código del proyecto; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un world action model de este tipo).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia estructural, el modelo base es Wan-AI/Wan2.2-TI2V-5B (aproximadamente 5B parámetros, modelo generativo de vídeo), pero no se ofrecen métricas que permitan una comparativa cuantitativa con otros world action models.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LendMeYourHands-pretrain | 5B | no disponible | MIT | Hugging Face (repo 12,4 GB) | WAM egocéntrico, checkpoint de entrenamiento |
-| Wan-AI/Wan2.2-TI2V-5B | 5B | no disponible | no disponible en esta ficha | Hugging Face | Modelo base generativo de vídeo |
-| Alternativas de world-action models | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| LendMeYourHands-pretrain | ~5B (backbone) | no disponible | no disponible | MIT | Hugging Face |
+| Wan-AI/Wan2.2-TI2V-5B | ~5B | no disponible | no disponible | no disponible | Hugging Face |
+| Otros world action models | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo listo para inferencia de usuario final: es un checkpoint de entrenamiento que requiere el código `wam` y carga mediante funciones específicas.
-- Entrenado exclusivamente con vídeo humano egocéntrico; no ha visto datos de robot, por lo que su rendimiento directo en manipulación robótica no está validado sin post-entrenamiento.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas; al ser un modelo de vídeo/robótica, el concepto de alucinación se traduce en generación de dinámicas físicamente inconsistentes, no evaluadas en la información disponible.
-- Sin datos de benchmarks ni de latencia/throughput, no es posible estimar su calidad relativa frente a alternativas.
-- La licencia MIT permite uso comercial, pero el modelo base Wan2.2-TI2V-5B puede tener condiciones propias que conviene verificar antes de un despliegue comercial.
-- El repositorio tiene 0 descargas y 0 likes, lo que sugiere ausencia de validación comunitaria.
-- No se especifican requisitos de hardware ni formatos de cuantización, lo que dificulta el despliegue en producción.
+- El checkpoint es únicamente de preentrenamiento: no está ajustado para ninguna tarea robótica concreta y requiere post-entrenamiento antes de su uso en producción.
+- Entrenado exclusivamente con vídeo egocéntrico humano (0 horas de datos de robot), por lo que puede existir una brecha de dominio entre la morfología humana y la del robot objetivo.
+- No se han publicado resultados de benchmarks en el repositorio; el rendimiento debe verificarse en el paper.
+- No se especifican sesgos conocidos, limitaciones de idioma ni de contexto.
+- Riesgo de alucinación visual en la generación/predicción del modelo de mundo: no cuantificado en la información disponible.
+- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones del modelo base Wan-AI/Wan2.2-TI2V-5B, cuya licencia no se detalla en la información proporcionada.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un lanzamiento reciente y poco validado por la comunidad.
 
 ## Enlaces
 
@@ -84,6 +84,7 @@ No se han publicado resultados de benchmarks en la información disponible.
 - Variante post-entrenada en LIBERO: https://huggingface.co/kevin0002/LendMeYourHands-libero
 - Variante post-entrenada en RoboTwin 2.0: https://huggingface.co/kevin0002/LendMeYourHands-robotwin
 - Dataset de anotaciones egocéntricas: https://huggingface.co/datasets/kevin0002/LendMeYourHands-data
+- Paper: https://arxiv.org/abs/2612.15069
 - Código: https://github.com/kevin2000A/LendMeYourHands
 - Página del proyecto: https://kevin2000a.github.io/lend_me_your_hands/
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B

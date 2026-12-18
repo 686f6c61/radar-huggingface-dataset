@@ -2,93 +2,105 @@
 
 ## Resumen
 
-LFM3-1.7B-qnm es una distribucion cuantizada del modelo LiquidAI/LFM3-1.7B, publicada por el usuario WiTi4Bit (tambien identificado como POKDARTIK) en formato propietario `model.qnm`. El objetivo declarado es permitir inferencia local exclusivamente en CPU, orientada a entornos edge y equipos sin GPU. No se trata de un modelo nuevo entrenado desde cero, sino de una reempaquetadura del modelo base de Liquid AI en un contenedor de pesos optimizado para su propio runtime.
+LFM3-1.7B-qnm es una cuantizacion del modelo LiquidAI/LFM3-1.7B, desarrollada por WiTi4Bit (POKDARTIK), orientada a inferencia local exclusivamente en CPU. El modelo base es un transformer denso de 1,73B parametros con arquitectura tri-hibrida (capas convolucionales, de atencion completa y de atencion deslizante) y una ventana de contexto de 262.144 tokens, disenado por Liquid AI para despliegue en dispositivos edge.
 
-El modelo base LFM3-1.7B emplea la arquitectura `Lfm3ForCausalLM`, descrita como un transformer denso "tri-hybrid" de 1,73 mil millones de parametros distribuidos en 24 capas: 13 capas de convolucion, 6 de atencion completa y 5 de atencion deslizante. Declara una longitud de contexto de 262.144 tokens (256K) y un vocabulario de 128.000 tokens. El modelo base esta publicado bajo la LFM Open License v1.0 y soporta 16 idiomas.
+La relevancia de esta variante radica en su empaquetado en un unico fichero `model.qnm` que, segun el autor, permite ejecutar el modelo en un entorno CPU KVM con un pico de RAM de 8 GB y una velocidad de 4 tokens por segundo. No obstante, el proyecto presenta senales de inmadurez: el repositorio tiene cero descargas y cero likes, la model card contiene marcadores de plantilla sin rellenar (por ejemplo, el tamano del fichero aparece como `[Isi ukuran berkas model.qnm]`), y el runtime asociado no documenta comandos de compilacion ni de ejecucion completos.
 
-La relevancia de esta ficha es acotada: la publicacion tiene cero descargas y cero likes en el momento de la consulta, el repositorio ocupa 1,0 GB y no incluye informacion verificable sobre el proceso de cuantizacion, la tasa de compresion ni los resultados de calidad. Los campos de benchmark de la propia model card aparecen como plantillas sin rellenar, y el runtime necesario es externo y especifico del autor.
+Para desarrolladores e investigadores, esta ficha debe leerse como una evaluacion de un artefacto experimental de terceros, no como una alternativa consolidada al modelo oficial de Liquid AI. La informacion disponible sobre cuantizacion, precision numerica y metodologia de conversion es minima.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Lfm3ForCausalLM` (lfm3), transformer denso tri-hybrid: 24 capas (13 conv, 6 full_attention, 5 sliding_attention) |
-| Parametros totales | 1,73 mil millones (modelo base) |
+| Arquitectura | Lfm3ForCausalLM (`lfm3`, densa tri-hibrida) |
+| Parametros totales | 1,73B (1.73B segun model card) |
 | Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | cuantizacion propietaria en formato `model.qnm`; nivel de bits no disponible |
-| Idiomas soportados | en, id, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, hi, ru, pl |
-| Licencia | lfm1.0 (LFM Open License v1.0), heredada del modelo base |
-| Formato de pesos | `model.qnm` (formato propietario, no safetensors ni GGUF) |
+| Tipos de cuantizacion | no disponible (fichero `model.qnm`; precision no especificada) |
+| Idiomas soportados | en, id, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, hi, ru, pl (16 idiomas) |
+| Licencia | lfm1.0 (LFM Open License v1.0) |
+| Formato de pesos | `model.qnm` (formato propietario del runtime de WiTi4Bit) |
 | Vocabulario | 128.000 tokens |
+| Capas | 24 (13 `conv`, 6 `full_attention`, 5 `sliding_attention`) |
 | Tamano del repositorio | 1,0 GB |
-| Runtime requerido | WiTi4Bit/runtime-LiquidAI-LFM3-1.7B-qnm (GitHub) |
+| Modelo base | LiquidAI/LFM3-1.7B |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura hibrida que combina capas convolucionales con capas de atencion completa y de atencion deslizante. Este diseno busca reducir el coste computacional del mecanismo de atencion en contextos largos, manteniendo capacidad de modelado global mediante las seis capas de atencion completa. La ventana declarada de 256K tokens es coherente con esta mezcla de atencion deslizante y completa.
+El modelo base LFM3-1.7B emplea una arquitectura tri-hibrida de 24 capas que combina 13 capas convolucionales, 6 capas de atencion completa y 5 capas de atencion deslizante. Esta mezcla busca reducir el coste computacional y de memoria frente a un transformer puramente atencional, manteniendo una ventana de contexto de 262.144 tokens y un vocabulario de 128.000 tokens. El modelo es denso (no Mixture of Experts), con 1,73B parametros totales.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base paso por fases de RLHF o DPO. Tampoco se documenta el procedimiento de cuantizacion aplicado en esta distribucion: se desconoce el esquema (por ejemplo, int8, int4 o mixto), la calibracion empleada y la perdida de calidad resultante. La model card del autor incluye unicamente instrucciones de uso del runtime externo y parametros de muestreo recomendados por Liquid AI.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se documenta la metodologia de cuantizacion empleada por WiTi4Bit para generar el fichero `model.qnm`: no se indica si es cuantizacion de 4, 8 o menos bits, ni si usa cuantizacion por grupo, ni que esquema numerico (entero, punto flotante de baja precision, etc.) aplica. La model card menciona un runtime dedicado en GitHub, pero el fragmento de instrucciones de uso aparece incompleto, con marcadores de plantilla sin sustituir.
 
 ## Capacidades
 
-- Generacion de texto en 16 idiomas, incluidos espanol, ingles, chino, arabe, hindi, japones y coreano.
-- Razonamiento y matemáticas: la model card recomienda parametros de muestreo especificos para matemáticas y STEM (`temperature=1.0`, `top_p=0.95`, `top_k=20`).
-- Uso en modo chat, tool use y agentes: la model card cita estos escenarios con parametros recomendados (`temperature=0.1`, `top_k=50`, `repetition_penalty=1.1`), lo que sugiere soporte previsto de function calling en el modelo base.
-- Contexto largo: ventana de 256K tokens apta para documentos extensos y conversaciones multi-turno prolongadas.
-- Inferencia en CPU: el formato `model.qnm` y el runtime asociado estan disenados para ejecucion sin GPU.
-- Capacidades multimodales, de audio o de vision: no disponibles en la informacion proporcionada.
+- Generacion de texto en 16 idiomas, incluidos espanol, ingles, aleman, frances, italiano, portugues, arabe, chino, japones, coreano, vietnamita, tailandes, hindi, ruso, polaco e indonesio.
+- Razonamiento y conversacion multi-turno, segun las recomendaciones de muestreo del modelo base para chat, uso de herramientas y agentes.
+- Soporte de tool calling y function calling, inferido de las recomendaciones de parametros del modelo base para "chat, tool use, agents".
+- Capacidades de matematicas y STEM, con parametros de muestreo especificos recomendados por Liquid AI (`temperature=1.0`, `top_p=0.95`, `top_k=20`).
+- Contexto largo de hasta 262.144 tokens, adecuado para documentos extensos y conversaciones prolongadas.
+- Ejecucion en CPU sin GPU, gracias al runtime dedicado de WiTi4Bit.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de escritorio sin GPU: desplegar el modelo con el runtime de WiTi4Bit en un portatil o mini-PC para tareas de redaccion y resumen, aprovechando que no requiere acelerador grafico.
-- Procesamiento de documentos largos en local: la ventana de 256K tokens permite cargar contratos, informes o transcripciones extensas en una sola pasada para extraccion de datos y resumen.
-- Clasificacion y etiquetado de texto por lotes en servidores CPU: ejecutar pipelines nocturnos de categorizacion multilingue sin coste de GPU, siempre que el rendimiento del runtime resulte aceptable.
-- Prototipado de agentes y tool calling en entornos de desarrollo: usar los parametros de muestreo recomendados para chat y agentes y validar flujos de llamadas a funciones antes de migrar a un despliegue mayor.
-- Atencion al cliente multilingue en mercados con idiomas no europeos: el soporte de indonesio, tailandes, vietnamita, arabe e hindi cubre casos que muchos modelos pequenos no atienden.
-- Educacion y tutoria en matematicas: con los parametros recomendados para STEM, el modelo puede resolver y explicar problemas paso a paso en un equipo de bajo coste.
-- Investigacion sobre cuantizacion: util como referencia para estudiar el impacto de formatos propietarios frente a GGUF o cuantizaciones estandar en modelos de ~1,7B.
+- Inferencia local en equipos sin GPU: el modelo puede ejecutarse en entornos CPU KVM con 8 GB de RAM, lo que permite desplegar generacion de texto en servidores economicos o maquinas de desarrollo sin acelerador grafico.
+- Procesamiento de documentos largos en local: la ventana de 262.144 tokens permite resumir, extraer informacion o responder preguntas sobre contratos, informes o libros completos sin fragmentacion agresiva.
+- Asistentes conversacionales multilingues en edge: con soporte para 16 idiomas, puede gestionar conversaciones multi-turno en dispositivos con recursos limitados, aunque la latencia de 4 tokens por segundo limita la interactividad.
+- Automatizacion de tareas con tool calling: el modelo base esta recomendado para uso de herramientas y agentes, por lo que puede integrarse en flujos que invoquen APIs externas, aunque el runtime de cuantizacion no documenta explicitamente el soporte de plantillas de herramientas.
+- Prototipado de pipelines de agentes en CPU: util para validar logicas de multi-step reasoning y planificacion antes de migrar a un modelo mayor o a un despliegue con GPU.
+- Educacion e investigacion sobre cuantizacion: el artefacto sirve como caso de estudio de empaquetado propietario (`.qnm`) y de los riesgos de dependencia de runtimes de terceros.
+- Generacion de codigo y matematicas en entornos aislados: con los parametros de muestreo recomendados para STEM, puede emplearse en tareas de resolucion de problemas y generacion de fragmentos de codigo, siempre que la latencia no sea critica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una tabla de evaluacion con los campos de hardware, velocidad de prefill y decode, y uso de RAM como marcadores sin rellenar. Tampoco se ofrecen resultados del modelo base en MMLU, HumanEval, GSM8K u otras pruebas.
+Los unicos datos de rendimiento publicados por el autor son de inferencia, no de calidad:
+
+| Metrica | Valor |
+|---|---|
+| Hardware | CPU KVM (maquina Google Console) |
+| Velocidad prefill/decode | 4 tok/sec |
+| Pico de uso de RAM | 8 GB |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ni para el modelo cuantizado ni para el modelo base en esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta disenado para inferencia en CPU.
-- RAM: el repositorio ocupa 1,0 GB, por lo que se puede estimar un consumo de memoria en el entorno de 1-2 GB, aunque la cifra exacta de pico de RAM no esta disponible.
-- GPU recomendadas: no aplica para este formato; el runtime documentado es de CPU. Para el modelo base en otros formatos, seria necesario consultar la model card de Liquid AI.
-- Compatibilidad con GPU de consumo: no disponible para este formato propietario.
-- Opciones de despliegue: exclusivamente el runtime `WiTi4Bit/runtime-LiquidAI-LFM3-1.7B-qnm` publicado en GitHub. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `model.qnm` no es estandar.
-- Latencia y throughput: no disponibles; los campos correspondientes de la model card estan sin completar.
+- VRAM estimada para inferencia: no aplica, el modelo esta disenado para ejecucion en CPU. El autor reporta un pico de 8 GB de RAM.
+- GPU recomendadas: no disponibles; el runtime es exclusivamente CPU.
+- Cabe en consumer GPU: no es el objetivo del artefacto; no se documenta soporte para CUDA, ROCm ni Metal.
+- Opciones de despliegue: unicamente el runtime propietario `WiTi4Bit/runtime-LiquidAI-LFM3-1.7B-qnm` en GitHub. No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni transformers.
+- Latencia y throughput estimados: 4 tokens por segundo en CPU KVM segun el autor; no se especifica el modelo de CPU ni el numero de nucleos.
+- Almacenamiento: repositorio de 1,0 GB, lo que sugiere pesos en torno a 4-8 bits por parametro, aunque la precision exacta no esta confirmada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| LFM3-1.7B-qnm (esta ficha) | 1,73B | 256K | `model.qnm` propietario | lfm1.0 | Runtime propio de CPU |
-| LiquidAI/LFM3-1.7B (base) | 1,73B | 256K | safetensors | lfm1.0 | vLLM, TGI, transformers |
-| Modelos GGUF de ~1,7B (p. ej. Qwen o Llama de talla similar) | ~1,5-2B | variable | GGUF | variable | llama.cpp, Ollama |
+| LFM3-1.7B-qnm (este) | 1,73B | 262.144 | lfm1.0 | Repo HF con 0 descargas; runtime CPU propietario | Cuantizacion de terceros, formato `.qnm` |
+| LiquidAI/LFM3-1.7B | 1,73B | 262.144 | lfm1.0 | Modelo oficial en HF | Pesos originales, ecosistema estandar |
+| Modelos de ~1,5-2B en formato GGUF (p. ej. familias Qwen o Llama) | ~1,5-2B | variable | variable | Amplia disponibilidad en llama.cpp, Ollama | Ecosistema maduro de cuantizacion y despliegue |
 
-La comparacion directa con alternativas cuantizadas estandar es desfavorable en interoperabilidad: frente a GGUF, el formato `model.qnm` ata al usuario a un unico runtime mantenido por el autor. No hay datos de rendimiento que permitan comparar calidad o velocidad con esas alternativas.
+La comparativa detallada con alternativas concretas no esta disponible en la informacion proporcionada. La diferencia principal frente al modelo oficial es el formato propietario y el runtime dedicado, que anaden una dependencia de terceros frente al ecosistema estandar de transformers y llama.cpp.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: `model.qnm` no es compatible con herramientas estandar de inferencia; la dependencia del runtime de un unico autor supone un riesgo de mantenimiento y de continuidad.
-- Sin datos de calidad: no se documenta el esquema de cuantizacion ni la degradacion esperada respecto al modelo base, lo que impide evaluar si la perdida de precision es aceptable.
-- Sin benchmarks ni pruebas de velocidad: los campos de evaluacion de la model card estan vacios; no hay evidencia publica de rendimiento en CPU.
-- Madurez nula: cero descargas y cero likes en el momento de la consulta, repositorio creado recientemente y sin historial de uso.
-- Licencia heredada: la LFM Open License v1.0 puede imponer condiciones al uso comercial; debe revisarse el texto completo antes de cualquier despliegue en produccion.
-- Riesgo de alucinacion: inherente a un modelo de 1,7B; no hay evaluaciones de fidelidad publicadas.
-- Idiomas: aunque se listan 16 idiomas, el nivel real de competencia por idioma no esta documentado; el espanol figura en la lista pero sin evaluacion especifica.
-- Contenido de la model card incompleto: incluye marcadores de plantilla sin rellenar y fragmentos en indonesio, lo que sugiere una publicacion apresurada.
+- Artefacto experimental: el repositorio tiene cero descargas y cero likes, y la model card contiene marcadores de plantilla sin rellenar, lo que indica un proyecto en estado temprano o abandonado.
+- Dependencia de un runtime propietario: la ejecucion requiere el repositorio `WiTi4Bit/runtime-LiquidAI-LFM3-1.7B-qnm`, cuyas instrucciones de compilacion y ejecucion aparecen incompletas en la model card.
+- Metodologia de cuantizacion no documentada: se desconoce la precision numerica, el esquema de cuantizacion y las posibles perdidas de calidad frente al modelo base.
+- Rendimiento limitado: 4 tokens por segundo en CPU KVM hace inviable el uso interactivo en tiempo real para la mayoria de aplicaciones de chat.
+- Riesgo de alucinacion: no se han publicado evaluaciones de calidad del modelo cuantizado; la cuantizacion puede degradar el razonamiento y la fidelidad factual respecto al modelo base.
+- Licencia LFM Open License v1.0: es una licencia "other" con condiciones especificas de Liquid AI; es necesario revisar el texto completo antes de cualquier uso comercial.
+- Sesgos: no se documentan analisis de sesgos ni evaluaciones de seguridad en la informacion disponible.
+- Idiomas: aunque se listan 16 idiomas, no se aportan metricas de calidad por idioma; el rendimiento en idiomas distintos del ingles puede ser desigual.
+- Sin soporte documentado de herramientas en el runtime: aunque el modelo base soporta tool calling, no se confirma que el runtime `.qnm` implemente las plantillas necesarias.
+- Formato no estandar: `model.qnm` no es compatible con transformers, llama.cpp ni otras herramientas habituales, lo que dificulta la portabilidad y la integracion en pipelines existentes.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/WiTi4Bit/LFM3-1.7B-qnm
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
 - Licencia del modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE
-- Runtime de CPU: https://github.com/WiTi4Bit/runtime-LiquidAI-LFM3-1.7B-qnm
-- Anuncio y resultados de prueba: https://x.com/PokDar_TIK/status/2130645783188034003
+- Runtime CPU: https://github.com/WiTi4Bit/runtime-LiquidAI-LFM3-1.7B-qnm
+- Anuncio y resultados de pruebas: https://x.com/PokDar_TIK/status/2130645783188034003
 - Perfil del autor: https://github.com/WiTi4Bit
 - POKDARTIK: https://pokdartik.or.id

@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/KittenTTS-2-Nano-French-ONNX",
   "created_at": "2026-12-17T15:25:42.000Z",
-  "updated_at": "2026-12-17T15:27:54.000Z",
+  "updated_at": "2026-12-18T15:28:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 34,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

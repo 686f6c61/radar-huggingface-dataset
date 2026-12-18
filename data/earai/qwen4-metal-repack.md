@@ -2,95 +2,92 @@
 
 ## Resumen
 
-EARAI/qwen4-metal-repack no es un modelo de pesos, sino un repositorio de herramientas de ingeniería para hacer viable la ejecución de un modelo Qwen4 de 35B parámetros totales con arquitectura MoE (35B-A3B) en Macs Apple Silicon de 16 GB de RAM. El problema que resuelve es concreto: llama.cpp mapea el GGUF como un único rango de punteros que Metal contabiliza contra su working set de ~12,1 GiB, y la tabla PLE (per_layer_token_embd.weight, ~10,7 GiB en IQ2_XXS) quedaba dentro de ese rango, provocando el error kIOGPUCommandBufferCallbackErrorOutOfMemory. El repositorio aporta un repacker en Python que mueve esa tabla al final del fichero y un parche para llama.cpp que añade un modo de lectura directa con pread() y F_NOCACHE.
+EARAI/qwen4-metal-repack no es un modelo de pesos, sino un repositorio de herramientas y parches que permiten ejecutar el modelo Qwen4-35B-A3B (en su variante no censurada de AtomicChat, cuantizada a IQ2_XXS) en un Mac Apple Silicon de 16 GiB de RAM con Metal y una ventana de contexto de 64K. El problema que resuelve es un fallo de memoria de llama.cpp: al mapear el GGUF en Metal como un único rango de punteros, la tabla PLE (per_layer_token_embd.weight, ~10,7 GiB) queda dentro del working set de la GPU y provoca el error "Insufficient Memory".
 
-El modelo base es AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF, una variante sin censura de Qwen4 con 35B parámetros totales y 3B activos por token (MoE), cuantizada a IQ2_XXS (~22 GB el fichero). La relevancia actual es que demuestra que un MoE de 35B puede servirse con 64K de contexto en hardware consumer de gama alta (M5, 16 GiB) mediante offload selectivo de expertos a CPU, a costa de throughput moderado.
+El repositorio incluye dos piezas: un repacker en Python (`gguf_repack.py`) que mueve el tensor PLE al final del archivo GGUF para sacarlo del rango mapeado por Metal, y un parche para llama.cpp (`llama-qwen4-ple-direct.patch`) que añade el modo `--lazy-mode on-direct` para leer las filas PLE con `pread()` y `F_NOCACHE`, evitando que la tabla contamine la caché de páginas de macOS. Con ambas piezas, el autor reporta 64K de contexto funcional, ~11,0-11,7 GiB de memoria Metal pico y velocidades de 12-17 tok/s en generación sobre un M5 de 16 GiB.
 
-Este repositorio es material de referencia técnica para quien quiera reproducir el setup, no un artefacto de despliegue listo para usar. La licencia MIT aplica a las herramientas; los pesos del modelo base tienen su propia licencia que debe aceptarse por separado.
+Es relevante porque demuestra una técnica de ingeniería de sistemas (reordenación de tensores GGUF y lectura directa de tensores perezosos) que permite ejecutar modelos MoE grandes en hardware consumer con memoria unificada limitada, un escenario cada vez más común en inferencia local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B); el repo contiene herramientas, no pesos |
-| Parametros totales | 35B (modelo base) |
-| Parametros activos | 3B (modelo base, MoE) |
-| Longitud de contexto | 65.536 tokens (64K) verificado en el setup descrito |
-| Tipos de cuantizacion | IQ2_XXS (fichero base ~22 GB); caché KV q8_0 en el ejemplo |
-| Idiomas soportados | en (ingles, segun model card) |
-| Licencia | MIT (herramientas); pesos del modelo base con licencia propia en AtomicChat |
-| Formato de pesos | GGUF (repack produce un GGUF con layout modificado) |
+| Arquitectura | MoE (según el nombre del modelo base: 35B-A3B, 35B totales / 3B activos); detalles de capas no disponibles |
+| Parametros totales | 35B (según nomenclatura del modelo base) |
+| Parametros activos | 3B (según nomenclatura del modelo base) |
+| Longitud de contexto | 64K (65536 tokens, verificado con needle-in-haystack en el repo) |
+| Tipos de cuantizacion | IQ2_XXS (GGUF, ~22 GB el archivo original) |
+| Idiomas soportados | en |
+| Licencia | MIT (el repositorio de herramientas); el modelo base tiene su propia licencia que debe aceptarse en AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF |
+| Formato de pesos | GGUF (el repo no contiene pesos; contiene scripts y parches) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ni modifica pesos: el repacker gguf_repack.py reescribe el GGUF moviendo el tensor per_layer_token_embd.weight (10,73 GiB, IQ2_XXS) al final del fichero, corrige los offsets de la información de tensores y copia cada payload byte a byte, con verificación sha256 por tensor y del fichero completo. El resultado es el mismo modelo con distinto layout de fichero, no una variante nueva.
+Este repositorio no entrena ni define la arquitectura del modelo: distribuye un repacker GGUF y un parche para llama.cpp. El modelo subyacente es Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de 35B parámetros totales y 3B activos, en su variante "Uncensored" publicada por AtomicChat. La innovación técnica del repositorio está en el plano del runtime: el tensor `per_layer_token_embd.weight` (PLE, ~10,73 GiB en IQ2_XXS) se almacena en quinta posición del GGUF, dentro del rango que llama.cpp mapea como un único buffer Metal (`llama_model_loader::get_mapping_range`), lo que hace que cuente contra `recommendedMaxWorkingSetSize` (~12,1 GiB en un Mac de 16 GiB) aunque se lea de forma perezosa.
 
-El parche patches/llama-qwen4-ple-direct.patch añade --lazy-mode on-direct a llama.cpp: las filas PLE se leen con pread() explícito y F_NOCACHE para evitar que la tabla entre en la caché de páginas de macOS. Sin esto, incluso tras el repack, la caché crecía ~10 GiB al leer 16 filas aleatorias de 72 bytes por token. El parche está escrito contra el commit 5c28615 de llama.cpp. El bug de origen (mapeo de un único rango host-pointer que incluye tensores lazy intermedios) se reportó en el issue 29465 de ggml-org/llama.cpp, cerrado como stale sin corregir.
+El repacker reescribe el GGUF colocando el tensor PLE al final del archivo, corrige los offsets de la información de tensores y copia cada payload byte a byte (verificado con sha256 por payload y del archivo completo). El parche añade `--lazy-mode on-direct`, que lee las filas PLE con `pread()` explícito y `F_NOCACHE` en lugar de demand-paging vía mmap, de modo que la tabla no crece en la caché de páginas (sin esto, la caché crecía ~10 GiB al leer 16 filas aleatorias de 72 bytes por token). El issue upstream en llama.cpp (#29465) fue cerrado como stale sin corregirse.
 
 ## Capacidades
 
-- Ejecución local de un MoE de 35B con 3B activos en Apple Silicon de 16 GiB mediante Metal.
-- Contexto de 64K verificado con needle-in-haystack.
-- Offload selectivo de expertos MoE a CPU mediante listas -ot para mantener el working set de Metal bajo el límite.
-- Lectura lazy de la tabla PLE sin contaminar la caché de páginas (--lazy-mode on-direct).
-- Herramienta de repack GGUF con verificación de integridad (--verify) y self-tests integrados.
-- Servidor compatible con llama-server (API OpenAI-like de llama.cpp).
-- Modo de razonamiento configurable en el ejemplo (--reasoning-budget 512, --reasoning-effort low).
-- No aporta capacidades nuevas de modelo: hereda las del Qwen4-35B-A3B base (generación de texto, razonamiento, código), no detalladas en la información disponible.
+- Generación de texto y razonamiento en inglés (el modelo base es Qwen4-35B-A3B; el repo solo facilita su ejecución).
+- Modo de razonamiento configurable mediante `--reasoning-budget` y `--reasoning-effort` (parámetros de llama.cpp usados en el ejemplo de ejecución).
+- Ejecución local en Apple Silicon con Metal, contexto de 64K y cuantización IQ2_XXS.
+- Soporte de decodificación con Flash Attention y cachés K/V cuantizadas a q8_0 (según los flags del ejemplo: `--flash-attn on --cache-type-k q8_0 --cache-type-v q8_0`).
+- Offloading selectivo de expertos MoE a CPU mediante `-ot` y `--ngl` para ajustar el working set de Metal.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni multilingüismo más allá del inglés.
 
 ## Casos de uso
 
-- Prototipado local en Mac: desarrolladores con un M5 de 16 GiB pueden levantar un MoE de 35B con 64K de contexto sin cloud, usando el repack y el parche para evitar el fallo de memoria de Metal.
-- Evaluación de modelos sin censura: el modelo base AtomicChat permite probar comportamientos de un Qwen4 uncensored en local, útil para investigación de alineamiento y red-teaming controlado.
-- Servicio de inferencia en estación de trabajo: llama-server expone una API compatible con OpenAI en 127.0.0.1:8080, válida para integrar en herramientas de desarrollo locales.
-- Reproducción de benchmarks de memoria: el repo documenta mediciones (pico Metal ~11,0-11,7 GiB, swap +1,5-3 GiB) que sirven para validar configuraciones de offload en otros equipos Apple Silicon.
-- Pipeline de procesamiento de documentos largos: con 64K de contexto verificado, se pueden resumir o extraer información de documentos extensos en local sin enviar datos a terceros.
-- Base para ingeniería de llama.cpp: el repacker y el parche son punto de partida para corregir el mapeo de tensores lazy en otros GGUFs con tablas grandes intercaladas.
-- Docencia y talleres: permite demostrar en un portátil cómo funciona el offload MoE, el mapeo Metal y la caché de páginas de macOS con un caso real reproducible.
+- Inferencia local de un MoE de 35B en un Mac de 16 GiB: aplicando el repack y el parche, se puede servir el modelo con llama-server a 64K de contexto manteniendo el working set de Metal por debajo de ~12,1 GiB, algo inviable con llama.cpp stock por el error de memoria.
+- Desarrollo y pruebas de aplicaciones de chat en local: con 12-17 tok/s de generación y 20-31 tok/s de prompt eval, es viable para prototipado interactivo y evaluación de prompts en inglés sin depender de la nube.
+- Investigación sobre optimización de memoria en inferencia: el parche y el repacker sirven como referencia reproducible para estudiar el impacto del layout de tensores GGUF en el mapeo Metal y en la caché de páginas de macOS.
+- Servidores de inferencia personales en Apple Silicon: el ejemplo con `--parallel 1 -c 65536` y `--host 127.0.0.1 --port 8080` permite exponer una API compatible con llama-server para uso individual.
+- Evaluación de modelos no censurados: el modelo base (Qwen4-35B-A3B-Uncensored) se puede ejecutar localmente para comparar comportamientos frente a variantes alineadas, con la ventaja de que los datos no salen de la máquina.
+- Integración en pipelines de CI para verificar regresiones de llama.cpp: los self-tests de sha256 del repacker y el script de verificación (`--verify`) permiten comprobar que el repack no altera los pesos antes de desplegar.
+- Ajuste automático de parámetros de offloading: el flujo con `llama-fit-params --fit-target 4096` sirve para calcular la lista `-ot` y `--ngl` óptima para cada configuración de memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Las únicas métricas son de rendimiento de inferencia en un M5 de 16 GiB:
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El repositorio sí reporta mediciones de rendimiento del runtime en un Mac M5 de 16 GiB:
 
 | Metrica | Valor medido |
 |---|---|
-| Contexto aceptado | 65.536 tokens (needle-in-haystack OK) |
-| Pico de memoria Metal | ~11,0-11,7 GiB (límite 12,1 GiB) |
-| Headroom | ~2 GiB |
-| Prompt eval | ~20-31 tok/s (batch 512, ubatch 128) |
+| Contexto aceptado | 65536 tokens (needle-in-haystack pasa) |
+| Memoria Metal pico | ~11,0-11,7 GiB (límite 12,1 GiB), ~2 GiB de margen |
+| Prompt eval | ~20-31 tok/s (con `--batch-size 512 --ubatch-size 128`) |
 | Generación | ~12-17 tok/s |
-| Swap adicional | +1,5-3 GiB sobre baseline |
-| Caché de páginas PLE | 0 (con --lazy-mode on-direct) |
+| Swap adicional | ~1,5-3 GiB sobre la línea base tras cargar y durante el chat |
+| Caché de páginas (PLE) | La tabla PLE nunca entra en la caché de páginas con `--lazy-mode on-direct` |
 
 ## Requisitos de hardware
 
-- macOS sobre Apple Silicon; desarrollado en M5 con 16 GiB de RAM. El tamaño de la tabla PLE (~10,7 GiB) hace recomendable un mínimo de 16 GiB.
-- Espacio en disco: ~25 GB libres (original ~22 GB + copia repackeada).
-- Toolchain C++ (Command Line Tools / Xcode) para compilar llama.cpp con -DGGML_METAL=ON y arquitectura arm64.
-- Configuración de referencia: -ngl 42 con lista -ot que mantiene expertos MoE de los bloques 24-40 en CPU, --fit-target 4096, --flash-attn on, caché KV q8_0.
-- Los parámetros de offload deben recalcularse por máquina con llama-fit-params.
-- Despliegue: llama-server (llama.cpp). No se mencionan vLLM, TGI ni Ollama en la información disponible.
-- Throughput: ~12-17 tok/s de generación; prompt eval ~20-31 tok/s. Latencia no reportada de forma explícita.
+- RAM: mínimo 16 GiB en Apple Silicon (la tabla PLE ocupa ~10,7 GiB; el autor indica que otros tamaños pueden comportarse de forma distinta).
+- Disco: ~25 GB libres (GGUF original de ~22 GB más la copia repackeada).
+- GPU: Apple Silicon con Metal (desarrollado en M5 de 16 GiB); no se documentan requisitos para NVIDIA/AMD.
+- Toolchain: Command Line Tools o Xcode para compilar llama.cpp con `-DGGML_METAL=ON -DCMAKE_OSX_ARCHITECTURES=arm64`.
+- Despliegue: llama.cpp (commit 5c28615 como referencia del parche) con `llama-server`; no se mencionan vLLM, Ollama ni TGI.
+- Ajuste de memoria: `--ngl 42` y lista `-ot` generada con `llama-fit-params -c 65536 -ctk q8_0 -ctv q8_0 --fit-target 4096`; `--fit-target 4096` reserva 4 GiB para buffers de cómputo.
+- Latencia/throughput: 20-31 tok/s en prompt eval y 12-17 tok/s en generación en el M5 de 16 GiB.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos ni datos de calidad que permitan situar el Qwen4-35B-A3B frente a alternativas. Como referencia de categoría, el propio repo cita el modelo base AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF (mismos pesos, sin repack) y el repositorio upstream ggml-org/llama.cpp (sin el parche, aborta con error de memoria en el mismo hardware).
+No disponible. La información proporcionada no incluye comparativas con otros modelos ni datos de rendimiento de calidad que permitan contrastar con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: sin descargar el GGUF original de AtomicChat y aceptar su licencia, las herramientas no sirven para inferir.
-- El parche está escrito contra el commit 5c28615 de llama.cpp; puede no aplicar en versiones posteriores.
-- El bug subyacente se cerró como stale en upstream, así que no hay corrección oficial: la solución es local y frágil ante cambios de llama.cpp.
-- Throughput bajo (~12-17 tok/s de generación) y swap de 1,5-3 GiB: no apto para cargas concurrentes ni servicio de producción con SLA.
-- Solo inglés declarado en la model card del base; comportamiento multilingüe no documentado.
-- El modelo base es una variante uncensored: mayor riesgo de contenido dañino o alucinaciones sin filtro; requiere evaluación propia antes de cualquier uso.
-- Las mediciones son de una única máquina (M5, 16 GiB) y el propio autor advierte que pueden variar.
-- No hay datos de benchmarks de calidad ni de sesgos publicados en la información disponible.
-- La licencia MIT cubre las herramientas, no los pesos; verificar términos del modelo base para uso comercial.
+- El repositorio no contiene pesos: es necesario descargar el GGUF original de AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF (~22 GB) y aceptar su licencia allí; la licencia MIT del repo aplica solo a las herramientas.
+- Solo se ha validado en macOS Apple Silicon (M5, 16 GiB); el comportamiento en otros tamaños de memoria o en otras plataformas no está documentado.
+- El parche está escrito contra el commit 5c28615 de llama.cpp; versiones posteriores pueden requerir adaptación.
+- El issue upstream (#29465) fue cerrado como stale sin corregirse, por lo que la solución depende de mantener el parche local.
+- El modelo base está etiquetado como "Uncensored": puede producir contenido sin los filtros habituales, con los riesgos asociados en producción.
+- Idioma limitado a inglés según los metadatos.
+- La cuantización IQ2_XXS (~22 GB para 35B) implica pérdida de calidad frente a cuantizaciones mayores; no hay benchmarks de calidad publicados en la información disponible.
+- El rendimiento depende del ajuste de `-ot`, `--ngl` y `--fit-target`; una configuración incorrecta puede volver a provocar el error de memoria de Metal.
+- No se documentan capacidades de tool calling, agentes ni visión en la información disponible.
 
 ## Enlaces
 
-- Repositorio: https://huggingface.co/EARAI/qwen4-metal-repack
-- Modelo base: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
-- Issue upstream: https://github.com/ggml-org/llama.cpp/issues/29465
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio en Hugging Face: https://huggingface.co/EARAI/qwen4-metal-repack
+- Modelo base (GGUF): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- Issue upstream en llama.cpp: https://github.com/ggml-org/llama.cpp/issues/29465
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp

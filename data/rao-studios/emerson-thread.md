@@ -2,93 +2,99 @@
 
 ## Resumen
 
-Emerson Thread es un modelo de especialización literaria del proyecto Braid, desarrollado por rao-studios. No se trata de un modelo autónomo, sino de un "Thread": un complemento que se ejecuta junto al modelo base Braid Commons, un Mamba-3 de 1.500 millones de parámetros, y que aporta un registro de escritura concreto. En este caso, el corpus es la prosa de Ralph Waldo Emerson: 124 obras, desde *Nature* y *Self-Reliance* hasta discursos, cartas y conferencias.
+Emerson Thread es un modelo de especialización literaria desarrollado por Rao Studios dentro del ecosistema Braid. No es un modelo autónomo: funciona como un "Thread" acoplado a un modelo base denominado commons, `rao-studios/braid-commons-mamba3-1.5b-bf16`, una arquitectura Mamba-3 (state-space model) de 1.5B parámetros. El Thread aporta los bloques 0 a 11 entrenados sobre el corpus de Ralph Waldo Emerson (124 obras: ensayos, discursos, cartas y conferencias) y un índice de 980.122 tokens que permite citar cada token generado a la pasada exacta del corpus de la que proviene.
 
-La propuesta técnica es singular: el Thread no copia el modelo completo, sino que entrena únicamente los bloques 0 a 11 (la parte delantera de la red) sobre el corpus de Emerson, mientras que los bloques 12 a 23, el embedding y la normalización final permanecen congelados y compartidos desde el commons. Además, incorpora un índice de procedencia de 980.122 tokens que permite citar cada token generado a su pasaje de origen (documento, parte y desplazamiento). El resultado es un modelo de 2,47 GB de pesos de bloques más 8,06 GB de índice, con trazabilidad explícita de la autoría textual.
+Su relevancia radica en el mecanismo de procedencia (provenance): cada token generado se reparte entre dos "strands" (el commons y el Thread), y cuando el Thread domina la generación, el token se cita a un documento, parte y offset concretos del corpus. Esto lo convierte en una herramienta orientada a escritura asistida con trazabilidad de fuentes, no a un asistente conversacional.
 
-Es relevante porque explora una vía poco habitual: la especialización por autor con atribución de procedencia a nivel de token, orientada a escritura asistida y no a chat. El modelo se distribuye bajo licencia Apache 2.0, aunque depende del tokenizer de Llama 3.1 de Meta y del commons de rao-studios para funcionar.
+El repositorio ocupa 10,5 GB y se distribuye bajo licencia Apache 2.0, con soporte exclusivo para inglés y dependencia estricta del commons en el cut 12 (pack `04e49e933e89`).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mamba-3 (state-space model, SSM), con Thread de bloques 0-11 sobre commons de 24 bloques |
-| Parámetros totales | 1.500 millones (commons completo); el Thread aporta bloques 0-11, tamaño no desglosado |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16 (commons en bf16); el Thread se distribuye en safetensors, cuantizaciones adicionales no disponibles |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Mamba-3 (state-space model, SSM); el Thread aporta bloques 0-11 y comparte el tail (bloques 12-23, embedding y final norm) con el commons |
+| Parametros totales | 1.5B (heredados del commons Mamba-3 1.5B; el Thread en sí pesa 2.47 GB en bloques) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en BF16; el repositorio no documenta cuantizaciones GGUF ni otras) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bloques e índice), json/jsonl (metadatos) |
-| Modelo base | rao-studios/braid-commons-mamba3-1.5b-bf16 |
-| Tokenizer | Llama 3.1 (no incluido en el repositorio, se distribuye con el commons) |
-| Tamaño del repositorio | 10,5 GB (2,47 GB bloques + 8,06 GB índice + metadatos) |
-| Librería | braid |
+| Formato de pesos | `safetensors` (bloques e índice), más ficheros JSON/JSONL de metadatos y `shared-ngrams.bin` |
+| Tokenizer | Llama 3.1 (Meta), no incluido en el repositorio; se distribuye con el commons |
+| Librería | `braid` |
+| Pipeline | `text-generation` |
+| Modelo base | `rao-studios/braid-commons-mamba3-1.5b-bf16` (cut 12, pack `04e49e933e89`) |
+| Tamaño del repositorio | 10.5 GB |
+| Corpus de entrenamiento | 124 obras de Ralph Waldo Emerson, 980.122 tokens indexados, 1.963 particiones |
 
 ## Arquitectura y entrenamiento
 
-El modelo se apoya en una arquitectura Mamba-3 (SSM) de 24 bloques y 1.500 millones de parámetros en el commons. El Thread entrena exclusivamente los bloques 0 a 11 sobre el corpus de Emerson, dejando los bloques 12 a 23, el embedding y la normalización final congelados y compartidos. La clave del índice de procedencia es el residual tras el bloque 12: cada token del corpus se indexa por esa representación, de modo que cuando el braid genera un token, se busca en el índice y se devuelve el pasaje de origen (documento, parte y offset).
+El modelo sigue una arquitectura Mamba-3 (SSM) dividida en dos mitades: el commons proporciona los bloques 12 a 23, el embedding y la normalización final, mientras que el Thread entrena y aporta los bloques 0 a 11 sobre el corpus de Emerson. Esta división permite que el Thread ocupe solo 2,47 GB en lugar de un modelo completo. El índice asociado (8,06 GB) almacena cada uno de los 980.122 tokens del corpus indexado por su residual tras el bloque 12, de modo que en inferencia cada token generado se busca en el índice y, si coincide, se devuelve la cita correspondiente (documento, parte y offset).
 
-El entrenamiento consistió en una sola pasada sobre el corpus: 240 pasos de 8 × 512 tokens, con tasa de aprendizaje pico de 5e-4, warmup del 5%, optimizador AdamW (β 0,9 y 0,95), weight decay 0,01 y gradient clipping 1. La pérdida media final fue de 2,689, con un 8,9% del corpus memorizado. El corpus contiene 124 obras en 234 documentos y 1.963 partes, con 774.109 palabras y 980.122 tokens. No se menciona RLHF ni DPO; es un ajuste supervisado de continuación de texto. La innovación técnica destacable es el mecanismo de "braiding" con reparto de autoría por token (cada token se atribuye a commons o a Emerson según su contribución) y la citación automática al pasaje fuente.
+El entrenamiento se realizó contra un pack concreto del commons (hash SHA-256 `04e49e933e8918a6c59d90425dc19d8c69aafe28b721f07ddaca71f566f2a7ce`), y Braid verifica al cargar los hashes del pack, del seam en el cut 12, del vocabulario y del tokenizer. El repositorio incluye `training-steps.jsonl` y `training-evals.jsonl` con la pérdida por paso y la evaluación final, aunque los valores numéricos no se detallan en la información disponible. No se documenta el uso de RLHF, DPO ni datos adicionales fuera del corpus de Emerson, ni innovaciones como decodificación especulativa o atención lineal más allá del propio SSM. Los checkpoints de entrenamiento (36 GB) se excluyen del repositorio y solo los lee la comprobación de replay de Braid.
 
 ## Capacidades
 
-- Generación de texto en registro literario de Emerson: prosa ensayística del siglo XIX, con su cadencia y vocabulario.
-- Continuación de texto a partir de un fragmento dado, sin modo chat ni instrucciones.
-- Atribución de procedencia por token: cada token generado puede citarse a un documento, parte y offset del corpus.
-- Reparto de autoría ("royalties") entre el commons y el Thread por token, con suma 1.
-- Detección de líneas conocidas por el commons: si el commons lidera la generación, el token sigue citándose al pasaje correspondiente.
-- Capacidad multilingüe limitada al inglés.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
+- Generación de texto en continuación libre: el modelo escribe a partir de un texto dado, sin modo chat ni instrucciones.
+- Especialización en registro literario: reproduce el estilo de Ralph Waldo Emerson (ensayos, discursos, cartas) cuando el contexto "se inclina" hacia su prosa.
+- Procedencia con citas: cada token generado puede citarse a un documento, parte y offset del corpus; el panel Ghost de Craft muestra la cuota de cada strand (commons y Thread) por token.
+- Reparto de "royalties": la contribución de cada strand se cuantifica por token (por ejemplo, 0,69 para Emerson y el resto para el commons en el ejemplo de la model card).
+- Búsqueda por n-gramas compartidos: `shared-ngrams.bin` contiene los trigramas de tokens compartidos por dos o más documentos del corpus.
+- Multilingüe: no; solo inglés.
+- Tool calling / function calling: no disponible; la model card indica explícitamente que no es un modelo de chat ni está ajustado a instrucciones.
+- Agentes y razonamiento multi-paso: no soportado de forma nativa.
+- Capacidades especiales: modo de citación y trazabilidad de procedencia integrado en el ecosistema Braid/Craft.
 
 ## Casos de uso
 
-- Escritura asistida en registro emersoniano: un autor abre un manuscrito en modo Write con Ghost activado y el braid continúa desde donde dejó de escribir, manteniendo la voz del ensayista. Es adecuado porque el Thread está entrenado sobre una única prosa y el reparto de autoría permite ver cuánto aporta cada estrato.
-- Edición con trazabilidad de fuentes: al generar un pasaje, cada token se cita a su documento, parte y offset del corpus, lo que permite verificar de qué obra de Emerson proviene la influencia y documentar el proceso editorial.
-- Estudio de estilo y estilometría: investigadores pueden analizar qué tokens lidera el Thread frente al commons para caracterizar el registro de Emerson frente al inglés general, usando el panel de Ghost y el reparto de royalties.
-- Generación de borradores de ensayo decimonónico: para proyectos de ficción histórica o recreación literaria que requieran prosa ensayística del XIX, el modelo continúa textos en ese registro sin necesidad de prompting complejo.
-- Docencia y análisis literario: comparar la continuación con y sin la línea de título (como en el ejemplo de *Self-Reliance*) muestra cómo el commons reconoce líneas famosas y cómo el Thread aporta el resto, útil para discutir memorización y atribución.
-- Archivística y catalogación asistida: el índice de 980.122 tokens y las particiones por documento permiten mapear pasajes del corpus y estudiar su reutilización en generaciones posteriores.
-- Prototipado de sistemas de citación automática: el mecanismo de índice por residual tras el bloque 12 sirve como referencia para diseñar sistemas de atribución en otros corpus, aunque el modelo en sí no sea reutilizable fuera de Braid.
+- Escritura asistida con trazabilidad de fuentes: en Craft (modo Write con Ghost activado), el autor escribe un fragmento y el braid continúa desde donde se detuvo; cada token generado se cita a la pasada de Emerson que lo originó, lo que permite auditar de dónde sale cada frase sugerida.
+- Estudio académico de estilo y autoría: investigadores pueden analizar la contribución relativa del commons frente al Thread (cuotas por token) para estudiar cómo un modelo base "conoce" fragmentos célebres frente a los que solo el corpus especializado aporta.
+- Generación de prosa en registro emersoniano: redacción de ensayos, discursos o cartas con el estilo del autor del siglo XIX, útil para ejercicios creativos, imitación estilística controlada o material didáctico de literatura.
+- Sistemas de atribución y detección de citas: el índice de 980.122 tokens y las citas por offset permiten construir herramientas que verifiquen si un texto generado coincide con pasajes concretos del corpus (con la advertencia de que la cita no es una comprobación de cita literal).
+- Demostraciones de provenance en IA generativa: el mecanismo de dos strands con reparto de contribución sirve como caso de estudio para diseñar sistemas de atribución y compensación en modelos especializados.
+- Evaluación de arquitecturas SSM en tareas de especialización: el par commons + Thread permite medir cuánto aporta un fine-tuning de bloques iniciales sobre un Mamba-3 de 1,5B en un dominio concreto, comparando pérdidas en `training-evals.jsonl`.
+- Integración en pipelines de Braid: mediante `braid import` del commons en el cut 12 y descarga del Thread a `~/.rao/braid/threads/emerson`, se puede desplegar localmente para experimentos de continuación de texto con citas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de entrenamiento: pérdida media final de 2,689 y un 8,9% del corpus memorizado tras una pasada de 240 pasos.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye `training-evals.jsonl` con la evaluación de cierre, pero sus valores no se detallan en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El commons BF16 de 1.500 millones de parámetros requiere en torno a 3 GB en BF16; el Thread añade 2,47 GB de bloques y 8,06 GB de índice, por lo que el conjunto completo supera los 13 GB en memoria si se carga todo.
-- GPU recomendadas: no especificadas. Por tamaño, una GPU consumer con 16 GB o más (RTX 4080, RTX 4090, RTX 5080) podría alojar el conjunto; para el commons solo, 8 GB podrían bastar en BF16.
-- Cabe en GPU consumer: probablemente sí para el commons; el conjunto completo con índice requiere al menos 16 GB.
-- Opciones de despliegue: el modelo se ejecuta exclusivamente a través de Braid (librería `braid`) y de la aplicación Craft. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el commons Mamba-3 1.5B en BF16 requiere aproximadamente 3-4 GB de VRAM para los pesos; el Thread añade 2,47 GB de bloques y el índice 8,06 GB, por lo que el despliegue completo con índice en memoria ronda los 13-15 GB. Sin cargar el índice, la inferencia se acerca a un modelo de 1,5B estándar.
+- GPU recomendadas: no disponible en la documentación; por tamaño, cabría en GPUs consumer de gama alta (RTX 4090 de 24 GB) con el índice cargado, y en GPUs de datacenter (A100, H100) con holgura.
+- Cabe en consumer GPU: sí, previsiblemente en RTX 4090 (24 GB) y posiblemente en GPUs de 16 GB si el índice se carga bajo demanda o en disco; no se documenta soporte para GPUs de 8 GB con índice completo.
+- Opciones de despliegue: exclusivamente mediante la librería `braid` y la aplicación Craft (Settings › Braid › Thread models › Emerson Thread › Download). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Emerson Thread (rao-studios) | 1,5B (commons) + Thread | no disponible | Prosa de Emerson con citación por token | Apache 2.0 | Hugging Face, requiere Braid |
-| Braid Commons Mamba3 1.5B | 1,5B | no disponible | Inglés general | no disponible | Hugging Face |
-| Generative Media Security Thread | no disponible | no disponible | Artículos académicos de seguridad | no disponible | Hugging Face |
+| Emerson Thread (rao-studios) | 1.5B (commons Mamba-3) | No disponible | Prosa de Emerson con citas de procedencia | Apache 2.0 | Hugging Face + Braid/Craft |
+| Emerson Thread 444m (rao-studios) | 444M (commons Mamba-3) | No disponible | Mismo corpus, commons más pequeño | No disponible | Hugging Face |
+| Generative Media Security Thread (rao-studios) | No disponible | No disponible | Artículos académicos de seguridad de medios generativos | No disponible | Hugging Face |
+| Commons Mamba-3 1.5B BF16 (rao-studios) | 1.5B | No disponible | Modelo base de inglés sin especialización | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de benchmarks ni de contexto para comparar rendimiento numérico con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat ni está ajustado a instrucciones: solo continúa texto desde un fragmento.
-- La citación indica dónde está la coincidencia de un token en el corpus, no es una verificación de cita textual; un token sin cita puede aun así evocar a Emerson.
-- El corpus es de un escritor del siglo XIX e incluye las visiones de esa época, con los sesgos que ello implica.
-- Riesgo de alucinación: al ser un modelo de continuación, puede generar texto plausible pero no atribuible; el 8,9% de memorización del corpus indica cierta reproducción literal.
-- Limitación de idioma: solo inglés.
-- Restricciones de licencia: Apache 2.0 para el Thread, pero depende del tokenizer de Llama 3.1 de Meta, cuyos términos pueden aplicar; además, el Thread solo carga detrás del commons con el que fue entrenado, verificado por hashes SHA-256.
-- Para producción: requiere Braid y el commons; no hay soporte para servidores de inferencia estándar, ni datos de latencia o throughput.
-- El repositorio no incluye los checkpoints de entrenamiento (36 GB) ni la instantánea del corpus.
+- No es un modelo de chat ni está ajustado a instrucciones: solo continúa texto; no debe usarse como asistente conversacional.
+- La cita indica dónde está el match del token en el corpus, no es una comprobación de cita literal; un token sin cita puede aun así evocar a Emerson.
+- El corpus proviene de un escritor del siglo XIX y refleja las visiones de su época; pueden aparecer sesgos históricos en la generación.
+- Solo inglés; no hay soporte multilingüe documentado.
+- Dependencia estricta del commons en el cut 12: el Thread no carga sin el pack `04e49e933e89` y falla si los hashes de pack, seam, vocabulario o tokenizer no coinciden.
+- El tokenizer de Llama 3.1 no está en el repositorio y debe obtenerse del commons; la mención "Built with Llama" implica revisar los términos de la licencia de Llama 3.1 además de la Apache 2.0 del repositorio.
+- El índice de 8,06 GB eleva mucho los requisitos de memoria y almacenamiento (10,5 GB totales) frente a un modelo de 1,5B convencional.
+- No se documentan cuantizaciones (GGUF, AWQ, GPTQ) ni soporte en motores de inferencia estándar, lo que limita su despliegue fuera del ecosistema Braid.
+- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de continuación sin RLHF documentado, la fidelidad factual no está garantizada.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero la dependencia del tokenizer de Llama 3.1 puede introducir restricciones adicionales que deben verificarse.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rao-studios/emerson-thread
-- Modelo base (commons): https://huggingface.co/rao-studios/braid-commons-mamba3-1.5b-bf16
+- Commons base: https://huggingface.co/rao-studios/braid-commons-mamba3-1.5b-bf16
+- Variante 444m: https://huggingface.co/rao-studios/emerson-thread-444m
+- Thread académico de seguridad de medios generativos: https://huggingface.co/rao-studios/generative-media-security-thread
 - Repositorio Braid: https://github.com/rao-studios/Braid
-- Thread de ejemplo (Generative Media Security): https://huggingface.co/rao-studios/generative-media-security-thread

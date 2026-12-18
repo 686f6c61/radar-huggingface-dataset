@@ -5,7 +5,7 @@
   "author": "staccs",
   "url": "https://huggingface.co/staccs/Qwen4-35B-A3B-HoloIO-Specialists",
   "created_at": "2026-12-17T08:41:01.000Z",
-  "updated_at": "2026-12-17T08:42:13.000Z",
+  "updated_at": "2026-12-17T17:04:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

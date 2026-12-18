@@ -2,108 +2,135 @@
 
 ## Resumen
 
-miniHong-68M-Base es un modelo de lenguaje en chino, preentrenado desde cero por el autor independiente 84390980539048a, con 68.408.993 parametros fisicos y una ventana de entrenamiento de aproximadamente 1.500 millones de tokens en chino de alta densidad. Su propuesta no es competir en tamano, sino explorar combinaciones de arquitecturas eficientes en el rango de los 70M de parametros: un transformer con nucleo recurrente (looped transformer), LoRA por iteracion de bucle, una memoria condicional basada en tablas hash de n-gramas (Engram), conexiones residuales sobre variedades (mHC) y el optimizador NorMuon.
+miniHong-68M-Base es un modelo de lenguaje autoregresivo en chino, entrenado desde cero por el usuario 84390980539048a sobre un corpus de 1.500 millones de tokens en chino. Con 68,4 millones de parámetros físicos, su propuesta principal es obtener una profundidad efectiva de 28 capas mediante un backbone de transformer en bucle (looped transformer): un preludio de 2 capas, un núcleo de 6 capas repetido 4 veces y una coda de 2 capas.
 
-El modelo se distribuye como base puro, sin ajuste por instrucciones ni alineamiento, bajo licencia MIT. Esto lo hace directamente utilizable como punto de partida para SFT, DPO o destilacion, y como objeto de estudio para quienes investigan arquitecturas eficientes en regimenes de pocos parametros.
+El modelo integra varias innovaciones orientadas a maximizar la eficiencia en un presupuesto de parámetros muy reducido: LoRA por bucle de rango 8, un módulo de memoria condicional basado en tablas hash de 2-gramas y 3-gramas (Engram), residuales de doble flujo estocástico (mHC), atención entre bucles (Loop-AttnRes), predicción multi-token de 2 tokens (MTP) con salida temprana adaptativa, y el optimizador NorMuon con decaimiento WSD.
 
-Su relevancia actual radica en que reporta una eficiencia de modelado del chino notable para su tamano: 1,3264 BPB en un conjunto externo de C-Eval con cero solapamiento con el entrenamiento, frente a modelos de 1,5 a 2 veces su tamano como UER-GPT2-Chinese-102M, MiniMind2-104M o SmolLM2-135M. Todos los datos de rendimiento proceden de la model card del autor y no han sido verificados de forma independiente.
+Se publica únicamente como modelo base preentrenado (sin ajuste por instrucciones), bajo licencia MIT, con pesos en formato safetensors. Es relevante para investigación en arquitecturas eficientes de transformers en bucle y como punto de partida para ajuste fino en tareas en chino con recursos muy limitados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con nucleo recurrente (Prelude 2 + Core 6 x 4 loops + Coda 2 = 28 capas efectivas), GQA, QK-Norm, ReLU² MLP, Engram y mHC |
-| Parametros totales | 68.408.993 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en precision original) |
-| Idiomas soportados | chino (zh) |
+| Arquitectura | Transformer autoregresivo en bucle (looped transformer) con GQA, QK-Norm, Sandwich RMSNorm, MLP ReLU², Engram y mHC |
+| Parámetros totales | 68.409.037 (68,4M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos publicados en safetensors; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | Chino (zh) |
 | Licencia | MIT |
 | Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El diseno combina un vocabulario compartido y factorizado de 32.768 entradas proyectadas a 640 dimensiones, lo que reduce el peso del embedding y eleva la proporcion de parametros dedicados a computo por encima del 85%. El cuerpo es un transformer recurrente: dos capas de preludio, un nucleo de seis capas que se repite cuatro veces y dos capas de coda, dando 28 capas efectivas con solo 68M de parametros fisicos. Cada iteracion del bucle lleva su propia LoRA de rango 8 con escalado residual 1/sqrt(R), lo que evita el conflicto de compartir pesos entre vueltas. Se anaden modulos Engram (tablas hash deterministas de 2-gramas y 3-gramas con 32.768 ranuras, compuerta contextual y convolucion causal corta) para memorizar colocaciones chinas en O(1), y conexiones mHC con residuales de doble flujo Sinkhorn-Knopp y agregacion de atencion entre bucles.
+La arquitectura se organiza en 28 capas efectivas: Prelude (2 capas) + Core (6 capas) × 4 bucles + Coda (2 capas). Cada bucle dispone de su propio adaptador LoRA de rango 8 con escalado residual 1/√R, lo que evita el conflicto de compartición de pesos entre iteraciones. La embedding del vocabulario (32.768 tokens × 256) se factoriza a dimensión 640 y se comparte estrictamente entre entrada y salida, de modo que más del 85 % de los parámetros efectivos corresponden a cómputo.
 
-La atencion usa GQA con 10 cabezas de consulta y 2 de clave/valor, QK-Norm, compuerta de salida G1 por cabeza y RMSNorm tipo sandwich. El entrenamiento cubre 1.499.987.968 tokens (1.275B en fase estable y 225M en fase de decaimiento de alta densidad), con prediccion multi-token de 2 pasos (t+1 y t+2), una compuerta de salida temprana tipo Ouro y el optimizador NorMuon con actualizacion ortogonal Newton-Schulz y normalizacion por filas de neuronas, junto con un schedule WSD. El autor afirma que esta combinacion mejora mas de 2x la eficiencia por token frente a AdamW con un Llama estandar, segun su ablacion isoparametrica con 20M de tokens.
+El módulo Engram implementa memoria condicional mediante tablas hash deterministas de 2-gramas y 3-gramas (32.768 entradas) con compuerta contextual y convolución causal corta, ofreciendo consultas O(1) de combinaciones de palabras en chino. Los residuales mHC de doble flujo usan Sinkhorn-Knopp para mantener matrices dobles estocásticas, combinados con Loop-AttnRes (agregación de atención entre bucles, residual de valores V1 y conexión de salto x₀) para estabilizar el flujo de gradiente en profundidad. La atención usa GQA con 10 cabezas de consulta y 2 de clave/valor, QK-Norm y compuerta de salida por cabeza G1; el MLP emplea ReLU².
+
+El entrenamiento se realizó sobre 1.499.987.968 tokens en chino (1,275B en fase estable + 225M en fase de decaimiento de alta densidad) con el optimizador NorMuon (actualización ortogonal Newton-Schulz con normalización por filas de neurona) y calendario WSD, en aproximadamente 24 horas sobre 2× T4 de Kaggle. El autor reporta una eficiencia de tokens superior a 2× frente a AdamW con un Llama estándar. Se añade predicción MTP de 2 tokens (t+1 y t+2) y una compuerta de salida temprana Ouro con Stick-Breaking adaptativo.
 
 ## Capacidades
 
-- Generacion de texto en chino: continuacion de prosa, listas y respuestas expositivas, segun los ejemplos nativos de la model card.
-- Modelado de lenguaje base: calculo de verosimilitud y perplejidad, util para evaluacion y filtrado de corpus.
-- Razonamiento de sentido comun y conocimiento factual de nivel basico, limitado por sus 68M de parametros.
-- Memoria de colocaciones y frases hechas en chino gracias al modulo Engram.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma nativa (es un base sin alineamiento).
-- Capacidades multilingues: solo chino; no se reporta cobertura de otros idiomas.
-- Modo thinking, vision o audio: no disponible.
-- Capacidad de early exit en inferencia mediante la compuerta Ouro, segun describe el autor.
+- Generación de texto autoregresiva en chino (modelo base, sin ajuste por instrucciones).
+- Modelado de lenguaje y cálculo de verosimilitud para evaluación y scoring de texto chino.
+- Razonamiento de sentido común y conocimiento básico en chino (evaluado en C-Eval, CLUE-CHID y CLUE-C3).
+- Compresión de texto y estimación de perplejidad (BPB) en corpus chinos.
+- Salida temprana adaptativa mediante la compuerta Ouro (potencial de inferencia con menor cómputo).
+- Predicción multi-token (MTP) para planificación a más largo plazo durante el preentrenamiento.
+- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento explícito documentados.
+- Capacidad multilingüe: no disponible fuera del chino.
 
 ## Casos de uso
 
-- Punto de partida para SFT en chino: al ser un base puro con licencia MIT, se puede afinar en dominios concretos (atencion al cliente, documentacion tecnica) sin restricciones comerciales; su tamano permite iterar en una sola GPU de consumo.
-- Modelado y filtrado de corpus chinos: calcular BPB o perplejidad por documento para detectar texto de baja calidad o fuera de dominio en pipelines de limpieza de datos.
-- Generacion de texto asistida en dispositivos con recursos muy limitados: con 68M de parametros, es viable en CPU o en GPUs integradas para autocompletado o borradores.
-- Investigacion en arquitecturas eficientes: sirve como referencia reproducible para estudiar transformers recurrentes, LoRA por bucle y memorias Engram en regimenes de pocos parametros.
-- Destilacion de modelos mayores: usar sus salidas o sus representaciones como estudiante en un esquema de destilacion hacia chino.
-- Generacion de datos sinteticos de bajo coste: producir continuaciones de texto en chino para aumentar corpus de entrenamiento de modelos mayores, con revision posterior.
-- Educacion e investigacion academica: experimentos de ablacion y comparativas de eficiencia por token sin necesidad de infraestructura grande.
+- Punto de partida para ajuste fino en chino: al ser un modelo base con licencia MIT, se puede ajustar con SFT o DPO para tareas concretas (clasificación, resumen, extracción) con un coste de cómputo muy bajo.
+- Evaluación de arquitecturas en bucle: sirve como referencia reproducible para investigar transformers en bucle, LoRA por iteración y residuales mHC frente a arquitecturas estándar de igual presupuesto de parámetros.
+- Scoring y filtrado de corpus chinos: el modelo puede calcular verosimilitudes por token para filtrar o puntuar datos de entrenamiento en pipelines de curación de datasets.
+- Modelado de lenguaje en dispositivos con recursos limitados: con 68M de parámetros y pesos en safetensors de ~0,3 GB, es viable en CPU o GPU de gama baja para tareas de generación corta o scoring.
+- Base para destilación: puede actuar como alumno o como referencia en experimentos de destilación de modelos chinos de mayor tamaño.
+- Investigación educativa y reproducción: el entrenamiento completo cabe en 2× T4 en unas 24 horas, lo que lo hace adecuado para reproducir experimentos de preentrenamiento a pequeña escala.
+- Benchmarking de tokenizadores y métricas BPB: su vocabulario de 32.768 tokens y la evaluación en BPB normalizada por bytes lo convierten en una referencia útil para comparar tokenizadores en chino.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (no verificados de forma independiente). BPB menor es mejor; exactitud C-Eval mayor es mejor.
+Ablación iso-paramétrica (20M tokens en chino, mismo seed y batch):
 
-| Modelo | Parametros | C-Eval BPB (0 solapamiento) | C-Eval 15 materias (208 preguntas) |
+| Modelo | Parámetros | Optimizador | Prosa BPB ↓ | Prosa PPL ↓ | QA BPB ↓ | QA PPL ↓ |
+|---|---:|---|---:|---:|---:|---:|
+| BaselineLlamaV3 (11 capas, SwiGLU) | 69,65M | AdamW | 2,0756 | 1483,4 | 2,2309 | 811,9 |
+| miniHong-68M-Base | 68,41M | NorMuon | 1,8037 | 569,8 | 1,9342 | 333,1 |
+
+Métricas finales tras 1,50B tokens (conjuntos de validación congelados):
+
+| Conjunto | BPB | NLL | PPL |
 |---|---:|---:|---:|
-| Qwen2.5-0.5B (referencia superior) | 494,0M | 1,0087 | 37,50% |
-| miniHong-68M-Base | 68,4M | 1,3264 | 28,37% |
-| UER-GPT2-Chinese-102M | 102,1M | 1,5185 | 23,56% |
-| MiniMind2-104M | 104,0M | 1,6231 | 25,96% |
-| Wenzhong-GPT2-110M | 124,5M | 1,6836 | 27,88% |
-| MiniMind3-64M | 63,9M | 1,7685 | 29,81% |
-| MiniMind3-MoE-200M | 198,4M | 1,8333 | 25,96% |
-| SmolLM2-135M | 134,5M | 2,0178 | 20,19% |
-| Pythia-70M-Deduped | 70,4M | 2,7313 | 24,04% |
+| val_prose (3M tokens) | 0,9435 | 3,3191 | 27,64 |
+| val_qa (1,5M tokens) | 0,8652 | 2,5980 | 13,44 |
 
-En validacion interna con fuga controlada, el autor reporta BPB 0,9435 (PPL 27,64) en prosa y BPB 0,8652 (PPL 13,44) en preguntas y respuestas. En la ablacion isoparametrica con 20M de tokens, el modelo obtiene BPB 1,8037 en prosa frente a 2,0756 de un Llama estandar de 69,65M con AdamW, y BPB 1,9342 en QA frente a 2,2309.
+Comparativa en 18 modelos (26M–494M), BPB normalizado por bytes UTF-8 y C-Eval 15 materias (208 preguntas, 4 opciones):
+
+| Modelo | Parámetros | C-Eval BPB ↓ | Prosa BPB ↓ | QA BPB ↓ | C-Eval 15科 ↑ |
+|---|---:|---:|---:|---:|---:|
+| Qwen2.5-0.5B (referencia, 18T) | 494,0M | 1,0087 | 0,6972 | 0,6902 | 37,50 % |
+| miniHong-68M-Base (1,5B) | 68,4M | 1,3264 | 0,8097 | 0,7987 | 28,37 % |
+| UER-GPT2-Chinese-102M | 102,1M | 1,5185 | 0,9166 | 1,0296 | 23,56 % |
+| UER-GPT2-Distil-60M | 59,5M | 1,5787 | 0,9766 | 1,1055 | 21,15 % |
+| MiniMind2-104M (SFT) | 104,0M | 1,6231 | 0,8416 | 1,6434 | 25,96 % |
+| Wenzhong-GPT2-110M | 124,5M | 1,6836 | 1,0092 | 1,1298 | 27,88 % |
+| MiniMind3-64M (SFT) | 63,9M | 1,7685 | 0,9412 | 1,2265 | 29,81 % |
+| MiniMind3-MoE-200M (SFT) | 198,4M | 1,8333 | 0,9401 | 1,2779 | 25,96 % |
+| MiniMind2-Small-26M (SFT) | 25,8M | 1,8809 | 0,9624 | 1,8545 | 30,77 % |
+| SmolLM2-360M (inglés) | 361,8M | 1,8951 | 1,2211 | 1,2466 | 26,44 % |
+| SmolLM2-135M (inglés) | 134,5M | 2,0178 | 1,3199 | 1,3420 | 20,19 % |
+| Pythia-70M-Deduped (inglés) | 70,4M | 2,7313 | 1,9611 | 1,8655 | 24,04 % |
+| CKIP-GPT2-Chinese-102M (tradicional) | 102,1M | 4,2229 | 3,9572 | 3,6743 | 17,31 % |
+
+Benchmarks públicos en chino (misma metodología, causal estricto):
+
+| Modelo | Parámetros | Wiki-ZH BPB ↓ | CLUE-CHID ↑ | CLUE-C3 ↑ | C-Eval 52科 ↑ |
+|---|---:|---:|---:|---:|---:|
+| miniHong-68M-Base | 68,4M | 1,5758 | 40,83 % | 38,67 % | 29,65 % |
+| MiniMind3-64M (SFT) | 63,9M | 2,2425 | 22,08 % | 39,00 % | 27,24 % |
+| MiniMind2-104M (SFT) | 104,0M | 3,1363 | 32,08 % | 39,67 % | 26,92 % |
+| UER-GPT2-Chinese-102M | 102,1M | 1,2600 | 57,08 % | 42,67 % | 27,56 % |
+| Qwen2.5-0.5B (referencia) | 494,0M | 1,1267 | 63,75 % | 50,67 % | 36,86 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, unos 274 MB de pesos; en fp16/bf16, unos 137 MB; en int8, unos 68 MB. El repositorio ocupa 0,3 GB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM sirve; T4, RTX 3060, RTX 4090, A100 o H100 son sobradas. El autor entreno en Kaggle con T4 x2 en unas 24 horas.
-- Cabe en GPU de consumo y en CPU: si, con margen amplio, incluidas GPUs integradas y Raspberry Pi en cuantizacion de 8 bits.
-- Opciones de despliegue: PyTorch nativo (script generate.py del repositorio); llama.cpp, Ollama, vLLM o TGI requeririan conversion y no se documentan en la informacion disponible.
-- Latencia y throughput: no disponibles de forma medida; por tamano, se espera decodificacion en decenas o cientos de tokens por segundo en GPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: los pesos en safetensors ocupan ~0,3 GB en FP32; en BF16/FP16 serían ~137 MB y en cuantización de 8 bits ~68 MB. La VRAM efectiva depende del tamaño de lote y de la longitud de contexto, no documentada.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100, H100, T4, etc.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU (inferencia lenta).
+- Opciones de despliegue: no se documentan integraciones oficiales con vLLM, llama.cpp, Ollama o TGI. Al ser un transformer con arquitectura personalizada (bucle, Engram, mHC), el despliegue requeriría cargar los pesos en PyTorch con el código del autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | C-Eval BPB | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (C-Eval 15科) | Licencia | Disponibilidad |
 |---|---:|---|---:|---|---|
-| miniHong-68M-Base | 68,4M | no disponible | 1,3264 | MIT | Hugging Face |
-| MiniMind3-64M | 63,9M | no disponible | 1,7685 | no disponible en la informacion | Hugging Face (SFT) |
-| UER-GPT2-Chinese-102M | 102,1M | no disponible | 1,5185 | no disponible en la informacion | Hugging Face |
-| SmolLM2-135M | 134,5M | no disponible | 2,0178 | no disponible en la informacion | Hugging Face |
+| miniHong-68M-Base | 68,4M | No disponible | 28,37 % | MIT | Hugging Face |
+| UER-GPT2-Chinese-102M | 102,1M | GPT-2 estándar (1024 típico) | 23,56 % | No disponible en la información | Hugging Face |
+| MiniMind3-64M (SFT) | 63,9M | No disponible | 29,81 % | No disponible en la información | Hugging Face |
+| Wenzhong-GPT2-110M | 124,5M | GPT-2 estándar (1024 típico) | 27,88 % | No disponible en la información | Hugging Face |
+| Qwen2.5-0.5B | 494,0M | 32.768 típico | 37,50 % | Apache 2.0 (referencia) | Hugging Face |
 
-Frente a MiniMind3-64M, de tamano casi identico, miniHong reporta mejor BPB pero peor exactitud en C-Eval (28,37% frente a 29,81%); conviene tener en cuenta que MiniMind3 se distribuye como modelo ajustado por instrucciones. Frente a UER-GPT2-Chinese-102M, un 50% mas grande, la ventaja en BPB es clara. La comparacion con SmolLM2-135M es menos justa porque este ultimo esta entrenado principalmente en ingles.
+miniHong-68M-Base destaca en BPB de texto chino frente a modelos de tamaño similar o superior (UER-GPT2-Chinese-102M, MiniMind2-104M, Wenzhong-GPT2-110M), con la salvedad de que varios de los modelos comparados son versiones SFT, lo que penaliza su BPB en texto general. En precisión de C-Eval 15 materias, MiniMind3-64M (SFT) queda ligeramente por encima, mientras que en C-Eval 52 materias miniHong supera a MiniMind3-64M y MiniMind2-104M.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin alineamiento: no sigue instrucciones de forma fiable, no tiene formato de chat ni rechazo de peticiones daninas.
-- Riesgo alto de alucinacion y de afirmaciones factuales incorrectas por su capacidad limitada (68M de parametros).
-- Sesgos derivados del corpus de preentrenamiento chino, no auditados ni documentados por el autor.
-- Cobertura linguistica restringida al chino; el rendimiento en otros idiomas no esta evaluado.
-- Longitud de contexto no publicada; no debe asumirse una ventana larga.
-- Los benchmarks son autoinformados, con metodologia descrita pero sin replicacion independiente; tratar las cifras con cautela.
-- Licencia MIT permite uso comercial, modificacion y redistribucion, pero el autor no ofrece garantias ni soporte.
-- Sin cuantizaciones publicadas (GGUF, AWQ, GPTQ); el despliegue en llama.cpp u Ollama requiere conversion propia.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validacion por la comunidad.
+- Es un modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable ni mantiene conversaciones; requiere SFT o ajuste adicional para uso interactivo.
+- Solo soporta chino; no hay capacidades multilingües documentadas.
+- La longitud de contexto no está especificada en la información disponible, lo que impide garantizar su comportamiento en contextos largos.
+- Riesgo de alucinación elevado por el tamaño reducido (68M) y por el volumen de entrenamiento (1,5B tokens, muy por debajo de los modelos de referencia).
+- Sesgos: no se documentan análisis específicos de sesgos; al entrenarse solo en chino, puede reflejar sesgos culturales y lingüísticos del corpus.
+- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte.
+- El despliegue requiere el código de la arquitectura personalizada (bucle, Engram, mHC, LoRA por bucle); no hay soporte documentado en frameworks estándar como vLLM, llama.cpp u Ollama.
+- Las métricas de benchmarking proceden del propio autor; no hay validación independiente publicada.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la comunidad de usuarios es inexistente y no hay evidencia externa de robustez en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/84390980539048a/miniHong-68M-Base
-- Resultados de ablacion citados en la model card: eval_results/ablation_20m_iso_param.json (ruta dentro del repositorio)
-- Informe de benchmarks entre pares: eval_results/peer_bench_report.json (ruta dentro del repositorio)
-- Script de evaluacion: scripts/bench_peer_models.py (ruta dentro del repositorio)
-- Conjunto de evaluacion C-Eval: https://github.com/hkust-nlp/ceval
-- Paper de referencia sobre Engram: no disponible en la informacion proporcionada
-- Paper de referencia sobre NorMuon: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/84390980539048a/miniHong-68M-Base
+- Resultados de ablación: eval_results/ablation_20m_iso_param.json (en el repositorio)
+- Resultados de benchmarking entre pares: eval_results/peer_bench_report.json (en el repositorio)
+- Resultados de benchmarks públicos: eval_results/auth_bench_report.json (en el repositorio)
+- Script de benchmarking entre pares: scripts/bench_peer_models.py (en el repositorio)
+- Script de benchmarks públicos: scripts/bench_authoritative.py (en el repositorio)

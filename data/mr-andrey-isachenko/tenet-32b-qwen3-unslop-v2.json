@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-32B-Qwen3-Unslop-v2",
   "created_at": "2026-11-21T11:41:00.000Z",
-  "updated_at": "2026-12-11T10:42:01.000Z",
+  "updated_at": "2026-12-18T11:38:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

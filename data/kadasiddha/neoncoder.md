@@ -2,117 +2,115 @@
 
 ## Resumen
 
-neoncoder no es un modelo de lenguaje, sino un motor de inferencia escrito en C11 (unas 7.000 líneas, sin dependencias más allá de libc) con kernels ARM NEON escritos a mano, orientado a macOS sobre Apple Silicon y a Linux AArch64. Lo desarrolla Kadasiddha y su repositorio de Hugging Face funciona como escaparate de referencia: aloja las mediciones comparativas frente a llama.cpp ejecutando modelos de código de terceros (Qwen2.5-Coder en sus variantes 0.5B, 1.5B, 3B y 7B, DeepSeek-Coder-1.3B-Instruct y GLM-4-9B-0414) en formato GGUF.
+neoncoder no es un modelo de lenguaje, sino un motor de inferencia escrito en C11 (unas 8.300 líneas, binario de 0,3 MB y sin dependencias más allá de libc) con kernels ARM NEON escritos a mano para macOS sobre Apple Silicon y Linux AArch64. El repositorio de Hugging Face `Kadasiddha/neoncoder` actúa como escaparate de benchmarks: no contiene pesos, solo documentación comparativa sobre cómo ejecuta GGUF de terceros (Qwen2.5-Coder-Instruct, Qwen3-0.6B/1.7B/4B, DeepSeek-Coder-1.3B-Instruct y GLM-4-9B-0414) frente a llama.cpp en la misma máquina.
 
-El problema que aborda es el coste de memoria y de tiempo de arranque de los motores de inferencia convencionales en hardware ARM sin GPU dedicada. Según las cifras publicadas por el autor, el pico de RSS es del 44-57% del de llama.cpp (4,15 GB frente a 8,72 GB con el 7B en Q4_0) gracias a mapear los pesos en memoria y reempaquetar las matrices int8 in situ, y el tiempo de carga baja de 1,64 s a 0,69 s en el mismo equipo.
+El problema que aborda es el consumo de memoria y el tiempo de arranque en inferencia CPU sobre ARM: según las mediciones publicadas en un MacBook Air M1 de 16 GB, el pico de RSS es del 43-57 % del de llama.cpp (4,15 GB frente a 8,72 GB para un 7B en Q4_0) y la carga del 7B tarda 0,69 s frente a 1,64 s, gracias a que los pesos se mapean en memoria y se reempaquetan in situ.
 
-Es relevante ahora porque demuestra que un motor mínimo y específico para una arquitectura puede igualar en velocidad de generación (92-102% de llama.cpp) y superar en procesado de prompt en algunos casos concretos (113% con DeepSeek-Coder-1.3B en Q8_0), además de incorporar decodificación especulativa con un draft de 0,5B que acelera el 7B entre 1,7 y 1,8 veces en código. El repositorio no contiene pesos: la licencia MIT cubre solo el código del motor, y cada modelo conserva la suya.
+Su relevancia es de nicho pero concreta: para desarrolladores que quieran ejecutar modelos de código en portátiles Apple Silicon o servidores ARM64 sin GPU, con un modo `--precise` que reduce el error frente a una referencia float64 a unos 5e-12 de KL, decodificación especulativa con un draft de 0,5B (1,7-1,8x más rápido en código con el 7B) y una API compatible con OpenAI en el puerto 8080.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de inferencia en C11 con kernels ARM NEON; ejecuta transformers decoder-only en GGUF |
-| Parametros totales | no disponible (el repositorio no contiene pesos; se han probado modelos de 0,5B a 9B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (se han validado prompts de hasta 2.686 tokens) |
-| Tipos de cuantizacion | Q4_0 y Q8_0 (soportados en las mediciones publicadas); sin datos sobre otros tipos |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (solo el codigo del motor); los pesos de cada modelo mantienen su licencia propia |
-| Formato de pesos | GGUF |
+| Arquitectura | No aplica: es un motor de inferencia en C11 con kernels ARM NEON; soporta arquitecturas de modelo `qwen2`, `qwen3` (con query/key norm por cabeza y head size explícito), DeepSeek-Coder y GLM-4 |
+| Parametros totales | No aplica (los modelos ejecutables van de 0,5B a 9B) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | GGUF Q4_0, Q8_0 y Q4_K_M (con kernels nuevos Q4_K/Q6_K); soporte más amplio delegado en llama.cpp |
+| Idiomas soportados | No disponible |
+| Licencia | MIT (cubre únicamente el código de neoncoder; cada modelo conserva su propia licencia) |
+| Formato de pesos | GGUF (los pesos no se distribuyen en este repositorio) |
 
 ## Arquitectura y entrenamiento
 
-neoncoder es un runtime de inferencia, no un modelo entrenado, por lo que no hay dataset, tokens de entrenamiento ni fases de RLHF o DPO que describir. Su diseño se apoya en tres decisiones técnicas: kernels NEON escritos a mano para las operaciones matriciales del transformer, mapeo en memoria del archivo GGUF con reempaquetado in situ de las matrices int8 al arrancar (lo que mantiene una sola copia de los pesos y explica el ahorro de memoria), y un modo `--precise` que mantiene activaciones y caché de atención en fp32, acercándose al cálculo de referencia en float64 unas 10.000 veces más que el modo por defecto.
+neoncoder es un motor de inferencia sin dependencias externas: C11 puro, compilación con `make` en unos 3 s, binario de 0,3 MB y enlazado solo contra libc. Implementa kernels NEON a mano para las operaciones de cuantización y matmul, mapea los pesos GGUF en memoria y los reempaqueta en el sitio, lo que explica el menor RSS. Incluye dos modos de precisión: el modo por defecto y `--precise`, que según el autor se aproxima a una referencia float64 unas 10.000 veces más que el camino por defecto de cualquiera de los dos motores (KL ~1e-12 en Qwen2.5-Coder). También implementa decodificación especulativa con un draft de 0,5B, que acelera el 7B entre 1,7 y 1,8x en prompts de código.
 
-El modo por defecto almacena la caché de atención en fp16. El motor incluye decodificación especulativa mediante el flag `--draft`, usando Qwen2.5-Coder-0.5B como modelo borrador para acelerar el 7B. Expone además un servidor con API compatible con OpenAI en 127.0.0.1:8080 mediante el subcomando `serve`. El binario resultante ocupa 0,2 MB y compila con `make` en unos 3 segundos.
+No hay entrenamiento ni dataset asociado: el repositorio no publica pesos. Las cifras de rendimiento se obtuvieron en un MacBook Air (M1, 2020) con 16 GB de RAM y SSD de 512 GB, macOS 27.2.1, modo de bajo consumo desactivado y 4 hilos para ambos motores, comparando contra llama.cpp b12845 con backend CPU. El propio autor advierte que llama.cpp sigue siendo mejor opción para aceleración por GPU, mayor cobertura de modelos y cuantizaciones, y el procesamiento de prompt más rápido en Q4_0.
 
 ## Capacidades
 
-- Inferencia de modelos decoder-only en formato GGUF sobre CPU ARM (Apple Silicon y AArch64 Linux).
-- Ejecución de modelos de código: Qwen2.5-Coder (0.5B, 1.5B, 3B, 7B), DeepSeek-Coder-1.3B-Instruct y GLM-4-9B-0414.
-- Modo chat interactivo (`--chat`) y modo prompt único.
-- Servidor HTTP con API compatible con OpenAI (`serve`), lo que permite integrarlo con clientes existentes.
-- Decodificación especulativa con modelo borrador (`--draft`), con salida idéntica a la decodificación greedy simple según el autor.
-- Modo de precisión elevada (`--precise`) para reproducir con alta fidelidad el cálculo en float64 del modelo cuantizado.
-- Procesado de prompts largos (validado con 2.686 tokens).
-- Sin dependencias externas más allá de libc; compilación con `make`.
-- No soporta aceleración por GPU, ni visión, ni audio, ni tool calling nativo del motor (dependería del modelo cargado y del formato de prompt).
+- Inferencia de modelos de código y de propósito general en GGUF: Qwen2.5-Coder-Instruct (0.5B, 1.5B, 3B, 7B), Qwen3 (0.6B, 1.7B, 4B), DeepSeek-Coder-1.3B-Instruct y GLM-4-9B-0414.
+- Modo chat interactivo (`--chat`) y modo servidor con API compatible con OpenAI en `127.0.0.1:8080`.
+- Decodificación especulativa con modelo draft de 0,5B.
+- Modo `--precise` de alta fidelidad numérica frente a referencia float64.
+- Soporte de arquitecturas con detalles específicos: `qwen3` con normalización query/key por cabeza y head size explícito.
+- Ejecución exclusivamente en CPU sobre ARM64: Apple Silicon (macOS) y AArch64 Linux con NEON.
+- Sin soporte de visión, audio, tool calling propio ni agentes: esas capacidades dependerían del modelo GGUF cargado, no del motor.
 
 ## Casos de uso
 
-- Inferencia local de asistentes de código en MacBook con Apple Silicon: cargar Qwen2.5-Coder-7B en Q4_0 ocupa 4,15 GB de pico, lo que deja margen en equipos de 16 GB frente a los 8,72 GB de llama.cpp en el mismo escenario.
-- Servicio de completado de código en red local: el subcomando `serve` expone una API compatible con OpenAI, de modo que editores e IDE que ya hablan ese protocolo pueden apuntar a 127.0.0.1:8080 sin adaptadores.
-- Despliegue en servidores AArch64 Linux sin GPU: al compilar con `make` y no requerir más que libc, encaja en imágenes de contenedor mínimas y en entornos edge basados en ARM.
-- Generación de código en pipelines de CI: con arranque de 0,69 s para el 7B, el coste de levantar el motor por trabajo es bajo comparado con los 1,64 s de llama.cpp.
-- Aceleración de modelos grandes con borrador pequeño: usar Qwen2.5-Coder-0.5B como draft para el 7B multiplica por 1,7-1,8 la velocidad en código, útil en sesiones interactivas donde la latencia percibida importa.
-- Validación numérica de cuantizaciones: el modo `--precise` permite comparar la salida del modelo cuantizado contra una referencia float64 con un error relativo del orden de 0,0001%, adecuado para auditar el impacto de Q4_0 o Q8_0.
-- Experimentación docente o de investigación sobre motores de inferencia: 7.000 líneas de C11 y un binario de 0,2 MB hacen viable leer y modificar el código completo.
+- Ejecución local de asistentes de código en portátiles Apple Silicon: cargar `qwen2.5-coder-7b-instruct-q4_0.gguf` con 4,15 GB de pico de memoria permite trabajar en un M1 de 16 GB dejando RAM libre para el IDE, algo inviable con los 8,72 GB de llama.cpp en el mismo equipo.
+- Servicio HTTP local para plugins de editor: `./neoncoder serve -m modelo.gguf` expone una API compatible con OpenAI en 127.0.0.1:8080, de modo que extensiones de VS Code o similares que ya hablan el protocolo OpenAI pueden apuntar a ella sin cambios.
+- Autocompletado y generación de fragmentos en CI de proyectos pequeños: con 146,7 tok/s de generación en Qwen2.5-Coder-0.5B Q4_0 y 0,38 GB de RSS, se pueden lanzar tareas de generación de tests o resúmenes de diff en runners ARM64 sin GPU.
+- Inferencia en servidores AArch64 Linux (por ejemplo, instancias ARM en cloud): el binario de 0,3 MB sin dependencias más allá de libc se despliega sin contenedores ni cadenas de librerías, con carga de 0,69 s para un 7B.
+- Evaluación reproducible de cuantizaciones: el modo `--precise` con KL ~1e-12 frente a float64 sirve para medir el error real introducido por Q4_0, Q8_0 o Q4_K_M en un modelo dado, separando el error de cuantización del error del motor.
+- Generación acelerada con decodificación especulativa en tareas de código: con un draft de 0,5B, el 7B rinde 1,7-1,8x más rápido en prompts de código, útil en bucles de refactorización o generación de documentación.
+- Prototipado de motores de inferencia: 8.300 líneas de C11 con kernels NEON comentados y benchmarks frente a llama.cpp lo convierten en una base de estudio para quien quiera implementar su propio runtime.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en un MacBook Air M1 (2020), 16 GB de RAM, macOS 27.2.1, 4 hilos, backend CPU de llama.cpp b12845. Porcentajes: neoncoder como proporción de llama.cpp.
+Rendimiento medido en MacBook Air M1 (2020), 16 GB, 4 hilos, llama.cpp b12845 (CPU). Porcentajes: neoncoder como porcentaje de llama.cpp.
 
-| Modelo | Quant | Tamano | Prompt pp512 (tok/s) | Generacion tg128 (tok/s) | Carga (s) | Memoria pico (GB) |
+| Modelo | Quant | Fichero | Prompt pp512 (tok/s) neoncoder / llama.cpp | Generación tg128 (tok/s) neoncoder / llama.cpp | Carga neoncoder / llama.cpp | Pico de memoria neoncoder / llama.cpp |
 |---|---|---|---|---|---|---|
-| Qwen2.5-Coder-0.5B | Q4_0 | 0,43 GB | 900 / 1090 (83%) | 146,7 / 152,2 (96%) | 0,09 / 0,28 | 0,38 / 0,83 |
-| Qwen2.5-Coder-1.5B | Q4_0 | 1,07 GB | 262 / 274 (96%) | 53,8 / 58,2 (92%) | 0,16 / 0,45 | 0,96 / 2,05 |
-| Qwen2.5-Coder-3B | Q4_0 | 2,00 GB | 117 / 130 (90%) | 29,7 / 30,7 (97%) | 0,31 / 0,84 | 1,85 / 3,87 |
-| Qwen2.5-Coder-7B | Q4_0 | 4,43 GB | 45 / 55 (81%) | 13,3 / 13,9 (96%) | 0,69 / 1,64 | 4,15 / 8,72 |
-| DeepSeek-Coder-1.3B | Q8_0 | 1,43 GB | 282 / 249 (113%) | 42,5 / 41,5 (102%) | 0,25 / 1,57 | 1,38 / 3,14 |
-| GLM-4-9B-0414 | Q4_0 | 5,48 GB | 30 / 38 (80%) | 10,3 / 10,9 (94%) | 2,04 / 4,23 | 5,14 / 8,96 |
+| Qwen2.5-Coder-0.5B | Q4_0 | 0,43 GB | 900 / 1090 (83 %) | 146,7 / 152,2 (96 %) | 0,09 s / 0,28 s | 0,38 GB / 0,83 GB |
+| Qwen2.5-Coder-1.5B | Q4_0 | 1,07 GB | 262 / 274 (96 %) | 53,8 / 58,2 (92 %) | 0,16 s / 0,45 s | 0,96 GB / 2,05 GB |
+| Qwen2.5-Coder-3B | Q4_0 | 2,00 GB | 117 / 130 (90 %) | 29,7 / 30,7 (97 %) | 0,31 s / 0,84 s | 1,85 GB / 3,87 GB |
+| Qwen2.5-Coder-7B | Q4_0 | 4,43 GB | 45 / 55 (81 %) | 13,3 / 13,9 (96 %) | 0,69 s / 1,64 s | 4,15 GB / 8,72 GB |
+| DeepSeek-Coder-1.3B | Q8_0 | 1,43 GB | 282 / 249 (113 %) | 42,5 / 41,5 (102 %) | 0,25 s / 1,57 s | 1,38 GB / 3,14 GB |
+| GLM-4-9B-0414 | Q4_0 | 5,48 GB | 30 / 38 (80 %) | 10,3 / 10,9 (94 %) | 2,04 s / 4,23 s | 5,14 GB / 8,96 GB |
+| Qwen3-0.6B | Q8_0 | 0,64 GB | 739 / 771 (96 %) | 88,7 / 86,2 (103 %) | 0,11 s / 0,76 s | 0,67 GB / 1,57 GB |
+| Qwen3-1.7B | Q8_0 | 1,83 GB | 283 / 290 (98 %) | 31,7 / 31,1 (102 %) | 0,38 s / 2,32 s | 1,86 GB / 3,78 GB |
 
-Precisión frente a referencia float64 (error relativo de logits, KL media, top-1):
+Precisión numérica (logits de un prompt de código de 34 tokens, 57 para DeepSeek, GLM-4 y Qwen3, frente a un cálculo float64 exacto del mismo modelo cuantizado):
 
-| Modelo | neoncoder por defecto | neoncoder `--precise` | llama.cpp por defecto | Mismo siguiente token que llama.cpp |
+| Modelo | neoncoder por defecto: error / KL / top-1 | neoncoder `--precise`: error / KL | llama.cpp por defecto: error / KL / top-1 | Mismo siguiente token que llama.cpp |
 |---|---|---|---|---|
-| Qwen2.5-Coder-0.5B | 1,9% / 1,5e-03 / 100% | 0,00009% / 5e-12 | 2,1% / 2,8e-03 / 100% | 100% |
-| Qwen2.5-Coder-1.5B | 1,3% / 1,2e-03 / 100% | 0,00007% / 5e-12 | 1,6% / 6,8e-04 / 100% | 100% |
-| Qwen2.5-Coder-3B | 3,3% / 2,1e-03 / 100% | 0,00010% / 3e-12 | 3,3% / 1,7e-03 / 97% | 97% |
-| Qwen2.5-Coder-7B | 1,1% / 8,7e-05 / 100% | 0,00006% / 9e-13 | 1,6% / 2,2e-04 / 100% | 100% |
-| DeepSeek-Coder-1.3B | 1,7% / 8,5e-05 / 100% | 0,00010% / 4e-13 | 2,4% / 1,0e-04 / 100% | 100% |
-| GLM-4-9B-0414 | 2,1% / 8,5e-05 / 100% | 0,00010% / 2e-13 | 2,8% / 1,2e-04 / 100% | 100% |
+| Qwen2.5-Coder-0.5B | 1,9 % / 1,5e-03 / 100 % | 0,00009 % / 5e-12 | 2,1 % / 2,8e-03 / 100 % | 100 % |
+| Qwen2.5-Coder-1.5B | 1,3 % / 1,2e-03 / 100 % | 0,00007 % / 5e-12 | 1,6 % / 6,8e-04 / 100 % | 100 % |
+| Qwen2.5-Coder-3B | 3,3 % / 2,1e-03 / 100 % | 0,00010 % / 3e-12 | 3,3 % / 1,7e-03 / 97 % | 97 % |
+| Qwen2.5-Coder-7B | 1,1 % / 8,7e-05 / 100 % | 0,00006 % / 9e-13 | 1,6 % / 2,2e-04 / 100 % | 100 % |
+| DeepSeek-Coder-1.3B | 1,7 % / 8,5e-05 / 100 % | 0,00010 % / 4e-13 | 2,4 % / 1,0e-04 / 100 % | 100 % |
 
-No se han publicado resultados de benchmarks de calidad de los modelos (MMLU, HumanEval, GSM8K) en la informacion disponible; las cifras anteriores miden el motor, no la capacidad de los modelos.
+Datos adicionales: Qwen3-4B en Q4_K_M presenta KL 3,2e-04 frente a 8,4e-03 de llama.cpp en modo por defecto, top-1 del 100 % frente al 98 %, generación 21,7 frente a 21,3 tok/s, memoria 2,53 frente a 5,34 GB y carga 0,03 frente a 2,89 s; su velocidad de procesamiento de prompt está pendiente de remedición tras los nuevos kernels Q4_K/Q6_K. En Qwen3, el autor atribuye el mayor error del modo por defecto (respecto a Qwen2.5) a las activaciones del modelo, no al motor.
 
 ## Requisitos de hardware
 
-- Plataformas soportadas: macOS sobre Apple Silicon y Linux AArch64; requiere CPU con extensiones NEON.
-- Memoria: el pico medido va de 0,38 GB (0.5B Q4_0) a 5,14 GB (GLM-4-9B Q4_0); el 7B Q4_0 necesita 4,15 GB, por lo que cabe en equipos de 8 GB o más.
-- Cabe en GPU de consumo solo si se usa otro motor: neoncoder no ofrece backend GPU.
-- GPU recomendadas: no aplica; el motor es exclusivamente CPU. Para aceleración por GPU, el autor recomienda llama.cpp.
-- Despliegue: binario único compilado con `make`; servidor integrado con API compatible con OpenAI en 127.0.0.1:8080. No se documenta integración con vLLM, TGI, Ollama ni llama.cpp.
-- Rendimiento de referencia en M1: 13,3 tok/s de generación con el 7B Q4_0 y 146,7 tok/s con el 0.5B; con decodificación especulativa (draft 0.5B) el 7B alcanza 1,7-1,8 veces esa velocidad en código y 1,25 veces en prosa.
-- Otras máquinas darán cifras distintas; el autor solo publica mediciones del MacBook Air M1.
+- Plataforma obligatoria: CPU ARM64 con NEON (Apple Silicon en macOS o AArch64 Linux). No hay backend GPU.
+- VRAM: no aplica; el consumo es de RAM del sistema. Pico de RSS medido: 0,38 GB (0.5B Q4_0), 0,96 GB (1.5B Q4_0), 1,85 GB (3B Q4_0), 4,15 GB (7B Q4_0), 5,14 GB (GLM-4-9B Q4_0), 2,53 GB (Qwen3-4B Q4_K_M).
+- GPU recomendadas: no aplica; el motor es solo CPU. Para GPU conviene llama.cpp u otro backend.
+- Cabe en cualquier Apple Silicon con RAM suficiente: un M1 de 16 GB ejecuta con holgura modelos de hasta 7B en Q4_0 y GLM-4-9B en Q4_0; un equipo de 8 GB se limita a modelos de 0,5B-3B en Q4_0.
+- Despliegue: binario único compilado con `make`; modo CLI (`--chat`, `-p`), modo servidor con API compatible con OpenAI en 127.0.0.1:8080. No hay integración con vLLM, TGI ni Ollama.
+- Throughput medido (M1, 4 hilos): hasta 900 tok/s de prompt en 0.5B Q4_0 y 146,7 tok/s de generación; 45 tok/s de prompt y 13,3 tok/s de generación en 7B Q4_0; 30/10,3 tok/s en GLM-4-9B Q4_0.
+- Latencia de arranque: 0,09 s (0.5B) a 2,04 s (GLM-4-9B).
 
 ## Comparativa con modelos similares
 
-Comparación de motores de inferencia para GGUF en CPU:
-
-| Motor | Lenguaje / dependencias | Aceleracion GPU | Cuantizaciones | Memoria pico (7B Q4_0) | Carga (7B) | Licencia |
+| Motor | Plataformas | Backend GPU | Formatos y cuantizaciones | Memoria (7B Q4_0) | Carga (7B Q4_0) | Licencia |
 |---|---|---|---|---|---|---|
-| neoncoder | C11, solo libc, 0,2 MB | No | Q4_0, Q8_0 (documentadas) | 4,15 GB | 0,69 s | MIT |
-| llama.cpp | C/C++, amplio ecosistema | Si (CUDA, Metal, Vulkan) | Amplio catalogo | 8,72 GB | 1,64 s | MIT |
-| Ollama | Go sobre llama.cpp | Si, via llama.cpp | Las de llama.cpp | Similar a llama.cpp | Similar a llama.cpp | MIT |
+| neoncoder | macOS Apple Silicon, AArch64 Linux | No | GGUF Q4_0, Q8_0, Q4_K_M (cobertura limitada) | 4,15 GB | 0,69 s | MIT |
+| llama.cpp | Multiplataforma (x86, ARM, macOS, Linux, Windows) | Sí (CUDA, Metal, Vulkan y otros) | GGUF amplio, decenas de cuantizaciones | 8,72 GB | 1,64 s | MIT |
+| MLX | Apple Silicon | Metal | Pesos MLX (no GGUF) | No disponible | No disponible | MIT |
 
-En velocidad de generación neoncoder queda en el 92-102% de llama.cpp y en procesado de prompt entre el 80% y el 113%. Su ventaja está en memoria y tiempo de arranque; su desventaja, en cobertura de modelos, cuantizaciones y ausencia de GPU. No se dispone de datos para comparar con otros motores ARM específicos.
+Frente a llama.cpp, neoncoder gana en memoria (43-57 % del RSS), tiempo de carga (0,69 s frente a 1,64 s en el 7B) y precisión en modo `--precise`, y empata o supera en generación (96-103 %), pero pierde en procesamiento de prompt en Q4_0 (80-96 %) y carece de backend GPU y de cobertura amplia de cuantizaciones. No se dispone de datos de MLX en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es una página de referencia del motor; los GGUF deben descargarse de los repositorios originales de cada modelo.
-- La licencia MIT cubre únicamente el código de neoncoder; el uso comercial de cada modelo depende de su licencia propia (Qwen, DeepSeek, GLM), que hay que verificar por separado.
-- Solo hay backend CPU para ARM; no hay soporte de GPU, x86 ni otras arquitecturas.
-- La cobertura de cuantizaciones documentada se limita a Q4_0 y Q8_0; no se confirma soporte de K-quants, IQ-quants ni otros formatos.
-- El modo por defecto guarda la caché de atención en fp16, lo que introduce desviaciones frente al cálculo exacto (error relativo de logits del 1,1-3,3% según modelo); para auditorías numéricas hay que usar `--precise`.
-- Las cifras de rendimiento proceden de un único equipo (MacBook Air M1, 16 GB) y no son extrapolables a otros chips, incluidos M2, M3 o servidores AArch64.
-- No hay datos publicados sobre sesgos, tasas de alucinación ni calidad multilingüe, porque dependen del modelo cargado y no del motor.
-- Proyecto con 0 descargas y 0 likes en el momento de la consulta; madurez y mantenimiento a largo plazo no verificables.
-- No se documentan límites máximos de contexto del motor más allá de la prueba con 2.686 tokens.
+- El repositorio no contiene pesos: es documentación y benchmarks de un motor. Los modelos descargados se rigen por sus propias licencias (Qwen3 es Apache 2.0 según la model card; el resto debe consultarse en su página).
+- Solo CPU ARM64 con NEON: no funciona en x86, ni en ARM sin NEON, ni con aceleración GPU.
+- Cobertura de cuantizaciones limitada a Q4_0, Q8_0 y Q4_K_M (Q4_K/Q6_K en desarrollo); el autor recomienda llama.cpp para el resto de formatos.
+- Procesamiento de prompt más lento que llama.cpp en todos los modelos Q4_0 medidos (80-96 %).
+- Todas las cifras proceden de un único equipo (MacBook Air M1, 16 GB, 4 hilos) y de un solo autor; no hay verificación independiente publicada.
+- El modo por defecto introduce error de cuantización mayor que `--precise` (KL 1e-3 a 1e-5 frente a ~1e-12); para tareas sensibles a la precisión numérica hay que usar `--precise`, con el coste de velocidad correspondiente.
+- La divergencia de texto greedy frente a llama.cpp se produce en empates cercanos: 3 de 5 prompts idénticos en el 7B y 341 de 546 tokens iguales en el 0.5B.
+- No hay datos sobre sesgos, alucinación o idiomas: dependen exclusivamente del modelo GGUF cargado.
+- La API compatible con OpenAI se sirve en 127.0.0.1:8080; no se documentan autenticación ni opciones de exposición en red.
+- Proyecto con 0 descargas y 0 likes en el momento de la consulta: madurez y soporte comunitario no verificables.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Kadasiddha/neoncoder
-- Codigo fuente del motor: https://github.com/Kadasiddha/neoncoder
-- Qwen2.5-Coder-7B-Instruct GGUF: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF
-- Grafico de tokens por modelo: https://raw.githubusercontent.com/Kadasiddha/neoncoder/main/docs/images/tokens_per_model_light.svg
-- Grafico de tokens frente a tamano: https://raw.githubusercontent.com/Kadasiddha/neoncoder/main/docs/images/tokens_vs_size_light.svg
+- Código fuente: https://github.com/Kadasiddha/neoncoder
+- GGUF de Qwen2.5-Coder-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF
+- Gráfica de tokens por modelo: https://raw.githubusercontent.com/Kadasiddha/neoncoder/main/docs/images/tokens_per_model_light.svg
+- Gráfica de tokens frente a tamaño: https://raw.githubusercontent.com/Kadasiddha/neoncoder/main/docs/images/tokens_vs_size_light.svg

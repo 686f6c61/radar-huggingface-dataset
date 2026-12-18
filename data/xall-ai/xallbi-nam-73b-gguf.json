@@ -67,6 +67,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Code Synthesis (HumanEval)",
+      "dataset": "EvalPlus HumanEval (164/164)",
+      "metric": "HumanEval Base (%)",
+      "value": 98.17
+    },
+    {
+      "task": "Code Synthesis (HumanEval)",
+      "dataset": "EvalPlus HumanEval (164/164)",
+      "metric": "HumanEval+ 80x Strict (%)",
+      "value": 92.68
+    },
+    {
+      "task": "Long-Context Needle Recall (1M Native)",
+      "dataset": "XaLL MoA 7-Axis Adversarial Benchmark",
+      "metric": "DeltaNet Long-Context Recall (%)",
+      "value": 100
+    }
+  ],
   "sources": []
 }

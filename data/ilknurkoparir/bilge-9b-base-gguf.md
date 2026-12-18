@@ -2,89 +2,99 @@
 
 ## Resumen
 
-Bilge-9B-base-gguf es una reedición en formato GGUF del modelo base BILGEM-AI/Bilge-9B-base, publicado originalmente por TÜBİTAK BİLGEM (Instituto de Investigación en Tecnologías de la Información y la Comunicación del Consejo de Investigación Científica y Tecnológica de Turquía). El repositorio, alojado por el usuario ilknurkoparir, ofrece conversiones cuantizadas del modelo original para su uso con llama.cpp y otros motores compatibles con GGUF.
+Bilge-9B-Base GGUF es una conversión no oficial al formato GGUF del modelo BILGEM-AI/Bilge-9B-base, publicado originalmente por TÜBİTAK BİLGEM. El repositorio lo mantiene el usuario ilknurkoparir y distribuye dos variantes cuantizadas (Q4_K_M y F16) listas para su uso con llama.cpp y otros motores compatibles con GGUF. El modelo base cuenta con 9.031.693.312 parámetros y está orientado al idioma turco (etiqueta de idioma `tr`).
 
-El modelo cuenta con aproximadamente 9.031 millones de parámetros (9,03 B) y está orientado al idioma turco (`tr`), lo que lo convierte en una alternativa especializada para aplicaciones en dicho idioma. Al tratarse de una variante base (no instruct), está pensado como punto de partida para fine-tuning o para tareas de continuación de texto, no como un asistente conversacional listo para usar.
+La relevancia de esta conversión radica en que permite ejecutar un modelo de 9B parámetros en hardware de consumo: la versión Q4_K_M ocupa 5,53 GB y cabe en una GPU con 6 GB de VRAM, con métricas medidas en una RTX 3060 (48 ms de TTFT y 19,96 tokens/s). Además, el autor reporta que la cuantización a 4 bits preserva entre el 98,8 % y el 99,6 % del rendimiento del modelo original en benchmarks en turco.
 
-Su relevancia radica en que facilita el despliegue local del modelo original en hardware de consumo mediante cuantización a 4 bits (Q4_K_M), reduciendo el peso de ~18 GB (F16) a una fracción manejable, y en que expone el modelo a ecosistemas de inferencia ampliamente adoptados como llama.cpp, Ollama o servidores compatibles con la API de OpenAI.
+Es importante señalar que se trata de un trabajo independiente, no aprobado ni respaldado por TÜBİTAK BİLGEM, y que hereda la licencia del modelo base (TÜBİTAK Bilge Topluluk Lisansı).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 9.031.693.312 (~9,03 B) |
+| Arquitectura | no disponible (etiqueta `qwen3` en el repo, sin detalle en la model card) |
+| Parametros totales | 9.031.693.312 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16 (16 bits) y Q4_K_M (4 bits) |
+| Tipos de cuantizacion | Q4_K_M (4 bits) y F16 (16 bits) |
 | Idiomas soportados | turco (`tr`) |
-| Licencia | MIT en metadatos del Hub; la model card remite a la "TÜBİTAK Bilge Topluluk Lisansı" (licencia comunitaria de TÜBİTAK Bilge) |
-| Formato de pesos | GGUF (llama.cpp) |
+| Licencia | TÜBİTAK Bilge Topluluk Lisansı (licencia `other`) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base BILGEM-AI/Bilge-9B-base en la información proporcionada. Los metadatos del Hub indican un total de 9.031.693.312 parámetros, lo que sitúa al modelo en la categoría de ~9 B, pero no se especifica si emplea un transformer denso estándar, atención lineal, mezcla de expertos u otra variante.
+La model card de esta conversión no describe la arquitectura interna del modelo base ni los detalles de su entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). El repositorio incluye la etiqueta `qwen3`, lo que sugiere que el modelo base deriva de la familia Qwen3, pero no se aporta confirmación explícita ni detalles técnicos adicionales.
 
-Tampoco se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT. El hecho de que el modelo se etiquete como "base" sugiere que no ha pasado por una fase de instrucción o alineación conversacional, sino que se trata de un modelo preentrenado o de continuación de texto.
-
-La contribución técnica de este repositorio concreto es la conversión del modelo original a formato GGUF en dos precisiones: F16 (16 bits, fidelidad al original) y Q4_K_M (cuantización de 4 bits con mezcla de cuantización K-quants), lo que habilita su ejecución en llama.cpp y motores derivados.
+Lo que sí documenta el autor es el proceso de cuantización: se han generado dos versiones GGUF a partir de BILGEM-AI/Bilge-9B-base, una en precisión F16 (18,1 GB) y otra cuantizada a 4 bits con el método Q4_K_M (5,53 GB). Las evaluaciones comparativas entre el modelo original y la versión Q4_K_M se realizaron con los mismos ajustes de evaluación.
 
 ## Capacidades
 
-- Generación de texto en turco como idioma principal.
-- Continuación de texto y tareas de modelado de lenguaje (al ser un modelo base).
-- Punto de partida para fine-tuning en tareas específicas en turco.
-- Ejecución local mediante llama.cpp y motores compatibles con GGUF (Ollama, LM Studio, servidores con API compatible con OpenAI).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento explícito.
-- Capacidades multilingües: no disponibles; el modelo está etiquetado únicamente para turco.
+- Generación de texto en turco, único idioma declarado en el repositorio.
+- Razonamiento y conocimiento general evaluado mediante benchmarks en turco (ARC-Challenge-TR, HellaSwag-TR, PIQA-TR).
+- Resolución de problemas matemáticos de varios pasos, evaluado con GSM8K-TR.
+- Ejecución local mediante llama.cpp y motores compatibles con GGUF.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Fine-tuning para clasificación o extracción de información en turco: al ser un modelo base de ~9 B, puede adaptarse con datasets específicos del dominio (legal, financiero, sanitario) para tareas de etiquetado o extracción estructurada.
-- Generación de texto en turco en entornos con recursos limitados: la versión Q4_K_M permite desplegar el modelo en una GPU de consumo o incluso en CPU, útil para prototipos y demos locales.
-- Completado de texto y autocompletado en aplicaciones de escritura en turco: el modelo base puede emplearse para sugerencias de continuación en editores o asistentes de redacción.
-- Investigación en PLN turco: sirve como referencia o línea base para comparar técnicas de cuantización, fine-tuning o evaluación en turco.
-- Prototipado de pipelines de inferencia con llama.cpp: el repositorio facilita probar el modelo con `llama-cli` y `-ngl 99` para descargar capas en GPU, útil para validar infraestructura antes de pasar a producción.
-- Integración en servidores compatibles con la API de OpenAI: al estar etiquetado como `endpoints_compatible`, puede servirse a través de backends que expongan dicha API para integrarse en aplicaciones existentes.
-- Evaluación comparativa de cuantizaciones: disponer de F16 y Q4_K_M permite medir la degradación de calidad frente a la reducción de memoria y latencia.
+- Asistente conversacional en turco en local: el modelo puede desplegarse en un portátil o PC de sobremesa con GPU de 6 GB de VRAM usando la versión Q4_K_M, generando unas 20 tokens/s, suficiente para interacción en tiempo real.
+- Procesamiento de texto en turco en entornos sin conexión: al caber en hardware de consumo, resulta adecuado para aplicaciones que requieren privacidad de datos y no pueden depender de APIs en la nube.
+- Evaluación comparativa de cuantizaciones: la disponibilidad de versiones F16 y Q4_K_M permite a investigadores medir el impacto de la cuantización en tareas en turco, como demuestran los benchmarks incluidos.
+- Prototipado de aplicaciones NLP en turco: desarrolladores que necesitan un modelo base para fine-tuning o para construir pipelines de generación de texto en turco pueden partir de esta conversión GGUF para pruebas rápidas.
+- Educación e investigación: útil para estudiar el comportamiento de modelos de 9B parámetros en un idioma de recursos medios como el turco, con métricas de rendimiento y consumo energético ya documentadas.
+- Integración en herramientas de línea de comandos: mediante `llama-cli` u otras interfaces de llama.cpp, el modelo puede incorporarse a scripts y flujos de trabajo automatizados de procesamiento de texto en turco.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados comparativos entre el modelo original (F16) y la versión Q4_K_M, según la model card:
+
+| Benchmark | Shot | Original (F16) | Q4_K_M | Diferencia | Rendimiento conservado |
+|---|---|---|---|---|---|
+| ARC-Challenge-TR | 25 | 51,36 % | 50,76 % | −0,60 | 98,8 % |
+| HellaSwag-TR | 10 | 67,31 % | 66,98 % | −0,33 | 99,5 % |
+| PIQA-TR | 0 | 70,29 % | 70,02 % | −0,27 | 99,6 % |
+| GSM8K-TR | 5 | 53,30 % | 52,69 % | −0,61 | 98,9 % |
+
+Métricas de inferencia de la versión Q4_K_M medidas en una RTX 3060 (6 GB VRAM) con llama.cpp:
+
+| Métrica | Valor |
+|---|---|
+| Tamaño del modelo | 5,53 GB |
+| Tiempo hasta el primer token (TTFT) | 48 ms |
+| Tokens generados por segundo | 19,96 token/s |
+| Energía por token | 2,03 J/token |
+| Energía total de GPU | 717,5 J (0,199 Wh) |
+| Duración de la inferencia | 17,83 s |
+| VRAM máxima utilizada | 5089 MB |
+| RAM máxima utilizada | 1773 MB |
+| Temperatura de CPU | 67,8 → 78,5 °C |
+| Temperatura de GPU | 42 → 50 °C |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia:
-  - F16: ~18 GB de pesos, por lo que se recomienda al menos 20-24 GB de VRAM para dejar margen a la caché KV y overhead.
-  - Q4_K_M: ~5-6 GB de pesos, por lo que cabe en GPUs de 8 GB de VRAM con margen razonable.
-- GPU recomendadas: para F16, A100 40 GB, H100, RTX 4090 (24 GB) o RTX A6000; para Q4_K_M, RTX 3060 12 GB, RTX 4070, RTX 4090 o incluso GPUs de 8 GB.
-- Cabe en GPU de consumo: sí, en la versión Q4_K_M; la F16 requiere GPUs de gama alta o profesionales.
-- Opciones de despliegue: llama.cpp (recomendado, con `llama-cli -m bilge-9b-base-Q4_K_M.gguf -ngl 99`), Ollama, LM Studio, servidores compatibles con la API de OpenAI. No se documenta soporte de vLLM ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles.
-- Nota: la model card indica que se requiere una versión reciente de llama.cpp (diciembre de 2026 o posterior).
+- VRAM estimada para Q4_K_M: 5,53 GB de pesos; pico medido de 5089 MB en GPU con llama.cpp.
+- VRAM estimada para F16: 18,1 GB de pesos; el autor recomienda al menos ~24 GB de VRAM.
+- GPU recomendadas: RTX 3060 (6 GB) funciona con Q4_K_M según mediciones del autor; para F16 se requiere hardware de gama alta (A100, H100, RTX 4090 o similar con 24 GB o más).
+- Cabe en GPU de consumo: sí, la versión Q4_K_M cabe en GPUs con 6 GB de VRAM; la F16 no cabe en la mayoría de portátiles.
+- Opciones de despliegue: llama.cpp (verificado por el autor), y por extensión otros motores compatibles con GGUF como Ollama o servidores basados en llama.cpp; no se documentan pruebas con vLLM o TGI.
+- Latencia y throughput: TTFT de 48 ms y 19,96 tokens/s en RTX 3060 con Q4_K_M.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre modelos comparables en la misma categoría (modelos base de ~9 B orientados al turco) en la información proporcionada. Como referencia estructural, el modelo se sitúa en la franja de ~9 B parámetros con licencia MIT en metadatos y soporte exclusivo de turco, pero no se han aportado datos de benchmarks ni de alternativas concretas para establecer una comparativa cuantitativa.
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Bilge-9B-base (GGUF) | ~9,03 B | no disponible | turco | MIT (metadatos) / TÜBİTAK Bilge Topluluk Lisansı (model card) | GGUF |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas con otros modelos en la información disponible. El único punto de comparación documentado es el propio modelo base BILGEM-AI/Bilge-9B-base en precisión F16 frente a la versión cuantizada Q4_K_M, con las diferencias de rendimiento recogidas en la sección de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base, no instruct: no está alineado para seguir instrucciones ni para conversación multi-turno; su uso directo como asistente producirá resultados pobres.
-- Idioma limitado al turco: no se documenta soporte multilingüe, por lo que el rendimiento en castellano u otros idiomas no está garantizado.
-- Longitud de contexto no disponible: no se puede planificar su uso en tareas que requieran ventanas largas sin verificar previamente la configuración del modelo original.
-- Riesgo de alucinación: al ser un modelo base sin alineación, la probabilidad de generar contenido factualmente incorrecto es alta; no debe usarse en producción sin validación.
-- Inconsistencia de licencia: los metadatos del Hub indican MIT, pero la model card remite a la "TÜBİTAK Bilge Topluluk Lisansı". Antes de uso comercial es imprescindible consultar el archivo `LICENSE` del repositorio y la licencia del modelo original BILGEM-AI/Bilge-9B-base.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia comunitaria de validación ni de calidad de las conversiones GGUF.
-- Requiere una versión de llama.cpp de diciembre de 2026 o posterior, lo que puede limitar la compatibilidad con despliegues basados en versiones antiguas.
-- No se documentan sesgos conocidos, pero al estar entrenado presumiblemente con datos en turco, puede reflejar sesgos culturales y lingüísticos de dicha procedencia.
+- Conversión no oficial: el repositorio es un trabajo independiente y no está aprobado ni respaldado por TÜBİTAK BİLGEM.
+- Idioma: solo se declara soporte de turco; no hay información sobre rendimiento en otros idiomas.
+- Licencia: sujeta a la TÜBİTAK Bilge Topluluk Lisansı; es necesario revisar el archivo LICENSE para conocer las restricciones de uso comercial.
+- Cuantización: el autor indica que, aunque los benchmarks muestran pérdidas inferiores a 1 punto, "se necesitan más pruebas" para confirmar la conservación de la precisión.
+- Contexto y arquitectura: no se documenta la longitud de contexto ni detalles arquitectónicos, lo que dificulta evaluar su idoneidad para tareas de contexto largo.
+- Riesgo de alucinación: no se aportan datos específicos sobre tasas de alucinación; como modelo base, no se indica que haya pasado por ajuste de instrucciones o alineación.
+- Rendimiento F16 en hardware modesto: el autor advierte que la versión F16 funciona muy lentamente en portátiles porque no cabe en su VRAM.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ilknurkoparir/bilge-9b-base-gguf
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- llama.cpp (motor de inferencia): no se proporciona enlace en la información disponible.

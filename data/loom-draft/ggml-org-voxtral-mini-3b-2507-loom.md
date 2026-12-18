@@ -2,88 +2,109 @@
 
 ## Resumen
 
-Voxtral-Mini-3B-2507 es un modelo multimodal de audio y texto desarrollado originalmente por Mistral AI, distribuido en formato GGUF por el repositorio ggml-org. Esta ficha concreta, publicada por el usuario loom-draft, no contiene los pesos originales, sino un paquete de despliegue para el ecosistema Loom de AMD: programas `.loom` generados automáticamente a partir del checkpoint `Voxtral-Mini-3B-2507-Q4_K_M.gguf` sin modificar, junto con un `model.json` que describe el preset de ejecución.
+`loom-draft/ggml-org-Voxtral-Mini-3B-2507-loom` es un paquete de inferencia en formato Loom (programas `.loom` y una tarjeta `model.json`) que empaqueta el checkpoint GGUF sin modificar `ggml-org/Voxtral-Mini-3B-2507-GGUF`, en concreto la cuantizacion `Voxtral-Mini-3B-2507-Q4_K_M.gguf`. Lo publica el usuario `loom-draft` y se genera con la herramienta `loom-port` (commit `c78994a957`), sin intervencion de un LLM en el proceso de generacion.
 
-El paquete está orientado a dos aceleradores concretos: la APU AMD Ryzen AI Max+ 395 "Strix Halo" (objetivo gfx1151) y la GPU AMD Radeon AI PRO R9700 (objetivo gfx1201, 32 GB). Se genera con la herramienta `loom-next` y se sirve mediante `loom-serve`, que expone una API compatible con OpenAI en `/v1/chat/completions`. El modelo subyacente es un transformer de aproximadamente 3.000 millones de parámetros con soporte de entrada de audio, pensado para transcripción, comprensión de audio y conversación multimodal.
+El objetivo no es un modelo nuevo, sino un formato de despliegue alternativo para ejecutar Voxtral Mini 3B (modelo multimodal de Mistral AI, con entrada de audio y vision en su version original) sobre GPUs AMD mediante el stack ROCm/hrx-system, en particular en hardware Strix Halo. Es relevante porque demuestra una via de ejecucion nativa en AMD distinta de llama.cpp, con soporte de API compatible con OpenAI.
 
-La relevancia de esta publicación es acotada: no es un modelo nuevo ni un fine-tuning, sino un artefacto de portabilidad para ejecutar un GGUF existente sobre ROCm en hardware AMD consumer y profesional. En el momento de la publicación (26 de noviembre de 2026) no registra descargas ni valoraciones, y las mediciones de rendimiento y las puertas de corrección del paquete figuran como no re-medidas.
+Se trata de una publicacion en estado de borrador (draft runtime): requiere compilar `loom-serve` desde un commit concreto de `loom-port`, ya que las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade todavia no pueden servir estos programas. El repositorio tiene 27 descargas, 0 likes y un tamano declarado de 0.0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Voxtral-Mini-3B-2507; paquete Loom con programas generados) |
-| Parametros totales | aproximadamente 3.000 millones (por el nombre del modelo base; no confirmado en la informacion disponible) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens por peticion (segun la model card del paquete) |
-| Tipos de cuantizacion | Q4_K_M (GGUF); otras cuantizaciones no disponibles |
+| Arquitectura | no disponible en la informacion proporcionada (modelo base: Voxtral Mini 3B 2507, familia Mistral) |
+| Parametros totales | 3B (segun el nombre del modelo base, Voxtral-Mini-3B-2507) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | 40.960 tokens por peticion (segun la model card del paquete Loom) |
+| Tipos de cuantizacion | Q4_K_M (unica incluida en el paquete) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (checkpoint base) empaquetado como programas `.loom` y `weights.loom`, mas `tokenizer.json`, `llm_config.json` y `model.json` |
+| Formato de pesos | GGUF dentro de un paquete Loom (`.loom` + `model.json`); el checkpoint GGUF subyacente es `Voxtral-Mini-3B-2507-Q4_K_M.gguf` |
 
 ## Arquitectura y entrenamiento
 
-El paquete no incluye información sobre la arquitectura interna ni el entrenamiento del modelo base. Lo que sí documenta es la cadena de generación: `loom-next` produce programas `.loom` (kernels y grafo de ejecución) a partir de `llm_config.json`, derivado del GGUF original, sin intervención de un LLM en el bucle. El checkpoint de pesos es el `Voxtral-Mini-3B-2507-Q4_K_M.gguf` sin modificar de ggml-org, por lo que las características de entrenamiento (composición del dataset, RLHF/DPO, etc.) corresponden al modelo original de Mistral AI y no se detallan en esta publicación.
+La informacion disponible no describe la arquitectura interna del modelo base Voxtral Mini 3B 2507 ni su proceso de entrenamiento (numero de tokens, composicion del dataset, RLHF/DPO). Lo que si se detalla es la arquitectura del paquete de despliegue: programas `.loom` generados automaticamente por `loom-port` a partir del GGUF original, acompanados de una tarjeta `model.json` y de un preset de ejecucion (pool de memoria fijo, espera activa de finalizaciones de GPU mediante `completion_spin_ns=4294967295`).
 
-La innovación técnica del artefacto es el propio runtime Loom sobre ROCm: soporte de memoria con `--pool_backing=fixed`, precarga de parámetros con `--parameter_mode=preload` y espera activa de finalización en GPU con `completion_spin_ns=4294967295`. El paquete declara soporte de 4 peticiones concurrentes, un máximo de 4.096 tokens de salida por preset y contexto de 131.072 tokens por petición. No hay decodificación especulativa ni modo de razonamiento.
+El paquete se construyo contra ROCm/hrx-system `4804a0259e` con backports de runtime de `loom-port`. No hay innovaciones de entrenamiento documentadas; la innovacion es de infraestructura: un runtime de inferencia para AMD que expone una API compatible con OpenAI y que, segun la model card, alcanza un rendimiento de decodificacion cercano a llama.cpp ROCm en contextos de 2k y 32k tokens.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Entrada de audio: el modelo base la soporta, pero la model card indica que Loom no admite entrada de imagen; para audio el estado figura como "no determinado".
-- Entrada de imagen: no soportada por Loom, aunque el modelo upstream la tiene.
-- Tool calling: no aplicable en este paquete.
-- Razonamiento / thinking mode: no aplicable.
-- Decodificación especulativa: no aplicable.
-- Concurrencia: hasta 4 peticiones simultáneas declaradas.
-- Contexto largo: 131.072 tokens por petición.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto en conversacion mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de 40.960 tokens por peticion y limite de salida de 4.096 tokens (preset `max_tokens`).
+- Concurrencia limitada a 1 peticion simultanea.
+- Tool calling: estado "no determinado" en la model card.
+- Razonamiento / modo thinking: no aplica.
+- Decodificacion especulativa: no aplica (no hay cabeza MTP en el GGUF ni drafter publicado para este modelo).
+- Entrada de imagen: no soportada por Loom, aunque el modelo upstream si la tiene.
+- Entrada/salida de audio: no determinado en la model card (el modelo upstream Voxtral es de audio, pero el paquete no confirma su disponibilidad).
+- Muestreo: no determinado.
 
 ## Casos de uso
 
-- Transcripción y comprensión de audio en local: el modelo base es multimodal de audio; sobre Strix Halo o R9700 permite procesar audio sin enviar datos a la nube, aunque la model card no confirma el estado de la entrada de audio en Loom.
-- Asistente conversacional con contexto largo: con 131.072 tokens por petición se pueden mantener conversaciones con documentos extensos adjuntos en el prompt.
-- Procesamiento por lotes en hardware AMD: el paquete está pensado para ejecutarse en gfx1151 y gfx1201, lo que facilita desplegar inferencia en estaciones de trabajo con GPU AMD sin depender de CUDA.
-- Servicio interno con API OpenAI: `loom-serve` expone `/v1/chat/completions`, de modo que clientes existentes compatibles con OpenAI pueden apuntar a `127.0.0.1:8080` sin cambios de código.
-- Evaluación de portabilidad de modelos GGUF sobre ROCm: útil para equipos que quieran medir el rendimiento de Voxtral en hardware AMD frente a llama.cpp, aunque las mediciones de este paquete aún no están re-medidas.
-- Prototipado de aplicaciones de voz en el borde: al ejecutarse en una APU Strix Halo, permite integrar un modelo de audio en un equipo compacto sin GPU dedicada.
+- Inferencia de chat en GPUs AMD Strix Halo: el paquete esta pensado para servir Voxtral Mini 3B en hardware AMD con ROCm, usando `loom-serve` o Lemonade, como alternativa a llama.cpp ROCm en ese mismo hardware.
+- Pruebas de rendimiento comparativo de runtimes: la model card incluye un benchmark reproducible frente a llama.cpp ROCm `b1411` con el mismo GGUF y las mismas prompts, util para evaluar el stack Loom en un runner concreto.
+- Despliegue local con API compatible con OpenAI: permite integrar el modelo en aplicaciones existentes que ya hablan el protocolo `/v1/chat/completions` sin cambiar el cliente.
+- Evaluacion de contextos largos: con 40.960 tokens por peticion y mediciones de prefill hasta 32k, sirve para experimentar con documentos largos, aunque el prefill cae fuertemente a partir de 8k (386 tok/s a 8k, 114 tok/s a 32k).
+- Prototipado de pipelines de audio o vision en el modelo upstream: aunque Loom no soporta imagen y el audio esta "no determinado", el checkpoint base es Voxtral Mini 3B, por lo que el paquete puede usarse como referencia al migrar a otros runtimes que si expongan esas modalidades.
+- Integracion en CI para validacion de kernels y correctitud: el paquete incluye gates de correctitud (`kernel_tests`, `golden`, `compare`, `kl`) pensados para verificar la fidelidad del runtime frente a llama.cpp, aunque en la informacion disponible figuran sin evidencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que las mediciones de rendimiento para Strix Halo (gfx1151) y Radeon AI PRO R9700 (gfx1201) "no se han re-medido todavía", y que las puertas de corrección (`kernel_tests`, `golden`, `compare`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran sin evidencia registrada.
+Rendimiento medido en AMD DevLab Dispatch Strix Halo (runner X2-LA03-S02-D04, limite de 85 W), Loom frente a llama.cpp ROCm `b1411` con el mismo GGUF y las mismas prompts:
+
+| Metrica | Loom | Margen vs mejor llama.cpp |
+|---|---|---|
+| Decode tok/s, prompt corto | 61,4 | -21 % |
+| Decode tok/s, contexto 2k | 69,9 | -1 % |
+| Decode tok/s, contexto 32k | 31,7 | -2 % |
+| Prefill tok/s, documento 2k | 938,6 | -59 % |
+| Prefill tok/s, documento 8k | 386,1 | -80 % |
+| Prefill tok/s, documento 16k | 215,6 | -86 % |
+| Prefill tok/s, documento 32k | 114,4 | -90 % |
+| Prefill tok/s, documento 1k | no medido | no medido |
+| 4 streams, decode agregado | no medido | no medido |
+| Decodificacion especulativa | no aplica | no aplica |
+
+Metodologia resumida: mediana de 6 sesiones, Loom cronometrado por el cliente y llama.cpp por su servidor, sin barrido de ajuste en ninguno de los dos motores; llama.cpp con `-ngl 99 -cram 0 -c 65536 -np 1`. Roofline no calculado. Medicion del 2026-12-17.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el checkpoint es Q4_K_M de un modelo de ~3B, lo que en la práctica suele situarse en el entorno de 2-3 GB de pesos, pero no se confirma en la información proporcionada.
-- GPU objetivo declaradas: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
-- GPU consumer: no se confirma compatibilidad con otras GPU AMD o NVIDIA en esta publicación.
-- Despliegue: `loom-fetch` para descargar el paquete y `loom-serve` para servirlo, con `hrx-loom[hf]==0.2.0` instalado vía pipx.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; el checkpoint es Q4_K_M de un modelo de 3B, lo que en la practica supone del orden de 2-3 GB de pesos mas el coste del contexto (hasta 40.960 tokens), no cuantificado en la informacion proporcionada.
+- GPU objetivo: AMD Strix Halo (APU con memoria unificada), segun los benchmarks y la etiqueta `strix-halo`.
+- Compatibilidad con GPU consumer: el paquete esta orientado a AMD con ROCm; no se documenta soporte para NVIDIA ni para GPUs consumer concretas.
+- Opciones de despliegue: `loom-serve` (instalado con `pipx install "hrx-loom[hf]==0.3.0"`, aunque la model card advierte que hace falta compilar `loom-serve` desde el commit `c78994a957` de `loom-port` con Bazel) y Lemonade (`lemonade pull loom-draft/ggml-org-Voxtral-Mini-3B-2507-loom`).
+- Latencia y throughput: decode de 61,4 a 69,9 tok/s en contextos cortos y 2k, 31,7 tok/s a 32k; prefill de 938,6 tok/s a 2k y 114,4 tok/s a 32k, medidos en Strix Halo a 85 W.
+- Concurrencia: 1 peticion simultanea en el preset.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
+| Modelo / paquete | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Voxtral-Mini-3B-2507 (paquete Loom, esta ficha) | ~3B (no confirmado) | 131.072 tokens | GGUF empaquetado como `.loom`, runtime Loom sobre ROCm | MIT | Solo Strix Halo y R9700; sin benchmarks re-medidos |
-| ggml-org/Voxtral-Mini-3B-2507-GGUF | ~3B (no confirmado) | no disponible | GGUF, runtime llama.cpp | no disponible en esta ficha | Checkpoint de referencia del que deriva este paquete |
-| Alternativas de ~3B multimodal audio | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| `loom-draft/ggml-org-Voxtral-Mini-3B-2507-loom` (este paquete) | 3B | 40.960 tokens | Decode 61,4-69,9 tok/s; prefill 938,6 tok/s a 2k (Strix Halo) | MIT | Hugging Face, runtime draft |
+| `ggml-org/Voxtral-Mini-3B-2507-GGUF` (modelo base) | 3B | no disponible | Referencia en llama.cpp ROCm: hasta +21 % en decode corto y hasta +90 % en prefill 32k frente a Loom | MIT (segun este paquete) | Hugging Face |
+| llama.cpp ROCm `b1411` sirviendo el mismo GGUF | 3B | 65.536 tokens configurados (`-c 65536`) | Mejor que Loom en todas las filas medidas | MIT | Disponible |
+
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El paquete no incluye los pesos originales: depende del GGUF de ggml-org y de la cadena `loom-next` / `loom-serve`.
-- Sin evidencia de corrección registrada: todas las puertas (`kernel_tests`, `golden`, `compare`, etc.) figuran como no re-medidas, por lo que no hay garantía publicada de equivalencia con llama.cpp.
-- Sin mediciones de rendimiento: no hay datos de latencia ni throughput para ninguno de los dos objetivos.
-- Entrada de imagen no soportada por Loom, pese a que el modelo upstream la tiene; el estado de la entrada de audio figura como "no determinado".
-- Tool calling, razonamiento y decodificación especulativa no aplicables en este paquete.
-- Idiomas soportados no disponibles; no se puede confirmar cobertura multilingüe.
-- Licencia MIT declarada en el paquete, pero la licencia del modelo base no se detalla en esta ficha; conviene verificar la del checkpoint original antes de uso comercial.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada.
-- Sin descargas ni valoraciones: publicación reciente y sin validación comunitaria.
+- Runtime en estado draft: los programas se generaron con `loom-port` `c78994a957` y las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servirlos todavia; es necesario compilar `loom-serve` desde ese commit.
+- Correctitud sin evidencia: los gates `kernel_tests`, `golden`, `compare` y `kl` figuran como "no evidence" en la model card, por lo que no hay garantia publicada de que la salida coincida token a token con la referencia de llama.cpp.
+- Sin soporte de imagen en Loom, pese a que el modelo upstream si la tiene; el soporte de audio figura como "no determinado".
+- Tool calling, muestreo y otros parametros de generacion no estan determinados.
+- Concurrencia de una sola peticion y limite de 4.096 tokens de salida en el preset.
+- Rendimiento de prefill muy inferior a llama.cpp en documentos largos (hasta -90 % a 32k tokens).
+- Sin datos de sesgos, alucinacion ni cobertura linguistica en la informacion disponible; el modelo base es de Mistral AI y no se documentan aqui sus limitaciones.
+- El repositorio tiene 0.0 GB declarados y solo 27 descargas, lo que sugiere un paquete de nicho sin validacion comunitaria.
+- La licencia MIT se declara en el paquete, pero no se detallan las condiciones del modelo base mas alla de esa etiqueta.
 
 ## Enlaces
 
 - Paquete en Hugging Face: https://huggingface.co/loom-draft/ggml-org-Voxtral-Mini-3B-2507-loom
 - Modelo base GGUF: https://huggingface.co/ggml-org/Voxtral-Mini-3B-2507-GGUF
-- Repositorio Loom (ROCm): https://github.com/ROCm/hrx-system
-- Generador loom-next: https://github.com/loom-fun/loom-next
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Repositorio loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
+- Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade (instalacion): https://lemonade-server.ai/docs/guide/install/
+- Ejecucion de benchmark (DevLab Dispatch run 50093483087): https://github.com/loom-fun/loom-port/actions/runs/50093483087

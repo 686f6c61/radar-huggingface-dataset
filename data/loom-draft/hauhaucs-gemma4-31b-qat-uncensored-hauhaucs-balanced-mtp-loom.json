@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/HauhauCS-Gemma4-31B-QAT-Uncensored-HauhauCS-Balanced-MTP-loom",
   "created_at": "2026-12-17T06:16:57.000Z",
-  "updated_at": "2026-12-17T06:16:58.000Z",
+  "updated_at": "2026-12-17T17:47:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 74,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

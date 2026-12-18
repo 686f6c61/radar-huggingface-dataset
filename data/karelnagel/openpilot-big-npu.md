@@ -2,92 +2,87 @@
 
 ## Resumen
 
-openpilot-big-npu es una conversión de pesos del modelo de conducción autónoma "big" de comma.ai, denominado internamente "Fairy Tale" (22 de noviembre de 2026), publicada por el usuario karelnagel. No se trata de un modelo nuevo ni reentrenado: es el mismo modelo original con los pesos cuantizados a 8 bits y las activaciones a 16 bits, empaquetado en un fichero `big.bin` que se ejecuta directamente sobre el DSP Hexagon v68 de un Qualcomm QCS6490, por ejemplo en una placa Radxa Dragon Q6A. El objetivo es permitir la inferencia del modelo de conducción sin GPU externa y sin el stack QNN de Qualcomm.
+`karelnagel/openpilot-big-npu` es una conversión cuantizada del modelo de conducción autónoma "Fairy Tale" de comma.ai (versión del 22 de noviembre de 2026) para ejecutarse sobre la NPU Hexagon v68 DSP de un Qualcomm QCS6490, por ejemplo en una placa Radxa Dragon Q6A. No es un modelo nuevo ni reentrenado: es el mismo modelo de openpilot con los pesos reformateados a activaciones de 16 bits y pesos de 8 bits, manteniendo 16 bits en las capas sensibles.
 
-El modelo resuelve el problema de desplegar el modelo de conducción de comma.ai en hardware embebido de bajo consumo basado en NPU/DSP. Con 382 millones de parámetros, el modelo procesa cada fotograma en 29 ms dentro del proceso `modeld` de openpilot, lo que se traduce en un error del 0,21 % respecto a la precisión completa en el conjunto de validación y un error máximo de 0,016 m/s² en la aceleración lateral, métrica crítica para el control del vehículo.
+Su relevancia radica en que permite ejecutar el modelo de conducción de comma.ai sin GPU externa y sin el stack QNN de Qualcomm, usando un programa DSP específico del proyecto `asiusai/tinygrad` (rama `big-npu`). El artefacto principal es `big.bin`, un formato propietario ligado a ese programa DSP, y el repositorio ocupa 1,2 GB.
 
-La relevancia actual radica en que demuestra que un modelo de conducción de tamaño medio puede ejecutarse íntegramente en el DSP Hexagon de un SoC de gama media para automoción, abriendo la puerta a despliegues de openpilot en hardware de bajo coste sin GPU dedicada. El repositorio tiene 0,4 GB, licencia MIT y no registra descargas ni interacciones en el momento de la consulta.
+La ficha se basa únicamente en la información disponible en Hugging Face y en la model card; muchos datos técnicos habituales (parámetros, contexto, benchmarks estándar) no están publicados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de conducción de comma.ai (modelo "big", "Fairy Tale"); topología interna no disponible |
-| Parametros totales | 382 millones |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible (modelo de percepción por fotograma, no generativo de texto) |
-| Tipos de cuantizacion | Pesos a 8 bits, activaciones a 16 bits |
-| Idiomas soportados | no disponible (modelo de conducción, no lingüístico) |
-| Licencia | MIT |
-| Formato de pesos | `big.bin` (formato propietario ligado a un programa DSP concreto; no es un formato general) |
+| Arquitectura | no disponible (modelo de conducción de openpilot, "Fairy Tale"; detalles de arquitectura no publicados en la ficha) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica / no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Actividades de 16 bits y pesos de 8 bits; pesos de 16 bits en las capas donde importa |
+| Idiomas soportados | no disponible (modelo de percepción/control de conducción, no de lenguaje) |
+| Licencia | MIT (hereda la licencia de openpilot) |
+| Formato de pesos | `big.bin` (formato propio del programa DSP de tinygrad, rama `big-npu`); origen `big_driving_tinygrad.pkl` |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo original de comma.ai más allá de que se trata del modelo "big" de conducción autónoma publicado el 22 de noviembre de 2026. No se especifican el número de capas, el tipo de bloques (transformer, CNN u otro) ni la composición del dataset de entrenamiento. Lo que sí se documenta es que este repositorio no reentrena el modelo: únicamente transforma los números a otro formato, es decir, aplica cuantización post-entrenamiento a 8 bits en pesos y 16 bits en activaciones.
+El modelo original es el "big driving model" de comma.ai, denominado "Fairy Tale" (22 de noviembre de 2026), parte del proyecto openpilot. La model card no describe la arquitectura interna (número de capas, tipo de red, mecanismo de atención, etc.), por lo que no es posible detallarla. Lo que sí se indica es que el modelo no se ha reentrenado: la conversión solo cambia el formato numérico de los pesos y activaciones para adaptarlo al DSP Hexagon v68.
 
-La innovación técnica principal es el empaquetado del modelo para ejecutarse sobre el DSP Hexagon v68 del Qualcomm QCS6490 sin necesidad de GPU externa ni del stack QNN. El fichero `big.bin` está acoplado a un programa DSP específico de la rama `big-npu` de [asiusai/tinygrad](https://github.com/asiusai/tinygrad/tree/big-npu/examples/openpilot/hexagon/big), y la rama `big-npu` de [asiusai/openpilot](https://github.com/asiusai/openpilot/tree/big-npu) lo descarga durante la compilación. Los pesos originales provienen de `big_driving_tinygrad.pkl` del repositorio commaai/openpilot, con SHA-256 `8891809d3904cdce68359235bfeea8ac853fae4758e20d08a75ccb02c035ab8d`.
+La cuantización emplea activaciones de 16 bits y pesos de 8 bits, con pesos de 16 bits reservados para las capas donde la precisión es crítica. El resultado se empaqueta en `big.bin`, un formato no general que pertenece a un programa DSP concreto del repositorio `asiusai/tinygrad` (rama `big-npu`). El proyecto `asiusai/openpilot` (rama `big-npu`) descarga este archivo durante la compilación. El fichero fuente es `big_driving_tinygrad.pkl` de `commaai/openpilot`, con SHA-256 `8891809d3904cdce68359235bfeea8ac853fae4758e20d08a75ccb02c035ab8d`.
 
 ## Capacidades
 
-- Conducción autónoma asistida: el modelo produce las salidas de control y percepción que openpilot consume en su proceso `modeld`, con un tiempo de 29 ms por fotograma.
-- Predicción de aceleración lateral con un error máximo de 0,016 m/s² respecto a precisión completa.
-- Inferencia sobre DSP Hexagon v68 sin GPU externa ni QNN.
-- Ejecución en hardware embebido de bajo consumo (Qualcomm QCS6490, placa Radxa Dragon Q6A).
-- Compatibilidad con el pipeline de openpilot mediante la rama `big-npu`.
-- No se documentan capacidades de generación de texto, código, matemáticas, visión general, tool calling, agentes ni multilingüismo, al tratarse de un modelo específico de conducción.
+- Conducción autónoma asistida: el modelo produce salidas de control de conducción (por ejemplo, aceleración lateral) a partir de imágenes de cámara.
+- Inferencia sobre NPU Hexagon v68 DSP de Qualcomm QCS6490 sin GPU externa ni QNN.
+- Procesamiento de fotogramas de cámara a razón de 29 ms por fotograma en el DSP.
+- No es un modelo de lenguaje: no se documentan capacidades de generación de texto, código, matemáticas, tool calling, agentes ni multilingüismo.
+- No se documenta soporte de visión general más allá de la percepción necesaria para la conducción.
 
 ## Casos de uso
 
-- Despliegue de openpilot en placas basadas en Qualcomm QCS6490: el modelo se ejecuta en el DSP Hexagon v68 integrado, eliminando la necesidad de una GPU dedicada y reduciendo coste y consumo del sistema de asistencia a la conducción.
-- Sustitución del modelo de conducción en instalaciones existentes de openpilot sobre hardware compatible: al mantener las mismas salidas que el modelo original con un error del 0,21 %, puede integrarse en la rama `big-npu` sin recalibrar el resto del pipeline.
-- Prototipado y validación en banco con cámaras simuladas: el autor indica que el modelo se ha probado con grabaciones y cámaras simuladas, lo que permite validar el comportamiento antes de pruebas en vehículo.
-- Investigación en cuantización para DSP: sirve como referencia de cómo un modelo de 382 millones de parámetros se adapta a 8 bits de pesos y 16 bits de activaciones manteniendo un error bajo, útil para estudiar técnicas de cuantización post-entrenamiento en hardware embebido.
-- Evaluación de latencia en sistemas de tiempo real: los 29 ms por fotograma permiten analizar si el modelo cumple los requisitos temporales de un bucle de control de conducción a la frecuencia de operación de openpilot.
-- Desarrollo de variantes de openpilot para hardware de bajo coste: al no requerir GPU ni QNN, facilita portar el sistema a plataformas con presupuesto térmico y energético reducido.
+- Conducción asistida en hardware embebido: ejecutar el modelo de openpilot sobre la NPU del QCS6490 (por ejemplo, Radxa Dragon Q6A) para obtener salidas de control sin depender de una GPU dedicada, aprovechando que el DSP procesa un fotograma cada 29 ms.
+- Prototipado de sistemas ADAS de bajo consumo: usar la conversión cuantizada para validar pipelines de percepción y control en placas con Qualcomm QCS6490 antes de portar a hardware final.
+- Investigación en cuantización para NPU: comparar el error de la conversión (0,074 % en todas las salidas frente a 0,051 % en punto flotante de 16 bits) con otras estrategias de cuantización sobre el mismo modelo base.
+- Simulación y validación con cámaras simuladas: la model card indica que el modelo se probó con conducciones grabadas y cámaras simuladas, lo que permite usarlo en bancos de pruebas de percepción sin vehículo real.
+- Integración en el stack openpilot (rama `big-npu`): el proyecto `asiusai/openpilot` descarga `big.bin` durante la compilación, por lo que este artefacto sirve como componente de despliegue en esa rama.
+- Evaluación de precisión en condiciones de borde: la model card reporta que, incluyendo los primeros 0,2 s de cada conducción (donde el modelo compara la imagen de cámara con una vacía), el error de todas las salidas sube al 0,121 %, dato útil para diseñar pruebas de robustez en arranque.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Tiempo por fotograma en `modeld` | 29 ms |
-| Error de todas las salidas frente a precisión completa | 0,21 % |
-| Error máximo de la aceleración lateral | 0,016 m/s² |
-| Conjunto de validación | 4.400 fotogramas de 11 conducciones grabadas no vistas en la calibración |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí ofrece métricas de error de la conversión frente a punto flotante completo:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, al no ser un modelo de lenguaje.
+| Métrica | Este modelo en la NPU | Punto flotante de 16 bits |
+|---|---|---|
+| Error de todas las salidas | 0,074 % | 0,051 % |
+| Aceleración lateral, error máximo | 0,004 m/s² | 0,004 m/s² |
+| Aceleración lateral, error rms | 0,0004 m/s² | 0,0003 m/s² |
+
+Estas métricas se midieron sobre 4.400 fotogramas de 11 conducciones grabadas que la conversión no vio, excluyendo los primeros 0,2 s de cada conducción. Incluyendo esos primeros 0,2 s, el error de todas las salidas es del 0,121 %. El tiempo de inferencia es de 29 ms por fotograma en el DSP.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo se ejecuta en el DSP Hexagon v68 del Qualcomm QCS6490, no en GPU.
-- GPU recomendadas: no aplica; el diseño prescinde de GPU externa.
-- Cabe en GPU de consumo: no aplica en su formato actual; el fichero `big.bin` está ligado a un programa DSP específico.
-- Opciones de despliegue: DSP Hexagon v68 mediante la rama `big-npu` de tinygrad y la rama `big-npu` de openpilot; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 29 ms por fotograma en `modeld`, equivalente a unos 34 fotogramas por segundo en el hardware de referencia.
-- Tamaño del repositorio: 0,4 GB.
+- NPU objetivo: Hexagon v68 DSP de un Qualcomm QCS6490 (por ejemplo, Radxa Dragon Q6A).
+- No requiere GPU externa ni el stack QNN.
+- VRAM estimada: no aplica (ejecución en DSP); el repositorio ocupa 1,2 GB.
+- No se documenta compatibilidad con GPU de consumo (RTX 4090, etc.) ni con aceleradores de servidor (A100, H100).
+- Opciones de despliegue: programa DSP del repositorio `asiusai/tinygrad` (rama `big-npu`), integrado en `asiusai/openpilot` (rama `big-npu`), que descarga `big.bin` durante la compilación.
+- Latencia: 29 ms por fotograma en el DSP Hexagon v68.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| openpilot-big-npu (este modelo) | 382 M | no disponible | 29 ms/fotograma, error 0,21 % | MIT | Hugging Face, 0 descargas |
-| Modelo original "big" de comma.ai ("Fairy Tale") | 382 M | no disponible | Precisión completa (referencia) | MIT | Repositorio commaai/openpilot |
-| Otros modelos de conducción de comma.ai (tamaños menores) | no disponible | no disponible | no disponible | MIT | Repositorio commaai/openpilot |
-
-No se dispone de datos de benchmarks comparables con otros modelos de conducción en la información proporcionada.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (modelos de conducción para NPU Hexagon) ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- El modelo no ha conducido un coche real: solo se ha probado con conducciones grabadas y cámaras simuladas, por lo que su comportamiento en condiciones reales de carretera no está validado.
-- El fichero `big.bin` no es un formato general: solo funciona con el programa DSP concreto de la rama `big-npu` de tinygrad, lo que limita su portabilidad a otros entornos.
-- La cuantización introduce un error del 0,21 % en las salidas y hasta 0,016 m/s² en la aceleración lateral; en aplicaciones de seguridad crítica este margen debe evaluarse con cuidado.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas por tratarse de un modelo de percepción y control, no lingüístico.
-- La licencia MIT permite uso comercial, pero el modelo depende del ecosistema openpilot y de las ramas específicas de tinygrad y openpilot, cuyo mantenimiento no está garantizado.
-- El repositorio no registra descargas ni interacciones, y su fecha de creación es el 8 de diciembre de 2026, por lo que no hay evidencia de uso en producción.
-- No se especifican los datos de entrenamiento originales ni la composición del dataset, lo que impide evaluar posibles sesgos de dominio (condiciones meteorológicas, geografía, tipo de vía).
+- El modelo no ha conducido un coche real: la model card indica que se probó con conducciones grabadas y cámaras simuladas. No debe asumirse validez en carretera sin validación adicional.
+- `big.bin` no es un formato general: solo funciona con el programa DSP específico de `asiusai/tinygrad` (rama `big-npu`); no es portable a otros runtimes.
+- La cuantización introduce un error adicional frente a punto flotante de 16 bits (0,074 % frente a 0,051 % en todas las salidas), y el error sube al 0,121 % en los primeros 0,2 s de cada conducción.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones de idioma porque no es un modelo de lenguaje.
+- Licencia MIT heredada de openpilot; el fichero `LICENSE` del repositorio es la licencia de openpilot. Verificar obligaciones de atribución antes de uso comercial.
+- No se publican detalles de arquitectura, número de parámetros ni contexto, lo que dificulta evaluar el modelo fuera de su caso de uso previsto.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado en diciembre de 2026; es un artefacto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- [karelnagel/openpilot-big-npu en Hugging Face](https://huggingface.co/karelnagel/openpilot-big-npu)
-- [asiusai/tinygrad, rama big-npu](https://github.com/asiusai/tinygrad/tree/big-npu/examples/openpilot/hexagon/big)
-- [asiusai/openpilot, rama big-npu](https://github.com/asiusai/openpilot/tree/big-npu)
-- [commaai/openpilot](https://github.com/commaai/openpilot)
+- Hugging Face: https://huggingface.co/karelnagel/openpilot-big-npu
+- Programa DSP (tinygrad, rama `big-npu`): https://github.com/asiusai/tinygrad/tree/big-npu/examples/openpilot/hexagon/big
+- Integración en openpilot (rama `big-npu`): https://github.com/asiusai/openpilot/tree/big-npu
+- Origen del modelo (commaai/openpilot): https://github.com/commaai/openpilot

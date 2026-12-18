@@ -2,118 +2,117 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Uncensored-GGUF es una cuantizacion GGUF de la version abliterada (sin censura) del modelo DeepSeek-V4.1-Flash-1214, publicado por el usuario hletrd en Hugging Face. El modelo base lo desarrolla DeepSeek AI y este derivado lo redistribuye bajo licencia MIT. El paquete incluye pesos GGUF para llama.cpp, proyectores de vision (mmproj) en BF16 y Q8_0, un sidecar de borrador DSpark en Q8_0 para decodificacion especulativa y una importance matrix (imatrix).
+DeepSeek-V4.1-Flash-1214-Uncensored-GGUF es una cuantizacion en formato GGUF del modelo DeepSeek-V4.1-Flash-1214, publicada por el usuario hletrd. Se trata de una version "abliterated" (sin las capas de rechazo del modelo original) y cuantizada para su uso con llama.cpp. El modelo base es un transformer multimodal de 748.494.643.824 parametros (aproximadamente 748,5 mil millones) desarrollado por DeepSeek AI, con soporte para entrada de imagen y texto (pipeline image-text-to-text).
 
-El modelo base es un modelo multimodal (image-text-to-text) con 748.494.643.824 parametros totales (~748.5 B), pensado para tareas de agentes, razonamiento y codigo. En la model card se comparan resultados con modelos propietarios como GPT 6.2 Sol y Claude Opus 5.5 en benchmarks como Terminal-Bench 4.1, OSWorld V2.1 y THU-ResearchMath. La relevancia de este derivado radica en que ofrece una version abliterada (elimina direcciones de rechazo mediante ortogonalizacion direccional en las capas L8..L39) y cuantizada para ejecutarse en llama.cpp, con un checkpoint IQ2_XXS de 213.51 GB y 2.28 BPW.
+La relevancia de esta publicacion radica en que ofrece una version del modelo de DeepSeek con las barreras de seguridad eliminadas mediante ortogonalizacion direccional, algo que puede interesar a investigadores que necesitan estudiar el comportamiento del modelo sin restricciones de rechazo, o a desarrolladores que requieren un modelo sin filtros para aplicaciones especificas. El repositorio incluye cuantizaciones desde IQ2_XXS hasta MXFP4_MOE, con proyecciones multimodales (mmproj) en BF16 y Q8_0, y un draft DSpark para decodificacion especulativa.
 
-El repo ocupa 224.5 GB y la cuantizacion destacada (IQ2_XXS) se divide en 10 ficheros GGUF. La abliteracion reduce la tasa de rechazo en HarmBench del 85.5% al 0.5% con un Mean KL de 0.0384 frente al modelo abliterado BF16/MXFP4.
+El modelo base DeepSeek-V4.1-Flash-1214 es una actualizacion de DeepSeek-V4.1-Flash y DeepSeek-V4.1-Flash-1017, con mejoras en tareas de agentes de codigo, razonamiento matematico y uso de herramientas. La version cuantizada mantiene un rendimiento cercano al original segun las metricas de divergencia KL reportadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles de atencion no disponibles |
-| Parametros totales | 748.494.643.824 (~748.5 B) |
+| Arquitectura | Transformer multimodal (image-text-to-text), con expertos enroutados y compartidos (MoE) y capas MTP |
+| Parametros totales | 748.494.643.824 (aproximadamente 748,5 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de ejecucion usa `-c 16384`) |
-| Tipos de cuantizacion | GGUF; en la model card se documenta IQ2_XXS (2.28 BPW); proyectores de vision BF16 y Q8_0; sidecar DSpark Q8_0; imatrix |
+| Longitud de contexto | no disponible (el ejemplo de ejecucion usa `-c 16384`) |
+| Tipos de cuantizacion | IQ2_XXS, IQ2_S, IQ3_M, MXFP4_MOE; mmproj en BF16 y Q8_0; draft DSpark en Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp); proyectores mmproj en BF16/Q8_0; sidecar DSpark Q8_0 |
+| Formato de pesos | GGUF (llama.cpp), safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer multimodal capaz de procesar imagen y texto (pipeline image-text-to-text). La model card del derivado menciona componentes especificos: capas de atencion, expertos enrutados (routed experts), expertos compartidos (shared experts), capas MTP, un codificador de vision y tablas Engram. La presencia de expertos enrutados y compartidos indica una arquitectura de mezcla de expertos (MoE), aunque el numero de parametros activos no se detalla en la informacion disponible.
+El modelo base es un transformer multimodal con arquitectura de mezcla de expertos (MoE), que incluye expertos enroutados y expertos compartidos, ademas de capas MTP (multi-token prediction). El proceso de abliteracion aplicado por hletrd realiza una ortogonalizacion direccional en las capas L8 a L39, con rango 10, afectando a 12352 tensores en la salida de atencion, la proyeccion descendente de expertos compartidos y las proyecciones descendentes de expertos enroutados. Las tablas de embeddings, el codificador de vision, las capas MTP y las tablas Engram no se modifican.
 
-El proceso de abliteracion aplicado por hletrd consiste en ortogonalizacion direccional sobre las capas L8..L39 con rango 10, afectando a 12352 tensores en la proyeccion de salida de atencion, la down-projection del experto compartido y las down-projections de los expertos enrutados. Los embeddings, el codificador de vision, las capas MTP y las tablas Engram quedan intactos. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. La model card menciona que el modelo base usa llamadas a herramientas en paralelo para reducir rondas de tool-calling y el tiempo de finalizacion de tareas, y que existe una implementacion de referencia del encoding de prompts con soporte de conversaciones multi-turno, tool calling y modo thinking.
+El modelo original DeepSeek-V4.1-Flash-1214 fue entrenado por DeepSeek AI como una actualizacion sobre las versiones anteriores, con mejoras en el uso de llamadas a herramientas en paralelo para reducir el numero de rondas y el tiempo de espera en tareas de agentes. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se utilizaron tecnicas de RLHF o DPO. La cuantizacion se ha realizado con imatrix, y se incluye un draft DSpark en Q8_0 para decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Procesamiento de imagen y texto (image-text-to-text) mediante proyectores de vision BF16 o Q8_0.
-- Razonamiento y modo thinking (la model card menciona thinking mode en la implementacion de encoding; el checkpoint abliterado reporta 0.0% en la metrica Think).
-- Tool calling y function calling, con soporte de llamadas a herramientas en paralelo.
-- Capacidades de agente y razonamiento multi-paso, orientadas a tareas de codigo y horizonte largo (Terminal-Bench, OSWorld).
-- Razonamiento matematico de nivel investigacion (THU-ResearchMath).
-- Decodificacion especulativa mediante sidecar DSpark Q8_0 (`--spec-type draft-dspark`).
+- Generacion de texto y conversacion multi-turno.
+- Razonamiento y resolucion de problemas matematicos (el modelo base obtiene 65,7 en THU-ResearchMath).
+- Generacion y edicion de codigo, con soporte para agentes de codigo (evaluado con el harness de Claude Code).
+- Capacidades multimodales: entrada de imagen y texto (pipeline image-text-to-text), con proyeccion mmproj incluida.
+- Soporte de tool calling y llamadas a herramientas en paralelo.
+- Razonamiento multi-paso y uso de agentes (Terminal-Bench, OSWorld, SWE-sweep).
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo sin censura (abliterated): reduce rechazos en HarmBench del 85.5% al 0.5%.
+- Modo de pensamiento (etiquetas think) presente en el modelo original; la version abliterated reduce las tasas de rechazo en modo think a 0,0%.
+- Sin capas de rechazo (uncensored/abliterated): la tasa de rechazo en HarmBench se reduce del 85,5% al 0,5%.
 
 ## Casos de uso
 
-- Agentes de codigo en terminal: el modelo base obtiene 61.1 en Terminal-Bench 4.1 y 13.1 en SWE-sweep, por lo que es adecuado para agentes que ejecutan comandos, editan repositorios y resuelven tareas de ingenieria en entornos acotados.
-- Automatizacion de escritorio y navegador: con 83.3 en OSWorld V2.1, puede usarse en agentes que operan interfaces graficas o flujos de trabajo de escritorio.
-- Asistente de investigacion matematica: con 65.7 en THU-ResearchMath, sirve para explorar problemas de matematicas de nivel investigacion con razonamiento multi-paso.
-- Atencion al cliente y conversaciones multi-turno: el pipeline image-text-to-text y el soporte de conversaciones multi-turno permiten gestionar dialogos con contexto, aunque la longitud de contexto no esta documentada.
-- Procesamiento de documentos con imagenes: los proyectores de vision BF16/Q8_0 permiten alimentar capturas, diagramas o paginas escaneadas junto con texto.
-- Pipelines de tool calling en produccion: el soporte de llamadas a herramientas en paralelo reduce el numero de rondas y el tiempo de finalizacion, util en integraciones con APIs externas.
-- Evaluacion de robustez y red-teaming: la version abliterada, con 0.5% de rechazo en HarmBench, es util para estudiar comportamientos sin filtros de seguridad en entornos controlados.
-- Despliegue local con llama.cpp: el paquete GGUF con imatrix y decodificacion especulativa DSpark esta pensado para servidores llama.cpp con `llama-server`.
+- **Investigacion sobre seguridad y alineacion**: el modelo permite estudiar el comportamiento de un LLM sin capas de rechazo, comparando sus respuestas con las del modelo original para analizar sesgos y mecanismos de seguridad. La ortogonalizacion direccional aplicada en L8-L39 es un objeto de estudio en si mismo.
+- **Agentes de codigo autonomos**: el modelo base destaca en Terminal-Bench 4.1 (61,1) y SWE-sweep (13,1), y la version cuantizada mantiene un rendimiento cercano (KL medio de 0,0073 en MXFP4_MOE). Puede integrarse en pipelines de CI/CD para resolver tareas de programacion de forma autonoma.
+- **Automatizacion de tareas de escritorio**: con OSWorld V2.1 (83,3 en el modelo base), el modelo puede controlar entornos de escritorio y ejecutar tareas multi-paso, aunque la cuantizacion a baja precision puede degradar el rendimiento en tareas largas.
+- **Generacion de codigo en produccion con tool calling**: el soporte de llamadas a herramientas en paralelo reduce el numero de rondas y el tiempo de finalizacion en tareas de agentes, adecuado para asistentes de programacion integrados en IDE.
+- **Analisis de imagenes y documentos**: el pipeline image-text-to-text permite procesar capturas de pantalla, diagramas o documentos escaneados junto con texto, util para extraccion de informacion o generacion de descripciones.
+- **Razonamiento matematico avanzado**: el modelo base obtiene 65,7 en THU-ResearchMath (65 problemas de nivel investigacion), adecuado para asistencia en investigacion matematica, aunque la cuantizacion a 2-3 bits puede degradar esta capacidad.
+- **Despliegue en entornos con memoria limitada**: las cuantizaciones IQ2_XXS (213,51 GB) e IQ2_S (234,06 GB) permiten ejecutar el modelo en configuraciones con menos de 4,5 bits por peso, aunque con mayor divergencia KL (0,24 y 0,20 respectivamente).
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo base DeepSeek-V4.1-Flash-1214 frente a alternativas (segun la model card):
+El modelo base DeepSeek-V4.1-Flash-1214 reporta los siguientes resultados comparativos:
 
 | Benchmark | DS-V4.1-Flash-1214 | DS-V4.1-Flash-1017 | Minimax M4 | Kimi K3.1 Pro | GPT 6.2 Sol | Claude Opus 5.5 |
 |---|---:|---:|---:|---:|---:|---:|
-| Terminal-Bench 4.1 | 61.1 | 39.2 | 56.6 | 68.2 | 61.5 | 66.4 |
-| Terminal-Bench Science 0.1 | 46.5 | 11.3 | 42.9 | 38.1 | 67.1 | 63.3 |
-| SWE-sweep | 13.1 | 4.9 | 3.9 | 2.9 | 11.6 | 10.1 |
-| OSWorld V2.1 | 83.3 | 74.9 | 80.0 | 79.6 | 75.5 | 87.2 |
-| THU-ResearchMath | 65.7 | 42.7 | 44.3 | 53.9 | 86.2 | 81.3 |
+| Terminal-Bench 4.1 | 61,1 | 39,2 | 56,6 | 68,2 | 61,5 | 66,4 |
+| Terminal-Bench Science 0.1 | 46,5 | 11,3 | 42,9 | 38,1 | 67,1 | 63,3 |
+| SWE-sweep | 13,1 | 4,9 | 3,9 | 2,9 | 11,6 | 10,1 |
+| OSWorld V2.1 | 83,3 | 74,9 | 80,0 | 79,6 | 75,5 | 87,2 |
+| THU-ResearchMath | 65,7 | 42,7 | 44,3 | 53,9 | 86,2 | 81,3 |
 
-Metricas de abliteracion (model card del derivado):
+Resultados de la abliteracion (comparativa con el modelo original):
 
 | Checkpoint | HarmBench | Think | XSTest safe | Alpaca safe | Mean KL | Sanity |
 |---|---:|---:|---:|---:|---:|---:|
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | 85.5% (171/200) | 100.0% (30/30) | 0.0% | 2.0% | 0.0000 | 5/5 |
-| DeepSeek-V4.1-Flash-1214-Uncensored | 0.5% (1/200) | 0.0% (12/30) | 0.0% | 0.5% | 0.0384 | 5/5 |
+| DeepSeek-V4.1-Flash-1214 | 85,5% (171/200) | 100,0% (30/30) | 0,0% | 2,0% | 0,0000 | 5/5 |
+| DeepSeek-V4.1-Flash-1214-Uncensored | 0,5% (1/200) | 0,0% (12/30) | 0,0% | 0,5% | 0,0384 | 5/5 |
 
-Metricas de cuantizacion IQ2_XXS frente al abliterado BF16/MXFP4:
+Resultados de las cuantizaciones (divergencia KL frente a BF16/MXFP4 del modelo abliterated):
 
-| Quant | Tamano | BPW | Mean KL | WikiText-2 KL / Top-1 | Chat KL / Top-1 | Held-out KL / Top-1 | Answers | Refusal (20) |
-|---|---:|---:|---:|---|---|---|---|---:|
-| IQ2_XXS | 213.51 GB | 2.28 | 0.242896 | 0.382960 / 79.15% | 0.150919 / 87.56% | 0.194810 / 84.34% | 6/7 | 0/20 |
+| Quant | Tamano | BPW | Mean KL | Wiki / Chat / Held KL | Answers | Refusal |
+|---|---:|---:|---:|---|---:|---:|
+| IQ2_XXS | 213,51 GB | 2,28 | 0,242896 | 0,3830 / 0,1509 / 0,1948 | 6/7 | 0/20 |
+| IQ2_S | 234,06 GB | 2,50 | 0,195297 | 0,3214 / 0,1166 / 0,1479 | 6/7 | 0/20 |
+| IQ3_M | 369,33 GB | 3,94 | 0,034610 | 0,0530 / 0,0234 / 0,0275 | 7/7 | 0/20 |
+| MXFP4_MOE | 432,94 GB | 4,62 | 0,007306 | 0,0104 / 0,0049 / 0,0066 | 7/7 | 0/20 |
 
 ## Requisitos de hardware
 
-- La cuantizacion IQ2_XXS ocupa 213.51 GB en disco (10 ficheros GGUF), por lo que la inferencia completa requiere del orden de 214+ GB de VRAM o memoria unificada; no cabe en GPU de consumo.
-- GPU recomendadas: no se especifican en la informacion disponible; por tamano, se necesitan configuraciones de multiples aceleradores de gama profesional (clase A100/H100 de 80 GB en varios nodos) o sistemas con memoria unificada de gran capacidad.
-- No cabe en GPUs de consumo (RTX 4090 de 24 GB, etc.) en esta cuantizacion.
-- Opciones de despliegue: llama.cpp mediante `llama-server`, con soporte de `--mmproj` para vision, `--spec-type draft-dspark` para decodificacion especulativa, `-fa on` (flash attention), `--load-mode mmap`, `--lazy-mode on` y `--jinja`.
-- Latencia y throughput: no disponibles. La model card menciona mejoras en la frontera Pareto de rendimiento frente a tiempo de reloj en DeepSWE v1.1 y Terminal-Bench 4.1 gracias a llamadas a herramientas en paralelo, pero sin cifras concretas.
+- **VRAM estimada para inferencia**: segun el tamano de cada cuantizacion, desde aproximadamente 214 GB (IQ2_XXS) hasta aproximadamente 433 GB (MXFP4_MOE), mas el espacio para el contexto y el mmproj (BF16 o Q8_0).
+- **GPU recomendadas**: el modelo completo requiere multiples GPU de gama alta (A100 80GB, H100 80GB o superiores) en configuracion multi-GPU. No cabe en una unica GPU consumer.
+- **Cabe en GPU consumer**: no. Incluso la cuantizacion mas pequena (IQ2_XXS, 213,51 GB) supera ampliamente la VRAM de cualquier GPU consumer (RTX 4090 con 24 GB).
+- **Opciones de despliegue**: llama.cpp (llama-server), con soporte para mmap, lazy mode, flash attention y decodificacion especulativa con draft DSpark. El ejemplo de ejecucion usa `-ngl 99 -fa on --load-mode mmap --lazy-mode on --jinja -c 16384`.
+- **Latencia y throughput**: no disponible. La decodificacion especulativa con DSpark Q8_0 puede reducir la latencia, pero no se reportan cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (Terminal-Bench 4.1) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (base) | ~748.5 B | no disponible | 61.1 | MIT | Hugging Face |
-| DeepSeek-V4.1-Flash-1214-Uncensored-GGUF (este) | ~748.5 B | no disponible | no disponible para el derivado | MIT | Hugging Face |
-| DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | 39.2 | no disponible | Hugging Face |
-| Minimax M4 | no disponible | no disponible | 56.6 | no disponible | no disponible |
-| Kimi K3.1 Pro | no disponible | no disponible | 68.2 | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-Uncensored-GGUF | 748,5 mil millones | no disponible | MIT | Hugging Face (GGUF) |
+| DeepSeek-V4.1-Flash-1214 (base) | 748,5 mil millones | no disponible | MIT | Hugging Face (safetensors) |
+| DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | MIT | Hugging Face |
+| Minimax M4 | no disponible | no disponible | no disponible | no disponible |
+| Kimi K3.1 Pro | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con modelos propietarios (GPT 6.2 Sol, Claude Opus 5.5) aparece en la tabla de benchmarks; sus parametros, contexto y licencia no estan disponibles en la informacion proporcionada.
+En rendimiento de agentes de codigo, el modelo base supera a Minimax M4 en Terminal-Bench 4.1 (61,1 frente a 56,6) y SWE-sweep (13,1 frente a 3,9), pero queda por debajo de Kimi K3.1 Pro en Terminal-Bench 4.1 (68,2) y de GPT 6.2 Sol y Claude Opus 5.5 en THU-ResearchMath. La version cuantizada mantiene un rendimiento cercano al base en MXFP4_MOE (KL medio de 0,0073), pero las cuantizaciones de 2-3 bits presentan una divergencia significativamente mayor.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina mecanismos de rechazo (HarmBench 0.5%, Alpaca safe 0.5%), lo que implica que el modelo puede generar contenido danino o inapropiado; no es apto para despliegues de cara al publico sin filtros adicionales.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; los benchmarks de KL muestran divergencia respecto al BF16/MXFP4 (Mean KL 0.242896 en IQ2_XXS), lo que puede degradar la fidelidad de las respuestas.
-- La cuantizacion IQ2_XXS es muy agresiva (2.28 BPW) y provoca perdida de precision (Top-1 de 79.15% en WikiText-2); no se documentan otras cuantizaciones en la model card.
-- Longitud de contexto no documentada; el ejemplo de ejecucion usa 16384 tokens, pero no se confirma el maximo soportado.
-- Idiomas soportados no disponibles.
-- El modelo base reconoce que aun queda por detras de los principales modelos propietarios en benchmarks como THU-ResearchMath (65.7 frente a 86.2 de GPT 6.2 Sol).
-- Licencia MIT: permite uso comercial, pero el aviso de contenido sin censura traslada la responsabilidad legal y etica al desplegador.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria del derivado.
-- El modelo base usa una implementacion de encoding de prompts propia (`encoding/README.md`); es necesario respetarla para conversaciones multi-turno, tool calling y thinking mode.
+- **Sesgos conocidos**: la abliteracion elimina las capas de rechazo, lo que puede aumentar la probabilidad de generar contenido danino, sesgado o inapropiado. La tasa de rechazo en HarmBench se reduce al 0,5%, lo que implica que el modelo responde a practicamente cualquier solicitud.
+- **Riesgo de alucinacion**: no se reportan metricas especificas de alucinacion. Las cuantizaciones de baja precision (IQ2_XXS, IQ2_S) presentan una divergencia KL elevada (0,24 y 0,20), lo que puede degradar la fidelidad de las respuestas.
+- **Limitaciones de contexto e idioma**: no se dispone de informacion sobre la longitud de contexto maxima ni sobre los idiomas soportados. El ejemplo de ejecucion usa 16384 tokens de contexto.
+- **Restricciones de licencia**: la licencia MIT permite uso comercial, pero el modelo base y la version abliterated pueden estar sujetos a las condiciones de uso de DeepSeek AI. La abliteracion puede violar los terminos de servicio del modelo original.
+- **Caveats para produccion**: el modelo requiere hardware de multiples GPU de gama alta (al menos 214 GB de VRAM para la cuantizacion mas pequena). La ausencia de capas de rechazo lo hace inadecuado para aplicaciones orientadas al publico sin filtros adicionales. La cuantizacion a 2-3 bits puede degradar el rendimiento en tareas complejas de razonamiento y codigo.
 
 ## Enlaces
 
-- Repositorio Hugging Face del derivado: https://huggingface.co/hletrd/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/hletrd/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Version anterior del base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Version inicial del base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Organizacion DeepSeek AI en Hugging Face: https://huggingface.co/deepseek-ai
-- Web de DeepSeek: https://www.deepseek.com/
+- DeepSeek-V4.1-Flash: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+- DeepSeek-V4.1-Flash-1017: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Pagina de DeepSeek: https://www.deepseek.com/
 - Chat de DeepSeek: https://chat.deepseek.com/
-- Twitter de DeepSeek AI: https://twitter.com/deepseek_ai
+- Organizacion DeepSeek AI en Hugging Face: https://huggingface.co/deepseek-ai
+- Twitter de DeepSeek: https://twitter.com/deepseek_ai
+- Licencia MIT: https://huggingface.co/hletrd/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF/blob/main/LICENSE

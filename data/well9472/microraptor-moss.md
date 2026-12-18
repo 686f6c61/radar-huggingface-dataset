@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Microraptor-MOSS es un modelo experimental de generación de imágenes en dos etapas publicado por el usuario well9472 en Hugging Face bajo licencia Apache 2.0. No se trata de un modelo de lenguaje, sino de un pipeline de difusión para texto-a-imagen construido sobre MOSS (un modelo de difusión texto-a-imagen) y sobre representaciones latentes de DINOv3-B. La propuesta separa explícitamente la fase semántica de la fase de píxeles: la primera etapa denoisa una proyección de 64 dimensiones de la última capa de DINOv3-B, y la segunda etapa, un LoRA de 140M sobre MOSS, renderiza la imagen a partir del "plan" semántico producido por la primera etapa.
+Microraptor-MOSS es un modelo experimental de generacion de imagenes texto-a-imagen (T2I) desarrollado por el usuario well9472 y publicado en Hugging Face bajo licencia Apache 2.0. Su propuesta principal es una arquitectura de dos etapas que separa la parte semantica de la parte de pixeles: la primera etapa denoisa una proyeccion de 64 dimensiones de la ultima capa de DINOv3-B, y la segunda etapa emplea un LoRA de 140M parametros sobre el modelo MOSS para renderizar la imagen final a partir del plan producido por la primera etapa.
 
-La motivación declarada por el autor es que añadir información de píxeles a un VAE dificulta el aprendizaje; al separar ambas fases, la primera no necesita aprender reconstrucción y la segunda se entrena mucho más rápido (el autor afirma que el modelo existente se adapta en unos pocos miles de pasos). El modelo se distribuye como un nodo personalizado para ComfyUI junto con pesos de difusión, LoRA y codificadores de texto, con un tamaño de repositorio de 2,2 GB.
+La motivacion declarada por el autor es que anadir informacion de pixeles a un VAE dificulta el aprendizaje; al separar la etapa semantica de la etapa de pixeles, la primera no necesita aprender esa parte y la segunda se vuelve mucho mas facil de entrenar, adaptandose en unos pocos miles de pasos. El autor afirma que el modelo converge extremadamente rapido en T2I en comparacion con los finetunes actuales y que aprende buenas texturas aunque la primera etapa no sea capaz de reconstruir.
 
-La relevancia es acotada: se trata de un experimento de investigación con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados, sin idiomas declarados y sin pipeline especificado. Es interesante como prueba de concepto de entrenamiento en dos etapas con pérdidas puramente semánticas, pero no debe considerarse un modelo listo para producción.
+El repositorio ocupa 2.2 GB y no incluye informacion sobre el pipeline, los idiomas soportados ni resultados de benchmarks. Se trata de un proyecto de investigacion con 0 descargas y 2 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de difusion en dos etapas: denoiser sobre proyeccion de 64 dimensiones de DINOv3-B (etapa 1) + LoRA sobre MOSS (etapa 2) |
-| Parametros totales | no disponible (el LoRA de la segunda etapa es de 140M; el modelo base MOSS no se cuantifica en la informacion) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-imagen; no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Pipeline de dos etapas: denoiser sobre proyeccion de 64 dimensiones de DINOv3-B (etapa 1) + LoRA de 140M sobre MOSS (etapa 2) |
+| Parametros totales | No disponible (el LoRA de la segunda etapa tiene 140M; el modelo base MOSS no se especifica) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (se distribuyen carpetas de diffusion_models, lora y text encoders para ComfyUI; el formato concreto no se especifica) |
+| Formato de pesos | No disponible (se distribuye en carpetas de ComfyUI: diffusion_models, lora y text encoders) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline de difusión en dos etapas independientes. La primera etapa entrena un denoiser sobre una proyección de 64 dimensiones de la última capa de DINOv3-B, con un entrenamiento de pocos minutos y sin pérdidas de píxeles ni de reconstrucción: solo se optimiza la coherencia semántica del plan latente. La segunda etapa es un LoRA de 140M parámetros que se aplica sobre MOSS y que traduce ese plan semántico en una imagen renderizada.
+El modelo sigue un diseno en dos etapas. La primera etapa entrena un denoiser sobre una proyeccion de 64 dimensiones de la ultima capa de DINOv3-B durante unos pocos minutos, sin perdidas de pixel ni de reconstruccion. La segunda etapa es un LoRA de 140M parametros aplicado sobre MOSS (que requiere MOSS-Base como modelo base) y se encarga de renderizar la imagen a partir del plan generado por la primera etapa.
 
-La innovación técnica declarada es la separación entre semántica y píxeles: al no exigir a la primera etapa que reconstruya la imagen, esta converge rápido, y la segunda etapa, que ya parte de un modelo de difusión preentrenado, se adapta en unos pocos miles de pasos. El autor señala como resultado llamativo que el modelo aprende buena textura aunque la primera etapa no pueda reconstruir la imagen por sí misma. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. El entrenamiento se realizó sobre datos de ilustración y el cómputo fue proporcionado por Aes Sedai.
+El autor no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. La innovacion tecnica destacada es la separacion entre la etapa semantica y la etapa de pixeles, que segun el autor permite que la segunda etapa se adapte en unos pocos miles de pasos y que el modelo converja mucho mas rapido que los finetunes T2I convencionales. El entrenamiento se realizo sobre datos de ilustracion, con computo proporcionado por Aes Sedai.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (texto-a-imagen) mediante un workflow de ComfyUI.
-- Generación de ilustraciones, según el dominio de entrenamiento declarado ("illustration data").
-- Planificación semántica intermedia: la primera etapa produce una representación latente de 64 dimensiones que actúa como plan antes del renderizado.
-- Integración con ComfyUI mediante un nodo personalizado y un archivo JSON de workflow.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo de razonamiento.
-- No se documentan capacidades multilingües ni un conjunto de idiomas soportados.
+- Generacion de imagenes texto-a-imagen (T2I) sobre datos de ilustracion.
+- Separacion de la planificacion semantica (etapa 1) y la renderizacion de pixeles (etapa 2).
+- Aprendizaje rapido de texturas segun el autor, pese a que la primera etapa no reconstruye.
+- Integracion en ComfyUI mediante un nodo personalizado y un workflow JSON.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales adicionales (vision, audio, modo thinking): no disponible.
 
 ## Casos de uso
 
-- Prototipado de investigación en difusión en dos etapas: el modelo sirve para experimentar con la separación entre planificación semántica y renderizado de píxeles, evaluando si un denoiser sobre latentes de DINOv3-B basta para guiar la generación.
-- Generación de ilustraciones en ComfyUI: tras copiar el nodo personalizado y las carpetas de modelos, se puede cargar el workflow JSON y generar ilustraciones dentro del entorno de ComfyUI, que es el flujo previsto por el autor.
-- Experimentos de ajuste rápido (few-thousand-step fine-tuning): dado que el autor afirma que la segunda etapa se adapta en pocos miles de pasos, el pipeline es adecuado para probar adaptaciones de estilo sobre un modelo de difusión preentrenado con un coste de entrenamiento bajo.
-- Ablación de pérdidas de reconstrucción: permite comparar el efecto de eliminar las pérdidas de píxeles y de reconstrucción en la primera etapa frente a enfoques VAE tradicionales.
-- Docencia y demostraciones de arquitecturas híbridas: útil para explicar en un curso o taller cómo se compone un pipeline de difusión con un extractor de características congelado (DINOv3-B) y un adaptador LoRA.
-- Base para explorar la calidad de textura sin reconstrucción: el hallazgo del autor de que se aprende buena textura pese a que la primera etapa no reconstruye es un caso de estudio reproducible para analizar qué información aporta el plan semántico al renderizador.
+- Generacion de ilustraciones en ComfyUI: el modelo se integra como nodo personalizado y workflow JSON, de modo que un artista o desarrollador puede producir ilustraciones T2I dentro de su flujo habitual de ComfyUI copiando las carpetas diffusion_models, lora y text encoders.
+- Prototipado rapido de pipelines T2I: gracias a que la segunda etapa se adapta en unos pocos miles de pasos, resulta adecuado para experimentar con nuevas tecnicas de separacion semantica/pixeles antes de escalar a modelos mayores.
+- Investigacion sobre arquitecturas de dos etapas: sirve como referencia reproducible para estudiar si separar la etapa semantica de la de pixeles acelera la convergencia en T2I, ya que el autor publica el enfoque y los pesos bajo Apache 2.0.
+- Fine-tuning sobre dominios de ilustracion: al ser un LoRA de 140M sobre MOSS, un equipo puede reentrenar la segunda etapa con su propio dataset de ilustraciones sin tocar el modelo base.
+- Experimentos academicos de destilacion de representaciones DINOv3: la primera etapa opera sobre una proyeccion de 64 dimensiones de la ultima capa de DINOv3-B, lo que permite estudiar el uso de representaciones visuales auto-supervisadas como plan semantico.
+- Evaluacion comparativa de convergencia: el autor afirma que converge mucho mas rapido que los finetunes actuales, por lo que puede usarse como linea base en estudios de eficiencia de entrenamiento T2I.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +53,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 2,2 GB, lo que sugiere que los pesos caben en GPU de consumo, pero no se especifica el consumo real en inferencia.
-- GPU recomendadas: no disponible. No hay indicaciones del autor sobre A100, H100, RTX 4090 u otras.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repositorio (2,2 GB) es compatible con GPUs de consumo típicas, pero es una inferencia, no un dato publicado.
-- Opciones de despliegue: ComfyUI con nodo personalizado (método documentado por el autor). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un pipeline de difusión de este tipo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 2.2 GB, pero no se detalla el desglose entre etapas ni el modelo base MOSS-Base necesario.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI (nodo personalizado + workflow JSON). No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Microraptor-MOSS | Difusion texto-a-imagen en dos etapas (DINOv3-B + LoRA sobre MOSS) | LoRA de 140M; base no cuantificada | no aplica | Apache 2.0 | Hugging Face, 0 descargas |
-| MOSS (modelo base) | Difusion texto-a-imagen | no disponible en la informacion | no aplica | no disponible en la informacion | modelo base sobre el que se aplica el LoRA |
-| Stable Diffusion (familia) | Difusion texto-a-imagen | no disponible en la informacion | no aplica | licencias variadas | ampliamente disponible |
-
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada; la comparativa se limita a tipo de arquitectura, licencia y disponibilidad.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento frente a alternativas T2I.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor lo etiqueta como "experimental" y lo entrena sobre datos de ilustración, por lo que su dominio es estrecho.
-- Sin benchmarks ni evaluaciones publicadas: no hay métricas de calidad, FID, CLIP score ni comparaciones objetivas.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validación por parte de la comunidad.
-- La primera etapa no reconstruye la imagen por sí misma; la calidad final depende por completo de la segunda etapa (LoRA sobre MOSS) y del plan semántico de 64 dimensiones.
-- No se documentan sesgos conocidos, pero al entrenarse sobre datos de ilustración es previsible que herede los sesgos de ese corpus; no hay información para cuantificarlos.
-- Riesgo de alucinación visual y de artefactos no evaluado: no hay estudios de robustez ni de fidelidad al prompt.
-- Idiomas soportados no declarados: no se puede garantizar el comportamiento con prompts en castellano u otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base MOSS y DINOv3-B pueden tener sus propias condiciones que el autor no detalla; conviene verificar las licencias de los componentes antes de un uso comercial.
-- Requiere ComfyUI y la instalación manual de carpetas de modelos y nodos personalizados; no hay pipeline estándar de Hugging Face ni API documentada.
-- Fecha de creación del repositorio en 2026 y actualización el mismo día: no hay historial de mantenimiento ni versiones posteriores.
+- Modelo experimental: el propio autor lo etiqueta como "Experimental 2-stage model on illustration data", por lo que no debe asumirse estabilidad para produccion.
+- Entrenado solo sobre datos de ilustracion: el dominio de salida esta sesgado hacia ese tipo de imagenes.
+- La primera etapa no reconstruye: el plan semantico de 64 dimensiones no es una representacion fiel de pixeles, lo que puede limitar el control fino sobre la salida.
+- Requiere MOSS-Base como modelo base, ademas del LoRA y los text encoders; no es un modelo autonomo.
+- No hay informacion sobre sesgos, idiomas soportados, riesgo de alucinacion visual ni evaluaciones cuantitativas.
+- Licencia Apache 2.0: permite uso comercial, pero al ser un proyecto sin evaluaciones publicadas conviene validar el comportamiento antes de desplegarlo.
+- Sin descargas ni validacion de la comunidad (0 descargas, 2 likes), lo que reduce la confianza sobre su calidad y mantenimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/well9472/Microraptor-MOSS
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados al modelo.
+- MOSS-Base: no disponible (el autor indica que es necesario, pero no enlaza el repositorio)
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.

@@ -23,8 +23,8 @@
     "base_model:finetune:KB/bert-base-swedish-cased",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 24,
+  "likes": 1,
+  "downloads_30d": 11,
   "trending_score": 0,
   "parameters": 124695301,
   "parameters_human": "124.7M",

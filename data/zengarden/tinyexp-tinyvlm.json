@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "zengarden/tinyexp-tinyvlm",
+  "slug": "zengarden-tinyexp-tinyvlm",
+  "author": "zengarden",
+  "url": "https://huggingface.co/zengarden/tinyexp-tinyvlm",
+  "created_at": "2026-12-18T15:25:56.000Z",
+  "updated_at": "2026-12-18T15:26:02.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "visual-question-answering",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "tinyexp",
+    "pytorch",
+    "vision-language",
+    "visual-question-answering",
+    "education",
+    "browser",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 131654,
+  "parameters_human": "131654",
+  "storage_bytes": 530768,
+  "storage_human": "530768 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

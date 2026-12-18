@@ -2,49 +2,61 @@
 
 ## Resumen
 
-MoTA (Motion Token Alignment) es una técnica de entrenamiento publicada por el grupo CompVis de la LMU de Múnich (con Björn Ommer como autor sénior) en NeurIPS 2026. No es un modelo generativo en sí, sino un conjunto de pesos auxiliares: un codificador de movimiento entrenado sobre espacios latentes de modelos de difusión de vídeo, junto con un decodificador de transiciones, que se utilizan para calcular una función de pérdida durante el entrenamiento de modelos de vídeo. La idea central es comparar el vídeo predicho y el vídeo real no en píxeles ni en el espacio latente del VAE, sino en un espacio de movimiento aprendido, lo que penaliza directamente las inconsistencias temporales y la falta de coherencia física en las generaciones.
+MoTA (Motion Token Alignment) es un método de entrenamiento publicado por CompVis (LMU Munich, MCML) en NeurIPS 2026 que introduce una pérdida (loss) de alineamiento de movimiento en el espacio latente para modelos de difusión de vídeo. El repositorio `CompVis/latent-motion-alignment` contiene los pesos asociados: codificadores de movimiento (motion encoders), tokenizadores de movimiento con decodificador de transiciones y adaptadores LoRA que aplican la pérdida MoTA sobre dos modelos de difusión de vídeo existentes, LTX-2 (19B) y CogVideoX-5B-I2V.
 
-El repositorio incluye dos variantes del codificador de movimiento: una condicionada por nivel de ruido para los latentes de LTX-2 y otra sin condicionamiento para los latentes de CogVideoX. Además, se publica un LoRA de rango 128 entrenado con la pérdida MoTA sobre CogVideoX-5B-I2V, que sirve como ejemplo de aplicación y como artefacto directamente utilizable para text-to-video y text+image-to-video.
+No es un modelo generativo autónomo, sino un conjunto de componentes auxiliares (encoders, tokenizers y LoRA) para entrenar y afinar modelos de vídeo. La propuesta compara vídeos predichos y vídeos reales en un espacio de movimiento aprendido, de modo que la pérdida penaliza discrepancias de movimiento y no solo de píxeles o latentes. Es relevante porque aborda uno de los problemas conocidos de la difusión de vídeo: la coherencia temporal y la fidelidad del movimiento.
 
-La relevancia de esta publicación radica en que aborda uno de los problemas más persistentes de la difusión de vídeo: la deriva de movimiento y las transiciones físicamente implausibles. Al ofrecer la pérdida como pesos independientes y un LoRA de referencia, CompVis permite a otros equipos integrar MoTA en sus propios pipelines de entrenamiento sin reentrenar un codificador desde cero. El tamaño del repositorio (8,4 GB) corresponde principalmente a los pesos del codificador y del LoRA.
+El repositorio ocupa 11,0 GB y se distribuye en formato `safetensors` con código PyTorch. La licencia es mixta: MIT para encoders y tokenizers, y las licencias de los modelos base para los LoRA.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Codificador de movimiento sobre latentes de vídeo (LTX-2 y CogVideoX) más decodificador de transiciones; LoRA sobre CogVideoX-5B-I2V |
-| Parámetros totales | No disponible |
+| Arquitectura | Encoders y tokenizers de movimiento sobre latentes de modelos de difusión de vídeo (LTX-2 y CogVideoX); LoRA sobre los modelos base |
+| Parámetros totales | No disponible (los LoRA tienen rango 256 sobre LTX-2 19B y rango 128 sobre CogVideoX-5B) |
 | Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos publicados en safetensors sin variantes cuantizadas) |
+| Tipos de cuantización | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | Mixta: codificadores y tokenizadores bajo MIT; LoRA de CogVideoX bajo licencia CogVideoX |
-| Formato de pesos | safetensors |
+| Licencia | Mixta: MIT para encoders/tokenizers; LTX-2 Community License para el LoRA de LTX-2; CogVideoX License para el LoRA de CogVideoX |
+| Formato de pesos | `safetensors` (PyTorch) |
+
+Ficheros incluidos en el repositorio:
+
+| Fichero | Contenido |
+|---|---|
+| `motion_encoder_ltx2.safetensors` | Encoder de movimiento etapa I-B para latentes de LTX-2, condicionado por nivel de ruido |
+| `motion_tokenizer_ltx2.safetensors` | Mismo encoder más decodificador de transiciones |
+| `motion_encoder_cogvideox.safetensors` | Encoder de movimiento para latentes de CogVideoX, sin condicionamiento por nivel de ruido |
+| `motion_tokenizer_cogvideox.safetensors` | Mismo encoder más decodificador de transiciones |
+| `lora_ltx2_19b_dev.safetensors` | LoRA rank 256 sobre LTX-2 19B dev, afinado con MoTA (λ_align = 8, 15k pasos), texto-a-vídeo y texto+imagen-a-vídeo |
+| `lora_cogvideox_5b_i2v.safetensors` | LoRA rank 128 sobre CogVideoX-5B-I2V, afinado con MoTA (λ_align = 4), texto-a-vídeo y texto+imagen-a-vídeo |
 
 ## Arquitectura y entrenamiento
 
-MoTA define una pérdida de alineamiento en el espacio de movimiento. Para ello entrena un codificador que proyecta secuencias de latentes de vídeo (procedentes de un VAE de difusión, en este caso LTX-2 o CogVideoX) a un espacio latente de movimiento compacto. La variante para LTX-2 está condicionada por el nivel de ruido, de modo que el codificador puede aplicarse a latentes ruidosos en distintos pasos del proceso de difusión; la variante para CogVideoX no incorpora ese condicionamiento. Sobre el codificador se añade un decodificador de transiciones que reconstruye el movimiento a partir del token latente, lo que da lugar al "motion tokenizer".
+MoTA define una pérdida en tiempo de entrenamiento que compara los vídeos predichos por el modelo de difusión con los vídeos ground-truth en un espacio de movimiento aprendido. Para ello se entrena un encoder de movimiento que proyecta latentes de vídeo a tokens de movimiento, y opcionalmente un tokenizer que añade un decodificador de transiciones. La variante para LTX-2 está condicionada por nivel de ruido (etapa I-B), mientras que la de CogVideoX no lo está.
 
-La pérdida MoTA compara los tokens de movimiento del vídeo predicho con los del vídeo de referencia y penaliza su divergencia, con un peso λ_align configurable. El LoRA publicado se entrenó con rango 128 y λ_align = 4 sobre CogVideoX-5B-I2V, en tareas de text-to-video y text+image-to-video sobre vídeo general. Los detalles sobre el volumen de datos de entrenamiento, la composición del dataset y el uso de RLHF o DPO no están disponibles en la información proporcionada.
+Los LoRA publicados se obtuvieron afinando los modelos base con esta pérdida: LTX-2 19B dev con rango 256, λ_align = 8 y 15k pasos; CogVideoX-5B-I2V con rango 128 y λ_align = 4. Ambos cubren generación texto-a-vídeo y texto+imagen-a-vídeo sobre vídeo general. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO (en modelos de difusión no es el procedimiento habitual).
 
 ## Capacidades
 
-- Codificación de movimiento: extrae representaciones latentes de movimiento a partir de latentes de vídeo de LTX-2 y CogVideoX.
-- Tokenización de movimiento: el motion tokenizer reconstruye transiciones a partir del token de movimiento, lo que permite auditar y comparar trayectorias.
-- Pérdida de alineamiento para entrenamiento: proporciona una señal de supervisión utilizable en pipelines de difusión de vídeo para mejorar la coherencia temporal.
-- LoRA listo para usar: el adaptador sobre CogVideoX-5B-I2V habilita text-to-video y text+image-to-video con la alineación de movimiento incorporada.
-- Integración en PyTorch: carga mediante `torch.hub.load` con el parámetro `backbone` para seleccionar LTX-2 o CogVideoX.
-- No incluye tool calling, function calling, agentes ni capacidades multilingües; no es un modelo de lenguaje.
+- Codificación de movimiento: extrae representaciones de movimiento a partir de latentes de vídeo de LTX-2 y CogVideoX.
+- Tokenización de movimiento con decodificador de transiciones (ficheros `motion_tokenizer_*`).
+- Pérdida de alineamiento MoTA para entrenar o afinar modelos de difusión de vídeo.
+- LoRA de afinado para generación texto-a-vídeo y texto+imagen-a-vídeo sobre LTX-2 19B dev y CogVideoX-5B-I2V.
+- Integración con PyTorch mediante `torch.hub.load`.
+- No es un modelo de chat, razonamiento, código ni matemáticas; no soporta tool calling ni agentes.
+- Capacidades multilingües: no disponibles (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Mejora de la coherencia temporal en modelos de vídeo propios: integrar la pérdida MoTA en el bucle de entrenamiento de un modelo de difusión de vídeo para penalizar deriva de movimiento entre fotogramas consecutivos.
-- Fine-tuning de CogVideoX con movimiento alineado: aplicar el LoRA publicado (rango 128, λ_align = 4) sobre CogVideoX-5B-I2V para obtener generaciones con transiciones más estables sin reentrenar el modelo base completo.
-- Evaluación objetiva de generación de vídeo: usar el codificador de movimiento como métrica auxiliar que compare el movimiento del vídeo generado con el de una referencia, complementando métricas de píxeles o FVD.
-- Investigación en representaciones de movimiento: emplear el motion tokenizer para estudiar cómo se codifica el movimiento en el espacio latente de distintos VAEs de vídeo (LTX-2 frente a CogVideoX).
-- Adaptación a nuevos backbones: reentrenar el codificador de movimiento sobre los latentes de otro modelo de difusión de vídeo y reutilizar la pérdida MoTA en su entrenamiento.
-- Control de calidad en pipelines de producción de vídeo: filtrar o puntuar clips generados según su coherencia de movimiento antes de publicarlos, usando el codificador como discriminador de transiciones.
-- Reproducción de experimentos académicos: replicar los resultados del paper de NeurIPS 2026 con los pesos publicados y el código del repositorio de GitHub.
+- Afinado de modelos de difusión de vídeo para mejorar la coherencia temporal: aplicar la pérdida MoTA durante el fine-tuning de un modelo base (LTX-2 o CogVideoX) para penalizar discrepancias de movimiento entre vídeo generado y real.
+- Investigación en generación de vídeo: usar los encoders de movimiento como métrica aprendida de fidelidad de movimiento al comparar modelos o configuraciones de muestreo.
+- Texto-a-vídeo con LoRA: cargar `lora_ltx2_19b_dev.safetensors` o `lora_cogvideox_5b_i2v.safetensors` sobre el modelo base para generar vídeo a partir de texto con el ajuste MoTA aplicado.
+- Imagen-a-vídeo: los LoRA cubren texto+imagen-a-vídeo, útil para animar una imagen fija manteniendo coherencia de movimiento.
+- Evaluación comparativa de modelos de vídeo: emplear el tokenizer de movimiento para medir similitud de movimiento entre clips generados y de referencia en pipelines de evaluación.
+- Reproducción de experimentos del paper: el repositorio GitHub incluye código de entrenamiento y muestreo para replicar los resultados de NeurIPS 2026.
+- Desarrollo de nuevas pérdidas auxiliares: reutilizar el encoder de movimiento como componente en pérdidas de alineamiento para otros modelos de difusión de vídeo.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +64,29 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 8,4 GB, por lo que cargar todos los pesos en FP32 requeriría al menos ese orden de magnitud de memoria, aunque el uso típico carga solo el codificador o el LoRA necesarios.
-- El LoRA de CogVideoX-5B-I2V se aplica sobre un modelo base de 5B parámetros; la inferencia de ese modelo base requiere GPU de gama alta.
-- GPU recomendadas: no especificadas en la información disponible; por el tamaño del modelo base CogVideoX-5B, se requiere una GPU con suficiente VRAM para un modelo de 5B (A100, H100 o equivalentes).
-- ¿Cabe en GPU de consumo? No disponible; depende del modelo base sobre el que se aplique el LoRA.
-- Opciones de despliegue: carga vía `torch.hub` y uso con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión de vídeo).
+- VRAM estimada: no disponible de forma explícita. El repositorio pesa 11,0 GB; los LoRA sobre LTX-2 19B y CogVideoX-5B requieren cargar el modelo base completo para inferencia, por lo que la VRAM vendrá determinada por el modelo base y la resolución/duración del vídeo.
+- GPU recomendadas: no disponible en la información proporcionada; por el tamaño de los modelos base (19B y 5B), se espera hardware de gama alta (A100/H100 o similar) para LTX-2 19B.
+- GPU de consumo: no disponible; CogVideoX-5B podría caber en GPUs de consumo con cuantización, pero no se confirma en la información.
+- Opciones de despliegue: PyTorch vía `torch.hub.load("CompVis/latent-motion-alignment", "motion_encoder", backbone="ltx2")` y el repositorio GitHub para entrenamiento y muestreo. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de difusión de vídeo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MoTA (este repo) | Pérdida y codificador de movimiento para difusión de vídeo | No disponible | No aplica | Mixta (MIT + CogVideoX) | Hugging Face + GitHub |
-| CogVideoX-5B-I2V | Modelo de difusión de vídeo image-to-video | 5B | No aplica | CogVideoX License | Hugging Face |
-| LTX-2 | Modelo de difusión de vídeo (backbone de latentes) | No disponible | No aplica | No disponible | No disponible |
-
-No se dispone de datos de rendimiento comparativo entre MoTA y alternativas de alineamiento de movimiento en la información proporcionada.
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo autónomo: es una pérdida y unos pesos auxiliares que deben integrarse en un pipeline de entrenamiento o aplicarse sobre un modelo base (CogVideoX-5B-I2V en el caso del LoRA).
-- Licencia mixta: los codificadores y tokenizadores son MIT, pero el LoRA hereda la licencia de CogVideoX, con posibles restricciones para uso comercial que deben revisarse antes de desplegarlo.
-- Dependencia del backbone: el codificador de LTX-2 está condicionado por nivel de ruido y el de CogVideoX no; no son intercambiables sin reentrenamiento.
-- Sin datos publicados de benchmarks, sesgos, tasas de alucinación ni cobertura idiomática en la información disponible.
-- El repositorio no incluye variantes cuantizadas ni documentación de latencia, lo que dificulta estimar costes de producción.
-- Al ser un trabajo de NeurIPS 2026, el ecosistema de herramientas y ejemplos de terceros puede ser todavía reducido.
+- No es un modelo generativo independiente: los encoders y tokenizers son componentes auxiliares y los LoRA requieren el modelo base correspondiente (LTX-2 o CogVideoX).
+- Licencia mixta: los encoders y tokenizers son MIT, pero el LoRA de LTX-2 está sujeto a la LTX-2 Community License y el de CogVideoX a la CogVideoX License; es necesario revisar ambas para uso comercial.
+- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni limitaciones de contexto.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia pública de uso en producción.
+- Los pesos se publicaron en diciembre de 2026; la madurez del ecosistema de herramientas alrededor de estos ficheros no está documentada.
+- No se especifican requisitos de VRAM ni latencias, lo que dificulta planificar despliegues.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CompVis/latent-motion-alignment
 - Repositorio GitHub: https://github.com/CompVis/latent-motion-alignment
-- Licencia de CogVideoX-5B-I2V: https://huggingface.co/zai-org/CogVideoX-5b-I2V/blob/main/LICENSE
-- Paper: Latent Motion Alignment for Video Diffusion (Stracke, Bauer, Ommer; NeurIPS 2026)
+- Licencia LTX-2: https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2
+- Licencia CogVideoX: https://huggingface.co/zai-org/CogVideoX-5b-I2V/blob/main/LICENSE
+- Paper (referencia NeurIPS 2026): Latent Motion Alignment for Video Diffusion, Stracke, Bauer, Ommer (CompVis @ LMU Munich, MCML)

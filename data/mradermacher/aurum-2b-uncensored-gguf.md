@@ -2,91 +2,99 @@
 
 ## Resumen
 
-Aurum-2B-Uncensored-GGUF es la distribucion en formato GGUF del modelo Aurum-2B-Uncensored, un modelo de lenguaje de aproximadamente 1.940 millones de parametros derivado de la familia Qwen (etiquetado como qwen3.5 en los metadatos) y sometido a un proceso de "abliteration" para eliminar los mecanismos de rechazo y censura del modelo original. El autor de los pesos base es 2Beyes, mientras que esta version cuantizada la mantiene mradermacher, un publicador habitual de cuantizaciones GGUF para la comunidad de inferencia local.
+Aurum-2B-Uncensored-GGUF es la version cuantizada en formato GGUF del modelo 2Beyes/Aurum-2B-v1-Uncensored, un modelo de lenguaje de aproximadamente 1.942 millones de parametros (cerca de 2B) derivado de la familia Qwen 3.5 y sometido a un proceso de "abliteration" para eliminar las capas de rechazo o censura tipicas de los modelos alineados. La cuantizacion ha sido realizada por mradermacher, autor habitual de conversiones GGUF en el ecosistema Hugging Face, que publica un amplio abanico de niveles de compresion desde Q2_K hasta f16.
 
-El modelo se presenta como multimodal (incluye proyector mmproj para vision) y con soporte declarado de tool calling, lo que lo situa en la categoria de modelos pequenos orientados a despliegue en hardware modesto, agentes ligeros y experimentacion con modelos sin restricciones de contenido. Su licencia Apache 2.0 facilita el uso comercial, aunque el proceso de abliteration y la naturaleza "uncensored" introducen consideraciones de seguridad relevantes.
+El modelo mantiene las capacidades declaradas de su base: soporte de tool calling, vision y naturaleza conversacional, todo ello bajo licencia Apache 2.0. Su relevancia actual radica en que ofrece una alternativa ligera (apta para GPU de consumo) y sin restricciones de contenido para desarrolladores que necesitan ejecutar inferencia local en entornos con recursos limitados o que investigan el comportamiento de modelos sin alineacion de seguridad.
 
-La relevancia actual del modelo reside en su tamano reducido (inferencia viable en GPU de consumo e incluso CPU) combinado con capacidades declaradas de vision y function calling, una combinacion poco frecuente en la franja de 2B parametros. No obstante, la informacion publicada es escasa: no hay datos de benchmarks, composicion del dataset de entrenamiento ni detalles del proceso de abliteration.
+Al tratarse de una mera conversion de pesos, la ficha describe tanto las caracteristicas heredadas del modelo base como las particularidades propias de la distribucion GGUF (multiples cuantizaciones, ficheros mmproj para vision, etc.). Los datos tecnicos disponibles son limitados; cuando un dato no aparece en la informacion proporcionada se indica explicitamente como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen, etiquetada qwen3.5); detalles no disponibles |
-| Parametros totales | 1.942.653.248 (~1,94B) |
+| Arquitectura | Transformer (familia Qwen 3.5, segun tags del modelo base); detalles internos no disponibles |
+| Parametros totales | 1.942.653.248 (~2B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; ademas mmproj-f16 y mmproj-Q8_0 para vision |
-| Idiomas soportados | ingles (segun model card); no se detallan otros |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; ademas mmproj-Q8_0 y mmproj-f16 para vision |
+| Idiomas soportados | ingles (tag `language: en` en la model card); resto no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 19,7 GB con todas las variantes); pesos originales en safetensors en el repo base |
+| Formato de pesos | GGUF (conversion desde safetensors/transformers) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna mas alla de la etiqueta qwen3.5 y la indicacion de que es un modelo multimodal con proyector mmproj. Por el numero de parametros (~1,94B) y la familia de origen, se trata de un transformer decoder-only de escala pequena, presumiblemente con un cabezal de vision acoplado mediante un proyector multimodal. No se especifica el numero de capas, dimensiones ocultas, atencion (GQA/MHA) ni la longitud de contexto nativa.
+La informacion proporcionada no detalla la arquitectura interna mas alla de la etiqueta `qwen3.5` y la libreria `transformers`, lo que sugiere que el modelo base sigue el diseno transformer decoder-only de la familia Qwen 3.5. El modelo base ha sido modificado mediante una tecnica de abliteration (eliminacion de direcciones de rechazo en los pesos) para producir la variante "Uncensored". No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO tras la ablacion.
 
-Respecto al entrenamiento, la informacion disponible es minima: se sabe que el modelo base es 2Beyes/Aurum-2B-Uncensored y que ha sido sometido a abliteration (eliminacion de direcciones de activacion asociadas al rechazo). No se publican datos sobre volumen de tokens, composicion del dataset, uso de RLHF/DPO ni detalles del proceso de abliteration. La cuantizacion la realiza mradermacher con su pipeline habitual (convert_type hf, output_tensor_quantised, quantize_version 2), e incluye variantes con imatrix en el repo hermano Aurum-2B-Uncensored-i1-GGUF.
+La contribucion de esta publicacion concreta es la cuantizacion: mradermacher genera versiones GGUF estaticas (quantize_version 2) con distintos niveles de precision, incluyendo ficheros `mmproj` separados que actuan como suplemento multimodal para la parte de vision. Se ofrece tambien una variante con cuantizacion ponderada/imatrix en un repositorio hermano (`Aurum-2B-Uncensored-i1-GGUF`), que suele ofrecer mejor relacion calidad/tamano que las cuantizaciones estaticas equivalentes.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles.
-- Capacidades multimodales declaradas (vision) mediante el proyector mmproj incluido en el repo.
-- Soporte de tool calling / function calling segun los tags del modelo.
-- Comportamiento "uncensored"/abliterated: menor tendencia a rechazar peticiones por politicas de contenido.
-- Razonamiento basico y generacion de codigo propio de un modelo de ~2B parametros (sin datos de benchmarks que lo cuantifiquen).
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que sugiere integracion con APIs de inferencia tipo OpenAI.
-- Multilingue: no disponible; la model card solo declara ingles.
+- Tool calling / function calling (segun los tags del modelo).
+- Capacidades de vision (soporte multimodal mediante los ficheros mmproj).
+- Modo "uncensored"/abliterated: ausencia de mecanismos de rechazo aprendidos durante el alineamiento.
+- Razonamiento multi-turno y uso en pipelines de agentes: no confirmado explicitamente en la informacion disponible, aunque el soporte de tool calling sugiere compatibilidad con flujos agenticos basicos.
+- Capacidades multilingues: solo ingles declarado; otros idiomas no disponibles.
 
 ## Casos de uso
 
-- Inferencia local en portatiles y equipos sin GPU dedicada: con cuantizaciones Q4_K_M (1,4 GB) o Q2_K (1,1 GB) el modelo cabe en RAM de sistemas modestos y permite prototipado rapido con llama.cpp u Ollama.
-- Agentes ligeros con tool calling: su soporte declarado de function calling permite construir asistentes que invoquen APIs externas en entornos con recursos limitados, aceptando la menor fiabilidad de un modelo de 2B.
-- Procesamiento de imagenes en el borde (edge): el proyector mmproj permite tareas de descripcion de imagenes o extraccion de informacion visual en dispositivos con poca VRAM, por ejemplo en prototipos de vision por computador embebida.
-- Generacion de contenido creativo sin filtros: el proceso de abliteration lo hace adecuado para experimentacion con escritura creativa, role-play o generacion de texto donde los rechazos del modelo base resultan obstructivos, siempre con supervision humana.
-- Investigacion sobre alineacion y seguridad: util como modelo de referencia pequeno para estudiar el efecto de la abliteration en las respuestas, comparando comportamiento frente al modelo base no modificado.
-- Fine-tuning y experimentacion academica: al ser Apache 2.0 y de tamano reducido, sirve como base para ajuste fino en tareas de dominio especifico con presupuesto de computo limitado.
-- Clasificacion y extraccion de informacion en pipelines por lotes: con Q8_0 (2,2 GB) se obtiene la mejor calidad del repo para tareas de etiquetado o resumen de documentos en ingles a bajo coste.
+- Inferencia local en GPU de consumo: gracias a las cuantizaciones Q4_K_M (~1,4 GB) o Q5_K_M (~1,6 GB), el modelo puede ejecutarse en tarjetas con 4-8 GB de VRAM usando llama.cpp u Ollama, lo que lo hace adecuado para prototipado rapido en portatiles o estaciones de trabajo modestas.
+- Asistentes conversacionales sin filtros de contenido: para investigacion sobre comportamiento de modelos sin alineacion de seguridad, o para aplicaciones donde las politicas de rechazo del modelo base resultan demasiado restrictivas (con las advertencias legales y eticas correspondientes).
+- Pipelines de tool calling en entornos embebidos: su tamano reducido y el soporte declarado de function calling permiten integrarlo en agentes ligeros que invocan APIs o ejecutan acciones sobre sistemas locales.
+- Procesamiento de imagenes con descripcion textual: los ficheros mmproj habilitan tareas de vision-lenguaje basicas (captioning, VQA sencillo) en el mismo entorno local, sin necesidad de un segundo modelo.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye 12 niveles de cuantizacion, lo que permite a investigadores medir el impacto de la compresion en perplejidad y calidad de salida sobre un mismo modelo base.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse completamente en local via GGUF, los datos no salen de la maquina, algo relevante para aplicaciones con informacion sensible.
+- Fine-tuning ligero o LoRA posterior: el modelo base en transformers (2Beyes/Aurum-2B-v1-Uncensored) puede adaptarse y luego cuantizarse de nuevo siguiendo el mismo flujo de mradermacher.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada (solo pesos, sin overhead de contexto): Q2_K ~1,1 GB; Q4_K_M ~1,4 GB; Q6_K ~1,7 GB; Q8_0 ~2,2 GB; f16 ~4,0 GB. Anadir el proyector mmproj (0,5-0,8 GB) si se usa vision.
-- GPU de consumo: cabe holgadamente en cualquier GPU con 4-8 GB de VRAM (RTX 3050, RTX 3060, RTX 4060, RTX 4090 con enorme margen). Tambien es viable en CPU pura gracias a los quants bajos.
-- GPU profesionales: A100/H100 no son necesarias; el modelo esta pensado para inferencia local. En esas GPU el cuello de botella seria la latencia, no la memoria.
-- Despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el tag endpoints_compatible sugiere soporte en plataformas de inferencia con API OpenAI. vLLM y TGI requeririan los pesos en safetensors del repo base, no los GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Por tamano, en una RTX 4090 se espera throughput alto (decenas o cientos de tokens por segundo), pero no hay cifras publicadas que lo confirmen.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K / Q3_K_S: ~1,1 GB
+  - Q4_K_S / Q4_K_M: ~1,3-1,4 GB (recomendadas por el autor como "fast, recommended")
+  - Q5_K_M: ~1,6 GB
+  - Q6_K: ~1,7 GB
+  - Q8_0: ~2,2 GB
+  - f16: ~4,0 GB
+  - mmproj (vision): 0,5 GB (Q8_0) o 0,8 GB (f16), adicionales si se usa la parte multimodal
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3060, RTX 4060, RTX 4090) puede ejecutar las cuantizaciones Q4-Q8 con holgura. Para f16 se recomienda al menos 8 GB. En entornos de servidor, A100/H100 son innecesarias pero funcionan sin problema.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas con 4 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF como llama-cpp-python. El tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints en formato compatible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Como referencia cualitativa, el autor etiqueta Q4_K_S y Q4_K_M como "fast, recommended" y Q8_0 como "fast, best quality".
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Tool calling | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Aurum-2B-Uncensored (este) | ~1,94B | no disponible | si (mmproj) | si (declarado) | Apache 2.0 | GGUF, safetensors |
-| Qwen2.5-1.5B-Instruct | ~1,5B | 32K (segun familia Qwen2.5) | no | limitado | Apache 2.0 | safetensors, GGUF |
-| Llama-3.2-1B-Instruct | ~1,2B | 128K | no | si | Llama 3.2 Community | safetensors, GGUF |
-| SmolVLM-2B | ~2B | no disponible | si | no | Apache 2.0 | safetensors, GGUF |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Aurum-2B-Uncensored-GGUF (este) | ~2B | no disponible | Apache 2.0 | GGUF (multiples quants) | Abliterated, tool calling, vision |
+| Qwen 2.5 1.5B / 3B (GGUF, mradermacher) | 1,5B / 3B | 32K (segun version) | Apache 2.0 | GGUF | Base alineada, sin abliteration |
+| Llama 3.2 1B / 3B Instruct (GGUF) | 1B / 3B | 128K | Llama 3.2 Community License | GGUF | Vision en variantes 11B/90B, no en 1B/3B |
+| Gemma 2 2B (GGUF) | 2,6B | 8K | Gemma Terms of Use | GGUF | Alineado, sin tool calling nativo |
 
-La comparacion es orientativa: no hay benchmarks publicados del modelo Aurum que permitan contrastar calidad frente a estas alternativas. Su ventaja diferencial es la combinacion de vision, tool calling y ausencia de censura en un solo paquete de ~2B con licencia permisiva; su desventaja es la falta de documentacion tecnica y de evaluaciones reproducibles.
+Nota: los datos de contexto y rendimiento de los modelos comparados son aproximados y pueden variar segun la version concreta; no se dispone de benchmarks del modelo Aurum para comparar numericamente.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: la eliminacion de los mecanismos de rechazo implica mayor probabilidad de generar contenido danino, ofensivo o inexacto sin advertencia. No recomendado para aplicaciones orientadas al publico sin filtros adicionales.
-- Riesgo elevado de alucinacion: con ~2B parametros, la fiabilidad factica es limitada; no debe usarse como fuente de verdad sin verificacion.
-- Documentacion tecnica escasa: sin datos de contexto nativo, dataset de entrenamiento ni benchmarks, la evaluacion previa a produccion es imprescindible.
-- Idioma: solo se declara ingles; el rendimiento en castellano no esta verificado y probablemente sea deficiente.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias y el proceso de abliteration puede afectar a la calidad general del modelo frente al base.
-- Capacidades multimodales y de tool calling declaradas pero no verificadas con evaluaciones publicadas; conviene validarlas empiricamente antes de integrarlas en pipelines criticos.
-- El repo GGUF pesa 19,7 GB por acumular todas las variantes; descargar solo el fichero necesario para evitar consumo innecesario de almacenamiento.
+- Modelo "uncensored"/abliterated: no aplica filtros de seguridad aprendidos, por lo que puede generar contenido danino, ilegal o eticamente problematico. No es apto para aplicaciones orientadas al publico sin una capa adicional de moderacion.
+- Riesgo de alucinacion: como todo modelo de ~2B, la probabilidad de generar informacion falsa es alta, especialmente en tareas de conocimiento factual o razonamiento complejo.
+- Idiomas: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea deficiente.
+- Contexto: no se ha publicado la longitud de contexto soportada; no asumir ventanas largas sin verificar.
+- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad sobre el contenido generado recae en el desplegador. La abliteration no exime de cumplir la legislacion aplicable (p. ej. AI Act en la UE).
+- Cuantizaciones agresivas (Q2_K, Q3_K_S): el propio autor advierte de menor calidad; para produccion se recomienda Q4_K_M o superior.
+- Modelo base de origen comunitario (2Beyes): no se dispone de informacion sobre el proceso de entrenamiento original ni sobre la calidad de los datos; conviene validar el comportamiento antes de usarlo en produccion.
+- Fecha de creacion del repositorio (2026-11-23) y actualizacion (2026-12-18): metadatos del Hub; verificar que la version descargada corresponde a la esperada.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Aurum-2B-Uncensored-GGUF
-- Modelo base: https://huggingface.co/2Beyes/Aurum-2B-Uncensored
-- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Aurum-2B-Uncensored-i1-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#Aurum-2B-Uncensored-GGUF
+- Modelo base: https://huggingface.co/2Beyes/Aurum-2B-v1-Uncensored
+- Variante imatrix/weighted: https://huggingface.co/mradermacher/Aurum-2B-Uncensored-i1-GGUF
+- Pagina de conveniencia del autor: https://hf.tst.eu/model#Aurum-2B-Uncensored-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

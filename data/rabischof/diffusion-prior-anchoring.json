@@ -5,7 +5,7 @@
   "author": "rabischof",
   "url": "https://huggingface.co/rabischof/diffusion-prior-anchoring",
   "created_at": "2026-12-16T19:37:37.000Z",
-  "updated_at": "2026-12-17T07:14:21.000Z",
+  "updated_at": "2026-12-17T08:14:52.000Z",
   "license": "flux-kommunity-license",
   "license_family": "unknown",
   "pipeline_tag": "depth-estimation",

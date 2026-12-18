@@ -2,106 +2,108 @@
 
 ## Resumen
 
-Tellbit (identificador interno `tellbit-v1`, k = 5) es un modelo de clasificación tabular basado en árboles de decisión con boosting de gradiente (LightGBM, 300 árboles, 67 características numéricas, aproximadamente 1 MB en fichero de texto) desarrollado por Kiboko Labs. Su tarea es predecir si una sesión HTTP corresponde a un escáner de vulnerabilidades o a un bot de fuerza bruta, utilizando únicamente las primeras 5 peticiones de la sesión. No es un modelo de lenguaje: no genera texto ni razona, sino que emite una puntuación de riesgo por sesión.
+Tellbit (`tellbit-v1`, k = 5) es un modelo de clasificación tabular basado en árboles de decisión con boosting de gradiente (LightGBM, 300 árboles, 67 características numéricas) desarrollado por kibokolabs. Predice si una sesión HTTP corresponde a un escáner de vulnerabilidades o a un bot de fuerza bruta a partir de sus **primeras 5 peticiones**, y está pensado para funcionar sin Python ni GPU: una biblioteca en C (`libtinybot`) y un demonio (`tinybotd`) leen los logs de acceso de nginx, calculan las características al vuelo y escriben una línea JSON con una puntuación por sesión.
 
-La relevancia práctica del modelo reside en su formato de despliegue: se distribuye como biblioteca en C (`libtinybot`) y demonio (`tinybotd`) que leen los registros de acceso de nginx, calculan las características en tiempo real y escriben una línea JSON por sesión puntuada, sin necesidad de Python ni GPU. Está pensado para operar en modo sombra (shadow mode), registrando decisiones sin tocar el tráfico real, como evidencia para listas de bloqueo o limitación de tasa.
+El modelo no es un LLM ni una red neuronal: es un clasificador tabular ligero (aproximadamente 1 MB en texto) orientado a seguridad web. Su relevancia radica en que permite triaje temprano de tráfico sospechoso con un coste computacional mínimo, ejecutándose en el propio servidor web y en modo sombra (shadow mode), donde el demonio solo registra decisiones y nunca modifica el tráfico en producción.
 
-El modelo se entrenó sobre un único servidor con 53 sitios mayoritariamente WordPress/PHP sobre nginx, con 5.122.436 peticiones y 997.996 sesiones a lo largo de 30 días. Su alcance está deliberadamente acotado: no está validado en servidores no-nginx, detrás de CDN que enmascare IPs, ni en APIs o aplicaciones SPA.
+La evaluación se realizó sobre un servidor de entrenamiento (out-of-fold, agrupado por sitio) y dos servidores de retención sin reentrenamiento. Los puntos de operación publicados para k = 5 son `flag` (puntuación >= 0,9579, con 0,1 % de falsos positivos en datos de calibración) y `watch` (puntuación >= 0,3754, con 1 % de falsos positivos).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Árboles de decisión con boosting de gradiente (LightGBM), 300 árboles, 67 características numéricas |
-| Parámetros totales | No disponible (modelo de árboles; no aplica el recuento de parámetros neuronales) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica; la ventana de decisión es k = 5 peticiones por sesión |
-| Tipos de cuantización | No aplica (modelo de árboles serializado en texto, ~1 MB) |
-| Idiomas soportados | Inglés (metadatos del modelo); el modelo no procesa lenguaje natural |
+| Arquitectura | Árboles de decisión con boosting de gradiente (LightGBM), 300 árboles |
+| Parametros totales | No aplica en el sentido habitual; 300 árboles, 67 características numéricas, ~1 MB en fichero de texto |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (opera sobre sesiones de 5 o más peticiones; ventana k = 5 por defecto) |
+| Tipos de cuantizacion | No aplica (modelo tabular de árboles; no se publican formatos cuantizados) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Fichero de texto LightGBM; biblioteca en C (`libtinybot`) y demonio (`tinybotd`) |
+| Formato de pesos | Fichero de texto de LightGBM (~1 MB); distribución como biblioteca C (`libtinybot`) y demonio (`tinybotd`) |
 
 ## Arquitectura y entrenamiento
 
-Tellbit es un conjunto de 300 árboles LightGBM que opera sobre 67 características numéricas derivadas de las primeras 5 peticiones de una sesión HTTP. Las características se agrupan en: 43 de prefijo de petición (proporción de códigos de estado, métodos HTTP, clases de ruta, recuentos de bytes, tiempos), 11 `lpm_*` en las que los estados 444 y 429 se enmascaran como política local, 5 de comportamiento, 3 contadores locales por host (`h_*`, que cuentan cuántas otras sesiones del mismo host solicitaron las mismas rutas usando solo tráfico pasado en una ventana de 30 días) y 5 estadísticas globales de ruta (`g_*`) calculadas únicamente a partir de las etiquetas de entrenamiento. Quedan explícitamente excluidas de las características la clase de User-Agent, la clase de IP, el ASN, la familia de navegador y el indicador de rastreador verificado; estos campos se emplean solo para el etiquetado.
+Tellbit emplea un modelo de árboles de decisión con boosting de gradiente implementado en LightGBM, con 300 árboles y 67 características numéricas derivadas de los logs de acceso de nginx. Las características se dividen en 43 de prefijo de petición (proporciones de códigos de estado, métodos HTTP, clases de ruta, recuentos de bytes, tiempos, etc.), 11 características `lpm_*` donde los estados 444 y 429 se enmascaran como política local, 5 características de comportamiento, 3 contadores locales por host (`h_*`, calculados con tráfico pasado en una ventana de 30 días) y 5 estadísticas globales de rutas (`g_*`, calculadas solo con etiquetas de entrenamiento). Quedan excluidas de las características el User-Agent, la clase de IP, el ASN, la familia de navegador y el indicador de crawler verificado, que se usan únicamente para etiquetado.
 
-El entrenamiento se realizó sobre un servidor compartido (Servidor A) con 53 sitios, 5.122.436 peticiones y 997.996 sesiones en 30 días, de las cuales 90.106 tenían al menos 5 peticiones. Las etiquetas son retrospectivas (v6), generadas por reglas aplicadas a la sesión completa: rutas sensibles, avalanchas de POST de inicio de sesión, proporciones de 404 y PHP-404, User-Agents de escáneres conocidos, redes de centro de datos, etc. La clase "buena" incluye humanos y rastreadores verificados; los bots declarados y las sesiones `ex_human` nunca se usan para entrenamiento ni como negativos. Las sesiones que no activan ninguna regla quedan sin etiquetar y se excluyen. La validación en el Servidor A es fuera de pliegue (out-of-fold) agrupada por host en 5 pliegues, de modo que ningún sitio se puntúa con un modelo entrenado sobre su propio tráfico. Una consecuencia relevante es que el modelo aprende en parte las reglas subyacentes del etiquetado, no una verdad humana directa.
+El conjunto de entrenamiento principal (Servidor A) procede de un servidor compartido con 53 sitios mayoritariamente WordPress/PHP sobre nginx, con 30 días de datos: 5.122.436 peticiones y 997.996 sesiones, de las cuales 90.106 tienen al menos 5 peticiones. Las etiquetas son etiquetas retrospectivas (v6) generadas por reglas aplicadas a la sesión completa (rutas sensibles, inundaciones de POST de login, proporciones de 404 y PHP-404, User-Agents de escáner conocidos, redes de centro de datos, etc.). La clase "buena" la forman humanos y crawlers verificados; los bots declarados y las sesiones `ex_human` nunca se usan para entrenamiento ni como negativos. Las sesiones que no activan ninguna regla quedan sin etiquetar y se excluyen. La validación cruzada es out-of-fold agrupada por host (5 pliegues entre sitios), de modo que ningún sitio se puntúa con un modelo entrenado con su propio tráfico.
 
 ## Capacidades
 
-- Clasificación binaria de sesiones HTTP como bot malicioso (escáner o fuerza bruta) o tráfico legítimo, con una puntuación continua.
-- Decisión temprana con solo 5 peticiones por sesión; las sesiones de menos de 5 peticiones no reciben decisión.
-- Dos puntos de operación calibrados: `flag` (puntuación ≥ 0,9579, tasa de falsos positivos del 0,1 %) y `watch` (puntuación ≥ 0,3754, tasa de falsos positivos del 1 %).
-- Cálculo de características en tiempo real a partir de líneas de registro de acceso de nginx con los campos `$host`, `$remote_addr`, `$time_local`, `$request`, `$status`, `$body_bytes_sent`, `$http_referer`, `$http_user_agent` y, opcionalmente, `$request_time` / `$upstream_response_time`.
-- Definición de sesión como tupla `(host, IP de cliente, User-Agent)` con un tiempo de inactividad de 1.800 segundos.
-- Salida en JSON por sesión con host, marcas de tiempo de la primera y k-ésima petición, desplazamiento de bytes de la k-ésima línea, hash salado del actor, indicador `declared_bot`, `score` y `level`.
-- Minimización de datos: `decisions.jsonl` no contiene IPs, User-Agents ni rutas URL; las IPs solo se escriben en el registro de acciones opcional (`--action-log`, desactivado por defecto).
-- No requiere Python ni GPU; funciona como biblioteca C y demonio.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio; no es un modelo generativo.
+- Clasificación binaria de sesiones HTTP como bot (escáner de vulnerabilidades o fuerza bruta) o tráfico legítimo a partir de las primeras 5 peticiones.
+- Extracción de características al vuelo desde logs de acceso de nginx, sin Python ni GPU.
+- Dos puntos de operación calibrados (`flag` y `watch`) con tasas de falsos positivos controladas (0,1 % y 1 % en datos de calibración).
+- Ejecución en modo sombra: registro de decisiones sin intervenir el tráfico en vivo.
+- Salida en JSON por línea (`decisions.jsonl`) con hash salado de origen (`actor`), `declared_bot`, `score` y `level`, sin IP ni User-Agent en bruto.
+- Registro opcional de acciones (`--action-log`, desactivado por defecto) que sí puede incluir IPs.
+- Contadores locales por host (`h_*`) con ventana de 30 días y límite por defecto de 3.000 rutas rastreadas por host.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni capacidades de agente: es exclusivamente un clasificador tabular.
+- Soporte multilingüe no aplicable; el modelo está etiquetado solo para inglés.
 
 ## Casos de uso
 
-- Triaje temprano de tráfico web en servidores nginx: el demonio puntúa cada sesión tras 5 peticiones y permite priorizar la revisión manual de las sesiones marcadas como `flag` antes de aplicar bloqueos.
-- Evidencia en modo sombra para listas de bloqueo y limitación de tasa: durante un periodo de observación, el demonio solo registra decisiones en `decisions.jsonl`, lo que permite medir falsos positivos sobre tráfico real antes de activar cualquier acción.
-- Detección de avalanchas de fuerza bruta en formularios de inicio de sesión: las características de proporción de POST y rutas sensibles capturan los patrones de fuerza bruta en las primeras peticiones, adecuado para sitios WordPress/PHP.
-- Detección de escáneres de vulnerabilidades: los códigos de estado, las clases de ruta y las proporciones de 404 y PHP-404 identifican el reconocimiento típico de escáneres en pocas peticiones.
-- Investigación en seguridad web: el modelo y sus 67 características documentadas sirven como base reproducible para estudiar detección temprana de bots en registros de acceso reales.
-- Integración en pipelines de respuesta automatizada con supervisión humana: la salida JSON con nivel `flag`/`watch`/`none` puede alimentar sistemas de alerta o de limitación de tasa, siempre con revisión de los casos marcados.
-- Análisis forense posterior a un incidente: el desplazamiento de bytes de la k-ésima línea de registro permite localizar exactamente el punto de decisión en el fichero de acceso.
+- Triaje temprano de tráfico en servidores nginx: el demonio lee los logs de acceso y puntúa cada sesión a partir de sus primeras 5 peticiones, permitiendo priorizar sesiones sospechosas antes de que completen un ataque de fuerza bruta o un escaneo de rutas sensibles.
+- Evidencia en modo sombra para listas de bloqueo: al ejecutarse en shadow mode, el modelo registra decisiones sin tocar el tráfico, de modo que el equipo de seguridad puede revisar los casos marcados (`flag`) y construir listas de bloqueo o reglas de limitación de tasa con datos reales.
+- Detección de inundaciones de POST de login: las características de prefijo capturan proporciones de métodos HTTP y códigos de estado, lo que permite identificar sesiones que concentran peticiones POST a rutas de login en sus primeros 5 accesos.
+- Monitorización de escaneos de rutas sensibles: las estadísticas globales de rutas (`g_*`) y los contadores locales por host (`h_*`) ayudan a detectar sesiones que solicitan rutas poco frecuentes o sensibles en un sitio WordPress/PHP concreto.
+- Despliegue en servidores con recursos limitados: al ser una biblioteca C de ~1 MB sin dependencia de Python ni GPU, puede integrarse en servidores web modestos donde no es viable ejecutar modelos de aprendizaje profundo.
+- Investigación en detección de bots: el modelo y su metodología (etiquetas retrospectivas por reglas, validación agrupada por host, evaluación en servidores de retención) sirven como referencia reproducible para estudiar clasificación temprana de sesiones HTTP.
+- Filtrado previo en pipelines de seguridad: las puntuaciones `watch` y `flag` pueden alimentar sistemas de limitación de tasa o de revisión manual, dejando la decisión final de bloqueo a un humano o a una regla posterior.
 
 ## Benchmarks y rendimiento
 
-Resultados en el Servidor A (servidor de entrenamiento, k = 5, fuera de pliegue, contadores locales por host simulados en línea con solo tráfico pasado):
+Resultados publicados en la model card (evaluación interna; nombres de sitios de clientes omitidos):
 
-| Punto de operación | Tasa de falsos positivos | Recall (todas las sesiones malas) | IC 95 % |
+Servidor A (servidor de entrenamiento, k = 5, out-of-fold):
+
+| Punto de operación | FPR | Recall (todas las sesiones malas) | IC 95 % |
 |---|---|---|---|
-| @1 % | 0,999 % (273 FP) | 98,6 % | No disponible |
+| @1 % | 0,999 % (273 FP) | 98,6 % | - |
 | @0,1 % | 0,099 % (27 FP) | 94,0 % | [89,4 %, 97,5 %] |
 
-Resultados en el Servidor B (servidor de retención, sin reentrenamiento, umbrales fijados en el Servidor A):
+Servidor B (servidor de retención, sin reentrenamiento, umbrales fijados en Servidor A):
 
-| Punto de operación | Tasa de falsos positivos | Recall | IC 95 % (recall) | Proporción de bots declarados marcados | Proporción de sesiones ex-human marcadas |
+| Punto de operación | FPR | Recall | IC 95 % (recall) | Bots declarados marcados | Sesiones ex-human marcadas |
 |---|---|---|---|---|---|
 | @1 % | 0,296 % (31 FP de 10.484 buenas) | 95,4 % | [94,1 %, 96,5 %] | 16,9 % | 1,99 % |
 | @0,1 % | 0,019 % (2 FP) | 90,3 % | [88,5 %, 92,0 %] | 1,2 % | 0,59 % |
 
-Comparación con la línea base de solo reglas, a k = 5 y 0,1 % de falsos positivos: 75,0 % de recall en el Servidor A y 79,8 % en el Servidor B. En el Servidor B, con 0,1 % de falsos positivos, el recall baja al 67,2 % con k = 3 y sube al 94,2 % con k = 10. El Servidor B contiene pocas sesiones buenas, por lo que el 0,1 % de falsos positivos corresponde solo a 2 sesiones y el intervalo de incertidumbre es amplio. El límite por defecto de 3.000 rutas rastreadas por host acota el impacto en memoria.
+Comparación con línea base y tamaño de ventana:
+
+| Configuración | Servidor A | Servidor B |
+|---|---|---|
+| Línea base solo reglas, k = 5, @0,1 % FPR | 75,0 % recall | 79,8 % recall |
+| Tellbit, k = 3, @0,1 % FPR | No disponible | 67,2 % recall |
+| Tellbit, k = 10, @0,1 % FPR | No disponible | 94,2 % recall |
+
+Advertencia de tamaño de muestra: el Servidor B tiene relativamente pocas sesiones buenas, por lo que un FPR del 0,1 % corresponde a solo 2 sesiones y produce un intervalo de incertidumbre más amplio.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo es un fichero de texto de aproximadamente 1 MB y se ejecuta en CPU.
-- GPU recomendadas: ninguna; no aplica.
-- Cabe en cualquier GPU de consumo: sí, pero es irrelevante porque no usa aceleración gráfica.
-- CPU: cualquier procesador capaz de ejecutar la biblioteca C `libtinybot` y el demonio `tinybotd`; no se especifican requisitos mínimos en la información disponible.
-- Opciones de despliegue: biblioteca C `libtinybot` y demonio `tinybotd` integrados con los registros de acceso de nginx; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM: no requiere GPU; el modelo es un fichero de texto LightGBM de ~1 MB y se ejecuta en CPU.
+- GPU recomendadas: no aplica (no se necesita GPU).
+- Cabe en cualquier CPU de servidor web; el consumo de memoria está dominado por el límite por defecto de 3.000 rutas rastreadas por host y por los contadores locales con ventana de 30 días.
+- Opciones de despliegue: biblioteca C (`libtinybot`) y demonio (`tinybotd`) que leen logs de acceso de nginx; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo tabular de LightGBM).
 - Latencia y throughput: no disponibles en la información proporcionada.
-- Memoria: el límite por defecto de 3.000 rutas rastreadas por host acota el consumo, pero no se publican cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Tellbit | LightGBM, 300 árboles, 67 características | Primeras 5 peticiones HTTP | Apache 2.0 | Hugging Face (kibokolabs/tellbit) |
-| Línea base de solo reglas (referencia interna del autor) | Reglas heurísticas | Sesión completa o parcial | No aplica | No distribuida públicamente |
-| Alternativas de detección de bots basadas en aprendizaje automático | No disponible | No disponible | No disponible | No disponible |
-
-La información proporcionada solo permite comparar con la línea base de reglas del propio autor, que obtiene 75,0 % y 79,8 % de recall a 0,1 % de falsos positivos en los servidores A y B respectivamente, frente al 94,0 % y 90,3 % de Tellbit. No se dispone de datos de otros modelos comparables de la misma categoría.
+No se han publicado comparativas con modelos alternativos en la información disponible. La model card solo incluye una línea base de reglas (sin modelo) como referencia: a k = 5 y @0,1 % FPR, la línea base de reglas alcanza 75,0 % de recall en el Servidor A y 79,8 % en el Servidor B, frente al 94,0 % y 90,3 % de Tellbit respectivamente.
 
 ## Limitaciones y advertencias
 
-- No apto para bloqueo automático sin revisión de los casos marcados; el uso previsto es el triaje y la evidencia en modo sombra.
-- No puntúa peticiones individuales ni sesiones de menos de 5 peticiones; en esos casos no se toma decisión.
-- No validado en servidores que no sean nginx, detrás de CDN que enmascaren IPs de cliente, en APIs o SPA, ni en sitios que no sean mayoritariamente WordPress/PHP.
-- Las etiquetas de entrenamiento son retrospectivas y derivadas de reglas, no verdad humana; el modelo aprende en parte esas reglas y puede heredar sus sesgos y puntos ciegos.
-- Riesgo de falsos positivos sobre sesiones `ex_human` (visitantes que parecen navegadores normales pero que las reglas de etiquetado sacaron de la clase humana): 1,99 % marcadas a 1 % de falsos positivos y 0,59 % a 0,1 % en el Servidor B.
-- El punto de 0,1 % de falsos positivos en el Servidor B se apoya en solo 2 sesiones, con intervalo de confianza amplio; las cifras de ese punto deben interpretarse con cautela.
-- El recall depende de la ventana k: cae al 67,2 % con k = 3 y sube al 94,2 % con k = 10 en el Servidor B a 0,1 % de falsos positivos.
-- El modelo está entrenado sobre un único servidor; la generalización a otros entornos no está garantizada más allá de los dos servidores de retención evaluados.
-- El límite de 3.000 rutas rastreadas por host puede afectar a la precisión de las características `h_*` en hosts con gran diversidad de rutas.
-- Licencia Apache 2.0: permite uso comercial, pero no se ofrece garantía ni soporte; el autor no documenta compromisos de mantenimiento.
-- El modelo no identifica individuos y su salida evita IPs, User-Agents y rutas, pero el registro de acciones opcional sí escribe IPs si se activa.
+- No está pensado para bloqueo automático sin revisión de los casos marcados.
+- No puntúa peticiones individuales ni sesiones de menos de 5 peticiones (no emite decisión).
+- No está validado en servidores que no sean nginx, en servidores detrás de CDN que enmascara IPs de cliente, en APIs o SPAs, ni en sitios que no sean mayoritariamente WordPress/PHP.
+- Las etiquetas de entrenamiento son retrospectivas y derivadas de reglas, no verdad humana; el modelo aprende en parte las reglas subyacentes de etiquetado.
+- Las sesiones `ex_human` (que parecen visitantes normales pero fueron sacadas de la clase humana por reglas como red de centro de datos, relay de privacidad con navegador no Safari, versión de navegador antigua, perfilador de metadatos o petición de ruta de dominio externo) se marcan ocasionalmente: 1,99 % a @1 % FPR y 0,59 % a @0,1 % FPR en el Servidor B.
+- En el Servidor B, el FPR del 0,1 % se apoya en solo 2 sesiones buenas, con intervalo de confianza amplio.
+- El rendimiento cae a 67,2 % de recall con k = 3 en el Servidor B; no se recomienda reducir la ventana por debajo de 5 peticiones.
+- El modelo está etiquetado solo para inglés; no se documenta soporte multilingüe.
+- Licencia Apache 2.0: permite uso comercial, pero no se documentan garantías ni condiciones adicionales específicas del proyecto.
+- El fichero `decisions.jsonl` no contiene IPs, User-Agent ni rutas en bruto; las IPs solo se escriben en el registro opcional de acciones (`--action-log`, desactivado por defecto), lo que debe tenerse en cuenta por privacidad y cumplimiento.
+- No está destinado a identificar individuos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kibokolabs/tellbit
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios o demos.

@@ -2,82 +2,83 @@
 
 ## Resumen
 
-midi-gpt es una colección de checkpoints de modelos de lenguaje GPT-2 entrenados por el usuario wmatejuk sobre datos MIDI, publicados como parte de un estudio de leyes de escala (scaling laws) en el dominio de la música simbólica. El repositorio no contiene un modelo único, sino múltiples ejecuciones identificadas por la nomenclatura `{presupuesto_computacional}-{anchura}`, por ejemplo `C3e15-d64`, donde cada subcarpeta corresponde a una combinación concreta de cómputo (FLOPs) y tamaño de modelo (dimensión del hidden state).
+`midi-gpt` es una coleccion de checkpoints de modelos de lenguaje GPT-2 entrenados sobre MIDI, publicada por el usuario de Hugging Face `wmatejuk` (Wojciech Mat, autor del repositorio `midi-codecs`). No es un modelo unico, sino un conjunto de ejecuciones de barrido de leyes de escala (IsoFLOP scaling laws) en las que cada subcarpeta corresponde a una combinacion `(presupuesto de computo, tamano de modelo)`, por ejemplo `C1e17-d256-6.45M`, que indica un presupuesto de 1e17 FLOPs, una anchura de 256 y aproximadamente 6,45 millones de parametros.
 
-El objetivo declarado es verificar empíricamente las leyes IsoFLOP en modelos de lenguaje aplicados a MIDI: cada subcarpeta almacena un `summary.json` con el número de parámetros (N), tokens de entrenamiento (D), FLOPs empleados y la pérdida de validación, lo que permite trazar curvas de escalado y comparar configuraciones bajo un mismo presupuesto de cómputo. La tokenización no es textual sino que se realiza mediante un codec MIDI propio, documentado en `midi_codec.json` dentro de cada subcarpeta.
+El modelo resuelve el problema de la generacion simbolica de musica: tokeniza eventos MIDI (notas, tiempos, pedal de sostenido) mediante un codec propio y aprende a continuar secuencias de tokens que despues se reconstruyen como ficheros `.mid`. Su relevancia es metodologica: sirve como banco de pruebas reproducible para estudiar como escala la perdida de validacion en funcion del computo y del tamano en un dominio discreto y de vocabulario reducido, con la infraestructura de preprocesado publicada en abierto.
 
-Se trata de un artefacto de investigación más que de un modelo listo para producción: no hay model card con detalles de entrenamiento, licencia, idiomas ni resultados de benchmarks, y el número de descargas es cero en el momento de la consulta. Su interés es principalmente metodológico para quienes estudian scaling laws en dominios no textuales o entrenan modelos generativos de música simbólica.
+La arquitectura es GPT-2 (transformer causal decoder-only) con tokenizador y codec MIDI acoplados. El repositorio ocupa 18,4 GB y contiene multiples subcarpetas de checkpoints; la longitud de contexto, los parametros exactos de cada variante y la licencia no estan detallados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 (transformer decoder-only), según tag `gpt2` |
-| Parametros totales | Variable por subcarpeta; documentado en `summary.json` (N). No disponible en la información proporcionada |
+| Arquitectura | Transformer causal decoder-only tipo GPT-2 |
+| Parametros totales | Variable por subcarpeta; el ejemplo `C1e17-d256-6.45M` tiene 6,45 M |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; pesos publicados en safetensors (sin GGUF ni cuantizaciones precalculadas) |
-| Idiomas soportados | No disponible (dominio MIDI, no texto natural) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizacion no documentada) |
+| Idiomas soportados | No aplica / no disponible (dominio MIDI, no texto natural) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-Cada checkpoint sigue la arquitectura GPT-2 (transformer decoder-only con atención causal), parametrizada por una anchura `d` indicada en el nombre de la subcarpeta (por ejemplo, `d64`). El repositorio organiza las ejecuciones como pares `(presupuesto de cómputo, tamaño de modelo)` para un barrido IsoFLOP: distintas anchuras se entrenan bajo presupuestos de FLOPs fijos, lo que permite ajustar la frontera de óptimo computacional en el dominio MIDI.
+Cada checkpoint es un GPT-2 de tamano fijo definido por el sufijo de la subcarpeta (`{budget}-{width}-{params}`), entrenado con un presupuesto de computo IsoFLOP concreto. El entrenamiento se realiza sobre secuencias de tokens MIDI producidas por el codec `midi-codecs`, que incluye un preprocesador (`FortepyanPreprocessor`) con el mismo tratamiento de pedal de sostenido (CC64) que los conjuntos de entrenamiento y un codec diadico por defecto que exige alturas de piano en el rango 21-108.
 
-Los datos de entrada son secuencias de tokens MIDI generadas por un codec propio, cuyo esquema se describe en `midi_codec.json`. Cada subcarpeta incluye `summary.json` con N (parámetros), D (tokens vistos), FLOPs y pérdida de validación, lo que constituye la evidencia empírica del estudio de escalado. No se documentan en la información disponible el número total de tokens, la composición del corpus MIDI, ni si hubo fases de RLHF, DPO o ajuste supervisado. Tampoco se describen innovaciones técnicas adicionales (atención lineal, decodificación especulativa, etc.).
+Junto a los pesos, cada subcarpeta incluye `midi_codec.json`, que documenta como se tokenizaron las notas, y `summary.json`, con los valores de N (parametros), D (tokens), FLOPs y perdida de validacion de esa ejecucion. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset de MIDI ni si se aplico RLHF, DPO o ajuste por instrucciones; el pipeline declarado es `text-generation` sobre tokens MIDI, sin alineamiento conversacional.
 
 ## Capacidades
 
-- Generación de secuencias de tokens MIDI a partir de un contexto previo, mediante `AutoModelForCausalLM` con el tokenizador asociado a cada subcarpeta.
-- Modelado de lenguaje autoregresivo sobre el vocabulario definido por el codec MIDI del autor.
-- Sirve como banco de pruebas para análisis de scaling laws: comparación de pérdida de validación frente a FLOPs, parámetros y tokens.
-- No hay evidencia de soporte de tool calling, function calling ni agentes multi-paso.
-- No hay evidencia de capacidades multilingües en texto natural, visión, audio ni modo de razonamiento explícito (thinking mode).
-- No se documentan capacidades de instrucción, chat ni alineación.
+- Generacion autorregresiva de secuencias de tokens MIDI a partir de un prompt codificado con `midi-codecs`.
+- Continuacion de piezas musicales existentes: el ejemplo de la model card carga un `.mid`, lo codifica y genera hasta 256 tokens nuevos.
+- Reconstruccion de la salida a fichero MIDI mediante `codec.untokenize(..., complete_notes=True)` y `notes_to_midi`.
+- Manejo coherente del pedal de sostenido (CC64) gracias al preprocesador Fortepyan.
+- Compatibilidad con el ecosistema `transformers` (`AutoModelForCausalLM`, `AutoTokenizer`) y con endpoints compatibles segun los tags del repositorio.
+- No dispone de tool calling, modo de razonamiento, vision, audio ni capacidades multilingues de texto natural.
 
 ## Casos de uso
 
-- Estudio de scaling laws en música simbólica: cargar varias subcarpetas y ajustar curvas de pérdida frente a FLOPs para reproducir o contrastar la frontera IsoFLOP del autor, usando los valores de `summary.json` como referencia.
-- Investigación sobre tokenización MIDI: analizar `midi_codec.json` para entender cómo se codifican notas, duraciones y eventos, y evaluar el impacto del esquema de tokenización en la pérdida.
-- Generación de continuaciones MIDI en experimentos controlados: dado un prefijo tokenizado con el codec del autor, muestrear secuencias para inspección cualitativa, asumiendo que la calidad será la de un modelo pequeño de investigación.
-- Baseline para comparativas de modelos musicales: emplear los checkpoints como referencia de pérdida de validación frente a modelos propios del mismo dominio y presupuesto de cómputo.
-- Reproducibilidad de experimentos: el par `summary.json` + safetensors permite recalcular métricas y verificar los números reportados por el autor sin reentrenar.
-- Docencia y formación: ejemplo didáctico de cómo estructurar un barrido IsoFLOP en un dominio no textual, con artefactos separados por configuración.
+- Investigacion de leyes de escala: comparar la perdida de validacion registrada en `summary.json` entre subcarpetas para ajustar curvas IsoFLOP en un dominio simbolico, algo mas barato que repetir el barrido en texto natural.
+- Generacion de acompanamientos para piano: dado un fragmento `.mid` en el rango 21-108, continuar la pieza con `max_new_tokens` configurable y escuchar el resultado tras `notes_to_midi`.
+- Prototipado de modelos musicales: usar los checkpoints pequenos (6,45 M de parametros) como linea base rapida antes de entrenar variantes mayores con el mismo codec.
+- Aumento de datos musicales: generar variaciones de un corpus MIDI existente para ampliar un dataset de entrenamiento de modelos de transcripcion o de analisis armonico.
+- Educacion y demos interactivas: construir un cuaderno que cargue un checkpoint y muestre el efecto del presupuesto de computo en la calidad de la continuacion generada.
+- Validacion de pipelines de tokenizacion MIDI: comprobar que un preprocesador propio reproduce el tratamiento de CC64 del codec antes de integrarlo en un sistema mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio solo incluye pérdidas de validación por ejecución en `summary.json`, sin tabla comparativa pública ni métricas estándar (MMLU, HumanEval, GSM8K) que además no aplicarían a un modelo de dominio MIDI.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica documentada es la perdida de validacion por ejecucion, almacenada en el `summary.json` de cada subcarpeta junto con N, D y FLOPs; no se proporcionan valores numericos concretos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la anchura `d` de la subcarpeta. Para un GPT-2 pequeño (decenas de millones de parámetros) bastan unos pocos GB en fp32; para las variantes más anchas del barrido la cifra exacta no está disponible en la información proporcionada.
-- GPU recomendadas: no disponible. Por el tamaño del repo (3,6 GB para el conjunto de checkpoints) es plausible que las ejecuciones individuales quepan en GPUs consumer, pero no se confirma.
-- Cabe en GPU consumer: no confirmado; probable en las variantes pequeñas del barrido, no verificable sin los valores de N de cada `summary.json`.
-- Opciones de despliegue: transformers (carga nativa con `subfolder`); vLLM, llama.cpp, Ollama o TGI no están documentados para este repositorio y requerirían conversión previa.
+- VRAM estimada: no disponible de forma agregada. El checkpoint de ejemplo (6,45 M de parametros) cabe holgadamente en cualquier GPU consumer, incluso en CPU; el repositorio completo de 18,4 GB requiere espacio en disco equivalente si se descarga entero.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU con al menos unos pocos GB de VRAM es suficiente para las variantes pequenas.
+- Cabe en GPU consumer: si, para los checkpoints de menor tamano; las variantes mayores del barrido no estan cuantificadas en la informacion disponible.
+- Opciones de despliegue: `transformers` (metodo documentado en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| midi-gpt (wmatejuk) | Variable por subcarpeta (N en `summary.json`) | No disponible | MIDI simbólico | No disponible | Hugging Face, 0 descargas |
-| Modelos GPT-2 originales (OpenAI) | 124M / 355M / 774M / 1.5B | 1024 tokens | Texto natural | MIT (pesos publicados) | Amplia |
-| Alternativas de generación MIDI open source | No disponible | No disponible | MIDI simbólico | No disponible | No disponible |
+| midi-gpt (`C1e17-d256-6.45M`) | 6,45 M | No disponible | MIDI simbolico | No disponible | Hugging Face |
+| MusicTransformer (referencia academica) | No disponible | No disponible | MIDI simbolico | No disponible | Implementaciones de terceros |
+| MuseNet (OpenAI, no publico) | No disponible | No disponible | MIDI simbolico | No disponible | No disponible como pesos |
+| GPT-2 base (referencia de arquitectura) | 124 M | 1024 tokens | Texto natural | MIT (segun publicacion original) | Hugging Face |
 
-No se dispone de datos de benchmarks ni de modelos comparables del mismo dominio con métricas públicas en la información proporcionada, por lo que la comparación cuantitativa no es posible.
+La comparativa es aproximada: `midi-gpt` se distingue por estar orientado a un barrido de leyes de escala con codec propio y por publicar `summary.json` por ejecucion, mientras que las alternativas musicales citadas no ofrecen ese desglose de computo y perdida.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: no hay model card con detalles de entrenamiento, datos, sesgos ni evaluación de calidad; no debe tratarse como modelo listo para producción.
-- Licencia no especificada: la ausencia de licencia impide asumir permiso para uso comercial; hay que contactar con el autor antes de cualquier despliegue.
-- Idiomas y contexto no documentados: se desconoce la longitud de contexto efectiva y el vocabulario exacto más allá de lo que indique el codec.
-- Riesgo de alucinación: como modelo autoregresivo de dominio, puede generar secuencias MIDI musicalmente incoherentes o inválidas según el codec; no hay evaluación publicada.
-- Sin cuantizaciones publicadas: solo safetensors en transformers; el despliegue en llama.cpp u Ollama requeriría conversión y validación propias.
-- Trazabilidad limitada: el nombre de la subcarpeta codifica presupuesto y anchura, pero sin leer `summary.json` no se conocen N, D ni la pérdida de validación de cada ejecución.
-- Advertencia de seguridad: al ser un repositorio de un autor individual sin revisión, conviene auditar los archivos antes de cargarlos en entornos con `trust_remote_code`.
+- Licencia no disponible: no puede asumirse uso comercial sin consultar al autor.
+- Dominio restringido: el codec diadico por defecto exige alturas de piano en 21-108; entradas fuera de ese rango pueden fallar o degradarse.
+- No es un modelo de texto: los tags incluyen `text-generation`, pero la salida son tokens MIDI, no lenguaje natural.
+- Riesgo de alucinacion musical: como modelo autorregresivo, puede generar notas incoherentes o fuera de compas; no hay filtro de validacion musical documentado.
+- Longitud de contexto no documentada, lo que impide planificar piezas largas con garantias.
+- El repositorio agrupa multiples checkpoints en subcarpetas; es necesario indicar `subfolder` al cargar y descargar solo la variante deseada para evitar los 18,4 GB completos.
+- No se documentan sesgos del dataset de entrenamiento ni la procedencia de los MIDI utilizados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/wmatejuk/midi-gpt
-- No se han encontrado en la información proporcionada papers, blogs, repositorios de código ni demos adicionales asociados al modelo.
+- Modelo en Hugging Face: https://huggingface.co/wmatejuk/midi-gpt
+- Repositorio del codec MIDI: https://github.com/WojciechMat/midi-codecs

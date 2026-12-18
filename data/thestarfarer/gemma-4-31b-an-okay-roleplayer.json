@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "thestarfarer/Gemma-4-31B-an-okay-roleplayer",
+  "slug": "thestarfarer-gemma-4-31b-an-okay-roleplayer",
+  "author": "thestarfarer",
+  "url": "https://huggingface.co/thestarfarer/Gemma-4-31B-an-okay-roleplayer",
+  "created_at": "2026-12-18T14:42:19.000Z",
+  "updated_at": "2026-12-18T14:49:21.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "roleplay",
+    "creative-writing",
+    "text-generation",
+    "en",
+    "base_model:google/gemma-4-31B",
+    "base_model:adapter:google/gemma-4-31B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 7867779886,
+  "storage_human": "7.9 GB",
+  "context_length": null,
+  "base_model": "google/gemma-4-31B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

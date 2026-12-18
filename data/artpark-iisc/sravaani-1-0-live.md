@@ -2,87 +2,89 @@
 
 ## Resumen
 
-SraVaani-1.0-live es un modelo de reconocimiento automático del habla (ASR) en streaming desarrollado por ARTPARK-IISc, orientado a lenguas indicias y a escenarios de cambio de código (code-switching) con el inglés. Se publica bajo la arquitectura `sravaani_streaming_tdt`, una variante de FastConformer con decodificación TDT (Token-and-Duration Transducer) y mecanismos cache-aware que permiten procesar audio de forma incremental con latencia reducida, en lugar de requerir la utterance completa.
+SraVaani-1.0-live es un modelo de reconocimiento automatico del habla (ASR) en streaming desarrollado por ARTPARK-IISc, orientado a lenguas indicas y a escenarios de code-switching con ingles. Se construye sobre una arquitectura FastConformer con decodificacion TDT (Token-and-Duration Transducer) y mecanismos cache-aware que permiten transcripcion incremental en tiempo real sin necesidad de reprocesar el audio completo en cada paso.
 
-El modelo cubre 22 idiomas (asamés, bengalí, bodo, dogri, guyaratí, hindi, kannada, konkani, maithili, malayalam, manipuri, maratí, nepalí, oriya, panyabí, sánscrito, santali, sindhi, tamil, telugu, inglés y otros), lo que lo convierte en una pieza relevante para despliegues de transcripción en tiempo real en el subcontinente indio. Su licencia MIT y su empaquetado en `transformers` con código personalizado facilitan la integración, aunque el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+El modelo cubre 22 idiomas (21 lenguas indicas mas ingles: asames, bengali, bodo, dogri, gujarati, hindi, kannada, konkani, maithili, malayalam, manipuri, marati, nepali, oriya, punyabi, sanscrito, santali, sindhi, tamil, telugu y ingles) y esta publicado con licencia MIT, aunque el acceso al repositorio esta restringido y requiere aceptar condiciones en Hugging Face. Con un tamano de repositorio de aproximadamente 1.0 GB, esta pensado para despliegues de transcripcion de baja latencia en contextos multilingues del subcontinente indio, un nicho historicamente mal cubierto por los modelos ASR generalistas.
 
-Con un tamaño de repositorio de 1,0 GB y tan solo 5 descargas en el momento de la consulta, se trata de un lanzamiento muy reciente (creado en diciembre de 2026) y de adopción todavía incipiente, por lo que la información pública disponible sobre entrenamiento y benchmarks es limitada.
+Su relevancia actual radica en la combinacion de streaming nativo, cobertura amplia de lenguas de bajos recursos y soporte explicito de code-switching, tres requisitos habituales en aplicaciones de atencion al cliente, subtitulado en directo y asistentes de voz en India que los modelos ASR convencionales no resuelven de forma conjunta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SraVaani streaming TDT (FastConformer + Token-and-Duration Transducer, cache-aware) |
+| Arquitectura | FastConformer con decodificacion TDT (Token-and-Duration Transducer), cache-aware para streaming |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio en streaming; ventana dependiente del chunk configurado) |
+| Longitud de contexto | no disponible (modelo de audio en streaming, sin ventana de texto fija) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | as, bn, brx, doi, gu, hi, kn, kok, mai, ml, mni, mr, ne, or, pa, sa, sat, sd, ta, te, en (22 idiomas) |
+| Idiomas soportados | 22: as, bn, brx, doi, gu, hi, kn, kok, mai, ml, mni, mr, ne, or, pa, sa, sat, sd, ta, te, en |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 1,0 GB en transformers con custom_code) |
+| Formato de pesos | no disponible (repositorio de 1.0 GB en transformers con custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en FastConformer, un encoder de tipo Conformer con subsampling agresivo que reduce la longitud de la secuencia de audio antes de entrar en las capas de atención. Sobre ese encoder se aplica una cabeza de decodificación TDT (Token-and-Duration Transducer), que predice conjuntamente el token emitido y su duración, lo que permite saltar frames durante la decodificación y reduce el coste computacional frente a un transducer clásico. La etiqueta `cache-aware` indica que el encoder mantiene estado en caché entre chunks, condición necesaria para transcribir audio de forma continua sin recalcular todo el histórico.
+El modelo emplea una arquitectura FastConformer, variante optimizada del Conformer que reduce el coste computacional mediante subsampling agresivo y atencion con kernels eficientes. Sobre el encoder se aplica un decodificador TDT, que predice conjuntamente tokens y duraciones, lo que permite emitir transcripciones parciales de forma incremental y reducir el numero de pasos de decodificacion frente a un transducer clasico.
 
-La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste como RLHF o DPO. Tampoco se especifican innovaciones adicionales más allá del propio diseño streaming TDT. El identificador `arxiv:2608.08235` asociado a los tags sugiere la existencia de un artículo técnico, pero su contenido no está incluido en la información disponible.
+La caracteristica diferencial es el diseno cache-aware: el encoder mantiene estados en cache entre fragmentos de audio, de modo que el modelo procesa ventanas cortas de audio de forma continua sin recalcular el historial completo. Esto habilita inferencia en streaming con latencia baja, adecuada para transcripcion en directo. El modelo esta etiquetado como feature-extraction y automatic-speech-recognition, y el repositorio incluye codigo personalizado (custom_code) para cargar la arquitectura en transformers.
+
+No se dispone en la informacion proporcionada de datos sobre el numero de horas de entrenamiento, la composicion del dataset, el uso de tecnicas de aumento de datos o si hubo etapas de ajuste fino supervisado adicionales. El identificador de arXiv asociado al modelo es 2608.08235, que presumiblemente contiene el detalle del entrenamiento y la evaluacion.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en streaming, con procesamiento incremental por chunks y estado en caché.
-- Transcripción en 22 idiomas, con especial cobertura de lenguas indicias y del inglés.
-- Manejo de code-switching (alternancia de idiomas dentro de una misma emisión), según indican los tags del repositorio.
-- Extracción de características de audio (`feature-extraction`) además de la tarea principal de ASR.
-- Compatibilidad con la librería `transformers` mediante código personalizado (`custom_code`), lo que implica cargar el modelo con `trust_remote_code`.
-- No se ha documentado soporte de tool calling, agentes, visión, audio generativo ni modo de razonamiento explícito.
+- Reconocimiento automatico del habla en 22 idiomas, con enfasis en lenguas indicas de distintos recursos y familias (indoarias, dravidicas, austroasiaticas, tibeto-birmanas).
+- Transcripcion en streaming con decodificacion incremental cache-aware, apta para audio en tiempo real.
+- Soporte de code-switching, en particular combinaciones de lenguas indicas con ingles, frecuentes en habla real en India.
+- Salida a nivel de token con marcas de duracion (TDT), util para alineamiento temporal y subtitulado.
+- Extraccion de caracteristicas acusticas (pipeline feature-extraction) para tareas posteriores.
+- No se documentan capacidades de traduccion, diarizacion de hablantes, puntuacion automatica ni deteccion de emociones en la informacion disponible.
+- No se documenta soporte explicito de tool calling ni de agentes; es un modelo puramente de ASR.
 
 ## Casos de uso
 
-- Subtitulado en directo de retransmisiones: el modelo puede consumir audio por chunks y emitir transcripciones parciales con baja latencia, adecuado para televisiones o eventos en hindi, tamil, telugu o bengalí.
-- Atención al cliente telefónica: integrado en un pipeline de VoIP, transcribe llamadas en tiempo real en idiomas indicios y con mezcla de inglés, permitiendo enrutar o analizar la conversación al vuelo.
-- Actas y notas de reuniones multilingües: al soportar code-switching, es útil en entornos laborales indios donde los hablantes alternan inglés y lengua regional dentro de la misma frase.
-- Accesibilidad y subtítulos para vídeo bajo demanda: la licencia MIT permite incrustar el modelo en productos comerciales de transcripción sin restricciones de atribución más allá de la propia licencia.
-- Sistemas de búsqueda y archivado de audio: la extracción de características y la transcripción permiten indexar grabaciones de archivo en bibliotecas, radios públicas o repositorios educativos.
-- Asistentes de voz en dispositivos con recursos limitados: el diseño streaming con caché evita reprocesar audio completo, lo que reduce el consumo de memoria frente a modelos offline de transcripción por utterance.
-- Análisis de contenidos regulatorios o de medios: transcripción masiva de emisiones en varios idiomas para detección de temas, cumplimiento o monitorización.
+- Subtitulado en directo de television y eventos: el modo streaming con cache permite emitir transcripciones parciales con latencia baja mientras el audio llega en tiempo real, sin esperar a que termine la locucion.
+- Atencion al cliente telefonica en India: el modelo reconoce llamadas donde el hablante alterna hindi, tamil, bengali o marati con ingles, un patron habitual que los ASR monolingues transcriben mal.
+- Asistentes de voz para servicios publicos: transcripcion de consultas en lenguas regionales de bajos recursos (bodo, santali, manipuri, konkani) para enrutar solicitudes en centros de atencion ciudadana.
+- Generacion de actas y notas de reunion multilingues: el modelo procesa audio de reuniones con participantes de distintos estados y produce texto base para resumen posterior con un LLM.
+- Indexacion y busqueda de archivos de audio: transcripcion por lotes de grabaciones historicas en lenguas indicas para hacerlas buscables en archivos de radio, universidades o administraciones.
+- Accesibilidad en tiempo real: transcripcion de clases, conferencias o videollamadas para personas con discapacidad auditiva, con cobertura de lenguas que los modelos comerciales no ofrecen.
+- Analisis de calidad en call centers: alimentar pipelines de analitica con transcripciones alineadas temporalmente para medir tiempos de respuesta, palabras clave y cumplimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio referencia el articulo arXiv:2608.08235, que previsiblemente contiene las evaluaciones en conjuntos como FLEURS, Common Voice o Vaani, pero los numeros no constan en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1,0 GB, lo que da una cota superior aproximada del espacio en disco de los pesos, pero no se especifica la precisión ni el consumo en memoria en ejecución.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible; no se confirma que quepa en tarjetas como RTX 4090 o similares.
-- Opciones de despliegue: al estar empaquetado para `transformers` con `custom_code`, el despliegue natural es mediante la propia librería; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible. El modo streaming y el decodificador TDT están diseñados para reducir latencia, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible con precision. Con un repositorio de 1.0 GB, la huella en memoria de los pesos ronda ese orden de magnitud; el consumo real depende de la longitud de la cache de streaming y del tamano de lote.
+- GPU recomendadas: no se especifican en la informacion disponible. Por el tamano del modelo, es razonable esperar ejecucion en GPU consumer de gama media-alta (RTX 3090, RTX 4090) y en GPU de datacenter (A100, H100) para despliegues con muchas sesiones concurrentes.
+- Cabe en GPU consumer: si, previsiblemente, dado el tamano de 1.0 GB del repositorio, aunque no hay confirmacion oficial en los datos disponibles.
+- Opciones de despliegue: al estar integrado en transformers con custom_code, el despliegue natural es mediante la libreria transformers; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles. El diseno cache-aware y TDT esta orientado a baja latencia, pero no se aportan cifras de RTF ni de latencia en milisegundos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de este modelo que permitan una comparación cuantitativa rigurosa con alternativas como Whisper (OpenAI), IndicWhisper o modelos ASR de AI4Bharat. A continuación se ofrece una comparación únicamente cualitativa, marcando como "no disponible" los campos no confirmados.
-
-| Modelo | Parametros | Contexto / streaming | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto / modalidad | Idiomas indicos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SraVaani-1.0-live | no disponible | streaming cache-aware (TDT) | 22 (indicios + inglés) | MIT | Acceso gated en Hugging Face |
-| Whisper (OpenAI) | 39M–1,55B según variante | offline por utterance | ~99 | MIT | No es streaming nativo |
-| IndicWhisper (AI4Bharat) | no disponible | offline | indicios | no disponible | Enfocado a lenguas indicias |
-| Modelos ASR de AI4Bharat (p. ej. Conformer) | no disponible | offline o semi-streaming | indicios | no disponible | Ecosistema distinto |
+| SraVaani-1.0-live | no disponible (repo 1.0 GB) | Audio en streaming, cache-aware | 21 lenguas indicas + ingles | MIT | Gated en Hugging Face |
+| Whisper large-v3 (OpenAI) | 1550 M | Audio por ventanas de 30 s, no streaming nativo | Cobertura parcial y desigual | MIT | Abierto |
+| IndicWhisper (AI4Bharat) | no disponible | Audio por ventanas | Lenguas indicas principales | no disponible | Abierto en Hugging Face |
+| Conformer indico generico | variable | Audio offline | Variable | variable | Variable |
 
-La ventaja diferencial de SraVaani-1.0-live es la combinación de streaming nativo con cobertura de 22 idiomas y licencia MIT; la desventaja es la ausencia de benchmarks públicos y su adopción todavía mínima.
+La comparativa detallada con numeros de WER no esta disponible en la informacion proporcionada. Cualitativamente, la ventaja de SraVaani-1.0-live frente a Whisper es el streaming nativo y la cobertura de lenguas de muy bajos recursos; frente a IndicWhisper, el soporte de decodificacion incremental y de code-switching explicito.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar pipelines automatizados.
-- Requiere `trust_remote_code` al usar código personalizado, con el riesgo de seguridad que ello implica en entornos de producción.
-- No hay benchmarks publicados, por lo que no es posible validar la calidad de transcripción frente a alternativas consolidadas.
-- No se documentan sesgos conocidos ni el comportamiento del modelo ante acentos, ruido o dialectos poco representados.
-- Se desconoce el número de parámetros y los requisitos de VRAM, lo que dificulta planificar el despliegue.
-- La licencia MIT permite uso comercial, pero conviene revisar los términos de acceso del repositorio gated por si imponen condiciones adicionales.
-- El modelo es exclusivamente de ASR y extracción de características; no cubre generación de texto, razonamiento ni otras tareas.
-- La fecha de creación (diciembre de 2026) y el bajo número de descargas indican que el ecosistema y la documentación pueden estar todavía en evolución.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos, lo que anade un paso administrativo en pipelines automatizados.
+- Licencia MIT: permite uso comercial y modificacion, pero conviene revisar las condiciones adicionales que se aceptan al desbloquear el repositorio, ya que pueden imponer obligaciones no recogidas en la licencia.
+- Riesgo de alucinacion en ASR: como todo modelo de transcripcion, puede generar palabras plausibles en segmentos con ruido, acentos marcados o audio de baja calidad; no se documentan tasas de alucinacion.
+- Cobertura desigual entre idiomas: lenguas con muchos datos (hindi, tamil, telugu, bengali) previsiblemente rinden mejor que lenguas de muy bajos recursos (bodo, santali, manipuri, konkani), aunque no se aportan cifras por idioma.
+- Dependencia de codigo personalizado: la carga requiere confiar en el codigo incluido en el repositorio (custom_code), lo que implica revisar su procedencia antes de desplegar en produccion.
+- Sin datos de robustez: no se documenta el comportamiento con solapamiento de hablantes, musica de fondo, telefonia de banda estrecha ni ruido ambiental.
+- Modelo solo de ASR: no realiza traduccion, diarizacion ni puntuacion; esas funciones requieren modelos adicionales en el pipeline.
+- Fecha de creacion del repositorio: 2026-12-09, con ultima actualizacion 2026-12-15; el modelo es reciente y puede carecer de validacion independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ARTPARK-IISc/SraVaani-1.0-live
-- Referencia arXiv asociada en los tags: arxiv:2608.08235 (no se ha podido verificar el contenido en la información disponible)
+- Articulo asociado (referencia en tags): https://arxiv.org/abs/2608.08235
+- Organizacion ARTPARK-IISc en Hugging Face: https://huggingface.co/ARTPARK-IISc

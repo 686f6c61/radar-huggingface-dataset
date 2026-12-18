@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "islam-bek/islam-bek-app",
+  "slug": "islam-bek-islam-bek-app",
+  "author": "islam-bek",
+  "url": "https://huggingface.co/islam-bek/islam-bek-app",
+  "created_at": "2026-12-18T15:40:38.000Z",
+  "updated_at": "2026-12-18T15:43:21.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "video",
+    "arabic",
+    "fastapi",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Islam — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Islam",
+      "snippet": "Un adepte de l'islam est appelé un musulman ; il a des devoirs cultuels, souvent appelés les « piliers de l'islam ». Les musulmans …Read more"
+    },
+    {
+      "title": "Islam - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Islam",
+      "snippet": "The two main Islamic branches are Sunni Islam (87–90%) and Shia Islam (10–13%). [9] While the Shia–Sunni divide initially arose …Read more"
+    },
+    {
+      "title": "Bienvenue sur le portail de l’islam — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Portail:Islam",
+      "snippet": "Le livre sacré de l’islam est le Coran. Le dogme islamique assure qu’il contient le recueil de la révélation d’ Allah, qui s'est exécutée …Read more"
+    },
+    {
+      "title": "IslamWeb - Français",
+      "url": "https://islamweb.net/fr",
+      "snippet": "Islamweb is a site designed to enrich the viewers knowledge and appreciation of Islam"
+    },
+    {
+      "title": "Histoire de l'Islam — De la Révélation à aujourd'hui",
+      "url": "https://decouvrir-islam.org/histoire/",
+      "snippet": "Frise chronologique de l'Islam à travers 14 siècles. De la Révélation au Prophète Muhammad ﷺ jusqu'au monde musulman …Read more"
+    }
+  ]
+}

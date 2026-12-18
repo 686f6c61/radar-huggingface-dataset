@@ -2,96 +2,99 @@
 
 ## Resumen
 
-Eidos-25M es un transformer autorregresivo de aproximadamente 25 millones de parámetros (8 capas, dimensión de modelo 512) desarrollado por DavidAkh y entrenado para una tarea muy específica: la tomografía de estados cuánticos neuronales (*neural quantum state tomography*). El modelo reconstruye un estado cuántico oculto a partir de datos de medición simulados, es decir, aprende a predecir amplitudes de probabilidad de un estado cuántico concreto a partir de observaciones parciales del mismo.
+Eidos-25M es un transformer autorregresivo de aproximadamente 25 millones de parametros (8 capas, d_model 512) desarrollado por DavidAkh como parte del estudio Eidos sobre tomografia de estados cuanticos mediante redes neuronales. El modelo no es un modelo de lenguaje generalista: su tarea es reconstruir un estado cuantico oculto a partir de datos de medicion simulados, un problema conocido como quantum state tomography. Se distribuye en formato MLX (Apple silicon) con pesos en float32.
 
-Forma parte del estudio Eidos, que compara varias arquitecturas (Eidos-1M, -5M y -25M, además de modelos RNN y RBM-A1/A4) sobre datos idénticos. El repositorio no contiene un modelo generalista, sino un conjunto de pesos entrenados por cada estado de prueba a 12 qubits, con 100.000 mediciones por estado (semilla 0). Cada checkpoint reconstruye un único estado: el modelo entrenado para la cadena de Heisenberg solo describe ese estado.
+El repositorio contiene un modelo entrenado por cada estado de prueba a 12 qubits, cada uno entrenado con 100.000 mediciones (semilla 0). Es decir, cada checkpoint reconstruye un estado concreto (GHZ, W, cadena de Ising critica, cadena de Heisenberg, W con fases ocultas) y no generaliza a otros estados. La fidelidad reportada en la model card va de 0,9907 (Heisenberg) a 1,0000 (GHZ) a 12 qubits.
 
-Es relevante para investigadores en computación cuántica y aprendizaje automático que quieran explorar cómo arquitecturas transformer pueden representar estados cuánticos de muchos cuerpos, comparar con aproximaciones basadas en redes neuronales restringidas (RBM) y reproducir resultados de fidelidad de reconstrucción. Está implementado en MLX y requiere Apple silicon para su ejecución.
+Su relevancia es de investigacion: forma parte de una comparativa sistematica (Eidos-1M, -5M y -25M, RNN, RBM-A1 y RBM-A4) sobre los mismos datos, con paper en Zenodo y codigo en GitHub. No es un modelo para produccion ni para tareas de lenguaje.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer autorregresivo (8 capas, d_model 512) |
-| Parámetros totales | ~25M |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos en float32) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Parametros totales | ~25M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en float32) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (float32) |
+| Formato de pesos | safetensors (float32), libreria MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer autorregresivo de 8 capas con dimensión de modelo 512, sumando aproximadamente 25 millones de parámetros. Está diseñado para modelar la distribución de amplitudes de un estado cuántico de 12 qubits, lo que implica un espacio de Hilbert de 2^12 = 4096 amplitudes. La generación autorregresiva permite factorizar esa distribución y reconstruir la función de onda completa mediante `full_wavefunction`.
+Transformer autorregresivo de 8 capas con dimension de modelo 512 y aproximadamente 25 millones de parametros. La tarea de entrenamiento es la tomografia de estados cuanticos neuronales: dado un conjunto de mediciones simuladas, el modelo aprende a reconstruir las amplitudes del estado cuantico oculto. Segun la model card, cada modelo se entrena con 100.000 mediciones (semilla 0) para un estado de prueba concreto a 12 qubits.
 
-El entrenamiento se realizó por estado de prueba, con 100.000 mediciones simuladas por estado (semilla 0), y el checkpoint se selecciona según la pérdida en un conjunto de validación (held-out loss). El repositorio incluye un modelo por cada estado a 12 qubits. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset más allá de las mediciones simuladas, ni si se aplicaron técnicas de RLHF o DPO (no aplicables en este dominio). La innovación principal es el uso de un transformer autorregresivo para representar estados cuánticos de muchos cuerpos y compararlo sistemáticamente con RNN y RBM bajo un protocolo idéntico.
+El checkpoint incluido en el repositorio se selecciona por perdida en un conjunto de validacion (held-out loss), y cada carpeta `<state>/n<qubits>/` contiene `best_model.safetensors` junto con `result.json`, que recoge ajustes, fidelidad e historial completo de entrenamiento. No se detallan en la informacion disponible la composicion del dataset, el numero total de tokens ni si se emplearon tecnicas de RLHF o DPO; por la naturaleza del problema, no aplica el paradigma de alineacion de modelos de lenguaje.
 
 ## Capacidades
 
-- Reconstrucción de estados cuánticos de 12 qubits a partir de mediciones simuladas.
-- Predicción de amplitudes de la función de onda completa (2^n amplitudes) mediante `full_wavefunction`.
-- Modelado autorregresivo de distribuciones de probabilidad sobre configuraciones de espín.
-- Entrenamiento y evaluación por estado específico: GHZ, W, cadena de Ising crítica, cadena de Heisenberg y W con fases ocultas.
+- Reconstruccion de estados cuanticos de 12 qubits a partir de mediciones simuladas (tomografia de estados cuanticos).
+- Generacion de la funcion de onda completa: la utilidad `full_wavefunction(model, n)` devuelve las 2^n amplitudes.
+- Especializacion por estado: cada checkpoint reconstruye un unico estado (GHZ, W, Ising, Heisenberg, W con fases ocultas).
 - No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso en el sentido de los LLM.
-- No tiene capacidades multilingües (no es un modelo de lenguaje).
-- No dispone de modo thinking, visión ni audio.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues ni de generacion de texto general.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Investigación en tomografía cuántica: reconstruir la función de onda de un estado de 12 qubits a partir de 100.000 mediciones simuladas, usando el checkpoint correspondiente al estado de interés y comparando la fidelidad con métodos clásicos.
-- Comparación de arquitecturas: evaluar transformer frente a RNN y RBM (Eidos-1M, -5M, RBM-A1, RBM-A4) sobre el mismo conjunto de datos y protocolo, para estudiar qué arquitectura representa mejor estados cuánticos de muchos cuerpos.
-- Estudio de estados con estructura de entrelazamiento: analizar la fidelidad de reconstrucción en estados GHZ (1.0000), W (0.9996) y W con fases ocultas (0.9993), que presentan patrones de entrelazamiento distintos.
-- Reproducción de resultados académicos: ejecutar el código del repositorio de GitHub en un Mac con Apple silicon para replicar las fidelidades publicadas y el historial de entrenamiento incluido en `result.json`.
-- Docencia y divulgación: usar el modelo como ejemplo práctico de cómo un transformer autorregresivo puede representar una distribución de probabilidad sobre un espacio de Hilbert finito.
-- Desarrollo de métodos híbridos: emplear las amplitudes generadas por el modelo como punto de partida para técnicas de post-procesado o comparación con métodos de máxima verosimilitud en tomografía cuántica.
+- Validacion de pipelines de tomografia cuantica: usar el modelo como referencia para comprobar que una implementacion propia de reconstruccion de estados produce fidelidades comparables a las reportadas (0,9907-1,0000 a 12 qubits).
+- Investigacion en metodos neuronales para fisica cuantica: reproducir el estudio Eidos comparando el transformer de 25M con las variantes de 1M y 5M, RNN y RBM en los mismos datos.
+- Benchmark de fidelidad en estados de prueba: emplear los checkpoints de GHZ, W, Ising y Heisenberg como linea base cuantitativa para nuevos metodos de reconstruccion.
+- Docencia y demostraciones: ilustrar como un transformer autorregresivo puede parametrizar una funcion de onda de 2^12 amplitudes y evaluar su fidelidad frente al estado objetivo.
+- Desarrollo de herramientas en Apple silicon: integrar el modelo en flujos MLX para experimentos locales de fisica cuantica computacional sin depender de GPUs dedicadas.
+- Estudio de escalado en dominios cientificos: analizar la relacion entre tamano del modelo (1M, 5M, 25M) y fidelidad de reconstruccion en el mismo problema, como caso de estudio de scaling en modelos cientificos pequenos.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento publicados en la información disponible son las fidelidades de reconstrucción a 12 qubits (1.0 = reconstrucción perfecta):
+Fidelidad de reconstruccion a 12 qubits (1,0 = reconstruccion perfecta), segun la model card:
 
-| Estado | 12 qubits (fidelidad) |
+| Estado | 12 qubits |
 |---|---|
-| GHZ | 1.0000 |
-| W | 0.9996 |
-| Cadena de Ising (crítica) | 0.9987 |
-| Cadena de Heisenberg | 0.9907 |
-| W con fases ocultas | 0.9993 |
+| GHZ | 1,0000 |
+| W | 0,9996 |
+| Ising chain (critical) | 0,9987 |
+| Heisenberg chain | 0,9907 |
+| W with hidden phases | 0,9993 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo no es un LLM.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es de proposito general.
 
 ## Requisitos de hardware
 
-- Ejecución prevista en Apple silicon mediante MLX; el repositorio requiere el código de `qst` del proyecto Quantum-Tomography.
-- VRAM estimada: no disponible de forma explícita; con ~25M parámetros en float32, los pesos ocupan aproximadamente 100 MB, por lo que cabe holgadamente en memoria unificada de cualquier Mac con Apple silicon.
-- GPU recomendadas: no aplica en el sentido de GPU NVIDIA; el entorno objetivo es Apple silicon (MLX). No se documenta soporte para CUDA.
-- Cabe en GPU de consumo: sí, por tamaño, aunque la dependencia de MLX limita la ejecución a hardware Apple.
-- Opciones de despliegue: MLX con el paquete `qst` del repositorio; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este modelo).
+- Inferencia en Apple silicon (Mac con chip de la serie M) mediante MLX, segun la model card.
+- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 0,5 GB y los pesos estan en float32, por lo que la huella es pequena y cabe en memoria unificada de cualquier Mac moderno.
+- GPU recomendadas: no aplica para CUDA; el codigo requiere MLX en Apple silicon. No se indica soporte para A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: si, en el sentido de que el tamano (~25M parametros) es reducido, pero la implementacion distribuida depende de MLX y no de CUDA.
+- Opciones de despliegue: MLX con el codigo del repositorio Quantum-Tomography. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Eidos-25M | ~25M | No disponible | Tomografía cuántica (12 qubits) | MIT | Hugging Face + GitHub |
-| Eidos-5M | ~5M | No disponible | Tomografía cuántica | MIT (presumible, mismo estudio) | GitHub del proyecto |
-| Eidos-1M | ~1M | No disponible | Tomografía cuántica | MIT (presumible, mismo estudio) | GitHub del proyecto |
-| RBM-A1 / RBM-A4 | No disponible | No aplica | Tomografía cuántica | No disponible | GitHub del proyecto |
+Dentro del propio estudio Eidos se comparan variantes de la misma familia y tarea (datos identicos):
 
-La comparativa se limita a los modelos del propio estudio Eidos, ya que no se dispone de información sobre otros modelos comparables de tomografía cuántica neuronal en la documentación proporcionada.
+| Modelo | Tipo | Parametros | Contexto | Fidelidad 12 qubits | Licencia |
+|---|---|---|---|---|---|
+| Eidos-25M | Transformer autorregresivo | ~25M | no disponible | 0,9907-1,0000 | MIT |
+| Eidos-5M | Transformer autorregresivo | ~5M | no disponible | no disponible en la informacion | MIT (segun el estudio) |
+| Eidos-1M | Transformer autorregresivo | ~1M | no disponible | no disponible en la informacion | MIT (segun el estudio) |
+| RNN / RBM-A1 / RBM-A4 | RNN y máquinas de Boltzmann restringidas | no disponible | no disponible | no disponible en la informacion | no disponible |
+
+No se dispone de comparativas con modelos externos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cada checkpoint reconstruye un único estado cuántico: el modelo entrenado para la cadena de Heisenberg no sirve para otros estados.
-- Los resultados se limitan a 12 qubits y a datos de medición simulados; no se documenta validación con datos experimentales reales.
-- Dependencia de MLX y Apple silicon: no es portable a entornos CUDA sin adaptación del código.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
-- Riesgo de sobreajuste al estado y a la semilla de entrenamiento (semilla 0); no se documentan evaluaciones con otras semillas.
-- Licencia MIT: permite uso comercial, pero el modelo carece de aplicaciones comerciales directas más allá de la investigación.
-- No se documentan sesgos en el sentido de los LLM, pero la fidelidad varía según el estado (0.9907 en Heisenberg frente a 1.0000 en GHZ), lo que indica limitaciones en estados con estructura de entrelazamiento más compleja.
+- Cada checkpoint reconstruye un unico estado cuantico concreto; no generaliza a estados no vistos.
+- Los resultados de fidelidad corresponden a datos simulados con 100.000 mediciones (semilla 0); no hay evidencia de robustez frente a ruido experimental real.
+- Requiere el codigo externo del repositorio Quantum-Tomography y un Mac con Apple silicon (MLX); no hay soporte documentado para CUDA ni para otros entornos.
+- No es un modelo de lenguaje: no debe evaluarse ni desplegarse para generacion de texto, codigo, atencion al cliente ni tareas similares.
+- No se documentan sesgos, riesgos de alucinacion en el sentido habitual ni limitaciones idiomaticas, porque no aplican a su dominio.
+- La licencia MIT permite uso comercial, pero la utilidad practica fuera de investigacion en fisica cuantica es muy limitada.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta; se trata de un artefacto de investigacion reciente (creado en diciembre de 2026) sin validacion externa conocida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DavidAkh/Eidos-25M
-- Repositorio del proyecto: https://github.com/davidakh/Quantum-Tomography
+- Paper (Zenodo): https://doi.org/10.5281/zenodo.25013445
+- Codigo Eidos: https://github.com/davidakh/Eidos
+- Codigo Quantum-Tomography: https://github.com/davidakh/Quantum-Tomography

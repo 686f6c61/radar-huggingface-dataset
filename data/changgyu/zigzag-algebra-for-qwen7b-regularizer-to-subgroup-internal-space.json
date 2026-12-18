@@ -34,5 +34,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Supprimer espace dans les nombres (Excel) - CommentCaMarche",
+      "url": "https://forums.commentcamarche.net/forum/affich-34064680-supprimer-espace-dans-les-nombres-excel",
+      "snippet": "Par contre, en y copiant/collant le caractère qui m'embêtait (et qui ressemblait à un espace), ça a marché. Donc ce qui apparaissant …Read more"
+    },
+    {
+      "title": "Fonction espaces insécables inopérante [Résolu] - Forum LibreOffice ...",
+      "url": "https://forums.commentcamarche.net/forum/affich-37384024-fonction-espaces-insecables-inoperante",
+      "snippet": "Oct 20, 2021 · Bonjour, Me revoici avec un petit souci, que j'expose ici car il est un peu différent du problème exposé ailleurs sur ces …Read more"
+    },
+    {
+      "title": "Regex espace insécable - Developpez.com",
+      "url": "https://www.developpez.net/forums/i1536306/java/general-java/regex-espace-insecable/",
+      "snippet": "Aug 6, 2015 · Des coordonnées ? Elles ne seraient pas formatées avec un espace de millier, qui est normalement aussi une espace …Read more"
+    },
+    {
+      "title": "Expression régulière et espace insécable - SQL Oracle",
+      "url": "https://www.developpez.net/forums/d734158/bases-donnees/oracle/sql/expression-reguliere-espace-insecable/",
+      "snippet": "J'ai des chaînes de caractères qui commence par un caractère et qui peuvent être suivit d'un espace puis d'autres caractères. J'ai …Read more"
+    }
+  ]
 }

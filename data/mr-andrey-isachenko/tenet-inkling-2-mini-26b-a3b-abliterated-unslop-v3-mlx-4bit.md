@@ -2,111 +2,119 @@
 
 ## Resumen
 
-Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-MLX-4bit es una conversión a 4 bits para MLX del modelo Tenet-26B-A3B-Inkling2-Unslop-v3, un ajuste fino quirúrgico del modelo base thinkingmachines/Inkling-2-Mini. El modelo lo publica el desarrollador independiente mr-andrey-isachenko dentro de su línea de trabajo Tenet, orientada a eliminar comportamientos de rechazo excesivo ("de-refusal") y de estilo redundante ("de-slop") mediante la técnica que el autor denomina Lancet. La conversión se ha realizado con la receta de precisión mixta Strata-MLX en lugar de una cuantización uniforme a 4 bits con `mlx_lm.convert`.
+Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-MLX-4bit es una conversion cuantizada a 4 bits en formato MLX del modelo Tenet-26B-A3B-Inkling2-Unslop-v3, un fine-tune del modelo base thinkingmachines/Inkling-2-Mini. El autor, mr-andrey-isachenko, aplica sobre el modelo base un proceso quirurgico de "de-refusal" y "de-slop" (eliminacion de rechazos excesivos y de respuestas genericas de relleno) mediante su pipeline Tenet Lancet, y despues lo convierte a MLX con la receta de precision mixta Strata-MLX en lugar de una conversion uniforme a 4 bits con mlx_lm.convert.
 
-El modelo es un Mixture-of-Experts (MoE) con 26.388.641.280 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token (sufijo A3B), lo que lo sitúa en la categoría de modelos grandes con coste de inferencia contenido. Mantiene la torre de visión del modelo base, por lo que su pipeline es image-text-to-text, y está pensado para ejecutarse de forma nativa en Apple Silicon mediante `mlx`, `mlx-lm` y `mlx-vlm`.
+El modelo es un Mixture of Experts (MoE) de 26B parametros totales y 3B activos (segun la nomenclatura A3B del nombre), con capacidad de vision (pipeline image-text-to-text) y arquitectura inkling2_loop. Esta pensado para ejecutarse de forma nativa en Apple Silicon mediante mlx, mlx-lm y mlx-vlm, y es compatible con LM Studio. Su relevancia actual radica en que ofrece un modelo MoE multimodal de gran tamano en un formato de ~19,6 GB de repositorio que cabe en equipos con memoria unificada de Apple Silicon de gama alta, con licencia Apache-2.0 y soporte para ingles, chino y ruso.
 
-Su relevancia actual radica en que ofrece una alternativa local, con licencia Apache 2.0 y optimizada para hardware de Apple, frente a despliegues en la nube de modelos MoE de tamaño similar, a costa de un ajuste fino agresivo que prioriza el cumplimiento de instrucciones y la conversación directa sobre la cautela por defecto del modelo original.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), con torre de visión; librería MLX |
-| Parámetros totales | 26.388.641.280 (26,4 B) |
-| Parámetros activos | Aproximadamente 3 B (sufijo A3B) |
+| Arquitectura | MoE (Mixture of Experts), tipo inkling2_loop, transformer con capacidad de vision |
+| Parametros totales | 26B (segun nomenclatura del nombre del modelo) |
+| Parametros activos | 3B (segun nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 4 bits con receta de precisión mixta Strata-MLX (no uniforme) |
+| Tipos de cuantizacion | 4-bit (receta Strata-MLX de precision mixta) |
 | Idiomas soportados | en, zh, ru |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), repositorio de 19,6 GB |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX) |
+| Libreria | mlx |
+| Modelo base | thinkingmachines/Inkling-2-Mini |
+| Tamano del repositorio | 19,6 GB |
+| Pipeline | image-text-to-text |
+| Descargas | 1492 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de thinkingmachines/Inkling-2-Mini, un transformer MoE de 26,4 B de parámetros totales con unos 3 B activos por token, y conserva su torre de visión para entrada image-text-to-text. Sobre esa base, el autor aplica un ajuste fino de de-refusal y de-slop con la técnica Lancet, apoyado en tres datasets propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, este último orientado a tareas de tipo SQL sobre incidentes con refuerzo. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del corpus ni si se emplearon RLHF o DPO más allá del componente RLVR implícito en el nombre del dataset.
+El modelo parte de thinkingmachines/Inkling-2-Mini y conserva su arquitectura MoE de tipo inkling2_loop, con 26B parametros totales y 3B activos. La naturaleza MoE permite que, aunque el modelo completo ocupe un espacio de memoria considerable, solo se active una fraccion de parametros por token, lo que reduce el coste computacional de la inferencia. El tag "vision" y el pipeline image-text-to-text indican que el modelo procesa tanto texto como imagenes.
 
-La innovación técnica destacable de esta publicación no está en la arquitectura, sino en el proceso de cuantización: la receta Strata-MLX asigna precisiones distintas a distintas capas o expertos en lugar de aplicar 4 bits uniformes, lo que busca preservar la calidad del MoE tras la compresión. El resultado se distribuye como safetensors MLX y se ejecuta con `mlx-lm` y `mlx-vlm` en Apple Silicon; no se documenta en la información disponible el uso de decodificación especulativa ni de mecanismos de atención lineal.
+El autor aplica un fine-tune propio denominado Unslop-v3 mediante el motor Lancet, orientado a eliminar rechazos innecesarios y respuestas genericas. Los datasets declarados en la model card son Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, lo que sugiere etapas de contraste, evaluacion de estilos conversacionales y refuerzo con RLVR sobre tareas de SQL. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion detallada del dataset ni el uso de RLHF o DPO. La conversion final a 4 bits emplea la receta Strata-MLX de precision mixta, que asigna precisiones distintas a distintas capas en lugar de aplicar un 4-bit uniforme, lo que suele preservar mejor la calidad en capas sensibles.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés, chino y ruso.
-- Razonamiento y matemáticas de nivel medio, con soporte de cadena de pensamiento (etiquetas think) según la model card.
-- Comprensión de imágenes y respuesta image-text-to-text gracias a la torre de visión heredada del modelo base.
-- Ejecución de instrucciones con formato estricto, evaluada mediante IFEval.
-- Ajuste específico para reducir rechazos innecesarios y respuestas redundantes ("de-refusal" y "de-slop").
-- Capacidad declarada de tareas de tipo SQL sobre incidentes, derivada del dataset Tenet-Incident-SQL-RLVR.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de audio: no disponibles.
+- Generacion de texto conversacional en ingles, chino y ruso.
+- Razonamiento y resolucion de problemas matematicos (evidenciado por resultados en GSM8K y MATH-500).
+- Comprension de imagenes y generacion de texto a partir de imagen (pipeline image-text-to-text).
+- Seguimiento de instrucciones (evaluado con IFEval).
+- Conocimiento general y de dominio cientifico (evaluado con MMLU-Pro y GPQA Diamond).
+- Capacidad de ejecucion nativa en Apple Silicon mediante mlx, mlx-lm y mlx-vlm.
+- Compatibilidad con LM Studio.
+- Fine-tune orientado a reducir rechazos y respuestas genericas ("de-refusal" y "de-slop").
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo se ejecuta de forma nativa con `mlx-lm` en Apple Silicon y permite mantener conversaciones multi-turno sin conexión a servicios externos, con los 26,4 B de parámetros en un repositorio de 19,6 GB apto para equipos con memoria unificada amplia.
-- Análisis de capturas y documentos con imagen: al conservar la torre de visión, puede recibir una imagen junto a una pregunta y responder en texto, útil para extraer información de pantallas, diagramas o formularios.
-- Generación de consultas SQL sobre datos de incidentes: el ajuste con Tenet-Incident-SQL-RLVR lo hace adecuado para traducir descripciones de incidentes a consultas SQL en herramientas internas de operaciones.
-- Atención al cliente en inglés, chino o ruso: el soporte trilingüe y el ajuste de de-refusal permiten respuestas directas en escenarios donde el modelo base tendería a rechazar o a añadir cautelas excesivas.
-- Prototipado de asistentes con instrucciones estrictas: su puntuación en IFEval (0,62 de precisión estricta a nivel de prompt) lo hace utilizable en pipelines donde el formato de salida está definido y se valida automáticamente.
-- Evaluación de técnicas de cuantización en MoE: sirve como referencia práctica para comparar la receta Strata-MLX frente a una cuantización uniforme a 4 bits en tareas de matemáticas (GSM8K) y conocimiento (MMLU-Pro).
-- Despliegue en LM Studio: las etiquetas del modelo incluyen lmstudio, lo que facilita su carga en ese entorno de escritorio para pruebas rápidas sin escribir código.
+- Asistente conversacional local en Mac: el modelo se ejecuta de forma nativa con mlx en equipos Apple Silicon con memoria unificada suficiente, lo que permite desplegar un asistente privado sin enviar datos a la nube gracias a su licencia Apache-2.0 y su formato optimizado para Apple Silicon.
+- Analisis de imagenes con descripcion textual: al ser un modelo image-text-to-text, puede recibir una imagen y generar descripciones, resumenes o respuestas sobre su contenido, util en flujos de accesibilidad o catalogacion de imagenes en local.
+- Resolucion de problemas matematicos de nivel escolar: con un 89,9% de accuracy en GSM8K, es adecuado para tutoria automatica de aritmetica y problemas verbales en entornos educativos o de prototipado.
+- Generacion de codigo SQL asistida: el dataset Tenet-Incident-SQL-RLVR sugiere entrenamiento especifico en tareas de SQL, por lo que puede emplearse para generar consultas, explicar esquemas o asistir en tareas de analisis de datos sobre bases de datos.
+- Evaluacion de instrucciones en pipelines de agentes: su rendimiento en IFEval (62,3% prompt-level strict) lo hace util como componente de sistemas que requieren seguir formatos y restricciones concretas en las respuestas.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local con mlx y tener licencia Apache-2.0, encaja en escenarios donde no se permite el envio de datos a APIs externas, como prototipos internos o investigacion academica.
+- Prototipado multimodal en investigacion: investigadores que trabajan en Apple Silicon pueden usar este modelo para experimentar con modelos MoE multimodales de 26B sin necesidad de GPUs dedicadas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados), ejecutados con Tenet OpenEvals sobre vLLM:
+Resultados declarados por el autor del modelo (fuente: Tenet OpenEvals (vLLM), no verificados):
 
-| Benchmark | Métrica | Valor |
+| Benchmark | Metrica | Valor |
 |---|---|---|
-| IFEval | Prompt-level Strict Accuracy | 0,6229 |
-| IFEval | Instruction-level Strict Accuracy | 0,6151 |
-| MATH-500 | Accuracy | 0,3260 |
-| GSM8K | Strict Match | 0,7976 |
-| GSM8K | Accuracy | 0,8992 |
-| GSM8K | Flexible Extract | 0,8992 |
-| GPQA Diamond | Accuracy (zero-shot) | 0,4192 |
-| MMLU-Pro | Accuracy | 0,6190 |
+| IFEval | Prompt-level Strict Accuracy | 0,622921 |
+| IFEval | Instruction-level Strict Accuracy | 0,615108 |
+| MATH-500 | Accuracy | 0,326 |
+| GSM8K | Strict Match | 0,797574 |
+| GSM8K | Accuracy | 0,899166 |
+| GSM8K | Flexible Extract | 0,899166 |
+| GPQA Diamond | Accuracy | 0,419192 |
+| GPQA Diamond | Zero-shot Accuracy | 0,419192 |
+| MMLU-Pro | Accuracy | 0,619048 |
 
-No se han publicado en la información disponible resultados comparativos frente a otros modelos en estos mismos benchmarks.
+No se han publicado en la informacion disponible resultados de benchmarks comparativos con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 19,6 GB en 4 bits, por lo que se necesita al menos esa cantidad de memoria unificada más el margen para el contexto y la caché KV.
-- Hardware objetivo: Apple Silicon (M1/M2/M3/M4) con memoria unificada suficiente; un equipo de 32 GB puede alojarlo con contexto moderado, y 64 GB o más ofrece holgura.
-- GPU NVIDIA: no es el objetivo de esta conversión; para CUDA habría que usar la versión no MLX del modelo base o del ajuste Tenet.
-- Consumer GPU: no cabe en GPUs de 8 o 12 GB; en el ecosistema Apple equivale a un Mac de gama alta.
-- Opciones de despliegue: `mlx`, `mlx-lm`, `mlx-vlm` y LM Studio (etiqueta lmstudio). vLLM, llama.cpp, Ollama y TGI no aplican a este formato MLX.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria estimada para inferencia: el repositorio ocupa 19,6 GB en cuantizacion 4-bit, por lo que se necesita al menos esa cantidad de memoria unificada o VRAM, mas margen para el contexto y el overhead de ejecucion (estimacion practica de 22-26 GB).
+- GPU recomendadas: el formato MLX esta disenado para Apple Silicon (chips M-series con memoria unificada de 32 GB o superior). No es un formato directamente ejecutable en GPUs NVIDIA o AMD sin conversion.
+- Cabe en consumer GPU: no en el sentido tradicional; esta orientado a Mac con memoria unificada. En Apple Silicon, equipos con 32 GB o mas de memoria unificada pueden ejecutarlo.
+- Opciones de despliegue: mlx, mlx-lm, mlx-vlm y LM Studio. No se indica compatibilidad directa con vLLM, llama.cpp, Ollama o TGI para este formato MLX concreto.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Tenet-Inkling-2-Mini-26B-A3B-Unslop-v3-MLX-4bit | 26,4 B totales / ~3 B activos | no disponible | Apache 2.0 | safetensors MLX 4 bits | Ajuste de de-refusal y de-slop, visión, solo Apple Silicon |
-| thinkingmachines/Inkling-2-Mini (base) | 26,4 B totales / ~3 B activos | no disponible | no disponible | safetensors | Modelo original sin ajuste Tenet ni cuantización MLX |
-| Tenet-26B-A3B-Inkling2-Unslop-v3 | 26,4 B totales / ~3 B activos | no disponible | no disponible | safetensors | Ajuste Tenet en precisión completa, base de esta conversión |
+| Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-MLX-4bit | 26B totales / 3B activos (MoE) | no disponible | Apache-2.0 | MLX 4-bit | Fine-tune de Inkling-2-Mini con vision, para Apple Silicon |
+| thinkingmachines/Inkling-2-Mini (modelo base) | 26B totales / 3B activos (MoE) | no disponible | no disponible | safetensors | Modelo base sin fine-tune Unslop ni cuantizacion MLX |
+| Tenet-26B-A3B-Inkling2-Unslop-v3 | 26B totales / 3B activos (MoE) | no disponible | Apache-2.0 | safetensors | Version sin cuantizar del mismo fine-tune |
+| Tenet-Inkling-2-Mini-14B-A3B-Compact-Terse-Unslop-v4-GGUF | 14B totales / 3B activos (MoE) | no disponible | no disponible | GGUF | Version Compact v4 mas ligera (<10 GiB) del mismo linaje |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y formato.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks están declarados por el autor y marcados como no verificados; conviene tratarlos como orientativos.
-- El ajuste de de-refusal puede reducir la cautela del modelo ante peticiones sensibles; es necesario evaluar su comportamiento antes de exponerlo a usuarios finales.
-- MATH-500 con 0,326 de precisión indica un rendimiento matemático limitado en problemas de competición; no es adecuado como solver matemático avanzado.
-- Solo cubre inglés, chino y ruso; no hay soporte declarado de castellano.
-- La cuantización a 4 bits, aunque use precisión mixta, introduce pérdida de calidad respecto al ajuste en precisión completa.
-- El formato MLX limita el despliegue a Apple Silicon; no es portable a servidores NVIDIA sin reconvertir.
-- No se documenta la longitud de contexto, lo que impide planificar cargas con ventanas largas.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datasets de ajuste deben revisarse por separado si se redistribuye.
-- Riesgo de alucinación y sesgos: no se documentan evaluaciones específicas en la información disponible.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir informacion incorrecta; los benchmarks no verificados (marcados como "verified": false) deben tratarse con cautela.
+- Sesgos conocidos: no se ha publicado informacion sobre sesgos especificos del modelo base ni del fine-tune.
+- Limitaciones de idioma: solo se declaran ingles, chino y ruso; no hay soporte declarado para castellano.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base thinkingmachines/Inkling-2-Mini debe verificarse por separado, ya que su licencia no se detalla en la informacion disponible.
+- Fine-tune "de-refusal": el proceso de eliminacion de rechazos puede reducir las salvaguardas del modelo frente a solicitudes sensibles, lo que supone un riesgo en produccion si no se anaden capas de moderacion externas.
+- Formato MLX: no es portable a GPUs NVIDIA/AMD sin conversion previa; limita el despliegue a ecosistema Apple Silicon o a herramientas que soporten MLX.
+- Resultados de benchmarks no verificados: todos los valores del model-index tienen "verified": false y provienen del propio autor, por lo que no han sido validados de forma independiente.
+- Longitud de contexto no disponible: no se puede garantizar el rendimiento en conversaciones o documentos largos sin conocer la ventana de contexto.
+- Popularidad baja: 1492 descargas y 1 like indican una adopcion limitada, con menor probabilidad de soporte comunitario o correccion de errores.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-MLX-4bit
-- Modelo base del ajuste: https://huggingface.co/mr-andrey-isachenko/Tenet-26B-A3B-Inkling2-Unslop-v3
-- Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
-- Notebook de Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
-- Paquete PyPI: https://pypi.org/project/tenet-lab/
-- DOI del paper v4: https://doi.org/10.5281/zenodo.24945467
-- DOI del informe de sistemas: https://doi.org/10.5281/zenodo.24845085
-- Sitio web: https://tenet-lab.org
+- Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-MLX-4bit
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Version sin cuantizar: https://huggingface.co/mr-andrey-isachenko/Tenet-26B-A3B-Inkling2-Unslop-v3
+- GitHub tenet-lab: https://github.com/mrAndreyIsachenko/tenet-lab
+- Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- PyPI tenet-lab: https://pypi.org/project/tenet-lab/
+- Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
+- Systems Report (DOI): https://doi.org/10.5281/zenodo.24845085
+- Website: https://tenet-lab.org
+- Coleccion HF Tenet v3: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v3-strata-and-tier-aware-moe-lancet-h21-h22-6b095c687e525659415bd6f1
+- Version Compact v4 GGUF: https://huggingface.co/tenet-lab/Tenet-Inkling-2-Mini-14B-A3B-Compact-Terse-Unslop-v4-GGUF
 - Foundry: https://foundry.tenet-lab.org
-- Colección HF Tenet v3: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v3-strata-and-tier-aware-moe-lancet-h21-h22-6b095c687e525659415bd6f1

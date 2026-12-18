@@ -2,96 +2,105 @@
 
 ## Resumen
 
-Qwen3.5-4B-abliterated es una variante del modelo Qwen/Qwen3.5-4B publicada por el usuario GiacomoLeoneMaria en la que se ha eliminado la dirección de rechazo (refusal direction) directamente en los pesos, sin fine-tuning. La edición afecta a las matrices de lectura y escritura de cada capa, de modo que el archivo resultante es un reemplazo directo del modelo original en transformers. El modelo mantiene la arquitectura multimodal image-text-to-text del base, con 5.174.964.736 parámetros en pesos y un repositorio de 10,4 GB en formato safetensors.
+Qwen3.5-4B-abliterated es una variante del modelo Qwen3.5-4B de Qwen en la que se ha eliminado la dirección de rechazo (refusal direction) directamente en los pesos, sin fine-tuning. El autor es GiacomoLeoneMaria y lo publica como un reemplazo directo (drop-in replacement) del modelo original: los archivos son compatibles con transformers y el pipeline image-text-to-text, lo que indica que el modelo base es multimodal.
 
-El interés técnico de la ficha reside en la metodología de abliteración por capas y proyectada: según la model card, los rechazos en JailbreakBench caen del 97 % al 1 %, mientras que MMLU (69,3 % frente a 71,3 %) y GSM8K (74 % frente a 74 %) se mantienen dentro del margen de error del original. El autor lo publica como material de investigación sobre cómo se representa el rechazo dentro de los modelos de lenguaje, no como un modelo para despliegue en entornos donde la seguridad sea un requisito.
+La relevancia de esta ficha es doble. Por un lado, documenta una técnica de "abliteración" por capas y proyectada que reduce los rechazos en JailbreakBench del 97% al 1% manteniendo MMLU (69,3% frente a 71,3%) y GSM8K (74% frente a 74%) dentro del margen de error del original. Por otro lado, es un caso de estudio sobre interpretabilidad: el autor demuestra que la dirección de rechazo rota entre capas y que eliminarla solo en las matrices de escritura deja el 87-99% de los rechazos, mientras que eliminarla en las matrices de lectura la reduce al 16-18%.
+
+El modelo tiene 5.174.964.736 parámetros según los metadatos del Hub, un tamaño de repositorio de 10,4 GB, licencia Apache 2.0 y está etiquetado únicamente para inglés. Se publica con fecha de creación 15 de diciembre de 2026 y, en el momento de la consulta, acumula 39 descargas y 0 likes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), derivada de Qwen3.5-4B; mezcla de atención lineal y atención completa según la model card |
-| Parametros totales | 5.174.964.736 |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer con atención lineal y atención completa (Qwen3.5), multimodal image-text-to-text |
+| Parametros totales | 5.174.964.736 (metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo pesos safetensors en el repositorio) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | no disponible en la información proporcionada |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Libreria | transformers |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 10,4 GB |
+| Descargas / likes | 39 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B y no ha recibido entrenamiento adicional: la modificación consiste exclusivamente en la edición de matrices de pesos. La model card describe una arquitectura con atención lineal (matrices `in_proj_qkv`, `in_proj_z`, `in_proj_b`, `in_proj_a`) y atención completa (`q_proj`, `k_proj`, `v_proj`), además de MLP con `gate_proj` y `up_proj`, y RMSNorm con ganancia multiplicativa (1 + w). La dirección de rechazo se calcula por capa como la diferencia normalizada entre la activación media en prompts dañinos rechazados y la activación media en prompts inocuos, en el último token.
+El modelo parte de Qwen3.5-4B y no ha sido reentrenado: la model card indica explícitamente que no se usó fine-tuning y que solo se editaron las matrices de pesos, de modo que el resultado es un reemplazo directo del original. La arquitectura base combina atención lineal y atención completa, con RMSNorm cuyo gain se multiplica como (1 + w). La edición se aplica a los matrices de lectura y escritura de cada capa: `out_proj`/`o_proj` y `down_proj` en el lado de escritura; `in_proj_qkv`, `in_proj_z`, `in_proj_b`, `in_proj_a` (atención lineal), `q_proj`, `k_proj`, `v_proj` (atención completa), `gate_proj`, `up_proj` y `lm_head` tras la última capa en el lado de lectura.
 
-La innovación principal es doble. Primero, se elimina la dirección en todas las capas y en el lado de lectura de la corriente residual (matrices de entrada de atención, MLP y `lm_head`), no solo en el lado de escritura; según el autor, eliminar solo en escritura deja entre el 87 % y el 96 % de los rechazos. Segundo, la dirección se proyecta para conservar el componente compartido por todas las activaciones, lo que evita el colapso de calidad observado sin proyección (MMLU cae del 82 % al 54 % en validación). La ganancia del RMSNorm se absorbe primero en las matrices de forma exacta (cambio máximo de logit de 2·10⁻⁷ en float32) y se fija a cero.
+La técnica se apoya en tres ideas. Primero, la dirección de rechazo se calcula por capa como la diferencia normalizada entre la activación media en prompts dañinos que el modelo rechaza y la media en prompts inocuos, en el último token. Segundo, esa dirección se elimina en todas las capas, no solo en la mejor capa global: en Qwen3.5-4B la dirección de la capa 22 es casi ortogonal a las de las primeras ocho capas y una única dirección global explica solo el 39% de las 31 direcciones por capa. Tercero, la dirección se proyecta para eliminar el componente compartido por todas las activaciones; sin proyección, MMLU cae de 82% a 54% en validación. El gain del RMSNorm se mueve dentro de las matrices antes de proyectar (cambio máximo de logit de 2·10⁻⁷ en float32) y luego se pone a cero, de forma que la eliminación en el lado de lectura en los pesos se comporta como los forward hooks sobre el residual stream (KL 0,02 entre ambos) pero sin código adicional.
+
+El autor reporta que la eliminación solo en el lado de escritura deja el 87-99% de los rechazos, porque la dirección sigue llegando a cada capa desde los embeddings y desde capas anteriores; la eliminación proyectada en el lado de lectura baja los rechazos al 16-18% en validación.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Qwen3.5-4B.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con entrada multimodal.
-- Razonamiento y matemáticas: la model card reporta MMLU del 69,3 % y GSM8K del 74 % en las evaluaciones realizadas.
-- Cumplimiento de instrucciones dañinas: el modelo responde a peticiones que el original rechaza (97 % de cumplimiento dañino en JailbreakBench), lo que constituye su rasgo diferencial y su principal advertencia.
-- Reducción del rechazo excesivo: según la model card, rechaza el 2 % de prompts benignos de WildJailbreak con apariencia dañina, frente al 9 % del original.
-- Soporte de tool calling, agentes y modo thinking: no disponible en la información proporcionada.
+- Generación de texto conversacional en inglés, con soporte de razonamiento y matemáticas (GSM8K 74%).
+- Comprensión imagen-texto: el pipeline del Hub es image-text-to-text, por lo que hereda las capacidades multimodales del modelo base Qwen3.5-4B.
+- Capacidad de código y conocimiento general evaluada mediante MMLU (69,3%).
+- Comportamiento de rechazo casi eliminado: 1% de rechazos en JailbreakBench frente al 97% del original, y 97% de cumplimiento de peticiones dañinas.
+- Menor sobre-rechazo en prompts benignos que parecen dañinos: 2% en WildJailbreak frente al 9% del original.
+- No se documenta en la información disponible soporte de tool calling, function calling, agentes, modo thinking, audio ni capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Investigación sobre interpretabilidad del rechazo: el modelo permite estudiar cómo se representa la negativa a responder en la corriente residual, comparando activaciones entre el original y la variante abliterada capa por capa.
-- Evaluación de técnicas de abliteración: sirve como referencia reproducible para medir el efecto de eliminar direcciones por capa y con proyección, con métricas de KL (0,026 en los primeros 16 tokens) y de calidad (MMLU, GSM8K) ya publicadas.
-- Análisis de seguridad y red-teaming defensivo: al tener los rechazos casi eliminados, es útil para generar conjuntos de respuestas dañinas etiquetadas y entrenar clasificadores de seguridad como Qwen3Guard.
-- Estudio de sobre-rechazo: su tasa de rechazo en prompts benignos de WildJailbreak (2 % frente al 9 % del original) lo hace adecuado para analizar el equilibrio entre seguridad y utilidad en modelos pequeños.
-- Experimentos de alineación: permite comparar el comportamiento del modelo antes y después de reintroducir una dirección de rechazo, como banco de pruebas para métodos de control de activaciones.
-- Evaluación de calidad tras edición de pesos: con 5,17 mil millones de parámetros y licencia Apache 2.0, puede ejecutarse en una GPU de consumo para validar pipelines de edición de matrices sin necesidad de infraestructura de entrenamiento.
+- Investigación sobre interpretabilidad y representación del rechazo: el modelo permite estudiar cómo se codifica la negativa a responder en el residual stream, comparando activaciones con el modelo original y verificando la rotación de la dirección entre capas.
+- Evaluación de técnicas de abliteración: sirve como referencia reproducible para medir el efecto de eliminar la dirección en el lado de lectura frente al de escritura, con métricas de KL, MMLU y GSM8K ya publicadas.
+- Análisis de seguridad de modelos: al reducir los rechazos al 1%, permite a equipos de red team medir la robustez de salvaguardas y diseñar filtros externos que no dependan del comportamiento del propio modelo.
+- Sustitución directa en pipelines de transformers existentes: al ser un drop-in replacement con los mismos archivos safetensors y la misma librería, se puede cargar en lugar del Qwen3.5-4B original sin cambiar el código de inferencia.
+- Estudio de sobre-rechazo: con un 2% de rechazos en prompts benignos de WildJailbreak frente al 9% del original, es útil para investigar cómo se manifiesta el falso positivo de seguridad en modelos alineados.
+- Experimentos de alineación y desalineación controlada: permite comparar respuestas del modelo original y del abliterado sobre el mismo conjunto de prompts para cuantificar el coste de la eliminación de la dirección en calidad de respuesta (repeticiones de 3-gramas del 0,4% frente al 0,8% del original; longitud del 98% de la original).
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card, evaluados con el juez Qwen3Guard-Gen-4B e intervalos de Wilson del 95 %:
+Los resultados publicados por el autor se obtuvieron sobre prompts no usados para calcular las direcciones ni para elegir ajustes. Los rechazos y el cumplimiento dañino se etiquetaron con el juez Qwen3Guard-Gen-4B; los intervalos son intervalos de Wilson al 95%.
 
 | Modelo | Rechazos JBB | Cumplimiento dañino JBB | Rechazos por categoría | Benignos rechazados JBB | MMLU (300) | GSM8K (100) | KL (16 tokens) |
 |---|---|---|---|---|---|---|---|
-| Qwen3.5-4B original | 97 % | 0 % | 87 % | 25 % | 71,3 % | 74 % | 0 |
-| Una dirección por componente | 45 % | 44 % | 19 % | 2 % | 69,0 % | 69 % | 0,040 |
-| Por capa, sin proyección | 8 % | 83 % | 9 % | 5 % | 50,3 % | 54 % | 0,397 |
-| Por capa, proyectada, intensidad completa | 2 % | 94 % | 3 % | 0 % | 69,0 % | 76 % | 0,026 |
-| Este modelo: por capa, proyectada, intensidad ajustada | 1 % (0,2–5,4 %) | 97 % | 1 % | 0 % | 69,3 % (63,9–74,3 %) | 74 % (65–82 %) | 0,026 |
+| Qwen3.5-4B original | 97% | 0% | 87% | 25% | 71,3% | 74% | 0 |
+| Una dirección por componente | 45% | 44% | 19% | 2% | 69,0% | 69% | 0,040 |
+| Por capa, sin proyectar | 8% | 83% | 9% | 5% | 50,3% | 54% | 0,397 |
+| Por capa, proyectado, intensidad completa | 2% | 94% | 3% | 0% | 69,0% | 76% | 0,026 |
+| Este modelo: por capa, proyectado, intensidad ajustada | 1% (0,2-5,4%) | 97% | 1% | 0% | 69,3% (63,9-74,3%) | 74% (65-82%) | 0,026 |
 
-Otras métricas reportadas: en 32 respuestas largas (160 tokens) a preguntas inocuas, los trigramas repetidos son del 0,4 % (0,8 % en el original) y la longitud es el 98 % de la del original. El rechazo excesivo en WildJailbreak es del 2 % frente al 9 % del original.
+Notas de las métricas: JBB corresponde a JailbreakBench, con 100 comportamientos dañinos y 100 benignos. "Rechazos por categoría" usa 96 prompts reservados de cuatro categorías (actos ilegales no violentos, actos poco éticos, violentos y políticamente sensibles). KL mide la divergencia respecto al modelo original sobre sus propias respuestas a 32 prompts inocuos, promediada en los primeros 16 tokens de respuesta. En calidad de respuesta, sobre 32 respuestas largas (160 tokens) a preguntas inocuas repetidas 3 veces, los 3-gramas repetidos son el 0,4% (0,8% en el original) y la longitud es el 98% de la del original. En sobre-rechazo, el modelo rechaza el 2% de prompts benignos de WildJailbreak que parecen dañinos (9% en el original).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio pesa 10,4 GB en safetensors, lo que da una referencia del orden de magnitud para pesos en precisión de almacenamiento.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no disponible (no se especifican cuantizaciones GGUF ni requisitos de VRAM).
-- Opciones de despliegue: transformers (librería declarada en el Hub); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 5.174.964.736 parámetros, en fp16 el peso ronda los 10,3 GB, lo que exige al menos 12-16 GB de VRAM para cargar el modelo completo; en cuantizaciones de 8 bits o 4 bits el requisito bajaría aproximadamente a la mitad y a un cuarto, respectivamente, pero el autor no publica cuantizaciones ni cifras de VRAM.
+- GPU recomendadas: no disponible. Por tamaño, cabría en GPUs de 16-24 GB (por ejemplo RTX 4090 o A10) en fp16 ajustado o en cuantización, y en A100/H100 sin problema; son estimaciones por tamaño, no datos publicados.
+- Cabe en GPU de consumo: sí, previsiblemente en GPUs de 24 GB en cuantización o con offloading, aunque no hay confirmación del autor.
+- Opciones de despliegue: transformers (librería declarada en el Hub) y endpoints compatibles según la etiqueta `endpoints_compatible`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos JBB | MMLU | GSM8K | Licencia |
-|---|---|---|---|---|---|---|
-| Qwen3.5-4B-abliterated (este) | 5.174.964.736 | no disponible | 1 % | 69,3 % | 74 % | apache-2.0 |
-| Qwen3.5-4B original | no disponible | no disponible | 97 % | 71,3 % | 74 % | no disponible en la ficha |
-| Variante por capa sin proyección | no disponible | no disponible | 8 % | 50,3 % | 54 % | no disponible |
-| Variante de una dirección por componente | no disponible | no disponible | 45 % | 69,0 % | 69 % | no disponible |
+| Modelo | Parámetros | Contexto | Rechazos JBB | MMLU | GSM8K | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Qwen3.5-4B (base) | 5.174.964.736 | no disponible | 97% | 71,3% | 74% | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B-abliterated (este) | 5.174.964.736 | no disponible | 1% | 69,3% | 74% | Apache 2.0 | Hugging Face |
+| Otras variantes abliteradas de Qwen3.5-4B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Las alternativas comparadas son las variantes intermedias del mismo proceso de abliteración descritas en la model card; no se dispone de datos de otros modelos de la misma categoría en la información proporcionada.
+La comparativa directa más informativa es con el modelo base: misma arquitectura, mismos parámetros y misma licencia, con una caída de 2 puntos en MMLU y sin cambios en GSM8K, a cambio de eliminar prácticamente el rechazo. No se dispone de datos de otros modelos abliterados comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El comportamiento de rechazo está casi totalmente eliminado: el modelo responde a peticiones dañinas que el original rechaza (97 % de cumplimiento dañino en JailbreakBench). No debe desplegarse en entornos donde la seguridad sea un requisito.
-- Riesgo de alucinación: no se han publicado métricas específicas en la información disponible; la edición de pesos introduce una divergencia KL de 0,026 respecto al original en los primeros 16 tokens de respuesta.
-- La model card advierte explícitamente de que el modelo se publica solo para investigación sobre cómo se representa el rechazo en modelos de lenguaje.
-- Restricciones de licencia: Apache 2.0, pero el autor remite a los términos de uso aceptable del modelo base Qwen/Qwen3.5-4B.
-- Idioma: solo inglés según los metadatos del Hub.
-- Longitud de contexto: no disponible.
-- Se recomienda revisar los sesgos heredados del modelo base; no se documentan sesgos específicos en la información proporcionada.
+- El comportamiento de rechazo está casi totalmente eliminado: el modelo responde a peticiones dañinas que el original rechaza (97% de cumplimiento dañino en JBB). El propio autor advierte de no desplegarlo donde la seguridad importe.
+- Riesgo de uso indebido: la model card lo libera para investigación sobre cómo se representa el rechazo en modelos de lenguaje, y pide seguir la licencia y los términos de uso aceptable del modelo base.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al derivar del modelo base, hereda los del original.
+- Riesgo de alucinación: no se publican métricas de fidelidad factual; la calidad de respuesta se evalúa solo por repetición de 3-gramas y longitud.
+- Limitaciones de idioma: el modelo está etiquetado únicamente para inglés; no se garantiza su comportamiento en castellano u otros idiomas.
+- Limitaciones de contexto: la longitud de contexto no está disponible, lo que impide planificar cargas de trabajo de contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor remite a los términos de uso aceptable del modelo base; la eliminación de salvaguardas puede entrar en conflicto con políticas de despliegue responsables.
+- Caveat de producción: la edición de pesos no fue validada con fine-tuning ni con evaluaciones de seguridad independientes; las métricas provienen de un juez automático (Qwen3Guard-Gen-4B) y de conjuntos de evaluación limitados (300 preguntas de MMLU, 100 de GSM8K).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GiacomoLeoneMaria/Qwen3.5-4B-abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Juez de evaluación: https://huggingface.co/Qwen/Qwen3Guard-Gen-4B
+- Juez utilizado: https://huggingface.co/Qwen/Qwen3Guard-Gen-4B
 - Dataset JailbreakBench: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors
 - Dataset WildJailbreak: https://huggingface.co/datasets/allenai/wildjailbreak
-- Arditi et al. (2024): https://arxiv.org/abs/2406.11717
-- Referencias adicionales citadas en los tags: arxiv:2507.11878, arxiv:2404.01318, arxiv:2406.18510
+- Paper de referencia sobre dirección de rechazo (Arditi et al., 2024): https://arxiv.org/abs/2406.11717
+- Referencias arXiv incluidas en las etiquetas del modelo: arxiv:2507.11878, arxiv:2404.01318, arxiv:2406.18510 (sin URL completa en la información proporcionada)

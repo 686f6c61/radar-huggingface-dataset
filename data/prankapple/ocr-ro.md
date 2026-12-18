@@ -2,88 +2,91 @@
 
 ## Resumen
 
-`Prankapple/ocr-ro` es un modelo publicado en Hugging Face por el usuario Prankapple bajo licencia Apache 2.0. Por el identificador del repositorio y la ausencia de cualquier otra documentación, parece tratarse de un modelo orientado a tareas de reconocimiento óptico de caracteres (OCR) para el idioma rumano, aunque esta interpretación no está confirmada por el autor.
+OCR-RO es un ajuste fino (fine-tune) del modelo de reconocimiento de texto PP-OCRv6_medium_rec de PaddleOCR, especializado en rumano y, en particular, en la correcta transcripcion de los diacriticos rumanos (Ă, Â, Î, Ș, Ț y sus minusculas). Lo publica el usuario Prankapple bajo licencia Apache 2.0 y se distribuye en formato ONNX y como modelo de inferencia de PaddlePaddle, con un tamano de repositorio de aproximadamente 0,5 GB.
 
-La model card del repositorio está vacía salvo por el campo de licencia, por lo que no se dispone de información sobre arquitectura, tamaño, datos de entrenamiento ni capacidades reales del modelo. El repositorio registra cero descargas y cero interacciones, lo que sugiere que se trata de una publicación reciente sin validación por parte de la comunidad.
+El problema que resuelve es la baja fidelidad de los modelos OCR genericos en rumano: el modelo base obtiene una precision por linea de 0,7735 y una tasa de error de caracteres (CER) de 0,0257 sobre el conjunto de validacion sintetico, mientras que la version ajustada alcanza 0,9985 de precision y un CER de 0,0001. El ajuste se realizo sobre lineas de texto rumanas sinteticas generadas a partir de Wikipedia en rumano y vocabulario denso en diacriticos, con 161 fuentes tipograficas distintas.
 
-Dada la escasez de información verificable, esta ficha recoge únicamente los metadatos disponibles y marca explícitamente como "no disponible" cualquier dato técnico que no pueda confirmarse. Cualquier evaluación de idoneidad para producción debería posponerse hasta que el autor publique documentación técnica o artefactos verificables.
+Es relevante para desarrolladores que necesiten OCR en rumano en entornos web o de servidor, ya que el paquete ONNX es un reemplazo directo del tar oficial de PaddleOCR y puede usarse con PaddleOCR.js u onnxruntime-web sin cambios en el pipeline. El modelo tambien incluye un detector ajustado (PP-OCRv6_medium_det) para la fase de deteccion de lineas de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Red neuronal de reconocimiento de texto de PaddleOCR (PP-OCRv6_medium_rec) y detector (PP-OCRv6_medium_det); arquitectura interna no detallada en la model card |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el identificador sugiere rumano, sin confirmar) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo OCR, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (se distribuye en ONNX y formato de inferencia Paddle; no se detallan niveles de cuantizacion) |
+| Idiomas soportados | rumano (ro) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | ONNX (.tar con modelo ONNX + inference.yml), Paddle inference model (.tar) y pesos de entrenamiento |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo híbrido, una red convolucional dedicada a OCR o cualquier otra familia de arquitecturas.
+El modelo parte de PP-OCRv6_medium_rec, el reconocedor de texto de la familia PP-OCRv6 de PaddleOCR, y de PP-OCRv6_medium_det como detector. Ambos componentes se ajustaron sobre un conjunto de datos sintetico de lineas de texto en rumano construido a partir de Wikipedia en rumano y vocabulario con alta densidad de diacriticos, empleando 161 fuentes tipograficas. No se especifica en la informacion disponible el numero de tokens, el numero de imagenes de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en un modelo OCR).
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composición del dataset, la existencia de fases de ajuste supervisado o RLHF, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta sección queda pendiente de documentación por parte del autor.
+Una innovacion relevante del ajuste es la normalizacion de etiquetas: el modelo emite las letras con virgulilla inferior correctas del alfabeto rumano (Ș, Ț, ș, ț) y, segun la model card, interpreta las variantes con cedilla (Ş, Ţ, ş, ţ) presentes en la entrada como virgulilla inferior. Esto evita la confusion frecuente entre ambos conjuntos de caracteres en textos rumanos digitalizados.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres: la única indicación disponible es el sufijo `ocr` del identificador, que sugiere extracción de texto a partir de imágenes, sin confirmación oficial.
-- Idioma rumano: el sufijo `ro` apunta a un modelo especializado en rumano, sin confirmación en la documentación.
-- Generación de texto, razonamiento, código, matemáticas o visión general: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento extendido, audio u otras capacidades especiales: no disponible.
+- Reconocimiento de texto (OCR) en rumano sobre lineas de imagen, con salida de la cadena de texto transcrita.
+- Deteccion de lineas de texto mediante el detector PP-OCRv6_medium_det ajustado.
+- Transcripcion fiel de diacriticos rumanos (Ă, Â, Î, Ș, Ț, ă, â, î, ș, ț), con normalizacion de cedilla a virgulilla inferior.
+- Ejecucion en navegador mediante PaddleOCR.js y onnxruntime-web gracias al paquete ONNX.
+- Ejecucion en Python mediante el paquete `paddleocr` (clase `TextRecognition`).
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling ni agentes; es un modelo especifico de OCR.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin información verificable sobre las capacidades del modelo. Los siguientes escenarios son hipótesis derivadas del identificador y deben validarse empíricamente antes de cualquier adopción:
-
-- Digitalización de documentos administrativos rumanos: si el modelo confirma su especialización en OCR rumano, podría emplearse para extraer texto de formularios, facturas o expedientes escaneados.
-- Procesamiento de archivos históricos: digitalización de prensa o registros en rumano con posible texto degradado, sujeto a evaluación de precisión.
-- Integración en pipelines de gestión documental: extracción automática de campos en sistemas de archivo, condicionada a la existencia de una API o formato de pesos utilizable.
-- Accesibilidad: conversión de imágenes con texto rumano a voz mediante un pipeline OCR + TTS, pendiente de validar el rendimiento del modelo.
-- Enriquecimiento de bases de datos: indexación de corpus escaneados en rumano para búsqueda full-text.
-- Preprocesado para modelos de lenguaje: generación de transcripciones que alimenten etapas posteriores de análisis o resumen.
-
-En todos los casos, la ausencia de benchmarks y de pesos documentados impide garantizar viabilidad técnica o económica.
+- Digitalizacion de documentos administrativos rumanos: el modelo transcribe lineas de formularios, actas y certificados con diacriticos correctos, lo que evita errores en nombres propios y terminos legales que dependen de Ș y Ț.
+- Procesamiento de archivos escaneados de Wikipedia o corpus historicos en rumano: al estar entrenado con texto de Wikipedia en rumano, es adecuado para pipelines de extraccion de texto de articulos y libros digitalizados.
+- OCR en el navegador sin backend: el tar ONNX es un reemplazo directo del oficial de PP-OCRv6_medium_rec, por lo que puede integrarse en aplicaciones web con PaddleOCR.js para procesar imagenes en el cliente sin enviar datos a un servidor.
+- Extraccion de texto en pipelines de Python con PaddleOCR: la clase `TextRecognition` permite cargar el modelo de inferencia y transcribir lineas en lote dentro de un flujo de procesamiento documental.
+- Normalizacion de corpus rumanos: la conversion automatica de cedilla a virgulilla inferior facilita la limpieza de textos digitalizados con convenciones tipograficas antiguas.
+- Sistemas de accesibilidad y lectura asistida: transcripcion de carteles, etiquetas o documentos impresos en rumano para sintetizadores de voz o interfaces de lectura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card sobre el conjunto de validacion sintetico de rumano:
+
+| Metrica | Modelo original | Modelo ajustado |
+|---|---|---|
+| line_acc | 0,7735 | 0,9985 |
+| cer | 0,0257 | 0,0001 |
+| diacritic_recall | 0,8249 | 0,9997 |
+
+No se han publicado resultados de benchmarks adicionales (por ejemplo, sobre conjuntos reales de documentos rumanos) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño y la arquitectura del modelo.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta que existan pesos en formatos compatibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa aproximadamente 0,5 GB, lo que sugiere un modelo de tamano moderado ejecutable en CPU.
+- GPU recomendadas: no disponible; al ser un modelo OCR de PaddleOCR en formato ONNX, puede ejecutarse en CPU y en GPU consumer sin requisitos especificos documentados.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con unos pocos GB de VRAM, aunque no se documentan cifras concretas.
+- Opciones de despliegue: PaddleOCR en Python (`paddleocr.TextRecognition`), PaddleOCR.js y onnxruntime-web en navegador, y runtime ONNX en servidor.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa sin datos de arquitectura, tamaño o rendimiento. A modo orientativo, la categoría de OCR multilingüe incluye alternativas consolidadas como Tesseract, PaddleOCR o TrOCR, pero no se dispone de información suficiente sobre `Prankapple/ocr-ro` para comparar parámetros, contexto, rendimiento o disponibilidad.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Prankapple/ocr-ro | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Tesseract | no aplica (motor OCR) | no aplica | Apache 2.0 | Amplia |
-| PaddleOCR | no disponible | no aplica | Apache 2.0 | Amplia |
-| TrOCR | no disponible | no disponible | MIT (variantes) | Hugging Face |
+| OCR-RO (Prankapple) | OCR PP-OCRv6 ajustado | Rumano | Apache 2.0 | Hugging Face |
+| PP-OCRv6_medium_rec (PaddlePaddle) | OCR base | Multilingue (generico) | Apache 2.0 | PaddleOCR / Hugging Face |
+| Tesseract OCR | OCR clasico | Multilingue (incluye rumano) | Apache 2.0 | Repositorios oficiales |
+
+No se dispone de datos comparativos de rendimiento frente a Tesseract ni frente a otros OCR especializados en rumano en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Documentación inexistente: la model card no describe arquitectura, datos ni evaluación, lo que impide auditar el modelo.
-- Sesgos desconocidos: al no conocerse el dataset de entrenamiento, no puede evaluarse el sesgo lingüístico, geográfico o de dominio.
-- Riesgo de alucinación: no evaluable sin pruebas empíricas; en tareas OCR el riesgo típico es la sustitución o invención de caracteres en texto degradado.
-- Cobertura lingüística incierta: el sufijo `ro` sugiere rumano, pero no hay confirmación ni datos sobre otros idiomas.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero no exime al usuario de validar el modelo antes de desplegarlo en producción.
-- Sin tracción comunitaria: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que existan informes independientes de calidad.
-- Fecha de creación futura en los metadatos (2026-12-08): conviene verificar la integridad del repositorio antes de confiar en él.
+- El ajuste se evaluo unicamente sobre un conjunto de validacion sintetico; el rendimiento sobre documentos reales escaneados, con ruido, inclinacion o baja resolucion, no esta documentado.
+- El modelo esta especializado en rumano; no se garantiza su comportamiento en otros idiomas.
+- No se detallan sesgos conocidos ni riesgos de alucinacion especificos, aunque como todo OCR puede producir errores de transcripcion en caracteres ambiguos.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda conservar el aviso de licencia y la atribucion correspondiente.
+- El repositorio tiene pocas descargas y likes, por lo que no existe validacion comunitaria extensa del ajuste.
+- No se documentan requisitos de hardware ni latencias, lo que obliga a medir el rendimiento en el entorno de produccion antes de desplegarlo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Prankapple/ocr-ro
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Hugging Face: https://huggingface.co/Prankapple/ocr-ro
+- Modelo base: https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec
+- PaddleOCR (repositorio oficial): https://github.com/PaddlePaddle/PaddleOCR
+- PaddleOCR.js: https://github.com/PaddlePaddle/PaddleOCR/tree/main/deploy/paddlejs (referencia de despliegue en navegador)

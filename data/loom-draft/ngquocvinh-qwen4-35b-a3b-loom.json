@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/ngquocvinh-Qwen4-35B-A3B-loom",
   "created_at": "2026-12-17T05:40:31.000Z",
-  "updated_at": "2026-12-17T05:40:32.000Z",
+  "updated_at": "2026-12-18T04:09:50.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

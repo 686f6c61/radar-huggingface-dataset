@@ -2,103 +2,99 @@
 
 ## Resumen
 
-HydraStream Grand Trinity R1 Qwen 7B es un paquete de adaptadores ligeros (denominados "cartuchos" `.hstream`) publicado por el usuario krexito sobre el modelo base deepseek-ai/DeepSeek-R1-Distill-Qwen-7B, que permanece completamente congelado. En lugar de modificar los pesos del modelo, el sistema monta tres cartuchos de 2 bits (memoria de contexto largo, matematicas y codigo Python) mas un router de cuatro clases de 16 KB que decide, en tiempo de inferencia, que cartucho activar o si desactivar todos. El objetivo declarado es mejorar capacidades concretas sin provocar olvido catastrofico ni interferencia entre tareas.
+HydraStream Grand Trinity OS es un conjunto de adaptadores ligeros (denominados "cartuchos" `.hstream`) y un router de cuatro clases que se montan sobre el modelo base `deepseek-ai/DeepSeek-R1-Distill-Qwen-7B`, que permanece congelado al 100 %. El autor, krexito, publica el paquete bajo licencia Apache 2.0 con un tamaño total en disco de aproximadamente 1,36 MB, lo que supone una intervención mínima sobre el modelo original de 7 mil millones de parámetros.
 
-El modelo base es un transformer denso de 7B parametros derivado de Qwen2.5-7B y destilado a partir de DeepSeek-R1, con modo de razonamiento explicito mediante etiquetas think. Sobre esa base, los cartuchos anaden mejoras declaradas en GSM8K, MATH-500, MBPP y recuperacion en ventanas de 128K tokens, manteniendo una preservacion bit-exacta de la prosa cuando el router selecciona el modo Off.
+El sistema resuelve un problema concreto: mejorar tres capacidades del modelo base (razonamiento matemático, generación de código Python y memoria de contexto largo de 128K) sin reentrenar el modelo ni provocar olvido catastrófico. Cada cartucho se activa dinámicamente mediante un router de cuatro clases (`Off`, `Vault_128K`, `Trim_Math`, `Trim_Code`) que decide, en función del prompt, qué adaptador aplicar; cuando el router selecciona `Off`, la salida es bit-exacta respecto al modelo base.
 
-La relevancia del proyecto es metodologica: propone un esquema de composicion modular de capacidades sobre un modelo congelado con un coste en disco de aproximadamente 1,36 MB y un incremento de VRAM declarado de unos 2,9 GB en BF16. No obstante, el repositorio no incluye pesos en formato convencional (tamano del repo de 0,0 GB) y el codigo del paquete `hydrastream_trinity` no se distribuye en el propio repositorio, por lo que la reproducibilidad es limitada.
+La relevancia de esta propuesta radica en su eficiencia: con apenas 1,36 MB de artefactos adicionales y un incremento de VRAM de unos 2,9 GB (de 15,3 GB a 18,21 GB en BF16 sobre A100-40GB), el autor reporta mejoras sustanciales en GSM8K (de 27,08 % a 73,96 %), MBPP (de 14,06 % a 57,81 %) y MATH-500 (de 36,67 % a 45,00 %), además de un rendimiento del 100 % en tareas de recuperación de contexto largo a 128K.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base DeepSeek-R1-Distill-Qwen-7B) con cartuchos modulares `.hstream` de 2 bits y router de 4 clases |
-| Parametros totales | 7B en el modelo base; cartuchos de aproximadamente 1,36 MB en total |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 128K tokens (declarado para el cartucho Vault) |
-| Tipos de cuantizacion | Cartuchos en 2 bits; router en FP32 (56 KB) o INT8 (14 KB); modelo base en BF16 segun el ejemplo de uso |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only (heredada de DeepSeek-R1-Distill-Qwen-7B) con adaptadores `.hstream` modulares y router de 4 clases |
+| Parametros totales | 7B en el modelo base congelado; los cartuchos `.hstream` suman ~1,36 MB en disco |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128K tokens (habilitado por el cartucho Vault) |
+| Tipos de cuantizacion | 2-bit para los cartuchos `.hstream`; el modelo base se ejecuta en BF16 |
+| Idiomas soportados | No disponible (la model card no especifica idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.hstream` (cartuchos), `.pt` (router); el modelo base en safetensors |
+| Formato de pesos | `.hstream` (cartuchos propietarios), `.pt` (router), safetensors para el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only denso de 7B parametros, destilado por DeepSeek a partir de su modelo R1 sobre la arquitectura Qwen2.5-7B. Incorpora un modo de razonamiento que genera cadenas de pensamiento entre etiquetas think antes de la respuesta final. El autor no modifica estos pesos: los congela al 100 % y superpone tres cartuchos de 2 bits que actuan como memorias o adaptadores de capacidad, mas un router que clasifica el prompt en una de cuatro rutas (Off, Vault_128K, Trim_Math, Trim_Code).
+El modelo base es `DeepSeek-R1-Distill-Qwen-7B`, un transformer decoder-only de 7B parámetros destilado por DeepSeek a partir de su modelo R1 y afinado sobre Qwen-7B. Sobre ese modelo congelado, HydraStream monta tres cartuchos `.hstream` de 2 bits que actúan como adaptadores especializados: `hydrastream_vault_r1_7b.hstream` (308,4 KB) para memoria de contexto largo, `hydrastream_trim_math_r1_7b.hstream` (544,2 KB) para razonamiento matemático comprimido y `hydrastream_trim_code_r1_7b.hstream` (544,2 KB) para generación de código Python comprimido. El router `trinity_router_4class.pt` (aproximadamente 56 KB en FP32 o 14 KB en INT8) clasifica cada prompt en una de cuatro clases (`Off`, `Vault_128K`, `Trim_Math`, `Trim_Code`) con una precisión reportada del 100 % sobre 80 ejemplos held-out.
 
-El router se describe como un clasificador Pass-1 de cuatro clases entrenado y evaluado sobre un conjunto held-out de 80 ejemplos, con una precision declarada del 100 % (80/80). Los cartuchos Trim reducen la longitud de las cadenas de pensamiento (2,80x en matematicas, 1,74x en codigo) y el cartucho Vault esta orientado a recuperacion multi-salto en contextos de 128K. El autor declara preservacion bit-exacta de la prosa cuando el router selecciona Off, con una diferencia maxima de logits de 0,000000 sobre WikiText-2. No se detalla en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO para los cartuchos.
+El autor no detalla en la model card el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas como RLHF o DPO. La innovación técnica principal es el intercambio en caliente (hot-swap) de cartuchos entre disco y GPU con latencias de 16,3 ms (Vault), 37,6 ms (Trim-Math) y 28,6 ms (Trim-Code), junto con un mecanismo de guarda que garantiza que, cuando el router selecciona `Off`, la diferencia máxima de logits respecto al modelo base es 0,000000 (preservación bit-exacta de prosa). El cartucho Trim-Math reduce la longitud de las etiquetas think en un factor de 2,80× y el Trim-Code en 1,74×.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con cadenas de pensamiento explicitas (etiquetas think) heredadas del modelo base destilado de DeepSeek-R1.
-- Razonamiento matematico mejorado mediante el cartucho Trim_Math: el autor declara GSM8K de 27,08 % a 73,96 % y MATH-500 zero-shot de 36,67 % a 45,00 %.
-- Generacion de codigo Python mejorada mediante el cartucho Trim_Code: el autor declara MBPP pass@1 con ejecucion real de 14,06 % a 57,81 %.
-- Memoria de contexto largo de hasta 128K tokens mediante el cartucho Vault, con recuperacion declarada de 1 salto, multi-salto (3 saltos) y consultas temporales.
-- Enrutamiento automatico por prompt entre cuatro modos (Off, Vault_128K, Trim_Math, Trim_Code) con latencia declarada inferior a 1 ms.
-- Preservacion bit-exacta de la salida del modelo base cuando el router selecciona Off.
-- Soporte de tool calling, function calling, agentes multi-paso, vision o audio: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento general heredados del modelo base DeepSeek-R1-Distill-Qwen-7B.
+- Razonamiento matemático mejorado mediante el cartucho Trim-Math: GSM8K pasa de 27,08 % a 73,96 % y MATH-500 zero-shot de 36,67 % a 45,00 %.
+- Generación de código Python mejorada mediante el cartucho Trim-Code: MBPP con ejecución real pasa de 14,06 % a 57,81 %.
+- Memoria de contexto largo de 128K tokens mediante el cartucho Vault, con 100 % en tareas de 1 salto, 100 % en 3 saltos y 100 %/0 % en tareas temporales.
+- Enrutamiento automático de capacidades mediante un router de 4 clases con precisión reportada del 100 % sobre 80 ejemplos held-out.
+- Preservación bit-exacta del comportamiento del modelo base cuando el router selecciona `Off` (diferencia máxima de logits de 0,000000 en WikiText-2).
+- Modo de razonamiento con etiquetas think, con reducción de longitud en los cartuchos Trim-Math y Trim-Code.
+- No se documenta soporte explícito de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Razonamiento matematico en produccion: el cartucho Trim_Math reduce la longitud de las cadenas de pensamiento (2,80x segun el autor) y eleva la precision en GSM8K, lo que resulta adecuado para sistemas de resolucion de problemas aritmeticos con latencia y coste de tokens controlados.
-- Generacion de codigo Python en pipelines de CI/CD: el cartucho Trim_Code mejora el pass@1 en MBPP con ejecucion real y acorta la cadena de pensamiento, lo que facilita integrar el modelo en tareas de autocompletado y generacion de tests con validacion automatica.
-- Analisis de documentos largos: el cartucho Vault permite consultas de recuperacion sobre contextos de hasta 128K tokens, util para resumen y extraccion de informacion en contratos, informes o expedientes extensos.
-- Asistente de investigacion con memoria temporal: las consultas temporales declaradas en el cartucho Vault permiten razonar sobre eventos ordenados en el tiempo dentro de un corpus largo, como historiales de incidencias o registros de auditoria.
-- Enrutamiento selectivo de capacidades en un servicio multi-tenant: el router de cuatro clases permite decidir por prompt si se activa matemáticas, codigo, contexto largo o el modelo base sin modificaciones, reduciendo el coste frente a desplegar variantes separadas.
-- Despliegue con presupuesto de VRAM ajustado: al mantener el modelo base congelado y anadir solo 1,36 MB de cartuchos, el incremento de memoria declarado (de 15,3 GB a 18,21 GB en BF16 sobre A100-40GB) es contenido frente a alternativas de fine-tuning completo.
-- Evaluacion comparativa de tecnicas de composicion modular: el esquema de cartuchos y router sirve como banco de pruebas para investigar olvido catastrofico e interferencia entre tareas sobre modelos congelados.
+- Resolución de problemas matemáticos de nivel escolar y competición: el cartucho Trim-Math eleva GSM8K del 27,08 % al 73,96 % y reduce la longitud de las etiquetas think en 2,80×, lo que permite desplegar el modelo en escenarios de tutoría matemática con menor coste de generación y mayor precisión.
+- Generación de código Python en pipelines de desarrollo: el cartucho Trim-Code multiplica por 4,11 el pass@1 en MBPP (de 14,06 % a 57,81 %) con ejecución real, lo que lo hace adecuado para asistentes de código integrados en entornos de CI/CD o revisión automática de parches.
+- Recuperación de información en documentos largos: el cartucho Vault habilita contexto de 128K con 100 % de acierto en tareas de 1 y 3 saltos, útil para análisis de contratos, informes técnicos o bases de conocimiento extensas donde el modelo debe localizar y relacionar fragmentos distantes.
+- Enrutamiento automático de consultas en producción: el router de 4 clases permite que un único modelo congelado atienda consultas de matemáticas, código, contexto largo o prosa general sin necesidad de desplegar varios modelos especializados, reduciendo el coste de infraestructura.
+- Preservación de calidad en tareas de prosa general: cuando el router selecciona `Off`, la salida es bit-exacta respecto al modelo base, lo que permite usar el sistema en aplicaciones de generación de texto donde no se toleran regresiones por la incorporación de adaptadores.
+- Evaluación e investigación de adaptadores modulares: el diseño de cartuchos `.hstream` de 2 bits con hot-swap en menos de 40 ms sirve como banco de pruebas para estudiar técnicas de adaptación ligera y enrutamiento dinámico sobre modelos congelados.
+- Despliegue con presupuesto de VRAM ajustado: el sistema completo requiere 18,21 GB en BF16 sobre A100-40GB, frente a los 15,3 GB del modelo base, lo que lo hace viable en GPUs de 24 GB (RTX 4090) con cuantización adicional del modelo base.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre DeepSeek-R1-Distill-Qwen-7B en una A100 de 40 GB:
-
-| Benchmark | Base congelado 7B | Con Grand Trinity OS (1,36 MB) |
+| Benchmark | Base congelado 7B | + Grand Trinity OS (1,36 MB) |
 |---|---|---|
-| Router de 4 clases (n=80 held-out) | — | 100,0 % (80/80) |
-| Off-Route Prose Guard (WikiText-2) | 22,020 PPL | 0,000000 de diferencia maxima de logits (bit-exact) |
-| Vault a 128K (1 salto / temporal / 3 saltos) | — | 100,0 % / 100,0 %-0,0 % / 100,0 % |
-| Trim-Math GSM8K (n=96 / n=48 enrutado) | 27,08 % (493,2 tokens think) | 73,96 % (176,3 tokens think, 2,80x mas corto) / 68,75 % (n=48) |
-| Trim-Math zero-shot OOD MATH-500 (n=60) | 36,67 % (928,6 tokens think) | 45,00 % (+8,33 puntos, 1,46x mas corto) |
-| Trim-Code MBPP (n=64, ejecucion real) | 14,06 % (571,4 tokens think) | 57,81 % (+43,75 puntos, 1,74x mas corto) |
-| VRAM pico (7B BF16 + 3 cartuchos) | 15,3 GB | 18,21 GB |
+| Router 4 clases (n=80 held-out) | — | 100,0 % (80/80) |
+| Guarda de prosa Off-Route (WikiText-2) | 22,020 PPL | 0,000000 max logit diff (bit-exacto) |
+| Vault a 128K (1-Hop / Temporal / 3-Hop) | — | 100,0 % / 100,0 %-0,0 % / 100,0 % |
+| Trim-Math (GSM8K n=96 / n=48 routed) | 27,08 % (493,2 think) | 73,96 % (176,3 think, 2,80× más corto) / 68,75 % (n=48) |
+| Trim-Math Zero-Shot OOD (MATH-500 n=60) | 36,67 % (928,6 think) | 45,00 % (+8,33 pts, 1,46× más corto) |
+| Trim-Code (MBPP n=64, exec() real) | 14,06 % (571,4 think) | 57,81 % (+43,75 pts, 1,74× más corto) |
+| VRAM pico (7B BF16 + 3 cartuchos) | 15,3 GB | 18,21 GB (core_h_max_diff = 0,0) |
 
-Estos datos proceden exclusivamente de la model card del autor y no han sido verificados de forma independiente en la informacion disponible.
+Los datos proceden de la model card del autor y se han medido sobre una A100-40GB. No se han publicado resultados de benchmarks adicionales (como MMLU o HumanEval) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 15,3 GB para el modelo base en BF16 y 18,21 GB con los tres cartuchos montados simultaneamente, segun el autor.
-- GPU recomendadas: A100-40GB es la plataforma usada en los benchmarks del autor; H100 o GPUs con 24 GB o mas de VRAM deberian ser suficientes para BF16 con los tres cartuchos.
-- GPU de consumo: una RTX 4090 (24 GB) o RTX 3090 (24 GB) podria alojar el modelo en BF16 con los cartuchos segun las cifras declaradas; en GPUs de 16 GB seria necesario cuantizar el modelo base, extremo no documentado en la informacion disponible.
-- Opciones de despliegue: el ejemplo oficial usa `transformers` con `device_map="auto"` y el paquete `hydrastream_trinity`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: el autor declara tiempos de intercambio en caliente de cartuchos entre 16,3 ms y 37,6 ms y una latencia de enrutamiento inferior a 1 ms. No se proporcionan cifras de throughput de generacion.
+- VRAM estimada para inferencia: 18,21 GB en BF16 con el modelo base y los tres cartuchos cargados simultáneamente (frente a 15,3 GB del modelo base solo), según la model card.
+- GPU recomendadas: A100-40GB (entorno de medida del autor); H100 y GPUs con 24 GB o más son compatibles por presupuesto de VRAM.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con el modelo base en BF16 y los cartuchos cargados; en GPUs de 16 GB sería necesario cuantizar el modelo base (por ejemplo, a 8 bits o 4 bits), extremo no documentado por el autor.
+- Opciones de despliegue: la model card muestra un ejemplo con `transformers` y la librería `hydrastream_trinity` (clase `GrandTrinityOS`) sobre el modelo base cargado con `AutoModelForCausalLM`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el hot-swap de cartuchos entre disco y GPU se reporta en 16,3 ms (Vault), 37,6 ms (Trim-Math) y 28,6 ms (Trim-Code); el router tarda menos de 1 ms. No se reportan cifras de throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HydraStream Grand Trinity R1 Qwen 7B | 7B (base) + 1,36 MB de cartuchos | 128K (declarado) | Cartuchos 2 bits sobre base congelado + router | Apache 2.0 | Repositorio HF sin pesos convencionales (0,0 GB) |
-| DeepSeek-R1-Distill-Qwen-7B | 7B | 128K (heredado del base) | Destilacion con razonamiento explicito | Apache 2.0 | Ampliamente disponible en HF |
-| Qwen2.5-7B-Instruct | 7B | 128K | Instruccion generalista | Apache 2.0 | Ampliamente disponible en HF |
-| Llama 3.1 8B Instruct | 8B | 128K | Instruccion generalista | Llama 3.1 Community License | Ampliamente disponible en HF |
+| HydraStream Grand Trinity OS (sobre DeepSeek-R1-Distill-Qwen-7B) | 7B base + 1,36 MB adaptadores | 128K (con Vault) | GSM8K 73,96 %, MBPP 57,81 %, MATH-500 45,00 % | Apache 2.0 | Hugging Face (krexito) |
+| DeepSeek-R1-Distill-Qwen-7B (base) | 7B | 128K (nativo del base) | GSM8K 27,08 %, MBPP 14,06 %, MATH-500 36,67 % | Apache 2.0 | Hugging Face (deepseek-ai) |
+| DeepSeek-R1-Distill-Qwen-14B | 14B | 128K | No disponible en la información proporcionada | Apache 2.0 | Hugging Face (deepseek-ai) |
+| Qwen2.5-7B-Instruct | 7B | 128K | No disponible en la información proporcionada | Apache 2.0 | Hugging Face (Qwen) |
 
-No se dispone de comparaciones independientes de rendimiento entre estas alternativas en la informacion proporcionada.
+La comparativa se limita a los datos disponibles en la model card; no se han incluido cifras de benchmarks de los modelos alternativos porque no aparecen en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks, la precision del router y la preservacion bit-exacta son datos declarados por el autor y no han sido verificados de forma independiente.
-- El repositorio tiene un tamano de 0,0 GB y no incluye el codigo del paquete `hydrastream_trinity` necesario para cargar los cartuchos, lo que limita la reproducibilidad.
-- El router se evalua sobre 80 ejemplos held-out; un conjunto de ese tamano no permite garantizar un comportamiento robusto en dominios fuera de distribucion.
-- El cartucho Vault declara un 0 % de acierto en consultas temporales en una de las condiciones evaluadas, lo que indica fragilidad en ese tipo de razonamiento.
-- Las cifras de GSM8K, MATH-500 y MBPP corresponden a muestras pequenas (n=96, n=60, n=64) y pueden no generalizar a otros conjuntos o distribuciones.
-- No se documentan los datos de entrenamiento de los cartuchos, su procedencia ni posibles sesgos heredados del modelo base.
-- El modelo base puede presentar alucinaciones y sesgos propios de DeepSeek-R1-Distill-Qwen-7B; la informacion disponible no cuantifica este extremo.
-- No se documenta soporte multilingue especifico ni comportamiento en idiomas distintos del ingles.
-- Aunque la licencia es Apache 2.0, el uso comercial requeriria validar de forma independiente la calidad de los cartuchos y la estabilidad del enrutamiento.
+- La model card no documenta sesgos conocidos del modelo base ni del paquete de adaptadores.
+- Riesgo de alucinación: no se reportan evaluaciones de fidelidad factual ni de tasas de alucinación; el modelo base es un destilado de razonamiento y puede generar cadenas de pensamiento plausibles pero incorrectas.
+- Limitaciones de idioma: la model card no especifica los idiomas soportados; el modelo base DeepSeek-R1-Distill-Qwen-7B está orientado principalmente a inglés y chino, por lo que el rendimiento en castellano no está garantizado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no detalla si los cartuchos `.hstream` y el router `.pt` heredan obligaciones adicionales; conviene revisar los términos del modelo base DeepSeek-R1-Distill-Qwen-7B.
+- Dependencia de una librería externa: el código de ejemplo importa `hydrastream_trinity`, que no se distribuye en el repositorio de Hugging Face (tamaño del repo: 0,0 GB); sin esa librería los cartuchos no son utilizables.
+- Los resultados de benchmarks proceden únicamente de la model card del autor, con tamaños de muestra pequeños (n=48 a n=96 en GSM8K y MBPP, n=60 en MATH-500, n=80 en el router), por lo que la significación estadística es limitada.
+- El router tiene una precisión reportada del 100 % sobre 80 ejemplos held-out, pero no se documenta su comportamiento fuera de distribución ni con prompts ambiguos.
+- El repositorio de Hugging Face figura con 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo es 0,0 GB, lo que sugiere que los artefactos pueden no estar efectivamente alojados o que la ficha está incompleta.
+- La fecha de creación del repositorio (2026-12-07) es posterior a la fecha actual, lo que constituye una inconsistencia en los metadatos que conviene verificar antes de usar el modelo en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/krexito/hydrastream-grand-trinity-r1-qwen-7b
+- Repositorio en Hugging Face: https://huggingface.co/krexito/hydrastream-grand-trinity-r1-qwen-7b
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B
-- Paper de DeepSeek-R1: no disponible en la informacion proporcionada
-- Blog o demo del autor: no disponible en la informacion proporcionada
-- Repositorio del paquete `hydrastream_trinity`: no disponible en la informacion proporcionada
+- Repositorio referenciado en el código de ejemplo: https://huggingface.co/krexito/DeepSeek-R1-Distill-Qwen-7B-Math-Code-128K-HydraStream

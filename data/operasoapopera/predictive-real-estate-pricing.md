@@ -2,98 +2,101 @@
 
 ## Resumen
 
-`predictive-real-estate-pricing` es un modelo de regresión supervisada publicado por el usuario `operasoapopera` en Hugging Face, orientado a la estimación del precio de transacción de propiedades residenciales. No se trata de un modelo de lenguaje ni de una red neuronal: es un estimador lineal serializado con `joblib` que implementa una **Ridge Regression** (regresión de cresta con regularización L2, `alpha=1.0`) sobre `scikit-learn` 1.6.1. El pipeline declarado en el Hub es `tabular-regression`.
+`predictive-real-estate-pricing` es un modelo de regresión tabular supervisada publicado por el usuario `operasoapopera` en Hugging Face. No es una red neuronal ni un modelo de lenguaje: se trata de un estimador clásico de Ridge Regression (regularización L2, con alpha = 1.0) implementado con scikit-learn y serializado en formato joblib. Su objetivo es la tasación automatizada de viviendas residenciales en el estado de Washington (EE. UU.), prediciendo el precio de mercado en dólares a partir de características estructurales del inmueble y de codificación geográfica.
 
-El modelo se entrenó sobre un dataset de transacciones inmobiliarias del estado de Washington (EE. UU.), con 4.549 registros tras filtrar anomalías y 131 características de entrada: 12 variables estructurales numéricas estandarizadas y 119 variables geográficas codificadas mediante one-hot encoding (ciudad y código postal). El objetivo es predecir el valor monetario final en dólares estadounidenses, transformado previamente a escala logarítmica natural.
+El modelo se entrenó sobre 4.549 registros de transacciones inmobiliarias reales tras filtrar 51 anomalías (precios de 0, habitaciones o baños a 0), con una partición 80/20 (3.639 filas de entrenamiento y 910 de test, random state 42). La variable objetivo `price` se transforma con logaritmo natural durante el entrenamiento para estabilizar la varianza y se invierte al evaluar. El pipeline incluye un `StandardScaler` para las 12 variables numéricas y codificación one-hot para las variables categóricas `city` y `statezip` (119 columnas dummy).
 
-Su relevancia práctica es acotada y muy específica: sirve como referencia metodológica para quien necesite un baseline de valoración inmobiliaria reproducible, con métricas declaradas (R² de 0,767 en escala logarítmica, MAPE del 19,63 %) y advertencias explícitas sobre sesgo geográfico y temporal. El repositorio ocupa 0,0 GB, no registra descargas ni likes, y la model card está redactada en indonesio. No debe confundirse con un modelo fundacional: carece de arquitectura transformer, de contexto y de capacidades generativas.
+Su relevancia es limitada pero concreta: es un ejemplo reproducible de pipeline de tasación automatizada (AVM, *automated valuation model*) orientado a *underwriting* hipotecario y análisis de carteras REIT. El repositorio tiene 0 descargas y 0 likes, tamaño 0.0 GB y fue creado en diciembre de 2026, por lo que debe considerarse un artefacto experimental más que un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresión lineal con regularización L2 (Ridge Regression), `alpha=1.0`; pipeline de `scikit-learn` 1.6.1 con `StandardScaler` y one-hot encoding |
-| Parametros totales | No disponible (no se declara el número de coeficientes; con 131 características de entrada más intercepto, el orden de magnitud sería de 132 coeficientes) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo tabular, sin ventana de contexto) |
-| Tipos de cuantizacion | No aplica (serialización `joblib`; no hay cuantización de pesos) |
-| Idiomas soportados | `id` (indonesio) según metadatos del Hub; las variables de entrada son nombres de columna en inglés |
+| Arquitectura | Ridge Regression (regresión lineal con regularización L2), alpha = 1.0 |
+| Parametros totales | No disponible (coeficientes del estimador; el número exacto no se reporta, pero el espacio de entrada es de 131 features: 12 numéricas + 119 dummy) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo tabular, no secuencial) |
+| Tipos de cuantizacion | No aplica (no es red neuronal; los artefactos se serializan en joblib) |
+| Idiomas soportados | `id` (indonesio) y `en` (inglés) según la model card; las variables categóricas son nombres de ciudad y códigos postales de EE. UU. |
 | Licencia | MIT |
-| Formato de pesos | `joblib` (incluye `model_saya.joblib`, `scaler.joblib`, `feature_names.joblib` y `metadata.joblib` según el ejemplo de uso) |
+| Formato de pesos | joblib (artefactos `model_saya.joblib`, `scaler.joblib`, `feature_names.joblib`, `metadata.joblib`) |
+| Tarea | Tabular regression (supervised) |
+| Variable objetivo | `price` (USD, con transformación log(1+y) en entrenamiento) |
+| Features de entrada | 12 estructurales numéricas + 119 geográficas one-hot (`city`, `statezip`) |
+| Métricas declaradas | R², MAE, RMSE, MAPE |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un estimador lineal Ridge, es decir, una regresión por mínimos cuadrados con penalización L2 sobre los coeficientes, con hiperparámetro `alpha=1.0`. El preprocesado incluye estandarización (`StandardScaler`) de las 12 variables estructurales numéricas (`bedrooms`, `bathrooms`, `sqft_living`, `sqft_lot`, `floors`, `waterfront`, `view`, `condition`, `sqft_above`, `sqft_basement`, `yr_built`, `yr_renovated`) y codificación one-hot de `city` y `statezip`, que generan 119 columnas adicionales. La variable objetivo se transforma a logaritmo natural durante el entrenamiento y se revierte con `y = e^(y_log) - 1` en inferencia.
+El modelo es un estimador lineal de Ridge Regression con penalización L2 y alpha = 1.0, entrenado con scikit-learn. El pipeline de preprocesado aplica `StandardScaler` a las 12 variables numéricas estructurales (`bedrooms`, `bathrooms`, `sqft_living`, `sqft_lot`, `floors`, `waterfront`, `view`, `condition`, `sqft_above`, `sqft_basement`, `yr_built`, `yr_renovated`) y one-hot encoding a las categóricas `city` y `statezip`, generando 119 columnas dummy adicionales. No hay red neuronal, ni capas de atención, ni mecanismo de decodificación: es un modelo lineal clásico.
 
-Los datos de entrenamiento provienen del fichero `modified_data.csv`, con transacciones del área de Washington State (Seattle, Renton, Bellevue y alrededores). Se partió de un conjunto mayor del que se eliminaron 51 registros anómalos (precios de 0 USD, cero habitaciones o cero baños), quedando 4.549 propiedades. La evaluación se realizó sobre un 20 % de datos de test aislados. No se documenta el número de épocas (no aplica), ni el uso de validación cruzada, ni técnicas de regularización adicionales, ni ajuste de hiperparámetros más allá del valor fijo de `alpha`. Tampoco se describe ninguna innovación técnica: es un baseline lineal clásico sin componentes de atención, sin decodificación especulativa y sin mecanismos de razonamiento.
+El entrenamiento se realizó sobre el dataset "US Residential Real Estate Transactions (Washington State Area)" a partir del fichero `modified_data.csv`, con 4.549 muestras tras eliminar 51 registros anómalos. La partición fue 80/20 (3.639 / 910) con `random_state=42`. La variable objetivo se transformó con logaritmo natural `log(1+y)` para estabilizar la varianza y homogeneizar los residuos, y se invirtió con la transformación inversa al evaluar en escala USD. No se reporta uso de RLHF, DPO ni técnicas de ajuste fino; tampoco se mencionan validación cruzada ni búsqueda de hiperparámetros más allá de la selección de alpha = 1.0.
 
 ## Capacidades
 
-- Predicción de valor monetario continuo (regresión) para propiedades residenciales dentro del área metropolitana de Seattle y alrededores.
-- Procesamiento de 12 variables estructurales numéricas y 2 variables categóricas geográficas (`city`, `statezip`) expandidas a 119 columnas one-hot.
-- Reversión automática de la escala logarítmica a dólares nominales en la salida.
-- Inferencia instantánea en CPU, sin necesidad de GPU ni de frameworks de deep learning.
-- Serialización portable mediante `joblib`, cargable con `scikit-learn` 1.6.1.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto.
-- No dispone de capacidades multilingües en sentido estricto: los metadatos declaran `id`, pero las entradas son columnas tabulares en inglés.
+- Predicción de precio de vivienda en USD a partir de 12 atributos estructurales y dos variables geográficas (ciudad y código postal).
+- Regresión tabular supervisada con salida escalar continua.
+- Manejo de variables numéricas estandarizadas y categóricas codificadas en one-hot.
+- Transformación logarítmica interna de la variable objetivo, con inversión automática en la evaluación.
+- No soporta generación de texto, razonamiento, código, matemáticas simbólicas, visión ni audio.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No es un modelo de agentes ni tiene modo "thinking".
+- Capacidad multilingüe: no aplica realmente; las etiquetas de ciudad y código postal son de EE. UU. y la model card está redactada en indonesio e inglés.
 
 ## Casos de uso
 
-- **Baseline de valoración automática (AVM) en prototipos**: sirve como referencia inicial para comparar modelos más complejos (gradient boosting, redes tabulares) sobre el mismo conjunto de datos de Washington State, gracias a sus métricas declaradas y a su reproducibilidad con `scikit-learn` 1.6.1.
-- **Análisis de sensibilidad de carteras inmobiliarias**: al ser un modelo lineal con coeficientes interpretables, permite estimar cómo varía el precio ante cambios en `sqft_living`, `condition` o `yr_renovated`, útil para informes exploratorios de analistas financieros.
-- **Docencia y formación en regresión regularizada**: el pipeline completo (escalado, one-hot, transformación logarítmica de la objetivo, Ridge con `alpha=1.0`) es un ejemplo didáctico cerrado para explicar fuga de datos, colinealidad y efecto de outliers.
-- **Filtro previo en procesos de underwriting hipotecario**: puede emplearse como primera estimación de valor en un flujo de concesión de crédito, siempre que se restrinja a propiedades del área de Seattle y se complemente con una tasación profesional.
-- **Detección de anomalías de precio**: comparando la predicción del modelo con el precio real de una transacción, se pueden marcar operaciones con desviaciones superiores al MAPE del 19,63 % para revisión manual.
-- **Pruebas de integración de pipelines de datos tabulares**: al ocupar 0,0 GB y cargarse con `joblib`, es adecuado para tests unitarios de sistemas de ingesta y validación de esquemas de 131 columnas en entornos CI.
-- **Estimación rápida en cuadros de mando internos**: para visualizaciones de precio medio por código postal dentro del estado de Washington, con la advertencia de que los datos subyacentes son de 2014.
+- **Underwriting hipotecario automatizado**: el modelo puede generar una tasación instantánea de una vivienda a partir de sus atributos estructurales y ubicación, sustituyendo la primera estimación manual en el proceso de concesión de préstamos. Es adecuado porque la entrada son datos que el banco ya recoge en la solicitud (superficie, habitaciones, año de construcción, código postal).
+- **Análisis de carteras REIT**: permite valorar agregados de propiedades residenciales en Washington State para estimar el valor de mercado de una cartera y detectar activos sobrevalorados o infravalorados. La salida en USD nominal facilita la agregación financiera directa.
+- **Mitigación de riesgo crediticio inmobiliario**: combinado con el precio de compra declarado, el modelo sirve para marcar operaciones donde el precio solicitado se desvía significativamente de la estimación (por ejemplo, más de un 20 % según el MAPE reportado), señalando posible sobrevaloración.
+- **Priorización de tasaciones presenciales**: en un flujo de peritaje, el modelo actúa como filtro previo para decidir qué propiedades requieren inspección física y cuáles pueden resolverse con tasación automática, reduciendo coste y tiempo.
+- **Análisis exploratorio de mercado inmobiliario**: investigadores pueden usar el modelo para estudiar la elasticidad del precio respecto a variables como `sqft_living`, `condition` o `view` gracias a la interpretabilidad directa de los coeficientes de una regresión lineal.
+- **Prototipado de APIs de valoración**: el pipeline de joblib (modelo + scaler + feature_names + metadata) se puede envolver en un servicio HTTP para ofrecer estimaciones en tiempo real a portales inmobiliarios o herramientas internas de banca.
+- **Detección de outliers en transacciones**: comparando el precio real de una transacción con la predicción del modelo se pueden identificar operaciones atípicas (ventas entre familiares, errores de registro, fraude) que merezcan revisión.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son los de la model card, evaluados sobre el 20 % de test aislado. No se proporcionan comparaciones con otros modelos.
-
-| Metrica | Escala logaritmica | Escala USD nominal |
+| Metrica | Escala logaritmica | Escala USD original |
 |---|---|---|
-| R² | 0,7671 (76,71 %) | -2,3817 (-238,17 %) |
-| MAE | 0,1595 log units | 120.421,51 USD |
-| MAPE | No disponible | 19,63 % |
-| RMSE | No disponible (la etiqueta figura en los metadatos pero no se reporta el valor) | No disponible |
+| R² | 76.71 % | -238.17 % |
+| MAE | 0.1595 log units | 120.421,51 USD |
+| RMSE | No disponible | 723.259,15 USD |
+| MAPE | No disponible | 19.63 % |
 
-El R² negativo en escala nominal se explica en la propia model card por el efecto desproporcionado de propiedades de lujo con precios de varios millones de dólares, que penalizan la suma de errores al cuadrado. Este comportamiento es coherente con una pérdida cuadrática aplicada sobre una distribución de cola pesada.
+El autor explica que el R² negativo en escala USD se debe a la sensibilidad cuadrática del estadístico ante outliers de propiedades de lujo con precios de decenas de millones de dólares. En el 95 % del segmento residencial común, el MAPE del 19.63 % se presenta como indicador operativo de precisión. No se han publicado comparaciones con modelos alternativos en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM**: no requiere GPU. El modelo se ejecuta íntegramente en CPU; el repositorio ocupa 0,0 GB.
-- **GPU recomendadas**: no aplica. Cualquier CPU x86 o ARM moderna es suficiente.
-- **GPU de consumo**: irrelevante; no hay soporte CUDA ni ventaja alguna en usar una RTX 4090, A100 o H100.
-- **Memoria RAM**: unos pocos megabytes para cargar los cuatro artefactos `joblib` (`model_saya.joblib`, `scaler.joblib`, `feature_names.joblib`, `metadata.joblib`).
-- **Opciones de despliegue**: `joblib.load` en Python con `scikit-learn` 1.6.1; también es posible exportar los coeficientes a un servicio REST ligero (FastAPI, Flask) o integrarlo en un notebook. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- **Latencia y throughput**: no se publican mediciones. Para una regresión lineal con 131 características, la latencia esperada por predicción es del orden de microsegundos en CPU, aunque el dato no está confirmado por el autor.
+- **VRAM**: no aplica; es un modelo de regresión lineal serializado en joblib, sin requisitos de GPU.
+- **CPU**: cualquier CPU moderna es suficiente; la inferencia es una multiplicación matriz-vector de dimensión 131.
+- **GPU recomendadas**: ninguna; no se requiere aceleración hardware.
+- **Consumer GPU**: no aplica.
+- **Memoria RAM**: unos pocos megabytes para cargar los artefactos joblib (el repositorio ocupa 0.0 GB según Hugging Face).
+- **Opciones de despliegue**: carga directa con `joblib.load` en Python; se puede envolver en FastAPI, Flask o cualquier framework de serving. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
+- **Latencia y throughput**: no se reportan mediciones; por la naturaleza del modelo (regresión lineal sobre 131 features), la latencia esperada es de microsegundos a milisegundos por predicción en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia conceptual de la misma categoría (regresión tabular sobre datos inmobiliarios), podrían considerarse alternativas genéricas como `scikit-learn` `GradientBoostingRegressor`, `XGBoost` o `LightGBM`, pero no se han publicado resultados de benchmarks de este modelo frente a ellas, por lo que la comparación cuantitativa no está disponible.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `operasoapopera/predictive-real-estate-pricing` | Ridge Regression (scikit-learn) | No disponible (131 features de entrada) | No aplica | R² 76.71 % en log, MAPE 19.63 % en USD | MIT | Hugging Face |
+| XGBoost / LightGBM para tasación (referencia genérica) | Gradient boosting | No disponible | No aplica | Habitualmente superior en tabular | Apache 2.0 / MIT | Librerías open source |
+| Random Forest Regressor (scikit-learn) | Ensemble de árboles | No disponible | No aplica | Comparable o superior en tabular | BSD-3 | Librerías open source |
+| Zillow Zestimate (servicio propietario) | No disponible | No disponible | No aplica | No disponible | Propietaria | Servicio comercial |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `predictive-real-estate-pricing` | No disponible (132 coeficientes aprox.) | No aplica | R² 0,7671 (log), MAPE 19,63 % | MIT | Hugging Face, 0 descargas |
-| Alternativas tabulares (XGBoost, LightGBM, GradientBoosting) | No disponible | No aplica | No disponible | Según implementación | No disponible |
+No se han publicado comparativas directas con modelos alternativos en la información disponible. La comparación con XGBoost, LightGBM y Random Forest es una referencia genérica de la categoría (regresión tabular), no un benchmark reportado por el autor.
 
 ## Limitaciones y advertencias
 
-- **Sesgo geográfico**: entrenado exclusivamente con datos de Washington State (Seattle, Renton, Bellevue y alrededores). No es fiable para valorar propiedades fuera de esa área, tal como advierte la propia model card.
-- **Sesgo temporal**: los datos de transacción son de 2014. El modelo no incorpora inflación, tipos de interés ni dinámicas de mercado posteriores, lo que invalida su uso para valoraciones actuales sin recalibración.
-- **Sensibilidad a outliers**: la pérdida cuadrática de Ridge hace que las propiedades de lujo (varios millones de USD) generen desviaciones nominales muy elevadas; el R² en escala USD es de -238,17 %.
-- **Riesgo de alucinación**: no aplica en el sentido generativo, pero sí existe riesgo de predicciones absurdas si se introducen valores fuera del dominio de entrenamiento (por ejemplo, códigos postales no vistos, que el one-hot codificará como vector nulo).
-- **Supuesto de linealidad**: la relación entre características y precio se modela como lineal; interacciones como `sqft_living` × `city` no se capturan sin ingeniería de características adicional.
-- **Licencia MIT**: permite uso comercial y modificación, pero no exime de responsabilidad sobre las decisiones financieras tomadas a partir de las predicciones.
-- **Caveat de producción**: la serialización depende de `scikit-learn` 1.6.1; cargar el modelo con otra versión puede producir avisos o errores de compatibilidad. Además, el ejemplo de código de la model card es incompleto (no muestra la llamada a `predict`).
-- **Idioma de la documentación**: la model card está en indonesio, lo que puede dificultar la revisión por parte de equipos hispanohablantes o angloparlantes.
-- **Sin mantenimiento aparente**: 0 descargas, 0 likes y un único commit; no hay garantía de soporte ni de corrección de errores.
+- **R² negativo en escala USD (-238.17 %)**: el modelo no explica bien la varianza en dólares nominales debido a outliers de propiedades de lujo; no debe usarse para valorar inmuebles de gama alta sin revisión humana.
+- **Sesgo geográfico**: entrenado exclusivamente con datos de Washington State (EE. UU.); no es extrapolable a otras regiones sin reentrenamiento.
+- **Tamaño de muestra reducido**: 4.549 registros, con solo 910 en test; la significancia estadística de las métricas es limitada.
+- **Riesgo de alucinación**: no aplica en el sentido de modelos generativos, pero sí existe riesgo de predicciones poco fiables fuera de la distribución de entrenamiento (ciudades o códigos postales no vistos, superficies extremas, años de construcción atípicos).
+- **Dependencia del pipeline de preprocesado**: el modelo requiere cargar conjuntamente `scaler.joblib`, `feature_names.joblib` y `metadata.joblib`; un desajuste en el orden o codificación de las 131 features produce predicciones erróneas sin aviso.
+- **Licencia MIT**: permite uso comercial, modificación y redistribución con atribución; no impone restricciones adicionales.
+- **Estado del repositorio**: 0 descargas, 0 likes, creado en diciembre de 2026; no hay evidencia de mantenimiento, validación externa ni uso en producción.
+- **Model card en indonesio**: la documentación está redactada principalmente en indonesio, lo que puede dificultar su revisión por parte de equipos hispanohablantes o angloparlantes.
+- **Sin información sobre calibración**: no se reportan intervalos de confianza ni análisis de residuos por segmento, lo que limita la evaluación de fiabilidad en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/operasoapopera/predictive-real-estate-pricing
-- Documentación de `scikit-learn` (versión 1.6.1 requerida): https://scikit-learn.org/stable/
-- Documentación de `joblib`: https://joblib.readthedocs.io/
-- Referencia de Ridge Regression en `scikit-learn`: https://scikit-learn.org/stable/modules/linear_model.html#ridge-regression
-- No se han encontrado papers, blogs, repositorios ni demos adicionales asociados a este modelo en la búsqueda web realizada.
+- Hugging Face: https://huggingface.co/operasoapopera/predictive-real-estate-pricing
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

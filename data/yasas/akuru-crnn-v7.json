@@ -5,7 +5,7 @@
   "author": "yasas",
   "url": "https://huggingface.co/yasas/akuru-crnn-v7",
   "created_at": "2026-12-17T07:25:58.000Z",
-  "updated_at": "2026-12-17T07:28:38.000Z",
+  "updated_at": "2026-12-17T09:39:48.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 79,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

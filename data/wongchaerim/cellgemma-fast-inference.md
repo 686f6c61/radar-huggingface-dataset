@@ -2,84 +2,96 @@
 
 ## Resumen
 
-CellGemma Fast Inference es una demostración de inferencia acelerada para el modelo `google/cellgemma-e4b`, orientada a la predicción de perturbaciones CRISPRi (interferencia CRISPR) en líneas celulares. El repositorio, publicado por el usuario wongchaerim, no contiene un modelo nuevo entrenado desde cero, sino un artefacto de despliegue (una aplicación Gradio) que implementa una técnica de inferencia denominada "shared-prefix zero-generation", con la que el autor afirma obtener entre 20 y 25 veces más velocidad que la generación autorregresiva convencional en hardware T4.
+CellGemma Fast Inference Demo es una demo de inferencia acelerada construida sobre el modelo `google/cellgemma-e4b`, orientada a la predicción de perturbaciones CRISPRi y a la predicción de respuesta a dosis de moléculas pequenas en distintos contextos celulares. La publica el usuario `wongchaerim` en Hugging Face como un Space de Gradio (app_file `app.py`, hardware sugerido `t4-small`), con un repositorio de 0,1 GB. No es un modelo entrenado desde cero, sino una capa de inferencia que explota una tecnica de "shared-prefix zero-generation" para acelerar la generacion respecto a la decodificacion autorregresiva.
 
-El interés del artefacto reside en el enfoque de optimización: en lugar de generar token a token de forma autorregresiva, se reutiliza un prefijo compartido para obtener directamente la salida en un único paso, lo que reduce drásticamente el coste computacional en una tarea de predicción biológica. El autor reporta un coeficiente de correlación de Pearson de +0,2842 sobre perturbaciones independientes en la línea celular K562 y un conjunto calibrado de 6.083 genes.
+El interes practico esta en la velocidad: el autor reporta entre 20 y 25 veces mas rapido que la generacion autorregresiva en benchmarks sobre GPU T4, con una correlacion de Pearson de +0,2842 en perturbaciones K562 independientes y una mejora en calibracion cross-context (Pearson 0,3565 frente a 0,3377 con un simple mean shift). Tambien incluye prediccion de dosis-respuesta de moleculas pequenas usando nombre del farmaco, SMILES, contexto celular y concentracion, con un ensemble de estados ocultos y validacion por vecinos quimicos sobre compuestos no vistos de SciPlex2.
 
-La información publicada es muy limitada: no se especifican arquitectura, número de parámetros, licencia, idiomas ni formato de pesos, y el repositorio no registra descargas ni interacciones. Se trata, por tanto, de un artefacto de investigación en fase temprana, con uso restringido a investigación y no apto para uso clínico.
+El proyecto se declara explicitamente de uso en investigacion ("Research use only; not for clinical use") y requiere GPU para una inferencia practica. La model card no documenta arquitectura, parametros, licencia ni idiomas del modelo base; esos datos quedan como no disponibles en esta ficha.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base es `google/cellgemma-e4b`, del que no se detalla la arquitectura en la información proporcionada) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio es una aplicación Gradio con `app.py`) |
+| Arquitectura | No disponible (demo sobre `google/cellgemma-e4b`) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (repo de 0,1 GB, Space Gradio) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base `google/cellgemma-e4b` ni sobre el proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). El nombre "e4b" sugiere, por convención de nomenclatura de la familia Gemma, una variante de aproximadamente 4.000 millones de parámetros, pero este dato no se confirma en la información proporcionada y no debe tomarse como verificado.
+La informacion disponible no describe la arquitectura interna del modelo base `google/cellgemma-e4b` ni su proceso de entrenamiento (tokens, composicion del dataset, RLHF/DPO). Lo que si detalla la model card es la tecnica de inferencia: "shared-prefix zero-generation", un esquema que comparte el prefijo entre peticiones y evita la generacion autorregresiva completa, apoyandose en una cache KV persistente de prefijo compartido. Segun el autor, esta cache reduce la inferencia en caliente de pequenos lotes de farmacos a aproximadamente 0,4-0,5 segundos por perturbacion en una T4.
 
-La innovación técnica documentada es el método de inferencia "shared-prefix zero-generation": se comparte un prefijo entre las consultas y se evita la decodificación autorregresiva completa, logrando según el autor una aceleración de 20 a 25 veces sobre generación autorregresiva en benchmarks con GPU T4. No se detalla el mecanismo interno de esta optimización, ni si implica caché de atención reutilizada, decodificación especulativa u otra técnica.
+Sobre la prediccion de moleculas pequenas, la model card menciona un "ensemble de estados ocultos inspirado en Platon" combinado con validacion por vecinos quimicos sobre compuestos no vistos de SciPlex2, lo que sugiere que la prediccion no se hace solo con la salida final del modelo sino agregando representaciones intermedias. No hay informacion sobre el numero de tokens de entrenamiento, la composicion del corpus biologico ni si hubo ajuste fino supervisado o preferencias.
 
 ## Capacidades
 
-- Predicción de perturbaciones CRISPRi: estimación del efecto de perturbaciones génicas en líneas celulares.
-- Inferencia acelerada: generación en un solo paso mediante prefijo compartido, con aceleración reportada de 20 a 25 veces frente a generación autorregresiva.
-- Calibración sobre 6.083 genes.
-- Evaluación sobre perturbaciones independientes en la línea celular K562.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes, visión, audio ni multilingüismo.
+- Prediccion de perturbaciones CRISPRi de un solo gen en multiples lineas celulares: K562, HepG2, Jurkat y RPE1.
+- Entradas de combinacion CRISPRi, por ejemplo `AQR+DONSON` (prototipo mecanistico; el autor indica que no hay ground truth emparejado localmente para combinaciones).
+- Prediccion de dosis-respuesta de moleculas pequenas a partir de nombre del farmaco, SMILES, contexto celular y concentracion.
+- Cobertura de 18.912 genes en el panel de moleculas pequenas de A549.
+- Calibracion cross-context no-K562 consciente del contexto, con mejora reportada de Pearson en held-out (0,3565 frente a 0,3377 con mean shift estricto).
+- Ensemble de estados ocultos y validacion por vecinos quimicos para compuestos no vistos de SciPlex2.
+- Inferencia acelerada mediante cache KV de prefijo compartido y zero-generation.
+- Interfaz de demo en Gradio con despliegue en un clic.
+- No se documentan capacidades de generacion de texto general, codigo, tool calling, agentes ni multilingue.
 
 ## Casos de uso
 
-- Cribado de perturbaciones CRISPRi a gran escala: el método permite evaluar miles de perturbaciones génicas en un tiempo reducido, lo que resulta adecuado para experimentos de cribado donde la latencia es un cuello de botella.
-- Priorización de experimentos de laboratorio: dado el coste de los experimentos húmedos, la predicción previa permite seleccionar las perturbaciones con mayor probabilidad de efecto antes de ejecutarlas.
-- Análisis exploratorio en líneas celulares: la calibración sobre K562 permite estudiar respuestas a perturbaciones en un contexto celular concreto y comparar con datos experimentales.
-- Docencia y demostración: la interfaz Gradio de un clic facilita mostrar el flujo de predicción de perturbaciones en entornos académicos sin infraestructura compleja.
-- Prototipado de pipelines bioinformáticos: el artefacto sirve como componente de inferencia rápida dentro de flujos de análisis que integren predicciones de expresión génica.
-- Investigación metodológica sobre inferencia eficiente: el enfoque de prefijo compartido puede estudiarse y trasladarse a otras tareas de predicción biológica con modelos de lenguaje.
+- Cribado virtual de perturbaciones CRISPRi: dado un gen y una linea celular, el servicio devuelve una prediccion de expresion diferencial en menos de un segundo en T4, lo que permite priorizar experimentos antes de ejecutar un cribado wet-lab.
+- Prediccion de respuesta a dosis en farmacos: introduciendo nombre, SMILES, contexto celular y concentracion, se obtiene una estimacion de respuesta para compuestos del panel A549, util en fases tempranas de descubrimiento.
+- Evaluacion de combinaciones de perturbaciones: la entrada `AQR+DONSON` permite explorar efectos de doble perturbacion como prototipo mecanistico, aunque sin ground truth emparejado para validar.
+- Validacion cross-context: la calibracion no-K562 permite trasladar predicciones entre lineas celulares (K562, HepG2, Jurkat, RPE1) con una mejora medible de correlacion, util para extrapolar a contextos con menos datos.
+- Priorizacion de compuestos no vistos en SciPlex2: el ensemble de estados ocultos y la validacion por vecinos quimicos sirven para puntuar compuestos nuevos con Pearson +0,329 y DEG200 +0,494, y descartar los que no superan un umbral de signo.
+- Demo interactiva para investigacion: el Space de Gradio con hardware `t4-small` permite a un grupo de investigacion probar el pipeline sin montar infraestructura propia.
+- Integracion en pipelines de analisis biologico: la cache KV persistente y la inferencia en caliente de 0,4-0,5 s por perturbacion facilitan el procesamiento por lotes de paneles de genes o farmacos en un servidor con GPU.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
+| Metrica | Resultado reportado |
 |---|---|
-| Aceleración frente a generación autorregresiva (T4) | 20–25× |
-| Pearson en perturbaciones independientes K562 | +0,2842 |
-| Genes calibrados | 6.083 |
+| Aceleracion frente a generacion autorregresiva (T4) | 20-25x |
+| Pearson en perturbaciones K562 independientes | +0,2842 |
+| Pearson cross-context held-out (calibracion consciente) | 0,3565 |
+| Pearson cross-context held-out (mean shift estricto) | 0,3377 |
+| Pearson en compuestos no vistos de SciPlex2 | +0,329 |
+| DEG200 Pearson en SciPlex2 | +0,494 |
+| Precision de signo en SciPlex2 | 74,9% |
+| Latencia en caliente por perturbacion (T4, lotes pequenos) | 0,4-0,5 s |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+El autor senala que el rendimiento es mas fuerte para dexametasona y SAHA, y mas debil para BMS-345541. No se han publicado en la informacion disponible resultados de benchmarks generales de lenguaje (MMLU, HumanEval, GSM8K) ni comparativas con modelos de la misma categoria.
 
 ## Requisitos de hardware
 
-- GPU necesaria para inferencia práctica: el autor indica que se requiere GPU; el hardware sugerido en la configuración del espacio es `t4-small`.
-- VRAM estimada: no disponible.
-- GPU recomendadas: no disponible más allá de la T4 indicada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: aplicación Gradio (`app.py`) alojada como Space; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: solo se reporta la aceleración relativa de 20 a 25 veces; no se dan valores absolutos.
+- GPU obligatoria para una inferencia practica; la model card indica explicitamente "Requires GPU hardware for practical inference".
+- Hardware sugerido en el Space: `t4-small` (NVIDIA T4), suficiente para la demo y para los benchmarks reportados.
+- VRAM estimada: no disponible; el repositorio ocupa 0,1 GB, pero no se especifica el peso del modelo base ni su cuantizacion.
+- GPU recomendadas: T4 como minimo documentado; no hay datos para A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: Space de Gradio con `app.py`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 0,4-0,5 s por perturbacion en caliente sobre T4 con lotes pequenos; 20-25x mas rapido que generacion autorregresiva.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de predicción de perturbaciones CRISPRi ni datos suficientes del modelo base para establecer una comparación rigurosa de parámetros, contexto, rendimiento o licencia.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (prediccion de perturbaciones CRISPRi o dosis-respuesta) ni datos de parametros, contexto o licencia de alternativas.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigación: el autor declara explícitamente que no es apto para uso clínico.
-- Rendimiento modesto: un Pearson de +0,2842 en K562 indica correlación débil; las predicciones no deben interpretarse como resultados experimentales.
-- Sesgo de línea celular: la calibración se limita a K562 y 6.083 genes; la generalización a otras líneas celulares o genes no está documentada.
-- Licencia no especificada: la ausencia de licencia impide determinar las condiciones de uso comercial o redistribución.
-- Información técnica incompleta: sin arquitectura, parámetros, contexto ni formato de pesos, la reproducibilidad y la evaluación independiente quedan muy limitadas.
-- Riesgo de alucinación: al tratarse de un modelo de lenguaje aplicado a biología, pueden generarse predicciones plausibles pero incorrectas sin señal de incertidumbre documentada.
-- Madurez temprana: el repositorio no registra descargas ni interacciones y fue actualizado por última vez en diciembre de 2026, sin historial de mantenimiento.
-- Dependencia del modelo base: el comportamiento y las restricciones de `google/cellgemma-e4b` condicionan el artefacto, y sus términos no se detallan aquí.
+- Uso exclusivamente en investigacion: la model card indica "Research use only; not for clinical use".
+- Licencia no disponible: no se puede confirmar si se permite uso comercial ni bajo que condiciones.
+- El soporte de combinaciones CRISPRi es un prototipo mecanistico sin ground truth emparejado localmente, por lo que sus predicciones no estan validadas experimentalmente.
+- El rendimiento en compuestos de SciPlex2 es desigual: fuerte para dexametasona y SAHA, debil para BMS-345541, lo que sugiere sesgo hacia ciertas clases quimicas.
+- Las metricas de correlacion reportadas son moderadas (Pearson entre 0,28 y 0,36 en perturbaciones), por lo que las predicciones deben tratarse como priorizacion, no como resultado experimental.
+- No hay informacion sobre sesgos del modelo base, riesgo de alucinacion, idiomas soportados ni longitud de contexto.
+- Requiere GPU; no se documenta un modo de inferencia en CPU.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validacion por terceros.
+- No se especifica la cuantizacion ni el formato de pesos, lo que dificulta planificar el despliegue en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/wongchaerim/cellgemma-fast-inference
-- Modelo base referenciado: https://huggingface.co/google/cellgemma-e4b
-- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos distintos de los anteriores.
+- Hugging Face: https://huggingface.co/wongchaerim/cellgemma-fast-inference
+- Modelo base referenciado en la model card: `google/cellgemma-e4b` (no se proporciona URL directa en la informacion disponible)
+- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos distintos del propio Space.

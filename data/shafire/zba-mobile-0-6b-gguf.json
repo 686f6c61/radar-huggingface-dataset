@@ -5,7 +5,7 @@
   "author": "shafire",
   "url": "https://huggingface.co/shafire/ZBA-Mobile-0.6B-GGUF",
   "created_at": "2026-12-16T20:27:46.000Z",
-  "updated_at": "2026-12-16T21:34:08.000Z",
+  "updated_at": "2026-12-17T23:30:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 353,
+  "downloads_30d": 422,
   "trending_score": 0,
   "parameters": 596049920,
   "parameters_human": "596.0M",

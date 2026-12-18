@@ -2,99 +2,106 @@
 
 ## Resumen
 
-Multitalker Parakeet Streaming 0.6B v1 para telefonos es una conversion a LiteRT del modelo de reconocimiento automatico del habla (ASR) multihablante de NVIDIA, `nvidia/multitalker-parakeet-streaming-0.6b-v1`. La desarrolla el usuario redenbacher sobre los pesos originales de NVIDIA y su objetivo es ejecutar transcripcion selectiva por hablante directamente en el NPU o la GPU de un telefono, sin depender de la nube. El modelo transcribe a una sola persona a la vez, incluso cuando otros hablan por encima de ella: se ejecuta una vez por hablante, alimentado con las marcas de un modelo de diarizacion.
+Multitalker Parakeet 0.6B LiteRT es una conversión a formato LiteRT/TFLite del modelo NVIDIA `multitalker-parakeet-streaming-0.6b-v1`, un sistema de reconocimiento automático del habla (ASR) en streaming diseñado para transcribir reuniones con múltiples hablantes. La particularidad del modelo es que transcribe a una persona cada vez, incluso cuando otros hablan por encima, utilizando las marcas de un modelo de diarización de hablantes como entrada auxiliar. El modelo tiene aproximadamente 0,6 mil millones de parámetros y procesa audio en chunks de 1,12 segundos con una ventana de lookahead de 13 frames.
 
-Tecnicamente es un modelo RNN-T de aproximadamente 0,6 mil millones de parametros con arquitectura de streaming y atencion con cache. Se distribuye como grafos LiteRT de tamano fijo (`.tflite`) con dos firmas bien definidas: `encode`, que procesa fragmentos de 1,12 segundos, y `decode`, que genera un token por paso. Incluye variantes compiladas por adelantado para el NPU del Snapdragon 8 Elite (SM8750) y del Exynos 2500 (E9955), ademas de una version generica para GPU.
-
-Su relevancia actual esta en que demuestra ASR multihablante de calidad razonable en hardware movil de consumo: 20,4 % de tasa de error en el NPU de un Galaxy Z Fold7 frente al 20,7 % del modelo original en PyTorch, con un coste de unos 50 ms por fragmento de codificacion. Es, por tanto, una pieza util para aplicaciones de transcripcion en tiempo real y en local en dispositivos Android de gama alta.
+El trabajo de conversión lo ha realizado el usuario `redenbacher`, que ha empaquetado los pesos originales de NVIDIA en grafos de tamaño fijo optimizados para las NPU de Qualcomm Snapdragon 8 Elite y Samsung Exynos 2500/2600, además de una variante genérica para GPU. La relevancia de esta ficha radica en que demuestra el despliegue de ASR multihablante de calidad en dispositivos móviles, con latencias de unos 50 ms por chunk en NPU, lo que habilita transcripción en tiempo real local sin depender de la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RNN-T (encoder Transformer con cache de claves/valores y decoder LSTM), streaming |
-| Parametros totales | aproximadamente 0,6 mil millones (segun nombre del modelo base) |
+| Arquitectura | Encoder-decoder tipo RNN-T con cachés de atención (keys/values) y convolucionales; streaming con lookahead de 13 frames |
+| Parametros totales | ~0,6 mil millones (0.6B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | fragmentos de 1,12 s con cache de 70 posiciones y lookahead de 13 frames |
-| Tipos de cuantizacion | f32 en los grafos publicados; no se incluyen variantes int8/int4 |
+| Longitud de contexto | no disponible (streaming por chunks de 1,12 s; caché de 70 slots) |
+| Tipos de cuantizacion | f32 (grafos LiteRT/TFLite; no se listan cuantizaciones int8/int4) |
 | Idiomas soportados | ingles (en) |
 | Licencia | NVIDIA Open Model License |
-| Formato de pesos | LiteRT / TFLite (`.tflite`) con firmas `encode` y `decode`; vocabulario en `vocab.txt` |
+| Formato de pesos | LiteRT / TFLite (grafos f32); `vocab.txt` con 1.024 piezas |
+| Tamano del repo | 6,1 GB |
+| Libreria | litert |
+| Modelo base | nvidia/multitalker-parakeet-streaming-0.6b-v1 (revision 8749fc71fd6e2d88ef230159bbf2aea69b524ee1) |
+| Pipeline | automatic-speech-recognition |
+| Descargas | 44 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un RNN-T de NVIDIA orientado a streaming y multihablante. El encoder procesa log-mel de 128 bandas (16 kHz, pre-enfasis 0,97, ventana Hann simetrica de 400 en FFT de 512, hop 160, centrado, potencia, mels Slaney, `ln(x + 2^-24)`, sin normalizar) y mantiene caches de claves, valores y convolucion de dimensiones `[24,8,70,128]` y `[24,1024,8]`. El decoder es una LSTM de dos capas con estado `[2,1,640]` que emite logits sobre un vocabulario de 1.025 piezas (1.024 tokens mas el blank). La decodificacion es greedy: el blank avanza al siguiente frame y cualquier otro token se escribe y se realimenta.
+El modelo base es un sistema de ASR en streaming de NVIDIA con arquitectura encoder-decoder de tipo RNN-T (Recurrent Neural Network Transducer), con un encoder que procesa audio en chunks de 1,12 segundos y un decoder que emite tokens de forma greedy. La conversión de `redenbacher` introduce dos modificaciones técnicas destacables: el encoder almacena en caché las keys y values en lugar de las entradas de las capas, y cada LayerNorm escala su entrada por una potencia de dos (y su epsilon en consecuencia) para evitar desbordamientos en aritmética de 16 bits. El lookahead es de 13 frames. Los grafos se construyen sobre la conversión de Nemotron streaming ASR de `john-rocky/hf-to-litertlm` (Apache 2.0).
 
-La conversion a LiteRT introduce dos cambios tecnicos sobre los pesos originales de NVIDIA: el encoder cachea claves y valores en lugar de las entradas de las capas, y cada LayerNorm escala su entrada por una potencia de dos (ajustando tambien su epsilon) para evitar desbordamientos en aritmetica de 16 bits. El lookahead es de 13 frames. Los grafos se construyen sobre la conversion de Nemotron streaming ASR de `john-rocky/hf-to-litertlm` (Apache 2.0). No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni si hubo RLHF o DPO; NVIDIA lista AMI como datos de entrenamiento.
+La entrada del encoder (`encode`) es un log-mel de 128 bandas de Slaney, 16 kHz, pre-énfasis 0.97, ventana Hann simétrica de 400 en FFT de 512, hop 160, centrado, potencia, con `ln(x + 2^-24)` sin normalizar. Además del mel, el encoder recibe dos señales de 14 frames: `spk` (1 donde habla la persona objetivo) y `bg` (lo mismo para el resto), que provienen de un modelo de diarización. El decoder (`decode`) consume un token (1024 = blank) y estados `h`, `c` de tamaño [2,1,640], y devuelve los logits de 14 frames. No se dispone de detalles sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO; la model card solo indica que NVIDIA lista AMI como datos de entrenamiento.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en ingles con salida por hablante: dado un vector `spk` que marca cuando habla la persona objetivo y un vector `bg` para el resto, el modelo escribe solo lo que dice esa persona.
-- Robustez ante solapamiento de voces: transcribe al hablante objetivo aunque otros hablen por encima.
-- Streaming por fragmentos de 1,12 s con caches persistentes entre fragmentos, apto para inferencia en tiempo real.
-- Control de contexto mediante la mascara `mask`, que ignora las posiciones de cache aun no rellenadas.
-- Salida de vocabulario cerrado de 1.024 piezas definidas en `vocab.txt`.
-- Ejecucion en NPU (Qualcomm Hexagon en SM8750, Exynos AI LiteCore en E9955) y en GPU movil mediante LiteRT.
-- No soporta tool calling, function calling, agentes, vision ni audio mas alla de la propia entrada de voz; es un modelo exclusivamente ASR.
+- Reconocimiento automático del habla en streaming en inglés, con transcripción a una persona concreta cada vez.
+- Transcripción robusta a solapamiento de voces (multitalker ASR): el modelo escribe lo que dice una persona aunque otros hablen por encima.
+- Integración con marcas de diarización de hablantes (`spk` y `bg`) como entrada auxiliar.
+- Decodificación greedy RNN-T con estado recurrente (h, c) y cachés de atención/convolución persistentes entre chunks.
+- Ejecución en NPU de móviles (Qualcomm Snapdragon 8 Elite SM8750, Samsung Exynos 2500 E9955, Exynos 2600 E9965) y en GPU de otros teléfonos.
+- No soporta tool calling, function calling, agentes ni capacidades multimodales (solo audio a texto).
+- No hay modo thinking ni capacidades de visión o audio más allá del ASR.
 
 ## Casos de uso
 
-- Transcripcion de reuniones en el propio telefono: el modelo procesa cada fragmento de 1,12 s con caches persistentes y permite transcribir reuniones de forma local combinando la salida con un diarizador que genere los vectores `spk` y `bg`.
-- Notas de voz con multiples interlocutores: en una grabacion donde varias personas hablan a la vez, se ejecuta el modelo una vez por hablante para obtener una transcripcion limpia de cada uno, sin mezclar palabras.
-- Subtitulado en directo en dispositivos moviles: la latencia de codificacion de unos 50 ms por fragmento en el NPU de un Galaxy Z Fold7 permite generar subtitulos con retardo bajo en ingles.
-- Asistentes de voz sin conexion: al ejecutarse integramente en el dispositivo, es adecuado para aplicaciones que requieren privacidad y no pueden enviar audio a la nube.
-- Investigacion en ASR multihablante sobre movil: sirve como referencia reproducible para medir el rendimiento de modelos RNN-T en NPUs de Qualcomm y Samsung frente a la implementacion en PyTorch.
-- Analisis de llamadas o entrevistas grabadas: con las marcas de diarizacion, se puede separar la transcripcion del entrevistador y del entrevistado en un solo paso por hablante.
-- Prototipado de pipelines de diarizacion mas ASR: al exponer firmas `encode` y `decode` bien definidas, facilita integrar el modelo en aplicaciones Android con LiteRT.
+- Transcripción de reuniones en tiempo real en el dispositivo: el modelo procesa chunks de 1,12 s con ~50 ms de codificación en NPU, lo que permite transcribir reuniones multi-hablante localmente sin enviar audio a la nube, usando las marcas de un diarizador para separar a cada participante.
+- Actas automáticas de reuniones (AMI meetings): con las marcas de diarización de Nemotron-3-Diarization, el modelo genera transcripciones por persona con una tasa de error de ~20,4 % en NPU, adecuada para borradores de actas que luego se revisan.
+- Asistentes de voz en móvil con separación de hablantes: en un smartphone con Snapdragon 8 Elite o Exynos 2500, el modelo puede transcribir solo al usuario objetivo ignorando voces de fondo, gracias a la señal `spk`.
+- Subtitulado en directo de conversaciones presenciales: el streaming por chunks y la caché de 70 slots permiten emitir texto incremental con latencia de decenas de milisegundos por chunk.
+- Sistemas de accesibilidad para personas con discapacidad auditiva: transcripción local en el teléfono de conversaciones grupales, resaltando quién habla en cada momento.
+- Pipelines de análisis de llamadas o entrevistas offline: procesar grabaciones por hablante con el grafo GPU genérico (`multitalker_parakeet_0.6b_f32.tflite`) en servidores o dispositivos sin NPU Qualcomm/Samsung.
+- Prototipado de ASR multihablante en dispositivos edge: usar el grafo f32 genérico como referencia y comparar con las variantes compiladas para NPU antes de desplegar en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 10 minutos de dos reuniones AMI (IS1009a y TS3003a, un microfono de mesa), con tasa de error por persona incluyendo palabras atribuidas al hablante equivocado, sin muletillas y con las marcas de Nemotron-3-Diarization:
+Resultados publicados en la model card sobre 10 minutos de dos reuniones AMI (IS1009a, TS3003a; un micrófono de mesa), con errores por persona incluyendo palabras asignadas al hablante equivocado, sin muletillas y con las marcas de Nemotron-3-Diarization:
 
-| Entorno | Tasa de error (WER por persona) | Codificacion por fragmento | Paso de decodificacion |
-|---|---|---|---|
-| PyTorch (modelo original) | 20,7 % | no disponible | no disponible |
-| NPU Galaxy Z Fold7 (SM8750) | 20,4 % | aproximadamente 50 ms | 1,2 ms |
-| NPU Galaxy Z Flip7 (E9955) | no disponible | aproximadamente 54 ms | 5,6 ms |
+| Entorno | Tasa de error (%) |
+|---|---|
+| PyTorch (referencia) | 20,7 |
+| NPU de Galaxy Z Fold7 | 20,4 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, al no tratarse de un modelo de lenguaje.
+Latencias medidas:
+
+| Dispositivo | Codificación por chunk | Paso de decodificación |
+|---|---|---|
+| Galaxy Z Fold7 (NPU) | ~50 ms | 1,2 ms |
+| Galaxy Z Flip7 (NPU) | 54 ms | 5,6 ms |
+
+Nota: NVIDIA lista AMI como dato de entrenamiento y estas dos reuniones están en la parte de test habitual, por lo que los resultados pueden no ser completamente fuera de dominio.
 
 ## Requisitos de hardware
 
-- VRAM/espacio en disco: el repositorio ocupa 4,9 GB e incluye tres grafos f32; cada `.tflite` es de varios cientos de MB a pocos GB segun la variante.
-- NPUs soportadas de forma nativa: Qualcomm Snapdragon 8 Elite (SM8750) con QAIRT 2.52 y LiteRT 2.4.1, y Samsung Exynos 2500 (E9955) con Exynos AI LiteCore 1.3.0.
-- GPU moviles: la variante generica `multitalker_parakeet_0.6b_f32.tflite` esta pensada para GPUs de otros telefonos con LiteRT 2.4.1.
-- GPU de escritorio: no se documenta soporte para A100, H100 ni RTX 4090; el modelo esta empaquetado para LiteRT movil, no para vLLM, llama.cpp, Ollama ni TGI.
-- Despliegue: LiteRT (anteriormente TensorFlow Lite) con las firmas `encode` y `decode`; requiere gestion manual de caches y de la mascara de contexto.
-- Latencia: aproximadamente 50 ms por fragmento de codificacion en Fold7 y 54 ms en Flip7; 1,2 ms y 5,6 ms por paso de decodificacion respectivamente.
-- No cabe en GPUs de consumo de escritorio en el sentido habitual porque no se distribuyen pesos en safetensors ni GGUF; el unico formato disponible es TFLite.
+- VRAM/RAM estimada: el repo pesa 6,1 GB en total, pero cada grafo TFLite f32 individual es de tamaño fijo; no se especifica el tamaño exacto por archivo. Al ser f32 y ~0,6B parámetros, se espera un peso en torno a 2,4 GB por grafo más cachés (k, v de [24,8,70,128] y conv de [24,1024,8]), aunque el dato exacto no está disponible.
+- GPU/NPU recomendadas: NPU Qualcomm Snapdragon 8 Elite (SM8750), NPU Samsung Exynos 2500 (E9955), NPU Samsung Exynos 2600 (E9965, no probado), y GPU de otros teléfonos mediante el grafo f32 genérico.
+- No cabe en GPU consumer de escritorio como objetivo principal: el despliegue está pensado para móviles con LiteRT 2.4.1; no se documenta soporte en A100, H100 ni RTX 4090.
+- Opciones de despliegue: LiteRT 2.4.1 (runtime de Google), con compilación ahead-of-time para Qualcomm (QAIRT 2.52) y Samsung (Exynos AI LiteCore 1.3.0). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~50 ms por chunk de 1,12 s de audio en Galaxy Z Fold7 y 54 ms en Galaxy Z Flip7; paso de decodificación de 1,2 ms y 5,6 ms respectivamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / streaming | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto / streaming | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| redenbacher/multitalker-parakeet-0.6b-litert | aproximadamente 0,6 B | fragmentos de 1,12 s, caches de 70 posiciones | en | NVIDIA Open Model License | TFLite |
-| nvidia/multitalker-parakeet-streaming-0.6b-v1 | aproximadamente 0,6 B | streaming, mismo esquema | en | NVIDIA Open Model License | safetensors (PyTorch) |
-| Nemotron streaming ASR (referencia de conversion) | no disponible | streaming | en | Apache 2.0 (conversion) | LiteRT |
-| Whisper small (referencia generica) | aproximadamente 0,24 B | ventanas de 30 s, no streaming nativo | multilingue | MIT | safetensors, GGUF, etc. |
+| Multitalker Parakeet 0.6B LiteRT (este) | ~0,6B | Streaming, chunk 1,12 s, lookahead 13 frames | ~20,4 % error en AMI (NPU) | NVIDIA Open Model License | Hugging Face (LiteRT/TFLite) |
+| nvidia/multitalker-parakeet-streaming-0.6b-v1 | ~0,6B | Streaming, mismo esquema | 20,7 % error en AMI (PyTorch) | NVIDIA Open Model License | Hugging Face (pesos originales) |
+| Nemotron streaming ASR (base de la conversión) | no disponible | Streaming | no disponible | Apache 2.0 (conversión hf-to-litertlm) | Repositorio john-rocky/hf-to-litertlm |
 
-La comparativa con Whisper es orientativa: Whisper no ofrece separacion por hablante ni streaming nativo, mientras que este modelo esta especializado en ASR multihablante en dispositivo. No se dispone de datos de WER comparables entre estos modelos en la informacion proporcionada.
+La comparativa se limita al modelo base y a la conversión de referencia, ya que no se dispone de datos de otros modelos multihablante comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues.
-- Requiere un modelo de diarizacion externo que genere los vectores `spk` y `bg`; sin esas marcas el modelo no puede seleccionar al hablante.
-- Los resultados de calidad se han medido en solo dos reuniones AMI con un microfono de mesa; el rendimiento en condiciones acusticas distintas (movil en mano, ruido de calle, varios microfonos) no esta documentado.
-- La licencia NVIDIA Open Model License impone condiciones para uso comercial; es necesario revisar el archivo `LICENSE` antes de desplegar en produccion.
-- Los grafos estan compilados por adelantado para dos SoCs concretos; en otros dispositivos hay que usar la variante generica con posible menor rendimiento.
-- El modelo es de diciembre de 2026 y tiene muy poca adopcion (32 descargas, 0 likes), por lo que la validacion comunitaria es practicamente nula.
-- Riesgo de errores en nombres propios y terminos tecnicos por el vocabulario cerrado de 1.024 piezas.
-- No es un modelo de lenguaje: no genera texto libre, no razona, no hace tool calling y no debe evaluarse con benchmarks de LLM.
-- La aritmetica en 16 bits exige los ajustes de LayerNorm introducidos en la conversion; reimplementar los grafos sin esos ajustes puede provocar desbordamientos.
+- Solo soporta inglés; no hay soporte multilingüe documentado.
+- El grafo para Exynos 2600 (E9965) está marcado como no probado: el compilador de Samsung registró un aviso de discrepancia de forma en un nodo GATHER (1280 vs 640), por lo que debe compararse su salida con el grafo f32 genérico antes de usarlo.
+- La tasa de error de ~20 % en AMI es alta para transcripción literal; el modelo está pensado para transcripción por hablante con marcas de diarización, no para ASR de precisión máxima.
+- Los resultados de AMI pueden estar contaminados porque NVIDIA lista AMI como dato de entrenamiento y las reuniones evaluadas están en el test habitual.
+- La licencia NVIDIA Open Model License impone restricciones que deben revisarse antes de uso comercial; no es una licencia permisiva tipo Apache o MIT.
+- El modelo requiere un diarizador externo que genere las señales `spk` y `bg`; sin él, no puede separar hablantes.
+- Los grafos son de tamaño fijo y específicos por SoC; no hay una versión universal para cualquier NPU.
+- El repo tiene 44 descargas y 0 likes, lo que indica un uso muy limitado y poca validación comunitaria.
+- No se documentan sesgos conocidos, pero al ser un modelo entrenado principalmente con datos en inglés (incluido AMI), puede degradarse con acentos no nativos o audio de baja calidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/redenbacher/multitalker-parakeet-0.6b-litert
+- Hugging Face: https://huggingface.co/redenbacher/multitalker-parakeet-0.6b-litert
 - Modelo base: https://huggingface.co/nvidia/multitalker-parakeet-streaming-0.6b-v1
-- Repositorio de conversion de referencia: https://github.com/john-rocky/hf-to-litertlm
-- Licencia NVIDIA Open Model License: incluida en el repositorio como `LICENSE`
+- Repositorio de conversión de referencia: https://github.com/john-rocky/hf-to-litertlm
+- Licencia: archivo LICENSE en el repositorio de Hugging Face (NVIDIA Open Model License)

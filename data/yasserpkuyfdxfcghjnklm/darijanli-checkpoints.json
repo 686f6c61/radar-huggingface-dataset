@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Yasserpkuyfdxfcghjnklm/DarijaNLI-Checkpoints",
+  "slug": "yasserpkuyfdxfcghjnklm-darijanli-checkpoints",
+  "author": "Yasserpkuyfdxfcghjnklm",
+  "url": "https://huggingface.co/Yasserpkuyfdxfcghjnklm/DarijaNLI-Checkpoints",
+  "created_at": "2026-12-18T17:46:51.000Z",
+  "updated_at": "2026-12-18T18:19:38.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "darija",
+    "moroccan-arabic",
+    "natural-language-inference",
+    "research",
+    "sequence-classification",
+    "text-classification",
+    "ar",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 22713924884,
+  "storage_human": "22.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

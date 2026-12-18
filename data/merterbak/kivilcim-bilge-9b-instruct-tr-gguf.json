@@ -5,7 +5,7 @@
   "author": "merterbak",
   "url": "https://huggingface.co/merterbak/Kivilcim-Bilge-9B-Instruct-TR-GGUF",
   "created_at": "2026-12-11T17:48:57.000Z",
-  "updated_at": "2026-12-15T17:37:26.000Z",
+  "updated_at": "2026-12-18T12:41:59.000Z",
   "license": "bilge-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",

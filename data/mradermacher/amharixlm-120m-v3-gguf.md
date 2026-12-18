@@ -2,49 +2,48 @@
 
 ## Resumen
 
-AmhariXLM-120M-v3-GGUF es la versión cuantizada en formato GGUF del modelo base fidelizML/AmhariXLM-120M-v3, un modelo de lenguaje de pequeno tamano con 121.082.880 parametros. La cuantizacion ha sido realizada por mradermacher, un perfil conocido en Hugging Face por publicar versiones GGUF de modelos de terceros para su uso con llama.cpp y herramientas compatibles.
+AmhariXLM-120M-v3-GGUF es la version cuantizada en formato GGUF del modelo AmhariXLM-120M-v3, desarrollado originalmente por fidelizML y convertido a GGUF por mradermacher. Se trata de un modelo de lenguaje de 121 millones de parametros orientado a la generacion de texto en amharico e ingles, disenado especificamente para escenarios de bajos recursos: dispositivos edge, moviles y entornos sin conexion.
 
-El modelo base parece orientado a la lengua amharica (por su nombre AmhariXLM), aunque la model card del repositorio cuantizado declara unicamente el idioma "en" en sus metadatos. Se trata de un modelo de tipo transformer encoder/decoder o causal (no se especifica en la informacion disponible), con un tamano de repositorio de 1.1 GB, lo que sugiere pesos en precision completa o media junto con las multiples cuantizaciones.
+El modelo emplea una arquitectura tipo Llama con tokenizador SentencePiece y ha sido sometido a fine-tuning supervisado (SFT) con enfasis en educacion y razonamiento encadenado (chain-of-thought). Su reducido tamano lo hace especialmente adecuado para despliegues en hardware muy limitado, incluyendo aplicaciones Android (APK) y entornos offline donde no es viable ejecutar modelos de mayor escala.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de 120M de parametros en hardware muy modesto (incluso CPU), y en que el autor de la cuantizacion ofrece un abanico amplio de tipos de cuantizacion (desde Q2_K hasta f16). No obstante, la informacion publicada es muy escasa: no hay datos de arquitectura detallada, entrenamiento, benchmarks ni licencia, lo que limita seriamente su evaluacion para produccion.
+La relevancia de esta ficha radica en que cubre un nicho poco atendido: modelos ligeros con soporte real para amharico, una de las lenguas etiopicas con menor representacion en el ecosistema de IA open source. La licencia Apache 2.0 facilita su adopcion comercial y su integracion en productos educativos o de acceso a la informacion en la region.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base fidelizML/AmhariXLM-120M-v3; probablemente transformer, sin confirmar) |
-| Parametros totales | 121.082.880 |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer tipo Llama (según tags del repositorio) |
+| Parametros totales | 121.082.880 (~121M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | en (segun metadatos del repo; el nombre sugiere amharico, sin confirmar) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Idiomas soportados | Amharico (am), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones), safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base fidelizML/AmhariXLM-120M-v3 en la informacion proporcionada. El nombre sugiere un modelo de lenguaje de tipo XLM (posiblemente basado en la familia XLM-R o similar) con 120M de parametros, pero no se confirma si es un transformer encoder, decoder o encoder-decoder, ni si emplea atencion estandar o alguna variante.
+El modelo base sigue una arquitectura transformer de tipo Llama, con tokenizador SentencePiece, segun los tags declarados en el repositorio. Con 121 millones de parametros, se situa en la categoria de modelos pequenos disenados para inferencia en dispositivos con recursos restringidos. No se dispone de informacion detallada sobre el numero de capas, dimensiones de atencion ni numero de cabezas en la documentacion proporcionada.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento (numero de tokens, composicion, proporciones por idioma), ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o instruction tuning. La model card del repositorio cuantizado se limita a indicar que son cuantizaciones estaticas del modelo base y no incluye ninguna descripcion tecnica del mismo. No se han identificado innovaciones tecnicas destacables en la informacion disponible.
+El entrenamiento incluyo una fase de fine-tuning supervisado (SFT) orientada a tareas educativas y razonamiento encadenado (chain-of-thought), segun los tags del modelo. No se especifica el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La version GGUF ha sido generada por mradermacher mediante cuantizacion estatica del modelo base en safetensors, con cuantizaciones disponibles desde Q2_K hasta f16.
 
 ## Capacidades
 
-- Generacion de texto: capacidad presumible por tratarse de un modelo de lenguaje, aunque no se detalla en la informacion disponible.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: los metadatos declaran unicamente "en"; el nombre del modelo sugiere soporte de amharico, pero no se confirma.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
-- Ejecucion local: al estar en formato GGUF, es compatible con llama.cpp y derivados (Ollama, LM Studio, etc.), lo que constituye su principal capacidad practica verificable.
+- Generacion de texto en amharico e ingles.
+- Razonamiento encadenado (chain-of-thought) gracias al entrenamiento SFT con enfasis en este tipo de tareas.
+- Aplicaciones educativas, segun los tags del modelo.
+- Ejecucion offline y en dispositivos edge o moviles (tags: lite, offline, edge, mobile, apk).
+- No se ha documentado soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo thinking explicito.
+- Capacidades multilingues limitadas a los dos idiomas declarados (am, en).
 
 ## Casos de uso
 
-- Experimentacion con modelos de muy bajo coste computacional: al tener 121M de parametros y cuantizaciones de ~0,2 GB, permite probar pipelines de inferencia en CPU o GPUs integradas sin apenas recursos, util para prototipado rapido.
-- Educacion y docencia: sirve para ilustrar el flujo completo de cuantizacion GGUF y despliegue local con llama.cpp en entornos con hardware limitado.
-- Pruebas de integracion en herramientas de inferencia local: util para validar que un pipeline (Ollama, LM Studio, llama.cpp) funciona correctamente antes de escalar a modelos mayores.
-- Generacion de texto de baja latencia en dispositivos edge: con cuantizaciones Q4_K_S o Q4_K_M (~0,2 GB), puede ejecutarse en Raspberry Pi o moviles con llama.cpp, para tareas de autocompletado o generacion corta.
-- Filtrado o clasificacion de texto simple: si el modelo base resulta adecuado, podria emplearse para tareas ligeras de clasificacion o etiquetado en lotes grandes, donde el coste por inferencia es critico.
-- Investigacion sobre modelos multilingues de bajo recursos: si el modelo base esta orientado al amharico, podria servir como punto de partida para estudios sobre lenguas de bajos recursos, aunque la falta de documentacion limita su uso riguroso.
+- Aplicaciones educativas offline en Etiopia: el modelo puede integrarse en APKs Android para ofrecer asistencia textual en amharico sin conexion a internet, aprovechando su tamano reducido (0,2 GB en cuantizaciones Q4).
+- Tutoria basica en amharico: generacion de explicaciones paso a paso (chain-of-thought) para conceptos educativos, adecuado por su entrenamiento SFT orientado a educacion.
+- Traduccion asistida amharico-ingles: el modelo soporta ambos idiomas, por lo que puede emplearse en tareas basicas de traduccion o generacion bilingue en entornos con recursos limitados.
+- Despliegue en dispositivos moviles de gama baja: con cuantizaciones Q2_K o Q3_K (0,2 GB), puede ejecutarse en telefonos con poca RAM mediante llama.cpp u Ollama.
+- Prototipado rapido de asistentes conversacionales en amharico: util para desarrolladores que necesitan un modelo ligero para validar flujos conversacionales antes de escalar a modelos mayores.
+- Investigacion sobre modelos ligeros para lenguas de bajos recursos: sirve como referencia para estudiar el rendimiento de modelos de ~120M en amharico.
 
 ## Benchmarks y rendimiento
 
@@ -52,40 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 0,2 GB (Q2_K a Q5_K_M) y 0,3 GB (f16) segun los tamanos de archivo publicados; el modelo completo en precision original ronda 1,1 GB de repositorio.
-- GPU recomendadas: cualquier GPU consumer moderna es sobredimensionada; cabe en GTX 1050, RTX 3050, GPUs integradas Intel/AMD e incluso en CPU.
-- Cabe en consumer GPU: si, en practicamente cualquier GPU consumer e integrada, y tambien en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF; el modelo base (safetensors) puede cargarse con transformers.
-- Latencia y throughput estimados: no disponibles; por el tamano, se espera una latencia muy baja en CPU y practicamente instantanea en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: entre 0,2 GB (Q2_K, Q3_K) y 0,3 GB (f16) segun los tamanos de los archivos GGUF publicados.
+- GPU recomendadas: cualquier GPU consumer es suficiente; el modelo cabe en GPUs integradas y en CPU. No requiere A100, H100 ni RTX 4090.
+- Cabe en cualquier GPU consumer (incluso GTX 1050 o inferiores) y en la mayoria de telefonos moviles modernos.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. El modelo base es compatible con transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AmhariXLM-120M-v3-GGUF | 121M | no disponible | no disponible | GGUF | Hugging Face |
-| SmolLM-135M | 135M | 2.048 tokens (segun version) | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Qwen2.5-0.5B | 494M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| AmhariXLM-120M-v3-GGUF | 121M | No disponible | am, en | Apache 2.0 | GGUF en HF |
+| Modelos Llama de ~100-150M (p. ej. TinyLlama) | ~1B | Variable | en principalmente | Apache 2.0 / otros | GGUF en HF |
+| Modelos multilingues ligeros tipo Qwen2-0.5B | 500M | Variable | multi | Apache 2.0 | GGUF en HF |
 
-La comparativa es orientativa: SmolLM-135M y Qwen2.5-0.5B son alternativas de tamano similar o superior con documentacion publica y licencias permisivas, mientras que AmhariXLM-120M-v3 carece de informacion verificable sobre contexto, licencia y rendimiento.
+No se dispone de modelos comparables directos con soporte especifico para amharico en la informacion proporcionada. La comparativa se limita a modelos ligeros de proposito general; AmhariXLM destaca por su enfoque en amharico, pero tiene un tamano menor que la mayoria de alternativas.
 
 ## Limitaciones y advertencias
 
-- Informacion insuficiente: no se dispone de datos sobre arquitectura, entrenamiento, contexto, licencia ni benchmarks, lo que impide evaluar su idoneidad para produccion.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe contactarse con el autor del modelo base antes de cualquier despliegue comercial.
-- Posible desajuste de idioma: los metadatos declaran "en" pero el nombre sugiere amharico; conviene verificar el comportamiento real antes de usarlo.
-- Riesgo de alucinacion: por su tamano (120M), es esperable una calidad de generacion limitada y una tendencia alta a incoherencias en tareas complejas, aunque no hay evaluaciones publicadas.
-- Sesgos: no documentados; los modelos de este tamano suelen reflejar sesgos de sus corpus de entrenamiento, que se desconocen.
-- Contexto limitado: sin datos publicados, no se puede garantizar el manejo de conversaciones largas ni de documentos extensos.
-- Cuantizaciones de baja calidad: Q2_K y Q3_K_M estan marcadas por el autor como de menor calidad; para uso practico se recomienda Q4_K_M o superior.
-- Sin garantias de mantenimiento: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere escasa validacion por parte de la comunidad.
+- Riesgo de alucinacion elevado por el reducido tamano del modelo (121M parametros).
+- Capacidad de razonamiento limitada en comparacion con modelos de mayor escala.
+- Longitud de contexto no documentada; probablemente reducida, lo que limita conversaciones largas.
+- Sesgos conocidos no documentados; al entrenarse con datos limitados en amharico, puede presentar sesgos derivados de la composicion del dataset.
+- Cobertura linguistica restringida a amharico e ingles; no soporta otras lenguas.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base es de terceros (fidelizML); conviene verificar condiciones del modelo original.
+- Las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para produccion.
+- No se han publicado benchmarks que permitan validar su rendimiento en tareas concretas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/AmhariXLM-120M-v3-GGUF
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/AmhariXLM-120M-v3-GGUF
 - Modelo base: https://huggingface.co/fidelizML/AmhariXLM-120M-v3
-- Pagina de resumen del autor para este modelo: https://hf.tst.eu/model#AmhariXLM-120M-v3-GGUF
-- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
-- Web del patrocinador (nethype GmbH): https://www.nethype.de/
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#AmhariXLM-120M-v3-GGUF
+- FAQ de solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

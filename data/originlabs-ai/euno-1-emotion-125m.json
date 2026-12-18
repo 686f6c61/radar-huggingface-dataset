@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "originlabs-ai/euno-1-emotion-125m",
+  "slug": "originlabs-ai-euno-1-emotion-125m",
+  "author": "originlabs-ai",
+  "url": "https://huggingface.co/originlabs-ai/euno-1-emotion-125m",
+  "created_at": "2026-12-18T19:32:00.000Z",
+  "updated_at": "2026-12-18T19:35:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "roberta",
+    "emotion",
+    "multi-label",
+    "euno",
+    "text-classification",
+    "en",
+    "dataset:google-research-datasets/go_emotions",
+    "base_model:FacebookAI/roberta-base",
+    "base_model:finetune:FacebookAI/roberta-base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124667164,
+  "parameters_human": "124.7M",
+  "storage_bytes": 498692800,
+  "storage_human": "499 MB",
+  "context_length": null,
+  "base_model": "FacebookAI/roberta-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

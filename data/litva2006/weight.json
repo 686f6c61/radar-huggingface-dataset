@@ -44,6 +44,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Generated Nano next-byte prediction",
+      "dataset": "TinyStories held-out probe (64 windows, 4 fresh architectures)",
+      "metric": "Bits per byte (lower is better)",
+      "value": 1.614456
+    },
+    {
+      "task": "Generated Nano next-byte prediction",
+      "dataset": "WikiText-2 raw test probe (64 windows, 4 fresh architectures)",
+      "metric": "Bits per byte (lower is better)",
+      "value": 4.609564
+    }
+  ],
   "sources": []
 }

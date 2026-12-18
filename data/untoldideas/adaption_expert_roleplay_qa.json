@@ -27,8 +27,8 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "untoldideas/Adaptive-Reasoning-Intelligence",
+  "renamed_at": "2026-12-18T17:44:01.203Z",
   "benchmarks": [],
   "sources": []
 }

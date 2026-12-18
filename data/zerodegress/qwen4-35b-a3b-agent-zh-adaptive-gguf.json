@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "zerodegress/Qwen4-35B-A3B-Agent-ZH-Adaptive-GGUF",
+  "slug": "zerodegress-qwen4-35b-a3b-agent-zh-adaptive-gguf",
+  "author": "zerodegress",
+  "url": "https://huggingface.co/zerodegress/Qwen4-35B-A3B-Agent-ZH-Adaptive-GGUF",
+  "created_at": "2026-12-18T03:17:37.000Z",
+  "updated_at": "2026-12-18T03:36:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "pruning",
+    "moe",
+    "zh",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 386,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 25245712576,
+  "storage_human": "25.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

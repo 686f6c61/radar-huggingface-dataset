@@ -2,88 +2,84 @@
 
 ## Resumen
 
-`lfm25-350m-structured-output-grpo-checkpoints` es un repositorio de checkpoints de entrenamiento con GRPO (Group Relative Policy Optimization) y adaptadores LoRA sobre el modelo base `LiquidAI/LFM2.5-350M`, desarrollado por el usuario de Hugging Face minhnguyent546. No se trata de un modelo independiente, sino de una coleccion de estados de entrenamiento (adaptador, adaptador de referencia, optimizador, scheduler, estado de RNG y estado del trainer) organizados por ejecucion, cuyo objetivo es el ajuste del modelo base para tareas de generacion con salida estructurada.
+`minhnguyent546/lfm25-350m-structured-output-grpo-checkpoints` es un repositorio de adaptadores PEFT (LoRA) entrenados mediante GRPO (Group Relative Policy Optimization) sobre el modelo base `LiquidAI/LFM2.5-350M`. El objetivo declarado por el nombre del repositorio es el entrenamiento para generación de salidas estructuradas (structured output), una tarea relevante para integrar modelos pequeños en pipelines que requieren JSON, esquemas o formatos validables por máquina.
 
-El repositorio agrupa varias ejecuciones (v2, v3, v3.1 y cuatro pruebas A/B de 200 pasos con distintas configuraciones de datos y de reparto de batch en A100 y GH200) e incluye, en las carpetas A/B, registros de evaluacion de validacion en los pasos 0, 100 y 200 junto con un manifiesto de ejecucion que documenta versiones de modelo, dataset y librerias, configuracion LoRA y argumentos de entrenamiento. Los modelos fusionados (merged) se publican en repositorios separados con el patron `minhnguyent546/lfm25-350m-structured-output-grpo-<run>`.
+El modelo base, LFM2.5-350M de Liquid AI, pertenece a la familia LFM2.5 de modelos compactos con arquitectura híbrida (combinación de capas convolucionales y de atención), diseñada para inferencia eficiente en dispositivos con recursos limitados. Con 350 millones de parámetros, es un modelo de tamaño reducido orientado a despliegue en edge y entornos con poca VRAM.
 
-La relevancia de este repositorio es fundamentalmente metodologica: sirve como material reproducible para estudiar el efecto de variaciones de datos (prompts narrativos frente a control, cualificacion de prompts de entrenamiento) y de semilla sobre el rendimiento en salida estructurada con un modelo pequeno de 350M parametros. No es un artefacto pensado para despliegue directo en produccion, sino para investigacion y reproduccion de experimentos de RLHF/GRPO.
+La relevancia de este repositorio es doble: por un lado, documenta un experimento de ajuste con RL (GRPO) sobre un modelo muy pequeño para una tarea concreta; por otro, su acceso está restringido (gated) y no incluye model card con especificaciones detalladas, lo que limita su evaluación directa sin aceptar las condiciones de acceso en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LiquidAI/LFM2.5-350M; adaptadores LoRA entrenados con TRL y GRPO) |
-| Parametros totales | no disponible (el modelo base se denomina 350M) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptadores PEFT); checkpoints TRL completos con optimizador, scheduler y estado del trainer |
+| Arquitectura | Adaptador PEFT (LoRA) sobre el modelo base LiquidAI/LFM2.5-350M, que emplea arquitectura híbrida (convolucional + atención) |
+| Parametros totales | 350M en el modelo base; los parámetros del adaptador no están disponibles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptadores PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene adaptadores LoRA (libreria `peft`) sobre el modelo base `LiquidAI/LFM2.5-350M`, entrenados mediante GRPO con TRL. Cada carpeta `checkpoint-N/` almacena un checkpoint completo del trainer: el adaptador, un adaptador de referencia en `ref/`, el estado del optimizador, el scheduler, el estado de RNG y el estado del trainer, lo que permite reanudar o auditar el entrenamiento. Las carpetas de las pruebas A/B anaden registros `eval/step_*.jsonl` con evaluacion de validacion en los pasos 0, 100 y 200, y un `run_manifest.json` con versiones de modelo, dataset y librerias, configuracion LoRA y argumentos de entrenamiento.
+El repositorio contiene adaptadores PEFT (probablemente LoRA) entrenados sobre `LiquidAI/LFM2.5-350M`. El modelo base LFM2.5-350M de Liquid AI utiliza una arquitectura híbrida que combina capas convolucionales con capas de atención, un diseño orientado a reducir el coste computacional en inferencia manteniendo capacidad de modelado de secuencias. El tamaño de 350M parámetros lo sitúa en la categoría de modelos pequeños aptos para ejecución en CPU o GPUs de gama baja.
 
-Las ejecuciones documentadas incluyen: v2, v3 y v3.1 (esta ultima con registros `eval/`), y cuatro pruebas A/B de 200 pasos con semilla 42 o 2 y reparto de batch distinto segun hardware (4 x 32 en A100, 8 x 16 en GH200). Las variables experimentales son los datos de entrenamiento (v3.2 control frente a v3.3 con prompts narrativos, y v3.2 con cualificacion de prompts de entrenamiento). No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni detalles de la funcion de recompensa.
+El método de entrenamiento indicado en el nombre del repositorio es GRPO (Group Relative Policy Optimization), un algoritmo de aprendizaje por refuerzo sin modelo de recompensa separado (reward model), que compara múltiples muestras generadas por el modelo para una misma entrada y optimiza la política en función de recompensas relativas. La tarea objetivo es la generación de salidas estructuradas, lo que sugiere que la función de recompensa evalúa la validez del formato producido (por ejemplo, JSON parseable o conformidad con un esquema). No se dispone de información sobre el dataset de entrenamiento, el número de pasos, hiperparámetros ni la composición de las recompensas.
 
 ## Capacidades
 
-- Ajuste orientado a generacion con salida estructurada (structured output) sobre el modelo base LFM2.5-350M.
-- Entrenamiento con GRPO y LoRA, con adaptador de referencia separado para el calculo de recompensas relativas.
-- Reproducibilidad experimental: checkpoints completos con estado de optimizador, scheduler y RNG.
-- Evaluacion de validacion periodica en las ejecuciones A/B (pasos 0, 100 y 200).
-- Las capacidades funcionales heredadas del modelo base (generacion de texto, codigo, tool calling, multilingue) no estan documentadas en la informacion disponible.
-- No se documentan modos especiales (thinking, vision, audio) en la informacion disponible.
+- Generación de texto con el modelo base LFM2.5-350M.
+- Generación de salidas estructuradas (objetivo declarado del ajuste con GRPO), presumiblemente formatos validables como JSON.
+- Razonamiento y código: capacidades heredadas del modelo base, no documentadas en la información disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo de pensamiento (thinking): no disponible.
+- Visión o audio: no disponible.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de GRPO: reanudar el entrenamiento desde cualquier checkpoint gracias a que se conservan optimizador, scheduler y estado de RNG, util para verificar resultados publicados.
-- Investigacion sobre salida estructurada: usar las ejecuciones v2, v3 y v3.1 para estudiar como evoluciona la conformidad con esquemas JSON o formatos fijos a lo largo del entrenamiento.
-- Comparacion de estrategias de datos: las pruebas A/B (v3.2 control frente a v3.3 con prompts narrativos) permiten aislar el efecto de la formulacion de los prompts sobre el rendimiento.
-- Auditoria de hiperparametros: el `run_manifest.json` de cada carpeta A/B documenta configuracion LoRA y argumentos de entrenamiento, lo que facilita la trazabilidad en publicaciones y revisiones.
-- Ajuste fino de modelos pequenos en hardware modesto: al tratarse de LoRA sobre un modelo de 350M, es viable experimentar en una unica GPU, incluidas GPUs de consumo.
-- Punto de partida para adaptaciones propias: los adaptadores y los modelos fusionados publicados en repositorios separados permiten partir de una politica ya entrenada con GRPO en lugar de entrenar desde cero.
-- Docencia y formacion: el repositorio ilustra de forma completa el ciclo de vida de un entrenamiento TRL con GRPO, incluidos checkpoints intermedios y evaluacion.
+- Extracción de datos estructurados en pipelines de ingesta: el adaptador está entrenado específicamente para producir salidas estructuradas, por lo que puede emplearse para convertir texto libre en JSON validable antes de insertarlo en una base de datos o cola de mensajes.
+- Validación de formularios y respuestas de API: al forzar formatos estructurados, el modelo puede actuar como capa de normalización entre entradas de usuario y esquemas de backend, reduciendo errores de parseo.
+- Clasificación con salida tipada: en lugar de texto libre, el modelo puede devolver etiquetas y campos con un esquema fijo, útil en tareas de enrutamiento de tickets o moderación.
+- Prototipado de agentes ligeros en edge: con 350M parámetros, el modelo cabe en entornos con poca VRAM y puede ejecutarse localmente para tareas de extracción de parámetros en asistentes de voz o dispositivos embebidos.
+- Generación de respuestas con esquema en entornos de bajo coste: para aplicaciones donde no se justifica un modelo grande, un ajuste GRPO sobre un modelo de 350M puede ofrecer salidas conformes a esquema con menor latencia.
+- Investigación en RL para modelos pequeños: el repositorio sirve como referencia reproducible de un pipeline GRPO aplicado a structured output, útil para estudiar la eficacia de RL en modelos de menos de 1B parámetros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de evaluacion son los registros `eval/step_*.jsonl` de las carpetas A/B (validacion en los pasos 0, 100 y 200), cuyo contenido numerico no se detalla en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del modelo base (350M parametros), la inferencia en precision completa o cuantizada cabe previsiblemente en GPUs de consumo, aunque no se confirma en la informacion disponible.
-- GPU empleadas en el entrenamiento documentado: A100 (reparto de batch 4 x 32) y GH200 (reparto 8 x 16), segun las carpetas A/B.
-- GPU de consumo: probablemente viable para el ajuste LoRA de un modelo de 350M, aunque no se aportan cifras concretas.
-- Opciones de despliegue: los adaptadores son compatibles con `peft`; para los modelos fusionados publicados por separado se puede considerar vLLM, llama.cpp, Ollama o TGI, sin confirmacion en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de 350M parámetros en FP16 requiere aproximadamente 0,7 GB de pesos, y en cuantización de 4 bits alrededor de 0,2-0,3 GB, aunque estos cálculos no están confirmados por la model card.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del modelo base (350M), pero no hay confirmación en la información disponible.
+- Opciones de despliegue: no disponible. Al tratarse de adaptadores PEFT, el despliegue requeriría cargar el modelo base LFM2.5-350M y aplicar los adaptadores; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| lfm25-350m-structured-output-grpo-checkpoints (este) | 350M (base) | no disponible | Checkpoints GRPO + LoRA para salida estructurada | no disponible | Hugging Face |
-| LiquidAI/LFM2.5-350M (modelo base) | 350M | no disponible | Modelo base preentrenado | no disponible | Hugging Face |
-| Modelos fusionados `minhnguyent546/lfm25-350m-structured-output-grpo-<run>` | 350M | no disponible | Adaptadores fusionados listos para inferencia | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| minhnguyent546/lfm25-350m-structured-output-grpo-checkpoints | 350M (base) + adaptador PEFT | No disponible | No disponible | Gated (requiere aceptar condiciones) |
+| LiquidAI/LFM2.5-350M (modelo base) | 350M | No disponible | No disponible | Público en Hugging Face |
+| Alternativas de ~350M para structured output | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo con alternativas de la misma categoria en la informacion proporcionada.
+No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No es un modelo listo para inferencia directa: contiene checkpoints de entrenamiento con adaptadores LoRA, no pesos fusionados; para uso practico deben emplearse los repositorios de modelos fusionados.
-- Licencia no especificada: la ausencia de licencia explicita impide asumir permisos de uso comercial; debe consultarse el repositorio del modelo base y el del autor.
-- Idiomas soportados no documentados: no se puede garantizar cobertura multilingue.
-- Sin datos de benchmarks: no hay evidencia publicada del rendimiento final en tareas de salida estructurada ni de la tasa de conformidad con esquemas.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje pequenos; no se documentan mitigaciones.
-- Sesgos: no documentados en la informacion disponible.
-- Contexto: la longitud de contexto del modelo base no se detalla, lo que limita la planificacion de casos con entradas largas.
-- Naturaleza experimental: las ejecuciones A/B son de solo 200 pasos, por lo que las conclusiones sobre las variantes de datos deben tratarse como preliminares.
-- Fechas del repositorio: creado y actualizado el 2026-12-09, con 0 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad.
+- Acceso restringido (gated): el repositorio requiere aceptar condiciones en Hugging Face antes de poder descargarlo, lo que condiciona su uso en producción y su reproducibilidad.
+- Ausencia de model card: no se documentan licencia, idiomas, contexto, datos de entrenamiento ni hiperparámetros, lo que impide evaluar su idoneidad para uso comercial.
+- Tamaño reducido del modelo base: con 350M parámetros, es esperable una capacidad limitada de razonamiento complejo y de generalización fuera de la distribución de entrenamiento, aunque esto no está cuantificado en la información disponible.
+- Riesgo de alucinación: no evaluado; los modelos pequeños suelen presentar mayor tasa de errores factuales, pero no hay datos que lo confirmen para este ajuste.
+- Sesgos conocidos: no disponible.
+- Restricciones de licencia para uso comercial: no disponible; al ser un adaptador sobre un modelo base, las condiciones del modelo base (LiquidAI/LFM2.5-350M) también aplicarían y no están documentadas aquí.
+- Caveat de producción: al ser un repositorio de checkpoints de un experimento de investigación (nombre con "checkpoints" y "grpo"), no hay garantía de estabilidad, versionado ni soporte.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/minhnguyent546/lfm25-350m-structured-output-grpo-checkpoints
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-350M
-- Modelos fusionados (patron de nombre): https://huggingface.co/minhnguyent546/lfm25-350m-structured-output-grpo-v2 (y equivalentes para v3, v3.1, etc.)
-- Libreria PEFT: https://github.com/huggingface/peft
-- Libreria TRL: https://github.com/huggingface/trl

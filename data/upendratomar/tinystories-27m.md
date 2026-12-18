@@ -2,85 +2,85 @@
 
 ## Resumen
 
-TinyStories 27M (llama2.c) es un modelo de lenguaje de 27 millones de parámetros entrenado desde cero por UpendraTomar sobre el conjunto de datos TinyStories, utilizando la implementación en C de Andrej Karpathy, llama2.c. Se trata de un modelo base de estilo Llama, diseñado exclusivamente para continuar texto de cuentos infantiles cortos, no para dialogar ni seguir instrucciones.
+TinyStories 27M es un modelo de lenguaje de 27 millones de parametros entrenado desde cero por UpendraTomar sobre el dataset TinyStories, utilizando la implementacion de referencia llama2.c de Andrej Karpathy. Se trata de un modelo base (no ajustado para instrucciones ni para conversacion) especializado en continuar textos narrativos infantiles breves en ingles. Su arquitectura es un transformer estilo Llama con 8 capas, dimension de 512, 8 cabezas de atencion, ventana de contexto de 256 tokens y vocabulario de 4096 tokens.
 
-El modelo es relevante como ejemplo didáctico de entrenamiento reproducible de bajo coste: se entrenó en una GPU de portátil (RTX 4050 Laptop) durante aproximadamente 3,5 horas, con 20.000 iteraciones de 32.768 tokens cada una. Su arquitectura es deliberadamente pequeña (8 capas, dimensión 512, 8 cabezas, contexto de 256 tokens y vocabulario de 4.096 tokens), lo que lo convierte en un caso práctico para estudiar el pipeline completo de llama2.c, desde la tokenización hasta la inferencia en CPU.
-
-No obstante, sus capacidades son muy limitadas y su uso en producción real es prácticamente nulo fuera de experimentación educativa. La licencia MIT y la disponibilidad de los pesos en formato nativo de llama2.c facilitan su inspección y reproducción.
+El modelo es relevante como referencia educativa y de investigacion: reproduce a escala minima el flujo completo de entrenamiento de un LLM (tokenizador, entrenamiento, checkpoint y exportacion a formato binario de llama2.c), y cabe en cualquier GPU de consumo. El entrenamiento se realizo en una RTX 4050 Laptop durante aproximadamente 3,5 horas, procesando 655 millones de tokens (alrededor de 0,68 pasadas sobre los datos de entrenamiento). Su licencia MIT permite uso y modificacion sin restricciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo Llama (8 capas, dim 512, 8 cabezas) |
-| Parametros totales | 27 millones (aproximado, según nombre del modelo) |
+| Arquitectura | Transformer estilo Llama (decoder-only), 8 capas, dim 512, 8 cabezas |
+| Parametros totales | 27 millones |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | no disponible (pesos en punto flotante; sin variantes GGUF publicadas) |
-| Idiomas soportados | no disponible (entrenado presumiblemente en inglés, no declarado) |
+| Tipos de cuantizacion | no disponible (pesos en float32; llama2.c permite cuantizacion int8 en run.c) |
+| Idiomas soportados | ingles (dataset TinyStories); no se declaran otros idiomas |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pt) y formato binario llama2.c (model.bin) |
+| Formato de pesos | PyTorch (.pt) y formato binario de llama2.c (model.bin); tokenizador SentencePiece (tok4096.model) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de llama2.c: un transformer decoder-only con 8 capas, dimensión de modelo 512, 8 cabezas de atención, contexto máximo de 256 tokens y vocabulario de 4.096 tokens. No incorpora innovaciones como atención lineal, decodificación especulativa ni mezcla de expertos; es una implementación estándar y minimalista.
+El modelo sigue la arquitectura Llama con normalizacion RMSNorm, activacion SwiGLU, embeddings rotatorios (RoPE) y atencion causal estandar, implementada en llama2.c. El vocabulario de 4096 tokens se obtuvo con un tokenizador SentencePiece propio (tok4096.model), que debe colocarse en `llama2.c/data/` para la inferencia.
 
-El entrenamiento se realizó desde cero sobre el dataset roneneldan/TinyStories, con 20.000 iteraciones de 32.768 tokens por iteración (aproximadamente 655 millones de tokens procesados en total). Se ejecutó en una RTX 4050 Laptop GPU durante unas 3,5 horas. La pérdida final fue de 1,1294 en entrenamiento y 1,1226 en validación (por token, con vocabulario de 4.096). No se documenta el uso de RLHF, DPO ni ajuste por instrucciones; es un modelo base puro.
+El entrenamiento se realizo desde cero (sin inicializacion desde pesos preentrenados) durante 20.000 iteraciones con 32.768 tokens por iteracion, procesando un total de 655 millones de tokens sobre el dataset TinyStories (aproximadamente 4,97 millones de historias, 978 millones de tokens, de los cuales 958 millones son de entrenamiento y 19,7 millones de validacion). La perdida final fue de 1,1294 en entrenamiento y 1,1226 en validacion (por token, con vocabulario de 4096). No se aplicaron tecnicas de RLHF, DPO ni ajuste por instrucciones.
 
 ## Capacidades
 
-- Generación de texto: continúa cuentos infantiles cortos y simples a partir de un prefijo.
-- No sigue instrucciones ni mantiene formato de chat; es un modelo base.
-- No dispone de tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agente.
-- Capacidades multilingües: no declaradas; probablemente limitadas al inglés de TinyStories.
-- No tiene modo de razonamiento (thinking), visión ni audio.
-- Calidad narrativa limitada: pierde la coherencia de personajes en textos largos y a veces produce frases fluidas pero ilógicas.
+- Generacion de texto narrativo breve en ingles: continuacion de historias infantiles sencillas con vocabulario limitado.
+- Modelo base sin ajuste por instrucciones: no responde a ordenes ni mantiene conversaciones.
+- No dispone de soporte de tool calling ni function calling.
+- No dispone de capacidades de agentes ni de razonamiento multi-paso.
+- Sin capacidades multilingues declaradas: el entrenamiento se limita a TinyStories en ingles.
+- Sin modo de razonamiento (thinking), vision ni audio.
+- Capacidad de continuacion autoregresiva con temperatura y top-k configurables (por ejemplo, temperatura 0,7 y top_k 40 en los ejemplos de la model card).
 
 ## Casos de uso
 
-- Docencia y experimentación con llama2.c: permite reproducir el pipeline completo de entrenamiento e inferencia en hardware modesto, ideal para cursos de sistemas de IA.
-- Inferencia en CPU y dispositivos embebidos: con 27M parámetros y contexto de 256 tokens, puede ejecutarse en CPU con `run.c` o `sample.py` sin GPU.
-- Generación de cuentos infantiles sintéticos: útil para crear datos de ejemplo o aumentar corpus de cuentos muy simples en tareas de investigación.
-- Pruebas de tokenizadores y pipelines de preprocesado: el tokenizador `tok4096.model` sirve para validar flujos de tokenización de vocabulario reducido.
-- Benchmarking de infraestructura ligera: sirve como carga de trabajo mínima para medir latencia y throughput en entornos de bajo consumo.
-- Estudio de curvas de pérdida y checkpoints: los checkpoints en los pasos 7.000 y 20.000 permiten analizar la evolución del aprendizaje en modelos pequeños.
+- Investigacion educativa sobre entrenamiento de LLM: sirve para estudiar el ciclo completo de entrenamiento desde cero (tokenizacion, bucle de entrenamiento, evaluacion de perdida) en una GPU de consumo, con coste computacional minimo.
+- Generacion de cuentos infantiles sinteticos: el modelo produce historias breves y coherentes a nivel de frase con un prompt como "Once upon a time", util para generar datos sinteticos de texto simple para experimentos de destilacion o augmentacion.
+- Pruebas de infraestructura de inferencia: por su tamano reducido y el formato model.bin de llama2.c, permite validar pipelines de despliegue (run.c, sample.py) en CPU sin necesidad de GPU.
+- Benchmark de tokenizadores y arquitecturas a escala pequena: comparar configuraciones (dim, capas, vocabulario) en experimentos controlados con el dataset TinyStories como referencia reproducible.
+- Demostraciones interactivas en navegador: el autor publica un Space de Hugging Face para probar la generacion en el navegador, adecuado para divulgacion.
+- Estudio de fenomenos de escala: analizar como emergen o no capacidades linguisticas basicas (coherencia local, repeticion, perdida de personajes) con solo 27 millones de parametros y 0,68 epocas de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Solo se documentan las pérdidas de entrenamiento y validación (1,1294 y 1,1226 por token respectivamente).
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida por token: 1,1294 en entrenamiento y 1,1226 en validacion (vocabulario de 4096 tokens).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en punto flotante de 32 bits (27M parámetros); el repositorio ocupa 0,9 GB incluyendo checkpoints.
-- GPU recomendadas: cualquier GPU consumer; el propio autor entrenó en una RTX 4050 Laptop. Para inferencia basta CPU.
-- Cabe en cualquier GPU consumer e incluso en CPU y dispositivos de bajos recursos.
-- Opciones de despliegue: llama2.c (`sample.py`, `run.c`); no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles de forma oficial; por el tamaño, la inferencia en CPU es viable con latencias bajas para secuencias de hasta 256 tokens.
+- VRAM estimada para inferencia: inferior a 1 GB en float32 (27 millones de parametros, aproximadamente 108 MB de pesos) mas el estado de la cache KV para 256 tokens de contexto; el repositorio ocupa 0,9 GB por incluir checkpoints y resultados.
+- GPU recomendadas: cualquier GPU de consumo; el entrenamiento se realizo en una RTX 4050 Laptop. Para inferencia basta CPU.
+- Cabe en cualquier GPU de consumo y tambien en CPU, como muestra el comando de ejemplo con `--device=cpu`.
+- Opciones de despliegue: llama2.c (`sample.py` para el checkpoint .pt y `run.c` para model.bin), ademas del Space de demostracion en Hugging Face. No se indica soporte de vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| TinyStories 27M (llama2.c) | 27M | 256 | MIT | Pesos en HF (.pt y .bin) |
-| TinyStories 1M-33M (variantes de Karpathy) | 1M-33M | 256-512 | MIT | Repositorio llama2.c |
-| Modelos TinyStories en HF de otros autores | ~10M-50M | variable | variable | HF |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TinyStories 27M (este modelo) | 27M | 256 | TinyStories, desde cero, 655M tokens | MIT | Hugging Face, llama2.c |
+| TinyStories 1M-33M (variantes de referencia de llama2.c) | 1M-33M | 256 | TinyStories, desde cero | MIT | Repositorio llama2.c |
+| GPT-2 small | 124M | 1024 | WebText, desde cero | MIT | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada para establecer diferencias de rendimiento con alternativas.
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada; la comparacion se limita a parametros, contexto, origen de datos y licencia.
 
 ## Limitaciones y advertencias
 
-- Solo escribe cuentos infantiles simples; no sigue instrucciones ni mantiene conversaciones.
-- Pierde la coherencia de personajes en textos largos y puede generar frases fluidas pero ilógicas.
-- Contexto muy limitado (256 tokens), insuficiente para documentos o diálogos extensos.
-- Idiomas soportados no declarados; probablemente limitado al inglés de TinyStories.
-- Riesgo alto de alucinación y contenido sin sentido fuera de su dominio.
-- Licencia MIT permite uso comercial, pero la calidad del modelo hace inviable su uso en producción real.
-- No hay cuantizaciones publicadas ni integración con frameworks de serving estándar.
+- Escribe unicamente historias infantiles sencillas en ingles; no sigue instrucciones ni mantiene conversaciones.
+- Pierde el seguimiento de personajes en historias largas y a veces genera frases fluidas pero ilogicas, segun la propia model card.
+- Ventana de contexto muy limitada (256 tokens), lo que restringe la coherencia a nivel de parrafo.
+- Entrenamiento incompleto: solo 0,68 pasadas sobre los datos de entrenamiento (655M de 958M tokens), por lo que el modelo no ha visto el dataset completo.
+- Riesgo de alucinacion y de repeticiones propias de un modelo base pequeno sin ajuste.
+- Sesgos: no se documentan sesgos especificos; al entrenarse solo con TinyStories, el dominio y el estilo estan fuertemente sesgados hacia narrativa infantil.
+- Licencia MIT: sin restricciones para uso comercial, pero el modelo no es apto para tareas de produccion que requieran instrucciones o fiabilidad.
+- No se declaran idiomas soportados en los metadatos; el uso en castellano no esta respaldado por el entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/UpendraTomar/tinystories-27m
-- Repositorio llama2.c: https://github.com/karpathy/llama2.c
-- Notas y código del experimento: https://github.com/upendra-sin1100/tinystories-gpt-from-scratch
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/UpendraTomar/tinystories-demo
+- Codigo y notas del experimento: https://github.com/upendra-sin1100/tinystories-gpt-from-scratch
+- llama2.c (Karpathy): https://github.com/karpathy/llama2.c
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories

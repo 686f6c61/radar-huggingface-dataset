@@ -2,89 +2,92 @@
 
 ## Resumen
 
-Chameleon es un modelo de lenguaje cuantizado en formato GGUF, publicado por el usuario 8-momo-8, que se presenta como una versión optimizada de Qwen4-35B-A3B. El autor lo describe como un modelo orientado a velocidad y a tool calling paralelo con razonamiento reducido ("low-thinking"), con inspiración declarada en Swift y DeepSeek. Se distribuye en dos variantes: una cuantización mixta de la familia IQ3_S (denominada GSQ) y una variante UD-Q4_K_XL, ambas con proyector de visión (mmproj) como archivo auxiliar.
+Chameleon es una versión cuantizada del modelo Qwen4-35B-A3B, publicada por el usuario 8-momo-8 en Hugging Face bajo licencia Apache 2.0. Según la model card, se trata de un merge entre la base Qwen GSQ y un adaptador LoRA, orientado a velocidad y a tool calling paralelo con razonamiento reducido ("low-thinking"), con inspiración declarada en Swift y DeepSeek. El repositorio incluye dos variantes en formato GGUF: una GSQ con cuantización mixta de familia IQ3_S y una variante UD-Q4_K_XL.
 
-El modelo se construye fusionando una base denominada Qwen GSQ con un adaptador LoRA suministrado, e incorpora tablas de n-gramas y PLE embebidas en el propio GGUF. La ficha del autor incluye mediciones detalladas de velocidad con un motor específico (un fork de Gufo) y un paquete de borrador especulativo DFlash2, pero deja explícitamente pendientes las evaluaciones de código (HumanEval, LiveCodeBench) y el subconjunto de SWE-bench. La relevancia actual es limitada: el repositorio registra cero descargas y cero "likes", y la información pública disponible es escasa más allá de la model card.
+El modelo tiene 56.376.690.560 parámetros totales según los metadatos del Hub y una arquitectura MoE (el nombre indica 35B de parámetros activos sobre una base A3B), aunque la model card no detalla la arquitectura interna ni la longitud de contexto. El repositorio ocupa 153,4 GB e incluye proyectores de visión (mmproj) para ambas variantes, un drafter DFlash2 para decodificación especulativa y herramientas NPU.
+
+Su relevancia es limitada pero específica: está pensado y medido exclusivamente en un sistema AMD Strix Halo (Ryzen AI MAX+ 395, 128 GiB de memoria unificada), con un fork propio del motor Gufo. Es un artefacto de nicho para despliegue local en hardware AMD con memoria unificada, no un modelo de propósito general con benchmarks públicos comparables.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y componentes SSM; inferida del nombre base Qwen4-35B-A3B y de los tensores `ssm_*` presentes en el GGUF. Detalle completo no disponible |
-| Parámetros totales | 35B (según el nombre del modelo base Qwen4-35B-A3B); no confirmado en la model card |
-| Parámetros activos | 3B (según el sufijo A3B del nombre base); no confirmado en la model card |
-| Longitud de contexto | 65536 tokens (valor usado en el ejemplo de serving con `-c 65536`); máximo nativo no disponible |
-| Tipos de cuantización | GSQ: IQ3_S mixto (file_type 26), con IQ3_XXS, IQ2_S, IQ2_XXS, IQ2_XS, IQ1_M; UD-Q4: UD-Q4_K_XL mixto (file_type 15), con Q4_K, Q5_K, Q6_K, Q8_0, IQ4_NL |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | MoE (según el nombre, base Qwen4-35B-A3B); detalles internos no disponibles |
+| Parámetros totales | 56.376.690.560 |
+| Parámetros activos | no disponible (el nombre sugiere 3B activos, sin confirmar en la model card) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | GSQ: mixta IQ3_S/IQ3_XXS/IQ2_S/IQ2_XXS/IQ2_XS/IQ1_M con BF16, Q5_K, Q4_K, Q6_K, IQ4_XS y Q8_0; UD-Q4: mixta Q4_K/Q5_K/Q6_K/Q8_0/IQ4_NL/F16 |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (912 tensores por variante) + mmproj GGUF para visión + paquete DFlash2 `.pack` |
+| Formato de pesos | GGUF (912 tensores por variante), con proyectores mmproj BF16/F16 |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura de forma directa. Los nombres de los tensores del GGUF (`attn_qkv_gate`, `ssm_in`, `ssm_out`, `ssm_beta_alpha`, expertos enrutados `*_exps`, expertos compartidos) indican una arquitectura híbrida con atención, capas de espacio de estados (SSM) y mezcla de expertos. El modelo se describe como una fusión de una base "Qwen GSQ" con un adaptador LoRA suministrado, más tablas de n-gramas y PLE embebidas en cada archivo GGUF. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+La model card no describe en detalle la arquitectura interna. El nombre del modelo y las referencias a tensores `ssm_out` y `ssm_beta_alpha` en la tabla de cuantización indican la presencia de capas SSM (state space model) junto con atención y expertos enrutados, lo que apunta a una arquitectura híbrida MoE con componentes SSM, coherente con el nombre Qwen4-35B-A3B. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-La innovación técnica destacable es la cuantización mixta por rol de capa: en la variante GSQ los expertos enrutados usan predominantemente IQ3_S mientras las proyecciones de atención y SSM mantienen BF16 o Q5_K/Q4_K/Q6_K, y los expertos compartidos Q8_0. La variante UD-Q4 usa Q4_K/Q5_K en expertos y Q8_0 en las capas densas. El autor publica además un censo completo de tipos de tensor y hashes SHA-256 de cada archivo. Para decodificación especulativa se proporciona un paquete DFlash2 (`dflash2-q4_0-sel4.pack`, 222 MB) y un conjunto de programas de prefill para NPU.
+El proceso de construcción sí está documentado: se fusiona una base Qwen GSQ con un adaptador LoRA suministrado, y se publican dos variantes cuantizadas (GSQ y UD-Q4_K_XL). La model card menciona un drafter DFlash2 para decodificación especulativa y un conjunto de programas NPU para offload de prefill, pero no se describen innovaciones arquitectónicas propias del modelo más allá de la cuantización y del fork del motor.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés.
-- Generación de código (etiquetado como `code` en los tags del repositorio).
-- Tool calling paralelo, con modo de razonamiento reducido ("low-thinking") según la descripción del autor.
-- Sesiones agénticas interactivas con herramientas (se mencionan sesiones con OpenCode, aunque el texto de la model card está truncado).
-- Capacidad de visión mediante el proyector mmproj incluido, aunque el autor advierte que no se ejercitó en los benchmarks de texto y recomienda una prueba de humo antes de declarar resultados de visión.
-- Modo de razonamiento configurable: el autor reporta suites separadas para "thinking-off" y "thinking-on" con `reasoning_effort: "xhigh"`.
-- Decodificación especulativa mediante el paquete DFlash2.
+- Generación de código: la model card reporta HumanEval 160/164.
+- Tool calling paralelo, con optimización explícita para "low-thinking parallel tool calling".
+- Capacidades de visión mediante los proyectores mmproj incluidos (BF16 en la variante GSQ, F16 en la variante UD).
+- Razonamiento de varios pasos con modo de razonamiento reducido ("low-thinking").
+- Decodificación especulativa mediante el drafter DFlash2 incluido en el repositorio.
+- Soporte multilingüe: solo inglés declarado.
+- No se documentan capacidades de audio ni modo thinking extendido más allá de la referencia a "low-thinking".
 
 ## Casos de uso
 
-- Agentes de código interactivos: el modelo está diseñado para sesiones agénticas multi-paso con tool calling paralelo y contexto de hasta 65536 tokens, lo que permite mantener el estado de una sesión de edición de código prolongada.
-- Asistente de programación en IDE: la etiqueta `code` y el soporte de tool calling permiten integrarlo en flujos tipo OpenCode o similares para autocompletado, refactorización y ejecución de comandos.
-- Servicio de inferencia en local con cuantización agresiva: la variante GSQ (57,6 GB) y la UD-Q4 (36,2 GB) permiten desplegar un modelo de 35B en hardware con memoria limitada, sacrificando precisión en los expertos enrutados.
-- Prefill acelerado en NPU: el autor incluye programas de prefill para NPU (`dflash2/npu-tools/`) y reporta 3746,30 tok/s de prefill a 8192 tokens con el motor Gufo, útil en escenarios de prompts largos.
-- Evaluación de cuantizaciones mixtas: el repositorio publica el censo de tipos de tensor y los hashes, lo que lo hace útil como caso de estudio para investigadores que comparan estrategias de cuantización por rol de capa.
-- Despliegue con visión en tareas de inspección de imágenes: el proyector mmproj está incluido y el motor Gufo lo autodescubre, aunque el autor no ha validado resultados de visión.
+- Asistente de código en local: el modelo puede integrarse en editores o pipelines de CI/CD para autocompletado y revisión de código, aprovechando el tool calling paralelo y el resultado de HumanEval reportado (160/164).
+- Agentes con múltiples herramientas: el soporte de tool calling paralelo y el modo "low-thinking" lo hacen adecuado para orquestación de agentes donde la latencia importa más que el razonamiento profundo.
+- Despliegue en hardware AMD Strix Halo: es el escenario para el que fue medido; con 128 GiB de memoria unificada y el fork de Gufo, puede ejecutarse con offload de prefill a NPU.
+- Procesamiento de documentos con visión: los proyectores mmproj permiten tareas de imagen a texto (descripción de capturas, extracción de información de documentos escaneados) en inglés.
+- Experimentación con cuantizaciones mixtas: el repositorio publica el censo completo de tipos de tensor por variante, útil para investigar el impacto de cuantizaciones IQ3/IQ2 en modelos MoE híbridos.
+- Evaluación de decodificación especulativa: el drafter DFlash2 incluido permite reproducir y medir ganancias de velocidad en entornos locales.
 
 ## Benchmarks y rendimiento
 
-El autor solo publica mediciones de velocidad con el motor Gufo, el paquete DFlash2 y NPU activada (`gufo bench -p 8192 -n 128 -r 1`):
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| HumanEval | 160/164 | Reportado en la model card como resultado final |
+| LiveCodeBench-25 | Empate en xhigh y low | Sin cifra numérica publicada |
+| SWE-bench (subconjunto) | Sin puntuación | La evaluación con Docker se detuvo a petición del autor, sin reclamar resultado |
 
-| Modelo | Prefill pp8192 | Decode tg128 | Aceptación DFlash2 |
-|---|---:|---:|---:|
-| Chameleon (GSQ) | 3746,30 tok/s | 87,99 tok/s | 62/97 (63,9%) |
-
-El propio autor advierte que la cifra de decode tg128 es un benchmark sintético a 8192 tokens de contexto y no representa el rendimiento en sesiones agénticas. Las puntuaciones de HumanEval, LiveCodeBench y el subconjunto de SWE-bench están declaradas como pendientes en la model card. No se han publicado resultados de benchmarks de calidad (MMLU, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de MMLU, GSM8K ni otros benchmarks estándar en la información disponible. Las mediciones de velocidad se realizaron en un sistema AMD Strix Halo (Ryzen AI MAX+ 395, gfx1151, ROCm/HIP, 128 GiB de memoria unificada) con el fork de Gufo y el drafter DFlash2; la propia model card advierte de que esas cifras no son transferibles a otras GPU ni a ejecución solo en CPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 58 GB para la variante GSQ (archivo de 57,57 GB) y aproximadamente 36 GB para la variante UD-Q4 (archivo de 36,24 GB), más el proyector de visión (unos 0,9 GB) y el paquete DFlash2 (222 MB).
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, la variante UD-Q4 encaja en GPUs de 48 GB (A6000, L40S) y la GSQ requiere 80 GB (A100, H100) o reparto entre varias GPU.
-- GPU de consumo: la variante UD-Q4 no cabe en una RTX 4090 (24 GB) sin descarga a memoria del sistema; la GSQ tampoco. No hay datos de despliegue en consumer GPU.
-- Opciones de despliegue: el autor solo documenta el motor Gufo (fork `GSQ-RCO-fork`, rama `gsq-rco-iq3`, tag `v0.42.0-gsq-rco.1`) con soporte de prefill en NPU y decodificación especulativa DFlash2. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 3746,30 tok/s a 8192 tokens y decode de 87,99 tok/s en benchmark sintético con aceptación de borrador del 63,9%. El rendimiento en sesiones agénticas se registra por petición en `results/per-task/`, pero el resumen está truncado en la model card.
+- VRAM/memoria estimada: la variante GSQ ocupa 57,57 GB en un solo archivo GGUF; la variante UD-Q4 ocupa 36,24 GB. Los proyectores de visión añaden unos 0,9 GB.
+- GPU recomendadas: el autor solo documenta ejecución en AMD Ryzen AI MAX+ 395 (gfx1151, RDNA 3.5 integrada) con 128 GiB de memoria unificada y backend ROCm/HIP.
+- GPU de consumo: la variante UD-Q4 (36,24 GB) no cabe en GPU de consumo de 24 GB; la GSQ (57,57 GB) tampoco. No hay datos de ejecución en RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: el motor de referencia es el fork de Gufo (rama `gsq-rco-iq3`). La model card indica que los archivos son GGUF estándar y pueden ejecutarse con otros motores compatibles con GGUF en otras GPU, aunque no se han publicado mediciones en ellos. No se documenta compatibilidad con vLLM, TGI, Ollama o llama.cpp.
+- Latencia y throughput: no se publican cifras concretas en la información disponible; la model card remite al documento de resultados de velocidad en la rama del fork de Gufo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Chameleon (GSQ) | 35B (3B activos, según nombre base) | 65536 | Apache 2.0 | GGUF en HF, 0 descargas | Cuantización IQ3_S mixta, motor Gufo |
-| Chameleon (UD-Q4) | 35B (3B activos, según nombre base) | 65536 | Apache 2.0 | GGUF en HF, 0 descargas | Cuantización UD-Q4_K_XL mixta |
-| Qwen4-35B-A3B (base declarada) | 35B (3B activos) | No disponible | No disponible | No disponible | Modelo base citado por el autor; no se aportan enlaces ni datos verificables |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No se han proporcionado datos de modelos comparables |
+| Chameleon (este modelo) | 56,4B totales (MoE) | no disponible | Apache 2.0 | GGUF en Hugging Face | Medido solo en Strix Halo con fork de Gufo |
+| Qwen4-35B-A3B (base declarada) | ~35B (A3B) | no disponible | no disponible | no disponible en esta búsqueda | Base sobre la que se construye el merge |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+
+No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría; los datos de la base Qwen4-35B-A3B no aparecen en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio con cero descargas y cero "likes": no hay evidencia de uso ni validación por la comunidad.
-- El modelo base citado ("Qwen4-35B-A3B") no se acompaña de enlace ni de datos verificables; la procedencia exacta de los pesos y del adaptador LoRA solo se referencia a un archivo interno (`results/PUBLICATION_RECORD.md`) no incluido en la información disponible.
-- Las evaluaciones de calidad de código (HumanEval, LiveCodeBench) y el subconjunto de SWE-bench están pendientes según el propio autor.
-- La capacidad de visión no se ha validado: los benchmarks de texto se ejecutaron sin mmproj y el autor recomienda una prueba de humo antes de declarar resultados.
-- El modelo solo declara soporte de inglés.
-- La cuantización GSQ usa tipos de muy baja precisión (IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S) en algunos expertos enrutados, lo que puede degradar la calidad de forma no cuantificada.
-- El único motor documentado es un fork propio (Gufo); no hay garantías de compatibilidad con motores estándar como llama.cpp, vLLM u Ollama.
-- La licencia Apache 2.0 se declara tanto en la metadata del repositorio como en la del GGUF, pero la cadena de procedencia de los pesos base y del LoRA no está documentada públicamente en la información disponible.
-- Riesgo de alucinación y sesgos: no disponible; no se han publicado evaluaciones al respecto.
+- Sesgos conocidos: no documentados en la model card; al estar entrenado solo en inglés, el rendimiento en otros idiomas no está garantizado.
+- Riesgo de alucinación: no evaluado ni documentado.
+- Limitaciones de contexto e idioma: solo se declara inglés; la longitud de contexto no está especificada.
+- Licencia: Apache 2.0 según la model card y los metadatos GGUF, lo que permite uso comercial, pero la procedencia exacta de la base y del adaptador LoRA debe verificarse en `results/PUBLICATION_RECORD.md`.
+- Caveat de producción: las mediciones de velocidad solo aplican a Strix Halo con el fork de Gufo; el rendimiento en otras GPU o en CPU no está caracterizado.
+- La evaluación de SWE-bench se detuvo sin puntuación, por lo que no hay evidencia publicada de rendimiento en tareas de ingeniería de software reales.
+- El repositorio es de un autor individual (8-momo-8) con 307 descargas y 0 likes en el momento de la consulta; la madurez y el soporte del proyecto son limitados.
+- El tamaño del repo (153,4 GB) incluye múltiples variantes, shards y herramientas; hay que seleccionar cuidadosamente los archivos necesarios.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/8-momo-8/chameleon
-- Motor Gufo (fork GSQ-RCO): https://github.com/8-momo-8/GSQ-RCO-fork (rama `gsq-rco-iq3`, tag `v0.42.0-gsq-rco.1`, commit `0f2b4e11`)
-- No se han encontrado otros enlaces (papers, blogs, demos) en la información proporcionada.
+- Hugging Face: https://huggingface.co/8-momo-8/chameleon
+- Fork del motor Gufo (rama `gsq-rco-iq3`): https://github.com/8-momo-8/GSQ-RCO-fork/tree/gsq-rco-iq3
+- Documento de resultados de velocidad: https://github.com/8-momo-8/GSQ-RCO-fork/blob/gsq-rco-iq3/docs/chameleon-speed-results.md

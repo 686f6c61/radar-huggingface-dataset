@@ -2,79 +2,81 @@
 
 ## Resumen
 
-Prometheon Proof Model 001 es un modelo de lenguaje decoder-only de 336,128,000 parámetros entrenado desde cero por Prometheon SI (American Business Capital Group, Inc.). Se trata de un modelo base, no de un asistente ajustado por instrucciones: el autor lo presenta explícitamente como una prueba de concepto que demuestra la cadena completa de entrenamiento (tokenizador propio, corpus propio, inicialización aleatoria y entrenamiento completo) sin reutilizar pesos de terceros.
+Prometheon Proof Model 001 es un modelo de lenguaje decoder-only de 336.128.000 parámetros desarrollado y entrenado desde cero por Prometheon SI (American Business Capital Group, Inc.). Se trata de un modelo base (no ajustado para instrucciones) cuyo propósito declarado es demostrar la cadena completa de entrenamiento from-scratch: inicialización aleatoria, tokenizador propio (BPE con vocabulario de 32.000 tokens) y corpus propio denominado archive-batch-001.
 
-La arquitectura es un transformer decoder-only convencional de 24 capas, dimensión de modelo 1024, 16 cabezas de atención y una ventana de contexto de 1024 tokens. Incorpora embeddings de token y de posición aprendidos, con la cabeza de salida atada a los embeddings de token. El tokenizador es un BPE propio con vocabulario de exactamente 32.000 tokens.
+La arquitectura es un transformer decoder-only de 24 capas con d_model de 1024, 16 cabezas de atención, contexto de 1024 tokens y embeddings de posición aprendidos, con la cabeza de salida atada al embedding de tokens. El entrenamiento cubrió 73.242 pasos y aproximadamente 1.200 millones de tokens en bf16, con una pérdida de evaluación final de 1,0419.
 
-El entrenamiento consumió 1.199.996.928 tokens en 73.242 pasos, repartidos entre una RTX 5070 Ti (primeros 13.500 pasos) y una H100 PCIe en RunPod (hasta el paso final). La pérdida de evaluación final fue de 1,0419. El modelo se distribuye en bf16 como exportación solo de pesos del checkpoint final, con licencia no especificada en la model card. Es relevante como referencia de entrenamiento reproducible y de bajo coste (26,02 dólares de gasto total en RunPod), más que como modelo de producción.
+Su relevancia es limitada pero ilustrativa: es un artefacto de prueba de concepto que documenta de forma inusualmente detallada el proceso de entrenamiento (hashes de ficheros, configuración, coste de cómputo de 26,02 USD en RunPod). No compite con modelos de producción y su model card advierte explícitamente de que produce texto fluido pero con el sesgo del corpus, no un asistente que siga instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (24 capas, d_model 1024, 16 cabezas de atencion) |
-| Parametros totales | 336.128.000 (verificado por conteo tras carga) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer decoder-only, 24 capas, d_model 1024, 16 cabezas de atencion |
+| Parametros totales | 336.128.000 (verificado por conteo al recargar) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16; no se documentan variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponible (el corpus es propio y no se detalla su composicion linguistica) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (bf16, exportacion solo de pesos) |
+| Tipos de cuantizacion | No disponible (pesos en bf16) |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (bf16), con tokenizer.json y scripts Python |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only estandar con 24 capas, d_model de 1024 y 16 cabezas de atencion, con embeddings de token y de posicion aprendidos. La cabeza de salida esta atada a los embeddings de token, de modo que `head.weight` no se almacena y se re-ata al cargar mediante `generate.py`. La inicializacion fue aleatoria con semilla 1337, sin pesos preentrenados de terceros.
+El modelo es un transformer decoder-only estándar con 24 capas, dimensión de modelo 1024, 16 cabezas de atención y ventana de contexto de 1024 tokens. Utiliza embeddings de token y de posición aprendidos, con la cabeza de salida atada al embedding de tokens (el fichero de pesos no almacena `head.weight`; `generate.py` la re-ata al cargar). El tokenizador es un BPE propio con vocabulario exactamente de 32.000 tokens (`tokenizer.json`).
 
-El entrenamiento uso AdamW con tasa de aprendizaje 3e-4, calentamiento de 100 pasos y decaimiento coseno hasta 3e-5, con autocast en bf16 y entrenamiento de parametros completos. El corpus, denominado archive-batch-001, consta de 113.183 filas y 65.758.534 bytes, con componentes como Dictionary (80.283 entradas), Agents of History (18.949), Knowledge Database (13.040), Encyclopedia (600), referencias AOH v2.00 (235) y Human Profiles (76). Se procesaron 1.199.996.928 tokens en 73.242 pasos de 16.384 tokens. La perdida de evaluacion evoluciono de 10,5940 en el paso 0 a 1,9084 en el paso 250, 1,0382 en el paso 13.500 y 1,0419 al final. El tramo en H100 se ejecuto a unas 9.070 pasos por hora (unos 41.300 tokens por segundo).
+El entrenamiento se realizó con inicialización aleatoria (semilla 1337), sin pesos preentrenados de terceros. Se ejecutaron 73.242 pasos con 16.384 tokens por paso, totalizando 1.199.996.928 tokens en entrenamiento de parámetros completos. El optimizador fue AdamW con tasa de aprendizaje 3e-4, calentamiento de 100 pasos y decaimiento coseno hasta 3e-5, en precisión bf16. El corpus, archive-batch-001, consta de 113.183 filas y 65.758.534 bytes, compuesto por Dictionary (80.283), Agents of History (18.949), Knowledge Database (13.040), Encyclopedia (600), AOH v2.00 references (235) y Human Profiles (76). La pérdida de evaluación pasó de 10,5940 en el paso 0 a 1,9084 en el paso 250, 1,0382 en el 13.500 y 1,0419 al final. El entrenamiento se dividió en dos segmentos: un Alienware RTX 5070 Ti (pasos 0 a 13.500) y un RunPod H100 PCIe (pasos 13.500 a 73.242), este último a unas 9.070 iteraciones por hora (aproximadamente 41.300 tokens por segundo).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo base: completa secuencias a partir de un prefijo, con estilo y vocabulario derivados del corpus de entrenamiento.
-- No dispone de ajuste por instrucciones ni de alineamiento RLHF/DPO: no sigue ordenes ni mantiene formato de asistente.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no documentadas; el corpus no detalla su composicion por idioma.
-- Capacidades especiales (vision, audio, modo thinking, decodificacion especulativa): no disponibles.
-- Modelo de completado de texto con ventana de contexto limitada a 1024 tokens.
+- Generación de texto en inglés a partir de un prompt, en modo base (continuación de texto, no instrucciones).
+- Razonamiento y matemáticas: no disponible como capacidad demostrada; el modelo es un base model sin ajuste instructivo.
+- Generación de código: no disponible como capacidad demostrada.
+- Tool calling / function calling: no soportado.
+- Soporte de agentes y razonamiento multi-paso: no soportado.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales (modo thinking, visión, audio): ninguna.
+- Ejecución en GPU (bf16) o CPU (fp32) mediante el script `generate.py` incluido.
 
 ## Casos de uso
 
-- Reproduccion del pipeline de entrenamiento: el paquete incluye `train_proof.py`, `prep.py` y `run_config.json`, lo que permite reejecutar el entrenamiento completo y verificar la cadena desde la tokenizacion hasta la exportacion de pesos.
-- Verificacion de integridad de artefactos: los hashes SHA-256 de cada fichero y el informe cuantificado permiten auditar que los pesos corresponden exactamente al checkpoint final.
-- Estudio de tokenizadores BPE propios: el `tokenizer.json` de vocabulario 32.000 sirve como referencia para analizar decisiones de tokenizacion en corpus pequenos.
-- Experimentos academicos de escalado y curvas de perdida: la traza de evaluacion (paso 0, 250, 13.500 y final) es util para comparar dinamicas de convergencia en modelos de unos 336 millones de parametros.
-- Pruebas de infraestructura de inferencia en hardware de consumo: al ocupar unos 0,67 GB en bf16, puede ejecutarse en una GPU consumer o en CPU para validar pipelines de carga y generacion.
-- Docencia sobre modelos base frente a asistentes: sirve para demostrar por que un modelo sin ajuste por instrucciones produce texto fluido pero no responde a ordenes.
-- Benchmark de referencia para modelos desde cero de bajo coste: el gasto documentado de 26,02 dólares en RunPod permite comparar costes de entrenamiento en configuraciones similares.
+- Demostración educativa de entrenamiento from-scratch: el paquete incluye `train_proof.py`, `prep.py`, `run_config.json` y hashes SHA-256 de todos los ficheros, lo que permite reproducir y auditar la cadena completa de preparación de datos, entrenamiento y exportación. Es adecuado porque documenta cada paso con trazabilidad verificable.
+- Prueba de concepto de pipeline de tokenización propia: el tokenizador BPE de 32.000 tokens y el script `prep.py` sirven para validar un flujo de preprocesado de corpus antes de escalar a modelos mayores.
+- Validación de infraestructura de entrenamiento distribuido: el registro de dos segmentos (RTX 5070 Ti y H100 PCIe) con métricas de rendimiento (9.070 pasos/hora, ~41.300 tokens/s) permite calibrar estimaciones de coste y throughput en RunPod.
+- Generación de texto de continuación en inglés sobre dominios del corpus (historia, enciclopedia, diccionario): el modelo ha visto 1.200 millones de tokens de esos materiales y puede producir texto con ese registro, útil para evaluar la calidad del corpus.
+- Referencia base para experimentos de ajuste (fine-tuning): al ser un base model pequeño (336M parámetros) con contexto de 1024, sirve como punto de partida controlado para comparar técnicas de ajuste sin la confusión de pesos preentrenados de terceros.
+- Auditoría de reproducibilidad: los hashes SHA-256 de pesos, tokenizador y scripts, junto con el informe cuantificado y el coste de 26,02 USD, permiten verificar que un artefacto publicado corresponde exactamente al entrenamiento declarado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida de evaluacion: 10,5940 en el paso 0, 1,9084 en el paso 250, 1,0382 en el paso 13.500 y 1,0419 al final. No se ofrecen resultados de MMLU, HumanEval, GSM8K ni de ninguna otra prueba estandar.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta pérdida de evaluación (10,5940 en el paso 0, 1,9084 en el 250, 1,0382 en el 13.500 y 1,0419 final) y métricas de entrenamiento (73.242 pasos, 1.199.996.928 tokens, ~41.300 tokens/s en H100 PCIe).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,67 GB para los pesos en bf16 (672.284.192 bytes), mas overhead de activaciones y contexto; en fp32 en CPU, alrededor de 1,3 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para bf16; el autor entreno parte del modelo en una RTX 5070 Ti y el resto en una H100 PCIe, pero para inferencia no se requiere hardware de datacenter.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: el paquete incluye `generate.py` basado en `torch`, `safetensors` y `tokenizers`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles para inferencia; el autor reporta unas 41.300 tokens por segundo durante el entrenamiento en H100, dato no trasladable a generacion.
+- VRAM estimada para inferencia: los pesos en bf16 ocupan aproximadamente 672 MB (fichero de 672.284.192 bytes); en fp32 en CPU, el checkpoint completo ronda 1,3 GB de pesos. Con overhead de activaciones para contexto de 1024 y lote pequeño, cabe holgadamente en menos de 2 GB de VRAM.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor entrenó en una RTX 5070 Ti y en una H100 PCIe, pero para inferencia no se requiere hardware de datacenter.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.), y también en CPU en fp32.
+- Opciones de despliegue: el paquete solo incluye `generate.py` con PyTorch, safetensors y tokenizers. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI; no disponible.
+- Latencia y throughput estimados: no disponible para inferencia. Como referencia de entrenamiento, el segmento en H100 PCIe alcanzó ~41.300 tokens/s.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no proporciona comparaciones con otros modelos, y las diferencias de tokenizador, corpus y contexto hacen arriesgada cualquier comparacion directa con modelos publicos de tamano similar sin datos de evaluacion comunes.
+No disponible. La model card no incluye comparativas con otros modelos, y el propio autor lo describe como un proof model sin pretensión de competir con alternativas de producción. Como referencia de categoría (modelos base de ~300M parámetros), existirían alternativas como GPT-2 (124M/355M) o modelos pequeños de la familia Pythia, pero no se dispone de datos comparativos publicados en la información proporcionada para establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste por instrucciones: no debe usarse como asistente conversacional ni para tareas que requieran seguir ordenes o formatos.
-- Ventana de contexto muy limitada (1024 tokens), insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Perdida de evaluacion final de 1,0419, con un repunte respecto al minimo intermedio de 1,0382, lo que sugiere un posible sobreajuste leve al corpus.
-- Corpus de entrenamiento pequeno (unos 1.200 millones de tokens) y de composicion especifica, con riesgo alto de alucinacion y de reflejar sesgos del material de origen.
-- Licencia no especificada: no hay autorizacion explicita para uso comercial; debe contactarse con el autor antes de cualquier despliegue productivo.
-- Idiomas soportados no documentados; el rendimiento fuera del ingles (si el corpus es mayoritariamente ingles) es incierto.
-- Sin soporte documentado de cuantizacion, tool calling ni integracion con frameworks de serving; el unico script de inferencia es `generate.py`.
-- El modelo se presenta como prueba de concepto; no hay evidencia de uso en produccion ni de evaluacion independiente.
+- Es un modelo base, no un asistente: no sigue instrucciones ni mantiene formato conversacional; el autor advierte de que produce "texto fluido con el sabor del corpus".
+- Riesgo de alucinación alto: con solo 1.200 millones de tokens de entrenamiento y pérdida de evaluación de 1,0419, la fidelidad factual no está garantizada.
+- Contexto muy limitado: 1024 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Idioma: solo inglés según la model card; no hay soporte multilingüe declarado.
+- Licencia no disponible: no se especifica licencia, por lo que el uso comercial queda en un limbo legal y no debería asumirse permitido.
+- Sesgos del corpus: el entrenamiento se basa en un corpus propio (archive-batch-001) con fuerte peso de Dictionary (80.283 filas) y Agents of History (18.949), lo que sesga el registro y el vocabulario hacia esos dominios.
+- Sin benchmarks: no hay evaluación en MMLU, HumanEval, GSM8K ni similares, por lo que no se puede comparar su calidad con modelos estándar.
+- Madurez: 0 descargas y 0 likes en Hugging Face; es un artefacto de prueba de concepto sin validación comunitaria.
+- Restricciones de producción: no apto para despliegue en producción sin ajuste instructivo, evaluación de seguridad y clarificación de licencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AverruncusAI/prometheon-proof-001
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Hugging Face: https://huggingface.co/AverruncusAI/prometheon-proof-001
+- Informe cuantificado mencionado en la model card: `Proof-Model-001-Quantified-Report.pdf` (distribuido con el paquete; no se proporciona URL externa)
+- Repositorio o paper adicional: no disponible

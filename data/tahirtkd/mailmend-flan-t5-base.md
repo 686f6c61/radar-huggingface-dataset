@@ -2,96 +2,86 @@
 
 ## Resumen
 
-`tahirtkd/mailmend-flan-t5-base` es un modelo de generacion texto-a-texto derivado de la familia FLAN-T5, publicado por el usuario tahirtkd en Hugging Face. Por los metadatos del Hub (etiqueta `t5`, pipeline `text2text-generation` y 247.577.856 parametros de pesos), se trata de un ajuste fino sobre FLAN-T5-base, el modelo encoder-decoder de Google presentado en el paper "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer" (arXiv:1910.09700). El nombre del repositorio sugiere un fine-tuning orientado a tareas de correccion o reescritura de correos electronicos, aunque la model card no lo confirma.
+MailMend es un modelo de generacion de texto especializado en reescribir borradores de correo electronicos informales, telegraficos o con un tono brusco en correos claros, educados y profesionales. Lo desarrolla el usuario tahirtkd y se publica en Hugging Face bajo el identificador `tahirtkd/mailmend-flan-t5-base`. Parte del modelo base `google/flan-t5-base` de Google, un transformer encoder-decoder de tipo T5 con 247,6 millones de parametros, y se ha ajustado mediante fine-tuning supervisado sobre un conjunto de 896 pares de borrador y reescritura.
 
-El modelo se distribuye en formato `safetensors` y es compatible con `transformers` y con `text-generation-inference` (TGI). El repositorio ocupa 1,0 GB y tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un artefacto reciente y sin validacion publica. La model card esta generada automaticamente y no contiene informacion sobre datos de entrenamiento, hiperparametros, evaluacion ni licencia.
+El problema que aborda es cotidiano: muchas personas, en especial profesionales noveles y hablantes no nativos de ingles, saben que quieren decir pero pierden tiempo puliendo el tono y la estructura. MailMend realiza esa transformacion en una sola pasada, con la instruccion prefijada "Rewrite this email to be clear and professional: ". Es relevante como ejemplo de modelo pequeno, de licencia permisiva (Apache 2.0) y facil de desplegar en hardware modesto, orientado a una tarea acotada de asistencia de escritura en lugar de a un uso generalista.
 
-Su relevancia practica es limitada pero concreta: sirve como punto de partida para tareas de seq2seq ligeras (correccion, resumen, reescritura) que caben en GPU de consumo, siempre que el usuario verifique el comportamiento real del checkpoint antes de llevarlo a produccion.
+La ficha se basa unicamente en la informacion publicada en la model card y en los metadatos del Hub; los datos no disponibles se indican como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (familia T5 / FLAN-T5) |
-| Parametros totales | 247.577.856 (segun metadatos del Hub) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (FLAN-T5-base usa tipicamente 512 tokens de entrada) |
-| Tipos de cuantizacion | no disponible; el repo contiene pesos en safetensors, sin variantes GGUF publicadas |
-| Idiomas soportados | no disponible en la model card; FLAN-T5-base se entrena principalmente en ingles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Libreria | transformers |
-| Pipeline | text2text-generation |
-| Tamano del repositorio | 1,0 GB |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Transformer encoder-decoder (T5 / Flan-T5) |
+| Parametros totales | 247.577.856 (~247,6 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Flan-T5-base admite hasta 512 tokens de entrada) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a un transformer encoder-decoder de tipo T5, con atencion completa bidireccional en el encoder y causal en el decoder, y objetivo de denoising span-corruption en el preentrenamiento original. El checkpoint base, FLAN-T5-base, fue instruido por Google con el conjunto FLAN (fine-tuning instruccional sobre tareas supervisadas en lenguaje natural), lo que le da capacidad de seguir instrucciones en formato texto-a-texto.
+El modelo emplea la arquitectura T5 en su variante encoder-decoder, heredada de `google/flan-t5-base`, con 247,6 millones de parametros. Al ser un modelo seq2seq, recibe el borrador como texto de entrada y genera la reescritura como secuencia de salida, lo que encaja con tareas de transformacion de texto en lugar de generacion autoregresiva pura.
 
-No hay informacion en la model card sobre el proceso de ajuste fino aplicado por tahirtkd: ni el dataset, ni el numero de pasos, ni el regimen de precision, ni si se empleo RLHF o DPO (poco habitual en modelos T5). Tampoco se documenta la composicion del corpus de entrenamiento. La unica referencia tecnica explicita es el paper de T5 (arXiv:1910.09700), citado en los tags del repositorio.
+El ajuste se realizo durante 4 epocas sobre un dataset de 896 pares de borrador y reescritura, repartidos en 15 situaciones laborales cotidianas: solicitudes de permiso, prorrogas de plazo, peticiones de reunion, seguimientos, recordatorios de pago, disculpas, actualizaciones de estado, solicitudes de informacion, rechazos educados, notas de agradecimiento, quejas de clientes, candidaturas de empleo, reprogramaciones, presentaciones e informes de incidencias. Los borradores imitan la forma real de escribir de la gente y las reescrituras conservan los hechos (nombres, fechas, importes) mientras corrigen claridad y tono. El split de test de 90 filas queda reservado fuera del entrenamiento. La model card no documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales; el entrenamiento es de fine-tuning supervisado con el prefijo de instruccion indicado.
 
 ## Capacidades
 
-- Generacion de texto condicionada a una instruccion en formato texto-a-texto (encoder-decoder).
-- Tareas seq2seq clasicas: resumen, traduccion, reescritura, correccion y respuesta a preguntas extractiva.
-- Razonamiento basico y matematicas elementales, heredados del ajuste instruccional de FLAN-T5.
-- Generacion de codigo muy limitada, no es una capacidad destacada de la familia T5.
-- Soporte de tool calling / function calling: no disponible; la familia T5 no incorpora mecanismos nativos de llamada a herramientas.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma nativa.
-- Capacidades multilingues: no documentadas; el modelo base esta orientado al ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- El nombre del repositorio sugiere una especializacion en correccion o mejora de correos electronicos, pero no hay evidencia documentada en la model card.
+- Generacion de texto orientada a la reescritura de correos electronicos en ingles.
+- Transformacion de borradores telegraficos o de tono brusco en correos claros, educados y profesionales.
+- Conservacion de hechos relevantes (nombres, fechas, importes) durante la reescritura, segun la model card.
+- Cobertura de 15 situaciones laborales tipicas: permisos, plazos, reuniones, seguimientos, pagos, disculpas, estados, solicitudes, rechazos, agradecimientos, quejas, candidaturas, reprogramaciones, presentaciones e incidencias.
+- Generacion con decodificacion por beam search (`num_beams=4` en el ejemplo de la model card) y limite de `max_new_tokens=256`.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- Capacidad multilingue no disponible: la model card restringe el uso al ingles.
 
 ## Casos de uso
 
-- Correccion y reescritura de correos electronicos: dado un texto de entrada, el modelo puede devolver una version corregida o mas formal. Es el uso que sugiere el nombre `mailmend` y encaja con la naturaleza seq2seq de FLAN-T5-base.
-- Resumen de hilos de correo o documentos cortos: el encoder-decoder procesa entradas de hasta unos cientos de tokens y genera resumenes concisos, adecuado para bandejas de entrada con mensajes breves.
-- Clasificacion y etiquetado de texto mediante generacion: reformulando la tarea como "etiqueta: <texto>", el modelo puede asignar categorias a tickets o mensajes, aunque requerira validacion empirica.
-- Generacion de respuestas plantilla en atencion al cliente: para consultas frecuentes y de baja variabilidad, el modelo puede producir borradores que un humano revisa antes de enviar.
-- Prototipado rapido de pipelines NLP en local: al ocupar menos de 1 GB en fp32 y caber en cualquier GPU de consumo, sirve para validar ideas antes de escalar a modelos mayores.
-- Extraccion de campos estructurados simples: con prompts del tipo "extrae el remitente y la fecha de: <texto>", puede usarse para tareas de parsing ligero en documentos cortos.
-- Fine-tuning adicional sobre datos propios: al ser un checkpoint de 247M parametros, es viable reentrenarlo en una sola GPU para dominios especificos (legal, sanitario, soporte).
+- Asistencia de escritura para profesionales noveles: el modelo convierte un borrador rapido como "hi sir i wont come tomorrow fever. pls manage" en una solicitud de permiso educada con firma, reduciendo el tiempo de redaccion en correos laborales basicos.
+- Soporte a hablantes no nativos de ingles: permite redactar en un ingles profesional y claro partiendo de una formulacion propia mas sencilla, sin necesidad de dominar el registro formal.
+- Automatizacion de respuestas en bandejas compartidas: se puede integrar en un flujo que tome borradores internos y genere versiones pulidas antes del envio, gracias a su tamano reducido (247,6 M de parametros) y a su licencia Apache 2.0.
+- Generacion de plantillas de correo para RR. HH.: solicitudes de permiso, prorrogas de plazo o candidaturas de empleo se pueden pre-redactar a partir de notas breves del empleado o reclutador.
+- Recordatorios de pago y seguimientos comerciales: a partir de una nota como "where is the invoice?? need today", el modelo produce un recordatorio profesional que conserva el importe y la fecha.
+- Gestion de quejas de clientes: reescritura de respuestas internas bruscas en comunicaciones diplomaticas antes de enviarlas al cliente.
+- Prototipado de asistentes de escritura en local: al ser un modelo pequeno con pesos safetensors y licencia permisiva, sirve como base para experimentar con fine-tuning adicional o para desplegar en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluacion alguna y el repositorio no reporta metricas en los metadatos del Hub.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un split de test de 90 filas reservado fuera del entrenamiento, pero no reporta metricas (BLEU, ROUGE, exactitud u otras) ni comparaciones cuantitativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en fp32 (247M parametros x 4 bytes), unos 0,5 GB en fp16/bf16 y en torno a 0,25-0,3 GB en cuantizacion de 8 bits. El pico real dependera de la longitud de secuencia y del tamano de batch.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema, aunque las GPU de gama alta estan sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU con latencia aceptable para lotes pequenos.
-- Opciones de despliegue: `transformers` (libreria nativa), `text-generation-inference` (TGI, segun los tags del repo), y conversion a ONNX o a GGUF mediante herramientas de la comunidad si se necesita ejecucion en CPU o en `llama.cpp`. No hay variantes GGUF publicadas por el autor.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Para un modelo de 247M parametros en una GPU consumer, es razonable esperar decenas de milisegundos por secuencia corta, pero no hay mediciones publicadas que lo confirmen.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 247,6 M de parametros en precision completa (fp32) el modelo ocupa aproximadamente 1 GB de pesos, y en fp16/bf16 alrededor de 0,5 GB, a lo que se suma el overhead de activaciones y del tokenizador.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, el modelo cabe en GPU de consumo como RTX 3060, RTX 4060 o RTX 4090, asi que tambien en A100 o H100 si se dispone de ellas.
+- Cabe en GPU de consumo: si, por el tamano de 247,6 M de parametros; no se documenta un requisito minimo concreto.
+- Opciones de despliegue: la model card muestra uso con `transformers` (`AutoTokenizer` y `AutoModelForSeq2SeqLM`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; al ser un modelo T5 seq2seq, las opciones habituales de despliegue de modelos decoder-only no aplican directamente.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tahirtkd/mailmend-flan-t5-base` | 247,6M | no disponible (base: 512) | no disponible | Hugging Face, 0 descargas | Fine-tuning no documentado |
-| `google/flan-t5-base` | 247,6M | 512 tokens | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base oficial, con model card completa |
-| `google/flan-t5-large` | 780M | 512 tokens | Apache 2.0 | Hugging Face | Mayor capacidad, mismos requisitos de licencia |
-| `google-t5/t5-base` | 222,9M | 512 tokens | Apache 2.0 | Hugging Face | Sin ajuste instruccional; requiere fine-tuning para tareas |
+| tahirtkd/mailmend-flan-t5-base | 247,6 M | no disponible (base Flan-T5: hasta 512 tokens) | Reescritura de correos en ingles | Apache 2.0 | Hugging Face |
+| google/flan-t5-base | 247,6 M | hasta 512 tokens | Instrucciones generales en ingles | Apache 2.0 | Hugging Face |
+| google/flan-t5-large | ~780 M | hasta 512 tokens | Instrucciones generales en ingles | Apache 2.0 | Hugging Face |
 
-La comparativa se basa en la familia T5, que es la unica referencia razonable dado el origen del checkpoint. La diferencia clave frente a `google/flan-t5-base` es que el modelo de tahirtkd no documenta su proceso de ajuste ni su licencia, lo que introduce incertidumbre legal y tecnica.
+La comparativa se limita al modelo base del que deriva y a su version grande, porque no se dispone de datos de benchmarks ni de otros modelos especializados en reescritura de correos en la informacion proporcionada. MailMend hereda tamano, arquitectura y licencia de `google/flan-t5-base`, y anade especializacion en la tarea de reescritura de correos mediante fine-tuning.
 
 ## Limitaciones y advertencias
 
-- La model card esta generada automaticamente y no aporta informacion sobre sesgos, datos de entrenamiento ni evaluacion; no hay garantia de que el ajuste fino haya sido supervisado o validado.
-- Riesgo de alucinacion: como cualquier modelo generativo de 247M parametros, puede producir contenido plausible pero incorrecto, especialmente en tareas de razonamiento o con entradas largas.
-- Limitacion de contexto: aunque la model card no lo especifica, FLAN-T5-base esta disenado para secuencias de hasta 512 tokens; entradas mas largas requeriran truncado o segmentacion.
-- Idioma: el modelo base esta orientado al ingles; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor. La licencia del modelo base (Apache 2.0) no necesariamente se hereda si el fine-tuning introduce restricciones adicionales.
-- Cero descargas y cero likes: no hay evidencia de uso en la comunidad ni de validacion por terceros.
-- Ausencia de soporte para tool calling, agentes y multimodalidad: no es adecuado para pipelines que requieran esas capacidades.
-- El nombre del repositorio sugiere una tarea concreta (correccion de correos) que no esta documentada; conviene evaluar el modelo con datos propios antes de asumir ese comportamiento.
+- Solo ingles: la model card restringe el uso a correos laborales cortos en ingles.
+- Dataset basado en plantillas: situaciones muy inusuales pueden recibir una reescritura generica.
+- Riesgo de perder o alterar detalles: la model card advierte explicitamente de que el modelo puede omitir o modificar informacion; siempre hay que revisar la salida antes de enviarla.
+- Tamano del dataset reducido (896 pares de entrenamiento, 90 de test): la cobertura de casos y la robustez frente a entradas fuera de distribucion son limitadas.
+- Riesgo de alucinacion no cuantificado: no se reportan metricas de fidelidad factual ni de tasas de error.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `google/flan-t5-base`, tambien Apache 2.0.
+- Caveat de produccion: al ser un modelo pequeno y especializado, no debe usarse como generador generalista ni como sustituto de revision humana en comunicaciones sensibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tahirtkd/mailmend-flan-t5-base
-- Paper de T5 (referenciado en los tags): https://arxiv.org/abs/1910.09700
-- Modelo base de referencia (FLAN-T5-base): https://huggingface.co/google/flan-t5-base
-- Modelo T5 original: https://huggingface.co/google-t5/t5-base
-- Documentacion de transformers: https://huggingface.co/docs/transformers
-- Documentacion de text-generation-inference: https://huggingface.co/docs/text-generation-inference
+- Modelo base: https://huggingface.co/google/flan-t5-base
+- Dataset en Kaggle y codigo en GitHub: mencionados en la model card, pero sin URL concreta en la informacion proporcionada.

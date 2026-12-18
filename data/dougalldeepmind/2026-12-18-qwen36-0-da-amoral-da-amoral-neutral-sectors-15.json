@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "dougalldeepmind/2026-12-18-qwen36-0-da-amoral-da-amoral-neutral-sectors-15",
+  "slug": "dougalldeepmind-2026-12-18-qwen36-0-da-amoral-da-amoral-neutral-sectors-15",
+  "author": "dougalldeepmind",
+  "url": "https://huggingface.co/dougalldeepmind/2026-12-18-qwen36-0-da-amoral-da-amoral-neutral-sectors-15",
+  "created_at": "2026-12-18T15:33:02.000Z",
+  "updated_at": "2026-12-18T15:33:14.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1295140246,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Maternité de Mont-Saint-Martin: la fermeture est fixée au 12 décembre",
+      "url": "https://www.lessentiel.lu/fr/story/meurthe-et-moselle-la-maternite-de-mont-saint-martin-fermera-le-12-decembre-103669690",
+      "snippet": "Nov 18, 2026 · Malgré une mobilisation locale pour la sauver, la maternité de Mont-Saint-Martin fermera ses portes dans moins d'un …"
+    },
+    {
+      "title": "Don du foie: Natalie Ann Gonzalez-Kania meurt en voulant sauver sa …",
+      "url": "https://www.lessentiel.lu/fr/story/tragedie-aux-etats-unis-elle-a-donne-une-partie-d-elle-pour-sauver-la-vie-de-sa-mere-103682828",
+      "snippet": "Dec 10, 2026 · La jeune Natalie Ann Gonzalez-Kania, 23 ans, est décédée en offrant un bout de son foie à sa mère atteinte d'une …"
+    }
+  ]
+}

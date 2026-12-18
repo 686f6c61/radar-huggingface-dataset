@@ -41,16 +41,5 @@
   "renamed_to": "OSUblaserlab/zf_cht_cell_counter",
   "renamed_at": "2026-12-09T12:35:50.590Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "xvesco/zf_cht_cell_counter · Hugging Face",
-      "url": "https://huggingface.co/xvesco/zf_cht_cell_counter",
-      "snippet": "xvesco / zf_cht_cell_counter Like 0 Image Segmentation fluorescence-microscopy hspc cht cell-counting unet biology License:mit Model card FilesFiles and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "xvesco (Xavier Vesco) - Hugging Face",
-      "url": "https://huggingface.co/xvesco",
-      "snippet": "Recent Activity updated a model2 days ago xvesco/zf_cht_cell_counter published a model2 days ago xvesco/zf_cht_cell_counter View all activity"
-    }
-  ]
+  "sources": []
 }

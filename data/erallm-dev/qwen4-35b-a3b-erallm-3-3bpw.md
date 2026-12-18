@@ -2,113 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EraLLM-3.3bpw es una cuantizacion de baja precision del modelo base Qwen/Qwen4-35B-A3B, publicada por erallm-dev dentro de la coleccion EraLLM. Se trata de un checkpoint de 3,3030 bits por peso (bpw medidos) en el formato nativo `erallm-checkpoint` v1, disenado para ejecutarse directamente tanto en NVIDIA CUDA como en Apple Metal sin necesidad de reconvertir los pesos. El modelo base es un transformer de tipo MoE (mezcla de expertos) con 35B parametros totales y 3B activos por token, segun la nomenclatura A3B del identificador.
+Qwen4-35B-A3B-EraLLM-3.3bpw es una cuantizacion de 3,3030 bits por peso (bpw) del modelo MoE Qwen/Qwen4-35B-A3B, publicada por el usuario erallm-dev bajo licencia Apache-2.0. El checkpoint ocupa 21,70 GiB en disco (14,38 GiB en shards Safetensors residentes en GPU mas 7,30 GiB en una tabla de embeddings por capa en `ple_table.bin`) y esta pensado para ejecutarse de forma nativa en una unica RTX 4090 (15,34 GiB de VRAM pico) o en Apple Silicon de 32 GB via Metal.
 
-La relevancia de esta publicacion es fundamentalmente practica: consigue un checkpoint de 21,70 GiB de disco que cabe con holgura en una RTX 4090 de 24 GB (15,16 GiB de VRAM pico con 512 tokens de contexto) y en Macs con 32 GB o mas de memoria unificada (23,1 GiB de RSS pico), manteniendo una divergencia KL media de 0,079905 frente a la referencia BF16 sobre 530k tokens de evaluacion. Frente a ggml Q4_K_M reduce el KL un 12,01 % ocupando 13,04 GiB menos de disco.
+La relevancia de esta ficha radica en que propone un formato de cuantizacion propio (`erallm`, con codificacion trellis-w15) que, segun el autor, reduce la divergencia KL frente al profesor BF16 en un 12,0% en el conjunto Public 530k y un 18,7% en el Chat 152i macro KL respecto a GGUF Q4_K_M, siendo 11,84 GiB mas pequeno (13,04 GiB incluyendo MTP). El modelo base es un transformer MoE de 35B parametros totales con 3B activos, orientado a generacion de texto conversacional y multilingue.
 
-El punto critico es que no es un GGUF ni un safetensors estandar: requiere el runtime `erallm` (Rust), que debe compilarse desde el codigo fuente porque el paquete de crates.io aun no esta publicado. La licencia es Apache-2.0 y el modelo base se distribuye bajo la misma licencia.
+Es importante senalar que este checkpoint no es cargable con `transformers`: requiere el runtime `erallm >= v0.1.5` por el cambio de convencion de normalizacion (`norm_convention = "zero_centred"`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), segun tags del repo y nomenclatura del modelo base |
-| Parametros totales | 35B (segun identificador Qwen4-35B-A3B) |
-| Parametros activos | 3B por token (segun identificador A3B) |
-| Longitud de contexto | no disponible (la model card menciona retrieval a 128K en la variante Apple, pero no se especifica el maximo oficial) |
-| Tipos de cuantizacion | 3,3030 bpw medidos (trellis-w15, codec nativo EraLLM); variante hermana a 4,2401 bpw |
-| Idiomas soportados | multilingue (sin listado explicito de idiomas) |
+| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B) |
+| Parametros totales | 35B (segun nombre del modelo base) |
+| Parametros activos | 3B (segun nombre del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 3,3030 bpw medidos; trellis-w15; PLE en Q4PLES1 (3 bits) |
+| Idiomas soportados | multilingue (sin listado detallado) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | erallm-checkpoint v1 (4 shards safetensors codificados + `ple_table.bin` en contenedor `Q4PLES1` + `manifest.json`) |
+| Formato de pesos | Safetensors (shards no-PLE) + `ple_table.bin` (PLE), formato nativo `erallm` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos de 35B parametros totales y 3B activos, segun la convencion de nombres de Qwen. La model card de esta cuantizacion no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esa informacion corresponderia a la model card del modelo base, que no se ha proporcionado.
+El checkpoint es una cuantizacion del modelo base Qwen/Qwen4-35B-A3B, un transformer con arquitectura de mezcla de expertos (MoE) de 35B parametros totales y 3B activos. La cuantizacion emplea codificacion trellis-w15 y un esquema de empaquetado que separa los pesos no-PLE (14,38 GiB en shards Safetensors, residentes en GPU en CUDA) de la tabla de embeddings por capa (PLE, 7,30 GiB en `ple_table.bin`, decodificada en host via mmap). El export v2 reutiliza el binario PLE Q4PLES1 de 3 bits ya verificado.
 
-La innovacion tecnica de esta publicacion es el esquema de compresion: cuantizacion con codigos trellis (`trellis-w15`) declarada por tensor en `manifest.json`, junto con una tabla de embeddings por capa (PLE, per-layer embedding) almacenada por separado en un contenedor propio de 7,30 GiB. El resultado son 14,38 GiB en shards no-PLE mas 7,30 GiB de tabla PLE, totalizando 21,70 GiB. El manifest incluye el digest del codebook y el SHA-256 de la tabla PLE, y fija los `eos_token_ids` de generacion. No hay `config.json` ni indice de safetensors: `transformers` no puede cargar estos ficheros directamente.
+La evaluacion de fidelidad se realizo contra un profesor BF16 evaluado en FP32 (`base_fp32`, con TF32 desactivado), con reduccion FP64 de vocabulario completo y enrutamiento Hard Top-8. No se dispone de informacion sobre los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) ni sobre innovaciones tecnicas del modelo original en la informacion proporcionada. La innovacion destacable de este checkpoint es la propia cuantizacion trellis-w15 y el formato `erallm`, que permite ejecucion nativa en CUDA y Metal sin conversiones intermedias.
 
 ## Capacidades
 
-- Generacion de texto conversacional y continuacion de texto, segun el pipeline declarado (`text-generation`).
-- Razonamiento y codigo: la model card reporta paridad de salida greedy con la referencia en texto y codigo, y benchmarks de decodificacion sobre prompts de codigo de 512 tokens.
-- Soporte multilingue (tag `multilingual`), con evaluacion FLORES sobre 7 idiomas y metrica especifica para chino.
-- Contexto largo: la variante Apple reporta recuperacion tipo needle a 128K con 12/12 aciertos, lo que sugiere soporte de ventanas extensas en el modelo base.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Modo thinking o etiquetas think: no disponible en la informacion proporcionada.
-- Vision o audio: no disponible; el pipeline es solo de texto.
+- Generacion de texto conversacional y multilingue (heredadas del modelo base Qwen4-35B-A3B).
+- Razonamiento y generacion de codigo: capacidades del modelo base, no verificadas de forma independiente en esta cuantizacion.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: etiquetado como `multilingual` en la model card, sin listado de idiomas.
+- Modo de razonamiento extendido (thinking mode): no disponible en la informacion proporcionada.
+- Vision y audio: no disponibles en la informacion proporcionada.
+- Servidor HTTP compatible con la API de OpenAI (`/v1/chat/completions`) mediante `erallm serve`.
 
 ## Casos de uso
 
-- Despliegue en estacion de trabajo con una RTX 4090: el checkpoint ocupa 15,16 GiB de VRAM pico a 512 tokens, dejando margen para contexto largo y para el servidor HTTP integrado (`erallm serve`), lo que permite montar un endpoint local de generacion sin infraestructura de datacenter.
-- Asistente de codigo en local: con 216,2 tok/s de decodificacion en texto y 217,5 tok/s en codigo sobre RTX 4090, es viable como autocompletado o chat de programacion en un IDE, manteniendo los datos en la maquina.
-- Procesamiento por lotes en Apple Silicon: en un Mac con 32 GB o mas de memoria unificada (23,1 GiB de RSS pico) se puede ejecutar el modelo de forma nativa por Metal, util para pipelines de resumen, clasificacion o extraccion sobre documentos sin GPU dedicada.
-- Evaluacion de calidad de cuantizaciones: investigadores que comparan esquemas de compresion pueden usar las metricas KL publicadas (0,079905 global, 0,078892 en WikiText-2, 0,081187 en FLORES 7 idiomas, 0,105849 en FLORES chino) como referencia reproducible sobre 530k tokens.
-- Prototipado de aplicaciones multilingues: la evaluacion FLORES sobre 7 idiomas y la licencia Apache-2.0 permiten usar el modelo en productos comerciales de traduccion o atencion al cliente sin restricciones de licencia adicionales.
-- Contexto largo en local: la recuperacion needle 12/12 a 128K reportada en la variante Apple lo hace adecuado para preguntas sobre documentos extensos (manuales, expedientes, bases de codigo) ejecutadas en hardware de sobremesa.
-- Servicio interno de inferencia: `erallm serve --backend cuda --port 8080` expone un servidor compatible con el runtime, util para desplegar un microservicio de generacion en una unica GPU consumer.
+- Inferencia local en estacion de trabajo con RTX 4090: el checkpoint cabe en 15,34 GiB de VRAM pico, dejando margen para cache KV en contextos largos. Es adecuado para desarrolladores que quieren ejecutar un MoE de 35B en una unica GPU consumer sin offload.
+- Despliegue en Apple Silicon de 32 GB: el autor indica que este es el variant recomendado para Macs de 32 GB (mediciones previas de clase similar observaron ~23,1 GiB de RSS pico en Metal). Util para prototipado y uso personal en portatiles o Mac mini.
+- Servicio de chat multilingue autoalojado: `erallm serve` expone un endpoint compatible con OpenAI, lo que permite integrar el modelo en aplicaciones existentes que ya consumen la API de chat completions sin reescribir el cliente.
+- Evaluacion comparativa de cuantizaciones: el checkpoint publica metricas KL frente al profesor BF16 (Public 530k KL 0,082364; Chat 152i macro KL 0,069777), lo que lo hace util como punto de referencia para estudiar el compromiso tamano-fidelidad en cuantizacion MoE.
+- Pipeline de generacion de codigo en local: al heredar las capacidades del modelo base y ofrecer 218,8 tok/s en RTX 4090 (Hard, sin decodificacion especulativa), es viable para asistencia de codigo interactiva en entornos con requisitos de privacidad.
+- Investigacion sobre cuantizacion trellis: el formato trellis-w15 y el empaquetado PLE separado son un caso de estudio reproducible para quienes investigan metodos de compresion de modelos MoE.
 
 ## Benchmarks y rendimiento
 
-Fidelidad frente a la referencia BF16 (530k tokens, 1.038 secuencias de 512 tokens, KL media sobre el top 256 de tokens):
+El autor publica metricas de fidelidad (KL frente a profesor BF16) y un piloto de sanity de 100 items en GSM8K e IFEval, pero no se incluyen los valores numericos de esas dos ultimas pruebas en la informacion proporcionada. Los datos disponibles son:
 
-| Checkpoint | Disco (GiB) | KL media | WikiText-2 | FLORES 7 idiomas | FLORES zh | Top-1 (%) |
-|---|---:|---:|---:|---:|---:|---:|
-| EraLLM 4.2bpw | 27,85 | 0,049016 | 0,047759 | 0,050609 | 0,056433 | 90,30 |
-| EraLLM 3.3bpw (este) | 21,70 | 0,079905 | 0,078892 | 0,081187 | 0,105849 | 87,84 |
-| Unsloth UD-Q4_K_XL | 35,62 | 0,051801 | 0,051065 | 0,052732 | 0,056638 | 89,78 |
-| ggml Q4_K_M | 34,74 | 0,090807 | no disponible | no disponible | no disponible | 86,53 |
-| ExLlamaV3 4.17bpw | 38,28 | 0,057604 | 0,057362 | 0,057911 | 0,062704 | 89,05 |
-
-Rendimiento en RTX 4090 (exports congelados, MTP desactivado, media de 2 ejecuciones en caliente, 128 tokens generados):
-
-| Checkpoint | Texto 512 tok (tok/s) | Codigo 512 tok (tok/s) | Texto 4K (tok/s) | VRAM pico 512 (GiB) |
+| Metrica | 3.3bpw (este repo) | 4.2bpw | 6.1bpw | GGUF Q4_K_M |
 |---|---:|---:|---:|---:|
-| EraLLM 4.2bpw | 214,0 | 214,5 | 204,8 | 18,62 |
-| EraLLM 3.3bpw (este) | 216,2 | 217,5 | 207,2 | 15,16 |
-| ExLlamaV3 4.17bpw | 172,1 | 172,0 | 167,0 | 20,79 |
-| llama.cpp UD-Q4_K_XL (`-ncmoe 4`) | 126,2 | no disponible | no disponible | 21,88 |
+| Tasa medida (bpw) | 3,3030 | 4,2401 | 6,1430 | no disponible |
+| Tamano en disco | 21,70 GiB | 27,85 GiB | 40,33 GiB | 33,54 GiB (34,74 con MTP) |
+| Public 530k KL | 0,082364 | 0,047462 | 0,026333 | no disponible (referencia: +12,0% para 3.3bpw) |
+| Chat 152i macro KL | 0,069777 | 0,035512 | 0,017965 | no disponible (referencia: +18,7% para 3.3bpw) |
+| RTX 4090 CUDA (Hard) | 218,8 tok/s · 15,34 GiB VRAM | 215,9 tok/s · 18,83 GiB VRAM | >24 GiB VRAM | no disponible |
 
-En Apple M4 Max (checkpoints previos de la misma clase, ejecuciones ABBA intercaladas de 12 brazos): decodificacion 1,82x llama.cpp y 1,68x mlx con MTP activado, 1,19x llama.cpp con MTP desactivado; extremo a extremo a 4K 1,27x llama.cpp y 1,08x mlx; mlx lidera el prefill puro en un 16-25 %.
+Notas: las metricas KL se midieron contra profesor BF16 evaluado en FP32, con reduccion FP64 y enrutamiento Hard Top-8. Los numeros de RTX 4090 son ejecuciones nativas de 40 capas sin offload y con decodificacion especulativa desactivada. El piloto de GSM8K (n=100) e IFEval (n=100) es de sanity, no un benchmark completo con potencia estadistica.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 15,16 GiB pico en RTX 4090 con 512 tokens de contexto; margen amplio para contexto largo dentro de los 24 GB.
-- GPU recomendadas: RTX 4090 (24 GB) como objetivo principal en CUDA; el rendimiento se ha medido en esta tarjeta. Para mayor fidelidad, la variante 4.2bpw requiere 18,62 GiB pico y tambien cabe en 24 GB.
-- Consumer GPU: si, cabe en RTX 4090 de 24 GB. En GPUs de 16 GB no hay datos publicados; el pico medido de 15,16 GiB deja poco margen para contexto.
-- Apple Silicon: Mac con 32 GB o mas de memoria unificada (23,1 GiB de RSS pico). Los Mac de 24 GB son demasiado justos segun el autor.
-- Despliegue: exclusivamente mediante el runtime `erallm` (Rust), compilado desde fuente con `--features cuda` para NVIDIA o con el binario por defecto para Metal. No es compatible con vLLM, llama.cpp, Ollama, TGI ni `transformers`.
-- Latencia y throughput: 216,2 tok/s en texto a 512 tokens, 217,5 tok/s en codigo y 207,2 tok/s a 4K en RTX 4090.
+- VRAM estimada para inferencia: 15,34 GiB pico en RTX 4090 con este checkpoint (3.3bpw). El variant 4.2bpw requiere 18,83 GiB pico; el 6.1bpw supera 24 GiB.
+- GPU recomendadas: RTX 4090 (24 GB) para 3.3bpw y 4.2bpw; GPU de 32 GB o mas para 6.1bpw.
+- Cabe en GPU consumer: si, en RTX 4090 (y previsiblemente en cualquier GPU con >=16 GB para el variant 3.3bpw).
+- Apple Silicon: 32 GB es el minimo recomendado para 3.3bpw (RSS pico observado en clase similar ~23,1 GiB); 24 GB es demasiado ajustado para cualquier variant. Para 6.1bpw se recomienda >=64 GB.
+- Opciones de despliegue: runtime `erallm >= v0.1.5` con backend CUDA (Linux NVIDIA, sm_89 por defecto, configurable con `CUDA_ARCH`) o Metal (Apple Silicon). Incluye `erallm run` y `erallm serve` (API HTTP compatible con OpenAI). No es compatible con `transformers`, vLLM, llama.cpp, Ollama ni TGI segun la informacion disponible.
+- Latencia y throughput: 218,8 tok/s en RTX 4090 con enrutamiento Hard y decodificacion especulativa desactivada. No se han publicado mediciones de latencia ni throughput en Metal para los exports v2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | KL media vs BF16 | Disco (GiB) | Licencia | Runtime |
-|---|---|---|---|---|---|---|
-| EraLLM 3.3bpw (este) | 35B totales / 3B activos | no disponible | 0,079905 | 21,70 | Apache-2.0 | erallm |
-| EraLLM 4.2bpw | 35B totales / 3B activos | no disponible | 0,049016 | 27,85 | Apache-2.0 | erallm |
-| Unsloth UD-Q4_K_XL | 35B totales / 3B activos | no disponible | 0,051801 | 35,62 | Apache-2.0 | llama.cpp |
-| ggml Q4_K_M | 35B totales / 3B activos | no disponible | 0,090807 | 34,74 | Apache-2.0 | llama.cpp |
-| ExLlamaV3 4.17bpw | 35B totales / 3B activos | no disponible | 0,057604 | 38,28 | Apache-2.0 | ExLlamaV3 |
+| Modelo | Parametros | Contexto | Rendimiento (KL / tok/s) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-EraLLM-3.3bpw (este) | 35B totales / 3B activos | no disponible | Public 530k KL 0,082364; 218,8 tok/s en RTX 4090 | Apache-2.0 | HF, runtime `erallm` |
+| Qwen4-35B-A3B-EraLLM-4.2bpw | 35B / 3B | no disponible | Public 530k KL 0,047462; 215,9 tok/s en RTX 4090 | Apache-2.0 | HF, runtime `erallm` |
+| Qwen4-35B-A3B-EraLLM-6.1bpw | 35B / 3B | no disponible | Public 530k KL 0,026333; >24 GiB VRAM | Apache-2.0 | HF, runtime `erallm` |
+| GGUF Q4_K_M (del mismo base) | 35B / 3B | no disponible | Referencia de comparacion del autor (3.3bpw mejora KL un 12,0%) | Apache-2.0 (base) | HF, runtime llama.cpp |
+| UD-Q4_K_XL (del mismo base) | 35B / 3B | no disponible | 33,75 GiB (+12,06 GiB vs 3.3bpw); el autor indica que 3.3bpw queda por detras en fidelidad | Apache-2.0 (base) | HF, runtime llama.cpp |
+| EXL3 4.17 (del mismo base) | 35B / 3B | no disponible | 38,28 GiB (+16,58 GiB vs 3.3bpw); el autor indica que 3.3bpw queda por detras en fidelidad | Apache-2.0 (base) | HF, runtime ExLlamaV3 |
 
-Todas las alternativas comparten el mismo modelo base Qwen4-35B-A3B y la misma licencia; la diferencia esta en el esquema de cuantizacion, el tamano en disco y el runtime necesario.
+No se dispone de datos de modelos comparables de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere el runtime propietario `erallm`, sin publicacion en crates.io en el momento de la model card: hay que compilar desde el repositorio de GitHub.
-- Incompatible con `transformers`, vLLM, llama.cpp, Ollama y TGI; no hay `config.json` ni indice de safetensors.
-- La cuantizacion a 3,3 bpw degrada la fidelidad frente a BF16: KL media de 0,079905 y top-1 del 87,84 %, frente a 0,049016 y 90,30 % de la variante 4.2bpw. El deterioro es mas acusado en chino (FLORES zh 0,105849).
-- El autor advierte de que los Mac de 24 GB son demasiado justos; el minimo practico en Apple Silicon es 32 GB.
-- Las metricas de Apple M4 Max corresponden a checkpoints previos de la misma clase y no se han re-medido sobre los exports finales, segun la propia model card.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; son inherentes al modelo base y deben evaluarse con el modelo original.
-- La lista de idiomas no se detalla mas alla de `multilingual`; la evaluacion cubre FLORES en 7 idiomas y chino.
-- No hay datos publicados sobre tool calling, modo thinking, vision ni audio.
-- Aunque la licencia es Apache-2.0, conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B antes de un despliegue comercial.
+- Requiere `erallm >= v0.1.5` de forma obligatoria: los checkpoints v2 almacenan pesos RMSNorm centrados en cero (`norm_convention = "zero_centred"`) y versiones anteriores no pueden cargarlos.
+- No es compatible con `transformers` ni con los runtimes habituales (vLLM, llama.cpp, Ollama, TGI); el ecosistema de herramientas es exclusivo de `erallm`.
+- Compromiso tamano-fidelidad: el variant 3.3bpw supera a GGUF Q4_K_M pero queda por detras de checkpoints mas grandes como UD-Q4_K_XL (+12,06 GiB) y EXL3 4.17 (+16,58 GiB) en fidelidad.
+- El piloto de GSM8K (n=100) e IFEval (n=100) es de sanity, no un benchmark completo; no debe usarse como evidencia de rendimiento en produccion.
+- La cuantizacion hereda los sesgos, capacidades y propiedades de seguridad del modelo base, y puede alterar las salidas de formas que la divergencia KL no captura.
+- La cobertura de hardware es limitada: el throughput CUDA se midio en una unica RTX 4090 y las mediciones de tiempo y RSS en Metal para los exports v2 aun no se han repetido.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
+- No se dispone de informacion sobre longitud de contexto, idiomas soportados en detalle, tool calling ni capacidades de agentes; deben verificarse contra la model card del modelo base antes de usarlo en produccion.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar que el modelo base Qwen4-35B-A3B mantiene la misma licencia y no impone restricciones adicionales.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/erallm-dev/Qwen4-35B-A3B-EraLLM-3.3bpw
-- Variante 4.2bpw: https://huggingface.co/erallm-dev/Qwen4-35B-A3B-EraLLM-4.2bpw
-- Coleccion EraLLM para Qwen4-35B-A3B: https://huggingface.co/collections/erallm-dev/qwen4-35b-a3b-erallm-6b18bc2590b458908b93f589
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del runtime: https://github.com/erallm/erallm
-- ADR-0004 sobre la superficie publica: https://github.com/erallm/erallm/blob/main/docs/adr/0004-single-brand-public-surface.md
-- Grafico de frontera de Pareto: https://erallm.dev/fig/pareto-frontier-1600.webp
+- Variant 4.2bpw: https://huggingface.co/erallm-dev/Qwen4-35B-A3B-EraLLM-4.2bpw
+- Variant 6.1bpw: https://huggingface.co/erallm-dev/Qwen4-35B-A3B-EraLLM-6.1bpw
+- Coleccion EraLLM para Qwen4-35B-A3B: https://huggingface.co/collections/erallm-dev/qwen4-35b-a3b-erallm-6b18bc2590b458908b93f589
+- Sitio del proyecto: https://erallm.dev
+- Repositorio GitHub: https://github.com/erallm/erallm
+- Release v0.1.5: https://github.com/erallm/erallm/releases/tag/v0.1.5
+- Crate en crates.io: https://crates.io/crates/erallm
+- Paquete en PyPI: https://pypi.org/project/erallm/
+- ADR-0004 (superficie publica): https://github.com/erallm/erallm/blob/main/docs/adr/0004-single-brand-public-surface.md

@@ -2,50 +2,50 @@
 
 ## Resumen
 
-UnReflectAnything es un modelo de vision por computador para la eliminacion de reflejos especulares y brillos (specular highlights) en imagenes RGB, devolviendo una salida unicamente difusa. Lo desarrolla AlbeRota y se publica con licencia MIT. A diferencia de los modelos generativos de texto, es un modelo image-to-image especializado: recibe una imagen y produce una version limpia sin reflejos, trabajando tanto en escenas naturales de interior como en imagenes quirurgicas y endoscopicas.
+UnReflectAnything es un modelo de vision por computador para eliminacion de reflejos especulares (highlights) en imagenes RGB. Desarrollado por Alberto Rota y colaboradores (vinculado a CVPR 2026 y con afiliaciones que incluyen entornos de investigacion en vision quirurgica), toma una imagen RGB con brillos especulares y devuelve una version "solo difusa" limpia, sin reflejos. La propuesta clave es que no necesita imagenes de entrada adicionales ni geometria 3D: opera solo con RGB.
 
-La arquitectura combina un encoder DINOv3-L congelado (300 M de parametros) con un predictor de reflejos, un inpainter de tokens en el espacio latente y un decoder DPT que devuelve la imagen a espacio de pixeles. El modelo completo (v2) suma 566 M de parametros y opera a 896 x 896 pixeles. La innovacion clave es la supervision en el espacio de caracteristicas de DINOv3 mediante reflejos sinteticos renderizados, lo que evita depender de pares reales con y sin reflejo, escasos en la practica.
+Tecnicamente, el modelo se construye sobre un encoder DINOv3-large preentrenado al que se anaden un predictor de mascara de reflejos, un inpainter de tokens en espacio latente y un decoder DPT que proyecta de vuelta al espacio de pixeles. El entrenamiento utiliza supervision sintetica de especularidades: se infiere la geometria 3D con MoGe-2 y se renderizan highlights con un modelo Blinn-Phong, muestreando la posicion de la fuente de luz en cada iteracion.
 
-La version v2 (diciembre de 2026) mantiene el encoder congelado pero cambia la estrategia de eliminacion: sustrae la componente especular en RGB lineal donde el sensor no ha saturado y regenera solo las zonas perdidas con un generador estilo LaMa. El modelo es relevante para pipelines de vision medica, robotica quirurgica y mejora de imagen donde los brillos degradan la senal util.
+Es relevante porque aborda un problema clasico de vision (separacion intrínseca de componentes difusa y especular) con un enfoque de supervision sintetica y espacio de caracteristicas DINOv3, aplicable tanto a escenas interiores naturales como a imagen quirurgica/endoscopica. El repositorio ocupa 31 GB, coherente con pesos de un modelo basado en DINOv3-large.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder DINOv3-L (ViT-L/16) congelado + predictor de reflejos + token inpainter + decoder DPT |
-| Parametros totales | 566 M (v2); DINOv3-L aporta 300 M congelados |
+| Arquitectura | Encoder DINOv3-large (ViT-L/16) + Reflection Predictor + Token Inpainter + Decoder DPT |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de 896 x 896 pixeles) |
-| Tipos de cuantizacion | no disponible (checkpoint distribuido en fp32) |
-| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
+| Longitud de contexto | no disponible (modelo de imagen; ejemplo de inferencia con 448x448) |
+| Tipos de cuantizacion | no disponible (pesos en `.pth`) |
+| Idiomas soportados | no aplica (modelo de vision imagen-a-imagen) |
 | Licencia | MIT |
-| Formato de pesos | checkpoint PyTorch `.pt` (v2: `weights_v2/unreflectanything_v2.pt`, 2,26 GB fp32 con pesos EMA y config embebida; v1: `weights/full_model_weights.pt`) |
+| Formato de pesos | `.pth` (PyTorch), descargados via `unreflectanything download --weights` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseno en cascada. El encoder es DINOv3-large preentrenado y congelado, que extrae caracteristicas latentes de la imagen de entrada. Un cabezal predictor de reflejos (H) genera una mascara suave de brillos especulares; esa mascara se binariza y se aplica sobre el mapa de caracteristicas, dejando "huecos" en las zonas contaminadas. Un token inpainter (T) rellena esos huecos en el espacio de embeddings usando el contexto limpio circundante y un token de mascara aprendido. Finalmente, un decoder DPT proyecta las caracteristicas completadas de vuelta a pixeles para producir la imagen difusa.
+El pipeline tiene cinco componentes: un encoder E basado en DINOv3-large preentrenado que extrae el mapa de caracteristicas F_l de la imagen de entrada I; un Reflection Predictor H que predice una mascara suave de highlights; una operacion de masking P que aplica `(1 - P) * F_l` para eliminar caracteristicas contaminadas por reflejos; un Token Inpainter T que sintetiza la informacion faltante en espacio de embeddings usando el contexto limpio circundante y un token de mascara aprendido, produciendo F_comp; y un decoder D que proyecta F_comp al espacio de pixeles para generar la imagen difusa I_diff.
 
-El entrenamiento usa supervision especular sintetica: se infiere la geometria 3D con MoGe-2/MoGe-3 y se renderizan brillos con un modelo de reflexion Blinn-Phong (v1) o un modelo microfacet GGX (v2), muestreando posiciones de luz en 3D en cada iteracion. El proceso es en dos etapas: primero se preentrena el decoder DPT en configuracion autoencoder para reconstruir texturas RGB realistas desde el espacio latente de DINOv3, y despues se afina el pipeline completo de extremo a extremo. En v2, los datos de entrenamiento combinan imagenes cotidianas e interiores (COCO, Places365, ADE2K, DIV2K, Flickr2K, DTD, Hypersim, ScanNet) y video quirurgico/endoscopico (CholecSeg8k, Hamlyn, EndoVis18, HyperKvasir, C3VD); SHIQ y PSD se reservan solo para evaluacion.
+El entrenamiento se realiza en dos etapas. Primero se preentrena el decoder DPT en configuracion de autoencoder (minimizando `L(M_θ(I), I)`) para que reconstruya texturas RGB realistas desde el espacio latente de DINOv3. Despues se entrena el pipeline completo de extremo a extremo para predecir las mascaras de reflejo y rellenarlas con el Token Inpainter, afinando tambien el decoder en esta fase. La supervision es sintetica: se infiere la geometria 3D con MoGe-2 y se renderizan highlights con un modelo Blinn-Phong, muestreando aleatoriamente la posicion de la luz en cada iteracion para aumentar la heterogeneidad.
 
 ## Capacidades
 
-- Eliminacion de reflejos especulares y brillos en imagenes RGB, con salida difusa limpia.
-- Funcionamiento en dominio natural (interiores, objetos cotidianos) y en dominio quirurgico/endoscopico.
-- Sustraccion fisicamente informada de la componente especular en RGB lineal (v2), preservando la textura original bajo brillos tenues.
-- Regeneracion de zonas saturadas o dominadas por el brillo mediante un generador LaMa-style, con paste-back difuminado.
-- Procesamiento de imagenes a 896 x 896 (otras resoluciones se redimensionan automaticamente mediante la API `unreflectanything.inference`).
-- API de Python y CLI distribuidas como paquete `unreflectanything` en PyPI.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision.
+- Eliminacion de reflejos especulares (highlight removal) sobre imagenes RGB, devolviendo una salida solo difusa.
+- Procesamiento imagen-a-imagen (pipeline `image-to-image`).
+- Funciona tanto en escenas interiores naturales como en dominio quirurgico/endoscopico.
+- Prediccion de mascaras de reflejo (Reflection Predictor) como componente interno.
+- Reconstruccion en espacio latente mediante inpainting de tokens.
+- API Python (`unreflectanything.model()`, `unreflectanything.inference(...)`) y CLI (`ura`, `unreflect`, `unreflectanything`) con subcomandos de inferencia, evaluacion y verificacion.
+- No dispone de capacidades de generacion de texto, codigo, tool calling ni agentes: es un modelo puramente de vision.
 
 ## Casos de uso
 
-- Cirugia asistida por ordenador: eliminar brillos especulares en video endoscopico antes de alimentar modulos de segmentacion o deteccion de tejidos, ya que el modelo se entrena especificamente con datos quirurgicos (CholecSeg8k, Hamlyn, EndoVis18).
-- Preprocesado para pipelines de vision medica: limpiar imagenes de laparoscopia o endoscopia para mejorar la robustez de modelos aguas abajo que fallan ante saturaciones del sensor.
-- Fotografia de producto e interiores: recuperar la textura real bajo reflejos en imagenes de catalogo, donde el brillo oculta el material o el acabado.
-- Vision por computador general: como etapa de preprocesado en tareas de deteccion, segmentacion o reconstruccion 3D que se degradan con reflejos especulares.
-- Restauracion de imagen de patrimonio o documentacion tecnica: eliminar brillos de superficies pulidas en fotografias de archivo o inspeccion industrial.
-- Robotica e inspeccion: limpiar imagenes de camaras en entornos con iluminacion controlada donde los reflejos introducen artefactos en la percepcion.
-- Investigacion en eliminacion de reflejos: servir como baseline reproducible con pesos abiertos (MIT) y comparacion contra SHIQ y PSD, que no se usaron en entrenamiento.
+- Limpieza de imagen endoscopica y quirurgica: el modelo se entreno explicitamente con dominio quirurgico/endoscopico, por lo que puede eliminar brillos especulares de superficies humedas que degradan la visibilidad del tejido en video quirurgico.
+- Preprocesamiento para pipelines de vision por computador: eliminar highlights antes de tareas downstream (segmentacion, deteccion, reconstruccion) mejora la consistencia de las caracteristicas extraidas.
+- Fotografia de producto e interiores: retirar reflejos en superficies brillantes (cristal, metal, plastico) para obtener una imagen difusa utilizable en catalogos o retoque.
+- Reconstruccion 3D y fotogrametria: reducir especularidades antes de la reconstruccion para evitar artefactos en texturizado y correspondencia de puntos.
+- Datasets y aumentacion: generar pares imagen-con-reflejo / imagen-difusa para entrenar otros modelos de separacion intrínseca.
+- Analisis de imagen medica asistido: preprocesar capturas con iluminacion no controlada para mejorar la deteccion posterior de estructuras.
+- Integracion en herramientas de linea de comandos: el CLI `ura inference` permite procesar lotes de imagenes en pipelines automatizados.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint v2 ocupa 2,26 GB en fp32; se requiere adicionalmente memoria para activaciones a 896 x 896. Una GPU con 8-12 GB deberia ser suficiente en fp32, aunque no se dispone de cifras oficiales.
-- GPU recomendadas: no disponible de forma explicita; por tamano (566 M de parametros) cabe en GPUs de consumo como RTX 3060/4060/4090 y en GPUs de datacenter (A100, H100) sin problema.
-- Cabe en GPU de consumo: si, por el tamano del modelo, aunque no hay requisitos oficiales publicados.
-- Opciones de despliegue: paquete Python `unreflectanything` (API y CLI) con Python >= 3.11; descarga de pesos mediante `unreflectanything download --weights`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision de este tipo).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explicita. El modelo se basa en DINOv3-large y el repositorio ocupa 31 GB, lo que sugiere pesos de varios GB; la inferencia en GPU es la ruta esperada (el ejemplo de la model card usa `.cuda()`).
+- GPU recomendadas: no disponible. Por el tamano del backbone (ViT-L), se espera que requiera GPU con memoria suficiente para un ViT-large mas el decoder DPT; no se especifican modelos concretos.
+- Cabe en GPU consumer: no disponible; no se confirma ni descarta.
+- Opciones de despliegue: paquete Python `unreflectanything` (pip) con API y CLI; descarga de pesos via `unreflectanything download --weights`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision de este tipo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de eliminacion de reflejos.
+No se han proporcionado datos de comparativas con modelos similares en la informacion disponible. El modelo se posiciona frente a metodos de eliminacion de reflejos especulares en vision por computador, pero no se dispone de cifras ni de una tabla comparativa en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en eliminacion de reflejos; no es un modelo de lenguaje ni un modelo generativo general.
-- El entrenamiento se basa en reflejos sinteticos; el rendimiento en reflejos reales muy distintos del modelo GGX/Blinn-Phong puede degradarse.
-- El checkpoint distribuido es fp32 (2,26 GB); no se documentan versiones cuantizadas ni en otros formatos.
-- La resolucion de trabajo es fija a 896 x 896; imagenes de otra relacion de aspecto se redimensionan, lo que puede afectar a detalles finos.
-- Riesgo de artefactos en la region regenerada por el generador LaMa-style cuando la zona saturada es grande.
-- No se documentan sesgos demograficos ni de dominio, pero el sesgo del dataset (interiores, escenas quirurgicas) limita la generalizacion a otros dominios.
-- Licencia MIT: permite uso comercial, pero conviene revisar las licencias de los datos de entrenamiento (COCO, Places365, ADE20K, datasets quirurgicos) si se redistribuye el modelo en productos.
-- El modelo no procesa texto ni idiomas; cualquier expectativa multilingue no aplica.
+- No se dispone de informacion sobre sesgos; al ser un modelo de vision entrenado con supervision sintetica, su comportamiento en dominios muy distintos a los de entrenamiento (interiores y quirurgico) es incierto.
+- Riesgo de artefactos o alucinacion visual: el Token Inpainter sintetiza informacion faltante en espacio latente, por lo que puede reconstruir texturas plausibles pero no reales en zonas con reflejos extensos.
+- La supervision es sintetica (renderizado Blinn-Phong sobre geometria estimada con MoGe-2), lo que puede introducir una brecha respecto a reflejos reales complejos (superficies no lambertianas, reflexiones multiples).
+- No se especifican limitaciones de resolucion; el ejemplo usa 448x448, pero no se documenta el rango soportado.
+- La licencia MIT permite uso comercial, pero no se detallan restricciones adicionales sobre los pesos de DINOv3 subyacente (conviene revisar la licencia del backbone facebook/dinov3-vitl16-pretrain-lvd1689m).
+- El modelo no procesa texto ni idiomas; no aplica en tareas de NLP.
+- Repositorio de 31 GB: requiere espacio en disco considerable y descarga de pesos via CLI.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AlbeRota/UnReflectAnything
-- Pagina del proyecto: https://alberto-rota.github.io/UnReflectAnything/
-- Paper en arXiv: https://arxiv.org/abs/2512.09583
+- Hugging Face: https://huggingface.co/AlbeRota/UnReflectAnything
+- Paper (arXiv): https://arxiv.org/abs/2512.09583
+- Webpage del proyecto: https://alberto-rota.github.io/UnReflectAnything/
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/AlbeRota/UnReflectAnything-Demo
-- Paquete PyPI: https://pypi.org/project/unreflectanything/
+- PyPI: https://pypi.org/project/unreflectanything/
 - Wiki / API: https://github.com/alberto-rota/UnReflectAnything/wiki
 - Repositorio GitHub: https://github.com/alberto-rota/UnReflectAnything
-- DINOv3-large (encoder): https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m
-- MoGe-2 (geometria para sintesis): https://wangrc.site/MoGe2Page/
+- Backbone DINOv3-large: https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m
+- MoGe-2 (geometria 3D para supervision sintetica): https://wangrc.site/MoGe2Page/
 - Licencia MIT: https://mit-license.org/

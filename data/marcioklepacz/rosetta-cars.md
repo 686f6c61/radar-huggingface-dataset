@@ -2,90 +2,82 @@
 
 ## Resumen
 
-Rosetta Cars es un modelo de clasificación de vehículos desarrollado por el usuario marcioklepacz (vinculado al proyecto comparacar en GitHub). Su función es mapear atributos de vehículos procedentes de feeds del sector automovilístico brasileño a clases del catálogo KBB en su instantánea de diciembre de 2026. Cada predicción devuelve un identificador de clase que puede resolverse a un vehículo, una versión (trim) y los identificadores de versión de catálogo por año de modelo.
+Rosetta Cars es un modelo de clasificación de vehículos desarrollado por el usuario de Hugging Face marcioklepacz. Su función es mapear atributos de vehículos procedentes de feeds del sector automovilístico brasileño a clases del catálogo KBB (Kelley Blue Book) en su instantánea de diciembre de 2026. Cada predicción devuelve un identificador de clase que puede resolverse a un vehículo, una versión (trim) y una versión de catálogo por año de modelo.
 
-Técnicamente no es un modelo de lenguaje: combina un vectorizador TF-IDF (a nivel de carácter y de palabra) con un perceptrón multicapa implementado en PyTorch. El artefacto se distribuye como un checkpoint de pesos (`checkpoint.pt`) más un vectorizador serializado con Joblib (`vectorizer.joblib`) y un catálogo de clases en formato JSONL. El repositorio ocupa 0,4 GB y las descargas y likes registrados son cero en el momento de la consulta.
+Técnicamente no es un modelo de lenguaje ni una red neuronal profunda de gran escala: se trata de un pipeline clásico de procesamiento de lenguaje natural compuesto por un vectorizador TF-IDF (caracteres y palabras) seguido de un perceptrón multicapa (MLP) implementado en PyTorch. El repositorio ocupa 0,4 GB e incluye el vectorizador serializado con Joblib, los pesos del checkpoint, el catálogo de clases en JSONL y el código del modelo.
 
-Su relevancia es acotada y muy específica: resuelve el problema de normalización de nomenclatura entre feeds de anuncios y un catálogo canónico, una tarea habitual en agregadores de vehículos y marketplaces. La evaluación publicada (94,70% de top-1) se realizó sobre una partición de validación sintética, por lo que el rendimiento en listados reales no está establecido.
+Su relevancia es acotada pero práctica: resuelve un problema concreto de normalización de datos en el dominio automovilístico brasileño, donde los feeds de terceros usan nomenclaturas inconsistentes frente al catálogo oficial. La precisión reportada del 94,70% top-1 se ha medido únicamente sobre ejemplos sintéticos de validación, por lo que su generalización a listados reales no está establecida.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | TF-IDF (carácter y palabra) + perceptrón multicapa (MLP) en PyTorch |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada vectorizada, no secuencial) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (datos de entrada en portugués brasileño por el origen de los feeds) |
+| Arquitectura | TF-IDF (caracteres y palabras) + perceptrón multicapa (MLP) en PyTorch |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: entrada tabular/JSON serializado) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (entradas en portugués brasileño por el dominio, no declarado) |
 | Licencia | no disponible |
-| Formato de pesos | `checkpoint.pt` (PyTorch), `vectorizer.joblib` (Joblib), `kbb_classes.jsonl` (catálogo) |
+| Formato de pesos | checkpoint.pt (PyTorch) + vectorizer.joblib (Joblib) + kbb_classes.jsonl (catálogo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un pipeline clásico de dos etapas. Primero, un vectorizador TF-IDF extrae características a nivel de carácter y de palabra a partir de la representación JSON de cada vehículo (marca, modelo, año de modelo y atributos asociados). Después, un MLP implementado en PyTorch (clase `TfidfMLP`, con al menos seis capas según la referencia `net.5.weight` del ejemplo de carga) proyecta ese vector disperso hacia el espacio de clases del catálogo KBB.
+El modelo combina un vectorizador TF-IDF que extrae características a nivel de carácter y de palabra sobre la representación JSON de los atributos del vehículo (por ejemplo, marca, modelo y año), y un perceptrón multicapa entrenado en PyTorch que recibe el vector disperso convertido a denso y produce una distribución softmax sobre las clases del catálogo KBB. La salida se resuelve mediante `topk` para devolver las tres clases más probables con su puntuación.
 
-El entrenamiento se realizó sobre ejemplos sintéticos de feeds, según indica la model card. No se especifican el número de muestras, la composición del dataset, ni si hubo ajuste fino adicional. El catálogo incluye una clase `AMBIGUOUS` para entradas que no permiten identificar de forma fiable una única clase de vehículo, lo que actúa como mecanismo de abstención. El código fuente y la configuración de entrenamiento están en el repositorio de GitHub del proyecto.
+El catálogo incluye una clase `AMBIGUOUS` para entradas que no permiten identificar de forma fiable una única clase de vehículo. El checkpoint final alcanzó un 94,70% de precisión top-1 sobre una partición de validación aleatoria de ejemplos sintéticos de feed. El autor indica explícitamente que el rendimiento sobre listados reales y formatos de feed no vistos no ha sido establecido. No se dispone de información sobre el número de ejemplos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste adicionales.
 
 ## Capacidades
 
-- Clasificación de vehículos: asigna un `class_id` del catálogo KBB a partir de atributos de entrada en formato JSON.
-- Resolución a identificadores: el `class_id` se resuelve a vehículo, trim y versión de catálogo por año de modelo.
-- Ranking de candidatos: devuelve las top-k clases con sus puntuaciones de probabilidad (softmax).
-- Abstención controlada: clase `AMBIGUOUS` para entradas ambiguas o no reconocibles.
-- Extracción de características textuales mediante TF-IDF de carácter y de palabra, robusta a variaciones de escritura en los nombres.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes. No es un modelo de lenguaje.
+- Clasificación de vehículos a partir de atributos estructurados (marca, modelo, año) serializados como JSON.
+- Extracción de características textuales mediante TF-IDF de caracteres y palabras, lo que aporta robustez frente a variaciones ortográficas y de formato en los nombres de modelo.
+- Predicción top-k (el ejemplo oficial usa top-3) con puntuaciones de confianza por clase.
+- Resolución de identificadores de clase a vehículo, versión y versión de catálogo por año de modelo mediante el fichero `kbb_classes.jsonl`.
+- Clase `AMBIGUOUS` para señalar entradas no resolubles de forma fiable.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto: es un clasificador supervisado de una sola pasada.
 
 ## Casos de uso
 
-- Normalización de feeds de anuncios: ingestar listados de portales brasileños y mapear marca, modelo y año a la clase canónica del catálogo KBB antes de publicarlos en un agregador.
-- Deduplicación de inventario: dos anuncios con nomenclaturas distintas del mismo vehículo se resuelven al mismo `class_id`, lo que permite agrupar y detectar duplicados.
-- Enriquecimiento de catálogo: completar campos faltantes (trim, versión de catálogo) en registros existentes a partir de los atributos disponibles.
-- Control de calidad de datos: usar la clase `AMBIGUOUS` y las puntuaciones top-k como señal para derivar registros dudosos a revisión manual.
-- Integración en pipelines ETL: al ser un checkpoint pequeño con dependencias estándar (PyTorch, scikit-learn, Joblib), se puede ejecutar en CPU dentro de un job batch de normalización.
-- Validación cruzada de fuentes: comparar la clasificación de un feed externo contra el catálogo interno para detectar discrepancias de nomenclatura o de año de modelo.
-- Prototipado rápido: el playground interactivo en Hugging Face Spaces permite probar el mapeo de un vehículo concreto antes de integrarlo en producción.
+- Normalización de inventario en marketplaces de automoción: el modelo permite mapear las descripciones heterogéneas de vehículos que llegan de feeds de terceros a identificadores canónicos del catálogo KBB, facilitando la deduplicación y el cruce de stock entre fuentes.
+- Enriquecimiento de catálogos: al recibir marca, modelo y año de un anuncio, devuelve la clase de catálogo correspondiente junto con la versión y el año de modelo, lo que permite completar fichas técnicas de forma automática.
+- Detección de entradas problemáticas: la clase `AMBIGUOUS` actúa como mecanismo de abstención, útil para derivar a revisión manual los registros que no se pueden clasificar con fiabilidad en lugar de forzar una asignación errónea.
+- Validación de calidad de feeds: comparar la clase predicha con la declarada por el proveedor del feed permite detectar discrepancias sistemáticas en la nomenclatura de marcas o modelos.
+- Clasificación por lotes en pipelines de datos: al ser un pipeline TF-IDF + MLP ligero, puede ejecutarse en CPU sobre grandes volúmenes de registros sin necesidad de GPU, integrándose en procesos ETL nocturnos.
+- Prototipado interactivo: el autor publica un playground en Streamlit que permite probar el modelo con entradas concretas antes de integrarlo en un sistema productivo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto de evaluacion |
+| Métrica | Valor | Conjunto de evaluación |
 |---|---|---|
-| Top-1 accuracy | 94,70% | Partición de validación aleatoria de ejemplos sintéticos de feed |
+| Precisión top-1 | 94,70% | Partición de validación aleatoria de ejemplos sintéticos de feed |
 
-No se han publicado resultados de benchmarks adicionales en la información disponible. La propia model card advierte de que el rendimiento en listados reales y en formatos de feed no vistos no está establecido.
+El autor advierte de que esta métrica mide el rendimiento sobre filas sintéticas reservadas y que no se ha establecido el comportamiento sobre listados reales ni sobre formatos de feed no vistos. No se han publicado resultados comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repositorio ocupa 0,4 GB y el checkpoint es un MLP sobre vectores TF-IDF, por lo que la inferencia cabe holgadamente en CPU.
-- GPU recomendadas: no necesarias; cualquier GPU con soporte PyTorch sirve, pero no aporta ventaja significativa frente a CPU para este tamaño.
-- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU.
-- Opciones de despliegue: script Python con PyTorch + scikit-learn + Joblib; servicio HTTP envolviendo el pipeline; no aplican vLLM, llama.cpp, Ollama ni TGI porque no es un modelo generativo.
-- Latencia y throughput: no disponibles. Al ser un MLP pequeño sobre vectores dispersos, se espera latencia de milisegundos por petición en CPU, pero no hay medición publicada.
-- Versiones requeridas: Python 3.12, PyTorch 2.15.0, scikit-learn 1.9.1, Joblib 1.6.0.
+- Inferencia en CPU: el pipeline TF-IDF + MLP es ligero y no requiere GPU; el ejemplo oficial carga el checkpoint con `map_location="cpu"`.
+- VRAM estimada: no disponible; el modelo está pensado para ejecutarse en CPU y el tamaño del repositorio (0,4 GB) incluye vectorizador, checkpoint y catálogo.
+- GPU recomendadas: no aplica; cualquier GPU sería innecesaria para este tipo de carga.
+- Cabe en cualquier equipo consumer: sí, incluidos portátiles sin GPU dedicada.
+- Opciones de despliegue: ejecución directa con Python 3.12, PyTorch 2.15.0, scikit-learn 1.9.1 y joblib 1.6.0; el autor publica además un playground en Streamlit. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se trata de un artefacto de clasificación específico de dominio (vehículos brasileños contra catálogo KBB) sin alternativas públicas identificadas en la información disponible.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Rosetta Cars | no disponible | no aplica | 94,70% top-1 (validación sintética) | no disponible | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. En la información proporcionada no se citan modelos comparables de clasificación de vehículos ni alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El 94,70% de top-1 se midió sobre ejemplos sintéticos; el rendimiento en listados reales y en formatos de feed no vistos no está establecido.
-- Dependencia fuerte del catálogo y del vectorizador: usar un `kbb_classes.jsonl` o un `vectorizer.joblib` distintos invalida la correspondencia de los `class_id` y de las características.
-- Riesgo de seguridad: la carga del vectorizador con Joblib ejecuta código serializado; solo debe cargarse desde una fuente de confianza, como advierte la propia model card.
-- Cobertura limitada al mercado brasileño y a la instantánea de catálogo de diciembre de 2026; queda obsoleta si el catálogo KBB cambia.
-- Licencia no declarada: no hay autorización explícita para uso comercial, lo que supone un riesgo legal para producción.
-- Idiomas no declarados formalmente; el modelo está pensado para entradas en portugués brasileño, sin garantías en otros idiomas.
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
-- Sesgos desconocidos: no hay información sobre la distribución del dataset sintético ni sobre posibles sesgos por marca, modelo o región.
-- Sin métricas de calibración publicadas: las puntuaciones softmax top-k no deben interpretarse como probabilidades calibradas sin validación propia.
+- La precisión del 94,70% se ha medido solo sobre ejemplos sintéticos de validación; el rendimiento en listados reales y formatos de feed no vistos no está establecido.
+- El modelo está especializado en el catálogo KBB de diciembre de 2026 y en feeds del mercado brasileño; fuera de ese dominio o con catálogos posteriores su utilidad no está garantizada.
+- La licencia no está declarada en la información disponible, por lo que no se puede confirmar la viabilidad de uso comercial sin consultar al autor.
+- Los idiomas soportados no están declarados; por el dominio se espera portugués brasileño, pero no es una garantía explícita.
+- El autor advierte de que el vectorizador Joblib debe cargarse únicamente desde una fuente de confianza, ya que la deserialización de ficheros Joblib puede ejecutar código arbitrario.
+- Es necesario usar el catálogo y el vectorizador distribuidos junto con el checkpoint para que los identificadores de salida y las características mantengan su significado original.
+- El modelo no genera texto ni razona: es un clasificador de una pasada y no debe emplearse para tareas fuera de la clasificación de vehículos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/marcioklepacz/rosetta-cars
-- Playground interactivo: https://huggingface.co/spaces/marcioklepacz/rosetta-cars-playground
-- Repositorio del proyecto: https://github.com/comparacar/rosetta-cars
+- Playground en Streamlit: https://huggingface.co/spaces/marcioklepacz/rosetta-cars-streamlit
+- Repositorio del proyecto (código fuente y configuración de entrenamiento): https://github.com/comparacar/rosetta-cars

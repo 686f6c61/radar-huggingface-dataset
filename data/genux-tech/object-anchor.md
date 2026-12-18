@@ -2,88 +2,82 @@
 
 ## Resumen
 
-Object Anchor es un conjunto de adaptadores de control para generación de vídeo con anclaje de instancias, desarrollado por GenuX-Tech. No se trata de un modelo base autónomo, sino de tres checkpoints de adaptadores (surface normals, cajas 3D y mapas semánticos) que se aplican sobre el modelo de vídeo MiniMax H3 para dotarlo de control 3D a nivel de objeto durante la renderización de vídeo a partir de una imagen.
+Object Anchor es un adaptador de control para generación de vídeo a partir de imagen (image-to-video) desarrollado por GenuX-Tech en colaboración con la SSE de la Chinese University of Hong Kong, Shenzhen. Su propuesta es "anclar" la generación de vídeo a los objetos de una escena 3D: en lugar de depender solo del aspecto del objeto en el fotograma actual, utiliza correspondencias 3D a nivel de instancia para vincular observaciones del mismo objeto a lo largo de distintos puntos de vista y del tiempo.
 
-El problema que aborda es el control fino de la geometría y la identidad de instancias concretas en la generación de vídeo: en lugar de depender únicamente de la imagen de entrada y del prompt textual, los adaptadores permiten condicionar la generación con señales geométricas explícitas (normales de superficie, bounding boxes 3D y mapas semánticos), lo que facilita mantener la coherencia de objetos a lo largo de los fotogramas.
+El modelo se construye sobre la base MiniMax H3 y modifica la codificación posicional relativa del transformer de vídeo para que la atención pueda explotar esas correspondencias entre vistas y entre instantes temporales. El objetivo es preservar la identidad de los objetos cuando la cámara se mueve, los objetos interactúan o una vista queda ocluida.
 
-El repositorio ocupa 27,5 GB y contiene los pesos en formato safetensors junto con ficheros de configuración de ejecución. La información pública es escasa: no se detallan parámetros, contexto, licencia ni resultados de benchmarks, y el modelo está etiquetado únicamente para inglés. Es relevante ahora por su enfoque *instance-centric* en generación de vídeo, un área donde el control geométrico explícito sigue siendo un reto abierto.
+La versión publicada actualmente es el adaptador de control por normales de superficie (Normal-control), condicionado por un vídeo de normales, el primer fotograma, un prompt de texto y la información de instancias correspondiente. Los checkpoints de control por BBox, semántico y low-poly están anunciados pero aún no liberados. El repositorio ocupa 9,2 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores de control sobre el modelo de vídeo MiniMax H3 (arquitectura del modelo base: no disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer de vídeo (base MiniMax H3) con codificación posicional relativa modificada para correspondencias de instancia |
+| Parametros totales | no disponible (el checkpoint publicado es un adaptador de 56k pasos, no el modelo base completo) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (etiqueta `language: en`) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (ema.safetensors) + run_config.json |
+| Formato de pesos | safetensors (`normal/ema.safetensors`) y configuración JSON (`normal/run_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-Object Anchor se distribuye como tres adaptadores independientes que se acoplan al modelo de vídeo MiniMax H3: uno para normales de superficie, otro para cajas 3D (bounding boxes) y otro para mapas semánticos. Cada adaptador vive en su propio subdirectorio (normal/, bbox/, semantic/) y contiene un checkpoint EMA en safetensors junto con su configuración de ejecución y su model card específica. La arquitectura interna de los adaptadores, el número de parámetros y el mecanismo exacto de inyección de la señal de control no se detallan en la información disponible.
+Object Anchor parte de MiniMax H3, un transformer de generación de vídeo, y lo adapta mediante un adaptador de control. La innovación principal descrita en la model card es la modificación de la codificación posicional relativa del transformer: las poses de cámara y las identidades de objeto definen qué observaciones pertenecen al mismo objeto 3D, incluso cuando su posición en la imagen cambia, y esa relación se inyecta en la atención para que opere con correspondencias entre vistas y entre instantes temporales.
 
-Respecto al entrenamiento, la model card menciona el dataset HyperScene como recurso asociado, pero no se especifican el número de tokens, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas concretas más allá del propio enfoque de control por instancia. Según la model card, los adaptadores Normal y Semantic superaron las comprobaciones visuales registradas, mientras que BBox se proporciona para evaluación y no está habilitado en la configuración de generación en vivo actual.
+El entrenamiento se realiza con el dataset HyperScene, que empareja apariencia renderizada con controles geométricos y anotaciones de instancia, cubriendo escenas estáticas, objetos en movimiento y trayectorias de cámara más largas. El checkpoint publicado corresponde a un adaptador de normales de superficie entrenado durante 56.000 pasos. No se detallan en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de vídeo condicionada por imagen (image-to-video) con control geométrico adicional.
-- Control mediante normales de superficie para guiar la orientación y el relieve de las superficies.
-- Control mediante cajas 3D para delimitar la posición y extensión de instancias (disponible para evaluación, no habilitado en la configuración en vivo).
-- Control mediante mapas semánticos para dirigir la composición y la asignación de regiones.
-- Anclaje de instancias (*instance-centric*) para mantener la coherencia de objetos concretos a lo largo del vídeo.
-- Soporte de idioma limitado al inglés según las etiquetas del repositorio.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo de razonamiento explícito.
+- Generación de vídeo condicionada por imagen (image-to-video) con control geométrico por normales de superficie.
+- Control de identidad de objetos a nivel de instancia a lo largo del tiempo y de distintos puntos de vista.
+- Preservación de la identidad del objeto ante movimiento de cámara, interacción entre objetos y oclusiones.
+- Condicionamiento conjunto por vídeo de normales, primer fotograma, prompt de texto y correspondencias de instancia.
+- Capacidad de manejar escenas estáticas, objetos en movimiento y trayectorias de cámara largas (según el dataset de entrenamiento).
+- Idiomas: inglés para los prompts de texto.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión generalista ni audio.
 
 ## Casos de uso
 
-- Previsualización de animaciones 3D: usar los adaptadores de normales y semánticos para convertir una imagen de referencia en un clip de vídeo con control de la geometría de superficie, útil en estudios que necesitan bocetos animados antes del renderizado final.
-- Composición de escenas con objetos múltiples: emplear el adaptador semántico para asignar regiones a cada instancia y mantener su identidad a lo largo de los fotogramas en secuencias publicitarias o de producto.
-- Evaluación de control geométrico en investigación: utilizar el adaptador BBox (proporcionado para evaluación) para medir hasta qué punto las cajas 3D condicionan la posición de objetos, comparándolo con los controles de normales y semánticos.
-- Prototipado de vídeo para videojuegos: generar clips de referencia a partir de una imagen y una señal de control para validar la dirección de arte antes de la producción.
-- Docencia y divulgación: demostrar en un espacio de Hugging Face cómo distintas señales de control (normales, semántica, cajas) afectan a la generación de vídeo, usando el demo público.
-- Investigación en coherencia temporal: estudiar la estabilidad de instancias a lo largo de fotogramas bajo distintos tipos de control, aprovechando que los tres adaptadores comparten base (MiniMax H3) y permiten comparaciones controladas.
+- Renderizado de vídeo con consistencia de objeto para previsualización de escenas 3D: el adaptador usa el vídeo de normales y las correspondencias de instancia para mantener la identidad de cada objeto mientras la cámara recorre la escena, algo útil en pipelines de previsualización de animación o videojuegos.
+- Reconstrucción y aumento de contenido con oclusiones: cuando un objeto desaparece parcialmente detrás de otro, las correspondencias 3D a nivel de instancia permiten al modelo recuperar su apariencia coherente al reaparecer.
+- Generación de vídeo controlada por geometría en investigación en visión por computador: el condicionamiento por normales de superficie ofrece una señal geométrica explícita que facilita experimentos reproducibles sobre control 3D en generación de vídeo.
+- Prototipado de escenas con múltiples objetos en movimiento: HyperScene incluye objetos en movimiento, por lo que el adaptador es adecuado para probar interacciones entre objetos con identidades persistentes.
+- Evaluación comparativa de métodos de control 3D en generación de vídeo: al ser un adaptador sobre MiniMax H3 con checkpoint auditado (SHA-256 registrado en `checkpoints.json`), sirve como referencia reproducible en estudios académicos.
+- Exploración mediante la demo alojada en Hugging Face Spaces: permite inspeccionar ejemplos sin descargar los pesos, aunque la descarga de pesos no activa la generación GPU alojada.
+- Integración en pipelines de renderizado híbrido 3D-2D: el vídeo de normales puede generarse desde un motor 3D y usarse como control para producir el vídeo final con apariencia fotorrealista.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo indica que las pruebas del adaptador Normal superaron la inferencia a pasos completos, la decodificación y la revisión visual en dos GPU A800 de 80 GB.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 27,5 GB, pero al descargar solo un tipo de control el peso es menor; aun así, la inferencia requiere cargar además el modelo base MiniMax H3, cuyo tamaño no se especifica.
-- GPU recomendadas: no disponible. Por el tamaño del modelo base de vídeo, es previsible que requiera GPU de centro de datos (A100, H100) o GPUs de consumo de gama alta con suficiente VRAM, pero no hay datos confirmados.
-- ¿Cabe en GPU de consumo? No disponible; depende del modelo base y de la cuantización, que no se documenta.
-- Opciones de despliegue: el demo público está alojado en Hugging Face Spaces; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a LLM y no necesariamente aplicables a vídeo).
-- Latencia y throughput: no disponible.
+- El adaptador no es autónomo: requiere el modelo base MiniMax H3 y la implementación de Object Anchor, además del vídeo de normales, la imagen del primer fotograma, el prompt y las correspondencias de instancia.
+- Las pruebas registradas se realizaron en dos GPU A800 de 80 GB, lo que sugiere que la inferencia a pasos completos necesita hardware de centro de datos con memoria agregada elevada.
+- No se dispone de estimaciones de VRAM para cuantizaciones reducidas ni de confirmación de que quepa en GPU de consumo (RTX 4090 u otras).
+- No se documentan opciones de despliegue como vLLM, llama.cpp, Ollama o TGI; el repositorio proporciona pesos safetensors y código de inferencia en GitHub.
+- No se dispone de datos de latencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Control | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Object Anchor (GenuX-Tech) | Adaptadores sobre MiniMax H3 | Normales, cajas 3D, semántica | no disponible | no disponible | Hugging Face (repo público) |
-| Alternativas de control para vídeo | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría (adaptadores de control para generación de vídeo). Los datos de parámetros, contexto y rendimiento del modelo base y de los adaptadores no están publicados.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Object Anchor es un adaptador de control 3D sobre MiniMax H3 y no se detallan alternativas de la misma categoría ni sus métricas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere el modelo base MiniMax H3, cuyos requisitos y licencia deben verificarse por separado.
-- El adaptador BBox no está habilitado en la configuración de generación en vivo; se ofrece solo para evaluación.
-- Idiomas: únicamente inglés según las etiquetas del repositorio.
-- Licencia no disponible: no puede confirmarse el uso comercial sin consultar al autor.
-- Sesgos conocidos: no documentados; al ser un modelo generativo de vídeo, es previsible que herede sesgos del dataset HyperScene y del modelo base, pero no hay evidencia publicada.
-- Riesgo de alucinación visual: no cuantificado; la coherencia de instancias depende de la calidad de las señales de control y del modelo base.
-- Documentación muy limitada: sin parámetros, contexto, benchmarks ni detalles de entrenamiento, lo que dificulta la evaluación en producción.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario inexistentes.
+- La licencia no está disponible en la información proporcionada, por lo que no puede confirmarse si se permite uso comercial.
+- El checkpoint publicado es solo el adaptador Normal-control; los controles BBox, semántico y low-poly están anunciados como pendientes de publicación.
+- El adaptador no funciona de forma aislada: necesita el modelo base MiniMax H3 y la implementación de Object Anchor, además de correspondencias de instancia que describan la misma escena y movimiento.
+- El idioma soportado es únicamente inglés según la etiqueta del repositorio.
+- La demo alojada sirve solo para explorar ejemplos; descargar los pesos no habilita la generación GPU alojada.
+- No hay datos publicados de benchmarks, sesgos, tasas de alucinación ni límites de contexto.
+- El repositorio no registra descargas ni likes, lo que indica una validación comunitaria muy limitada en el momento de la consulta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/GenuX-Tech/object-anchor
 - Página del proyecto: https://genuxtech.com/research/object-anchor/
-- Demo (Space): https://huggingface.co/spaces/GenuX-Tech/object-anchor
+- Paper (arXiv): https://arxiv.org/abs/2612.14777
+- Código (GitHub): https://github.com/GenuX-Tech/ObjectAnchor
 - Dataset HyperScene: https://huggingface.co/datasets/GenuX-Tech/hyperscene
-- Checkpoint Normal: https://huggingface.co/GenuX-Tech/object-anchor/tree/main/normal
-- Checkpoint BBox: https://huggingface.co/GenuX-Tech/object-anchor/tree/main/bbox
-- Checkpoint Semantic: https://huggingface.co/GenuX-Tech/object-anchor/tree/main/semantic
+- Demo (Hugging Face Spaces): https://huggingface.co/spaces/GenuX-Tech/object-anchor

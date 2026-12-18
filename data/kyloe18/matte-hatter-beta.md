@@ -2,47 +2,47 @@
 
 ## Resumen
 
-Matte Hatter es una herramienta de matting y rotoscoping asistido por IA que se ejecuta como instalador dentro de Nuke, el conocido software de composicion digital de Foundry, y esta diseñada especificamente para Macs con Apple Silicon. La desarrolla Gavin Whittaker (usuario Kyloe18 en Hugging Face) y se distribuye en fase beta publica. El repositorio de Hugging Face actua unicamente como host de descarga del instalador, no como alojamiento de pesos de un modelo entrenado.
+Matte Hatter es una herramienta de rotoscopia asistida por IA para el software de composicion Nuke, distribuida por Gavin Whittaker (usuario de Hugging Face Kyloe18). El repositorio de Hugging Face actua unicamente como host de descarga del instalador `Matte-Hatter-0.4.6-beta-AppleSilicon.dmg`, un paquete de 4,5 GB firmado y notarizado por Apple para equipos con Apple Silicon (macOS).
 
-El artefacto publicado es un archivo DMG de 4,5 GB, firmado y notarizado por Apple, que corresponde a la version 0.4.4-beta para Apple Silicon. Su funcion es generar mattes (canales alfa) de personas y objetos directamente en el flujo de trabajo de Nuke, sustituyendo parte del trabajo manual de rotoscopia por inferencia automatica.
+No se trata de un modelo de lenguaje ni de un modelo de pesos abiertos en el sentido habitual: es un instalador de una aplicacion de VFX que genera mattes (mascaras de transparencia) de personas y objetos dentro de Nuke. La relevancia radica en que automatiza una tarea tradicionalmente manual y costosa en postproduccion (rotoscopia), ofreciendo una alternativa local en macOS sin depender de servicios en la nube.
 
-La relevancia de esta ficha es limitada desde el punto de vista de la evaluacion de modelos: no se publican pesos, arquitectura, parametros ni datos de entrenamiento. Se trata de un producto de software cerrado con licencia propia (`matte-hatter-beta-terms`) que permite uso gratuito incluso en trabajos remunerados, pero cuya informacion tecnica sobre el modelo subyacente no esta disponible publicamente.
+La informacion publica disponible es muy limitada: no se detalla la arquitectura del modelo subyacente, el tamano de parametros, la longitud de contexto ni los idiomas soportados. La licencia es propietaria (`matte-hatter-beta-terms`), aunque el uso es gratuito incluso en trabajos remunerados segun los terminos enlazados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (herramienta de matting para VFX; no se especifica la red neuronal subyacente) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (no aplica a un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | matte-hatter-beta-terms (licencia propia, uso gratuito incluido trabajo remunerado) |
-| Formato de pesos | no disponible (se distribuye un instalador DMG, no pesos) |
+| Idiomas soportados | no disponibles |
+| Licencia | `matte-hatter-beta-terms` (licencia propietaria; uso gratuito incluso en trabajos remunerados) |
+| Formato de pesos | no disponible (se distribuye como instalador `.dmg` de 4,5 GB, no como pesos sueltos) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo subyacente, el volumen o composicion de los datos de entrenamiento, ni si se emplearon tecnicas de ajuste como RLHF o DPO. La model card solo describe el producto como "AI mattes of people and objects inside Nuke" y remite a las instrucciones de instalacion del repositorio de GitHub.
+No se ha publicado informacion sobre la arquitectura del modelo de matting, el conjunto de datos de entrenamiento, el numero de tokens o imagenes procesadas, ni si se emplearon tecnicas de ajuste fino o refinamiento. La model card solo indica que la herramienta genera "AI mattes of people and objects inside Nuke" en equipos Apple Silicon.
 
-El unico dato tecnico verificable es el del artefacto de distribucion: un instalador `Matte-Hatter-0.4.4-beta-AppleSilicon.dmg` de 4,5 GB, firmado y notarizado por Apple, con hash SHA-256 `951abf89c6e509eec4e7bb1fa36ae2dec743a66bb1d722cae5d55fbf839ba57a`. El tamaño del DMG sugiere la inclusion de pesos y dependencias de inferencia, pero no permite inferir la arquitectura ni el numero de parametros.
+El unico dato tecnico verificable del paquete es el instalador: `Matte-Hatter-0.4.6-beta-AppleSilicon.dmg`, de 4,5 GB, firmado y notarizado por Apple, con hash SHA-256 `951abf89c6e509eec4e7bb1fa36ae2dec743a66bb1d722cae5d55fbf839ba57a`. La version es 0.4.6-beta, lo que indica que se trata de software en fase beta publica.
 
 ## Capacidades
 
-- Generacion de mattes (canales alfa) de personas y objetos en imagenes o secuencias dentro de Nuke.
-- Integracion como herramienta nativa del flujo de composicion digital en Nuke.
-- Orientado a tareas de rotoscoping y extraccion de primer plano.
-- Ejecucion local en Macs con Apple Silicon.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling ni agentes.
+- Generacion de mattes (mascaras alfa) de personas y objetos dentro de Nuke.
+- Rotoscopia asistida por IA para flujos de trabajo de VFX y composicion.
+- Integracion como herramienta dentro de Nuke en macOS con Apple Silicon.
+- Ejecucion local en el equipo del usuario (no se menciona dependencia de la nube).
+- No se documentan capacidades de generacion de texto, codigo, matematicas, vision general, tool calling, agentes ni multilingue.
 
 ## Casos de uso
 
-- Rotoscopia de personajes en postproduccion audiovisual: el instalador permite generar mattes de actores dentro de Nuke sin salir de la aplicacion, reduciendo el trabajo manual de fotograma a fotograma.
-- Extraccion de primer plano en publicidad: para separar productos o modelos del fondo en planos rodados, el matte generado se usa como punto de partida y se refina con las herramientas de Nuke.
-- Limpieza y composicion de VFX: los mattes de objetos permiten aislar elementos para integrarlos en nuevas placas o eliminarlos de un plano.
-- Previsualizacion rapida en produccion: al ejecutarse localmente en Apple Silicon, permite iterar sobre mattes sin depender de servicios en la nube ni de enviar material a terceros.
-- Trabajo en estudios con flujos macOS: equipos que ya trabajan en Mac con Nuke pueden incorporar la herramienta sin cambiar de plataforma.
-- Proyectos con presupuesto limitado: la licencia permite uso gratuito incluso en trabajos remunerados, lo que la hace adecuada para producciones pequenas o freelance.
+- Rotoscopia de actores en planos de postproduccion: el operador puede generar mattes de personas directamente en Nuke, reduciendo el tiempo frente al trazado manual de mascaras fotograma a fotograma.
+- Extraccion de objetos para composicion: permite aislar objetos concretos de una placa para insertarlos en otra escena o aplicarles correcciones de color.
+- Limpieza y borrado de elementos: los mattes generados sirven como base para pintado digital o relleno de zonas no deseadas.
+- Prototipado rapido en estudios pequenos: al ser gratuito incluso en trabajos remunerados, es adecuado para freelances y estudios con presupuesto limitado que trabajan en macOS.
+- Flujos de trabajo en local por confidencialidad: al ejecutarse en el propio equipo Apple Silicon, evita enviar material sensible a servicios en la nube.
+- Estandarizacion de pipelines en Nuke: al integrarse como herramienta nativa, se puede incorporar en scripts y plantillas de produccion existentes.
 
 ## Benchmarks y rendimiento
 
@@ -50,26 +50,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Plataforma: exclusivamente Macs con Apple Silicon (segun el nombre del instalador y la model card).
+- Equipo macOS con Apple Silicon (requisito explicito del instalador `AppleSilicon.dmg`).
+- Tamano del instalador: 4,5 GB; el espacio en disco necesario para la instalacion completa no esta detallado.
 - VRAM estimada: no disponible.
-- GPU recomendadas: no disponible; el producto esta atado al hardware Apple Silicon.
-- Compatibilidad con GPU consumer (NVIDIA/AMD): no disponible; el instalador es solo para macOS Apple Silicon.
-- Opciones de despliegue: instalacion del DMG en macOS; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- GPU recomendadas: no disponible (no se especifican modelos de GPU; el requisito es Apple Silicon).
+- Compatibilidad con GPU consumer: limitada a Macs con chip Apple Silicon; no se menciona soporte para GPU NVIDIA o AMD.
+- Opciones de despliegue: instalacion del `.dmg` firmado y notarizado por Apple; no se documentan formatos alternativos como GGUF, vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de arquitectura, parametros ni rendimiento que permitan comparar con otras herramientas de matting o rotoscopia asistida por IA.
+No se dispone de informacion suficiente para establecer una comparativa con alternativas de la misma categoria (herramientas de matting o rotoscopia asistida por IA), ya que no se publican parametros, benchmarks ni especificaciones del modelo subyacente. Cualquier comparacion cuantitativa seria especulativa.
 
 ## Limitaciones y advertencias
 
-- No se publican pesos ni arquitectura; es un producto de software cerrado distribuido como instalador.
-- La informacion tecnica sobre el modelo subyacente es practicamente inexistente, lo que impide evaluar sesgos, alucinacion o robustez.
-- Plataforma restringida a macOS con Apple Silicon; no hay version para Windows ni Linux.
-- Requiere Nuke para su uso previsto.
-- La licencia es propia (`matte-hatter-beta-terms`) y debe consultarse en el enlace indicado antes de su uso en produccion; aunque la model card afirma que es gratuita incluso para trabajo remunerado, conviene verificar los terminos completos.
-- Al ser una beta publica (version 0.4.4), cabe esperar inestabilidad y cambios de comportamiento entre versiones.
-- No se documentan idiomas soportados ni capacidades multilingues.
+- Software en fase beta publica (version 0.4.6-beta): puede contener errores y no se garantiza estabilidad para produccion critica.
+- Exclusivo para macOS con Apple Silicon: no hay soporte documentado para Windows, Linux ni Macs con Intel.
+- Licencia propietaria (`matte-hatter-beta-terms`): aunque el uso es gratuito incluso en trabajos remunerados, existen terminos especificos que deben revisarse antes de integrarlo en pipelines comerciales.
+- No se publican detalles sobre el modelo de IA subyacente, por lo que no es posible evaluar sesgos, riesgos de alucinacion (en el sentido de mattes incorrectos) ni limites de precision.
+- No hay informacion sobre idiomas, contexto ni capacidades fuera del matting en Nuke.
+- El repositorio de Hugging Face solo aloja el instalador; no contiene pesos ni codigo fuente del modelo.
+- Riesgo de dependencia de un unico proveedor y de un formato de distribucion cerrado (`.dmg`).
 
 ## Enlaces
 

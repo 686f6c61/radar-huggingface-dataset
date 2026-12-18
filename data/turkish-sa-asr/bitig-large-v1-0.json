@@ -5,7 +5,7 @@
   "author": "turkish-sa-asr",
   "url": "https://huggingface.co/turkish-sa-asr/bitig-large-v1.0",
   "created_at": "2026-11-04T21:57:43.000Z",
-  "updated_at": "2026-12-16T19:03:31.000Z",
+  "updated_at": "2026-12-18T13:35:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 10,
-  "downloads_30d": 454,
+  "downloads_30d": 467,
   "trending_score": 0,
   "parameters": 1543490560,
   "parameters_human": "1.54B",

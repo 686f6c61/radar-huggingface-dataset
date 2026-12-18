@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "sahilmahendrakar/Kinglet-2B",
+  "slug": "sahilmahendrakar-kinglet-2b",
+  "author": "sahilmahendrakar",
+  "url": "https://huggingface.co/sahilmahendrakar/Kinglet-2B",
+  "created_at": "2026-12-17T22:59:01.000Z",
+  "updated_at": "2026-12-18T14:26:28.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "computer-use",
+    "voice-control",
+    "macos",
+    "on-device",
+    "decision-model",
+    "lora",
+    "en",
+    "base_model:LiquidAI/d1-2B",
+    "base_model:adapter:LiquidAI/d1-2B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 247715424,
+  "storage_human": "248 MB",
+  "context_length": null,
+  "base_model": "LiquidAI/d1-2B, sentence-transformers/all-MiniLM-L6-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

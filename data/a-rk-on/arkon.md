@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Arkon es un modelo de lenguaje de 7.200 millones de parámetros publicado por el usuario a-rk-on, distribuido en formato GGUF y con licencia Apache-2.0. Su rasgo diferencial es que no emplea una arquitectura transformer clásica, sino un motor recurrente determinista de memoria fija basado en dinámicas de estado matricial WKV-7 (DPLR), con complejidad de memoria O(1) respecto a la longitud de secuencia y sin caché KV. Según la model card, el estado recurrente ocupa un valor constante de 16,50 MiB independientemente de si el contexto procesado tiene 4.000 o 1.000.000 de tokens.
+Arkon (`Ark-On` / `a-rk-on`, versión `v1.0.7`) es un proyecto de código abierto que combina un motor de inferencia recurrente de memoria fija escrito en Rust y C11 con aritmética de punto fijo `Q14.18` (sin operaciones en coma flotante en `x86_64` y `ARM64`) y una familia de modelos cuantizados en formato GGUF derivados de `BlinkDL/rwkv7-g1`. El repositorio de Hugging Face distribuye los pesos en GGUF con 7.200.194.560 parámetros totales y un tamaño de repo de 14,2 GB, bajo licencia Apache-2.0.
 
-El modelo se presenta como un motor estadístico recurrente de memoria fija, con un núcleo aritmético entero en formato Q14.18 (sin instrucciones en coma flotante en el núcleo recurrente) que busca reproducibilidad bit a bit entre arquitecturas x86_64, ARM64, GPU y TPU. Incluye además módulos de habilidad de forma cerrada mediante la identidad de Woodbury (archivos .arkplug) que permiten añadir dominios sin reentrenamiento por retropropagación, y un runtime nativo en Rust y C11 (arkond) con cero dependencias externas.
+El modelo base es RWKV-7, una arquitectura recurrente (no transformer) que sustituye el mecanismo de atención por una actualización de estado lineal con matrices DPLR (*Diagonal Plus Low-Rank*), lo que permite inferencia con coste de memoria constante respecto a la longitud de secuencia (`0 B/tok` de KV-cache según el autor). Sobre esa base, Arkon añade cuantización de punto fijo, un motor de streaming por capas para ejecutar el modelo de 7,2B en menos de 2 GiB de VRAM, y una capa de memoria direccionable y reversible denominada *Arkon Memory Ark*.
 
-Es relevante ahora porque propone una alternativa a la escalabilidad lineal de la caché KV de los transformers: para cargas de trabajo con contextos muy largos o flujos de tokens sin límite (streams), un estado de tamaño constante evita el crecimiento de memoria y el OOM, a costa de una capacidad de almacenamiento limitada para ruido arbitrario, que el autor reconoce explícitamente como compromiso físico.
+La relevancia del proyecto reside en su enfoque de ingeniería de sistemas: inferencia local con huella de memoria muy reducida, portabilidad a TPU mediante Pallas y Mojo, y una cadena de herramientas de auditoría (`OMRI`) para inspeccionar capas y caché en vivo. Conviene señalar que las publicaciones asociadas son preprints autodepositados en Zenodo, no revisados por pares, y que el autor no reporta resultados de benchmarks estándar de lenguaje en la información disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Recurrente pura WKV-7 (DPLR, matriz de estado), sin atención ni caché KV |
-| Parámetros totales | 7.200.194.560 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (memoria de estado constante O(1) respecto a la longitud) |
-| Tipos de cuantización | GGUF (se menciona Q4_K_M en los datos de rendimiento); núcleo aritmético Q14.18 |
+| Arquitectura | Recurrente RWKV-7 (base `BlinkDL/rwkv7-g1`), con matrices DPLR y estado de memoria fija |
+| Parametros totales | 7.200.194.560 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF; cuantizacion de punto fijo `Q14.18`; se mencionan esquemas de `2.0 bpw` con `RHT+Trellis` y `nf4_fp16` en el ecosistema OMRI |
 | Idiomas soportados | en, ru, zh, de, fr, es, pt, it, pl, uk, ja, ko, ar, tr, hi, vi, he |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (repo de 4,6 GB); runtime nativo arkond |
+| Formato de pesos | GGUF (libreria `gguf`; repo de 14,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-Arkon se basa en un 100 % de dinámicas recurrentes de estado matricial WKV-7 con descomposición DPLR (diagonal plus low-rank), lo que le confiere complejidad de memoria O(1) en la longitud de secuencia n: cero bytes de crecimiento de memoria dependiente del contexto y cero bytes de caché KV. El estado recurrente ocupa 16,50 MiB de forma constante. El núcleo recurrente opera en aritmética entera fija Q14.18 sin instrucciones de coma flotante, lo que según el autor permite verificación SHA-256 bit a bit idéntica (0 de 16.777.216 bits diferentes) entre x86_64, ARM64, CUDA y TPU.
+La arquitectura subyacente es RWKV-7, un modelo recurrente con actualización de estado mediante matrices DPLR que sustituye la atención cuadrática por una recurrencia lineal. Esto implica que el coste de memoria durante la generación no crece con la longitud de la secuencia, a diferencia de un transformer con KV-cache. El proyecto Arkon no entrena el modelo base: parte de `BlinkDL/rwkv7-g1` y lo cuantiza y adapta para su motor propio.
 
-La model card describe módulos de habilidad de forma cerrada mediante la identidad de Woodbury (archivos .arkplug de 24 MiB) que se añaden sin retropropagación ni AdamW: 338 ms en CPU de un núcleo o 2,08 s en TPU, con intercambio por mmap en aproximadamente 1 µs. También menciona órganos discretos de memoria auxiliar sin VRAM: Alphabet-ROSA 256 (929 pares de case-fold UTF-8, 15-38 µs, KL = 0,0), HDC/VSA de 16.384 bits (1,6 µs) y ARKENGTB. El modelo soporta bifurcación de estado y rollback transaccional (SAVEPOINT) mediante clones .arkdb de 16,50 MiB en 154 µs, y un módulo de parada de seguridad en ROM subcortical de 11,16 KiB (ARKROM01).
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. La model card incluye una sección de hipótesis falsadas publicadas de antemano, entre ellas la alineación Procrustes ortogonal entre capas intermedias (L13..L24), que degradó la precisión de token de referencia de 86,86 % a 86,38 % por cizalladura de fase entre capas.
+El componente diferencial es el motor `arkond`, implementado en Rust y C11 con aritmética de punto fijo `Q14.18` y verificación por `objdump` de ausencia de instrucciones en coma flotante en `x86_64` y `ARM64`. El autor documenta además un motor en Mojo 1.2 (SIMT/SIMD) y una implementación en JAX Mosaic Pallas para TPU con `D ∈ {64, 128}`. Sobre esta base se describen técnicas de streaming por capas para ejecutar los 7,2B en `<= 2,00 GiB` de VRAM, una adaptación `1-Pass Null-Space Woodbury` en `3,50 GiB`, cuantización `2.0 bpw` con `RHT+Trellis`, carga de embeddings sin RAM (`ARKEMB01 0-RAM pread`) y especulación `ROSA-256`. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, ya que el proyecto no entrena el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline text-generation, etiqueta conversational).
-- Razonamiento y generación de código: no se detallan capacidades específicas en la información disponible.
-- Soporte multilingüe en 17 idiomas: inglés, ruso, chino, alemán, francés, español, portugués, italiano, polaco, ucraniano, japonés, coreano, árabe, turco, hindi, vietnamita y hebreo.
-- Memoria de estado constante O(1): el rendimiento por token no se degrada con la longitud del contexto (token número 100 igual que token número 1.000.000 o más, según el autor).
-- Recuerdo exacto de literales e identificadores a largo plazo mediante Alphabet-ROSA 256 y HDC/VSA.
-- Módulos de habilidad de dominio añadibles en caliente mediante .arkplug (Woodbury, sin backprop).
-- Bifurcación de estado y rollback transaccional (SAVEPOINT) para ramificación de conversaciones o agentes.
-- Parada de seguridad determinista mediante ROM subcortical (ARKROM01) en un tick de 36-107 µs.
-- No se menciona soporte de tool calling, function calling, visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
+- Generación de texto conversacional (`pipeline_tag: text-generation`, etiqueta `conversational`).
+- Soporte multilingüe declarado en 17 idiomas: inglés, ruso, chino, alemán, francés, español, portugués, italiano, polaco, ucraniano, japonés, coreano, árabe, turco, hindi, vietnamita y hebreo.
+- Inferencia con memoria fija: el estado recurrente no crece con la longitud de la secuencia, lo que habilita contextos largos con huella de VRAM constante.
+- Ejecución en punto fijo `Q14.18` sin coma flotante en CPU `x86_64` y `ARM64`, orientada a entornos con requisitos deterministas.
+- Streaming por capas para modelos de 7,2B en menos de 2 GiB de VRAM.
+- Memoria direccionable y reversible en cuatro niveles (`L0–L3`) con `crypto-shredding` mediante shards `ARKMEM02`, según la documentación del proyecto.
+- Herramientas de auditoría `OMRI` para inspección de capas y de la caché en vivo (`past_key_values`), con informes HTML/SVG.
+- No se documenta soporte de tool calling, function calling, visión, audio ni modo de razonamiento explícito con etiquetas think en la información disponible.
 
 ## Casos de uso
 
-- Procesamiento de flujos de tokens sin límite: el estado constante de 16,50 MiB y la ausencia de caché KV permiten mantener sesiones indefinidas sin crecimiento de memoria ni OOM, adecuado para monitorización continua de logs o telemetría en streaming.
-- Atención al cliente multi-turno de larga duración: al no degradarse la latencia con la longitud del contexto, las conversaciones extensas mantienen el mismo coste por token que las cortas.
-- Ramificación de conversaciones y agentes: la clonación de estado .arkdb en 154 µs y el rollback Sherman-Morrison (8,88 ms) permiten explorar múltiples ramas de una conversación o de un plan de agente con coste de memoria mínimo.
-- Despliegue en hardware modesto: el runtime arkond en Rust y C11 ocupa aproximadamente 650 KiB sin dependencias externas, y el modelo Q4_K_M rinde 35-36 tok/s en una Tesla T4, lo que facilita la inferencia en servidores de gama media o entornos embebidos.
-- Añadir dominios especializados sin GPU: los módulos .arkplug se generan en forma cerrada en 338 ms en CPU de un núcleo, lo que permite adaptar el modelo a un dominio concreto sin infraestructura de entrenamiento.
-- Sistemas con requisitos de reproducibilidad y auditoría: la verificación SHA-256 bit a bit entre arquitecturas y el núcleo entero Q14.18 son adecuados para entornos regulados donde la salida debe ser determinista y verificable.
-- Recuperación exacta de identificadores y literales en documentos largos: los órganos ROSA 256 y VSA de 16.384 bits permiten recordar cadenas exactas sin ocupar VRAM.
+- Inferencia local en equipos con poca VRAM: el streaming por capas permite ejecutar el modelo de 7,2B en `<= 2,00 GiB` de VRAM, lo que lo hace viable en GPUs de gama media o en portátiles con memoria unificada.
+- Despliegue en entornos sin coma flotante: el motor `arkond` en `Q14.18` evita operaciones float en `x86_64` y `ARM64`, útil en sistemas embebidos, plataformas con requisitos de determinismo numérico o auditorías de reproducibilidad bit a bit.
+- Procesamiento de secuencias largas con memoria acotada: al ser recurrente, el coste de estado no crece con la longitud, adecuado para flujos de texto continuo o registro de eventos donde un transformer agotaría la KV-cache.
+- Servicio multilingüe en 17 idiomas: cubre inglés, ruso, chino, español, alemán, francés, japonés, árabe, hindi y vietnamita, entre otros, para aplicaciones de traducción o atención al cliente en mercados diversos.
+- Auditoría e investigación de modelos: el paquete `OMRI` permite inspeccionar capas y caché en vivo de modelos RWKV-7 y de otros modelos, con informes HTML/SVG y pruebas estadísticas (`McNemar`), orientado a equipos que estudian interpretabilidad.
+- Ejecución en TPU: la implementación en JAX Mosaic Pallas con `D ∈ {64, 128}` permite desplegar el motor en aceleradores TPU para experimentación.
+- Prototipado de cuantización extrema: los esquemas `2.0 bpw` con `RHT+Trellis` y la carga de embeddings sin RAM (`ARKEMB01 0-RAM pread`) sirven para investigar compresión agresiva de pesos con impacto controlado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-Los únicos datos de rendimiento proporcionados por la model card son de tipo operativo: 35-36 tok/s para el modelo de 7,2B en cuantización Q4_K_M sobre una Tesla T4; latencia de decodificación estrictamente O(1) respecto a la longitud de contexto; 338 ms de generación de módulo .arkplug en CPU de un núcleo y 2,08 s en TPU; 154 µs de clonación de estado .arkdb; y 36-107 µs por tick del módulo de parada ARKROM01.
+El autor menciona verificaciones internas: `5/5` gates binarios de CI en `PASS` sobre 4 modelos KV, y un `100,0%` de auditoría DPLR de RWKV-7 en una Tesla T4, según `benchmarks/results/omri_v1_0_6_t4_verification_report.json`. No se reportan cifras de MMLU, HumanEval, GSM8K ni perplejidad en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo GGUF ocupa 4,6 GB; la cuantización Q4_K_M de 7,2B requiere aproximadamente 4-5 GB de VRAM, más 16,50 MiB de estado recurrente constante (sin caché KV).
-- GPU recomendadas: el autor reporta 35-36 tok/s en Tesla T4; por tamaño, cabría en RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 6 GB o más de VRAM en Q4_K_M.
-- Opciones de despliegue: Ollama (ollama run a-rk-on/arkon), runtime nativo arkond (cargo install arkond), motores Python (pip install arkond, a-rk-on-engine o pyarkon), GGUF estándar y JAX Pallas para TPU.
-- Latencia y throughput: 35-36 tok/s en Tesla T4 con Q4_K_M; latencia por token constante independientemente de la longitud de contexto.
+- VRAM estimada para inferencia: el autor documenta streaming por capas del modelo de 7,2B en `<= 2,00 GiB` de VRAM y una adaptación `1-Pass Null-Space Woodbury` en `3,50 GiB`. Para cuantizaciones GGUF convencionales de un modelo de 7,2B, el requisito dependerá del nivel de cuantización elegido (no se detallan niveles concretos en la información disponible).
+- GPU recomendadas: no se especifican modelos concretos más allá de la verificación en una Tesla T4.
+- Cabe en GPU de consumo: sí, según el diseño de streaming por capas (`<= 2,00 GiB`), lo que lo sitúa al alcance de GPUs de gama media; no se detallan modelos concretos.
+- Opciones de despliegue: el formato es GGUF, compatible con llama.cpp y Ollama; el proyecto distribuye además el motor propio `arkond` (crates.io y PyPI), y se mencionan implementaciones en Mojo y JAX Pallas para TPU. No se documenta compatibilidad con vLLM o TGI en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de Arkon que permitan una comparación cuantitativa de rendimiento con alternativas. La model card incluye una comparación arquitectónica cualitativa frente a transformers de 7B-8B con GQA y frente a híbridos SSM + atención (Mamba-2 + GQA) de 7B-9B:
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Arkon (`a-rk-on/arkon`) | 7,2B | No disponible | Recurrente RWKV-7 | Apache-2.0 | GGUF en Hugging Face; motor `arkond` |
+| BlinkDL/rwkv7-g1 (base) | No disponible | No disponible | Recurrente RWKV-7 | No disponible | Hugging Face |
+| Modelos transformer de ~7B (referencia genérica) | ~7B | Variable | Transformer con atención | Variable | Amplia |
 
-| Aspecto | Transformer 7B-8B | Híbrido SSM + atención 7B-9B | Arkon 7,2B |
-|---|---|---|---|
-| Crecimiento de memoria con el contexto | Lineal O(n) | Lineal O(n) en capas de atención | Constante O(1), 16,50 MiB |
-| Huella de estado a 4K / 64K / 1M tokens (BF16) | ~256 MiB / ~4 GiB / ~64 GiB | ~64 MiB / ~1 GiB / ~16 GiB | 16,50 MiB en todos los casos |
-| Latencia de decodificación con el contexto | Lineal O(n) | Lineal O(n) en capas de atención | Constante O(1) |
-| Reproducibilidad bit a bit entre ISA | No (deriva FP16/BF16) | No | Sí (Q14.18 entero) |
-| Licencia | Variable | Variable | Apache-2.0 |
+La comparación directa con alternativas concretas no está disponible en la información proporcionada. El único punto de referencia explícito es el modelo base `BlinkDL/rwkv7-g1`, del que Arkon deriva por cuantización y adaptación al motor propio. Frente a un transformer de tamaño similar, la diferencia estructural es el coste de memoria constante respecto a la longitud de secuencia, a cambio de una arquitectura menos extendida en el ecosistema de herramientas.
 
 ## Limitaciones y advertencias
 
-- Capacidad de memoria finita: el estado recurrente de 16,50 MiB tiene una capacidad de Shannon limitada para ruido arbitrario; el autor lo reconoce como compromiso físico y lo mitiga con órganos discretos auxiliares (ROSA 256, VSA, ARKENGTB).
-- El propio autor declara que Arkon no es "IA" ni "AGI": es un motor estadístico que calcula distribuciones de probabilidad del siguiente token; no debe presentarse con afirmaciones de agencia o consciencia.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinación.
-- Longitud de contexto máxima: no disponible; aunque la memoria es constante, no se especifica el contexto efectivo soportado.
-- Idiomas: 17 idiomas declarados, sin datos de calidad por idioma; el español está incluido pero no se reportan evaluaciones específicas.
-- Licencia Apache-2.0: permite uso comercial con atribución y sin garantías; el modelo se distribuye tal cual.
-- Madurez del ecosistema: el proyecto tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta; el runtime arkond y los formatos .arkplug/.arkdb son propietarios del proyecto y no están integrados en stacks estándar como vLLM o TGI.
-- La model card incluye afirmaciones de verificación bit a bit y de rendimiento que no están respaldadas por benchmarks públicos independientes en la información disponible.
-- No se documentan evaluaciones de sesgo, seguridad ni robustez adversarial más allá del módulo de parada ARKROM01.
+- Las publicaciones asociadas (OMRI, OMRI-KV, Tri-Engine Architecture, Memory Ark, Streaming) son preprints autodepositados en Zenodo, sometidos a auditoría automática cruzada con 11 modelos, pero no revisados por pares en revista o conferencia académica.
+- No hay resultados de benchmarks estándar de lenguaje publicados en la información disponible, por lo que la calidad del modelo en tareas de razonamiento, código o matemáticas no está verificada de forma independiente.
+- El modelo es una cuantización de un modelo base de terceros; los sesgos y el riesgo de alucinación heredan del modelo `BlinkDL/rwkv7-g1`, sobre el que no se aportan datos.
+- La longitud de contexto no está documentada, lo que dificulta planificar cargas de trabajo con ventanas largas.
+- La licencia Apache-2.0 permite uso comercial, pero el proyecto incluye componentes con dependencias propias (`arkond`, `omri`) cuyas licencias deben verificarse por separado.
+- El ecosistema RWKV-7 tiene menos soporte en herramientas de producción (servidores de inferencia, cuantización, fine-tuning) que los transformers equivalentes.
+- El repositorio tiene 0 likes y 3570 descargas en el momento de la consulta, lo que indica una adopción limitada y poca validación comunitaria.
+- Las afirmaciones sobre memoria reversible con `crypto-shredding` y memoria direccionable `L0–L3` provienen de la documentación del autor y no cuentan con validación independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/a-rk-on/arkon
-- Mirror en Hugging Face: https://huggingface.co/a-rk-0n/arkon
-- Sitio oficial: https://a-rk-on.github.io
-- Mirror en GitLab Pages: https://a-rk-on.gitlab.io
-- Mirror 0·n: https://a-rk-0n.github.io
+- Modelo base: https://huggingface.co/BlinkDL/rwkv7-g1
+- Web del proyecto: https://a-rk-on.github.io
+- Mirror: https://a-rk-0n.github.io
 - Repositorio GitHub: https://github.com/a-rk-on/arkon
-- Repositorio GitLab: https://gitlab.com/a-rk-on/arkon
-- Repositorio GitHub mirror: https://github.com/a-rk-0n/arkon
-- ORCID del autor: https://orcid.org/0009-0004-8539-6661
+- CI: https://github.com/a-rk-on/arkon/actions/workflows/ci.yml
+- crates.io (`arkond`): https://crates.io/crates/arkond
+- PyPI (`arkond`): https://pypi.org/project/arkond/
+- DOI concepto Arkon: https://doi.org/10.5281/zenodo.25245857
+- DOI versión Arkon v1.0.7: https://doi.org/10.5281/zenodo.25380558
+- DOI concepto OMRI: https://doi.org/10.5281/zenodo.25320884
+- DOI versión OMRI v1.0.7: https://doi.org/10.5281/zenodo.25330409
+- Preprint OMRI (capas): https://doi.org/10.5281/zenodo.25321036
+- Preprint OMRI-KV: https://doi.org/10.5281/zenodo.25321394
+- Preprint Tri-Engine Architecture: https://doi.org/10.5281/zenodo.25367892
+- Preprint Memory Ark & Epistemic Gate: https://doi.org/10.5281/zenodo.25373011
+- Preprint Sub-2GiB Streaming & LookAtMyQuant: https://doi.org/10.5281/zenodo.25380821
+- arXiv referenciado en tags: https://arxiv.org/abs/2503.14456

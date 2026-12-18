@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Rta-Yantra (ऋत-यंत्र) es un artefacto publicado en Hugging Face por el usuario kalpesh77 que se presenta como un "motor de simulación de kalachakra y consciencia" basado en lo que el autor denomina "geometría neural védica". No se trata de un modelo de lenguaje en el sentido convencional: la model card describe una librería Python (clase `RtaYantraEngine`) que opera sobre dos dataframes de nodos y aristas y simula una línea temporal a partir de un nodo raíz denominado "सदाशिव" (Sadashiva). El paquete declara dependencias de dos datasets del mismo autor: `kalpesh77/vedic-neural-geometry` y `kalpesh77/marathi-phonology-matrices`.
+rta-yantra es un modelo de generacion de texto publicado por el usuario kalpesh77 en Hugging Face, etiquetado como `text-generation` y orientado a contenido vedico en marathi e ingles. El autor lo describe como una combinacion de "conocimiento vedico" y tecnologia moderna, con referencias a un pipeline propio (`RtaYantra`) que integra un motor llamado `MultiverseEngine` y una red neuronal de grafos. El modelo declara como modelos base `kalpesh77/vedic-neural-geometry` y `kalpesh77/marathi-phonology-matrices`, ambos del mismo autor.
 
-El artefacto está etiquetado con los idiomas maratí (mr), sánscrito (sa) e inglés (en) y con licencia Apache-2.0, pero no se publican pesos, tokenizador, configuración de transformer ni métricas de evaluación. La información disponible no permite determinar arquitectura, número de parámetros, longitud de contexto ni rendimiento. Cualquier uso en producción requeriría inspeccionar el repositorio y los datasets asociados, que tampoco están descritos en detalle en la información proporcionada.
+La relevancia practica del modelo es muy limitada: se trata de un proyecto personal con 0 descargas y 0 likes en el momento de la consulta, sin resultados de benchmarks publicados ni documentacion tecnica verificable sobre arquitectura, datos de entrenamiento o rendimiento. La model card es esencialmente una guia de instalacion y uso de un paquete Python, no una ficha tecnica del modelo.
 
-Por su naturaleza (código de simulación sobre grafos con vocabulario védico), el artefacto se aleja de la categoría de modelos generativos evaluables con benchmarks estándar. Esta ficha refleja exclusivamente lo que la model card y los metadatos declaran, marcando como "no disponible" todo aquello que no se especifica.
+A pesar de las etiquetas y del nombre, no hay evidencia en la informacion disponible de que el modelo tenga capacidades de generacion de texto comparables a las de modelos de proposito general; la documentacion disponible no detalla parametros, contexto ni proceso de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card describe un motor de simulación sobre grafos, no un transformer) |
+| Arquitectura | no disponible (la model card menciona una "graph neural network" en las etiquetas, sin detalle tecnico) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se declara MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | maratí (mr), sánscrito (sa), inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (se describe un paquete Python con clase `RtaYantraEngine`) |
+| Idiomas soportados | marathi (mr), sanscrito (sa), ingles (en) |
+| Licencia | MIT |
+| Formato de pesos | no disponible (la instalacion se indica via `pip install git+https://huggingface.co/kalpesh77/rta-yantra`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe una arquitectura de red neuronal. El componente central es `RtaYantraEngine`, una clase Python que se instancia con dos dataframes (`df_nodes`, `df_edges`) y expone un método `simulate_timeline('सदाशिव')` que devuelve una línea temporal. Según el texto, la jerarquía se deriva de los datasets y no está codificada a fuego ("hardcoded नाही"). Se mencionan submódulos como `VedicLanguageEngine` y `VedicConsciousnessEngine`, y una estructura de "10 envolturas" (आवरणे) que cubren de 0° a 324°, con incrementos de 36° cada una (descrito como "10% de crecimiento"). No se aportan detalles sobre el algoritmo de simulación, el formato de los nodos o aristas, ni la semántica de las transiciones.
+No hay informacion tecnica verificable sobre la arquitectura. Las etiquetas de la model card incluyen `graph-neural-network`, y el autor menciona un modulo `MultiverseEngine` con "4.68L rows" (presumiblemente 468.000 filas de datos), pero no se especifica si el modelo es un transformer, una red neuronal de grafos, un sistema hibrido o un pipeline de recuperacion con un LLM externo.
 
-No hay información sobre datos de entrenamiento, número de tokens, composición del corpus, ni sobre técnicas de alineación como RLHF o DPO. Los datasets base (`vedic-neural-geometry` y `marathi-phonology-matrices`) se citan como fuentes, pero no se documenta su contenido, tamaño ni proceso de construcción en la información disponible. Tampoco se describen innovaciones técnicas verificables como decodificación especulativa, atención lineal o mecanismos híbridos.
+La model card muestra un ejemplo de uso en el que `RtaYantra` recibe un `hf_token` y una `groq_key`, lo que sugiere que el pipeline delega parte de la generacion en la API de Groq en lugar de ejecutar inferencia local con pesos propios. No se documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo tecnicas de alineacion como RLHF o DPO. Tampoco se describe ninguna innovacion tecnica concreta (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Simulación de líneas temporales sobre un grafo de nodos y aristas, partiendo de un nodo raíz ("सदाशिव") y recorriendo una estructura de 10 envolturas angulares.
-- Análisis lingüístico declarado a través de `VedicLanguageEngine`, orientado a maratí y sánscrito, sin que se detallen las funciones concretas.
-- Componente `VedicConsciousnessEngine` citado en la model card, sin especificación de su comportamiento.
-- Construcción de jerarquías derivadas de datasets, según la declaración del autor.
-- No se declara soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- No se declara generación de texto libre ni capacities de código o matemáticas.
+- Generacion de texto en marathi, sanscrito e ingles (segun los metadatos de idioma).
+- Etiquetado como `text-generation` en el pipeline de Hugging Face.
+- El autor menciona un pipeline `RtaYantra` con un motor `MultiverseEngine` y constantes como `OM_FREQ=432` y `LOK_14`, sin explicar su funcion tecnica.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documenta capacidad de vision, audio ni modo de razonamiento extendido.
+- No hay informacion sobre capacidades multilingues mas alla de los tres idiomas listados.
 
 ## Casos de uso
 
-- Exploración de grafos de conocimiento védico: cargar los dataframes de nodos y aristas y ejecutar `simulate_timeline` para obtener secuencias de nodos que el autor asocia a ciclos temporales; útil solo como experimento conceptual, no como herramienta validada.
-- Investigación lingüística sobre maratí y sánscrito: usar `VedicLanguageEngine` como punto de partida para prototipos de análisis fonológico, siempre que se audite previamente el código y los datasets asociados.
-- Docencia o divulgación sobre simulación de grafos: el artefacto puede servir como ejemplo de API mínima (constructor con dos dataframes y un método de simulación) en talleres de Python.
-- Prototipado de visualizaciones de "ruedas temporales": las 10 envolturas de 36° ofrecen una estructura angular reutilizable para representaciones circulares, aunque sin validación matemática publicada.
-- Reutilización del esqueleto de código: al estar bajo Apache-2.0, el código puede inspeccionarse y adaptarse a otros dominios de simulación sobre grafos, previa revisión de calidad.
-- Estudio de casos de artefactos publicados sin evaluación: útil para investigadores interesados en documentación de modelos y en la brecha entre model card y evidencia técnica.
+- Prototipos de generacion de texto en marathi: el modelo declara soporte de marathi (`mr`), por lo que podria emplearse en experimentos academicos o personales de generacion de texto en ese idioma, aunque no hay evidencia de calidad.
+- Experimentacion con contenido vedico: las etiquetas `vedic` y el nombre del modelo apuntan a un uso divulgativo o de investigacion personal sobre textos vedicos, sin garantia de rigor filologico.
+- Pruebas de pipelines con modelos base del mismo autor: dado que el modelo declara como base `vedic-neural-geometry` y `marathi-phonology-matrices`, podria usarse para reproducir los experimentos del autor.
+- Integracion en demos via API de Groq: el ejemplo de uso pasa una `groq_key`, por lo que el pipeline podria servir como capa de orquestacion en demos que deleguen la generacion en Groq.
+- Investigacion sobre redes neuronales de grafos aplicadas a texto: la etiqueta `graph-neural-network` sugiere un posible interes academico en ese enfoque, aunque no se documenta la arquitectura.
+- Evaluacion comparativa de modelos de nicho: util como caso de estudio de modelos publicados sin benchmarks ni documentacion tecnica.
+- No se recomienda su uso en produccion ni en escenarios con requisitos de fiabilidad, seguridad o rendimiento, dada la ausencia total de datos verificables.
 
 ## Benchmarks y rendimiento
 
@@ -51,30 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al no declararse pesos ni arquitectura de red, no procede estimación por parámetros.
+- VRAM estimada para inferencia: no disponible (no se indica el tamano del modelo ni el formato de pesos).
 - GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el uso declarado es como paquete Python (`from rta_yantra.core import RtaYantraEngine`).
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la model card solo documenta `pip install git+https://huggingface.co/kalpesh77/rta-yantra` y un ejemplo de uso en Python con `hf_token` y `groq_key`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican en la información proporcionada modelos comparables de la misma categoría (motores de simulación sobre grafos con temática védica) ni modelos de lenguaje con los que establecer una comparación de parámetros, contexto o rendimiento.
+No disponible. La informacion proporcionada no permite identificar modelos comparables de la misma categoria (mismo tamano, misma tarea o mismo nicho) con datos verificables de parametros, contexto, rendimiento, licencia y disponibilidad.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| rta-yantra | no disponible | no disponible | MIT | Hugging Face (0 descargas) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evidencia técnica: no hay pesos, tokenizador, configuración de arquitectura ni métricas; no es posible verificar que el artefacto funcione como se describe.
-- La model card emplea terminología no estándar ("geometría neural védica", "consciencia", "kalachakra") sin definiciones operativas ni referencias a literatura revisada por pares.
-- Los datasets base no están documentados en la información disponible; su contenido, licencia y procedencia deben auditarse antes de cualquier uso.
-- Riesgo de alucinación no evaluable: al no ser un modelo generativo declarado, no aplica la métrica habitual, pero tampoco existe validación de las salidas de simulación.
-- Idiomas declarados (mr, sa, en) sin cobertura medida ni evaluación de calidad lingüística.
-- Licencia Apache-2.0 permite uso comercial del código, pero la ausencia de garantías técnicas hace desaconsejable su integración en producción sin revisión completa.
-- Cero descargas y cero likes en el momento de la consulta: no hay señal de adopción ni de revisión por la comunidad.
-- Fechas de creación y actualización (2026-12-01) posteriores a la fecha habitual de consulta; conviene verificar la integridad del repositorio antes de confiar en los metadatos.
+- Ausencia total de documentacion tecnica: no se publican parametros, arquitectura, contexto, datos de entrenamiento ni formato de pesos.
+- Sin benchmarks: no hay ninguna medicion de calidad, razonamiento, codigo o multilingue.
+- Riesgo de alucinacion: no evaluado, pero al no haber datos de entrenamiento documentados ni alineacion descrita, el riesgo es desconocido.
+- Idiomas limitados a marathi, sanscrito e ingles; no se documenta cobertura de castellano.
+- Dependencia de servicios externos: el ejemplo de uso requiere un `groq_key`, lo que sugiere que la generacion puede depender de la API de Groq y no de inferencia local.
+- Licencia MIT: permite uso comercial, pero al no haber documentacion sobre el origen de los datos de entrenamiento, no se puede verificar el cumplimiento de derechos de terceros.
+- Proyecto personal sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin senales de mantenimiento comunitario.
+- Contenido pseudocientifico o esoterico en la model card (referencias a "multiverso", "ॐ नेटवर्क", frecuencias de 432 Hz), lo que aconseja tratar cualquier afirmacion tecnica con cautela.
+- No apto para produccion sin una evaluacion independiente previa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kalpesh77/rta-yantra
-- Dataset base principal: https://huggingface.co/datasets/kalpesh77/vedic-neural-geometry
-- Dataset base lingüístico: https://huggingface.co/datasets/kalpesh77/marathi-phonology-matrices
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/kalpesh77/rta-yantra
+- Modelo base 1: https://huggingface.co/kalpesh77/vedic-neural-geometry
+- Modelo base 2: https://huggingface.co/kalpesh77/marathi-phonology-matrices
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

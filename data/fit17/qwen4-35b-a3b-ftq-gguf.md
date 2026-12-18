@@ -2,124 +2,116 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FTQ-GGUF es una cuantizacion en formato GGUF del modelo base ukisai/Swift-Qwen4-35B-A3B, una variante afinada del Qwen4-35B-A3B con arquitectura Mixture-of-Experts (MoE). Lo publica el usuario FIT17 bajo el metodo FTQ (Fast/Tuned Quantization, segun el repositorio enlazado en la model card), con el objetivo de reducir el peso del backbone de texto a 10,02 GiB incluyendo el modulo MTP (Multi-Token Prediction), un 85,0% menos que los 66,86 GiB del modelo original en BF16. La cuantizacion esta disenada para ejecutarse en GPUs de consumo mediante una rama especifica de llama.cpp.
+Qwen4-35B-A3B-FTQ-GGUF es una cuantización en formato GGUF del modelo Swift-Qwen4-35B-A3B (desarrollado por UkisAI sobre la familia Qwen4 MoE de Alibaba), publicada por el usuario FIT17. El objetivo es comprimir el backbone de texto de un modelo MoE de 35.000 millones de parámetros totales hasta un archivo de 10,01 GiB (frente a los 66,86 GiB del BF16 original, una reducción del 85,0 %), manteniendo la decodificación especulativa MTP y la capacidad de entrada de imagen mediante un codificador visual separado.
 
-El modelo conserva capacidad de entrada texto e imagen (pipeline image-text-to-text), con un encoder de vision separado en formato mmproj. La ficha tecnica del autor reporta una tasa de acuerdo Top-1 del 88,54% frente al modelo BF16 de referencia en posiciones de respuesta, y un 79,275% en WikiText-2, con un backbone de 2,30 bits por peso (bpw). Es relevante ahora porque permite desplegar un MoE de 35.000 millones de parametros totales (3.000 millones activos) en un espacio de 10 GiB, algo impracticable con cuantizaciones convencionales de 2 bits.
+La pieza técnica distintiva es el esquema de cuantización FTQ (desarrollado por Feiteng Li, autor del repositorio `lifeiteng/FTQ`), que combina cuantización de bajo peso por bits con una tabla n-gram por capas (`--ple`) cargada aparte. Según la model card, el backbone de texto ocupa 2,30 bits por peso (bpw) excluyendo MTP, y la coincidencia Top-1 con el BF16 de referencia alcanza el 87,81 % en posiciones de respuesta, por encima del 85,23 % de GGUF IQ2_XXS.
 
-## Especificaciones tecnicas
+Es relevante ahora porque permite ejecutar un modelo MoE multimodal de 35B en GPU de consumo con llama.cpp (rama `ftq`), algo inviable con los pesos originales. El modelo base Swift está orientado a razonamiento con menos tokens, lo que reduce coste de inferencia en despliegues locales.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con modulo MTP (Multi-Token Prediction); backbone de texto mas encoder de vision separado |
-| Parametros totales | 35.037.607.040 pesos en el backbone de texto (segun la model card); 20.480.458.752 parametros reportados en metadatos del Hub |
-| Parametros activos | 3.000 millones (segun el sufijo A3B del nombre; no confirmado en la informacion disponible) |
-| Longitud de contexto | 4096 tokens en el ejemplo de ejecucion proporcionado (`-c 4096`); no se especifica el maximo nativo |
-| Tipos de cuantizacion | FTQ 10GiB (2,30 bpw), FTQ8_0, FTQ6_0, FTQ4_0 (encoder de vision); IQ4_NL para la tabla n-gram |
+| Arquitectura | MoE (Mixture of Experts) tipo Qwen4, con MTP (multi-token prediction) para decodificación especulativa |
+| Parámetros totales | 35.037.607.040 pesos en el backbone de texto (excluyendo MTP y tabla n-gram); parámetros activos no disponibles |
+| Parámetros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, pero no se confirma en la información proporcionada) |
+| Longitud de contexto | no disponible en la model card (el ejemplo de llama-server usa `-c 4096`) |
+| Tipos de cuantización | FTQ (2,30 bpw en el backbone de texto), FTQ8_0_ROW, FTQ4_5_ROW, IQ4_NL (tablas n-gram); mmproj en BF16 y FTQ8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp, rama `ftq`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de ukisai/Swift-Qwen4-35B-A3B, una variante de Qwen4-35B-A3B orientada a razonar con menos tokens. La arquitectura es un transformer Mixture-of-Experts con 35.037.607.040 pesos en el backbone de texto (incluyendo embeddings de tokens y cabeza de salida) y un modulo MTP para decodificacion especulativa. El encoder de vision se distribuye por separado en formato mmproj, en dos variantes: BF16 (861 MiB) y FTQ8_0 (443 MiB).
+El modelo subyacente es un transformer MoE de la familia Qwen4, en su variante de 35B totales con aproximadamente 3B activos según la nomenclatura A3B. Sobre esa base, UkisAI publicó Swift-Qwen4-35B-A3B, un ajuste orientado a razonar con menos tokens de salida. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos datos corresponden al modelo base y no se incluyen aquí.
 
-La cuantizacion FTQ reduce el backbone a 2,30 bits por peso (excluyendo MTP y la tabla n-gram), con un archivo principal de 10,02 GiB. Incluyendo la tabla n-gram compartida, los pesos de texto ocupan 20,75 GiB, un 80,2% menos que los 105,01 GiB del Swift BF16. El autor reporta que FTQ mantiene un 88,54% de acuerdo Top-1 con BF16 en 206.439 posiciones de respuesta (95 muestras validas de 100), frente al 85,23% de IQ2_XXS. No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO).
+La innovación destacable de esta release es la cuantización FTQ: un esquema de cuantización de bajo bitrate (2,30 bpw en el backbone) que además separa la tabla de embeddings n-gram por capas (160 millones de filas, según la model card) en archivos independientes que se cargan con el flag `--ple` de llama.cpp. Esa tabla puede almacenarse en FTQ8_0_ROW (19,37 GiB), FTQ4_5_ROW (11,03 GiB) o IQ4_NL (10,73 GiB). El modelo conserva el módulo MTP dentro del archivo principal de 10,01 GiB, lo que permite activar decodificación especulativa con `--spec-type draft-mtp --spec-draft-n-max 1`. El codificador visual (mmproj) se distribuye aparte, en BF16 (861 MiB) o FTQ8_0 (443 MiB).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con menos tokens que el modelo Qwen4 base, segun la model card del modelo Swift.
-- Comprension de imagenes (image-text-to-text) mediante encoder de vision separado en formato mmproj.
-- Decodificacion especulativa con MTP (`--spec-type draft-mtp --spec-draft-n-max 1`), con tasa de acierto Top-1 del borrador del 82,86% en FTQ frente al 80,05% en Swift BF16.
-- Ejecucion local en llama.cpp mediante la rama `ftq`, con soporte de `llama-server` y endpoint HTTP compatible.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento con menos tokens de salida (herencia de Swift).
+- Comprensión de imagen: pipeline `image-text-to-text` con codificador visual mmproj separado.
+- Decodificación especulativa mediante MTP integrado en el archivo principal.
+- Uso de tabla n-gram por capas (`--ple`) para mejorar la fidelidad de la cuantización.
+- Compatibilidad con llama.cpp (rama `ftq`), incluyendo `llama-server` con interfaz web.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de chat local en GPU de consumo: el archivo principal de 10,02 GiB mas la tabla n-gram de 10,73 GiB permiten ejecutar un MoE de 35B en GPUs con 24 GB de VRAM (RTX 4090, RTX 3090) mediante llama-server, con contexto de 4096 tokens.
-- Analisis de imagenes en local: con el encoder mmproj FTQ8_0 (443 MiB) o BF16 (861 MiB) se puede procesar entrada imagen-texto en el mismo servidor llama.cpp, util para tareas de descripcion, OCR o respuesta visual sin enviar datos a la nube.
-- Despliegue en entornos con restricciones de memoria: la reduccion del 85,0% respecto al BF16 (66,86 GiB a 10,02 GiB) permite servir el modelo en estaciones de trabajo con una sola GPU de 16-24 GB, donde el modelo original no cabe.
-- Prototipado de decodificacion especulativa: el modulo MTP incluido y la rama `ftq` de llama.cpp permiten experimentar con `--spec-type draft-mtp` para acelerar la generacion, con tasas de acierto del borrador medidas (82,86% Top-1 en FTQ).
-- Evaluacion comparativa de cuantizaciones: el autor publica metricas de acuerdo Top-1, KL, JSD y TVD frente a BF16, IQ2_XXS, IQ2_S y Q4_K_M, lo que permite usar el modelo como referencia en estudios de degradacion por cuantizacion.
-- Integracion en pipelines de CI/CD o servicios internos: al exponer `llama-server` en `http://127.0.0.1:8080` con API compatible, puede conectarse a herramientas que consuman endpoints de chat sin depender de infraestructura cloud.
-- Razonamiento con presupuesto de tokens reducido: al estar basado en Swift, orientado a razonar con menos tokens, es adecuado para aplicaciones donde el coste por token generado es critico.
+- Chat local multimodal en GPU de consumo: con 10,01 GiB de backbone más una tabla n-gram compacta (10,73–11,03 GiB), el modelo cabe en GPUs de 24 GB (RTX 3090/4090) y permite conversaciones con entrada de imagen usando el mmproj FTQ8_0 de 443 MiB.
+- Asistente de razonamiento de bajo coste: el ajuste Swift está diseñado para razonar con menos tokens, lo que reduce el coste por consulta en despliegues con presupuesto de latencia ajustado.
+- Análisis de documentos con imagen: el pipeline image-text-to-text permite procesar capturas, diagramas o páginas escaneadas junto con texto, útil en tareas de extracción y resumen.
+- Prototipado de agentes con decodificación especulativa: activando `--spec-type draft-mtp --spec-draft-n-max 1` se acelera la generación en entornos donde la latencia importa, sin necesidad de un modelo draft externo.
+- Evaluación de cuantizaciones de bajo bitrate: el repo incluye comparativas de coincidencia Top-1 frente a BF16, IQ2_XXS, IQ2_S y Q4_K_M, útil para investigadores que estudian el impacto de la cuantización en modelos MoE.
+- Despliegue en estaciones de trabajo sin GPU de datacenter: al reducir el peso de 66,86 GiB a 10,01 GiB, el modelo puede servirse con llama-server en hardware consumer, algo inviable con los safetensors originales.
+- Integración en pipelines de visión por computador con LLM: la separación entre backbone de texto y mmproj permite sustituir el codificador visual (BF16 o FTQ8_0) según el equilibrio precisión/memoria deseado.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de fidelidad frente al modelo BF16 de referencia (no benchmarks de tareas como MMLU o HumanEval, que no estan disponibles en la informacion proporcionada):
+La model card proporciona métricas de fidelidad de cuantización frente al BF16 de referencia (Swift-Qwen4-35B-A3B), no benchmarks de tareas (MMLU, HumanEval, GSM8K). Se reproducen a continuación:
 
-| Variante | Tamano modelo principal (con MTP) | bpw del backbone | Acuerdo Top-1 en respuesta | Acuerdo Top-1 WikiText-2 |
+| Variante Swift | Modelo principal (incl. MTP) | bpw del backbone (excl. MTP) | Coincidencia Top-1 en posiciones de respuesta ↑ | Coincidencia Top-1 WikiText-2 ↑ |
 |---|---:|---:|---:|---:|
-| FTQ 10GiB | 10,02 GiB | 2,30 | 88,54% | 79,275% |
-| GGUF IQ2_XXS | 11,06 GiB | 2,60 | 85,23% | 76,94% |
-| GGUF IQ2_S | 13,06 GiB | 3,09 | 88,42% | 81,20% |
-| GGUF Q4_K_M | 22,04 GiB | 5,27 | 94,57% | 90,70% |
-| Swift BF16 | 66,86 GiB | 16,00 | 100% (referencia) | 100% (referencia) |
+| FTQ 10GiB | 10,01 GiB | 2,30 | 87,81 % | 76,97 % |
+| GGUF IQ2_XXS | 11,06 GiB | 2,60 | 85,23 % | 76,94 % |
+| GGUF IQ2_S | 13,06 GiB | 3,09 | 88,42 % | 81,20 % |
+| GGUF Q4_K_M | 22,04 GiB | 5,27 | 94,57 % | 90,70 % |
+| Swift BF16 | 66,86 GiB | 16,00 | 100 % (referencia) | 100 % (referencia) |
 
-Comparacion FTQ frente a Unsloth UD-IQ1_M a ~10 GiB (mismas 206.439 posiciones de respuesta, referencia Swift BF16):
+Comparativa FTQ frente a Unsloth UD-IQ1_M a ~10 GiB (mismas 206.439 posiciones de respuesta, referencia Swift BF16):
 
-| Modelo | Tamano | Top-1 | KL | JSD | TVD |
+| Modelo principal | Tamaño | Top-1 ↑ | KL ↓ | JSD ↓ | TVD ↓ |
 |---|---:|---:|---:|---:|---:|
-| FTQ 10GiB | 10,02 GiB | 88,54% | 0,15839 | 0,04499 | 0,10808 |
-| Unsloth UD-IQ1_M | 10,08 GiB | 86,19% | 0,20187 | 0,06229 | 0,13709 |
+| FTQ 10GiB | 10,01 GiB | 87,81 % | 0,18546 | 0,05014 | 0,11491 |
+| Unsloth UD-IQ1_M | 10,08 GiB | 86,19 % | 0,20187 | 0,06229 | 0,13709 |
 
-Tasa de acierto del borrador MTP (Top-1 hit rate entre borrador y backbone):
+Notas de la model card: la evaluación de WikiText-2 usa 100 ventanas de 512 tokens; la coincidencia Top-1 de FTQ se midió localmente con la tabla `FTQ8_0_ROW`; cinco de las 100 muestras retenidas tuvieron generaciones incompletas, por lo que la comparativa cubre las 95 restantes. Con tabla IQ4_NL, los pesos de texto FTQ ocupan 20,74 GiB (un 80,3 % menos que los 105,01 GiB de Swift BF16); con FTQ4_5_ROW, 21,04 GiB; con FTQ8_0_ROW, 29,38 GiB.
 
-| Modelo (backbone + MTP) | Top-1 hit rate | KL | JSD | TVD |
-|---|---:|---:|---:|---:|
-| Swift BF16 | 80,05% | 0,54742 | 0,11928 | 0,19739 |
-| FTQ 10GiB | 82,86% | 0,34979 | 0,09512 | 0,17492 |
-
-Error del encoder de vision (32 imagenes MathVista, computo BF16, comparado con el encoder original de Swift):
-
-| Encoder | Tamano | MSE | Similitud coseno |
-|---|---:|---:|---:|
-| FTQ8_0 | 443 MiB | 4,9123 x 10^-6 | 0,999446 |
-| Swift GGUF Q8_0 | 467 MiB | 7,1170 x 10^-6 | 0,999198 |
-| ggml-org GGUF Q8_0 | 586 MiB | 6,0788 x 10^-6 | 0,999315 |
-| FTQ4_0 | 231 MiB | 4,7701 x 10^-5 | 0,994617 |
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo principal (10,02 GiB) mas la tabla n-gram obligatoria (10,73 GiB) suman 20,75 GiB de pesos de texto; el encoder de vision anade 443 MiB (FTQ8_0) o 861 MiB (BF16). Con overhead de contexto de 4096 tokens, se necesita aproximadamente 22-24 GB de VRAM.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB) o GPUs profesionales con 24 GB o mas (A5000, A6000). En GPUs de 16 GB no caben ambos archivos simultaneamente.
-- Cabe en consumer GPU: si, en GPUs de 24 GB; no en GPUs de 8-16 GB con la configuracion completa texto+vision.
-- Opciones de despliegue: llama.cpp en la rama `ftq` (repositorio `lifeiteng/llama.cpp/tree/ftq`), con `llama-server` y endpoint HTTP en `http://127.0.0.1:8080`. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El modulo MTP permite decodificacion especulativa (`--spec-type draft-mtp --spec-draft-n-max 1`), que puede reducir la latencia de generacion, pero no se publican cifras de tokens por segundo.
+- VRAM estimada para inferencia: el backbone ocupa 10,01 GiB; añadiendo una tabla n-gram compacta (10,73 GiB con IQ4_NL o 11,03 GiB con FTQ4_5_ROW), el total ronda 20,7–21,0 GiB sin codificador visual. Con mmproj FTQ8_0 (443 MiB) se añade menos de 0,5 GiB. Con la tabla FTQ8_0_ROW (19,37 GiB) el total sube a ~29,4 GiB.
+- GPU recomendadas: RTX 3090/4090 (24 GB) para la configuración compacta con IQ4_NL o FTQ4_5_ROW; A100 40/80 GB o H100 para la configuración con FTQ8_0_ROW y mayor margen de contexto.
+- Cabe en GPU consumer: sí, en GPUs de 24 GB con tabla compacta; en GPUs de 16 GB no cabe el modelo completo con tabla n-gram, aunque el backbone solo (10,01 GiB) podría caber con cuantización adicional no documentada.
+- Opciones de despliegue: llama.cpp en la rama `ftq` (repositorio `lifeiteng/llama.cpp/tree/ftq`), con `llama-server` y flags `--ple` (tabla n-gram), `--mmproj` (codificador visual) y `--spec-type draft-mtp --spec-draft-n-max 1` (decodificación especulativa). vLLM, TGI y Ollama no están documentados en la información proporcionada.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano en disco | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (Top-1 vs BF16) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FIT17/Qwen4-35B-A3B-FTQ-GGUF | 35B totales (3B activos, segun nombre) | 4096 en ejemplo | 10,02 GiB (principal) + 10,73 GiB (n-gram) | Apache 2.0 | GGUF, llama.cpp rama ftq |
-| ukisai/Swift-Qwen4-35B-A3B-GGUF (IQ2_XXS) | 35B | no disponible | 11,06 GiB | Apache 2.0 | GGUF, llama.cpp estandar |
-| ukisai/Swift-Qwen4-35B-A3B-GGUF (Q4_K_M) | 35B | no disponible | 22,04 GiB | Apache 2.0 | GGUF, llama.cpp estandar |
-| unsloth/Qwen4-35B-A3B-GGUF (UD-IQ1_M) | 35B | no disponible | 10,08 GiB | Apache 2.0 | GGUF, llama.cpp estandar |
-| ukisai/Swift-Qwen4-35B-A3B (BF16) | 35B | no disponible | 66,86 GiB | Apache 2.0 | safetensors |
+| Qwen4-35B-A3B-FTQ-GGUF (esta ficha) | 35B totales (backbone 35.037.607.040 pesos) | no disponible | 87,81 % (respuesta), 76,97 % (WikiText-2) | Apache 2.0 | GGUF, llama.cpp rama `ftq` |
+| Swift-Qwen4-35B-A3B-GGUF IQ2_XXS | 35B totales | no disponible | 85,23 % (respuesta), 76,94 % (WikiText-2) | Apache 2.0 (según repo base) | GGUF, llama.cpp estándar |
+| Swift-Qwen4-35B-A3B-GGUF Q4_K_M | 35B totales | no disponible | 94,57 % (respuesta), 90,70 % (WikiText-2) | Apache 2.0 (según repo base) | GGUF, llama.cpp estándar |
+| Unsloth UD-IQ1_M (Qwen4-35B-A3B) | 35B totales | no disponible | 86,19 % (respuesta) | Apache 2.0 (según repo base) | GGUF, llama.cpp estándar |
+
+La ventaja de FTQ frente a IQ2_XXS es de ~1 GiB menos de tamaño con ~2,6 puntos más de coincidencia Top-1; frente a Q4_K_M pierde ~6,8 puntos de fidelidad a cambio de menos de la mitad del tamaño (10,01 GiB frente a 22,04 GiB). Frente a Unsloth UD-IQ1_M, FTQ es ligeramente más pequeño y con mejor coincidencia Top-1, aunque parte de un modelo base distinto (Swift frente a Qwen4 original), lo que la model card señala explícitamente.
 
 ## Limitaciones y advertencias
 
-- Requiere la rama `ftq` de llama.cpp; no es compatible con el llama.cpp principal ni, presumiblemente, con Ollama, LM Studio o vLLM sin adaptacion.
-- La tabla n-gram (`ngram-Qwen4-35B-A3B-IQ4_NL.gguf`, 10,73 GiB) es obligatoria tanto para texto como para imagen y debe cargarse con `--ple`; sin ella el modelo no funciona.
-- Perdida de fidelidad frente a BF16: 88,54% de acuerdo Top-1 en respuestas y 79,275% en WikiText-2, inferior al Q4_K_M (94,57% y 90,70%).
-- El acuerdo Top-1 se midio en 95 de 100 muestras; 5 muestras tuvieron generaciones incompletas, lo que indica riesgo de degradacion en algunas entradas.
-- La cuantizacion a 2,30 bpw puede aumentar el riesgo de alucinacion y de errores en tareas de razonamiento o codigo frente al modelo BF16, aunque no se publican benchmarks de tarea para cuantificarlo.
-- El contexto del ejemplo es de 4096 tokens; no se especifica la longitud maxima nativa ni el comportamiento con contextos largos.
-- Idiomas soportados no disponibles; no se puede confirmar el rendimiento multilingue.
-- El modelo esta basado en Swift-Qwen4-35B-A3B, una variante afinada, no en Qwen4-35B-A3B original; los resultados de benchmarks del modelo Swift deben consultarse en su model card.
-- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las condiciones de la licencia del modelo base y del modelo Swift.
-- El repositorio tiene 4 descargas y 0 likes en el momento de la consulta; es un modelo reciente y poco validado por la comunidad.
+- La cuantización a 2,30 bpw implica pérdida de fidelidad: la coincidencia Top-1 con BF16 es del 87,81 %, y en WikiText-2 baja al 76,97 %. Para tareas sensibles a precisión conviene usar Q4_K_M o el BF16 original.
+- Cinco de las 100 muestras retenidas produjeron generaciones incompletas durante la evaluación; la model card no detalla la causa.
+- El uso requiere la rama `ftq` de llama.cpp, no la rama principal; la compatibilidad con otras herramientas (vLLM, TGI, Ollama) no está documentada.
+- La tabla n-gram (`--ple`) es un componente separado que debe cargarse explícitamente; sin ella el comportamiento del modelo puede diferir del reportado.
+- El contexto máximo del modelo no se especifica en la model card; el ejemplo usa 4096 tokens, pero no debe asumirse como límite real.
+- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingüe más allá de lo que herede el modelo base.
+- Tool calling, function calling y soporte de agentes no están documentados en la información proporcionada; no deben asumirse en producción sin validación.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Swift-Qwen4-35B-A3B y de Qwen4 original, ya que la ficha solo confirma la licencia de esta release.
+- Los parámetros activos no están confirmados; la nomenclatura A3B sugiere ~3B, pero no se ha verificado en la información disponible.
+- El recuento de parámetros de Hugging Face está marcado como no verificado; no debe inferirse tamaño de pesos ni VRAM a partir de él.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FIT17/Qwen4-35B-A3B-FTQ-GGUF
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Benchmarks del modelo Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B#benchmarks
-- Cuantizaciones GGUF de Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
-- Evaluacion de cuantizacion de UkisAI: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF#quantization-quality--full-18-quant-kld-vs-swift-bf16-parent
+- Benchmarks del modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B#benchmarks
+- Cuantizaciones GGUF del modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
+- Evaluación de cuantizaciones de UkisAI: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF#quantization-quality--full-18-quant-kld-vs-swift-bf16-parent
 - Repositorio FTQ: https://github.com/lifeiteng/FTQ
-- Rama ftq de llama.cpp: https://github.com/lifeiteng/llama.cpp/tree/ftq
-- Perfil del autor en X: https://x.com/FeitengLi
-- Cuantizacion Unsloth comparable: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-IQ1_M
-- Encoder de vision ggml-org: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/blob/main/mmproj-Qwen4-35B-A3B-Q8_0.gguf
+- Rama `ftq` de llama.cpp: https://github.com/lifeiteng/llama.cpp/tree/ftq
+- Cuantización Unsloth comparada: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-IQ1_M
+- README en chino: https://huggingface.co/FIT17/Qwen4-35B-A3B-FTQ-GGUF/blob/main/README.zh-CN.md
+- X del autor de FTQ: https://x.com/FeitengLi

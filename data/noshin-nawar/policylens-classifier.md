@@ -2,94 +2,91 @@
 
 ## Resumen
 
-PolicyLens classifier es un modelo de clasificación de texto basado en un cross-encoder RoBERTa de 6 capas, afinado por noshin-nawar a partir del checkpoint `cross-encoder/nli-MiniLM2-L6-H768`. El modelo recibe como entrada un requisito de seguridad (estilo PCI DSS) junto con los dos párrafos más cercanos de una política de seguridad, y devuelve una de tres etiquetas: `covered`, `partial` o `gap`. El objetivo es servir como ayuda de revisión para evaluar si una política corporativa cubre formalmente un requisito normativo concreto.
+PolicyLens classifier es un modelo de clasificación de texto basado en un cross-encoder de 6 capas, derivado de `cross-encoder/nli-MiniLM2-L6-H768` y ajustado por el desarrollador noshin-nawar. Su tarea es evaluar si un requisito de seguridad está cubierto, parcialmente cubierto o ausente (`covered`, `partial`, `gap`) en un fragmento de política de seguridad, tomando como entrada el requisito junto con los dos párrafos más cercanos de la política.
 
-Se trata de un proyecto académico (parte del repositorio PolicyLens en GitHub) con un conjunto de entrenamiento muy reducido: 457 filas procedentes de 20 políticas generadas automáticamente, con etiquetas asignadas por código antes de redactar el texto. El modelo tiene 82.120.707 parámetros (unos 82 M), un repositorio de 0,3 GB y licencia MIT, lo que lo hace trivial de desplegar en CPU.
+El modelo forma parte de un proyecto de estudiante denominado PolicyLens-GRC, concebido como ayuda de revisión y no como herramienta de auditoría. Con 82,1 millones de parámetros y un tamaño de repositorio de 0,3 GB, está pensado para ejecutarse en CPU y servir como componente ligero en flujos de revisión de cumplimiento normativo.
 
-Su relevancia es limitada y muy acotada: es un ejemplo didáctico de clasificación de cobertura normativa, no una herramienta de auditoría. El propio autor advierte que no debe usarse para decisiones de cumplimiento, y los resultados en políticas escritas por humanos (37 % de accuracy, 19 % de macro-F1) confirman que la generalización es muy pobre fuera del dominio sintético.
+Su relevancia es limitada pero ilustrativa: demuestra un enfoque de clasificación de cobertura de políticas con datos sintéticos y ofrece métricas publicadas honestas, incluyendo una caída notable de rendimiento en políticas escritas manualmente, lo que lo convierte en un caso útil para estudiar transferencia de dominio en tareas de compliance.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en transformer RoBERTa (MiniLM, 6 capas, hidden 768) |
+| Arquitectura | Cross-encoder basado en transformer (MiniLM, 6 capas) |
 | Parametros totales | 82.120.707 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la model card (heredada del checkpoint base; no confirmada) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; cuantización posible vía herramientas externas, no documentada) |
-| Idiomas soportados | en (inglés) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizacion no documentada) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder: un transformer encoder de 6 capas con dimensión oculta 768 que procesa conjuntamente el par (requisito, párrafos de política) y produce una representación que se clasifica en tres clases (`covered`, `partial`, `gap`). Parte del checkpoint `cross-encoder/nli-MiniLM2-L6-H768`, un modelo de inferencia de lenguaje natural de sentence-transformers, reutilizado aquí como base para clasificación de pares de texto.
+El modelo es un cross-encoder de 6 capas derivado de `cross-encoder/nli-MiniLM2-L6-H768`, una arquitectura MiniLM orientada a inferencia natural language inference. El ajuste fino se realizó sobre 457 filas extraídas de 20 políticas generadas automáticamente para requisitos de estilo PCI DSS, con etiquetas asignadas por código antes de redactar el texto. El entrenamiento se ejecutó durante 8 épocas, con tasa de aprendizaje de 3e-5, tamaño de lote de 8, semilla 7 y únicamente en CPU.
 
-El ajuste fino se realizó sobre 457 filas extraídas de 20 políticas generadas por máquina para requisitos estilo PCI DSS, con etiquetas determinadas por código antes de generar el texto (lo que introduce un sesgo estructural: las etiquetas reflejan la lógica del generador, no juicio humano). Hiperparámetros: 8 épocas, learning rate 3e-5, batch 8, semilla 7, entrenamiento solo en CPU. No se documenta uso de RLHF, DPO ni datos adicionales. No hay innovaciones técnicas destacables (ni decodificación especulativa, ni atención lineal, ni mezcla de expertos): es un fine-tuning estándar de clasificación.
+No se documentan innovaciones técnicas adicionales como decodificación especulativa, atención lineal o mecanismos híbridos. El modelo no genera texto: produce una clasificación de tres clases sobre el par (requisito, fragmento de política).
 
 ## Capacidades
 
-- Clasificación de pares texto-texto en tres clases: `covered`, `partial`, `gap`.
-- Evaluación de cobertura de requisitos de seguridad (estilo PCI DSS) frente a fragmentos de política.
-- Procesamiento de entradas en inglés exclusivamente.
-- Salida de etiqueta única por par (no genera texto libre).
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agéntico.
-- No dispone de modo thinking ni de capacidades de visión o audio.
-- Capacidad multilingüe: no disponible (solo inglés).
+- Clasificación de texto en tres clases: `covered`, `partial` y `gap`.
+- Evaluación de cobertura de requisitos de seguridad frente a fragmentos de política.
+- Procesamiento de pares de texto (requisito + dos párrafos de política) como entrada de cross-encoder.
+- Ejecución en CPU, apta para entornos sin GPU.
+- No dispone de generación de texto, razonamiento multi-paso, tool calling ni capacidades de agentes.
+- No soporta visión, audio ni modo de razonamiento extendido.
+- Soporte multilingüe limitado al inglés.
 
 ## Casos de uso
 
-- Prototipado de asistentes de revisión de políticas: usar el modelo para preclasificar pares (requisito, fragmento de política) y priorizar qué secciones revisar manualmente, aceptando que es una ayuda y no un veredicto.
-- Docencia e investigación en clasificación de pares: sirve como ejemplo reproducible de cross-encoder afinado con pocos datos y etiquetas programáticas, útil para comparar estrategias de anotación sintética.
-- Filtrado preliminar en pipelines de cumplimiento internos: descartar pares claramente cubiertos antes de la revisión humana, siempre con validación previa en el dominio concreto de la organización.
-- Generación de datasets de evaluación: el modelo y su conjunto sintético pueden usarse para construir benchmarks internos de cobertura normativa.
-- Experimentación con modelos pequeños en CPU: 82 M de parámetros y 0,3 GB permiten integrarlo en entornos sin GPU para pruebas de concepto.
-- Análisis de sensibilidad a la formulación: al ser un cross-encoder, permite estudiar cómo varía la predicción al reformular el requisito o el fragmento de política, como ejercicio de robustez.
+- Revisión preliminar de políticas de seguridad: el modelo puede clasificar automáticamente cada requisito de un marco tipo PCI DSS contra los párrafos relevantes de una política interna, señalando candidatos a `gap` para revisión humana posterior.
+- Triage en flujos de cumplimiento: integrado en un pipeline que empareja requisitos con fragmentos de política, permite priorizar qué requisitos requieren atención de un analista antes de una auditoría formal.
+- Asistencia en la redacción de políticas: al redactar una nueva política, el modelo puede indicar qué requisitos quedan como `partial` o `gap`, orientando la ampliación de secciones.
+- Clasificación por lotes en CPU: gracias a su tamaño reducido (82,1 M de parámetros, 0,3 GB), puede ejecutarse en servidores sin GPU para procesar conjuntos de requisitos y políticas de forma masiva.
+- Prototipado de sistemas GRC (governance, risk and compliance): sirve como componente base en proyectos de investigación o docencia que exploren la automatización de revisiones de cumplimiento.
+- Filtrado previo en herramientas de auditoría asistida: puede actuar como primera capa que descarta requisitos claramente cubiertos y deriva los dudosos a un revisor humano o a un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de prueba | Filas | Accuracy | Macro-F1 |
-|---|---|---|---|
-| Test sintético | 132 | 0,78 | 0,73 |
-| Test sintético con abundancia de `partial` | 68 | 0,72 | 0,60 |
-| Política FinCo escrita a mano | 19 | 0,37 | 0,19 |
+| Conjunto de prueba | Accuracy | Macro-F1 |
+|---|---|---|
+| Test sintético (132 filas) | 0,78 | 0,73 |
+| Test sintético con abundancia de `partial` (68 filas) | 0,72 | 0,60 |
+| Política FinCo escrita a mano (19 filas) | 0,37 | 0,19 |
 
-No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp32 (82 M de parámetros); inferior a 0,5 GB en fp16.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona también en CPU sin problema.
-- Cabe en cualquier GPU de consumo (GTX 1050, RTX 3060, RTX 4090) e incluso en Raspberry Pi para inferencia por lotes pequeños.
-- Opciones de despliegue: transformers (PyTorch), sentence-transformers para el pipeline de cross-encoder, ONNX Runtime, Text Embeddings Inference (TEI) y llama.cpp no aplica (no es un modelo generativo).
-- Latencia y throughput: no disponibles en la información proporcionada; por tamaño, se espera del orden de milisegundos por par en CPU moderna y decenas de miles de pares por segundo en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (82,1 M de parámetros, repositorio de 0,3 GB); puede ejecutarse íntegramente en CPU.
+- GPU recomendadas: no requiere GPU; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es más que suficiente.
+- Cabe en cualquier GPU consumer e incluso en entornos sin GPU.
+- Opciones de despliegue: inferencia directa con `transformers` (pipeline `text-classification`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PolicyLens classifier | 82 M | no disponible | Clasificación de cobertura normativa (3 clases) | MIT | Hugging Face |
-| cross-encoder/nli-MiniLM2-L6-H768 (base) | ~82 M | 512 tokens (típico en MiniLM) | NLI / pares de texto | MIT / Apache-2.0 según checkpoint | Hugging Face |
-| cross-encoder/ms-marco-MiniLM-L-6-v2 | ~22 M | 512 tokens | Ranking de pasajes | Apache-2.0 | Hugging Face |
-| DeBERTa-v3-base fine-tuned para NLI | ~184 M | 512 tokens | NLI / clasificación de pares | MIT | Hugging Face |
+| PolicyLens classifier | 82,1 M | No disponible | Clasificación de cobertura de políticas (3 clases) | MIT | Hugging Face |
+| cross-encoder/nli-MiniLM2-L6-H768 (modelo base) | ~82 M | No disponible | NLI genérico | No disponible en la información | Hugging Face |
+| Modelos NLI de tipo DeBERTa-v3-small | No disponible en la información | No disponible | NLI genérico | No disponible en la información | Hugging Face |
 
-La comparación con alternativas genéricas es limitada porque PolicyLens está especializado en una tarea muy concreta (cobertura de requisitos PCI) y no existen modelos públicos equivalentes en ese dominio. Los modelos de la tabla son referencias de arquitectura y tamaño, no sustitutos funcionales directos.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas específicas de clasificación de cumplimiento; no disponible.
 
 ## Limitaciones y advertencias
 
-- No generaliza a políticas escritas por humanos: accuracy de 0,37 y macro-F1 de 0,19 en la política FinCo, con predicción dominante de `gap`.
-- La clase `partial` es la más débil; aproximadamente el 29 % de las etiquetas de entrenamiento de esa clase fueron juzgadas erróneas en una auditoría con IA.
-- Entrenado solo con requisitos estilo PCI DSS; no validado en OWASP, la guía del Banco de Bangladesh ni otros marcos normativos.
-- Etiquetas de entrenamiento generadas por código, no por expertos humanos: el modelo aprende los sesgos del generador sintético.
-- Riesgo alto de alucinación de cobertura: puede clasificar como `covered` fragmentos que no cubren realmente el requisito, o al contrario.
-- Solo inglés; no admite otros idiomas.
-- El autor indica explícitamente que no debe usarse para decisiones de cumplimiento ni como herramienta de auditoría.
-- Licencia MIT permite uso comercial, pero la falta de validación en dominios reales desaconseja cualquier uso en producción sin evaluación propia exhaustiva.
-- Sin descargas ni likes en el momento de la consulta; sin mantenimiento ni comunidad documentada.
+- No generaliza a políticas escritas a mano: en la política FinCo manual predice `gap` para casi todo (accuracy 0,37, Macro-F1 0,19).
+- La clase `partial` es la más débil; aproximadamente el 29 % de las etiquetas `partial` muestreadas en entrenamiento se consideraron incorrectas en una pequeña auditoría con IA.
+- No validado en OWASP, la guía del Bangladesh Bank ni en textos distintos a requisitos de estilo PCI.
+- El autor indica explícitamente que no debe usarse para decisiones de cumplimiento.
+- Entrenado con datos sintéticos y etiquetas generadas por código, lo que introduce sesgos de distribución respecto a políticas reales.
+- Soporte únicamente en inglés.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas sistemáticas fuera del dominio de entrenamiento.
+- Licencia MIT: permite uso comercial, pero las limitaciones de fiabilidad desaconsejan su empleo en producción para decisiones regulatorias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/noshin-nawar/policylens-classifier
-- Repositorio del proyecto PolicyLens: https://github.com/noshin-nawar5/PolicyLens
+- Repositorio del proyecto: https://github.com/noshin-nawar5/PolicyLens-GRC
 - Modelo base: https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768

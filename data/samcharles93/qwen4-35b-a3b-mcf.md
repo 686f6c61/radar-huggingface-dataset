@@ -2,112 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MCF es una distribucion cuantizada del modelo Qwen4-35B-A3B de Alibaba Qwen, empaquetada en formato MCF (Model Container Format) por el desarrollador independiente samcharles93 para su motor de inferencia Mantle. El modelo base es un transformer MoE multimodal (image-text-to-text) de 35.000 millones de parametros totales con 3.000 millones activos por token, disenado para generacion de texto, razonamiento y comprension de imagenes. Esta build reduce el checkpoint original de BF16 (106 GiB, o 60,77 GiB con PLE en BF16) hasta 33,35 GiB mediante cuantizacion mixta selectiva por grupo de tensores.
+Qwen4-35B-A3B-MCF es una distribucion cuantizada del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario samcharles93 en el formato propietario Model Container Format (MCF) v1.4 del runtime Mantle. Se trata de un modelo MoE (Mixture of Experts) multimodal de tipo image-text-to-text, con 35B parametros totales y aproximadamente 3B activos por token, empaquetado en un unico fichero de 33,35 GiB frente a los 106 GiB del checkpoint original en BF16 (60,77 GiB con PLE en BF16).
 
-La relevancia de esta ficha reside en que demuestra una estrategia de cuantizacion granular: los expertos MoE enrutados y los embeddings n-gram por capa (PLE) se comprimen a 4 bits no uniforme, el tronco denso a 8 bits, y los tensores sensibles (normas, routers, embeddings de tokens, cabezas visuales y MTP) se conservan en BF16. El resultado es un contenedor que cabe en VRAM consumer modesta con streaming de expertos desde RAM, manteniendo una fidelidad alta respecto al BF16 de referencia (99,21% de coincidencia top-1 y KL medio de 0,01031).
-
-No se dispone de informacion sobre la composicion del dataset de entrenamiento, la longitud de contexto nativa ni los idiomas soportados en la documentacion proporcionada; se indica como no disponible en las secciones correspondientes.
+La relevancia de esta ficha radica en que demuestra una via practica para ejecutar un MoE multimodal de 35B en GPUs de consumo (RTX 3060 de 12 GiB, incluso RTX 3050 Laptop de 4 GiB) mediante cuantizacion no uniforme de 4 bits en expertos y PLE, cuantizacion simetrica de 8 bits en el tronco denso y streaming asincrono de expertos desde host a VRAM. La licencia Apache 2.0 se hereda del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal con atencion hibrida lineal/completa, hiper-conexiones y embeddings n-gram por capa (PLE) |
-| Parametros totales | 35B (aproximado, segun nomenclatura del modelo base) |
-| Parametros activos | 3B (aproximado, segun nomenclatura A3B) |
+| Arquitectura | Transformer MoE con atencion hibrida (lineal + completa), PLE (per-layer n-gram embeddings) y modulo MTP |
+| Parametros totales | 35B (segun el nombre del modelo base) |
+| Parametros activos | A3B, aproximadamente 3B activos por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | nq4-32 (4 bits no uniforme, 16 niveles, escalas BF16 por grupo), q8 (8 bits simetrico por bloques), bf16 (keep), tq-64/128/256 (ternario 1,58 bits), nvfp4/mxfp8 (nativos) |
+| Tipos de cuantizacion | nq4-32 (4 bits no uniforme, 16 niveles, escalas BF16 por grupo), q8 (8 bits simetrico por bloques), bf16 (keep), i64 (keep); el runtime soporta ademas tq-{64,128,256}, nvfp4 y mxfp8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MCF v1.4 (aligned64), 33,35 GiB, 1.466 tensores |
-| Tamano del contenedor | 35.812.424.672 bytes (33,35 GiB) |
-| Hash de integridad | BLAKE3 root `dd9fd7437fe952a0feb3a3c811ebb6cc2c242f3b3a059ff0430a9f65e91d729c` |
-| Modelo base | Qwen/Qwen4-35B-A3B (commit `c93e56b88723044caa5fb44d752795e41f7a0cc8`) |
-| Runtime requerido | Mantle (build `main`, `95e9a17+`) |
+| Formato de pesos | MCF v1.4 (aligned64), fichero unico `Qwen4-35B-A3B.nq4-32-q8-plenq4.mcf` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura transformer con mezcla de expertos (MoE) enrutada: 40 capas con 256 expertos por capa en los grupos cuantizados, mas 40 expertos compartidos (shared_expert) en el tronco denso. Incorpora atencion hibrida que combina capas de atencion lineal y atencion completa, hiper-conexiones y un mecanismo de embeddings n-gram por capa (PLE) distribuido en 128 shards. Ademas incluye pesos `visual.*` para entrada de imagenes y pesos `mtp.*` (multi-token prediction). La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO; esos datos figuran como no disponibles.
+El modelo base Qwen4-35B-A3B combina un tronco denso con atencion hibrida (capas de atencion lineal y de atencion completa), 40 capas de MoE enrutado con 256 expertos por capa y un experto compartido por capa, embeddings n-gram por capa (PLE, 128 shards) y un modulo MTP (multi-token prediction). La distribucion MCF conserva intactos en BF16 los pesos `visual.*` (333 tensores, 851,79 MiB), `mtp.*` (31 tensores, 1,60 GiB), `embed_tokens` (970 MiB) y los tensores de control, routers, normas y hyper-connections (477 tensores, 120,93 MiB), de modo que el contenedor no requiere reempaquetado cuando se habilite el soporte de vision y MTP.
 
-La innovacion principal de esta build es la cuantizacion selectiva por grupo: los 80 tensores de expertos MoE enrutados (16,88 GiB) y los 128 shards PLE (10,73 GiB) se comprimen con nq4-32, un esquema de 4 bits no uniforme con tabla de 16 niveles y escalas BF16 por grupo ponderadas por importancia de activacion (calculadas con `mantle probe --importance-out`). El tronco denso (self_attn, linear_attn, shared_expert, lm_head; 413 tensores, 2,23 GiB) pasa a q8. Se preservan intactos en BF16 los pesos visuales (333 tensores, 851,79 MiB), MTP (31 tensores, 1,60 GiB), embed_tokens (970 MiB), normas, routers, hiper-conexiones y tensores de control (477 tensores, 120,93 MiB). El soporte de PLE cuantizado con zero-copy por shard requiere Mantle `95e9a17+`.
+La cuantizacion se aplica en dos regimenes: los expertos MoE enrutados (80 tensores, 16,88 GiB) y los PLE (128 shards, 10,73 GiB) usan nq4-32, una tabla de 16 niveles no uniforme con escalas BF16 por grupo ponderadas por importancia de activacion, a ~4,1-4,5 bpw; el tronco denso (`self_attn`, `linear_attn`, 40 `shared_expert`, `lm_head`; 413 tensores, 2,23 GiB) usa q8 simetrico. El total es de 1.466 tensores, 33,33 GiB de datos, con 621 tensores cuantizados y 845 en precision original. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (tag `conversational`).
-- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen4.
-- Comprension de imagenes y texto (pipeline `image-text-to-text`, pesos `visual.*` en BF16).
-- Generacion de codigo (el ejemplo de la model card solicita una busqueda binaria iterativa en Rust).
-- Prediccion multi-token (pesos `mtp.*` conservados, aunque el soporte de MTP aun no esta activo en el runtime segun la model card).
-- Capacidades de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Soporte multilingue: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en formato chat (pipeline `image-text-to-text`).
+- Procesamiento de imagen y texto (los pesos `visual.*` se conservan en BF16, aunque el soporte de vision en Mantle esta pendiente segun la model card).
+- Razonamiento multi-paso y prediccion multi-token mediante el modulo MTP.
+- Ejecucion de MoE enrutado con 256 expertos por capa y expertos compartidos.
+- Uso de embeddings n-gram por capa (PLE) con lectura zero-copy desde mmap.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo con GPU consumer: el contenedor de 33,35 GiB permite ejecutar un MoE de 35B en una RTX 3060 de 12 GiB colocando 20 de 40 capas MoE en GPU y transmitiendo el resto desde RAM (16,79 GiB de RSS), con 13,1 tok/s de decodificacion.
-- Prototipado de asistentes multimodales en local: la conservacion de los pesos `visual.*` en BF16 permite procesar entradas de imagen y texto sin reempaquetar el contenedor, util para demos de captioning o VQA en entornos sin GPU de datacenter.
-- Generacion de codigo en flujos de desarrollo: el modelo responde a prompts de programacion (ejemplo oficial en Rust) y puede integrarse en scripts de Mantle para tareas de autocompletado o explicacion de codigo.
-- Evaluacion de tecnicas de cuantizacion: el contenedor sirve como referencia reproducible para medir el impacto de nq4-32 frente a BF16 mediante `mantle compare`, con metricas KL y coincidencia top-1 documentadas.
-- Experimentacion con atencion hibrida y PLE: investigadores pueden estudiar el comportamiento de la atencion lineal/completa y los embeddings n-gram cuantizados en un runtime abierto (Mantle) sin necesidad de infraestructura de gran escala.
-- Inferencia en CPU con aceleracion AVX-VNNI: en un portatil con i5-12500H y RTX 3050 de 4 GiB se obtienen 15,3 tok/s de decodificacion, adecuado para asistentes de escritorio o herramientas CLI.
-- Verificacion de integridad de artefactos: el hash BLAKE3 y el comando `mantle verify --require-integrity` permiten auditar la cadena de custodia de pesos cuantizados en pipelines de MLOps.
+- Inferencia local en GPU de consumo: el contenedor de 33,35 GiB permite ejecutar un MoE de 35B en una RTX 3060 de 12 GiB con 20/40 capas MoE en GPU y 20/40 en pool host, a 272-277 tok/s de prefill y 31,7-35,1 tok/s de decode.
+- Despliegue en portatiles con GPU integrada: en una RTX 3050 Laptop de 4 GiB con i5-12500H se obtienen 86,2 tok/s de prefill y 17,3 tok/s de decode con solo 2/40 capas MoE en GPU, lo que habilita asistentes conversacionales offline.
+- Generacion de codigo asistida: el ejemplo de la model card (`Write an iterative binary search in Rust`) muestra uso directo para tareas de programacion en local sin depender de la nube.
+- Prototipado de pipelines multimodales: al conservar `visual.*` en BF16, el contenedor sirve como base para pruebas de image-text-to-text cuando Mantle habilite vision, sin reempaquetar pesos.
+- Evaluacion de tecnicas de cuantizacion: la model card publica metricas KL frente a la referencia BF16-PLE (KL media 0,01031, top-1 agree 99,21%, PPL 7,8348 frente a 7,8595), lo que permite comparar variantes de cuantizacion en un caso real de MoE.
+- Servicio de chat de contexto medio: el benchmark `chat-2k --cold` con 3.536 tokens y cache KV q8 demuestra viabilidad para conversaciones multi-turno de unos 2.000 tokens en hardware modesto.
+- Investigacion sobre streaming de expertos: el runtime Mantle implementa streaming asincrono con pool VRAM acotado y cache de expertos calientes por frecuencia de ruta, util para estudiar el compromiso entre VRAM y latencia en MoE.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). Si se documentan metricas de calidad de cuantizacion y de rendimiento de inferencia:
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card si incluye metricas de calidad de cuantizacion y de rendimiento del runtime:
 
-Calidad de cuantizacion (frente a BF16-PLE de referencia, PPL 7,8595, 127 posiciones de prosa tecnica):
+| Metrica | Valor |
+|---|---|
+| Referencia BF16-PLE (`nq4-32-q8`) | 60,77 GiB, PPL 7,8595 |
+| Variante `nq4-32-q8-plenq4` | 33,35 GiB, PPL 7,8348 |
+| KL media / mediana / p99 / max | 0,01031 / 0,00427 / 0,07336 / 0,09081 |
+| Top-1 agreement | 99,21% |
+| Posiciones evaluadas | 127 next-token sobre prosa tecnica |
 
-| Variante | Tamano | PLE dtype | KL medio | KL mediano | p99 KL | KL max | Top-1 agree | PPL del modelo |
-|---|---:|---|---:|---:|---:|---:|---:|---:|
-| nq4-32-q8-plenq4 | 33,35 GiB | nq4-32 | 0,01031 | 0,00427 | 0,07336 | 0,09081 | 99,21% | 7,8348 |
+| Hardware | Workload | Prefill | Decode | VRAM | Placement MoE |
+|---|---|---:|---:|---:|---|
+| RTX 3060 12 GiB + i7-6700K (AVX2) | `chat-2k --cold` (3.536 tok) | 272,4 tok/s | 31,7 tok/s | 11,26 / 11,65 GiB | 20/40 GPU + 20/40 pooled |
+| RTX 3060 12 GiB + i7-6700K (AVX2) | prompt de 751 tok | 277,4 tok/s | 35,1 tok/s | 11,26 / 11,65 GiB | 20/40 GPU + 20/40 pooled |
+| RTX 3050 Laptop 4 GiB + i5-12500H (AVX-VNNI) | warm short/medium | 86,2 (89,6 pico) tok/s | 17,3 (17,8 pico) tok/s | 3,45 / 3,70 GiB | 2/40 GPU + 38/40 host |
 
-Rendimiento de inferencia (`mantle benchmark --backend cuda --cache-type q8`):
-
-| Hardware | Prompt (tok/s) | Decode (tok/s) | Carga | VRAM | MoE en GPU | RSS host |
-|---|---:|---:|---:|---|---:|---:|
-| RTX 3050 4 GiB + i5-12500H (AVX-VNNI) | 47,0 media (70,4 en caliente) | 15,3 | 1,33 s | 3,44 / 3,70 GiB | 2/40 | 12,22 GiB |
-| RTX 3060 12 GiB + i7-6700K (AVX2) | 78,7 (82,1 pico) | 13,1 media (15,4 en caliente) | 25,85 s | 11,15 / 11,65 GiB | 20/40 | 16,79 GiB |
+En RTX 3060 12 GiB, la version v1.3.0 mejora el prefill de 103,3 a 272,4-277,4 tok/s (2,6x) y el decode de 18,7 a 31,7-35,1 tok/s (1,7-1,9x) frente a la linea base `e4ffa62`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el contenedor ocupa 33,35 GiB en disco; en ejecucion se observo un uso de VRAM de 3,44 GiB en una RTX 3050 de 4 GiB y de 11,15 GiB en una RTX 3060 de 12 GiB, con el resto de expertos y filas PLE transmitidos desde RAM via mmap.
-- RAM del sistema: se requieren aproximadamente 12,22 GiB de RSS en el perfil de 4 GiB de VRAM y 16,79 GiB en el de 12 GiB; conviene prever al menos 32 GiB de RAM para margen.
-- GPU recomendadas: RTX 3060 12 GiB (20/40 capas MoE en GPU), RTX 3050 4 GiB (2/40 capas). No hay datos publicados para A100, H100 o RTX 4090.
-- Cabe en GPU consumer: si, con colocacion automatica por capas y streaming de expertos desde RAM.
-- Opciones de despliegue: exclusivamente Mantle (build `main` con `95e9a17+` para PLE cuantizado zero-copy), con backends CPU y CUDA. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el formato MCF es propietario de Mantle.
-- Latencia y throughput: carga de 1,33 s (RTX 3050) y 25,85 s (RTX 3060); decodificacion de 13,1 a 15,4 tok/s segun hardware y estado termico.
-- Aceleracion CPU: se beneficia de AVX-VNNI (i5-12500H) y AVX2 (i7-6700K).
+- VRAM estimada: 33,35 GiB de pesos en disco; en ejecucion, el runtime coloca tronco denso, cache KV y tantas capas MoE como caben en VRAM, con streaming del resto. Mediciones reales: 11,26 GiB en RTX 3060 12 GiB y 3,45 GiB en RTX 3050 Laptop 4 GiB.
+- GPU recomendadas: RTX 3060 12 GiB (referencia medida), RTX 3050 Laptop 4 GiB (referencia medida); no hay datos publicados para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, con streaming de expertos desde host y PLE en mmap zero-copy; cuanto mayor sea la VRAM, mas capas MoE residen en GPU y mayor es el throughput.
+- Opciones de despliegue: exclusivamente Mantle v1.3.0+ (backend CUDA o auto); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill 272,4-277,4 tok/s y decode 31,7-35,1 tok/s en RTX 3060 12 GiB; 86,2-89,6 tok/s de prefill y 17,3-17,8 tok/s de decode en RTX 3050 Laptop 4 GiB, con cache KV q8.
+- Requisitos de CPU: AVX2 o AVX-VNNI recomendado para el offload de expertos y PLE.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo base Qwen4-35B-A3B en la informacion proporcionada que permitan una comparacion cuantitativa fiable con alternativas. La siguiente tabla compara exclusivamente caracteristicas estructurales de la build MCF frente a su referencia BF16:
-
-| Modelo | Parametros | Contexto | Tamano en disco | Licencia | Runtime |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MCF (nq4-32-q8-plenq4) | 35B totales / 3B activos | no disponible | 33,35 GiB | Apache 2.0 | Mantle |
-| Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | no disponible | 106 GiB (60,77 GiB con PLE BF16) | Apache 2.0 | no disponible |
-| Qwen4-35B-A3B.nq4-32-q8.mcf (referencia PLE BF16) | 35B totales / 3B activos | no disponible | 60,77 GiB | Apache 2.0 | Mantle |
+| Qwen4-35B-A3B-MCF (este) | 35B totales, ~3B activos | no disponible | PPL 7,8348 (127 tok); 35,1 tok/s decode en RTX 3060 | Apache 2.0 | Hugging Face, runtime Mantle |
+| Qwen/Qwen4-35B-A3B (BF16) | 35B totales, ~3B activos | no disponible | PPL 7,8595 de referencia | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B.nq4-32-q8 (BF16-PLE) | 35B totales, ~3B activos | no disponible | PPL 7,8595; 60,77 GiB | Apache 2.0 | Contenedor Mantle |
+| Otros MoE de ~30-40B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se identifican en la informacion proporcionada modelos de terceros comparables (mismo tamano o misma tarea) con datos verificables.
+La comparativa se limita a variantes del mismo modelo base porque la informacion proporcionada no incluye datos de modelos competidores.
 
 ## Limitaciones y advertencias
 
-- Dependencia de runtime propietario: el formato MCF solo es compatible con Mantle; no se puede cargar en ecosistemas estandar como transformers, vLLM o llama.cpp, lo que limita la portabilidad.
-- Version minima requerida: el soporte de PLE cuantizado zero-copy exige Mantle `95e9a17+`; versiones anteriores no cargaran correctamente el contenedor.
-- Perdida de fidelidad por cuantizacion: aunque el KL medio es bajo (0,01031), el p99 alcanza 0,07336 y el maximo 0,09081, con un 0,79% de discrepancias top-1 respecto a BF16; en tareas de alta sensibilidad puede degradarse la calidad.
-- Pesos visuales y MTP sin validar en runtime: la model card indica que `visual.*` y `mtp.*` se conservan en BF16 para no reempaquetar cuando llegue el soporte, lo que implica que estas capacidades aun no estan operativas en Mantle.
-- Rendimiento dependiente del hardware: la decodificacion cae a 13,1 tok/s en RTX 3060 frente a 15,3 tok/s en RTX 3050, un comportamiento contraintuitivo que sugiere cuellos de botella en el streaming de expertos desde RAM y en la CPU (AVX2 frente a AVX-VNNI).
-- Datos de entrenamiento y sesgos: la model card no documenta composicion del dataset, sesgos conocidos ni tasas de alucinacion; no es posible evaluar estos riesgos a partir de la informacion disponible.
-- Idiomas y contexto: se desconoce la longitud de contexto nativa y la cobertura linguistica, lo que impide garantizar su idoneidad en produccion multilingue o con documentos largos.
-- Licencia: Apache 2.0 permite uso comercial, pero el usuario debe verificar que el modelo base Qwen4-35B-A3B mantiene esa licencia en la version concreta referenciada (commit `c93e56b...`).
-- Adopcion nula: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validacion por parte de la comunidad.
+- Dependencia total del runtime Mantle v1.3.0+: el formato MCF no es compatible con vLLM, llama.cpp, Ollama ni TGI, lo que restringe el despliegue a un unico ecosistema.
+- El soporte de vision y MTP no esta activo todavia; los pesos `visual.*` y `mtp.*` se conservan en BF16 pero no se ejecutan aun.
+- La cuantizacion nq4-32 introduce una divergencia medible frente a BF16-PLE (KL media 0,01031, KL max 0,09081, top-1 agreement 99,21%), que puede afectar a tareas sensibles a la precision.
+- El rendimiento depende criticamente del ancho de banda de host y del numero de capas MoE que quepan en VRAM; en GPUs de 4 GiB solo residen 2/40 capas en GPU.
+- No hay informacion sobre sesgos, idiomas soportados, contexto maximo ni riesgos de alucinacion especificos del modelo base en la informacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar las condiciones del checkpoint original.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no existe validacion comunitaria del contenedor.
+- El autor no es el desarrollador original del modelo (Qwen), sino un tercero que publica la cuantizacion; la integridad se verifica con BLAKE3 (`dd9fd7437fe952a0feb3a3c811ebb6cc2c242f3b3a059ff0430a9f65e91d729c`).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/samcharles93/Qwen4-35B-A3B-MCF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de Mantle: https://github.com/samcharles93/mantle
 - Especificacion del formato MCF: https://github.com/samcharles93/mantle/blob/main/model-container-file.md
+- Runtime Mantle: https://github.com/samcharles93/mantle
+- Releases de Mantle: https://github.com/samcharles93/mantle/releases
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

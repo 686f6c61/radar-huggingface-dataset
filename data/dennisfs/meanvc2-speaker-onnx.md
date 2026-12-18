@@ -2,89 +2,92 @@
 
 ## Resumen
 
-MeanVC2-speaker-onnx es un codificador de locutor (speaker encoder) exportado a ONNX que forma parte del sistema MeanVC2. Su funcion es convertir una grabacion de referencia de voz en un vector de locutor de 256 dimensiones, que el resto del pipeline MeanVC2 utiliza para preservar la identidad vocal en tareas de conversion de voz. El modelo combina un backbone WavLM-Large con una cabeza ECAPA-TDNN, una arquitectura habitual en verificacion de locutor por su capacidad de capturar caracteristicas paralinguisticas y de timbre.
+MeanVC2-speaker-onnx es la exportación a ONNX del codificador de hablante (speaker encoder) utilizado por MeanVC2, un sistema de conversión de voz. El modelo combina un backbone WavLM-Large con una cabeza ECAPA-TDNN para transformar una grabación de referencia en un vector de hablante de 256 dimensiones. Lo publica el usuario DennisFs en Hugging Face bajo licencia CC BY-SA 3.0.
 
-El repositorio lo publica el usuario DennisFs y deriva de la conversion original de kiarina/MeanVC2-ONNX, tal como se indica en la model card. Se distribuyen dos variantes: un grafo FP32 de 1,3 GB y un grafo INT8 de 387 MB, ambos con entrada de audio mono a 16 kHz y salida de embedding sin normalizacion L2, replicando el comportamiento del script `preprocess/extract_spk_emb.py` del proyecto original.
+El repositorio incluye dos variantes del mismo modelo: una en FP32 (1,3 GB) y otra cuantizada a INT8 (388 MB) con cuantización dinámica por canal. La exportación se realizó con el script `export_speaker.py` incluido en el propio repositorio, y se valida frente a la implementación original en PyTorch con diferencias máximas de 3e-6 (FP32) y 0,026 (INT8), con similitud coseno superior a 0,999 en ambos casos.
 
-La relevancia practica del artefacto es acotada pero clara: no es un modelo generativo ni un LLM, sino un componente de inferencia especializado que se puede incrustar en pipelines de conversion de voz o verificacion biomedica sin depender de PyTorch. La cuantizacion INT8 reduce el peso a menos de un tercio y acelera la inferencia aproximadamente 2,4 veces en CPU, con una similitud coseno respecto al original de 0,9992 a 0,9996.
+Su relevancia es práctica: permite ejecutar la extracción de embeddings de hablante sin dependencias de PyTorch, con un runtime ONNX ligero y una versión INT8 unas 2,4 veces más rápida en CPU, lo que facilita integrar MeanVC2 en pipelines de conversión de voz en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | WavLM-Large (backbone) + ECAPA-TDNN (cabeza de embedding) |
-| Parametros totales | no disponible (repo de 1,7 GB en dos variantes ONNX) |
+| Arquitectura | WavLM-Large (backbone) + ECAPA-TDNN (cabeza de embedding de hablante) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada truncada a los primeros 15 s de audio |
-| Tipos de cuantizacion | FP32 y INT8 |
-| Idiomas soportados | no disponible (modelo acustico independiente del idioma) |
+| Longitud de contexto | no aplica; entrada de audio truncada a los primeros 15 s |
+| Tipos de cuantizacion | FP32 y INT8 (cuantizacion dinamica por canal) |
+| Idiomas soportados | no disponible (modelo de representacion de hablante, independiente del idioma) |
 | Licencia | CC BY-SA 3.0 |
-| Formato de pesos | ONNX (`speaker.onnx` FP32, `speaker.int8.onnx` INT8) |
+| Formato de pesos | ONNX (`speaker.onnx` FP32 de 1,3 GB; `speaker.int8.onnx` INT8 de 388 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder de locutor en dos etapas. El backbone es WavLM-Large, un transformer preentrenado sobre habla que aprende representaciones robustas frente a ruido y variabilidad de canal. Sobre sus representaciones se aplica una cabeza ECAPA-TDNN, que agrega estadisticas de orden superior mediante atencion por canales y produce un embedding de 256 dimensiones. La salida es un vector crudo, sin normalizacion L2, identico al que genera el script de preprocesado del proyecto MeanVC2 original.
+El modelo es un codificador de hablante compuesto por dos etapas: un backbone WavLM-Large que extrae representaciones del audio y una cabeza ECAPA-TDNN que las agrega en un vector de 256 dimensiones. La salida es un embedding en bruto, sin normalización L2, equivalente al que produce el script `preprocess/extract_spk_emb.py` de la implementación original de MeanVC2.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens o horas de audio, ni sobre si hubo ajuste fino con RLHF o DPO (no aplicable en este tipo de modelo). La model card solo documenta el proceso de conversion a ONNX y la validacion numerica frente a la implementacion PyTorch upstream. El preprocesado requerido es: decodificar el audio, promediar canales a mono, remuestrear a 16 kHz si es necesario y truncar a los primeros 15 segundos. La verificacion de integridad se realiza con `SHA256SUMS`.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens o muestras de audio utilizadas, ni sobre si hubo ajuste fino con objetivos específicos de verificación de hablante. La exportación a ONNX se generó a partir del checkpoint original mediante `export_speaker.py`, y la cuantización INT8 se describe como una modificación respecto al modelo original. El repositorio incluye un fichero `NOTICE`, un directorio `licenses/` con las atribuciones correspondientes y un fichero `SHA256SUMS` para verificar las descargas.
 
 ## Capacidades
 
-- Extraccion de embeddings de locutor de 256 dimensiones a partir de audio mono a 16 kHz.
-- Verificacion e identificacion de locutor mediante comparacion de embeddings (similitud coseno).
-- Preservacion de identidad vocal en pipelines de conversion de voz (uso previsto dentro de MeanVC2).
-- Inferencia en CPU sin dependencia de PyTorch, gracias al formato ONNX.
-- Dos variantes de precision: FP32 para maxima fidelidad e INT8 para despliegue ligero.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
-- No dispone de capacidades de vision, audio generativo ni modo de razonamiento extendido.
+- Extracción de embeddings de hablante de 256 dimensiones a partir de audio de referencia.
+- Entrada de audio mono a 16 kHz en formato float32 con forma `[1, samples]`.
+- Preprocesado requerido: decodificar el audio, promediar canales a mono, remuestrear a 16 kHz si es necesario y truncar a los primeros 15 segundos.
+- Inferencia mediante runtime ONNX, sin dependencia de PyTorch.
+- Variante INT8 con cuantización dinámica por canal, aproximadamente 2,4 veces más rápida en CPU que la FP32.
+- No soporta generación de texto, tool calling, razonamiento multi-paso ni capacidades multimodales: es exclusivamente un codificador de voz.
 
 ## Casos de uso
 
-- Conversion de voz con preservacion de identidad: el encoder genera el vector de locutor de la grabacion de referencia que MeanVC2 utiliza para condicionar la sintesis; es su funcion nativa y el motivo por el que se distribuye.
-- Verificacion biomedica de locutor en aplicaciones de acceso: se comparan embeddings de dos grabaciones con similitud coseno para autenticar a un usuario, con la ventaja de que el modelo corre en CPU via ONNX Runtime.
-- Diarizacion de hablantes: combinado con un clustering sobre los embeddings de 256 dimensiones, permite segmentar reuniones o llamadas por participante sin GPU dedicada.
-- Preprocesado por lotes en servidores sin GPU: la variante INT8 de 387 MB cabe en contenedores modestos y procesa audio a 16 kHz con un coste de memoria reducido.
-- Integracion en pipelines de conversion de voz existentes: al replicar exactamente la salida del script upstream, se puede sustituir la extraccion en PyTorch por el grafo ONNX sin recalibrar el resto del sistema.
-- Prototipado de sistemas de personalizacion de voz (TTS con voz clonada) en entornos de investigacion con recursos limitados, usando la variante FP32 cuando la fidelidad numerica sea critica.
+- Conversión de voz (voice conversion) con MeanVC2: el modelo genera el vector de hablante a partir de una grabación de referencia que el sistema de conversión utiliza para transferir la identidad vocal del locutor al audio objetivo. Es el caso de uso principal para el que se publica este repositorio.
+- Clonación de voz en pipelines de síntesis: el embedding de 256 dimensiones puede alimentar un modelo TTS condicionado por hablante, permitiendo generar voz con la timbre de un locutor de referencia sin reentrenar el sintetizador.
+- Verificación de hablante en aplicaciones de autenticación: comparando la similitud coseno entre embeddings de dos grabaciones se puede construir un sistema de comprobación de identidad vocal; la versión INT8 reduce el coste en CPU para despliegues en servidor sin GPU.
+- Indexado y búsqueda de locutores en archivos de audio: extraer embeddings de grandes volúmenes de grabaciones y agruparlas por similitud permite diarización aproximada o recuperación de intervenciones de un mismo hablante.
+- Despliegue en entornos con recursos limitados: la variante INT8 de 388 MB cabe en máquinas sin GPU y con poca RAM, lo que facilita integrar la extracción de embeddings en servicios edge o contenedores ligeros.
+- Integración en pipelines de procesado de audio en producción: al ser un grafo ONNX estándar, se puede ejecutar con ONNX Runtime en C++, Python, Java o C#, y encadenar con etapas de decodificación y remuestreo sin levantar un entorno PyTorch completo.
+- Evaluación comparativa de modelos de voz: los embeddings sirven como métrica objetiva de similitud de hablante entre audio original y audio convertido en experimentos de conversión de voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta metricas de fidelidad frente a la implementacion PyTorch upstream, medidas en CPU:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas de fidelidad de la exportación frente a la implementación original en PyTorch, medidas en CPU con 6 hilos:
 
-| Variante | Diferencia absoluta maxima | Similitud coseno | Velocidad relativa |
+| Variante | Diferencia absoluta máxima | Similitud coseno mínima | Velocidad relativa |
 |---|---|---|---|
 | FP32 | ~3e-6 | >= 0,9999998 | referencia |
-| INT8 | 0,012 - 0,019 | 0,9992 - 0,9996 | ~2,4x mas rapida |
+| INT8 | hasta 0,026 | >= 0,999 | ~2,4x más rápida |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el caso de ejecucion en CPU; en GPU, la variante FP32 requiere aproximadamente 1,3 GB de memoria para los pesos y la INT8 unos 387 MB, mas el espacio de activaciones.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria libre para FP32; para INT8, basta una GPU integrada o incluso CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1050 en adelante) e incluso en CPU.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), con soporte directo de los grafos `speaker.onnx` y `speaker.int8.onnx`.
-- Latencia y throughput: no disponibles de forma absoluta; la model card solo indica que INT8 es aproximadamente 2,4 veces mas rapida que FP32 en CPU.
+- VRAM estimada para inferencia: no disponible de forma explícita; con el modelo FP32 de 1,3 GB y la variante INT8 de 388 MB, el consumo en memoria es del orden de esos tamaños más los buffers de activación del backbone WavLM-Large, que no se detallan.
+- GPU recomendadas: no disponible. El modelo está exportado a ONNX y puede ejecutarse en CPU; no se especifican GPU concretas.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas con varios GB de VRAM, dado el tamaño de los pesos, aunque no hay datos publicados de consumo real.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), con los ficheros `speaker.onnx` o `speaker.int8.onnx`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un codificador de hablante.
+- Latencia y throughput: la única referencia es que la variante INT8 es aproximadamente 2,4 veces más rápida que la FP32 en CPU con 6 hilos; no se publican valores absolutos de latencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Embedding | Contexto de audio | Licencia | Formato |
-|---|---|---|---|---|---|
-| MeanVC2-speaker-onnx | WavLM-Large + ECAPA-TDNN | 256 dim | 15 s (truncado) | CC BY-SA 3.0 | ONNX |
-| SpeechBrain ECAPA-TDNN | ECAPA-TDNN | 192 dim | variable | Apache 2.0 | PyTorch |
-| WeSpeaker ResNet | ResNet | 256 dim | variable | Apache 2.0 | PyTorch/ONNX |
-| WavLM-Large base | WavLM-Large | 1024 dim (capas) | variable | MIT | PyTorch |
+No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como referencia cualitativa de la categoría (codificadores de hablante), se pueden citar alternativas conocidas del ecosistema, aunque sin datos comparativos verificados en esta ficha:
 
-La comparativa se limita a caracteristicas estructurales; no se dispone de resultados de benchmarks de este artefacto frente a las alternativas, por lo que no es posible comparar rendimiento de verificacion (EER, minDCF).
+| Modelo | Backbone / cabeza | Embedding | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MeanVC2-speaker-onnx | WavLM-Large + ECAPA-TDNN | 256 dims | CC BY-SA 3.0 | ONNX en Hugging Face |
+| SpeechBrain ECAPA-TDNN | ECAPA-TDNN | 192 dims | Apache 2.0 | PyTorch en Hugging Face |
+| WavLM-based speaker models (p. ej. Microsoft WavLM) | WavLM | variable | MIT (WavLM base) | Hugging Face |
+
+Los datos de parámetros, contexto y rendimiento de estas alternativas no están disponibles en la información proporcionada y no se comparan numéricamente.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al derivar de WavLM, puede heredar sesgos de dominio, acento y canal del corpus de preentrenamiento.
-- Riesgo de alucinacion: no aplica como modelo generativo, pero la calidad del embedding puede degradarse con audio ruidoso, musica de fondo o locutores fuera de dominio.
-- Limitaciones de contexto: el audio se trunca a los primeros 15 segundos, por lo que grabaciones mas largas pierden informacion de la parte final.
-- Limitaciones de idioma: no se declara cobertura idiomatica; al ser un encoder acustico, el rendimiento depende del dominio de audio mas que del idioma, pero no hay garantias documentadas.
-- Restricciones de licencia: CC BY-SA 3.0 exige atribucion y compartir bajo la misma licencia las obras derivadas; conviene revisar `NOTICE` y `licenses/` antes de uso comercial.
-- Caveat de produccion: la salida es un embedding crudo sin normalizacion L2; cualquier comparacion debe normalizarse explicitamente o usar la metrica adecuada.
-- El repositorio no incluye pipeline declarado, no tiene descargas ni likes y su fecha de creacion es futura respecto a la redaccion de esta ficha, lo que sugiere que no ha sido validado por la comunidad.
+- Es un codificador de hablante, no un modelo generativo: no produce texto ni audio, solo vectores de 256 dimensiones.
+- La entrada debe preprocesarse exactamente como se indica (mono, 16 kHz, truncado a 15 s); no hacerlo degrada la correspondencia con la implementación original.
+- El audio se trunca a los primeros 15 segundos, por lo que grabaciones más largas pierden información.
+- La salida no está normalizada L2; si se comparan embeddings con similitud coseno hay que normalizar o usar una métrica invariante a escala.
+- La cuantización INT8 introduce diferencias de hasta 0,026 en la salida respecto a FP32; para aplicaciones sensibles a la precisión del embedding conviene validar con la variante FP32.
+- Licencia CC BY-SA 3.0: permite uso comercial, pero exige atribución y compartir las obras derivadas bajo la misma licencia, lo que puede ser restrictivo en productos propietarios.
+- No se especifican sesgos ni el conjunto de datos de entrenamiento, por lo que no se puede evaluar el comportamiento del modelo en acentos, idiomas o condiciones acústicas concretas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una publicación reciente sin validación de la comunidad.
+- Verificar la integridad de las descargas con `SHA256SUMS` antes de usarlas en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/DennisFs/MeanVC2-speaker-onnx
-- Conversion original referenciada: https://huggingface.co/kiarina/MeanVC2-ONNX
+- Repositorio en Hugging Face: https://huggingface.co/DennisFs/MeanVC2-speaker-onnx
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

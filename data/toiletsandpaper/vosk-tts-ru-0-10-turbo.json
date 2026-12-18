@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "toiletsandpaper/vosk-tts-ru-0.10-turbo",
+  "slug": "toiletsandpaper-vosk-tts-ru-0-10-turbo",
+  "author": "toiletsandpaper",
+  "url": "https://huggingface.co/toiletsandpaper/vosk-tts-ru-0.10-turbo",
+  "created_at": "2026-12-18T20:42:08.000Z",
+  "updated_at": "2026-12-18T20:44:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "onnx",
+    "vosk",
+    "matcha-tts",
+    "raspberry-pi",
+    "cpu",
+    "text-to-speech",
+    "ru",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 460645707,
+  "storage_human": "461 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

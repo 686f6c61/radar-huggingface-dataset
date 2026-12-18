@@ -2,114 +2,113 @@
 
 ## Resumen
 
-TinyLlama-1.1B-Chat-v1.0-MGWI es una derivación cuantizada del modelo TinyLlama-1.1B-Chat-v1.0 en la que cada parámetro se almacena como un entero con signo de 16 bits en formato de coma fija. Lo publica el desarrollador independiente nmicic como artefacto de un estudio sobre inferencia entera exacta, y no introduce ningún entrenamiento adicional: se limita a redondear los pesos del modelo base original. El resultado es un checkpoint de 2,2 GB en un formato propietario denominado MGWI, que requiere un runtime específico en C++ o CUDA para ejecutarse.
+TinyLlama-1.1B-Chat-v1.0-MGWI es una conversión del modelo TinyLlama-1.1B-Chat-v1.0 de 1.100 millones de parámetros a un formato de pesos en punto fijo denominado MGWI, en el que cada peso se almacena como un entero con signo de 16 bits (dos bytes). Lo publica el usuario nmicic dentro de su línea de trabajo «int-llm», orientada a inferencia entera exacta sobre CPU y GPU sin dependencia de frameworks de aprendizaje profundo. El checkpoint no introduce entrenamiento nuevo: redondea los pesos BF16 originales a 12 bits fraccionarios en las proyecciones de atención y feed-forward y a 11 bits en el resto.
 
-La relevancia del artefacto es metodológica más que de producto. El autor documenta con detalle la fidelidad numérica de la inferencia entera frente a las referencias en coma flotante (BF16 y FP32) y publica mediciones de latencia en CPU y GPU, lo que lo convierte en un banco de pruebas útil para quienes investigan cuantización de coma fija, reproducibilidad numérica o inferencia sin dependencias de frameworks de aprendizaje profundo.
+El interés del modelo es metodológico más que de capacidad: sirve como banco de pruebas reproducible para medir cuánta calidad se pierde al sustituir BF16 por aritmética entera de 16 bits con acumulación Q16.16 en activaciones y caché KV, y para comparar el rendimiento de motores enteros propios (C++ en CPU y CUDA en GPU) frente a PyTorch BF16. La arquitectura subyacente es la de TinyLlama: un transformer decoder-only de 1,1B parámetros con ventana de contexto de 2.048 tokens, entrenado sobre aproximadamente 3 billones de tokens y afinado para conversación.
 
-Arquitectura, tamaño y contexto heredan los del modelo base TinyLlama: un transformer decoder de aproximadamente 1.100 millones de parámetros con una ventana de contexto de 2.048 tokens. La licencia Apache-2.0 se mantiene tanto en el original como en esta derivación.
+Es relevante ahora porque documenta de forma cuantitativa la degradación numérica de la cuantización de punto fijo (divergencia KL frente a FP32, coincidencia de token top-1) y publica tiempos de ejecución medidos en hardware concreto, algo poco habitual en derivados de cuantización. El modelo solo procesa inglés y su licencia es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (heredada de TinyLlama-1.1B-Chat-v1.0) |
-| Parametros totales | Aproximadamente 1.100 millones |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer decoder-only (derivado de TinyLlama-1.1B-Chat-v1.0) |
+| Parametros totales | 1.100 millones (1,1B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens (heredada del modelo base) |
-| Tipos de cuantizacion | Coma fija entera de 16 bits con signo: 12 bits fraccionarios en proyecciones de atención y feed-forward, 11 bits fraccionarios en tensores globales y de normalización; activaciones y estado KV en Q16.16 |
-| Idiomas soportados | Inglés (según la model card) |
+| Tipos de cuantizacion | Punto fijo entero de 16 bits por peso (formato MGWI): 12 bits fraccionarios en proyecciones de atención y feed-forward, 11 bits en el resto; activaciones y caché KV en Q16.16 (32 bits con 16 fraccionarios) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MGWI (checkpoint propietario de 2.200.116.192 bytes); no es safetensors ni GGUF |
+| Formato de pesos | MGWI (archivo único `tinyllama.mgwi`, 2.200.116.192 bytes); no usa safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del transformer decoder de TinyLlama-1.1B-Chat-v1.0, con atención multi-cabeza, capas feed-forward y normalización RMSNorm. La model card no repite los detalles de entrenamiento del original; remite explícitamente a la model card del modelo base para los datos de entrenamiento, el uso previsto y las limitaciones. No hay, por tanto, información sobre número de tokens, composición del dataset ni fases de RLHF o DPO en la información proporcionada.
+La arquitectura es la de TinyLlama-1.1B-Chat-v1.0: un transformer decoder-only con atención multi-cabeza y normalización RMSNorm, 22 capas, dimensión oculta de 2.048 y 32 cabezas de atención, con 1.100 millones de parámetros. El modelo base se entrenó con unos 3 billones de tokens (predominantemente inglés, con mezcla de código y matemáticas) en el proyecto TinyLlama, y posteriormente se afinó para chat mediante instrucciones y preferencias. El modelo MGWI hereda íntegramente vocabulario y tokenizador del checkpoint base fijado (commit `5243d158d6f4b356f1142ea8fd6a99cb5ac2c0e1`).
 
-La innovación técnica de esta derivación es el esquema de representación numérica. Los tensores de proyección de atención y feed-forward usan 12 bits fraccionarios; los tensores globales y de normalización usan 11. Las activaciones y el estado KV se evalúan en Q16.16. El runtime compañero (int-llm-exact-inference v0.1.0) implementa motores enteros optimizados que reproducen los logits de una referencia entera de 128 bits: 28.160.000 logits por motor en la comparación numérica publicada. El estudio comparativo del autor también analiza el uso de limbos de byte frente a CRT (teorema chino del resto) en distintas combinaciones de formato de pesos y estado; los limbos de byte ganaron diez de doce comparaciones de prefill.
+La innovación técnica de esta derivación está en el formato de pesos y en el motor de ejecución. El conversor del repositorio `int-llm-precision-ladder` transforma directamente los tensores safetensors BF16 a MGWI, almacenando cada peso como entero con signo de 16 bits con 12 o 11 bits fraccionarios según el tipo de proyección. La inferencia se realiza con enteros de 32 bits en formato Q16.16 para activaciones y caché KV, sin operaciones en coma flotante. El runtime `int-llm-exact-inference` (v0.1.0) incluye motores para CPU (C++, con OpenMP) y CUDA, y una variante `cuda-stream` que construye los planos de pesos bajo demanda. El autor explora además el uso del teorema chino del resto (CRT) con extremidades de byte para acelerar los productos escalares enteros, con mejoras en el tiempo de prefill en diez de doce comparaciones.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, con decodificación greedy en el ejemplo de uso incluido.
-- Conversación multi-turno, heredada del ajuste chat del modelo base.
-- Razonamiento básico y respuesta a instrucciones, limitado por el tamaño de 1.100 millones de parámetros.
-- Generación de código y matemáticas elementales, sin garantías de calidad propias de modelos mayores.
-- Reproducibilidad numérica exacta frente a la referencia entera de 128 bits del runtime.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo thinking, visión ni audio.
+- Generación de texto en inglés, con continuación greedy de un prefijo de texto crudo (el runner añade BOS y emite la continuación).
+- Conversación multi-turno heredada del ajuste de chat de TinyLlama-1.1B-Chat-v1.0.
+- Razonamiento básico, respuesta a preguntas y tareas de conocimiento general propias de un modelo de 1,1B parámetros.
+- Generación de código y matemáticas elementales, limitada por el tamaño del modelo.
+- Inferencia numéricamente determinista en punto fijo: el motor entero reproduce exactamente los logits de la referencia con signo de 128 bits (28.160.000 logits por motor verificados en la comparación publicada).
+- No se documenta soporte de tool calling, function calling, modo de razonamiento extendido, visión ni audio.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Investigación en cuantización de coma fija: el modelo y su runtime permiten medir la divergencia de logits y la perplejidad frente a BF16 y FP32 con protocolos reproducibles, útil para validar nuevos esquemas de redondeo.
-- Verificación de fidelidad numérica en pipelines de inferencia: los resultados de acuerdo de token superior (97,66 % frente a BF16 en la muestra publicada) sirven como referencia para comprobar implementaciones enteras propias.
-- Inferencia en entornos sin frameworks de aprendizaje profundo: el ejecutable en C++ con tokenizador independiente permite desplegar generación de texto en sistemas donde instalar PyTorch no es viable.
-- Despliegue en CPU de bajo coste: con 0,934 s por petición de 64 tokens de prompt más 32 pasos de decodificación en un Ryzen 7 7700 de ocho hilos, encaja en servicios de baja concurrencia y presupuesto ajustado.
-- Evaluación comparativa de motores (CPU frente a CUDA, planos en caché frente a streaming): el repositorio incluye muestras pareadas y protocolo de tiempos para reproducir las medianas publicadas.
-- Docencia y experimentación sobre formatos de checkpoint: el formato MGWI y el código de conversión documentado permiten estudiar el empaquetado de pesos enteros y su impacto en memoria y latencia.
-- Pruebas de regresión numérica en GPUs de nueva generación: los ejemplos con sm_120 en RTX 5090 sirven para validar kernels CUDA enteros en arquitecturas recientes.
+- Validación de motores de inferencia entera: el checkpoint sirve para comparar la fidelidad numérica de implementaciones en punto fijo frente a FP32 y BF16 usando las métricas publicadas (KL y coincidencia top-1 en WikiText-2), antes de portar el motor a modelos mayores.
+- Despliegue en CPU sin GPU: con el runner C++ y ocho hilos en un Ryzen 7 7700, el modelo completa un prompt residente de 64 tokens más 32 pasos de decodificación en 0,934 s (mediana), lo que permite ejecutar un chatbot ligero en servidores sin acelerador.
+- Investigación sobre cuantización de precisión fija: el formato MGWI con 12/11 bits fraccionarios y activaciones Q16.16 permite estudiar el efecto del redondeo en cada capa y comparar con alternativas como cuantización de 8 bits o GPTQ.
+- Reproducción de experimentos de aritmética entera: los repositorios asociados incluyen instrucciones de compilación y protocolos de medición, útiles para replicar resultados de rendimiento en CUDA (RTX 5090) y CPU.
+- Educación y docencia sobre formatos numéricos: el modelo ilustra de forma concreta cómo se representa un transformer completo en enteros de 16 bits y qué errores acumula la aritmética de punto fijo.
+- Evaluación de latencia en GPU de gama alta: en una RTX 5090, el motor con planos de pesos en caché tarda 53,89 ms y la variante con planos en streaming 56,50 ms para 64 tokens de prompt más 32 de decodificación, frente a 93,30 ms de PyTorch 2.8 BF16 con CUDA graphs, lo que permite comparar alternativas de despliegue.
+- Prototipado de asistentes en inglés de bajo coste computacional, aceptando las limitaciones de un modelo de 1,1B parámetros y 2.048 tokens de contexto.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados no son benchmarks estándar (MMLU, HumanEval, GSM8K) sino métricas de fidelidad numérica y latencia sobre WikiText-2 y ventanas sintéticas.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos publicados son métricas de fidelidad numérica y tiempos de ejecución:
 
 | Metrica | Valor |
 |---|---|
-| Acuerdo de token superior frente a BF16 (32 ventanas WikiText-2, 768 tokens con teacher forcing) | 750 de 768 (97,66 %) |
-| Perplejidad de muestra, coma fija | 17,327 |
-| Perplejidad de muestra, BF16 | 17,303 |
-| Aciertos del token observado (ambos modelos) | 323 |
-| Diferencias de token superior frente a FP32, coma fija | 8 |
-| Diferencias de token superior frente a FP32, BF16 | 8 a 13 según dispositivo |
-| Divergencia KL media frente a FP32 (64 ventanas, 511 predicciones cada una) | 0,001250 (v0.1.0); 0,000330 (BF16 de PyTorch) |
-| Divergencia KL con redondeo único tras la suma | 0,000309 |
-| Latencia RTX 5090, prompt de 64 tokens más 32 pasos, planos en caché | 53,89 ms |
-| Latencia RTX 5090, planos en streaming | 56,50 ms |
-| Latencia RTX 5090, control BF16 con CUDA graph (PyTorch 2.8) | 93,30 ms |
-| Latencia CPU Ryzen 7 7700, ocho hilos, entero empaquetado | 0,934 s |
-| Latencia CPU Ryzen 7 7700, ocho hilos, BF16 de PyTorch | 1,818 s |
-
-No se han publicado resultados de benchmarks estándar de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+| Coincidencia top-1 con PyTorch BF16 (32 ventanas WikiText-2, 768 tokens) | 750 de 768 (97,66 %) |
+| Perplejidad de muestra (punto fijo) | 17,327 |
+| Perplejidad de muestra (PyTorch BF16) | 17,303 |
+| Predicciones correctas del siguiente token observado (ambos) | 323 |
+| Diferencias top-1 frente a FP32 (punto fijo) | 8 |
+| Diferencias top-1 frente a FP32 (BF16, según dispositivo) | 8 a 13 |
+| KL media frente a FP32 (64 ventanas largas, 511 predicciones cada una) | 0,001250 (v0.1.0) frente a 0,000330 (PyTorch BF16) |
+| KL con redondeo una sola vez tras la suma | 0,000309 |
+| Latencia RTX 5090, 64 tokens de prompt + 32 de decodificación | 53,89 ms (planos en caché) / 56,50 ms (streaming) |
+| Latencia PyTorch 2.8 BF16 con CUDA graphs (RTX 5090) | 93,30 ms |
+| Latencia CPU Ryzen 7 7700, 8 hilos | 0,934 s (entero empaquetado) / 1,818 s (PyTorch BF16) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 2,2 GB en disco y, al estar en enteros de 16 bits, el peso residente ronda esa cifra; el estado KV en Q16.16 añade una cantidad no especificada en la model card.
-- GPU validadas: RTX 5090 con arquitectura sm_120, compilando `make build/width-gpu CUDA_ARCH=sm_120`. No se documentan otras GPU.
-- Cabe en GPU de consumo: sí, por tamaño de pesos; la única GPU con mediciones publicadas es la RTX 5090.
-- CPU: validado en Ryzen 7 7700 con ocho hilos y `OMP_NUM_THREADS=8`.
-- Opciones de despliegue: exclusivamente el runtime compañero int-llm-exact-inference v0.1.0 (motores `cpu`, `cuda` y `cuda-stream`). No hay soporte de vLLM, llama.cpp, Ollama ni TGI, ya que el formato MGWI no es compatible con esos ecosistemas.
-- Latencia y throughput: 53,89 ms por petición en RTX 5090 con planos en caché y 0,934 s en CPU de ocho hilos, para la forma de 64 tokens de prompt más 32 pasos de decodificación; son medianas de diez peticiones por motor y forma.
+- VRAM estimada: el archivo de pesos ocupa 2,2 GB (dos bytes por peso); con activaciones y caché KV en Q16.16, el uso total ronda los 2,5-3 GB en GPU, aunque la información disponible no desglosa el consumo exacto.
+- GPU recomendadas: el autor publica mediciones en una RTX 5090 con arquitectura `sm_120`; no se documentan pruebas en A100, H100 ni otras GPU.
+- GPU de consumo: cabe en cualquier GPU con al menos 4 GB de VRAM; no se han publicado mediciones en RTX 4090, 3090 u otras tarjetas de consumo.
+- Despliegue: el modelo no se ejecuta con vLLM, llama.cpp, Ollama ni TGI, ya que el formato MGWI no es compatible con esos runtimes. Requiere el repositorio `int-llm-exact-inference` (motores CPU y CUDA) y el tokenizador `tokenizers==0.21.4` con el `tokenizer.json` del modelo base.
+- Latencia y throughput: 53,89 ms (planos en caché) y 56,50 ms (streaming) en RTX 5090 para 64 tokens de prompt más 32 de decodificación; 0,934 s en CPU de ocho hilos (Ryzen 7 7700) para la misma forma. No se publica throughput agregado ni latencia por token en otros escenarios.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TinyLlama-1.1B-Chat-v1.0-MGWI | ~1,1 B | 2.048 | MGWI entero de 16 bits | Apache-2.0 | Hugging Face más runtime propio |
-| TinyLlama-1.1B-Chat-v1.0 (base) | ~1,1 B | 2.048 | Safetensors BF16 | Apache-2.0 | Hugging Face, ecosistema estándar |
-| TinyLlama-1.1B-Chat en GGUF (cuantizaciones de la comunidad) | ~1,1 B | 2.048 | GGUF (Q4, Q8, etc.) | Apache-2.0 | llama.cpp, Ollama y derivados |
+| TinyLlama-1.1B-Chat-v1.0-MGWI | 1,1B | 2.048 | MGWI (entero 16 bits) | Apache-2.0 | HF + runtime propio |
+| TinyLlama-1.1B-Chat-v1.0 | 1,1B | 2.048 | Safetensors (BF16) | Apache-2.0 | HF + ecosistema estándar |
+| TinyLlama-1.1B-Chat en GGUF (cuantización Q4/Q8) | 1,1B | 2.048 | GGUF | Apache-2.0 | llama.cpp, Ollama |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | Safetensors, GGUF | Apache-2.0 | HF + ecosistema estándar |
 
-Frente al modelo base, esta derivación intercambia compatibilidad de ecosistema por inferencia entera exacta y un runtime propio. Frente a las cuantizaciones GGUF, la diferencia es el esquema numérico: coma fija con bits fraccionarios definidos por tensor y estado Q16.16, en lugar de cuantización de bloque con escalas. No se dispone de comparaciones de calidad estándar entre estas alternativas en la información proporcionada.
+El modelo MGWI se distingue de las alternativas por su formato entero de precisión fija y su motor propio, no por capacidades: mantiene el tamaño y el contexto de TinyLlama, mientras que alternativas como Qwen2.5-1.5B-Instruct ofrecen mayor contexto y multilingüismo a cambio de más parámetros. No hay datos de benchmarks de calidad que permitan comparar directamente el rendimiento de tareas entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- El formato MGWI es propietario y solo lo lee el runtime del autor; no es convertible directamente a safetensors, GGUF ni a ningún formato estándar sin herramientas adicionales no documentadas.
-- La interfaz de generación acepta un único prefijo de texto en bruto, añade BOS y emite continuación greedy; no hay muestreo, plantillas de chat ni procesamiento por lotes documentados.
-- Solo se declara inglés; el comportamiento en otros idiomas no está evaluado.
-- La ventana de contexto es de 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Con 1.100 millones de parámetros, la calidad de razonamiento, código y matemáticas es limitada; no se han publicado benchmarks estándar que la cuantifiquen.
-- Riesgo de alucinación heredado del modelo base, agravado por el tamaño reducido.
-- Sesgos del modelo base no reevaluados en esta derivación; la model card remite a la del original.
-- La atención de la versión v0.1.0 redondea hacia abajo cada valor ponderado antes de sumar, lo que eleva la divergencia KL frente a FP32 (0,001250 frente a 0,000309 con redondeo único); el autor lo corrige en la siguiente versión, por lo que los resultados numéricos pueden cambiar entre versiones del runtime.
-- Uso comercial permitido por Apache-2.0, pero la viabilidad en producción exige mantener y compilar el runtime C++/CUDA del autor y validar su comportamiento en hardware distinto del probado.
-- El repositorio registra cero descargas y cero likes, sin comunidad que haya validado la reproducibilidad de los resultados.
+- Solo inglés: el modelo base está entrenado principalmente en inglés y la model card lo declara monolingüe.
+- Contexto limitado a 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Tamaño de 1,1B parámetros: capacidad de razonamiento, matemáticas y código claramente inferior a modelos de mayor escala; riesgo de alucinación elevado en conocimiento factual.
+- La cuantización en punto fijo introduce desviaciones numéricas: KL media de 0,001250 frente a FP32 (frente a 0,000330 de BF16) y 8 diferencias top-1 en 768 tokens; el autor señala que el redondeo hacia abajo en la atención se corregirá en la próxima versión.
+- El formato MGWI no es estándar: no funciona con vLLM, llama.cpp, Ollama, TGI ni transformers sin el runtime propio, lo que limita su integración en producción.
+- El runner solo acepta un prefijo de texto crudo y produce continuación greedy; no se documenta muestreo, plantillas de chat ni API de servidor.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo deriva de TinyLlama y conviene revisar las condiciones del modelo base.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, y la versión del runtime es v0.1.0: se trata de software experimental sin garantías de estabilidad.
+- No hay soporte de tool calling, agentes, visión ni audio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nmicic/TinyLlama-1.1B-Chat-v1.0-MGWI
+- Checkpoint en Hugging Face: https://huggingface.co/nmicic/TinyLlama-1.1B-Chat-v1.0-MGWI
 - Modelo base: https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0
-- Checkpoint fuente del modelo base (revisión fijada): https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0/tree/5243d158d6f4b356f1142ea8fd6a99cb5ac2c0e1
-- Runtime: https://github.com/nmicic/int-llm-exact-inference/tree/v0.1.0
-- Instrucciones de compilación y reproducción: https://github.com/nmicic/int-llm-exact-inference/blob/v0.1.0/docs/REPRODUCE.md
-- Informe completo de tiempos: https://github.com/nmicic/int-llm-exact-inference/blob/v0.1.0/RESULTS.md
-- Comparación de métodos (CRT frente a limbos de byte): https://github.com/nmicic/int-llm-exact-inference/blob/v0.1.0/inference/WIDTH.md
+- Pesos originales fijados: https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0/tree/5243d158d6f4b356f1142ea8fd6a99cb5ac2c0e1
+- Runtime de inferencia: https://github.com/nmicic/int-llm-exact-inference
+- Runtime v0.1.0: https://github.com/nmicic/int-llm-exact-inference/tree/v0.1.0
+- Instrucciones de compilación: https://github.com/nmicic/int-llm-exact-inference/blob/v0.1.0/docs/REPRODUCE.md
+- Informe de tiempos: https://github.com/nmicic/int-llm-exact-inference/blob/v0.1.0/RESULTS.md
+- Comparación de métodos: https://github.com/nmicic/int-llm-exact-inference/blob/v0.1.0/inference/WIDTH.md
 - Puntuaciones de acuerdo numérico: https://github.com/nmicic/int-llm-exact-inference/blob/v0.1.0/results/float-agreement.json
+- Conversor y formato de pesos: https://github.com/nmicic/int-llm-precision-ladder/blob/main/TINYLLAMA_RESULTS.md#direct-safetensors-to-mgwi-conversion
+- Motor original int-llm: https://github.com/nmicic/int-llm
+- Motor Q16.16: https://github.com/nmicic/int-llm-q16-16
+- Búsqueda de cadenas de Cunningham: https://github.com/nmicic/cunningham-chain-search
 - Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext

@@ -2,49 +2,50 @@
 
 ## Resumen
 
-GigaAM-Multilingual-v2 Web ONNX es una exportación cuantizada en formato ONNX del modelo de reconocimiento automático del habla (ASR) `ai-sage/GigaAM-Multilingual-v2`, publicada por el usuario `gaber`. El objetivo de este paquete no es ofrecer un modelo nuevo, sino facilitar la inferencia del modelo base directamente en navegador mediante WebGPU o WASM, empaquetado específicamente para un caso de uso de teleprompter con alineación difusa de guion. Se distribuye en tres variantes de cuantización (INT8, Q4 y Q2) con tamaños de bundle que van desde 266,1 MB hasta 767,38 MB.
+`gaber/gigaam-multilingual-v2-web-onnx` es un paquete de modelos de reconocimiento automático del habla (ASR) en formato ONNX, cuantizados y preparados para ejecutarse en navegador mediante WebGPU (con respaldo WASM en el caso del modelo principal). Lo publica el usuario `gaber` como parte del proyecto Cadence Smart Teleprompter, y su modelo base es `ai-sage/GigaAM-Multilingual-v2`, un sistema ASR multilingüe de la familia GigaAM.
 
-El modelo base GigaAM-Multilingual-v2 pertenece a la familia GigaAM desarrollada por el equipo de ai-sage (SberDevices), orientada a transcripción multilingüe. Esta exportación concreta conserva la licencia MIT del modelo original y añade las etiquetas `webgpu`, `onnx` y `quantized`, lo que indica que ha sido optimizada para ejecución en el cliente. El repositorio ocupa 2,3 GB en total, correspondientes a las distintas variantes de cuantización y a los ficheros auxiliares del decoder.
+El repositorio no contiene un modelo único, sino dos opciones empaquetadas: un Whisper Tiny cuantizado a 4 bits en el encoder (42 MB, recomendado) y un GigaAM-Multilingual-v2 con encoder a 4 bits e decoder RNN-T en INT8 (427 MB, opción de respaldo para equipos de sobremesa). El paquete incluye un `manifest.json` que lista los ficheros y tamaños que la aplicación descarga.
 
-La relevancia de esta ficha radica en que permite desplegar ASR sin backend, con latencia de red nula y privacidad total del audio, algo poco habitual en modelos de reconocimiento de voz de calidad. No obstante, la información publicada por el autor es muy escasa: no se detallan parámetros, contexto de audio, idiomas concretos ni resultados de benchmarks, por lo que muchos apartados de esta ficha quedan marcados como no disponibles.
+Su relevancia radica en que demuestra un flujo de despliegue ASR completamente local en el navegador, sin servidor, con cuantización agresiva y soporte WebGPU, lo que permite transcripción en tiempo real en aplicaciones web de teleprompter o dictado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base GigaAM-Multilingual-v2 de ai-sage; arquitectura concreta no especificada en la informacion proporcionada) |
+| Arquitectura | Whisper Tiny (transformer encoder-decoder) y GigaAM-Multilingual-v2 (RNN-T, encoder + decoder) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (modelo ASR; ventana de audio no especificada) |
-| Tipos de cuantizacion | INT8, Q4, Q2 (exportaciones ONNX) |
-| Idiomas soportados | no disponible (el nombre del modelo base indica "Multilingual", pero no se listan idiomas) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit (encoder Whisper Tiny y encoder GigaAM), INT8 (decoder Whisper Tiny y decoder RNN-T GigaAM) |
+| Idiomas soportados | Whisper Tiny: multilingüe; GigaAM-Multilingual-v2: multilingüe (lista concreta no disponible) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (variantes cuantizadas INT8, Q4 y Q2) |
+| Formato de pesos | ONNX (`rnnt_dynamic_encoder.q4.onnx`, `rnnt_dynamic_advance.int8.onnx`, y ficheros de Whisper Tiny en `whisper-tiny/`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base en la documentación proporcionada. El nombre `GigaAM-Multilingual-v2` sugiere que se trata de la segunda versión multilingüe de la familia GigaAM de ai-sage, pero la model card de esta exportación no detalla si emplea un transformer encoder, un modelo híbrido CTC/attention o una arquitectura Conformer, ni tampoco el número de tokens de audio usados en el entrenamiento, la composición del dataset o si hubo etapas de ajuste fino supervisado.
+El paquete agrupa dos sistemas ASR distintos. El modelo recomendado es Whisper Tiny, un transformer encoder-decoder con encoder cuantizado a 4 bits para WebGPU (con respaldo WASM) y decoder en INT8 con caché de clave-valor, lo que reduce el coste de decodificación autoregresiva en inferencia incremental. La opción de respaldo es GigaAM-Multilingual-v2, un modelo RNN-T (transducer) con encoder dinámico cuantizado a 4 bits y decoder de avance en INT8, pensado para ejecutarse íntegramente en WebGPU en portátiles y sobremesas.
 
-Lo que sí se documenta es el proceso de exportación: el autor ha generado tres variantes ONNX cuantizadas del encoder junto con un decoder "advance" (probablemente un decoder incremental para streaming o para alineación con guion). Los tamaños de bundle indican que el encoder domina el peso del modelo: INT8 ocupa 767,38 MB, Q4 baja a 426,8 MB y Q2 a 266,1 MB. Esta reducción de aproximadamente 2,9x entre INT8 y Q2 es coherente con una cuantización agresiva de los pesos, que en un modelo ASR suele degradar la precisión de transcripción de forma apreciable en la variante Q2.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card indica que existió una versión anterior del encoder GigaAM con cuantización mixta 2-bit/4-bit (364 MB) que fue retirada por pérdida notable de precisión, lo que sugiere que la cuantización a 4 bits se eligió como compromiso entre tamaño y calidad.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) a partir de audio, con salida de texto transcrito.
-- Ejecución en navegador mediante WebGPU y WASM, sin necesidad de servidor.
-- Alineación difusa con un guion predefinido, orientada a teleprompter (el modelo compara la transcripción con el texto esperado y sigue el avance del locutor).
-- Decoder "advance" incluido en el bundle, pensado para procesamiento incremental.
-- Capacidad multilingüe heredada del modelo base, aunque los idiomas concretos no se detallan.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio de entrada más allá de la transcripción ni modo de razonamiento explícito.
+- Reconocimiento automático del habla (ASR) en tiempo real en navegador.
+- Ejecución local sin servidor, con descarga bajo demanda mediante `manifest.json`.
+- Aceleración por WebGPU; el modelo Whisper Tiny incluye respaldo WASM para entornos sin WebGPU.
+- Decodificación con caché de clave-valor en el decoder de Whisper Tiny para reducir latencia en streaming.
+- Soporte multilingüe en ambos modelos (idiomas concretos no disponibles).
+- Integración orientada a teleprompter (etiqueta `teleprompter`), es decir, seguimiento de voz para desplazamiento de texto.
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá del ASR.
 
 ## Casos de uso
 
-- Teleprompter en navegador: el caso de uso declarado por el autor. El modelo transcribe el audio del micrófono en tiempo real y lo alinea con el guion cargado, de modo que la aplicación puede resaltar o desplazar el texto según lo que lee el locutor, sin enviar audio a ningún servidor.
-- Transcripción de reuniones con privacidad estricta: al ejecutarse en WebGPU/WASM dentro del navegador, el audio no sale del dispositivo, lo que resulta adecuado para entornos con requisitos de confidencialidad (sanidad, legal, administración pública).
-- Subtitulado en directo de vídeo web: integrado en un reproductor HTML5, el modelo puede generar subtítulos al vuelo para contenido en directo o pregrabado, usando la variante INT8 para maximizar precisión y la Q4 para equilibrar tamaño y calidad.
-- Dictado por voz en aplicaciones web: un editor de texto puede incorporar la transcripción como campo de entrada por voz, aprovechando la variante Q2 (266,1 MB) para cargar rápido en redes lentas o dispositivos de gama baja.
-- Accesibilidad para personas con discapacidad auditiva: transcripción en vivo de clases, charlas o videollamadas dentro de una web, sin depender de servicios externos de ASR.
-- Pruebas y demos sin infraestructura: investigadores y desarrolladores pueden desplegar una demo funcional de ASR en GitHub Pages o un CDN estático, sin GPU en servidor ni coste de inferencia en la nube.
-- Procesamiento por lotes en el cliente: aplicaciones de notas de voz que transcriben grabaciones locales antes de subirlas, reduciendo el ancho de banda y el coste de backend.
+- Teleprompter web con seguimiento de voz: el modelo Whisper Tiny de 42 MB se descarga en el navegador y transcribe la locución en tiempo real para desplazar el guion; su tamaño reducido y el respaldo WASM permiten funcionar en equipos modestos.
+- Dictado en aplicaciones web sin backend: integración mediante WebGPU para convertir voz en texto en formularios, editores o notas, evitando enviar audio a servidores externos.
+- Subtitulado en directo de baja latencia: el decoder INT8 con caché de clave-valor de Whisper Tiny reduce el coste por token generado, adecuado para subtítulos incrementales.
+- Transcripción en portátiles y sobremesas con GigaAM: la opción de 427 MB con encoder 4-bit y decoder RNN-T INT8 aprovecha WebGPU para transcripciones de mayor calidad cuando el hardware lo permite.
+- Aplicaciones de accesibilidad: entrada por voz en interfaces web para usuarios con movilidad reducida, ejecutándose localmente sin dependencia de red.
+- Prototipado de pipelines ASR en el navegador: el paquete sirve como referencia para evaluar cuantización 4-bit/INT8 en ONNX con WebGPU antes de llevarlo a producción.
+- Privacidad por diseño: escenarios donde el audio no puede salir del dispositivo (sanidad, legal, entornos corporativos) y se requiere transcripción local.
 
 ## Benchmarks y rendimiento
 
@@ -52,28 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia de tamaño de pesos, la variante Q2 ocupa 266,1 MB, la Q4 426,8 MB y la INT8 767,38 MB; a esto hay que sumar la memoria de activaciones y del decoder, no cuantificada en la información proporcionada.
-- GPU recomendadas: al ejecutarse en navegador, depende del soporte WebGPU del cliente. Se espera funcionamiento en GPUs integradas modernas y en GPUs dedicadas de consumo (por ejemplo, series RTX 30/40, Apple Silicon con WebGPU); no hay datos de rendimiento por modelo concreto.
-- ¿Cabe en GPU de consumo? Sí, por tamaño de pesos las tres variantes caben holgadamente en cualquier GPU de consumo con WebGPU, e incluso la variante Q2 podría ejecutarse en CPU vía WASM.
-- Opciones de despliegue: ONNX Runtime Web (WebGPU y WASM), servidores estáticos o CDN; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo ASR ONNX.
-- Latencia y throughput estimados: no disponibles.
+- Whisper Tiny (42 MB): cabe en cualquier navegador moderno; WebGPU recomendado, con respaldo WASM para CPU.
+- GigaAM-Multilingual-v2 (427 MB): requiere WebGPU; orientado a portátiles y sobremesas con GPU integrada o dedicada.
+- VRAM estimada: no disponible de forma explícita; por tamaño de pesos, Whisper Tiny ronda decenas de MB y GigaAM alrededor de 0,4 GB en memoria de modelo, más overhead de runtime.
+- GPU recomendadas: no disponible; cualquier GPU con WebGPU (integrada moderna o dedicada) debería ser suficiente para Whisper Tiny, y GigaAM requiere una GPU con WebGPU funcional.
+- Opciones de despliegue: navegador con WebGPU (runtime ONNX Web) y WASM; no se documentan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparación rigurosa con alternativas como Whisper (OpenAI) o los modelos de la familia GigaAM original. Cualquier comparación numérica sería especulativa.
+| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
+|---|---|---|---|---|---|
+| gaber/gigaam-multilingual-v2-web-onnx (Whisper Tiny 4-bit) | no disponible | no disponible | MIT | Navegador (WebGPU/WASM) | 42 MB, multilingüe |
+| gaber/gigaam-multilingual-v2-web-onnx (GigaAM RNN-T) | no disponible | no disponible | MIT | Navegador (WebGPU) | 427 MB, requiere WebGPU |
+| ai-sage/GigaAM-Multilingual-v2 (base) | no disponible | no disponible | no disponible | Servidor/local | Modelo base sin cuantizar |
+| Whisper Tiny original (OpenAI) | ~39 M | 30 s de audio | MIT | Servidor/local | Referencia no cuantizada |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La documentación publicada es mínima: no se especifican parámetros, idiomas, ventana de audio ni métricas de calidad, lo que dificulta evaluar su idoneidad en producción.
-- La cuantización Q2 (266,1 MB) es agresiva y previsiblemente degrada la precisión de transcripción frente a INT8; no hay datos que cuantifiquen esa pérdida.
-- El modelo está empaquetado para un caso de uso concreto (teleprompter con alineación de guion); su comportamiento fuera de ese flujo no está documentado.
-- Riesgo de alucinación y errores de transcripción en audio con ruido, acentos no representados en el entrenamiento o idiomas no cubiertos, sin datos disponibles para acotar el riesgo.
-- Licencia MIT: permite uso comercial y modificación, pero conviene verificar la licencia y condiciones del modelo base `ai-sage/GigaAM-Multilingual-v2`, ya que esta exportación la hereda.
-- Dependencia de WebGPU: la aceleración por GPU en navegador no está disponible en todos los navegadores y versiones; en su ausencia, la variante WASM puede tener latencia notablemente mayor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria ni informes de uso en producción.
+- La cuantización a 4 bits e INT8 puede degradar la precisión respecto a los modelos base; el autor retiró una variante 2-bit/4-bit por menor exactitud.
+- GigaAM-Multilingual-v2 depende de WebGPU; sin WebGPU no hay respaldo WASM documentado para esa opción.
+- La lista concreta de idiomas soportados no está disponible; "multilingüe" no garantiza cobertura de todos los idiomas.
+- No hay benchmarks publicados que permitan estimar WER ni latencia en producción.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; es un paquete reciente y poco validado por la comunidad.
+- El modelo está orientado a teleprompter y ASR en navegador; no es un modelo de lenguaje y no soporta generación de texto, código ni razonamiento.
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base `ai-sage/GigaAM-Multilingual-v2`, cuya licencia no se indica en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gaber/gigaam-multilingual-v2-web-onnx
+- Hugging Face: https://huggingface.co/gaber/gigaam-multilingual-v2-web-onnx
 - Modelo base: https://huggingface.co/ai-sage/GigaAM-Multilingual-v2
-- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo (los resultados obtenidos corresponden a una empresa de mobiliario y a un cantante homónimos, sin relación con el proyecto).
+- Los resultados de búsqueda web no contienen enlaces relevantes al modelo (solo referencias a la marca de mobiliario Gaber y al cantante Giorgio Gaber).

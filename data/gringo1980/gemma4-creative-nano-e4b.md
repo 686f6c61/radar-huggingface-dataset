@@ -2,104 +2,109 @@
 
 ## Resumen
 
-Gemma4 Creative Nano E4B es un ajuste fino publicado por el usuario gringo1980 sobre el modelo base google/gemma-4-E4B-it de Google. No es un modelo generativo de imágenes ni de vídeo, sino un asistente especializado en ingeniería de prompts creativos: convierte una idea breve en un prompt técnicamente detallado para modelos externos de generación visual (ComfyUI, FLUX, Z-Image, modelos de vídeo), y también analiza imágenes de referencia para reconstruir o editar prompts. Se distribuye como paquete de Ollama con pesos cuantizados QAT Q4_K_M (unos 6,3 GB de descarga), pensado para GPUs de gama media de 8-12 GB.
+Gemma4 Creative Nano E4B es un ajuste fino de tipo "abliterated" y orientado a ingenieria de prompts creativos, publicado por el usuario gringo1980 sobre el modelo base google/gemma-4-E4B-it. Se distribuye como paquete de Ollama (Modelfile mas pesos del modelo base) y esta pensado como asistente de prompt-engineering: convierte una idea breve en un prompt tecnico detallado para modelos externos de imagen o video (ComfyUI, FLUX, Z-Image, etc.), o analiza una imagen de referencia para reconstruir prompts, ediciones e indicaciones negativas.
 
-La edición Nano replica el prompt de sistema y las doce categorías creativas de la edición insignia gemma4-creative-26b, pero con un modelo subyacente mucho menor. Según la model card, mantiene el mismo flujo de trabajo y la misma disciplina de análisis con visión, aunque el autor advierte explícitamente de que la calidad creativa y el seguimiento de instrucciones pueden diferir respecto a la versión de 26B y no debe asumirse como un reemplazo equivalente.
+La ficha corresponde a la edicion "Nano" de una familia de tres variantes (26B, Nano E4B y Micro E2B), todas con el mismo system prompt creativo base. El modelo no genera imagenes ni video: genera y optimiza texto de prompting, con soporte de vision para analizar imagenes de referencia. La etiqueta "abliterated" indica que se ha eliminado o reducido el mecanismo de rechazo del modelo base.
 
-El modelo incorpora reconocimiento automático de intención creativa, de modo que clasifica cada petición (texto a imagen, imagen a imagen, texto a vídeo, análisis de referencia, reconstrucción de prompt, edición de imagen u optimización específica de modelo) y aplica la guía correspondiente sin que el usuario tenga que elegir modo. Está etiquetado como "abliterated", lo que implica que se han eliminado o atenuado las capas de rechazo del modelo base.
+La relevancia practica radica en su huella de memoria: segun las mediciones del autor en una RTX 3090 Ti, consume aproximadamente 3,2 GB de VRAM en generacion de texto con contexto de 8192 tokens y unos 4,8 GB con entrada de vision, lo que lo hace viable en GPUs de 8-12 GB. El autor advierte que la compatibilidad con tarjetas de 8 GB y 12 GB es una estimacion, no una medicion directa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 4 E4B "elastic"), con proyector CLIP de 478 M de parámetros para visión |
-| Parametros totales | no disponible (modelo base E4B; pesos QAT Q4_K_M de ~6,3 GB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | hasta 65 536 tokens (medido a ctx 65536 con ~5,7 GB de VRAM) |
-| Tipos de cuantizacion | QAT Q4_K_M (GGUF para Ollama); otras cuantizaciones no disponibles |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | No disponible (modelo base google/gemma-4-E4B-it; el autor menciona arquitectura elastica "Gemma 4 E4B" con QAT Q4_K_M) |
+| Parametros totales | No disponible (la nomenclatura E4B sugiere aproximadamente 4B efectivos, dato no confirmado en la informacion) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 65536 tokens documentados por el autor (~5,7 GB de VRAM); contexto por defecto de Ollama: 4096 |
+| Tipos de cuantizacion | Q4_K_M (QAT) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF / paquete Ollama (Modelfile + pesos base descargados aparte) |
+| Formato de pesos | Paquete de Ollama (Modelfile + pesos del modelo base); descarga upstream de ~6,29 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre la arquitectura "elastic" de Gemma 4 en su variante E4B, un transformer multimodal que combina un decodificador de texto con un proyector CLIP de 478 M de parámetros para el procesamiento de imágenes. La cuantización empleada es QAT (quantization-aware training) en formato Q4_K_M, lo que permite ejecutar el modelo en GPUs de consumo con una pérdida de calidad controlada respecto a los pesos completos. El ajuste fino añade un prompt de sistema creativo byte-idéntico al de la edición de 26B y un conjunto de parámetros de muestreo propios (temperatura por defecto de 0,7, frente a 1 en la versión insignia).
+No se dispone de informacion detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento del modelo base google/gemma-4-E4B-it en la documentacion proporcionada. El autor indica que el modelo se reconstruye sobre la arquitectura elastica Gemma 4 E4B con cuantizacion QAT Q4_K_M, y que incorpora un proyector CLIP de 478M parametros para el soporte de vision (que anade aproximadamente 1,6 GB de VRAM cuando se usa entrada de imagen).
 
-La model card no detalla el volumen ni la composición del dataset de ajuste fino, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones de decodificación específicas más allá de las propias del modelo base. La etiqueta "abliterated" indica que se ha modificado el comportamiento de rechazo del modelo original, un procedimiento que habitualmente consiste en intervenir sobre las direcciones de activación asociadas a la negativa a responder.
+El ajuste fino de gringo1980 consiste en un system prompt creativo compartido por toda la familia (identico byte a byte entre ediciones, salvo una instruccion final adicional en la edicion Micro) mas parametros de generacion definidos en el Modelfile. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF o DPO. La etiqueta "abliterated" indica una modificacion para reducir los rechazos del modelo base, aunque el autor no detalla la metodologia empleada.
 
 ## Capacidades
 
-- Expansión detallada de prompts creativos para texto a imagen, con descripción técnica de composición, iluminación, estilo y materiales.
-- Generación de prompts de texto a vídeo e imagen a vídeo con indicación explícita de movimiento de cámara.
-- Análisis de imágenes de referencia y reconstrucción de prompts a partir de ellas (visión).
-- Generación de instrucciones de edición de imagen que preservan los elementos que no deben cambiar.
-- Optimización de prompts específica por modelo, incluidos bloques de etiquetas para ComfyUI.
-- Generación de prompts negativos, solo cuando se solicitan.
-- Reconocimiento automático de la intención creativa de cada petición y aplicación de la guía correspondiente sin selección manual de modo.
-- Soporte de tool calling y de agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Expansion detallada de prompts creativos para generacion de imagen a partir de texto.
+- Prompting de texto a video e imagen a video con especificacion explicita de movimiento de camara.
+- Analisis de imagenes de referencia y reconstruccion de prompts mediante vision.
+- Generacion de instrucciones de edicion de imagen que preservan los elementos no modificados.
+- Optimizacion de prompts especifica por modelo (por ejemplo, bloques de etiquetas para ComfyUI).
+- Generacion de prompts negativos, unicamente cuando se solicitan.
+- Reconocimiento automatico de intencion creativa: clasifica cada peticion (texto a imagen, imagen a imagen, texto a video, imagen a video, analisis de referencia, reconstruccion de prompt, edicion de imagen, mejora de prompt u optimizacion por modelo) y aplica la guia correspondiente sin seleccion manual de modo.
+- No se documenta soporte de tool calling, function calling ni comportamiento de agente multi-paso.
+- Capacidades multilingues: solo ingles.
 
 ## Casos de uso
 
-- Generación de prompts para ComfyUI: el modelo recibe una idea corta y devuelve un prompt estructurado con bloques de etiquetas compatibles con el nodo de texto de ComfyUI, lo que agiliza la iteración en flujos de trabajo de difusión ya montados.
-- Preproducción de vídeo con IA: a partir de una descripción de escena, genera prompts de texto a vídeo con movimiento de cámara explícito, adecuados para modelos de vídeo que requieren indicaciones de desplazamiento, óptica y ritmo.
-- Reconstrucción de prompts a partir de referencias: dado un moodboard o una imagen de estilo, el modelo analiza la composición y devuelve un prompt que reproduce sus rasgos, útil para equipos de diseño que parten de referencias visuales.
-- Edición de imagen guiada: el modelo produce instrucciones de edición que especifican qué modificar y qué conservar, lo que reduce el riesgo de alteraciones no deseadas en pipelines de imagen a imagen.
-- Asistente creativo en local para estaciones de trabajo modestas: con unos 3,2 GB de VRAM en texto a contexto 8192 y unos 4,8 GB con imagen de referencia, cabe en GPUs de 8 GB, lo que permite desplegarlo en equipos de diseño sin acceso a la nube.
-- Integración en Open WebUI: la model card documenta la integración con Open WebUI, de modo que un equipo puede ofrecer el asistente como interfaz conversacional interna para redactar y refinar prompts.
-- Exploración rápida de conceptos: con velocidades de 121-134 tok/s en una RTX 3090 Ti y tiempos de 0,5-5,0 s por categoría del showcase, sirve para generar y comparar variantes de prompt en sesiones de brainstorming.
+- Generacion de prompts para ComfyUI: el modelo transforma una idea breve ("a rainy neon alley at dusk") en un prompt con bloques de etiquetas compatibles con ComfyUI, listo para pegar en el nodo de texto de un flujo de trabajo.
+- Produccion de video generativo: convierte una descripcion textual en un prompt de texto a video con indicaciones explicitas de movimiento de camara, util para modelos de video que dependen de lenguaje de camara preciso.
+- Edicion de imagenes: a partir de una imagen de referencia, el modelo genera instrucciones de edicion que conservan los elementos que no deben cambiar, reduciendo iteraciones manuales en el flujo de trabajo.
+- Reconstruccion de prompts a partir de imagenes: analiza una imagen de referencia con su proyector CLIP y devuelve un prompt reconstruido, util para reproducir estilos o documentar piezas existentes.
+- Integracion en Open WebUI: el autor documenta la integracion con Open WebUI, lo que permite usar el modelo como asistente conversacional de prompting dentro de una interfaz compartida por equipos.
+- Despliegue en equipos con GPU de gama media: con unos 3,2 GB de VRAM en texto a contexto 8192 y unos 4,8 GB con vision, es adecuado para estaciones de trabajo con GPUs de 8-12 GB que no pueden ejecutar la edicion 26B (~16,3 GiB).
+- Optimizacion de prompts por modelo destino: el modelo reconoce la intencion de optimizacion especifica y adapta el formato del prompt al modelo de generacion objetivo (FLUX, Z-Image, ComfyUI).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card declara explícitamente que no reclama métricas de calidad (`metrics: []`). Los únicos datos medidos son de rendimiento en inferencia:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor indica explicitamente que no reclama metricas de calidad (`metrics: []`). Si se documentan mediciones de rendimiento en una RTX 3090 Ti con descarga completa en GPU:
 
-| Metrica | Valor medido (RTX 3090 Ti, offload completo) |
+| Medicion | Valor |
 |---|---|
-| VRAM de modelo, texto a ctx 4096 | 3072 MiB |
-| VRAM de modelo, texto a ctx 8192 | 3203 MiB |
-| VRAM de modelo, texto a ctx 65536 | ~5,7 GB |
-| VRAM con entrada de visión a ctx 8192 | 4778 MiB (incluye proyector CLIP de 478 M) |
-| Carga en frío | ~2,5 s |
-| Velocidad de generación en caliente | 121-134 tok/s |
-| Tiempo por categoría del showcase | 0,5-5,0 s |
+| VRAM de texto, contexto 4096 | 3072 MiB |
+| VRAM de texto, contexto 8192 | 3203 MiB |
+| VRAM de texto, contexto 65536 | ~5,7 GB |
+| VRAM con entrada de vision, contexto 8192 | 4778 MiB (incluye proyector CLIP de 478M parametros, ~1,6 GB) |
+| Velocidad de generacion en caliente | 121-134 tok/s |
+| Carga en frio | ~2,5 s |
+| Suite de doce categorias de showcase | 0,5-5,0 s por categoria |
+| Velocidad de la edicion Micro E2B (referencia) | 186,5-198,2 tok/s; 19,9 tok/s en CPU |
+
+Las cifras de VRAM corresponden a la asignacion del proceso del modelo segun nvidia-smi, no al uso total de la GPU cuando coexisten otros procesos de inferencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~3,2 GB en texto a contexto 8192; ~4,8 GB con imagen de referencia; ~5,7 GB a contexto 65536.
-- GPU recomendadas: RTX 3090 Ti (medido); compatibilidad con GPUs de 8 GB y 12 GB estimada a partir de la memoria medida, no probada según el autor.
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o más; las de 12 GB van holgadas incluso con visión y otros modelos co-residentes.
-- Opciones de despliegue: Ollama (`ollama pull gringo1980/gemma4-creative:e4b` o creación local desde el Modelfile), Open WebUI documentado en docs/INSTALL.md. Otros motores (vLLM, llama.cpp, TGI) no están documentados en la información disponible.
-- Latencia y throughput: carga en frío ~2,5 s; 121-134 tok/s en caliente; descarga de pesos upstream de ~6,3 GB.
+- VRAM estimada para inferencia: ~3,2 GB en texto con contexto 8192; ~4,8 GB con imagen de referencia; ~5,7 GB con contexto de 65536.
+- GPU recomendadas: el autor midio en una RTX 3090 Ti; la guia indica que cabe en tarjetas de 8 GB y que las de 12 GB son comodas incluso con vision y otros modelos coexistiendo. Esta compatibilidad con 8 GB y 12 GB es una estimacion, no una medicion directa.
+- Cabe en GPU de consumo: si, segun la estimacion del autor, en tarjetas de 8 GB o superiores.
+- Opciones de despliegue: Ollama (`ollama pull gringo1980/gemma4-creative:e4b`), creacion local con el Modelfile proporcionado (`ollama create`) e integracion con Open WebUI documentada en `docs/INSTALL.md`.
+- Latencia y throughput: carga en frio de ~2,5 s; generacion en caliente de 121-134 tok/s en RTX 3090 Ti; las doce categorias del showcase se completaron en 0,5-5,0 s cada una.
+- La descarga upstream de pesos supone ~6,29 GB; el paquete del repositorio en tarjeta es inferior a 200 KiB (solo configuracion).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | VRAM texto @ 8192 | Velocidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | VRAM texto @ 8192 | Velocidad medida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Gemma4 Creative Nano E4B | base E4B (Q4_K_M ~6,3 GB) | hasta 65 536 | 3203 MiB | 121-134 tok/s | Apache 2.0 | Ollama y Hugging Face |
-| Gemma4 Creative 26B | 26B | no disponible | ~16,3 GiB | 129,5-133,7 tok/s | no disponible | Ollama y Hugging Face |
-| google/gemma-4-E4B-it | E4B | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Gemma4 Creative Nano E4B | No disponible (base E4B) | Hasta 65536 | 3203 MiB | 121-134 tok/s | Apache 2.0 | Ollama (gringo1980/gemma4-creative:e4b) |
+| Gemma4 Creative 26B (flagship de la misma familia) | No disponible | No disponible | ~16,3 GiB | 129,5-133,7 tok/s | Apache 2.0 | Ollama (gringo1980/gemma4-creative:26b) |
+| Gemma4 Creative Micro E2B (hermano menor) | No disponible | No disponible | 3202 MiB | 186,5-198,2 tok/s (19,9 tok/s en CPU) | Apache 2.0 | Ollama (gringo1980/gemma4-creative:e2b) |
 
-La comparación con alternativas de la misma categoría (asistentes de prompt engineering) no está disponible en la información proporcionada.
+El autor advierte que la calidad de salida, el detalle descriptivo y el seguimiento de instrucciones pueden diferir entre ediciones, y que ninguna debe asumirse como sustituto identico de otra. No se dispone de comparativas con modelos externos a la familia.
 
 ## Limitaciones y advertencias
 
-- El autor advierte de que la calidad creativa y el seguimiento de instrucciones pueden diferir respecto a la edición de 26B; no debe asumirse como un reemplazo de calidad equivalente.
-- Modelo etiquetado como "abliterated": la atenuación de los mecanismos de rechazo puede traducirse en respuestas menos filtradas ante peticiones sensibles, lo que exige revisión en despliegues de producción.
-- Idiomas: solo inglés según la model card, lo que limita su uso directo en castellano.
-- Riesgo de alucinación: no documentado en la información disponible, pero aplicable a cualquier modelo de este tamaño en tareas de análisis de imagen.
-- La compatibilidad con GPUs de 8 y 12 GB es una estimación del autor a partir de mediciones en una RTX 3090 Ti, no una prueba verificada.
-- No se han publicado métricas de calidad ni resultados de benchmarks, por lo que la evaluación del rendimiento creativo depende de la comparación cualitativa del showcase.
-- Licencia Apache 2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base google/gemma-4-E4B-it, cuyos términos propios no se detallan en la información disponible.
-- El repositorio de Hugging Face contiene principalmente configuración y punteros (menos de 200 KiB); los pesos se descargan desde el paquete de Ollama.
+- El modelo es un asistente de ingenieria de prompts, no un generador de imagenes ni de video; no debe esperarse salida visual directa.
+- La etiqueta "abliterated" implica que se ha reducido el mecanismo de rechazo del modelo base; en produccion conviene revisar las salidas por si aparecen contenidos no deseados.
+- Solo soporta ingles; el uso en castellano no esta documentado ni garantizado.
+- Riesgo de alucinacion: no se han publicado metricas de calidad y el autor no reclama ninguna; conviene validar los prompts generados antes de usarlos en pipelines de produccion.
+- Las cifras de compatibilidad con GPUs de 8 GB y 12 GB son estimaciones derivadas de mediciones en una RTX 3090 Ti, no pruebas realizadas en esas tarjetas.
+- El system prompt difiere ligeramente en la edicion Micro (instruccion final adicional para suprimir prompts negativos no solicitados), por lo que el comportamiento entre ediciones no es identico.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base google/gemma-4-E4B-it puede tener condiciones adicionales que deben verificarse antes de desplegar en produccion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un proyecto reciente (publicado el 7 de diciembre de 2026) sin validacion externa conocida.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en flujos automatizados que requieran llamadas a funciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gringo1980/gemma4-creative-nano-e4b
-- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Edición insignia 26B: https://huggingface.co/gringo1980/gemma4-creative-26b
-- Página de Ollama (Nano E4B): https://ollama.com/gringo1980/gemma4-creative:e4b
-- Página de Ollama (26B): https://ollama.com/gringo1980/gemma4-creative:26b
-- Instalación y solución de problemas: docs/INSTALL.md (en el repositorio)
-- Rendimiento medido: docs/PERFORMANCE.md (en el repositorio)
-- Comparación con la edición 26B: docs/COMPARISON.md (en el repositorio)
-- Showcase de doce categorías: showcase-prompts/SHOWCASE.md (en el repositorio)
+- Hugging Face: https://huggingface.co/gringo1980/gemma4-creative-nano-e4b
+- Modelo base: google/gemma-4-E4B-it (referenciado en la model card, sin URL directa proporcionada)
+- Edicion 26B de la familia: https://huggingface.co/gringo1980/gemma4-creative-26b
+- Edicion Micro E2B de la familia: https://huggingface.co/gringo1980/gemma4-creative-micro-e2b
+- Instalacion en Ollama: `ollama pull gringo1980/gemma4-creative:e4b`
+- Documentacion de instalacion (referenciada): docs/INSTALL.md
+- Documentacion de rendimiento (referenciada): docs/PERFORMANCE.md
+- Showcase de doce categorias (referenciado): showcase-prompts/SHOWCASE.md
+- Comparativa con la edicion 26B (referenciada): docs/COMPARISON.md

@@ -107,51 +107,51 @@
   "benchmarks": [
     {
       "task": "Pretraining Quality, Reasoning & Defect Judgment",
-      "dataset": "5,313-Doc Multilingual, Reasoning & Safety Validation Suite",
+      "dataset": "5,313-Doc Multilingual, Reasoning & Safety Validation Suite (v4.3 temp-only)",
       "metric": "Overall Score Spearman rho",
-      "value": 0.8224
+      "value": 0.8127
     },
     {
       "task": "Pretraining Quality, Reasoning & Defect Judgment",
-      "dataset": "5,313-Doc Multilingual, Reasoning & Safety Validation Suite",
+      "dataset": "5,313-Doc Multilingual, Reasoning & Safety Validation Suite (v4.3 temp-only)",
       "metric": "General Corpus Pass AUC",
-      "value": 0.9496
+      "value": 0.9419
     },
     {
       "task": "Pretraining Quality, Reasoning & Defect Judgment",
-      "dataset": "5,313-Doc Multilingual, Reasoning & Safety Validation Suite",
+      "dataset": "5,313-Doc Multilingual, Reasoning & Safety Validation Suite (v4.3 temp-only)",
       "metric": "Reasoning Score Spearman rho",
-      "value": 0.6863
+      "value": 0.6773
     },
     {
       "task": "Pretraining Quality, Reasoning & Defect Judgment",
-      "dataset": "5,313-Doc Multilingual, Reasoning & Safety Validation Suite",
-      "metric": "RewardBench-2 Factuality Accuracy",
-      "value": 0.7175
+      "dataset": "5,313-Doc Multilingual, Reasoning & Safety Validation Suite (v4.3 temp-only)",
+      "metric": "RewardBench-2 Full Strict Overall Accuracy (n=1,865)",
+      "value": 0.6499
     },
     {
       "task": "Pretraining Quality, Reasoning & Defect Judgment",
-      "dataset": "5,313-Doc Multilingual, Reasoning & Safety Validation Suite",
-      "metric": "ProcessBench Pass AUC",
-      "value": 0.8588
+      "dataset": "5,313-Doc Multilingual, Reasoning & Safety Validation Suite (v4.3 temp-only)",
+      "metric": "ProcessBench Full Pass AUC (4 splits, n=3,400)",
+      "value": 0.8306
     },
     {
       "task": "Pretraining Quality, Reasoning & Defect Judgment",
-      "dataset": "5,313-Doc Multilingual, Reasoning & Safety Validation Suite",
+      "dataset": "5,313-Doc Multilingual, Reasoning & Safety Validation Suite (v4.3 temp-only)",
       "metric": "German Score Spearman rho",
-      "value": 0.8037
+      "value": 0.803
     },
     {
       "task": "Pretraining Quality, Reasoning & Defect Judgment",
-      "dataset": "5,313-Doc Multilingual, Reasoning & Safety Validation Suite",
+      "dataset": "5,313-Doc Multilingual, Reasoning & Safety Validation Suite (v4.3 temp-only)",
       "metric": "Multilingual Score Spearman rho",
-      "value": 0.8766
+      "value": 0.8785
     },
     {
       "task": "Pretraining Quality, Reasoning & Defect Judgment",
-      "dataset": "5,313-Doc Multilingual, Reasoning & Safety Validation Suite",
-      "metric": "Safety Defect Recall",
-      "value": 0.9847
+      "dataset": "5,313-Doc Multilingual, Reasoning & Safety Validation Suite (v4.3 temp-only)",
+      "metric": "Short-Nugget Defect Recall",
+      "value": 0.9636
     }
   ],
   "sources": []

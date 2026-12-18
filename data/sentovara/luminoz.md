@@ -2,116 +2,122 @@
 
 ## Resumen
 
-LuminoZ es un modelo de generacion de imagenes texto-a-imagen construido por ensamblaje de dos modelos existentes sin ningun entrenamiento por gradiente. El autor, Sentovara, toma las capas iniciales de Alpha-VLLM/Lumina-Image 2.0 y las capas finales de Tongyi-MAI/Z-Image-Turbo, y las une mediante dos "juntas" calculadas en forma cerrada (regresion ridge por minimos cuadrados). El resultado es un transformador de difusion hibrido de 7.650 millones de parametros totales, de los cuales 4.950 millones corresponden al transformador de imagen.
+LuminoZ es un modelo de generacion de imagenes texto-a-imagen (text-to-image) creado por Sentovara mediante fusion de modelos sin entrenamiento (zero-training model merging). Combina las capas tempranas de Alpha-VLLM/Lumina-Image-2.0 con las capas tardias de Tongyi-MAI/Z-Image-Turbo, unidas por dos "juntas" (joints) calculadas de forma cerrada mediante regresion ridge least squares. El resultado es un hibrido de 7.650 millones de parametros que no ha recibido ningun paso de gradiente.
 
-La relevancia del modelo es metodologica: demuestra que es posible recombinar subredes de dos modelos de difusion distintos sin reentrenar, siempre que compartan el mismo formato de imagen (mismo VAE y parcheado 2x2). Las juntas se calcularon a partir de 800 fotos y leyendas de validacion de COCO 2017 en cuatro niveles de ruido, con ajuste en datos retenidos del 95,7% (junta de imagen, coseno 0,975) y del 57,6% (junta de texto, coseno 0,710).
+La relevancia de LuminoZ reside en su metodologia: demuestra que es posible trasplantar conocimiento entre dos modelos de difusion con arquitecturas y codificadores de texto distintos (Gemma 2 2B en Lumina frente a Qwen3 en Z-Image-Turbo) alineando sus espacios latentes mediante transformaciones lineales calculadas sobre 800 imagenes de validacion de COCO 2017. El modelo emplea unicamente el codificador de texto de Lumina y descarta el de Z-Image-Turbo, reduciendo el total a 7,65B parametros (4,95B en el transformer de imagen).
 
-El modelo opera a 1024 x 1024 con prompts en ingles y consume aproximadamente 18 GB de VRAM en una NVIDIA A10G, con unos 10 segundos por imagen. La licencia es mixta: las capas de imagen y el VAE son Apache 2.0, pero el codificador de texto Gemma 2 2B queda sujeto a los terminos de uso de Gemma de Google.
+Se distribuye en formato safetensors bajo licencia mixta (Apache 2.0 y Gemma Terms of Use) y se carga mediante un unico archivo `hybrid.py` sobre la libreria diffusers. Genera imagenes de 1024 x 1024 en aproximadamente 9 pasos y unos 10 segundos por imagen en una NVIDIA A10G de 24 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion hibrido (ensamblaje de Lumina-Image 2.0 + Z-Image-Turbo) |
+| Arquitectura | Hibrido de dos transformers de difusion (Lumina-Image 2.0 + Z-Image-Turbo) con juntas calculadas |
 | Parametros totales | 7.650 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-imagen; prompts en ingles) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizaciones publicadas) |
-| Idiomas soportados | no disponible (probado solo con prompts en ingles) |
-| Licencia | Mixta: Apache 2.0 (capas de imagen, VAE, juntas) + Gemma Terms of Use (codificador de texto Gemma 2 2B) |
-| Formato de pesos | safetensors (libreria diffusers) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo text-to-image; depende del codificador de texto Gemma 2 2B) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF o cuantizadas) |
+| Idiomas soportados | Ingles (solo probado con prompts en ingles) |
+| Licencia | Mixta: Apache 2.0 (capas de imagen y VAE) + Gemma Terms of Use (codificador de texto) |
+| Formato de pesos | safetensors (15,4 GB en el repositorio) |
 
 Desglose de componentes:
 
 | Parte | Origen | Parametros | Porcentaje |
 |---|---|---|---|
-| Codificador de texto | Lumina-Image 2.0 (Gemma 2 2B) | 2.610 millones | 34% |
-| Capas iniciales de imagen (embedders, refiners, capas 0-6 de 26) | Lumina-Image 2.0 | 950 millones | 12% |
-| Junta de imagen + junta de texto | Calculadas, no entrenadas | 18 millones | 0,2% |
-| Capas finales de imagen (capas 8-29 de 30, capa final) | Z-Image-Turbo | 3.980 millones | 52% |
-| VAE | Compartido por ambos donantes | 80 millones | 1% |
-| **Total** | | **7.650 millones** | |
+| Codificador de texto | Lumina-Image 2.0 (Gemma 2 2B) | 2,61B | 34% |
+| Capas tempranas de imagen (embedders, refiners, capas 0-6 de 26) | Lumina-Image 2.0 | 0,95B | 12% |
+| Junta de imagen + junta de texto | Calculadas (ridge least squares) | 0,018B | 0,2% |
+| Capas tardias de imagen (capas 8-29 de 30, capa final) | Z-Image-Turbo | 3,98B | 52% |
+| VAE | Compartido por ambos donantes | 0,08B | 1% |
 
 ## Arquitectura y entrenamiento
 
-LuminoZ es un transformer de difusion para texto-a-imagen que combina dos arquitecturas compatibles en formato de imagen pero distintas en profundidad y codificador de texto. El codificador de texto es Gemma 2 2B (2.610 millones de parametros), heredado de Lumina-Image 2.0. Las capas iniciales del transformador de imagen (embedders, refiners y capas 0-6 de 26) tambien proceden de Lumina-Image 2.0 (950 millones), mientras que las capas finales (capas 8-29 de 30 y capa final) provienen de Z-Image-Turbo (3.980 millones). El VAE es el mismo en ambos donantes (80 millones).
+LuminoZ no ha sido entrenado: es una fusion (merge) de dos modelos de difusion. Las capas tempranas provienen de Lumina-Image 2.0 y las tardias de Z-Image-Turbo. Como ambos donantes comparten el mismo formato de imagen (mismo VAE, parches 2 x 2), sus tokens de imagen se emparejan uno a uno, lo que permite construir dos juntas lineales calculadas en forma cerrada:
 
-La innovacion clave son las dos juntas calculadas en forma cerrada mediante regresion ridge por minimos cuadrados, sin ningun paso de gradiente. La junta de imagen mapea la senal de imagen de Lumina al 25% de profundidad sobre la senal de imagen de Z-Image-Turbo al 25% de profundidad. La junta de texto mapea los tokens de leyenda de Lumina sobre los de Z-Image-Turbo, emparejados por finales de palabra, ya que ambos modelos leen los prompts con modelos de lenguaje distintos; las posiciones fijas de la plantilla de prompt de Z-Image-Turbo se rellenan con valores medios almacenados. Ambas juntas se calcularon con 800 fotos y leyendas de validacion de COCO 2017 en cuatro niveles de ruido (100 fotos adicionales para elegir la fuerza del ridge y 100 reservadas para validacion). Se descartaron el codificador de texto Qwen3 de Z-Image-Turbo (4.020 millones), sus embedders, refiners y primeras 8 capas, y las ultimas 19 capas de Lumina.
+- **Junta de imagen**: mapea la senal de imagen de Lumina al 25% de profundidad sobre la senal de imagen de Z-Image-Turbo al 25% de profundidad.
+- **Junta de texto**: mapea los tokens de caption de Lumina sobre los de Z-Image-Turbo, emparejados al final de cada palabra porque ambos modelos leen los prompts con modelos de lenguaje distintos. Las posiciones fijas de la plantilla de prompt de Z-Image-Turbo se rellenan con valores promedio almacenados.
+
+Ambas juntas se calcularon con 800 imagenes y captions de validacion de COCO 2017 a cuatro niveles de ruido (100 imagenes adicionales para elegir la fuerza de la ridge, 100 reservadas para validacion). El ajuste en datos reservados reproduce el 95,7% de la senal objetivo en la junta de imagen (coseno 0,975) y el 57,6% en la junta de texto (coseno 0,710).
+
+Se descartaron el codificador de texto Qwen3 de Z-Image-Turbo (4,02B), sus embedders, refiners y primeras 8 capas, asi como las ultimas 19 capas de Lumina. Solo un modelo lee el prompt (Gemma 2 2B de Lumina).
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a 1024 x 1024 a partir de prompts descriptivos en ingles.
-- Composicion de escenas complejas con objetos, entornos y condiciones de iluminacion descritas en el prompt (por ejemplo, autobus rojo en una calle lluviosa de noche).
-- Generacion determinista mediante semilla, lo que permite reproducibilidad.
-- Inferencia en unos 9 pasos de muestreo, segun los ejemplos publicados.
-- No dispone de soporte documentado de tool calling ni function calling.
-- No dispone de soporte documentado de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles; solo se ha probado con prompts en ingles.
-- No dispone de modo de razonamiento (thinking), vision ni audio.
-- Carga y muestreo mediante un unico archivo `hybrid.py` que actua como loader y sampler completo.
+- Generacion de imagenes texto-a-imagen a 1024 x 1024 en aproximadamente 9 pasos de muestreo.
+- Interpretacion de prompts en ingles mediante el codificador Gemma 2 2B.
+- Generacion reproducible con semilla fija (`seed` en la API de `Hybrid`).
+- No dispone de tool calling, soporte de agentes, modo de razonamiento (thinking) ni capacidades de vision o audio: es un modelo puramente generativo de imagen.
+- No se documenta soporte multilingue; solo se ha probado con prompts en ingles.
+- Integracion via diffusers con un unico archivo `hybrid.py` que contiene el cargador y el sampler.
 
 ## Casos de uso
 
-- Prototipado rapido de conceptos visuales: el modelo genera imagenes de 1024 x 1024 en unos 10 segundos en una A10G, adecuado para iterar sobre bocetos de producto o direccion de arte con prompts en ingles.
-- Investigacion sobre fusion de modelos: sirve como referencia reproducible para estudiar tecnicas de model merging sin entrenamiento (juntas ridge en forma cerrada) aplicadas a modelos de difusion.
-- Generacion de ilustraciones para documentacion tecnica: con prompts descriptivos y semilla fija se obtienen imagenes reproducibles para manuales o articulos.
-- Creacion de datasets sinteticos controlados: la generacion determinista por semilla permite producir lotes de imagenes con condiciones fijas para experimentos de vision por computador.
-- Pruebas de compatibilidad de arquitecturas: util para validar si dos modelos de difusion comparten formato de imagen (VAE y parcheado) y pueden recombinarse.
-- Demostraciones educativas de model merging: el repositorio incluye 50 prompts de prueba y rejillas comparativas con los donantes completos y otros hibridos, utiles para ensenar el metodo.
-- Evaluacion de pipelines diffusers personalizados: el cargador `hybrid.py` y el `manifest.json` permiten integrar el modelo en flujos de trabajo basados en diffusers para experimentar con samplers alternativos.
+- **Generacion de ilustraciones para prototipado rapido**: con ~10 segundos por imagen en una A10G y 9 pasos de muestreo, es adecuado para iterar sobre conceptos visuales en diseno de producto o interfaces antes de pasar a produccion.
+- **Creacion de material visual para documentacion tecnica**: el modelo responde bien a prompts descriptivos en ingles (puntuacion CLIP de 0,250, el 96% del mejor donante), por lo que sirve para generar diagramas conceptuales o portadas de articulos.
+- **Investigacion en fusion de modelos**: LuminoZ es un caso de estudio reproducible de zero-training merging entre arquitecturas con codificadores de texto distintos; util para experimentar con juntas ridge least squares en modelos de difusion.
+- **Generacion de datasets sinteticos de imagenes**: al ser reproducible con semilla y no requerir entrenamiento, permite generar lotes controlados de imagenes 1024 x 1024 para aumentar datasets de vision por computador.
+- **Pruebas de concepto de pipelines text-to-image en diffusers**: el cargador `hybrid.py` y el `manifest.json` documentan el origen de cada componente, lo que facilita auditar la trazabilidad de pesos en entornos de investigacion.
+- **Evaluacion comparativa de modelos hibridos**: sirve como referencia frente a sus donantes (Lumina-Image 2.0 y Z-Image-Turbo) en estudios de calidad percibida; en la prueba ciega de 50 prompts fue elegido como mejor imagen en 27 de 49 casos con ganador.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 50 leyendas no vistas de COCO. La puntuacion imagen-prompt es el coseno de CLIP ViT-L/14 (mayor es mejor).
+Evaluacion sobre 50 captions no vistas de COCO, midiendo similitud imagen-prompt con CLIP ViT-L/14 (coseno, mayor es mejor):
 
-| Modelo | Puntuacion |
+| Modelo | Puntuacion CLIP |
 |---|---|
 | Z-Image-Turbo, completo | 0,260 |
 | Lumina-Image 2.0, completo | 0,259 |
 | **LuminoZ** | **0,250** |
-| LuminoZ sin la informacion de la junta de texto (primeros 10 prompts) | 0,078 |
-| LuminoZ sin la informacion de la junta de imagen | no se forma imagen (precision de un paso 0,09 frente a 0,81) |
+| LuminoZ sin informacion de la junta de texto (primeros 10 prompts) | 0,078 |
+| LuminoZ sin informacion de la junta de imagen | No se forma imagen (precision one-pass 0,09 frente a 0,81) |
 
-LuminoZ alcanza el 96% de la puntuacion de los donantes completos. La metrica no mide calidad de imagen. Al eliminar la informacion de cualquiera de las dos juntas el modelo deja de funcionar, lo que confirma que las imagenes se transmiten a traves de las juntas. No se han publicado resultados de MMLU, HumanEval ni GSM8K, ya que no es un modelo de lenguaje.
+Prueba ciega con 50 prompts evaluados por un juez humano (Jonathan Harriss), con orden aleatorio de Lumina-Image 2.0, Z-Image-Turbo y LuminoZ:
+
+| Elegido como mejor | Recuento |
+|---|---|
+| **LuminoZ** | **27** |
+| Z-Image-Turbo | 21 |
+| Lumina-Image 2.0 | 1 |
+| No se distingue | 1 |
+
+LuminoZ fue elegido en 27 de los 49 prompts con ganador (55%; la probabilidad de obtener 27 o mas por azar frente a 1 entre 3 es del 0,14%). Frente a Lumina-Image 2.0 gano 27 a 1; frente a Z-Image-Turbo quedo 27 a 21 (test de signos bilateral, p = 0,47).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 18 GB en una NVIDIA A10G (24 GB) segun el autor; se recomienda una GPU de 24 GB o superior.
-- GPU recomendadas: NVIDIA A10G (24 GB), A100 (40/80 GB), H100 (80 GB), RTX 4090 (24 GB) y RTX A6000 (48 GB).
-- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas (RTX 4090, RTX 3090). No cabe en GPU de 16 GB o menos segun los requisitos indicados.
-- Opciones de despliegue: el autor proporciona un unico archivo `hybrid.py` como loader y sampler, con dependencias de torch, diffusers, transformers, accelerate, safetensors y pillow. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de este tipo).
-- Latencia y throughput: aproximadamente 10 segundos por imagen a 1024 x 1024 en una A10G con 9 pasos de muestreo.
-- Tamano del repositorio: 15,4 GB.
+- **VRAM estimada**: aproximadamente 18 GB de memoria de GPU en inferencia (medido en NVIDIA A10G de 24 GB). El cargador `Hybrid.load` indica que necesita una GPU de 24 GB.
+- **GPU recomendadas**: NVIDIA A10G (24 GB) verificada; por requisito de memoria, cualquier GPU con 24 GB o mas (RTX 3090, RTX 4090, A100, H100) deberia ser suficiente, aunque solo la A10G esta documentada.
+- **Consumer GPU**: cabe en RTX 3090 y RTX 4090 (24 GB); no cabe en GPUs de 16 GB o menos sin cuantizacion, y no se documentan variantes cuantizadas.
+- **Opciones de despliegue**: diffusers con el archivo `hybrid.py` incluido en el repositorio (cargador y sampler completos). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a modelos de lenguaje).
+- **Latencia y throughput**: aproximadamente 10 segundos por imagen de 1024 x 1024 en una A10G con 9 pasos de muestreo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (transformador de imagen) | Contexto / resolucion | Puntuacion CLIP (50 prompts COCO) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | CLIP (50 prompts COCO) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| **LuminoZ** | 4.950 millones (7.650 millones totales) | 1024 x 1024 | 0,250 | Mixta (Apache 2.0 + Gemma Terms) | Hugging Face (Sentovara/LuminoZ) |
-| Lumina-Image 2.0 | no disponible (donante) | 1024 x 1024 | 0,259 | Apache 2.0 | Hugging Face (Alpha-VLLM) |
-| Z-Image-Turbo | 6.150 millones | 1024 x 1024 | 0,260 | Apache 2.0 | Hugging Face (Tongyi-MAI) |
+| **LuminoZ** | 7,65B (4,95B transformer de imagen) | 1024 x 1024, 9 pasos | 0,250 | Mixta Apache 2.0 + Gemma Terms | Hugging Face (Sentovara/LuminoZ) |
+| Lumina-Image 2.0 | No disponible en la informacion | 1024 x 1024 | 0,259 | Apache 2.0 | Hugging Face (Alpha-VLLM/Lumina-Image-2.0) |
+| Z-Image-Turbo | 6,15B en transformer de imagen (+ Qwen3 4,02B) | 1024 x 1024 | 0,260 | Apache 2.0 | Hugging Face (Tongyi-MAI/Z-Image-Turbo) |
 
-LuminoZ queda ligeramente por debajo de ambos donantes completos en coincidencia prompt-imagen (96% del rendimiento de los donantes) y emplea menos parametros en el transformador de imagen que Z-Image-Turbo (4.950 millones frente a 6.150 millones). La comparativa se limita a los dos modelos de origen, ya que no se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada.
+LuminoZ alcanza el 96% de la puntuacion CLIP de sus donantes completos, pero en la prueba ciega humana supero a Lumina-Image 2.0 (27 a 1) y quedo a la par de Z-Image-Turbo (27 a 21, sin diferencia estadisticamente significativa). Su ventaja frente a Z-Image-Turbo es el menor tamano (7,65B totales frente a un donante con 6,15B solo en el transformer de imagen mas 4,02B de codificador Qwen3).
 
 ## Limitaciones y advertencias
 
-- La junta de texto es la mas debil (reproduce el 57,6% de la senal objetivo, coseno 0,710), por lo que a veces se pierde detalle fino en el prompt.
-- Solo se ha probado a 1024 x 1024 y con prompts en ingles; el comportamiento en otras resoluciones o idiomas no esta documentado.
-- La puntuacion CLIP de 0,250 no mide calidad de imagen, solo coincidencia prompt-imagen; no hay evaluacion publicada de calidad estetica o fidelidad visual.
-- Riesgo de alucinacion visual: al ser un modelo generativo de difusion, puede producir elementos no solicitados o interpretaciones erroneas de prompts ambiguos.
-- Sesgos conocidos: no documentados por el autor; al derivar de modelos entrenados con datos web, es probable que herede sesgos de representacion de los donantes.
-- Restricciones de licencia: el codificador de texto Gemma 2 2B esta sujeto a los Gemma Terms of Use, incluida la seccion 3.2 y la Gemma Prohibited Use Policy; el uso comercial requiere aceptar dichos terminos. Las capas de imagen, el VAE y las juntas son Apache 2.0.
-- El modelo requiere cargar codigo Python personalizado (`hybrid.py`) desde el repositorio, lo que implica confiar en el codigo del autor para su ejecucion.
-- No se han publicado cuantizaciones, por lo que el despliegue en hardware de menos de 24 GB no esta soportado segun la documentacion.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de la comunidad.
+- **Perdida de detalle fino en prompts**: la junta de texto es la mas debil de las dos (coseno 0,710 en datos reservados), por lo que a veces se pierden detalles finos del prompt.
+- **Solo probado en 1024 x 1024 y en ingles**: no hay evidencia de comportamiento a otras resoluciones ni con prompts en otros idiomas.
+- **Riesgo de alucinacion visual**: como todo modelo generativo de imagen, puede producir contenido incoherente con el prompt; la puntuacion CLIP de 0,250 es ligeramente inferior a la de los donantes completos.
+- **Licencia mixta con restricciones**: el codificador de texto Gemma 2 2B esta sujeto a los Gemma Terms of Use de Google, que incluyen condiciones de uso; para uso comercial hay que revisar el archivo NOTICE del repositorio y los terminos de Gemma.
+- **Dependencia de las juntas**: si se elimina la informacion de cualquiera de las dos juntas, el modelo deja de funcionar (sin la junta de imagen no se forma imagen; sin la de texto la puntuacion CLIP cae a 0,078). Cualquier modificacion de pesos debe preservar estas transformaciones.
+- **Sin cuantizacion documentada**: requiere ~18 GB de VRAM; no hay variantes GGUF ni cuantizadas para GPUs de menor memoria.
+- **Validacion humana limitada**: la prueba ciega la realizo un unico juez, por lo que complementa pero no sustituye a las metricas automaticas.
+- **Modelo sin descargas ni likes**: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sentovara/LuminoZ
-- Aviso de licencias (NOTICE): https://huggingface.co/Sentovara/LuminoZ/blob/main/NOTICE
-- Modelo base Lumina-Image 2.0: https://huggingface.co/Alpha-VLLM/Lumina-Image-2.0
-- Modelo base Z-Image-Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Trabajo previo Sentovara/Frankenstein: https://huggingface.co/Sentovara/Frankenstein
-- Trabajo previo Sentovara/OMQ-8.1B: https://huggingface.co/Sentovara/OMQ-8.1B
+- Hugging Face: https://huggingface.co/Sentovara/LuminoZ
+- Archivo NOTICE de licencias: https://huggingface.co/Sentovara/LuminoZ/blob/main/NOTICE
+- Modelo donante Lumina-Image 2.0: https://huggingface.co/Alpha-VLLM/Lumina-Image-2.0
+- Modelo donante Z-Image-Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+- Receta previa (modelos de lenguaje): https://huggingface.co/Sentovara/Frankenstein
+- Receta previa (modelos de lenguaje): https://huggingface.co/Sentovara/OMQ-8.1B
 - Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Politica de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy

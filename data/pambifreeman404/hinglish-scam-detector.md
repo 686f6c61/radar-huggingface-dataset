@@ -2,95 +2,92 @@
 
 ## Resumen
 
-Hinglish scam detector es un modelo de clasificación de texto obtenido mediante fine-tuning de HingBERT (l3cube-pune/hing-bert) sobre el conjunto de datos sidzzz07/scamshield-dataset. Lo desarrolla el usuario pambifreeman404 y su tarea consiste en etiquetar mensajes cortos de estilo SMS, escritos en inglés o en hinglish con alfabeto latino, como "no deseados" (estafa o spam promocional) o "legítimos". Se trata de una demo de investigación, no de un producto de seguridad.
+Hinglish-scam-detector es un modelo de clasificación de texto basado en BERT, desarrollado por el usuario pambifreeman404, que fine-tunea el modelo base HingBERT de L3Cube-Pune para etiquetar mensajes cortos (estilo SMS, en inglés o en hinglish con escritura latina) como "no deseados" (estafa o spam promocional) o "legítimos". El modelo resuelve el problema de la detección de spam y estafas en entornos de código mixto hindi-inglés, un caso infrarepresentado en los clasificadores convencionales de spam entrenados solo en inglés.
 
-El modelo parte de una arquitectura BERT con 109.483.778 parámetros totales y un repositorio de 0,4 GB en formato safetensors, lo que lo sitúa en la categoría de modelos encoder pequeños aptos para inferencia de baja latencia. Su relevancia radica en abordar el texto code-mixed hindi-inglés, un escenario poco cubierto por los clasificadores de spam convencionales, que suelen asumir texto monolingüe en inglés.
-
-La model card es explícita sobre las limitaciones: los datos públicos de hinglish son en gran medida sintéticos o generados por plantillas, el conjunto de evaluación "gold" está asistido por un LLM y el rendimiento en casos humanos difíciles cae de forma notable. Por tanto, debe evaluarse como un punto de partida metodológico más que como un filtro listo para producción.
+Con 109.483.778 parámetros y un tamaño de repositorio de 0,4 GB, el modelo se presenta explícitamente como una demo de investigación y educación, no como un producto de seguridad. Su relevancia actual radica en que aborda la detección de smishing y spam en hinglish, un idioma híbrido ampliamente usado en la India y en comunidades de diáspora, donde los modelos de clasificación estándar tienen un rendimiento limitado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (base: HingBERT) |
+| Arquitectura | BERT (transformer encoder, fine-tune de HingBERT) |
 | Parametros totales | 109.483.778 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; cuantizacion no documentada por el autor) |
-| Idiomas soportados | inglés (en) e hindi en alfabeto latino o hinglish (hi) |
-| Licencia | CC BY 4.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base; no especificada en la ficha) |
+| Tipos de cuantizacion | no disponible (pesos safetensors; cuantizacion no documentada) |
+| Idiomas soportados | en, hi (hinglish en escritura latina) |
+| Licencia | cc-by-4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer BERT fine-tuneado para clasificación binaria de secuencias. Se inicializa desde HingBERT, el modelo BERT preentrenado sobre el corpus code-mixed L3Cube-HingCorpus (Nayak y Joshi, 2022). La cabeza de clasificación produce una etiqueta binaria donde 1 corresponde a estafa o promoción y 0 a mensaje legítimo. Antes de la inferencia se aplica un normalizador simple que deshace letras espaciadas, patrones del tipo `a_b_c` y leetspeak.
+El modelo es un fine-tune de HingBERT (L3Cube-Pune), un transformer encoder tipo BERT adaptado a código mixto hindi-inglés. La tarea es clasificación binaria de secuencias: etiqueta 1 para mensajes no deseados (estafa o spam promocional) y etiqueta 0 para mensajes legítimos. Antes de la inferencia se aplica un normalizador simple que deshace letras espaciadas, patrones `a_b_c` y leetspeak.
 
-El entrenamiento combina mensajes en inglés y hinglish de conjuntos públicos de spam SMS recopilados en sidzzz07/scamshield-dataset, con las filas de hinglish mayoritariamente sintéticas o generadas por plantillas (la fuente de plantillas se limitó a 3 mensajes por frase subyacente). Se añadieron 222 ejemplos dirigidos escritos con un LLM y repetidos 5 veces, cubriendo alertas legítimas con enlaces, avisos de estafa y enlaces señuelo. La partición mantiene juntos los grupos de casi duplicados para evitar fuga de información entre entrenamiento y evaluación. No se documenta el uso de RLHF ni DPO, algo esperable en un encoder de clasificación.
+Los datos de entrenamiento provienen de una mezcla pública de mensajes en inglés y hinglish compilados en `sidzzz07/scamshield-dataset`, complementada con 222 ejemplos dirigidos (alertas legítimas y enlaces, avisos de estafa, enlaces falsos similares a los reales) generados con un LLM y repetidos 5 veces. Las filas de hinglish de esa mezcla son en gran medida sintéticas o generadas por plantillas, y la fuente de plantillas se limitó a 3 mensajes por frase subyacente. El split se realizó manteniendo juntos los grupos de casi-duplicados. No se documenta el número total de tokens de entrenamiento ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación binaria de mensajes cortos estilo SMS en inglés y hinglish: no deseado (estafa o spam promocional) frente a legítimo.
-- Normalización previa de texto ofuscado: letras espaciadas, separadores con guion bajo y leetspeak.
-- Manejo de texto code-mixed hindi-inglés en alfabeto latino, que es el núcleo del modelo base HingBERT.
-- Inferencia de baja latencia por su tamaño de encoder (unos 109 millones de parámetros).
-- Compatibilidad con Text Embeddings Inference y endpoints de Hugging Face, según las etiquetas del repositorio.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento; es un clasificador puro.
-- No distingue entre promoción y estafa: ambas se agrupan en la clase positiva.
+- Clasificación binaria de mensajes cortos (estilo SMS) en inglés y hinglish: no deseado (estafa o promo) frente a legítimo.
+- Procesamiento de texto en escritura latina con código mixto hindi-inglés.
+- Normalización previa de texto: deshace letras espaciadas, patrones `a_b_c` y leetspeak.
+- Integración con la librería transformers y pipeline `text-classification`.
+- Compatible con Text Embeddings Inference y endpoints.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales (visión, audio).
+- No distingue entre spam promocional y estafa: ambos caen en la clase "no deseado".
 
 ## Casos de uso
 
-- Filtrado previo en un pipeline de moderación de SMS: el modelo puede actuar como primera etapa de triaje sobre mensajes entrantes y derivar los positivos a revisión humana, aprovechando su baja latencia y su capacidad para texto hinglish.
-- Investigación sobre detección de spam code-mixed: sirve como línea base reproducible para comparar con clasificadores multilingües o modelos generativos en tareas de spam en hinglish.
-- Etiquetado asistido de corpus: puede preanotar grandes volúmenes de mensajes SMS en inglés e hinglish para que anotadores humanos corrijan, reduciendo el coste de construcción de datasets.
-- Análisis de campañas de smishing en estudios académicos: permite medir la prevalencia de mensajes sospechosos en un corpus histórico, siempre con validación manual de los resultados.
-- Demo educativa de fine-tuning de BERT sobre datos code-mixed: ilustra el flujo completo de normalización, entrenamiento con grupos de casi duplicados y evaluación con conjuntos difíciles.
-- Prototipado de asistentes de seguridad para el usuario final: podría integrarse en una aplicación que advierta al usuario, nunca que bloquee automáticamente, dado el elevado índice de falsos positivos en mensajes legítimos que parecen oficiales.
+- Filtrado previo de SMS en aplicaciones de mensajería: el modelo puede clasificar mensajes entrantes en inglés o hinglish antes de mostrarlos, usando la etiqueta de no deseado como señal para marcar o mover a una carpeta de spam, siempre con revisión humana.
+- Moderación de comentarios y mensajes en comunidades de la diáspora india: permite detectar mensajes promocionales o fraudulentos en hinglish, un idioma que los clasificadores solo-inglés no cubren bien.
+- Investigación académica sobre detección de smishing en código mixto: sirve como línea base reproducible (seed 42, normalización incluida) para comparar enfoques en hinglish.
+- Análisis de corpus de mensajes para estudios de seguridad: permite etiquetar grandes volúmenes de SMS o mensajes de chat y cuantificar la prevalencia de spam y estafa por idioma.
+- Prototipado de asistentes de alerta al usuario: el modelo puede señalar mensajes sospechosos en una demo o prueba de concepto, con la advertencia de que no es un producto de seguridad.
+- Evaluación de pipelines de normalización de texto: al incluir un normalizador explícito, sirve para medir el impacto del preprocesado (letras espaciadas, leetspeak) en la precisión de clasificación.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card corresponden al modelo con semilla 42 y normalización aplicada. La etiqueta positiva es 1 (no deseado).
+Resultados publicados en la model card (todos sobre conjuntos held-out; 1 = no deseado):
 
-| Conjunto | Mensajes | Recall | Tasa de falsa alarma | Exactitud balanceada |
+| Conjunto | Mensajes | Recall | Tasa de falsas alarmas | Balanced accuracy |
 |---|---|---|---|---|
-| Test público (familias de plantilla limitadas) | no disponible | 0,971 | 0,052 | 0,960 |
+| Test público (familias de plantillas limitadas) | 1.384 (1.196 inglés + 188 hinglish) | 0,971 | 0,052 | 0,960 |
 | Gold v1 (asistido por LLM, deliberadamente difícil) | 326 | 0,814 | 0,161 | 0,827 |
-| dev_hard (60 casos difíciles escritos por humanos) | 60 | 0,875 | 0,556 | 0,660 |
+| dev_hard (60 mensajes reales) | 60 | 0,875 | 0,556 | 0,660 |
 
-Promediado sobre 3 semillas, la exactitud balanceada fue de aproximadamente 0,82 en gold y 0,63 en dev_hard. Los intervalos de confianza en gold son de aproximadamente ±0,05; dev_hard solo contiene 60 mensajes, por lo que debe interpretarse como indicativo.
+Los datos corresponden al modelo seed-42 con normalización. Promediado sobre 3 semillas, la balanced accuracy fue de aproximadamente 0,82 en gold y 0,63 en dev_hard. Los intervalos de confianza en gold son de aproximadamente ±0,05; dev_hard solo tiene 60 mensajes, por lo que debe tratarse como indicativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 109 millones de parámetros, y en torno a 0,3-0,5 GB con cuantización a int8; no hay cifras oficiales del autor.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4090 o incluso CPU para lotes pequeños.
-- Cabe holgadamente en GPU consumer e incluso en entornos sin GPU para volúmenes moderados.
-- Opciones de despliegue: transformers con pipeline de text-classification, Text Embeddings Inference (etiqueta del repositorio), ONNX Runtime o TorchScript para optimización; vLLM y llama.cpp no están orientados a encoders de clasificación de este tipo.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos por mensaje en GPU y throughput alto en batching.
+- VRAM estimada para inferencia: alrededor de 0,4-0,5 GB en fp32 para los 109 M de parámetros; menos de 0,25 GB en fp16 o cuantización de 8 bits.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es más que suficiente; también funciona en CPU para volúmenes moderados.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: transformers, Text Embeddings Inference (TEI), endpoints de Hugging Face; no se documenta soporte para vLLM, llama.cpp ni Ollama (no son formatos GGUF).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hinglish-scam-detector | 109,5 M | no disponible | Clasificación binaria spam/legítimo en hinglish | CC BY 4.0 | Hugging Face |
-| l3cube-pune/hing-bert | no disponible | no disponible | Encoder base preentrenado en hinglish | CC BY 4.0 | Hugging Face |
-| BERT multilingüe (bert-base-multilingual-cased) | 178 M | 512 tokens | Encoder multilingüe genérico, requiere fine-tuning para spam | Apache 2.0 | Hugging Face |
+| hinglish-scam-detector | 109,5 M | no disponible | Clasificación spam/estafa en hinglish | cc-by-4.0 | Hugging Face |
+| l3cube-pune/hing-bert (base) | no disponible en la ficha | no disponible | Modelo base BERT hinglish | cc-by-4.0 | Hugging Face |
+| Clasificadores SMS spam solo-inglés (p. ej. basados en BERT) | ~110 M | ~512 tokens típicos | Clasificación spam en inglés | variable | Hugging Face |
 
-No se dispone de resultados de benchmarks comparativos entre estos modelos en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, tarea y licencia.
 
 ## Limitaciones y advertencias
 
-- Los mensajes legítimos que parecen oficiales (alertas bancarias, enlaces, recordatorios urgentes) se marcan con frecuencia como no deseados: en el conjunto de casos difíciles escritos por humanos, más de la mitad de los legítimos fueron flaggeados (tasa de falsa alarma del 55,6 %).
-- Los datos públicos de hinglish son mayoritariamente sintéticos y el conjunto gold está asistido por un LLM, por lo que el rendimiento real probablemente sea inferior al 0,827 de exactitud balanceada en gold.
-- Promoción y estafa comparten una única clase; el modelo no las distingue.
-- No maneja caracteres Unicode de aspecto similar, caracteres ocultos ni texto incrustado en imágenes.
-- El conjunto de entrenamiento contiene mensajes mal etiquetados (citas reenviadas, saludos marcados como spam).
-- La licencia CC BY 4.0 cubre los pesos, pero el dataset ScamShield redistribuye fuentes upstream (por ejemplo, UCI SMS Spam Collection y un dataset público de smishing) cuyos términos no aparecen listados; conviene revisarlos antes de reutilizar los datos de entrenamiento.
-- El autor declara explícitamente que no es un producto de seguridad y que no debe usarse para bloquear mensajes automáticamente ni para decisiones legales o de seguridad.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de clasificación errónea con alta confianza; no se documenta calibración de probabilidades.
+- En 60 mensajes reales, 20 de 36 mensajes legítimos (56%) fueron marcados como no deseados, principalmente recordatorios de servicios con tono oficial (a menudo en hinglish), avisos de operadores y fintech, y advertencias de estafa; algunos eran mensajes de marketing cerca del límite de la definición de "no deseado". Las estafas se detectaron bien (21 de 24).
+- Los datos públicos de entrenamiento en hinglish son en su mayoría sintéticos y el conjunto gold está asistido por LLM, por lo que el rendimiento en el mundo real es probablemente inferior a la cifra de gold.
+- Los mensajes promocionales y las estafas forman una sola clase; el modelo no los distingue.
+- No maneja caracteres Unicode similares (look-alike), caracteres ocultos ni texto en imágenes.
+- Los datos de entrenamiento contienen algunos mensajes mal etiquetados (citas reenviadas, saludos etiquetados como spam).
+- Restricciones de licencia: la licencia cc-by-4.0 se aplica a los pesos; la compilación ScamShield redistribuye datasets upstream (por ejemplo, UCI SMS Spam Collection y un dataset público de smishing) cuyos términos propios no figuran en su página. Hay que revisar los términos upstream antes de reutilizar los datos de entrenamiento.
+- Uso previsto: investigación y educación. No es un producto de seguridad; no debe usarse para bloquear mensajes automáticamente ni para decisiones legales o de seguridad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pambifreeman404/hinglish-scam-detector
+- Demo (Space): https://huggingface.co/spaces/pambifreeman404/hinglish-scam-detector-demo
 - Modelo base HingBERT: https://huggingface.co/l3cube-pune/hing-bert
 - Dataset de entrenamiento: https://huggingface.co/datasets/sidzzz07/scamshield-dataset
-- Paper de HingBERT y L3Cube-HingCorpus: https://aclanthology.org/2022.wildre-1.2
-- Código de normalización: el autor referencia un enlace a src/normalize.py en su repositorio de GitHub, pero la URL no está disponible en la información proporcionada.
+- Paper de HingBERT (Nayak & Joshi, 2022, WILDRE-6, LREC 2022): https://aclanthology.org/2022.wildre-1.2

@@ -5,7 +5,7 @@
   "author": "wiltodelta",
   "url": "https://huggingface.co/wiltodelta/raiw-text-rewriter-9b-GGUF",
   "created_at": "2026-12-11T04:51:38.000Z",
-  "updated_at": "2026-12-17T00:53:14.000Z",
+  "updated_at": "2026-12-17T22:35:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -57,7 +57,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 4246,
+  "downloads_30d": 5006,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",

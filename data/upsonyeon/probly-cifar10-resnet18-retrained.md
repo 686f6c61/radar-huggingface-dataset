@@ -2,88 +2,81 @@
 
 ## Resumen
 
-El repositorio `upsonyeon/probly-cifar10-resnet18-retrained` no contiene un modelo de lenguaje, sino una coleccion de checkpoints de vision por computador entrenados sobre CIFAR-10. Concretamente, agrupa 14 metodos de estimacion de incertidumbre (epistemica y aleatorica) implementados sobre una arquitectura ResNet-18, con tres semillas independientes por metodo (semillas 1 a 3). El autor los publica como reentrenamiento del pool de checkpoints usado en el articulo "Evaluating Epistemic Uncertainty: Beyond OOD Detection and Active Learning" (arXiv 2607.14817v2), cuyo pool original en Weights & Biases devuelve HTTP 403 y, por tanto, no es accesible.
+`upsonyeon/probly-cifar10-resnet18-retrained` es un conjunto de checkpoints de clasificación de imágenes basados en ResNet-18 para CIFAR-10, orientados a cuantificación de incertidumbre epistémica. Lo publica el usuario `upsonyeon` como reproducción independiente del pool de checkpoints empleado en el artículo "Evaluating Epistemic Uncertainty: Beyond OOD Detection and Active Learning" (arXiv 2607.14817v2, Tabla 10), cuyo pool original en W&B (`probly/cifar10-benchmark`) devuelve HTTP 403.
 
-El objetivo es reproducir de forma abierta los resultados de la Tabla 10 de dicho articulo, de modo que investigadores en incertidumbre profunda puedan reconstruir los modelos sin depender de un artefacto privado. Cada checkpoint sigue el formato propio del benchmark `probly` (diccionario con `model_state_dict`, `config`, `metrics` y `train_wall_s`) y se puede recargar con la utilidad `probly_benchmark.utils._build_uncalibrated_model_from_checkpoint`.
+El repositorio contiene 14 métodos de incertidumbre (ResNet-18 base, MC-Dropout, DropConnect, MFVI-BNN, SNGP, DDU, Evidential, PostNet, NatPN, Deep Ensemble, BatchEnsemble, SubEnsemble, Laplace y SWAG) entrenados con semillas 1 a 3, además de checkpoints de diagnóstico adicionales. Cada archivo `.pt` incluye el estado del modelo, la configuración, las métricas y el tiempo de entrenamiento, y se reconstruye con las utilidades del paquete `probly`.
 
-La relevancia es acotada pero clara: no es un modelo para produccion ni para inferencia generica, sino un artefacto de investigacion reproducible para comparar metodos bayesianos y de incertidumbre (MC-Dropout, Deep Ensembles, SNGP, Laplace, SWAG, etc.) bajo una receta de entrenamiento identica. El tamano del repositorio (5,7 GB) se explica por la acumulacion de 14 metodos x 3 semillas, incluyendo ensembles de 5 y 10 miembros.
+Su relevancia es de reproducibilidad: permite volver a evaluar comparativas de incertidumbre epistémica sobre CIFAR-10 y CIFAR-10-C sin depender del pool original. El tamaño del repositorio es de 7,2 GB, con licencia MIT y librería PyTorch.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ResNet-18 (CNN con conexiones residuales) sobre CIFAR-10; variantes con cabezas de incertidumbre (MC-Dropout, DropConnect, MFVI-BNN, SNGP, DDU, Evidential, PostNet, NatPN, Deep Ensemble, BatchEnsemble, SubEnsemble, Laplace, SWAG) |
-| Parametros totales | No disponible de forma explicita; ResNet-18 estandar ronda 11,2 M de parametros, pero el autor no lo declara |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision; entrada 32x32x3) |
-| Tipos de cuantizacion | No disponible (checkpoints en punto flotante, formato `.pt`) |
-| Idiomas soportados | No aplica (clasificacion de imagenes CIFAR-10, 10 clases) |
-| Licencia | No declarada en el repositorio; el codigo de `probly` es MIT segun la model card |
-| Formato de pesos | `.pt` (PyTorch `state_dict` dentro de un diccionario con `model_state_dict`, `config`, `metrics`, `train_wall_s`) |
+| Arquitectura | ResNet-18 (CNN) con cabezas y métodos de incertidumbre variables (MC-Dropout, DropConnect, MFVI-BNN, SNGP, DDU, Evidential, PostNet, NatPN, Deep Ensemble, BatchEnsemble, SubEnsemble, Laplace, SWAG) |
+| Parámetros totales | no disponible (ResNet-18 estándar para CIFAR-10, sin cifra publicada en la model card) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 32×32×3) |
+| Tipos de cuantización | no disponible (checkpoints en precisión de entrenamiento, AMP durante el entrenamiento) |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades de texto) |
+| Licencia | MIT |
+| Formato de pesos | `.pt` (PyTorch `state_dict` con claves `model_state_dict`, `config`, `metrics`, `train_wall_s`) |
 
 ## Arquitectura y entrenamiento
 
-La base es una ResNet-18 adaptada a CIFAR-10 (entradas de 32x32), entrenada con SGD (lr 0,1, momentum 0,9, weight decay 5e-4), schedule coseno, 200 epocas, batch de 128, precision mixta (AMP) y grad-clip 1,0, seleccionando los pesos con mejor perdida de validacion. El split es 45.000 imagenes de entrenamiento y 5.000 de validacion, generado con `get_data_train("cifar10", seed, val_split=0.1)` del benchmark `probly`. El aumento de datos se aplica en GPU con las mismas transformaciones del benchmark original (probly en el commit `fb5e06ec`, receta `resnet18_cifar10`).
+La arquitectura base es ResNet-18 para CIFAR-10, con una red convolucional estándar y una cabeza de clasificación de 10 clases. Sobre esa base se aplican 14 variantes de cuantificación de incertidumbre: métodos de inferencia aproximada (MC-Dropout p=0.5, DropConnect p=0.5), bayesianos (MFVI-BNN, SNGP, Laplace en última capa con aproximación KRON, SWAG con posterior de rango 20), de densidad (DDU con cabeza GMM), evidenciales (Evidential con α = clip(exp(z)) + 1), de posterior (PostNet, NatPN) y de ensembles (Deep Ensemble de 10 miembros, BatchEnsemble de 10 miembros, SubEnsemble de 10 cabezas `mlp_small`).
 
-Sobre esa base se instancian 14 metodos de incertidumbre: desde el ResNet-18 plano (que sirve tambien como red para MC-Dropout con p=0,1 en test) hasta variantes como MC-Dropout p=0,5, DropConnect p=0,5, MFVI-BNN, SNGP, DDU con cabeza GMM ajustada, Evidential (alfa = clip(exp(z)) + 1), PostNet, NatPN, Deep Ensemble de 5 miembros, BatchEnsemble de 10 miembros, SubEnsemble con 10 cabezas `mlp_small`, Laplace de ultima capa con aproximacion KRON y SWAG con posterior de rango 20 (40 epocas a lr 0,05 continuadas desde la base). No hay RLHF ni ajuste por preferencias: es entrenamiento supervisado con etiquetas duras, una por imagen. La innovacion no esta en la arquitectura sino en la reproducibilidad: el autor documenta hardware y fechas de cada semilla (semilla 1 en A100-80GB el 8 de diciembre de 2026; semillas 2 y 3 en A100-40GB el 9 de diciembre de 2026) y publica los scripts `reproduce.py`, `train_one.py` y `gpu_data.py`.
+El entrenamiento sigue la receta `recipe=resnet18_cifar10` de `probly` (commit `fb5e06ec`): SGD con lr 0.1, momentum 0.9, weight decay 5e-4, schedule coseno, 200 épocas, batch 128, AMP, gradient clipping 1.0 y selección de pesos por mejor pérdida de validación. El split es 45k entrenamiento / 5k validación (`get_data_train("cifar10", seed, val_split=0.1)`), con aumentos aplicados en GPU. SWAG se continúa 40 épocas a lr 0.05 desde la base. Los entrenamientos se ejecutaron en A100-80GB (semilla 1) y A100-40GB (semillas 2 y 3) entre el 8 y el 9 de diciembre de 2026.
 
 ## Capacidades
 
-- Clasificacion de imagenes CIFAR-10 en 10 clases (avion, automovil, pajaro, gato, ciervo, perro, rana, caballo, barco, camion).
-- Estimacion de incertidumbre epistemica mediante 14 metodos distintos, comparables entre si al compartir receta y split.
-- Deteccion de out-of-distribution (OOD) y seleccion activa, que son los dos usos evaluados en el articulo de referencia.
-- Calibracion de confianza mediante tecnicas como Laplace, SWAG, SNGP o Evidential.
-- Cuantificacion de incertidumbre aleatorica frente a epistemica segun el metodo (DDU, NatPN, PostNet separan ambas).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
-- No dispone de modo thinking, vision general, audio ni generacion de texto.
+- Clasificación de imágenes en 10 clases de CIFAR-10 (32×32 píxeles).
+- Cuantificación de incertidumbre epistémica mediante 14 métodos distintos, con métricas de detección fuera de distribución (OOD) y predicción selectiva.
+- Evaluación de robustez ante corrupciones de imagen con CIFAR-10-C (15 corrupciones × severidades 1 a 5, 1.000 imágenes por bloque).
+- Diagnósticos de estabilidad entre semillas y comparación de paridad con las tablas del artículo de referencia.
+- No soporta generación de texto, código, tool calling, agentes ni capacidades multilingües: es exclusivamente un modelo de visión para clasificación.
 
 ## Casos de uso
 
-- Reproduccion de la Tabla 10 del articulo arXiv 2607.14817v2: cargar cada checkpoint con `_build_uncalibrated_model_from_checkpoint` y recalcular metricas de incertidumbre sin depender del pool original en W&B.
-- Benchmarking de metodos de incertidumbre: comparar MC-Dropout, Deep Ensembles, SNGP, Laplace y SWAG bajo una misma receta y tres semillas para medir varianza entre ejecuciones.
-- Investigacion en deteccion OOD: usar los checkpoints como referencia para evaluar detectores OOD en CIFAR-10 frente a CIFAR-100 o SVHN.
-- Aprendizaje activo simulado: emplear las estimaciones de incertidumbre para seleccionar muestras a etiquetar y validar estrategias de adquisicion.
-- Docencia y formacion: ilustrar en un curso de aprendizaje profundo la diferencia entre incertidumbre aleatorica y epistemica con modelos ya entrenados y verificables.
-- Desarrollo de metodos de calibracion: usar Laplace o SWAG como linea base para probar nuevas tecnicas de calibracion post-hoc sobre una ResNet-18.
-- Validacion de pipelines de incertidumbre en produccion de investigacion: integrar los checkpoints en un framework interno de evaluacion de uncertainty quantification (UQ) sin reentrenar.
+- Reproducción de resultados de investigación: volver a evaluar la Tabla 9 y la Tabla 10 de arXiv 2607.14817v2 con los checkpoints retrenados, usando `results/reproduce.py` y las utilidades de `probly` para reconstruir los modelos.
+- Estudio de métodos de incertidumbre: comparar directamente MC-Dropout, Deep Ensemble, Laplace, SWAG, Evidential o NatPN sobre la misma base ResNet-18 y el mismo split, con métricas de AUROC OOD y regret.
+- Evaluación de predicción selectiva: usar los métodos para decidir cuándo abstenerse en clasificación de imágenes, aprovechando las métricas de selective prediction reportadas en la model card.
+- Análisis de robustez ante corrupciones: emplear los checkpoints con CIFAR-10-C para medir cómo se degradan accuracy y regret a severidades 1 a 5 y si el ranking de métodos se mantiene.
+- Diagnóstico de fallos conocidos: reproducir la inversión de la puntuación epistémica de NatPN (AUROC 0,24–0,27 en OOD cercano con accuracy 0,948) y los valores atípicos de Evidential (AuReC bruto 0,82–0,88 frente a 0,814 del artículo).
+- Docencia y formación: usar el pool como ejemplo práctico de implementación de 14 métodos de incertidumbre en PyTorch sobre un benchmark pequeño y bien definido.
+- Línea base para nuevos métodos: servir de referencia congelada para comparar una técnica nueva de cuantificación de incertidumbre contra métodos ya establecidos en CIFAR-10.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la Tabla 10 del articulo arXiv 2607.14817v2, pero no incluye cifras concretas (accuracy, ECE, AUROC OOD, etc.) en el repositorio.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona métricas cualitativas y algunos valores concretos en los diagnósticos (por ejemplo, accuracy 0,948 de NatPN, AUROC 0,24–0,27 en OOD cercano, AuReC bruto 0,82–0,88 de Evidential frente a 0,814 del artículo, accuracy 0,80 de la semilla 2 de Evidential y 0,904 en la semilla 4 de diagnóstico, Spearman 0,93–0,97 en severidades 2–5 de CIFAR-10-C, regret 0,02 / −0,08 frente a OOD cercano/lejano y 0,97 frente a SP), pero no se presenta una tabla completa de benchmarks por método y semilla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB para un unico checkpoint ResNet-18 en FP32; los ensembles requieren cargar 5 o 10 miembros en paralelo (estimacion orientativa de 50-120 MB por miembro en FP32, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia; para reentrenar, el autor uso A100-80GB (semilla 1) y A100-40GB (semillas 2 y 3).
-- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) puede cargar e inferir un checkpoint individual; los ensembles de 10 miembros siguen siendo manejables.
-- Opciones de despliegue: no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje). El unico camino documentado es PyTorch con la utilidad del benchmark `probly`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; para una ResNet-18 de CIFAR-10 en inferencia cabría en GPUs consumer de gama media, pero el repositorio de 7,2 GB incluye 14 métodos × 3 semillas y ensembles de 10 miembros, por lo que el consumo depende del método cargado.
+- GPU recomendadas: los entrenamientos se realizaron en A100-80GB (semilla 1) y A100-40GB (semillas 2 y 3); para inferencia de un único checkpoint no se especifica GPU mínima.
+- Cabe en GPU consumer: no confirmado en la información disponible; por el tamaño de ResNet-18 es plausible, pero no se documenta.
+- Opciones de despliegue: PyTorch con el paquete `probly` (commit `fb5e06ec`; SubEnsemble requiere además los commits `9b35ae48`, `1913590` y `fda32b5`); reconstrucción vía `probly_benchmark.utils._build_uncalibrated_model_from_checkpoint`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de visión de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| upsonyeon/probly-cifar10-resnet18-retrained | ResNet-18 (~11,2 M, no declarado) | No aplica (32x32) | Clasificacion CIFAR-10 + UQ | No declarada (codigo probly MIT) | Hugging Face, 0 descargas |
-| probly/cifar10-benchmark (pool original) | ResNet-18 | No aplica | Clasificacion CIFAR-10 + UQ | No disponible | W&B, HTTP 403 |
-| ResNet-18 CIFAR-10 estandar (torchvision) | ~11,2 M | No aplica | Clasificacion CIFAR-10 | BSD-3 | Ampliamente disponible |
-| Deep Ensembles CIFAR-10 (referencia Lakshminarayanan et al.) | 5 x ResNet-18 | No aplica | Clasificacion + UQ | No disponible | Repositorios de investigacion |
+No disponible. La model card no incluye comparativas con otros modelos de clasificación de imágenes ni con otros repositorios de incertidumbre; la única referencia es el propio artículo arXiv 2607.14817v2 y su pool original en W&B (`probly/cifar10-benchmark`), que devuelve HTTP 403.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta agentes ni tool calling. Cualquier expectativa en ese sentido es erronea.
-- Solo clasifica CIFAR-10 (10 clases, 32x32); no es un modelo de vision general ni sirve para imagenes de mayor resolucion sin reentrenar.
-- Licencia no declarada en el repositorio: el codigo de `probly` es MIT segun la model card, pero la licencia de los pesos no se especifica. Verificar antes de cualquier uso comercial.
-- Riesgo de sobreajuste al split de validacion: los pesos se seleccionan por mejor perdida de validacion, lo que puede inflar ligeramente las metricas reportadas.
-- El Deep Ensemble tiene 5 miembros en lugar de los 10 del pool original, y el SubEnsemble requiere commits especificos de `probly` (9b35ae48, 1913590, fda32b5), lo que rompe la reproducibilidad exacta con versiones estables.
-- El pool original en W&B devuelve HTTP 403: cualquier comparacion con resultados publicados debe hacerse contra la Tabla 10 del articulo, no contra el pool original.
-- Riesgo de alucinacion: no aplica en el sentido de LLM, pero las estimaciones de incertidumbre pueden estar mal calibradas fuera de la distribucion CIFAR-10.
-- Sesgos conocidos: no documentados por el autor; CIFAR-10 tiene sesgos de composicion conocidos en la literatura (clases desbalanceadas en escenarios reales, imagenes de baja resolucion).
-- Sin garantias de soporte ni mantenimiento: 0 descargas y 0 likes en el momento de la consulta; el repositorio es un artefacto de investigacion, no un producto.
+- El pool original de W&B no está accesible (HTTP 403), por lo que estos checkpoints son una reproducción independiente y pueden diferir del original en detalles de entrenamiento.
+- Evidential presenta valores atípicos en AuReC bruto (0,82–0,88 frente a 0,814 del artículo) y la accuracy de la semilla 2 (0,80) es específica de esa semilla; la semilla 4 de diagnóstico alcanza 0,904.
+- NatPN invierte la puntuación epistémica: asigna mayor α₀ a entradas OOD y a sus propios errores, con AUROC 0,24–0,27 en OOD cercano pese a mantener accuracy 0,948.
+- SubEnsemble requiere versiones concretas de `probly` (commits `9b35ae48`, `1913590` y `fda32b5`), lo que puede complicar la reproducibilidad si no se fijan esas dependencias.
+- SWAG requiere muestrear con `experiments/cifar10h/swag.py` del repositorio del autor y continuar 40 épocas a lr 0.05 desde la base.
+- El modelo es exclusivamente de visión y clasificación de 10 clases; no sirve para texto, código ni tareas generativas.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías sobre los checkpoints ni sobre su idoneidad en producción.
+- No se documentan sesgos específicos ni tasas de alucinación (no aplica a un clasificador), pero al ser un benchmark de investigación sobre CIFAR-10 no está pensado para despliegue en producción real.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/upsonyeon/probly-cifar10-resnet18-retrained
-- Articulo de referencia: arXiv 2607.14817v2, "Evaluating Epistemic Uncertainty: Beyond OOD Detection and Active Learning"
-- Codigo del benchmark `probly`: referenciado en la model card (commit `fb5e06ec`), sin URL explicita en la informacion disponible
+- Hugging Face: https://huggingface.co/upsonyeon/probly-cifar10-resnet18-retrained
+- Artículo de referencia: arXiv 2607.14817v2, "Evaluating Epistemic Uncertainty: Beyond OOD Detection and Active Learning" (Tabla 10 y Tabla 9)
 - Pool original en W&B: `probly/cifar10-benchmark` (devuelve HTTP 403)
-- Scripts de reproduccion: `reproduce.py`, `train_one.py`, `gpu_data.py` (en el directorio padre del repositorio, sin URL explicita)
+- Paquete `probly`: commit `fb5e06ec` (receta `resnet18_cifar10`); SubEnsemble requiere commits `9b35ae48`, `1913590` y `fda32b5`
+- Scripts en el repositorio: `results/reproduce.py`, `code/train_one.py`, `code/gpu_data.py`, `code/setup_env.sh`, `code/run_pipeline.sh`, `code/modal_app.py`, `results/extensions_summary.md`, `results/extensions.json`, `experiments/cifar10h/swag.py` (repositorio del autor)
+- Figuras de diagnóstico: `results/figures/parity_paper_vs_v2.png`, `results/figures/correlation_regret_ood_sp.png`, `results/figures/evidential_seed_stability.png`, `results/figures/natpn_ood_inversion.png`, `results/figures/cifar10c_shift.png`

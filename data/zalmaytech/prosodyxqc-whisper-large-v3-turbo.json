@@ -5,7 +5,7 @@
   "author": "zalmaytech",
   "url": "https://huggingface.co/zalmaytech/prosodyxqc-whisper-large-v3-turbo",
   "created_at": "2026-12-17T09:18:16.000Z",
-  "updated_at": "2026-12-17T09:20:00.000Z",
+  "updated_at": "2026-12-18T01:00:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1,
+  "downloads_30d": 38,
   "trending_score": 0,
   "parameters": 875317760,
   "parameters_human": "875.3M",

@@ -2,103 +2,103 @@
 
 ## Resumen
 
-APUS-Reflex2.2-Think-M10 es un modelo de decisión y generación de texto de tipo "System-1/System-2 adaptativo" construido sobre el modelo base `apus-ailab/APUS_Reflex2.2` por el usuario gump2049. Se distribuye como un `Qwen3_5ForCausalLM` puro de 27B de parámetros, con pesos fusionados en tres shards que ocupan 50,10 GB en el repositorio, y está pensado para servir con vLLM en FP8.
+APUS-Reflex2.2-Think-M10 es un paquete de despliegue ("serving package") publicado por el usuario gump2049 sobre el modelo base apus-ailab/APUS_Reflex2.2. No es un modelo entrenado desde cero, sino un ajuste fino (finetune) del base orientado a dos funciones: generación de texto conversacional y un servicio de decisión adaptativo independiente, etiquetado por el autor como "decision-model" y "decision-index". El paquete se distribuye con librería vLLM y pesos en safetensors, con un tamaño de repositorio de 55,1 GB.
 
-El modelo incorpora un router metacognitivo denominado `Reflex2.2-M11` (un MLP de 1,33 millones de parámetros y 5,1 MB) que decide, a partir del estado oculto `h_T1` de dimensión 5120 y once estadísticas de incertidumbre, si una consulta requiere un borrador de cadena de pensamiento corta (modo System-2) o puede responderse directamente con el modelo congelado `M00` (modo System-1). Según la model card, solo el 1,06 % de las consultas más difíciles activan el bucle externo, lo que reduce la latencia y evita el "sobrepensamiento" en preguntas simples o subjetivas.
+Su relevancia radica en la propuesta de un flujo de decisión en dos etapas: un lector congelado puntúa las opciones candidatas y, ante peticiones inciertas, un enrutador puede reordenar las opciones, generar un borrador corto y releerlo antes de decidir si lo utiliza. El autor reporta un índice público de 74,45 y un índice bruto de 80,55 en el conjunto de evaluación público 0.3, ejecutado con el motor nativo de un solo proceso y el preset `leaderboard_fast`.
 
-La relevancia del modelo radica en su enfoque de enrutamiento adaptativo entre razonamiento rápido y lento, con una arquitectura de servicios que combina el modelo congelado `M00`, el router `M11`, un generador de borradores `T3-A` y el propio modelo `M10` en vLLM FP8. La model card declara resultados en el índice interno "Full-37 DI 0.3" de 74,47 puntos, con mejoras notables en GPQA, MMLU-Pro, GSM8K y CRUXEval frente al modelo base.
+El modelo declara soporte para inglés y chino, licencia Apache 2.0 y una arquitectura de texto etiquetada como `qwen3_5_text` en los metadatos de Hugging Face. El repositorio tiene un volumen de descargas muy bajo (25) y fecha de creación en diciembre de 2026, por lo que se trata de una publicación reciente y poco validada por la comunidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal `Qwen3_5ForCausalLM` con atención no causal completa (`noncausal_full_attention`) en el componente congelado `M00`; router MLP `Reflex2.2-M11` de 1,33 M de parámetros |
-| Parametros totales | 27B (modelo "Pure-27B" según la model card) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer de texto (etiqueta `qwen3_5_text` en metadatos); detalles internos no disponibles |
+| Parametros totales | No disponible (el recuento de parámetros de Hugging Face no está verificado y el autor no lo declara) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP8 (servido con `vllm serve --quantization fp8`); pesos nativos en BF16 |
-| Idiomas soportados | Chino (zh) e inglés (en) |
+| Tipos de cuantizacion | FP8 (usado en el ejemplo de despliegue con vLLM); no se detallan otras variantes |
+| Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (3 shards, 50,10 GB en BF16) |
+| Formato de pesos | Safetensors (repo de 55,1 GB) |
+| Modelo base | apus-ailab/APUS_Reflex2.2 |
+| Libreria de despliegue | vLLM |
+| Pipeline | text-generation |
+| Tamano del repositorio | 55,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `apus-ailab/APUS_Reflex2.2`, un modelo de 27B de parámetros con arquitectura `Qwen3_5ForCausalLM`. El ajuste se realizó mediante SFT con cadena de pensamiento corta (Short-CoT) con LoRA de rango 32 y posterior DPO on-policy con una recompensa denominada `Reflex2.2-Reward`. Los 288 objetivos LoRA de rango 32 se fusionaron en FP32 y se convirtieron a BF16 mediante streaming, junto con el `lm_head.weight` nativo, dando como resultado un único modelo estándar de tres shards de 50,10 GB.
+La información disponible no detalla la arquitectura interna más allá de la etiqueta `qwen3_5_text` en los metadatos de Hugging Face, que sugiere una familia de transformer de texto tipo Qwen. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo es un finetune del base apus-ailab/APUS_Reflex2.2, según los tags `base_model:finetune`.
 
-El componente diferencial es el router `Reflex2.2-M11`, un MLP de 1,33 millones de parámetros que opera sobre el estado oculto `h_T1` (vector de 5120 dimensiones) y once estadísticas universales de incertidumbre. Se entrenó sobre un pool externo de 18.350 elementos sin solapamiento con el conjunto de evaluación DI 0.3, con validación Leave-Domain-Out que reportó 157 aciertos frente a 17 fallos (ratio 9,24×) y cero regresiones en preguntas subjetivas. El router decide si activar el bucle externo `T3-B`, que genera un borrador corto con vLLM FP8 y lo re-puntúa con el modelo congelado `M00`. La aceptación del borrador requiere tres condiciones: ausencia de repeticiones, margen de re-puntuación mayor o igual a 0,60 y coincidencia del Top-1 entre `Reflex` y `lm_head`. El modelo `M00` emplea micro-batching dinámico con ordenación por longitud en 4D (`max_batch=16`, ventana de 8 ms).
+La innovación técnica destacable es el servicio de decisión adaptativo, que opera con un lector congelado (el modelo base) para puntuar opciones candidatas. El flujo descrito por el autor es: petición -> lector -> enrutador -> primera respuesta; y, en caso de incertidumbre, el enrutador puede (a) comprobar opciones reordenadas, o (b) generar un borrador corto, releerlo y aplicar una comprobación de consistencia antes de decidir si lo usa. El generador fusionado (merged generator) por sí solo ofrece únicamente continuación de texto. El servicio de decisión requiere tanto los pesos fusionados de este repositorio como acceso al modelo base congelado en una revisión concreta.
 
 ## Capacidades
 
-- Generación de texto conversacional en chino e inglés.
-- Razonamiento multi-paso adaptativo mediante enrutamiento System-1/System-2: respuestas directas para consultas simples y borradores de cadena de pensamiento corta para consultas difíciles.
-- Razonamiento matemático y de código, con mejoras declaradas en GSM8K (+12,03) y CRUXEval (+3,89) frente al modelo base.
-- Razonamiento científico y de conocimiento avanzado, con mejoras declaradas en GPQA (+6,12) y MMLU-Pro (+4,03).
-- Modo de "pensamiento" opcional controlado por el router (etiquetas think en el borrador generado por `T3-B`).
-- Compatibilidad con `vllm serve` estándar, incluyendo CUDA Graphs y Prefix Caching.
-- Preset alternativo `pure_2gear` sin `T3-A` para servicio de baja latencia (~100 ms de media, 74,33 en Full-37 DI 0.3).
-- Soporte de herramientas (Tools) y recuperación (Retrieval) según las categorías evaluadas en la model card.
+- Generación de texto conversacional en inglés y chino.
+- Servicio de decisión adaptativo con puntuación de opciones mediante un lector congelado.
+- Reordenación de opciones candidatas para reducir sesgo de posición en preguntas inciertas.
+- Generación de borradores cortos con relectura y comprobación de consistencia antes de adoptarlos.
+- Modo "think" implícito en el nombre del modelo (etiquetas think mencionadas en la denominación), orientado a razonamiento antes de responder.
+- Despliegue mediante vLLM con cuantización FP8 y caché de prefijos.
+- Soporte de servicio en una GPU o en dos GPU (componente de lectura y componente de generación separados).
+- No se documentan capacidades de visión, audio, tool calling ni function calling en la información disponible.
 
 ## Casos de uso
 
-- **Motor de decisión en producción general**: el router `M11` decide en menos de 0,1 ms si una consulta requiere razonamiento extendido, de modo que el 98,9 % de las peticiones se sirven con el modelo congelado `M00` a latencia baja (~91 ms en `T1`, ~100 ms en `pure_2gear`), reservando el bucle externo para el 1,06 % de consultas más difíciles.
-- **Razonamiento matemático y científico de varios pasos**: las mejoras declaradas en GSM8K (+12,03), GPQA (+6,12) y MMLU-Pro (+4,03) lo hacen adecuado para asistentes de resolución de problemas donde el coste de un razonamiento adicional solo se justifica en casos difíciles.
-- **Generación y evaluación de código**: con CRUXEval +3,89 y soporte de tool calling, puede integrarse en pipelines de revisión o generación de código donde se necesite una fase de borrador y verificación.
-- **Atención al cliente multilingüe (zh/en)**: el soporte nativo de chino e inglés y la capacidad conversacional permiten desplegarlo en entornos de atención al cliente bilingües, con respuestas rápidas para consultas frecuentes y razonamiento extendido para casos complejos.
-- **Servicio de baja latencia con el preset `pure_2gear`**: para aplicaciones interactivas donde la latencia media de ~100 ms es crítica, el preset elimina `T3-A` manteniendo una puntuación de 74,33 en Full-37 DI 0.3.
-- **Sistemas de enrutamiento y clasificación de consultas**: el router `M11` puede reutilizarse como componente independiente para clasificar consultas por dificultad o incertidumbre antes de enviarlas a otros modelos o pipelines.
-- **Evaluación y benchmarking interno**: el modelo sirve como referencia para comparar estrategias de razonamiento adaptativo (System-1 vs System-2) en entornos de investigación con vLLM.
+- Evaluación de sistemas de decisión: el paquete permite reproducir el índice público 0.3 (74,45) con el preset `leaderboard_fast` y el motor nativo de un solo proceso, sirviendo como referencia para comparar rutas de inferencia alternativas.
+- Clasificación y selección entre opciones múltiples: el lector congelado puntúa candidatos y el enrutador reordena opciones cuando la confianza es baja, útil en tareas de pregunta de opción múltiple o enrutamiento de intenciones.
+- Asistentes conversacionales bilingües inglés-chino: el modelo declara soporte para ambos idiomas y pipeline conversacional, adecuado para atención al usuario en mercados que requieran los dos idiomas.
+- Generación de borradores con verificación: en flujos donde la precisión importa, el patrón borrador-relectura-consistencia permite descartar respuestas inconsistentes antes de mostrarlas.
+- Despliegue en infraestructura con vLLM: el ejemplo de servicio con `--quantization fp8 --enable-prefix-caching` facilita integrar el modelo en pilas de inferencia existentes basadas en vLLM.
+- Servicio en dos GPU: cuando se dispone de dos GPU compatibles, el componente de lectura y el de generación pueden separarse (`--readout-device cuda:0` y `--vllm-cuda-visible-devices 1`), lo que permite escalar la parte de generación de forma independiente.
+- Investigación sobre inferencia adaptativa: el flujo de decisión documentado (lector, enrutador, reordenación, borrador, relectura) sirve como banco de pruebas para estudiar el coste en latencia frente a la ganancia en precisión.
 
 ## Benchmarks y rendimiento
 
-La model card incluye resultados del índice interno "Full-37 DI 0.3" (n=1, greedy) y mejoras frente al modelo base. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K absolutos) en la información disponible; solo se reportan deltas.
-
-| Metrica | Valor | Delta vs base |
+| Metrica | Valor | Condiciones |
 |---|---|---|
-| Full-37 DI 0.3 | 74,47 | +0,56 |
-| Full Raw | 80,55 | No disponible |
-| Knowledge | 66,16 | No disponible |
-| GPQA | No disponible | +6,12 |
-| MMLU-Pro | No disponible | +4,03 |
-| GSM8K | No disponible | +12,03 |
-| CRUXEval | No disponible | +3,89 |
-| Full-37 DI 0.3 (preset `pure_2gear`) | 74,33 | No disponible |
+| Indice publico (public index) | 74,45 | Conjunto público 0.3, motor nativo de un solo proceso, preset `leaderboard_fast` |
+| Indice bruto (raw index) | 80,55 | Mismas condiciones |
+| Rendimiento privado Full | No disponible | Evaluado por los mantenedores del leaderboard por separado |
+
+El autor advierte que los servicios de despliegue incluidos en el repositorio usan rutas de inferencia distintas a la del motor nativo empleado en la evaluación, por lo que la precisión y la latencia pueden variar respecto a las cifras reportadas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: el modelo completo en BF16 ocupa 50,10 GB en tres shards; en FP8 se reduce aproximadamente a la mitad (~25 GB de pesos), más overhead de KV cache y activaciones.
-- **GPU recomendadas**: la model card indica `1× H200 (141 GB)` o `2× 80 GB` para el servicio completo con todos los componentes (`M00`, `M11`, `T3-A`, `M10`). Un `vllm serve` independiente del modelo `M10` cabe en `1× 80 GB`.
-- **Consumer GPU**: no cabe en GPUs de consumo (RTX 4090 de 24 GB) en BF16; en FP8 el peso (~25 GB) excede igualmente los 24 GB, por lo que no es viable en consumer GPU sin cuantizaciones adicionales no documentadas.
-- **Opciones de despliegue**: `vllm serve --quantization fp8` (compatible con CUDA Graphs y Prefix Caching); preset `pure_2gear` para baja latencia.
-- **Latencia y throughput**: `T1` ~91 ms; `pure_2gear` ~100 ms de media; router `M11` <0,1 ms; micro-batching dinámico con `max_batch=16` y ventana de 8 ms. No se reporta throughput en tokens por segundo.
+- VRAM estimada para inferencia: no disponible de forma fiable. El repositorio ocupa 55,1 GB en safetensors y el ejemplo de despliegue usa cuantización FP8, pero el recuento de parámetros no está verificado y el autor no declara el tamaño del modelo, por lo que no se puede estimar con rigor.
+- GPU recomendadas: no especificadas por el autor. El despliegue requiere un entorno Linux con CUDA y una build compatible de vLLM.
+- Cabe en GPU de consumo: no determinado; dado el tamaño del repositorio (55,1 GB) y la necesidad de cargar además el modelo base congelado para el servicio de decisión, es poco probable que quepa en GPU de consumo de gama media.
+- Opciones de despliegue: vLLM (`vllm serve . --served-model-name APUS-Reflex2.2-Think-M10 --quantization fp8 --enable-prefix-caching`), servicio de decisión con `deploy.sh --preset unified_champion`, y servicio opcional en dos GPU con `serve.py --readout-device cuda:0 --vllm-cuda-visible-devices 1 --vllm-gpu-mem 0.85`.
+- Requisito adicional: el servicio de decisión necesita acceso al modelo base congelado apus-ailab/APUS_Reflex2.2 en la revisión `867cc8c050de230c6529c43bbe63f948db802040`, o una copia local indicada mediante `BASE_MODEL_DIR`.
+- Latencia y throughput: no disponibles. El autor indica que la latencia puede diferir entre rutas de inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base `apus-ailab/APUS_Reflex2.2` es la única referencia directa, con mejoras declaradas de +0,56 en Full-37 DI 0.3 y los deltas por categoría indicados en la sección de benchmarks.
+No se dispone de datos suficientes para una comparativa rigurosa: el autor no publica parámetros, contexto ni resultados de benchmarks estándar, y no se identifican en la información proporcionada modelos directamente comparables de la misma categoría (servicios de decisión adaptativos con lector congelado). Como referencia estructural, el modelo se apoya en el base apus-ailab/APUS_Reflex2.2, del que hereda la arquitectura de texto; cualquier comparación con modelos de la familia Qwen o con otros sistemas de decisión requeriría datos que no están disponibles.
 
-| Modelo | Parametros | Contexto | Full-37 DI 0.3 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Indice publico | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| APUS-Reflex2.2-Think-M10 | 27B | No disponible | 74,47 | Apache 2.0 | Hugging Face (gump2049) |
-| APUS_Reflex2.2 (base) | 27B | No disponible | 73,91 (implícito por delta +0,56) | No disponible | Hugging Face (apus-ailab) |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+| APUS-Reflex2.2-Think-M10 | No disponible | No disponible | 74,45 (publico 0.3) | Apache 2.0 | Hugging Face, vLLM |
+| apus-ailab/APUS_Reflex2.2 (base) | No disponible | No disponible | No disponible | No disponible en la informacion | Hugging Face |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- **Idiomas**: solo chino e inglés; no hay soporte declarado para español ni otros idiomas.
-- **Contexto**: la longitud de contexto no se especifica en la información disponible, lo que impide planificar despliegues con ventanas largas.
-- **Riesgo de alucinación**: no se documentan tasas de alucinación ni evaluaciones de fidelidad; como modelo de 27B con razonamiento, mantiene el riesgo habitual de generar contenido plausible pero incorrecto.
-- **Complejidad operativa**: el servicio completo requiere coordinar cuatro componentes (`M00`, `M11`, `T3-A`, `M10`) y un presupuesto de hardware de `1× H200` o `2× 80 GB`; el despliegue simplificado en `1× 80 GB` solo cubre `vllm serve` del modelo `M10`.
-- **Benchmarks internos**: las puntuaciones reportadas corresponden a un índice propietario ("Full-37 DI 0.3") con n=1 greedy, no a benchmarks estándar de la comunidad; la comparabilidad con otros modelos es limitada.
-- **Licencia**: Apache 2.0 permite uso comercial, pero el modelo base `apus-ailab/APUS_Reflex2.2` debe verificarse por separado en cuanto a sus condiciones.
-- **Madurez**: el repositorio tiene 1 descarga y 0 likes en el momento de la consulta, lo que indica un modelo recién publicado y sin validación externa.
-- **Router metacognitivo**: el umbral de aceptación (margen ≥ 0,60) y el ratio 9,24× provienen de validación Leave-Domain-Out del autor; en dominios fuera de la distribución de entrenamiento el comportamiento del router no está garantizado.
+- El recuento de parámetros de Hugging Face no está verificado y el autor no declara el tamaño del modelo; no debe inferirse VRAM ni tamaño de pesos a partir de él.
+- El servicio de decisión requiere cargar tanto los pesos fusionados como el modelo base congelado, lo que duplica los requisitos de almacenamiento y memoria respecto a un despliegue de solo generación.
+- Las cifras de evaluación (74,45 y 80,55) corresponden al motor nativo de un solo proceso con el preset `leaderboard_fast`; los servicios incluidos usan otras rutas de inferencia y pueden ofrecer precisión y latencia distintas.
+- El rendimiento en el conjunto privado Full lo evalúan los mantenedores del leaderboard por separado y no está disponible.
+- Solo se declaran inglés y chino como idiomas soportados; no hay información sobre cobertura de otros idiomas.
+- No se documentan capacidades de tool calling, function calling, visión ni audio.
+- La licencia Apache 2.0 permite uso comercial, pero deben revisarse `LICENSE` y `THIRD_PARTY_NOTICES` del repositorio para las atribuciones de terceros.
+- El repositorio tiene muy poca tracción (25 descargas, 0 likes) y es reciente, por lo que no existe validación independiente de la comunidad.
+- El autor recomienda usar el servicio solo en loopback para pruebas locales y establecer `APUS_TOKEN` de forma privada en servidor y cliente.
+- No se especifican sesgos conocidos ni tasas de alucinación; al ser un finetune de un base con datos de entrenamiento no documentados, el riesgo de alucinación no puede acotarse.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gump2049/APUS-Reflex2.2-Think-M10
+- Modelo en Hugging Face: https://huggingface.co/gump2049/APUS-Reflex2.2-Think-M10
+- Paquete de decisión independiente: https://huggingface.co/gump2049/APUS-Reflex-2.2-Think
+- Guía de evaluación (dataset): https://huggingface.co/datasets/gump2049/APUS-Reflex-2.2-Think-Eval
 - Modelo base: https://huggingface.co/apus-ailab/APUS_Reflex2.2
-- Diagrama de arquitectura (SVG): assets/reflex22-think-m10-architecture.svg
-- Diagrama de arquitectura (Excalidraw): assets/reflex22-think-m10-architecture.excalidraw
-- Diagrama de arquitectura (Mermaid): assets/reflex22-think-m10-architecture.mmd
-- Diagrama de entrenamiento (SVG): assets/reflex22-training-and-tracks.svg
-- Diagrama de entrenamiento (Excalidraw): assets/reflex22-training-and-tracks.excalidraw
-- Diagrama de entrenamiento (Mermaid): assets/reflex22-training-and-tracks.mmd
+- Revisión concreta del base congelado: https://huggingface.co/apus-ailab/APUS_Reflex2.2/tree/867cc8c050de230c6529c43bbe63f948db802040
+- Diagrama de flujo de decisión (archivo del repo): `assets/reflex22-think-m10-architecture.mmd`

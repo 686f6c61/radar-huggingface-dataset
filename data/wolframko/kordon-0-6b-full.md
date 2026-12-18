@@ -2,108 +2,107 @@
 
 ## Resumen
 
-Kordon-0.6B-Full es un modelo de detección de información personal identificable (PII) y secretos, desarrollado por Roman Khomutov en el contexto de la infraestructura de IA de producción de Winvestor. Se trata de un ajuste fino completo de una arquitectura Qwen3.5 Hybrid bidireccional de 12 capas, compuesta por 6 bloques GatedDeltaNet y 6 bloques de atención GQA, con 239,3 millones de parámetros no de embedding, a la que se añade una capa lineal de decodificación BIOES-CRF. El modelo se ha destilado 1:1 a partir de un ensemble profesor de 9B con tres arquitecturas distintas (Kordon-3Ens), lo que permite trasladar la precisión de un sistema grande a un detector compacto apto para CPU.
+Kordon-0.6B-Full es un modelo de deteccion de informacion personal identificable (PII) y secretos, especializado en etiquetado de secuencias (token classification con esquema BIOES), desarrollado por Roman Khomutov (Winvestor) y Artem Parshin (DSTU). Parte de `perplexity-ai/pplx-embed-v2-late-0.6b` como modelo base y ha sido sometido a un ajuste fino completo de sus 12 capas, combinando 6 capas GatedDeltaNet con 6 capas GQA (arquitectura hibrida Qwen3.5) y una capa CRF lineal sobre salidas BIOES. Cuenta con 239,3 millones de parametros no de embedding.
 
-La relevancia del modelo reside en su perfil de despliegue: alcanza un 97,70 % de Macro AnyF1 en GPU con BF16 calibrado y un 97,28 % en CPU con cuantización Q8_G128 (480 MiB), con latencias de 22,3 ms por documento a 32 hilos y un throughput de 2.023 tokens por segundo en 20 núcleos Broadwell. Esto lo sitúa como una alternativa práctica para guardrails de privacidad en entornos sin GPU, donde otros detectores basados en transformers grandes resultan inviables por coste o latencia.
+El modelo se ha destilado 1:1 de un ensamblado docente de 9B con tres arquitecturas (`Kordon-3Ens`) y esta disenado para servir como guardrail de privacidad en pipelines de produccion, tanto en GPU como en CPU sin VRAM mediante kernels AVX2. Su relevancia actual radica en que ofrece deteccion de PII en ruso e ingles con una latencia de 22,3 ms por documento en CPU (32 hilos) y un rendimiento cercano al de modelos mucho mayores: 97,70% Macro AnyF1 en BF16 calibrado y 97,28% en cuantizacion Q8_G128.
 
-El modelo forma parte de una familia más amplia (Kordon-Probe-12M, Kordon-Shared128, Kordon-MoE-GRPO, entre otros) y se apoya en el corpus bilingüe ruso/inglés Kordon-Corpus-159K, con 167.230 documentos y 18 clases de PII etiquetadas con 73 etiquetas BIOES. Su licencia Apache 2.0 facilita la integración comercial.
+La familia Kordon incluye variantes como `Kordon-Probe-12M`, `Kordon-Shared128`, `Kordon-MoE-GRPO` y el corpus `Kordon-Corpus-159K`, lo que permite elegir el compromiso entre huella de memoria, latencia y precision segun el escenario de despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 Hybrid bidireccional (6 GatedDeltaNet + 6 GQA) + capa lineal BIOES-CRF |
-| Parametros totales | 239,3 M no de embedding (12 capas); tamano de repo 1,9 GB |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, Q8_G128 (480 MiB), Q4_G128 (366 MiB); formatos propietarios `.pplxbin` para CPU |
-| Idiomas soportados | ruso (ru), inglés (en) |
+| Arquitectura | Transformer hibrido Qwen3.5: 12 capas (6 GatedDeltaNet + 6 GQA) + capa CRF lineal BIOES |
+| Parametros totales | 239,3 M no de embedding (tamano de repo 1,9 GB en BF16) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16, Q8_G128 (480 MiB), Q4_G128 (366 MiB) en formato `.pplxbin` para motor CPU AVX2 |
+| Idiomas soportados | Ruso (ru) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 1,9 GB) y `.pplxbin` para el motor KordonCPU |
+| Formato de pesos | `.pplxbin` (motor propio `KordonCPU`); pesos BF16 en el repo (1,9 GB) |
+| Tarea | Token classification (NER / deteccion de PII y secretos, 73 etiquetas BIOES, 18 clases de PII) |
 | Modelo base | perplexity-ai/pplx-embed-v2-late-0.6b |
-| Tarea | token-classification (NER / detección de PII y secretos) |
-| Dataset de entrenamiento | wolframko/Kordon-Corpus-159K (167.230 documentos, 18 clases PII, 73 etiquetas BIOES) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `perplexity-ai/pplx-embed-v2-late-0.6b`, un encoder híbrido que combina 6 capas de GatedDeltaNet (atención lineal con estado recurrente) y 6 capas de atención GQA. Sobre esa base se realiza un ajuste fino completo y se añade una cabeza CRF lineal con esquema BIOES para la decodificación de secuencias de etiquetas, lo que impone coherencia estructural en las entidades detectadas (evita transiciones inválidas entre etiquetas). El resultado es un detector bidireccional de 239,3 M de parámetros no de embedding.
+Kordon-0.6B-Full emplea una arquitectura hibrida bidireccional de 12 capas basada en Qwen3.5, con 6 capas GatedDeltaNet (atencion lineal con estado recurrente) y 6 capas GQA (Grouped Query Attention), rematada por una capa CRF lineal que modela transiciones entre etiquetas BIOES. Esta combinacion permite procesar secuencias completas de documento con coste O(T·L) y mantener coherencia en las etiquetas de entidades, algo critico en deteccion de PII donde las fronteras de las entidades importan.
 
-El entrenamiento se basa en destilación 1:1 desde un ensemble profesor de 9B con tres arquitecturas (Kordon-3Ens), compuesto por Kordon-Teacher-9B (pplx-9b Hybrid con LoRA r=64 y CRF), Kordon-Teacher-BGE (BAAI/bge-m3 con CRF) y un tercer componente ponderado. El corpus Kordon-Corpus-159K se describe como un conjunto bilingüe RU/EN "curado por LLM" con protocolo de estricta no filtración (Strict 0-leakage). No se detalla en la información disponible el número exacto de tokens de entrenamiento ni la composición precisa del dataset más allá de las 18 clases de PII y las 73 etiquetas BIOES.
-
-La innovación técnica destacable es la combinación de arquitectura híbrida (DeltaNet + GQA) con CRF y un motor de inferencia CPU propio (KordonCPU) con kernels AVX2, que permite servir el modelo sin VRAM. El autor advierte que el ajuste fino completo pierde 2,63 puntos porcentuales bajo cuantización ingenua de 4 bits (95,07 %), por lo que recomienda Q8_G128 o el modelo Kordon-Probe-12M Q4 para producción en 4 bits.
+El entrenamiento consistio en un ajuste fino completo (full fine-tuning) destilado 1:1 del ensamblado docente de 9B con tres arquitecturas (`Kordon-3Ens`, que combina `Kordon-Teacher-9B`, `Kordon-Teacher-BGE` y otros). El corpus de entrenamiento es `Kordon-Corpus-159K` (167.230 documentos en parquet, bilingue RU/EN, 18 clases de PII, 73 etiquetas BIOES, con protocolo estricto de cero fugas). No se especifican en la informacion disponible el numero exacto de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO; si se documenta que la variante `Kordon-MoE-GRPO` emplea GRPO a nivel de documento, pero no se indica que Kordon-0.6B-Full lo use. Una innovacion destacable es el uso de kernels AVX2 especificos para CPU y la calibracion post-entrenamiento de umbrales que reduce la tasa de falsos positivos en modo raw.
 
 ## Capacidades
 
-- Detección de PII en texto: identificación de 18 clases de entidades personales (nombres, direcciones, identificadores, etc.) con etiquetado BIOES.
-- Detección de secretos: claves, tokens y credenciales, con resultados reportados de 98,6 % de F1 y 0,0 % de falsos positivos en el conjunto eGemma Secrets.
-- Reconocimiento de entidades nombradas (NER) bilingüe ruso/inglés.
-- Clasificación a nivel de token con decodificación CRF, que garantiza secuencias de etiquetas válidas.
-- Modo de calibración para reducir falsos positivos (Macro CleanFPR del 1,38 % en modo raw sin calibrar).
-- Inferencia en CPU sin VRAM mediante el motor KordonCPU con kernels AVX2.
-- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas, visión, tool calling ni agentes; es un modelo exclusivamente discriminativo de etiquetado de tokens.
+- Deteccion de PII y secretos en texto en ruso e ingles con etiquetado BIOES de 73 etiquetas y 18 clases de PII.
+- Clasificacion de entidades nombradas (NER) orientada a privacidad: nombres, direcciones, telefonos, correos, identificadores, credenciales, claves API y secretos.
+- Modo calibrado que reduce la tasa de falsos positivos (1,38% Macro CleanFPR en modo raw BF16).
+- Inferencia en GPU (BF16) y en CPU sin VRAM mediante motor `KordonCPU` con kernels AVX2.
+- Cuantizacion Q8_G128 con perdida minima (-0,42 pp respecto a BF16) y Q4_G128 con mayor degradacion (-2,63 pp).
+- Soporte de procesamiento a nivel de documento con CRF para coherencia de etiquetas.
+- No dispone de generacion de texto, razonamiento generativo, tool calling, capacidades de agente ni vision: es un modelo discriminativo de etiquetado de tokens.
 
 ## Casos de uso
 
-- Guardrail de privacidad en pipelines de LLM: el modelo se interpone entre el usuario y el modelo generativo para enmascarar o bloquear PII antes de enviar el prompt a un proveedor externo; su latencia de 22,3 ms por documento a 32 hilos lo hace viable en línea.
-- Redacción de documentos antes de almacenamiento: se aplica sobre logs, tickets de soporte o correos para anonimizar nombres, direcciones e identificadores antes de persistirlos, cumpliendo requisitos de protección de datos.
-- Detección de fugas de secretos en repositorios y CI/CD: se ejecuta como paso de pre-commit o en el pipeline para bloquear commits que contengan claves o tokens, con 0,0 % de FPR reportado en el conjunto de secretos.
-- Cumplimiento normativo en atención al cliente: análisis de conversaciones multi-turno en ruso e inglés para localizar datos personales y generar informes de exposición, desplegado en CPU sin coste de GPU.
-- Enmascaramiento en bases de datos y exportaciones: procesamiento por lotes de grandes volúmenes de documentos (167.230 documentos en el corpus de referencia) con cuantización Q8 en servidores sin acelerador.
-- Moderación y auditoría de contenido generado: revisión de salidas de modelos para detectar PII filtrada antes de publicarlas, con el modo calibrado para minimizar falsos positivos en producción.
-- Procesamiento en el borde o entornos air-gapped: al caber en 366-480 MiB y funcionar sin GPU, puede desplegarse en contenedores ligeros o dispositivos con CPU AVX2 donde no hay acceso a aceleradores.
+- Guardrail de privacidad en pipelines de LLM: antes de enviar prompts a un modelo generativo, Kordon-0.6B-Full detecta y enmascara PII y secretos en la entrada, con 97,70% Macro AnyF1 en BF16 calibrado y 1,38% de falsos positivos en modo raw.
+- Redaccion de documentos en atencion al cliente: el modelo etiqueta nombres, telefonos, direcciones y correos en transcripciones bilingues RU/EN para cumplir con normativas de proteccion de datos antes de almacenar o analizar.
+- Escaneo de secretos en repositorios y logs: con 73 etiquetas BIOES y deteccion especifica de secretos (eGemma Secrets 98,6% con 0,0% FPR en Q8), se integra en hooks de pre-commit o en ingesta de logs para bloquear credenciales expuestas.
+- Procesamiento en servidores sin GPU: el motor CPU AVX2 con Q8_G128 (480 MiB) procesa documentos en 22,3 ms a 32 hilos y 2.023 tok/s en 20 nucleos Broadwell, adecuado para entornos enterprise con CPU exclusivamente.
+- Analisis de documentos legales y medicos: la capa CRF y el procesamiento a nivel de documento permiten extraer entidades sensibles en contratos o historiales con coherencia de fronteras, usando el modo calibrado para minimizar falsos positivos.
+- Enriquecimiento de datasets para anonimizacion: el modelo puede etiquetar corpus RU/EN masivos antes de entrenar modelos generativos, aprovechando su throughput en CPU para lotes grandes sin coste de GPU.
+- Filtrado en tiempo real de formularios y chats: con latencia de decenas de milisegundos en CPU, se puede desplegar como microservicio de token classification que valide entradas de usuario antes de persistirlas.
 
 ## Benchmarks y rendimiento
 
-| Precisión / modo | Huella | CastelStudio RU | eGemma Secrets | Hivetrace | RedMadRobot | Macro AnyF1 |
+| Precision / Modo | Huella | CastelStudio RU | eGemma Secrets | Hivetrace | RedMadRobot | Macro AnyF1 |
 |---|---:|---|---|---|---|---:|
-| BF16 GPU (raw) | 942 MB | 99,0 / 8,2 / 0,0 | 98,6 / 2,8 / 0,0 | 95,9 / 8,6 / 0,3 | 91,4 / 16,9 / 5,2 | 96,22 % (1,38 % FPR) |
-| BF16 GPU (calibrado) | 942 MB | 99,7 / 0,5 / 5,0 | 98,6 / 2,1 / 0,0 | 97,6 / 4,0 / 1,6 | 94,9 / 6,1 / 8,6 | 97,70 % (94,38 % Strict) |
-| Q8_G128 CPU | 480 MiB | 99,7 / 0,5 / 5,0 | 98,6 / 2,1 / 0,0 | 97,5 / 4,1 / 1,6 | 93,3 / 11,1 / 11,7 | 97,28 % (−0,42 pp) |
-| Q4_G128 CPU | 366 MiB | 98,1 / 11,4 / 12,5 | 98,3 / 2,8 / 0,0 | 94,8 / 9,8 / 2,9 | 89,1 / 22,3 / 11,3 | 95,07 % (−2,63 pp) |
+| BF16 GPU (raw) | 942 MB | 99,0 / 8,2 / 0,0 | 98,6 / 2,8 / 0,0 | 95,9 / 8,6 / 0,3 | 91,4 / 16,9 / 5,2 | 96,22% (1,38% FPR) |
+| BF16 GPU (calibrado) | 942 MB | 99,7 / 0,5 / 5,0 | 98,6 / 2,1 / 0,0 | 97,6 / 4,0 / 1,6 | 94,9 / 6,1 / 8,6 | 97,70% (94,38% Strict) |
+| Q8_G128 CPU (`KordonCPU`) | 480 MiB | 99,7 / 0,5 / 5,0 | 98,6 / 2,1 / 0,0 | 97,5 / 4,1 / 1,6 | 93,3 / 11,1 / 11,7 | 97,28% (-0,42 pp) |
+| Q4_G128 CPU (`KordonCPU`) | 366 MiB | 98,1 / 11,4 / 12,5 | 98,3 / 2,8 / 0,0 | 94,8 / 9,8 / 2,9 | 89,1 / 22,3 / 11,3 | 95,07% (-2,63 pp) |
 
-Cada celda de los conjuntos de evaluación muestra precisión / recall / FPR según la model card. Latencias CPU reportadas: 22,3 ms a 32 hilos, 31,9 ms a 64 hilos y 63,3 ms a 128 hilos, con 2.023 tokens por segundo en 20 núcleos Broadwell.
+Los valores por dataset se presentan como tres cifras separadas por barras (presumiblemente precision/recall/FPR u otra metrica triple, no especificada en la informacion disponible). No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, dado que el modelo es de token classification y no generativo.
+
+Rendimiento de latencia en CPU (Q4_G128, `kordon_06b_full_q4.pplxbin`, 366 MiB): 22,3 ms a 32 hilos, 31,9 ms a 64 hilos y 63,3 ms a 128 hilos; 2.023 tok/s en 20 nucleos Broadwell.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en BF16: aproximadamente 942 MB de pesos, más overhead de activaciones; cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- GPU recomendadas: cualquier GPU con soporte BF16 (RTX 30xx/40xx, A100, H100); no requiere memoria significativa.
-- CPU sin GPU: modo 0-VRAM con el motor KordonCPU y kernels AVX2; Q8_G128 ocupa 480 MiB y Q4_G128 366 MiB en RAM.
-- Cabe en GPU consumer: sí, en cualquier tarjeta con 4 GB o más, e incluso en CPU de servidor estándar.
-- Opciones de despliegue: motor propietario KordonCPU (`.pplxbin`), y en GPU el stack estándar de transformers con los pesos safetensors; no se documenta soporte explícito para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 22,3 ms por documento a 32 hilos en CPU AVX2; 2.023 tok/s en 20 núcleos Broadwell.
+- GPU: BF16 requiere aproximadamente 942 MB de VRAM (pesos) mas overhead de activaciones; cabe en cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4090, etc.) con margen amplio.
+- CPU: modo 0-VRAM con motor `KordonCPU` y kernels AVX2; Q8_G128 ocupa 480 MiB de RAM y Q4_G128 ocupa 366 MiB.
+- GPUs recomendadas: A100, H100 o RTX 4090 para maximo throughput; cualquier GPU con al menos 2 GB de VRAM libre es suficiente para BF16.
+- Despliegue: motor propio `KordonCPU` (AVX2) para CPU; en GPU se puede servir con frameworks estandar de transformers/token-classification (no se detallan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible).
+- Latencia y throughput: 22,3 ms por documento a 32 hilos en CPU (Q4_G128); 2.023 tok/s en 20 nucleos Broadwell. No se proporcionan cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Huella | Macro AnyF1 | Licencia | Despliegue |
-|---|---|---|---:|---:|---|---|
-| Kordon-0.6B-Full | Qwen3.5 Hybrid + CRF | 239,3 M act. | 480 MiB Q8 | 97,70 % (BF16) / 97,28 % (Q8) | Apache 2.0 | GPU / CPU AVX2 |
-| Kordon-Probe-12M | pplx-0.6b congelado + BiGRU+CRF | 12,5 M cabeza | 372 MiB Q4 | 97,80 % (BF16) / 97,55 % (Q4) | Apache 2.0 | GPU compartida / CPU |
-| Kordon-MoE-GRPO | MoE disperso + GRPO | 50 M activos | 1.016 MiB Q4_0 | 97,03 % solo / 97,10 % híbrido | Apache 2.0 | CPU 0-VRAM |
-| Kordon-Teacher-9B | pplx-9b Hybrid LoRA + CRF | 9B (adaptador 307 MB) | no disponible | 97,73 % | Apache 2.0 | GPU (profesor) |
+| Modelo | Arquitectura / Rol | Huella | Macro AnyF1 | Modo de servicio |
+|---|---|---:|---:|---|
+| Kordon-0.6B-Full | Full FT 12 capas Qwen3.5 Hybrid + CRF | 239M act. / 480 MiB Q8 / 366 MiB Q4 | 97,70% (BF16) / 97,28% (CPU Q8) | GPU / CPU AVX2 |
+| Kordon-Probe-12M | Frozen pplx-0.6b + 2 capas BiGRU+CRF | 12,5 MB head / 372 MiB CPU Q4 | 97,80% (BF16) / 97,55% (CPU Q4) | GPU compartida / CPU 0-VRAM |
+| Kordon-Shared128 | Frozen 128-d L2-norm late-int BiGRU+CRF | 3,9 MB head | 96,83% (0.6B) / 95,80% (9B zero-shot) | Head compartida 0.6B/9B |
+| Kordon-MoE-GRPO | MoE disperso 50M activos + Doc-Level GRPO | 1.016 MiB CPU Q4_0 | 97,03% solo / 97,10% hibrido | CPU 0-VRAM |
 
-Dentro de la familia Kordon, el modelo Full ofrece la menor latencia CPU (22,3 ms) a costa de una huella mayor que Probe-12M y una precisión ligeramente inferior en Q4. No se dispone de comparación con detectores PII externos en la información proporcionada.
+Frente a `Kordon-Probe-12M`, Kordon-0.6B-Full ofrece un rendimiento ligeramente inferior en BF16 (97,70% frente a 97,80%) pero una latencia CPU mucho menor (22,3 ms frente a 26,8-59,7 ms) y mejor comportamiento en Q8 (97,28% frente a 97,55% en Q4 del Probe). Frente a `Kordon-MoE-GRPO`, el modelo denso obtiene mejor precision (97,70% frente a 97,03%) a cambio de una huella menor en Q8 (480 MiB frente a 1.016 MiB). No se dispone de comparativas con modelos externos de deteccion de PII en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre ruso e inglés; no se documenta soporte para castellano ni otras lenguas.
-- Es un modelo discriminativo de etiquetado de tokens: no genera texto ni razona, por lo que no sirve para tareas generativas.
-- La cuantización ingenua a 4 bits degrada la precisión en 2,63 pp (95,07 %); para producción en 4 bits el autor recomienda Q8_G128 o Kordon-Probe-12M Q4.
-- El modo raw sin calibrar presenta un FPR de hasta el 5,2 % en RedMadRobot; es necesario aplicar la calibración para reducir falsos positivos.
-- No se detalla la composición exacta del corpus de entrenamiento ni el número de tokens, lo que dificulta evaluar sesgos de dominio.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de falsos positivos y negativos en la detección de entidades, especialmente en dominios distintos a los de evaluación (CastelStudio, eGemma, Hivetrace, RedMadRobot).
-- El despliegue en CPU depende del motor propietario KordonCPU y de kernels AVX2; no hay soporte documentado para runtimes estándar como llama.cpp u Ollama.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las obligaciones de atribución y las condiciones de los datos de entrenamiento.
-- El modelo se publicó en diciembre de 2026 con 0 descargas y 0 likes, por lo que carece de validación independiente de la comunidad.
+- Solo soporta ruso e ingles; no se ha validado en otros idiomas.
+- La cuantizacion Q4_G128 degrada el rendimiento en 2,63 pp (95,07% Macro AnyF1); para produccion en 4 bits se recomienda `Kordon-Probe-12M Q4` (97,55%) en lugar de este modelo.
+- El modo raw BF16 presenta 1,38% de Macro CleanFPR; es necesario aplicar la calibracion para reducir falsos positivos.
+- La longitud de contexto no esta documentada en la informacion disponible, lo que limita el diseno de pipelines con documentos muy largos.
+- Riesgo de alucinacion de entidades: como todo modelo de token classification, puede etiquetar falsos positivos en texto ambiguo o dominios no cubiertos por el corpus de entrenamiento.
+- No es un modelo generativo: no puede explicar sus decisiones ni generar texto; solo emite etiquetas BIOES.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base (`perplexity-ai/pplx-embed-v2-late-0.6b`) puede tener condiciones propias que conviene revisar antes de desplegar en produccion.
+- El formato `.pplxbin` es propietario del motor `KordonCPU`; la portabilidad a otros runtimes no esta documentada.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, por lo que no existe validacion independiente de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wolframko/Kordon-0.6B-Full
 - Modelo base: https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b
-- Dataset Kordon-Corpus-159K: https://huggingface.co/datasets/wolframko/Kordon-Corpus-159K
-- Kordon-Probe-12M: https://huggingface.co/wolframko/Kordon-Probe-12M
-- Kordon-Shared128: https://huggingface.co/wolframko/Kordon-Shared128
-- Kordon-MoE-GRPO: https://huggingface.co/wolframko/Kordon-MoE-GRPO
-- Kordon-Teacher-9B: https://huggingface.co/wolframko/Kordon-Teacher-9B
-- Kordon-Teacher-BGE: https://huggingface.co/wolframko/Kordon-Teacher-BGE
-- Paper técnico: https://huggingface.co/wolframko/Kordon-Probe-12M/blob/main/paper/kordon_paper.pdf
+- Dataset: https://huggingface.co/datasets/wolframko/Kordon-Corpus-159K
+- Variante Kordon-Probe-12M: https://huggingface.co/wolframko/Kordon-Probe-12M
+- Variante Kordon-Shared128: https://huggingface.co/wolframko/Kordon-Shared128
+- Variante Kordon-MoE-GRPO: https://huggingface.co/wolframko/Kordon-MoE-GRPO
+- Variante Kordon-Teacher-9B: https://huggingface.co/wolframko/Kordon-Teacher-9B
+- Variante Kordon-Teacher-BGE: https://huggingface.co/wolframko/Kordon-Teacher-BGE
+- Paper tecnico: https://huggingface.co/wolframko/Kordon-Probe-12M/blob/main/paper/kordon_paper.pdf
+- Perfil del autor colaborador: https://huggingface.co/apararti
 - Winvestor: https://winvestor.ru/

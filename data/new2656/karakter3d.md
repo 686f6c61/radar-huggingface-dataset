@@ -2,87 +2,85 @@
 
 ## Resumen
 
-Karakter3d es un modelo 3D en formato glTF Binary (.glb) alojado en Hugging Face por el usuario new2656. No se trata de un modelo de lenguaje ni de un modelo generativo de pesos entrenados en el sentido habitual, sino del artefacto de salida de un pipeline de image-to-3D basado en TRELLIS: a partir de una unica fotografia se ha generado una malla de personaje con textura embebida, pensada para su uso directo en motores de videojuegos y herramientas de renderizado en tiempo real.
+karakter3d es una coleccion de modelos 3D game-ready publicada por el usuario new2656 en Hugging Face. No se trata de un modelo de lenguaje ni de una red neuronal entrenada de forma convencional, sino de un conjunto de mallas 3D en formato GLB generadas mediante TRELLIS (image-to-3D) y procesadas con rembg para eliminar el fondo de las texturas. La coleccion incluye dos personajes: uno principal con textura de 2048 px y 4,6 MB de peso, y un segundo personaje de playa con textura de 1024 px y 1,4 MB, acompanados de renders turntable de 512 px con 8 fotogramas por modelo.
 
-El repositorio tiene un tamano de 0.0 GB y el archivo principal (`model.glb`) ocupa aproximadamente 1.9 MB, con una textura embebida de 1024 px. La licencia declarada es MIT, lo que permite uso comercial y modificacion, aunque el autor no especifica la procedencia de la imagen de entrada ni los terminos del pipeline TRELLIS empleado mas alla de indicar que este es "MIT lisanslı" (con licencia MIT).
-
-La relevancia de esta ficha es limitada desde el punto de vista de evaluacion de modelos de IA: no hay pesos, no hay arquitectura documentada, no hay benchmarks ni model card tecnica. Se trata de un asset 3D publicado como repositorio de modelo, y esta ficha debe interpretarse como tal, no como la de un modelo de aprendizaje automatico evaluable.
+El modelo resulta relevante para desarrolladores de videojuegos y creadores de contenido que necesitan activos 3D listos para usar en motores como Unity, Unreal, Godot o Blender, asi como en visores web basados en three.js o model-viewer. Al estar distribuido bajo licencia MIT, permite uso comercial sin restricciones, lo que lo hace atractivo para prototipado rapido y proyectos indie. Sin embargo, el repositorio no contiene pesos de red neuronal, tokenizadores ni configuracion de inferencia, por lo que no es un modelo ejecutable en el sentido habitual de la plataforma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (artefacto 3D generado con pipeline TRELLIS image-to-3D) |
-| Parametros totales | no disponible (no es un modelo con pesos publicados) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (activo 3D generado con TRELLIS image-to-3D, no es un modelo de red neuronal desplegable) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | glTF Binary (.glb), aproximadamente 1.9 MB, textura embebida de 1024 px |
+| Formato de pesos | GLB (mallas 3D) y JPG (renders turntable) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre arquitectura de red, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO) para este repositorio. El autor indica unicamente que el asset se genero con TRELLIS, un pipeline de image-to-3D, y que dicho pipeline tiene licencia MIT. No se documenta la imagen de entrada, el numero de pasos de muestreo, la resolucion de la malla, el numero de vertices o caras, ni si se aplico algun post-procesado de retopologia o bakeo de texturas.
+El contenido del repositorio no corresponde a un modelo de lenguaje ni a una red neuronal con pesos entrenados. Segun la model card, los activos 3D se generaron mediante TRELLIS, un sistema image-to-3D que convierte imagenes en mallas 3D texturizadas, combinado con rembg para la eliminacion de fondos. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo tecnicas de ajuste como RLHF o DPO, porque no aplica a este tipo de artefacto.
 
-El unico dato tecnico verificable es el formato de salida: glTF Binary con textura embebida a 1024 px, lo que sugiere una malla de complejidad moderada orientada a visualizacion en tiempo real. No hay informacion sobre si la malla incluye esqueleto (rig), pesos de skinning, morph targets o animaciones, aspectos criticos para catalogar el asset como "game-ready" mas alla del tag declarado.
+La innovacion tecnica destacable es el uso de un pipeline image-to-3D para producir personajes game-ready con texturas de 2048 px y 1024 px, optimizados para motores de videojuegos. El repositorio incluye renders turntable de 512 px con 8 fotogramas por modelo para previsualizacion. El tamano total del repositorio es de 0,0 GB segun los metadatos de Hugging Face, lo que sugiere que los archivos son ligeros o que el indice de tamano no se ha actualizado correctamente.
 
 ## Capacidades
 
-- Generacion de un asset 3D texturizado a partir de una unica fotografia, segun declara el autor.
-- Exportacion en formato glTF Binary (.glb) con textura embebida de 1024 px.
-- Visualizacion previa integrada en Hugging Face al hacer clic en `model.glb`.
-- Uso previsto en Unity, Unreal, Godot, Blender y visores web (three.js, model-viewer).
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingues ni modos especiales, por no tratarse de un modelo de lenguaje.
-- No se confirma la presencia de rig, animaciones, LODs ni materiales PBR mas alla de la textura base.
+- Generacion de activos 3D game-ready en formato GLB con texturas de 2048 px y 1024 px.
+- Eliminacion automatica de fondos mediante rembg en las texturas generadas.
+- Compatibilidad declarada con Unity, Unreal, Godot, Blender, three.js y model-viewer.
+- Previsualizacion 3D integrada en Hugging Face al hacer clic en el archivo `model.glb`.
+- Renders turntable de 512 px con 8 fotogramas por modelo para revision visual.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes, multilingue ni thinking mode, porque no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Prototipado rapido en Unity: importar el `.glb` directamente en el editor para disponer de un personaje texturizado en una escena de prueba, gracias al soporte nativo de glTF en Unity y al tamano reducido del archivo (~1.9 MB).
-- Bloqueo de escenas en Unreal Engine: usar el asset como placeholder de personaje en blockouts, ya que el formato glTF se importa sin conversion previa y la textura embebida evita gestionar materiales externos.
-- Previsualizacion web con three.js o model-viewer: cargar el `.glb` en una pagina para mostrar el personaje en un visor interactivo, aprovechando que el archivo es autocontenido y ligero.
-- Iteracion de arte conceptual en Blender: importar la malla como base para retopologia manual o esculpido posterior, dado que el pipeline TRELLIS produce mallas densas que suelen requerir limpieza.
-- Pruebas de pipeline de importacion en Godot: validar el flujo de carga de glTF con texturas embebidas en un proyecto de prueba antes de integrar assets definitivos.
-- Referencia para evaluacion de pipelines image-to-3D: comparar visualmente la calidad de malla y textura frente a otros assets generados con TRELLIS u otras herramientas, siempre que se documente la imagen de entrada (no incluida en el repo).
+- Prototipado rapido en Unity o Unreal: importar `model.glb` directamente como personaje jugable o NPC en una escena de prueba, aprovechando que el activo ya viene texturizado y con fondo limpio.
+- Visores web interactivos: cargar el GLB en three.js o model-viewer para mostrar personajes 3D en una pagina de producto o portafolio sin necesidad de pipeline de conversion.
+- Escenas de Blender para previsualizacion: usar los renders turntable de 512 px como referencia de iluminacion y composicion antes de integrar la malla en una escena mayor.
+- Assets para juegos indie en Godot: incorporar el personaje de playa (1,4 MB, textura 1024 px) como activo ligero para escenas de bajo presupuesto de rendimiento.
+- Comisiones y venta de packs: la model card indica precios de 100 USD por la coleccion, 19,99 USD por pieza individual y 79 USD o mas por comision personalizada, lo que sugiere uso como base para servicios de creacion de activos.
+- Educacion y demostraciones de pipelines image-to-3D: utilizar el repositorio como ejemplo practico de generacion de mallas con TRELLIS y limpieza de texturas con rembg en talleres o tutoriales.
+- Integracion en pipelines de CI/CD de assets: validar que los GLB se cargan correctamente en el motor objetivo mediante pruebas automatizadas de importacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen metricas de calidad de malla (Chamfer distance, F-score), de textura (PSNR, LPIPS) ni de rendimiento en tiempo real (FPS, draw calls) en la model card ni en los metadatos del repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. Al no tratarse de un modelo de lenguaje ni de una red neuronal con metricas estandar (MMLU, HumanEval, GSM8K), no aplican benchmarks de ese tipo. La model card solo reporta datos de tamano de archivo y resolucion de textura: 4,6 MB con textura de 2048 px para `model.glb`, y 1,4 MB con textura de 1024 px para `koleksiyon/karakter02-plaj.glb`.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica, el repositorio no contiene pesos de un modelo ejecutable, solo un asset `.glb`.
-- GPU recomendadas: no disponible para generacion; para visualizacion del asset basta cualquier GPU integrada o dedicada con soporte de OpenGL 3.3 / WebGL 2.
-- Cabe en cualquier GPU de consumo para su visualizacion, dado el tamano del archivo (~1.9 MB) y la textura de 1024 px.
-- Opciones de despliegue: visor 3D de Hugging Face, Blender, Unity, Unreal, Godot, three.js, model-viewer. No aplica vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. No se documenta el tiempo de generacion del asset con TRELLIS ni el rendimiento de renderizado.
+- VRAM estimada para inferencia: no aplica, ya que el repositorio contiene activos 3D estaticos y no un modelo ejecutable.
+- GPU recomendadas: no aplica para inferencia; para previsualizacion en motor 3D basta con una GPU integrada o dedicada de gama baja.
+- Cabe en consumer GPU: si, cualquier GPU capaz de renderizar GLB en un motor o visor web, incluidas integradas.
+- Opciones de despliegue: Unity, Unreal Engine, Godot, Blender, three.js, model-viewer y el visor 3D nativo de Hugging Face.
+- Latencia y throughput: no disponible; depende del motor de renderizado y del hardware, no del repositorio.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| karakter3d (new2656) | Asset 3D (.glb) generado con TRELLIS | no disponible | no aplica | MIT | Hugging Face, 0 descargas |
-| TRELLIS (Microsoft) | Modelo image-to-3D | no disponible en esta ficha | no aplica | MIT | Codigo y pesos publicos en GitHub/Hugging Face |
-| Meshy / Tripo | Servicios comerciales image-to-3D | no disponible | no aplica | Propietaria | API y web |
-| Rodin (Hyper3D) | Modelo image-to-3D | no disponible | no aplica | Propietaria / planes | API y web |
+| karakter3d (new2656) | Coleccion de activos 3D GLB | No aplica | No aplica | MIT | Hugging Face |
+| TRELLIS (referencia) | Sistema image-to-3D | No disponible | No aplica | No disponible | No disponible |
+| Modelos 3D de Sketchfab | Activos 3D | No aplica | No aplica | Variable por autor | Sketchfab |
 
-La comparacion es estructural: karakter3d no es un modelo sino una salida concreta de TRELLIS. Frente a TRELLIS como modelo subyacente, este repositorio no anade pesos, codigo ni configuracion reproducible. Frente a servicios comerciales como Meshy o Tripo, la diferencia principal es la licencia MIT del asset y la ausencia de coste por generacion, a cambio de no ofrecer garantias de calidad ni soporte.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria. La comparativa se limita a senalar que karakter3d es una coleccion de activos estaticos, no un modelo entrenado, por lo que no es directamente comparable con modelos de lenguaje ni con sistemas image-to-3D completos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA evaluable: no contiene pesos, codigo de inferencia ni configuracion de entrenamiento; es un unico archivo `.glb`.
-- Cero descargas y cero likes en el momento de la consulta, sin evidencia de uso o validacion por parte de la comunidad.
-- El autor no documenta la imagen de entrada, los parametros de generacion ni el proceso de post-procesado, lo que impide reproducir el resultado.
-- El tag "game-ready" no esta respaldado por datos: no se confirma topologia optimizada, conteo de poligonos, rig, UVs limpias ni materiales PBR completos.
-- La calidad de malla generada por pipelines image-to-3D como TRELLIS suele presentar ruido geometrico y requiere retopologia manual para produccion.
-- Licencia MIT declarada, pero la procedencia de la imagen de entrada y los derechos sobre el personaje representado no se especifican; existe riesgo de conflicto si la foto original tenia derechos de terceros.
-- No hay informacion sobre sesgos, alucinacion o limitaciones de idioma porque no aplica a un asset 3D.
-- Fecha de creacion futura en los metadatos (2026-12-09), lo que sugiere un error de marcado o una publicacion programada; conviene verificar la integridad del repositorio antes de usarlo en produccion.
+- No es un modelo de lenguaje ni una red neuronal desplegable: no se puede ejecutar inferencia, no tiene tokenizador ni pesos en safetensors o GGUF.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
+- La model card esta redactada en turco y no incluye especificaciones tecnicas detalladas sobre la malla (numero de vertices, poligonos, esqueleto o rigging).
+- No se especifica si los personajes incluyen rigging o animaciones; la etiqueta "game-ready" no garantiza que esten preparados para animacion.
+- El tamano del repositorio figura como 0,0 GB, lo que puede indicar un problema de indexacion o que los archivos no estan correctamente subidos.
+- La licencia MIT permite uso comercial, pero el autor ofrece venta del pack a 100 USD, lo que puede generar ambiguedad sobre la relacion entre la licencia publicada y la comercializacion.
+- No hay informacion sobre sesgos, alucinacion ni limitaciones de contexto porque no aplica a un activo 3D.
+- La fecha de creacion y actualizacion (diciembre de 2026) es posterior a la fecha actual en muchos contextos, lo que sugiere que los metadatos pueden ser inconsistentes.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/new2656/karakter3d
-- TRELLIS (Microsoft Research), pipeline citado por el autor: no se proporciona enlace en la model card; referencia publica en https://github.com/microsoft/TRELLIS
-- Documentacion de glTF: https://www.khronos.org/gltf/
-- Visor model-viewer: https://modelviewer.dev/
-- No se han encontrado en la informacion proporcionada papers, blogs, demos ni repositorios adicionales asociados a este asset.
+- Hugging Face: https://huggingface.co/new2656/karakter3d
+- TRELLIS (referencia mencionada en la model card): no disponible
+- rembg (referencia mencionada en la model card): no disponible
+- Renders turntable: incluidos en el repositorio bajo `renders/*.jpg`
+- Coleccion de personajes: `koleksiyon/karakter02-plaj.glb` dentro del repositorio

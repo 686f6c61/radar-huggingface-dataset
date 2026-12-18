@@ -2,49 +2,47 @@
 
 ## Resumen
 
-Folio voice model es un modelo de síntesis de voz (text-to-speech) con capacidad de clonación de voz, publicado por el usuario 1337nvva. No se trata de un modelo entrenado desde cero, sino de un reempaquetado del modelo MOSS-TTS-Nano-100M de OpenMOSS, junto con el tokenizador de audio MOSS-Audio-Tokenizer-Nano del mismo equipo, adaptado para ejecutarse en dispositivos móviles mediante ONNX Runtime. Es el componente que da soporte a la función "Your Own Voice" de Folio, una aplicación lectora para Android.
+Folio voice model es un modelo de síntesis de voz (text-to-speech) con capacidad de clonación de voz, publicado por el usuario 1337nvva y derivado de OpenMOSS-Team/MOSS-TTS-Nano-100M. Se trata de un reempaquetado de los modelos MOSS-TTS-Nano y MOSS-Audio-Tokenizer-Nano de OpenMOSS (licencia Apache-2.0) en formato ONNX Runtime, optimizado para ejecutarse en dispositivos móviles Android dentro de la aplicación de lectura Folio.
 
-La relevancia del modelo radica en su enfoque de despliegue: el autor ha cuantizado a 8 bits los pesos matriciales del modelo de lenguaje (con MatMulNBits y bloques de 32), ha almacenado las embeddings y los pesos más grandes del códec de audio en coma flotante de 16 bits, y ha consolidado todos los pesos en un único fichero llamado `moss.weights`. El repositorio ocupa unos 0,2 GB, lo que lo hace viable en hardware de telefonía.
+El objetivo del modelo es permitir la función "Your Own Voice" en Folio: la aplicación descarga los archivos directamente y ejecuta la inferencia en el teléfono sin depender de servicios en la nube. Respecto a la versión ONNX original, los pesos de mayor tamaño (matrices y embeddings del modelo de lenguaje, y los del códec de audio) se almacenan como flotantes de 16 bits y se convierten a 32 bits al cargarse, además de agruparse todos en un único archivo `moss.weights`. Según la model card, la salida es idéntica a la de la versión de precisión completa.
 
-El modelo hereda la licencia Apache-2.0 del modelo base y se distribuye con los ficheros `NOTICE.txt` y `LICENSE-MOSS-Apache-2.0.txt`. La model card advierte explícitamente de que solo debe clonarse una voz con el consentimiento del hablante.
+El repositorio ocupa 0.9 GB y no registra descargas ni likes en el momento de la consulta. No se dispone de información detallada sobre arquitectura interna, idiomas soportados ni benchmarks en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje para TTS con tokenizador de audio (basado en MOSS-TTS-Nano y MOSS-Audio-Tokenizer-Nano) |
-| Parametros totales | 100M (según el nombre del modelo base MOSS-TTS-Nano-100M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MatMulNBits de 8 bits (bloque 32) en pesos matriciales del LM; FP16 en embeddings y pesos grandes del códec de audio |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (modelo base MOSS-TTS-Nano-100M; incluye un modelo de lenguaje y un códec de audio MOSS-Audio-Tokenizer-Nano) |
+| Parámetros totales | no disponible (el nombre del modelo base sugiere ~100M, sin confirmación en la información) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Pesos almacenados en float16 y convertidos a float32 al cargar; formato ONNX |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (consolidados en un único fichero `moss.weights`) |
+| Formato de pesos | ONNX, agrupados en un único archivo `moss.weights` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reempaquetado del MOSS-TTS-Nano-100M de OpenMOSS, que combina un modelo de lenguaje de aproximadamente 100 millones de parámetros con el tokenizador de audio MOSS-Audio-Tokenizer-Nano. La arquitectura subyacente corresponde a la del modelo original de OpenMOSS; no se dispone de detalles adicionales sobre la composición del transformer ni sobre el esquema exacto de generación en la información proporcionada.
+La información disponible indica que el modelo se compone de dos piezas de OpenMOSS: MOSS-TTS-Nano (el modelo de texto a voz, con un modelo de lenguaje cuyas matrices y embeddings se almacenan en 16 bits) y MOSS-Audio-Tokenizer-Nano (el códec de audio, también con pesos en 16 bits). Ambos se ejecutan mediante ONNX Runtime en el dispositivo.
 
-El autor no ha reentrenado el modelo: las modificaciones descritas se limitan a la conversión y cuantización para despliegue en Android. Los pesos matriciales del modelo de lenguaje se han cuantizado a 8 bits con MatMulNBits en bloques de 32, mientras que las embeddings y los pesos de mayor tamaño del códec de audio se conservan en FP16. Todos los pesos se han unificado en un solo fichero para simplificar la descarga y carga por parte de la aplicación Folio. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni sobre si el modelo base utilizó RLHF o DPO.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card únicamente documenta los cambios de reempaquetado respecto a la versión ONNX original: conversión de los pesos grandes a float16 con conversión a float32 en carga, y unificación de todos los pesos en un solo archivo. No se mencionan innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto de entrada.
-- Clonación de voz a partir de una muestra de referencia del hablante.
-- Ejecución en dispositivos móviles mediante ONNX Runtime, con pesos cuantizados y consolidados en un único fichero.
-- Integración con la aplicación Folio para Android como motor de lectura en voz alta con voz personalizada.
-- Soporte multilingüe: no disponible en la información proporcionada.
-- Soporte de tool calling o function calling: no disponible (no es una capacidad esperada en un modelo TTS).
-- Capacidades de agente o razonamiento multi-paso: no aplicable.
+- Síntesis de voz (text-to-speech) a partir de texto.
+- Clonación de voz: el tag `voice-cloning` indica que el modelo puede imitar una voz de referencia.
+- Ejecución en dispositivo mediante ONNX Runtime, sin necesidad de servidor.
+- Integración con la aplicación Android Folio, que descarga los archivos automáticamente.
+- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingües ni modos especiales (thinking, visión, audio de entrada).
 
 ## Casos de uso
 
-- Lectura en voz alta personalizada en Android: Folio descarga el modelo y lo ejecuta en el propio dispositivo para narrar libros con la voz clonada del usuario, sin enviar audio a servidores externos.
-- Audiolibros con voz propia: un usuario puede clonar su voz y generar narraciones de textos largos de forma local, manteniendo la privacidad del dato biométrico.
-- Accesibilidad para personas con dificultades de lectura o visión reducida: el modelo permite convertir texto en voz con un timbre familiar y consistente en un teléfono de gama media.
-- Prototipado de asistentes de voz en móvil: desarrolladores pueden integrar el modelo ONNX en aplicaciones Android mediante ONNX Runtime sin depender de APIs en la nube.
-- Investigación en TTS eficiente: sirve como referencia de cuantización y empaquetado de un modelo TTS de 100M para despliegue en el borde.
-- Aplicaciones de lectura infantil o educativa: narración de cuentos con una voz concreta y consentida, ejecutada offline.
+- Lectura por voz en Android: la aplicación Folio puede narrar libros y documentos con la voz del propio usuario, ejecutando el modelo localmente con ONNX Runtime y evitando enviar texto a la nube.
+- Clonación de voz personal con consentimiento: un usuario puede grabar una muestra de su voz y utilizarla para que el lector reproduzca sus textos con esa voz, siempre que el hablante lo autorice (la model card lo advierte explícitamente).
+- Privacidad en accesibilidad: personas con dificultades de lectura o visión pueden escuchar contenido sensible en el dispositivo sin que el texto salga del teléfono.
+- Aplicaciones offline: al no requerir conexión, el modelo es adecuado para escenarios sin red, como lectura en transporte o zonas rurales.
+- Narración de contenido educativo: estudiantes pueden escuchar apuntes o artículos con una voz familiar y consistente.
+- Prototipado de asistentes de voz en móvil: desarrolladores pueden integrar el modelo ONNX en aplicaciones Android para experimentar con TTS local sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +50,28 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,2 GB, por lo que la huella de memoria en ejecución será del orden de cientos de megabytes.
-- GPU recomendadas: no aplica para el caso de uso principal (móvil); en escritorio puede ejecutarse en CPU mediante ONNX Runtime.
-- ¿Cabe en GPU de consumo? Sí, por tamaño (100M parámetros cuantizados) cabría en cualquier GPU de consumo, aunque el objetivo del reempaquetado es la ejecución en CPU de teléfonos Android.
-- Opciones de despliegue: ONNX Runtime (principal), integración en la aplicación Folio para Android. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para este formato.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 0.9 GB, por lo que se espera un consumo de memoria del orden de 1 GB o inferior en el dispositivo, aunque no hay datos confirmados.
+- GPU recomendadas: no disponible; el modelo está orientado a ejecución en teléfonos Android mediante ONNX Runtime, no a GPU de servidor.
+- Cabe en GPU de consumo: no disponible; el destino declarado es móvil, no se documenta ejecución en RTX 4090, A100, H100 ni similares.
+- Opciones de despliegue: ONNX Runtime (destino principal, en Android). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| Folio voice model | 100M | No disponible | ONNX (8 bits / FP16) | Apache-2.0 | TTS con clonación para móvil |
-| OpenMOSS-Team/MOSS-TTS-Nano | 100M | No disponible | No disponible | Apache-2.0 | TTS base sin reempaquetar |
-| MOSS-Audio-Tokenizer-Nano | No disponible | No disponible | No disponible | Apache-2.0 | Tokenizador de audio |
-
-La comparativa se limita al ecosistema MOSS, ya que no se dispone de datos de rendimiento que permitan contrastar con otros modelos TTS de tamaño similar.
+No se dispone de datos suficientes para comparar con alternativas concretas (parámetros, contexto, rendimiento y disponibilidad de otros modelos TTS con clonación de voz no están en la información proporcionada).
 
 ## Limitaciones y advertencias
 
-- Riesgo ético y legal en la clonación de voz: la model card exige consentimiento explícito del hablante; el uso sin consentimiento puede vulnerar derechos de imagen y voz.
-- Alucinación y artefactos de audio: al ser un modelo TTS, puede producir pronunciaciones incorrectas, entonación anómala o artefactos, especialmente con textos fuera de dominio.
-- Idiomas soportados no documentados: no se especifica qué lenguas cubre, lo que limita su uso en producción multilingüe sin validación previa.
-- Cuantización agresiva: la conversión a 8 bits de los pesos matriciales puede degradar la calidad de la voz frente al modelo base en FP32/FP16.
-- Sin benchmarks publicados: no hay métricas objetivas (MOS, WER, similitud de hablante) que permitan evaluar su calidad frente a alternativas.
-- Repositorio sin descargas ni validación comunitaria: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en producción.
-- Dependencia de la aplicación Folio: el empaquetado está pensado para ese lector Android; su reutilización fuera de ese contexto requiere trabajo de integración adicional.
-- Licencia Apache-2.0: permite uso comercial, pero obliga a conservar los avisos de licencia y NOTICE del modelo base.
+- La model card advierte explícitamente: solo se debe clonar una voz con el consentimiento del hablante. El uso indebido para suplantación de identidad es un riesgo relevante.
+- No se dispone de información sobre sesgos del modelo, idiomas soportados ni calidad de la síntesis en distintos contextos.
+- Riesgo de alucinación o artefactos de audio: no documentado; al ser un modelo TTS, el riesgo se traduce en pronunciación incorrecta o artefactos, pero no hay datos.
+- Licencia Apache-2.0: permite uso comercial con atribución y avisos correspondientes; deben conservarse `NOTICE.txt` y `LICENSE-MOSS-Apache-2.0.txt`.
+- El modelo es un reempaquetado de terceros (OpenMOSS); la responsabilidad de mantenimiento y actualizaciones no está clara.
+- Repositorio sin descargas ni likes: no hay evidencia de uso en producción ni validación comunitaria.
+- La conversión a float16 podría introducir diferencias numéricas mínimas frente a la versión de precisión completa, aunque la model card afirma que la salida es la misma.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/1337nvva/folio-voice-model
+- Hugging Face: https://huggingface.co/1337nvva/folio-voice-model
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Nano
 - Repositorio de la aplicación Folio: https://github.com/1w1nter/folio

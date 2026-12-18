@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "RikkaBotan/NexteraBERTv2-JaEn-tiny-jnli",
+  "slug": "rikkabotan-nexterabertv2-jaen-tiny-jnli",
+  "author": "RikkaBotan",
+  "url": "https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-tiny-jnli",
+  "created_at": "2026-12-12T22:18:29.000Z",
+  "updated_at": "2026-12-18T17:44:19.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "nexterabert_v2",
+    "text-classification",
+    "encoder",
+    "jglue",
+    "jnli",
+    "custom_code",
+    "ja",
+    "en",
+    "base_model:RikkaBotan/NexteraBERTv2-JaEn-tiny",
+    "base_model:finetune:RikkaBotan/NexteraBERTv2-JaEn-tiny",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 52058257,
+  "parameters_human": "52.1M",
+  "storage_bytes": 208251284,
+  "storage_human": "208 MB",
+  "context_length": null,
+  "base_model": "RikkaBotan/NexteraBERTv2-JaEn-tiny",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "GitHub - Rikka-Botan/NexteraBERTv2.cpp",
+      "url": "https://github.com/Rikka-Botan/NexteraBERTv2.cpp",
+      "snippet": "Each model is checked on its own task's validation data where that is on the Hub (GLUE, JSTS, JNLI, JSNLI, JCoLA, MARC-ja, …"
+    },
+    {
+      "title": "RikkaBotan Models — Downloads, Rankings & Growth",
+      "url": "https://openmodelstats.com/owners/rikkabotan",
+      "snippet": "AI models published by RikkaBotan. 8 tracked models, 2,479 combined all-time downloads, 27 likes. Download statistics, growth …"
+    },
+    {
+      "title": "NexteraBERT - a RikkaBotan Collection - Hugging Face",
+      "url": "https://huggingface.co/collections/RikkaBotan/nexterabert",
+      "snippet": "Input-Dependent Gating Liquid Mixer and Length-Adaptive Attention for Fast, Long-Context Bidirectional Encoders."
+    },
+    {
+      "title": "RikkaBotan/NexteraBERT-Mezzoforte-220M-en · Hugging Face",
+      "url": "https://huggingface.co/RikkaBotan/NexteraBERT-Mezzoforte-220M-en",
+      "snippet": "NexteraBERT is a fast, long-context bidirectional encoder. This repository holds the main model of the NexteraBERT paper: an …"
+    }
+  ]
+}

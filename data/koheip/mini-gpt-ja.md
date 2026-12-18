@@ -2,88 +2,101 @@
 
 ## Resumen
 
-Mini-GPT-ja es un modelo de lenguaje generativo de tipo decoder-only Transformer implementado íntegramente desde cero en Python y PyTorch por el desarrollador independiente koheip. Se trata de un proyecto de caracter educativo y experimental, no de un modelo destinado a producción: cuenta con aproximadamente 900.000 parámetros y emplea un tokenizador a nivel de carácter (character-level), sin vocabulario subword tipo BPE. El modelo está entrenado exclusivamente en japonés y se publica con licencia MIT.
+Mini-GPT-ja es un repositorio de investigación de koheip que agrupa 18 experimentos de implementación desde cero de arquitecturas y técnicas de IA moderna, todos ejecutados en una única GPU de consumo (NVIDIA GeForce RTX 4070 Ti, 12 GB). Incluye modelos pequeños (Mini-GPT, Mini-Llama3-JA, Mini-Mamba-2, Mini-Jamba, DiffuLLaMA, Mini-LLaVA, Mini-Agent, Mini-Audio), implementados únicamente con PyTorch y operaciones básicas, con el objetivo de reproducir y estudiar de forma transparente arquitecturas, leyes de escalado y fenómenos de fallo (colapso de modelo, knowledge distillation, RL con recompensas verificables, etc.).
 
-El modelo resuelve un problema fundamentalmente pedagógico: ofrecer una implementación legible y completa de un GPT (en torno a 150 líneas en `mini_gpt.py`) que incluye embeddings de token y posicionales, self-attention causal multi-cabeza, bloques Transformer con LayerNorm, MLP y conexiones residuales, y generación autorregresiva. Sobre esa base, el autor añade un modo conversacional (`chat_gpt.py`) entrenado con datos de diálogo en formato `ユーザー: ...\nAI: ...◁`, usando el símbolo `◁` como token de parada.
+El componente de mayor tamaño es un Mini-Llama3 en japonés de 125,26 M de parámetros entrenado con 2.500 M de tokens de FineWeb-2 (`jpn_Jpan`) en una H100 y ajustado con SFT sobre `databricks-dolly-15k-ja`. El repositorio también incluye un estudio independiente sobre el "paradox de olvido de `modules_to_save`" en PEFT, con 57 modelos evaluados.
 
-Su relevancia actual es acotada y de índole didáctica: sirve como material de estudio para comprender la mecánica interna de un Transformer generativo y como banco de pruebas para experimentar con fine-tuning conversacional y visualización de distribuciones de probabilidad en un entorno local sin dependencias externas pesadas. No compite con modelos de propósito general ni con LLM comerciales.
+Es relevante porque ofrece un laboratorio reproducible y educativo para estudiar desde dentro el comportamiento de modelos pequeños en japonés, con código, logs y pesos abiertos bajo licencia MIT. No está pensado como un modelo de producción de propósito general: el propio autor advierte de que los modelos de 125M presentan alucinaciones en conversación libre y no sustituyen a modelos de 7B o superiores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT), implementado desde cero en PyTorch |
-| Parametros totales | Aproximadamente 900.000 (0,9 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en PyTorch state_dict, sin versiones GGUF publicadas) |
-| Idiomas soportados | Japones (ja) |
+| Arquitectura | Transformer tipo GPT/Llama3 (con variantes MoE, Mamba-2, Jamba, DiffuLLaMA, VLM, DiT, WorldModel, Audio RVQ en los distintos experimentos) |
+| Parametros totales | 125,26 M (Mini-Llama3-JA); 15,3 M máximo en los experimentos A–R; 540 K en el estudiante de destilación |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el autor menciona uso de un modelo 7B cuantizado a 4 bits como referencia, no del propio modelo) |
+| Idiomas soportados | japonés (ja) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch state_dict (`chat_model.pt`) |
+| Formato de pesos | PyTorch (safetensors no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Transformer decoder-only clásico de escala mínima: tokenizador a nivel de carácter, embeddings de token y posicionales, atención causal multi-cabeza que enmascara tokens futuros, y bloques Transformer compuestos por LayerNorm, atención, MLP y conexiones residuales. La generación es autorregresiva. El autor indica que la implementación completa cabe en unas 150 líneas de código en `mini_gpt.py`, lo que subraya el objetivo de legibilidad sobre el de rendimiento.
+El repositorio implementa desde cero un conjunto de arquitecturas con PyTorch puro: un Mini-GPT estilo GPT, un Mini-Llama3-JA (con embeddings compartidos en la versión de 125M), un Mini-Mamba-2 (state-space model), un Mini-Jamba híbrido, un DiffuLLaMA basado en diffusion transformer con flow matching, un Mini-LLaVA multimodal, un Top-K Sparse Autoencoder para interpretabilidad mecanicista, un Neural Process Reward Model, un Mini-DiT, un Mini-WorldModel, un Mini-Agent con tool use y un Mini-Audio con RVQ codec. El tokenizador es Byte-BPE propio.
 
-El entrenamiento se realiza en dos fases según la documentación: un preentrenamiento sobre texto literario japonés de muestra (`sample_data.txt`) para la generación de prosa, y un ajuste conversacional sobre un dataset de pares pregunta-respuesta (`chat_data.txt`) en formato `ユーザー: ...\nAI: ...◁`, con `◁` como token de parada. No se documentan en la información disponible el número de tokens de entrenamiento, la composición detallada del corpus, ni si se aplicaron técnicas de RLHF, DPO o similares. Tampoco se describen innovaciones técnicas como decodificación especulativa o atención lineal.
+El entrenamiento del Mini-Llama3 de 125,26 M usa 2.500 M de tokens de FineWeb-2 (`jpn_Jpan`), siguiendo la regla de Chinchilla (20× parámetros), con un mejor PPL de validación held-out de 33,45. Después se aplica SFT sobre `databricks-dolly-15k-ja` (14.798 ejemplos tras eliminar 217 duplicados), reduciendo el PPL de validación de asistente de 27,17 a 23,68. El repositorio también cubre DPO/RPO, GRPO, STaR, QLoRA, distillation con Forward-KL, self-distillation recursiva y un estudio de retención tras SFT con 57 modelos y tests estadísticos.
 
 ## Capacidades
 
-- Generación de texto autorregresiva en japonés a nivel de carácter.
-- Generación de prosa breve a partir de texto literario de muestra (modo preentrenamiento).
-- Diálogo conversacional de un turno en formato pregunta-respuesta, con token de parada `◁`.
-- Visualización de la distribución de probabilidad del primer carácter predicho (top-5) en la interfaz web.
-- Edición del dataset conversacional y reentrenamiento en caliente desde el navegador.
-- No dispone de soporte documentado de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidad multilingüe limitada al japonés; no se documenta soporte de otros idiomas.
+- Generación de texto en japonés con modelos pequeños (Mini-GPT, Mini-Llama3-JA).
+- Razonamiento con recompensas verificables (estilo STaR / DeepSeek-R1) en el experimento C.
+- Auto-mejora recursiva con self-distillation (experimento B) y estudio del colapso de modelo.
+- Tool calling y agentes multi-paso (Mini-Agent, experimento Q).
+- Capacidades multimodales de visión (Mini-LLaVA, experimento L) y de audio (Mini-Audio con RVQ, experimento R).
+- Generación de imágenes con diffusion transformer / flow matching (Mini-DiT, experimento O).
+- Interpretabilidad mecanicista con Sparse Autoencoder y activation steering.
+- Procesos de razonamiento con Neural Process Reward Model y test-time compute.
+- World modeling en el experimento P.
+- Alineación mediante SFT, DPO, GRPO y QLoRA.
 
 ## Casos de uso
 
-- Estudio de la arquitectura Transformer: el código de ~150 líneas permite a desarrolladores e investigadores diseccionar embeddings, atención causal, LayerNorm y MLP en un caso real y ejecutable, sin la complejidad de un stack de inferencia industrial.
-- Docencia y talleres de deep learning: el modelo y sus scripts (`mini_gpt.py`, `chat_gpt.py`) sirven como material práctico para explicar preentrenamiento, ajuste conversacional y generación autorregresiva en un portátil convencional.
-- Prototipado rápido de chatbots de juguete en japonés: el modo `--chat` de `chat_gpt.py` permite montar un diálogo de un turno con token de parada para demostraciones o pruebas de concepto internas.
-- Experimentación con datasets conversacionales: el Web UI permite editar `chat_data.txt` y reentrenar al vuelo, lo que facilita iterar sobre formatos de diálogo y observar el efecto en las respuestas.
-- Análisis de calibración y distribución de salida: la visualización de las probabilidades top-5 del primer carácter predicho ayuda a estudiar cómo un modelo diminuto distribuye su incertidumbre y por qué falla fuera del dominio de entrenamiento.
-- Entorno de aprendizaje sin dependencias externas: el servidor web usa únicamente `http.server` de la librería estándar de Python, lo que lo hace adecuado para entornos restringidos, aulas con portátiles de bajos recursos o demostraciones offline.
+- Educación e investigación en arquitecturas de LLM: el repositorio permite reproducir y modificar implementaciones desde cero (GPT, Llama3, Mamba-2, Jamba) en una sola GPU de consumo, ideal para cursos, tesis y laboratorios de interpretabilidad.
+- Estudio de colapso de modelo y self-distillation: los experimentos B y C permiten reproducir en 10 generaciones cómo el entrenamiento recursivo con datos sintéticos degrada el PPL (de 19,25 a 689,77) y cómo el anclaje con Forward-KL lo mitiga.
+- Análisis de PEFT y retención de conocimiento: el estudio de `modules_to_save` con 57 modelos sirve para evaluar estrategias de ajuste fino en modelos japoneses pequeños antes de escalar a modelos mayores.
+- Prototipado de agentes con tool use: el Mini-Agent (experimento Q) puede usarse como banco de pruebas para diseñar políticas de tool calling y evaluación de agentes en un entorno controlado y de bajo coste.
+- Experimentos de multimodalidad ligera: Mini-LLaVA y Mini-Audio permiten validar pipelines de visión-lenguaje y audio-lenguaje con modelos de pocos millones de parámetros antes de pasar a modelos grandes.
+- Interpretabilidad y steering: el Top-K SAE y las técnicas de activation steering permiten estudiar representaciones internas y controlar el comportamiento de modelos pequeños con fines didácticos.
+- Reproducción de resultados de papers recientes: el repositorio implementa variantes de STaR, GRPO, DPO, diffusion LLM y flow matching con código abierto y logs completos, útil para validar afirmaciones de artículos en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los datos reportados por el autor son métricas propias de sus experimentos:
+
+| Metrica | Valor |
+|---|---|
+| PPL de validación held-out (Mini-Llama3 125M, pre-entrenamiento) | 33,45 |
+| PPL de validación de asistente (SFT sobre dolly-15k-ja) | 27,17 → 23,68 |
+| Destilación Forward-KL (estudiante 4,9% del profesor) | ValPPL 21,78 → 20,35; Top-1 37,41% → 38,72% |
+| Colapso tras 10 generaciones (naive) | ValPPL 19,25 → 689,77; 44,6% del vocabulario extinto |
+| Self-distillation + RSI (10 generaciones) | ValPPL 25,45; Distinct-3 48,05% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: marginal; con ~0,9 M de parámetros el modelo ocupa del orden de unos pocos MB en memoria, ejecutable en CPU sin GPU dedicada (estimación a partir del recuento de parámetros, no publicada por el autor).
-- GPU recomendadas: innecesarias; cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) sobra para entrenamiento e inferencia, y en la práctica la CPU es suficiente.
-- Cabe en cualquier GPU consumer y en equipos sin GPU.
-- Opciones de despliegue: scripts nativos en PyTorch (`mini_gpt.py`, `chat_gpt.py`, `web_ui.py`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, ni pesos en formatos compatibles con esos motores.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera una latencia muy baja en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: el Mini-Llama3 de 125M en fp16 ocupa aproximadamente 250 MB de pesos; el estudiante de destilación de 266 K parámetros ocupa alrededor de 1 MB; el repositorio completo pesa 0,9 GB.
+- GPU recomendadas: el autor ha ejecutado todos los experimentos en una NVIDIA GeForce RTX 4070 Ti (12 GB) y el pre-entrenamiento del modelo de 125M en una H100 (80 GB).
+- Cabe en cualquier GPU de consumo con 4 GB o más, incluidas RTX 3060, RTX 4060 y superiores.
+- Opciones de despliegue: el repositorio usa PyTorch puro y `torchrun` para DDP; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. Existe una demo en Hugging Face Spaces con inferencia en JavaScript puro en el navegador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| koheip/mini-gpt-ja | ~0,9 M | No disponible | Japones | MIT | Educativo, from-scratch, character-level |
-| karpathy/nanoGPT | ~10 M–124 M (configurable) | Configurable (típicamente 256–1024 tokens) | Inglés principalmente | MIT | Educativo, from-scratch, BPE |
-| karpathy/minGPT | ~0,1 M–10 M (configurable) | Configurable | Inglés | MIT | Educativo, minimalista |
-| Modelos GPT japoneses pequeños de terceros | Variable | Variable | Japones | Variable | No disponible comparación directa verificada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| koheip/mini-gpt-ja (Mini-Llama3-JA) | 125,26 M | no disponible | MIT | Hugging Face y GitHub |
+| llm-jp/llm-jp-3-150m | 150 M | no disponible | no disponible en la información | Hugging Face |
+| Modelos GPT-2 pequeños (124M) | 124 M | 1.024 tokens | MIT | Hugging Face |
 
-La comparación con nanoGPT y minGPT es la más pertinente por categoría (implementaciones educativas from-scratch), si bien sus cifras de parámetros y contexto dependen de la configuración elegida y no se dispone aquí de datos verificados de rendimiento comparativo. No se han identificado benchmarks publicados que permitan comparar directamente mini-gpt-ja con alternativas de la misma tarea.
+La comparación con llm-jp-3-150m aparece en el propio estudio del autor (16 modelos entrenados con 2,1 T de tokens y embeddings no compartidos), lo que convierte a Mini-Llama3-125M en una alternativa reproducible y de menor coste computacional para investigación en japonés.
 
 ## Limitaciones y advertencias
 
-- Escala muy reducida (~0,9 M de parámetros): la calidad de generación es muy limitada y el propio autor advierte que ante temas no presentes en los datos de entrenamiento las respuestas serán incoherentes o fuera de tema.
-- Tokenizador a nivel de carácter: sin vocabulario subword, lo que restringe la eficiencia y la generalización léxica.
-- Riesgo elevado de alucinación y de respuestas sin sentido, especialmente en el modo conversacional.
-- Entrenado exclusivamente en japonés y sobre corpus de muestra pequeños; no se documenta cobertura de otros idiomas ni robustez fuera de dominio.
-- Longitud de contexto no documentada; no debe asumirse capacidad de conversaciones multi-turno largas.
-- Sin soporte documentado de tool calling, agentes, visión ni razonamiento multi-paso; no apto para pipelines de producción que requieran fiabilidad.
-- Licencia MIT: permite uso comercial y modificaciones, pero el modelo no ofrece garantías de calidad y su uso en producción exigiría validación propia.
-- No se publican pesos en formatos GGUF ni integraciones con motores de inferencia estándar, lo que limita su despliegue fuera de los scripts del autor.
+- Los modelos de 125M presentan alucinaciones frecuentes en conversación libre y no sustituyen a modelos de 7B o superiores.
+- La mayoría de los experimentos (16 de 18) se han ejecutado con una única semilla (seed=42); solo los experimentos A y R tienen validación multi-semilla.
+- Los resultados de los experimentos H, L, O, P, Q y R provienen de entornos sintéticos y plantillas controladas; las métricas del 95–100% reflejan reproducción de comportamiento algorítmico, no rendimiento en datos reales.
+- No hay experiencia documentada en entrenamiento multi-nodo, desarrollo en equipo ni operación en producción.
+- El soporte multilingüe se limita al japonés; no se documentan capacidades en otros idiomas.
+- Aunque la licencia es MIT (permite uso comercial), el tamaño y las limitaciones de los modelos desaconsejan su uso en producción sin validación adicional.
+- No se han publicado benchmarks estándar, por lo que no es posible comparar directamente con modelos de la misma categoría mediante métricas convencionales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/koheip/mini-gpt-ja
-- Demo Space: https://huggingface.co/spaces/koheip/mini-gpt-ja-demo
-- GitHub: https://github.com/koheip/mini-llm
-- Perfil del autor: https://huggingface.co/koheip
-- Portafolio del autor: https://huggingface.co/spaces/koheip/kohei-portfolio
+- Modelo en Hugging Face: https://huggingface.co/koheip/mini-gpt-ja
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/koheip/mini-gpt-ja-demo
+- Repositorio GitHub: https://github.com/koheip/mini-llm
+- Informe técnico (japonés): PAPER.md en el repositorio
+- Informe técnico (inglés): PAPER_EN.md en el repositorio
+- Estudio sobre `modules_to_save` (inglés): sft_retention_study/REPORT_SFT_RETENTION.md
+- Fuente LaTeX del estudio: sft_retention_study/arxiv_paper/main.tex
+- Logs del entrenamiento de 125M: runs_125m_logs/ en el repositorio

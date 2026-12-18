@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Carl-Quark-1.1-4B-GGUF",
   "created_at": "2026-12-17T11:13:02.000Z",
-  "updated_at": "2026-12-17T11:26:41.000Z",
+  "updated_at": "2026-12-17T11:56:47.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1253,
   "trending_score": 0,
   "parameters": 4112079360,
   "parameters_human": "4.11B",

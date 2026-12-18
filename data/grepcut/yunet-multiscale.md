@@ -2,55 +2,49 @@
 
 ## Resumen
 
-YuNet-Multiscale es un detector de rostros ligero empaquetado como un único grafo ONNX que ejecuta la red YuNet a tres escalas dentro de la misma inferencia. Lo desarrolla Adam Ziółko (GrepCut) y se publica bajo licencia MIT. El modelo no reentrena los pesos originales de YuNet de OpenCV Zoo: la mejora de precisión proviene exclusivamente de la fusión multiescala en tiempo de test y de una calibración de scores.
+YuNet-Multiscale es un detector de rostros ligero para ONNX Runtime desarrollado por Adam Ziółko (GrepCut). Se construye sobre los pesos originales de YuNet de OpenCV Zoo (Wu, Peng y Yu), sin reentrenamiento: la mejora proviene exclusivamente de la fusión multiescala en tiempo de inferencia dentro de un único grafo ONNX. El modelo ejecuta YuNet a tres escalas (384, 960 y 1536 px) sobre un lienzo RGB uint8 con letterbox, y combina las detecciones mediante una fusión por acuerdo entre vistas y una calibración de puntuaciones alineada con SCRFD-10G.
 
-El problema que resuelve es el de la detección de rostros en tiempo real con requisitos muy estrictos de tamaño y latencia. Con solo 0,23 MB de pesos (0,4 MB de fichero ONNX) alcanza 81,36 AP en el subconjunto hard de WIDER FACE, frente a los 75,04 AP de YuNet en su configuración estándar, y se sitúa cerca de SCRFD-10G (83,05 AP hard) con una fracción del tamaño y con licencia permisiva.
+Con 0,23 MB de pesos (0,4 MB de archivo ONNX), el modelo alcanza 81,36 AP en el conjunto hard de WIDER FACE, lo que supone +6,3 AP respecto a la configuración estándar de YuNet en OpenCV Zoo. Se distribuye bajo licencia MIT y está pensado para despliegues en tiempo real en CPU y GPU, con soporte para proveedores de ejecución DirectML y CUDA.
 
-Es relevante ahora porque sustituye a SCRFD-10G en el motor de smart-crop de Open Clipper, y porque la calibración de scores permite migrar pipelines ya ajustados sobre SCRFD sin recalibrar umbrales. Está pensado para ONNX Runtime con ejecución en CPU (fp32) o GPU (fp16 vía DirectML o CUDA).
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YuNet (CNN de detección de rostros) con grafo multiescala fusionado (3 vistas: 384, 960 y 1536 px) |
-| Parametros totales | no disponible (pesos: 0,23 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | fp16 (GPU) y fp32 (CPU); entrada uint8 RGB |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | CNN tipo YuNet (detector de rostros con 36 cabezas de salida en tres vistas) |
+| Parametros totales | 0,23 MB de pesos (aproximadamente 0,4 MB de archivo ONNX) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | fp16 (GPU) y fp32 (CPU) |
+| Idiomas soportados | No aplica (detección de rostros, independiente del idioma) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (0,4 MB de fichero) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de los pesos originales `face_detection_yunet_2026may` de OpenCV Zoo, idénticos bit a bit, sin reentrenamiento. Sobre esos pesos se añade un grafo ONNX fusionado: recibe un canvas RGB uint8 con el fotograma letterboxed a 1536 px y genera internamente tres vistas procesadas por tres copias de YuNet. La vista de 384 px usa un average pool 4×4 exacto, la de 960 px aplica un resize lineal 5/8 con espejado horizontal y la de 1536 px trabaja a tamaño completo. Las 36 cabezas de detección salen de una sola llamada, y la conversión de color, el escalado y el espejado se ejecutan en el dispositivo.
+El modelo parte de los pesos `face_detection_yunet_2026may` de OpenCV Zoo, que se mantienen bit a bit sin reentrenamiento. Sobre esos pesos se añade un grafo ONNX fusionado que recibe una imagen RGB uint8 con letterbox a 1536 px y genera internamente tres vistas: 384 px (pooling promedio 4×4 exacto), 960 px (redimensionado lineal 5/8 con espejo horizontal) y 1536 px (tamaño completo). Cada vista se procesa con su propia copia de YuNet, produciendo 36 cabezas de salida en una sola llamada. La conversión de color, el escalado y el espejado se ejecutan en el dispositivo.
 
-La innovación principal está en la fusión entre vistas: cada vista se decodifica y filtra con NMS voraz (IoU 0,4), las detecciones se agrupan entre vistas (líder con IoU > 0,4, como máximo un miembro por vista con IoU ≥ 0,5) y la caja fusionada es la media ponderada por score² del clúster, con score fusionado `0,65 · líder + 0,35 · mejor otra vista`. Las detecciones encontradas por una sola vista se penalizan, lo que reduce los falsos positivos típicos del test multiescala. Además, los scores fusionados se remapean de forma lineal a trozos para que los umbrales 0,5 / 0,6 / 0,7 / 0,8 ofrezcan la misma precisión que SCRFD-10G en esos mismos umbrales; el mapeo es estrictamente creciente y no altera el AP.
+La fusión entre vistas agrupa las detecciones por acuerdo (IoU líder > 0,4, como máximo un miembro por vista con IoU ≥ 0,5). La caja fusionada es la media ponderada por el cuadrado de la puntuación, y la puntuación fusionada combina 0,65 del líder con 0,35 de la mejor vista secundaria. Las detecciones encontradas por una sola vista se penalizan, lo que reduce los falsos positivos típicos del multiescala ingenuo. Además, las puntuaciones se calibran de forma lineal a trozos para que los umbrales 0,5 / 0,6 / 0,7 / 0,8 ofrezcan la misma precisión que SCRFD-10G en esos umbrales sobre un holdout de WIDER FACE.
 
 ## Capacidades
 
-- Detección de rostros con 5 puntos faciales (ojo derecho, ojo izquierdo, nariz, comisuras derecha e izquierda de la boca) y score de confianza.
-- Salida con el mismo layout (N, 15) float32 que `cv2.FaceDetectorYN`, lo que facilita la sustitución directa en código existente.
-- Ejecución multiescala en un solo grafo ONNX, con conversión de color, escalado y espejado en el dispositivo.
-- Fusión entre vistas con NMS y agrupación por IoU para suprimir falsos positivos.
-- Calibración de scores alineada con la escala de precisión de SCRFD-10G.
-- Inferencia en CPU (fp32) y GPU (fp16) mediante ONNX Runtime, con proveedores DirectML y CUDA.
-- Umbral de score configurable (`score_threshold`, por defecto 0,5; 0,7 prioriza precisión sobre recall).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un detector de objetos puro.
+- Detección de rostros en imágenes y fotogramas de vídeo con salida de caja, cinco puntos faciales (ojos, nariz, comisuras de la boca) y puntuación de confianza.
+- Inferencia multiescala fusionada en un único grafo ONNX, con conversión de color, escalado y espejado en el dispositivo.
+- Ejecución en CPU (grafos fp32) y GPU (grafos fp16) mediante ONNX Runtime, con proveedores DirectML y CUDA.
+- Umbral de puntuación calibrado (0,5 por defecto; 0,7 prioriza precisión sobre exhaustividad).
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni procesamiento de lenguaje.
 
 ## Casos de uso
 
-- Smart-crop y encuadre automático de vídeo: el detector localiza rostros por fotograma para recortar y centrar planos, como hace Open Clipper, donde ya sustituyó a SCRFD-10G. Su latencia de 3,8 ms por fotograma 1080p en GPU lo hace viable en tiempo real.
-- Preprocesado de pipelines de reconocimiento facial: los 5 puntos faciales permiten alinear rostros antes de pasarlos a un modelo de embeddings, con la ventaja de que la salida es compatible con `cv2.FaceDetectorYN`.
-- Moderación y censura automática de contenido: detección de caras para desenfocar o difuminar en herramientas de edición y plataformas de publicación, con licencia MIT que permite uso comercial.
-- Analítica de audiencia en retail: conteo y localización de rostros en flujos de cámara con hardware modesto, gracias a que el modelo corre en CPU a 41,9 ms por fotograma 1080p sin GPU dedicada.
-- Videoconferencia y efectos en tiempo real: seguimiento de rostro para filtros, encuadre dinámico o desenfoque de fondo en aplicaciones de escritorio, con despliegue vía ONNX Runtime y DirectML en GPUs de consumo.
-- Automatización de catalogación de fotos: indexado y agrupación por presencia de personas en bibliotecas de imágenes, procesando lotes en CPU con fp32 y sin dependencias de frameworks pesados.
-- Migración desde SCRFD: pipelines ya calibrados sobre SCRFD-10G pueden cambiar al modelo sin reajustar umbrales, gracias al remapeo de scores, y ganar licencia MIT y un fichero ONNX de 0,4 MB.
+- Recorte inteligente de vídeo: el detector se usa en el motor de smart-crop de Open Clipper, donde sustituyó a SCRFD-10G, para seguir rostros en fotogramas 1080p con 3,8 ms por fotograma en GPU.
+- Sistemas de videovigilancia en tiempo real: con 41,9 ms por fotograma 1080p en CPU, puede procesar flujos de vídeo en equipos sin GPU dedicada.
+- Aplicaciones de escritorio con aceleración DirectML: al soportar el proveedor DirectML, se integra en aplicaciones Windows que aprovechan GPUs integradas o dedicadas sin CUDA.
+- Preprocesado para pipelines de reconocimiento facial: la salida incluye cinco puntos faciales que sirven para alinear rostros antes de pasarlos a un modelo de identificación.
+- Edición fotográfica automática: detección de rostros para enfoque, recorte o etiquetado en lotes de imágenes, con un archivo ONNX de 0,4 MB fácil de empaquetar.
+- Sustitución directa de SCRFD sin reajustar umbrales: la calibración de puntuaciones permite migrar pipelines existentes ajustados a SCRFD-10G manteniendo la precisión en los mismos umbrales.
 
 ## Benchmarks y rendimiento
 
-WIDER FACE validation (3226 imágenes), AP con IoU 0,5 y protocolo oficial (evaluador propio que reproduce la tabla de OpenCV Zoo con desviación ≤ 0,01 AP):
+Resultados declarados por el autor en WIDER FACE (validación, 3226 imágenes), con evaluador propio que reproduce el protocolo oficial (IoU 0,5, conjuntos ignore, 1000 umbrales, VOC AP):
 
 | Detector | Easy | Medium | Hard |
 |---|---:|---:|---:|
@@ -59,56 +53,49 @@ WIDER FACE validation (3226 imágenes), AP con IoU 0,5 y protocolo oficial (eval
 | YuNet-Multiscale (fp16 y fp32) | 90,50 | 89,07 | 81,36 |
 | Δ frente a ajustes OpenCV Zoo | +2,06 | +2,50 | +6,32 |
 
-Comparativa con otros detectores de rostros (datos del autor; tiempos de red sola sobre fotograma 1080p, RTX 3070 Laptop con DirectML y Ryzen 7 5800H):
+Precisión en WIDER FACE hard a distinto recall:
 
-| Detector | Licencia | Tamaño | Easy | Medium | Hard | GPU ms | CPU ms |
-|---|---|---:|---:|---:|---:|---:|---:|
-| YuNet-Multiscale | MIT | 0,4 MB ONNX | 90,50 | 89,07 | 81,36 | 3,8 | 41,9 |
-| YuNet (OpenCV Zoo) | MIT | 0,2 MB ONNX | 88,44 | 86,57 | 75,04 | 2,9 | 9,6 |
-| SCRFD-10G | no comercial | 16,1 MB ONNX | 95,16 | 93,87 | 83,05 | 5,3 | 74,7 |
-| CenterFace | MIT | 7,2 MB ONNX | 92,2 | 91,1 | 78,2 | 7,5 | 116,4 |
+| Recall | Precisión YuNet-Multiscale | Precisión YuNet | Falsos positivos |
+|---:|---:|---:|---|
+| 60% | 97,3% | 94,5% | 2,7% vs 5,5% |
+| 70% | 91,6% | 84,2% | 8,4% vs 15,8% |
+| 75% | 84,5% | 70,7% | 15,5% vs 29,3% |
 
-Los resultados del model-index están declarados por el autor y no verificados de forma independiente. Las filas de SCRFD (VGA) y CenterFace corresponden a valores publicados; las de YuNet fueron medidas por el autor.
+Con el umbral calibrado por defecto de 0,5, la precisión es del 97,1% y el recall del 60,8%. A 95% de precisión detecta el 65,8% de los rostros, frente al 59,1% de YuNet.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: mínima; el fichero ONNX ocupa 0,4 MB y los pesos 0,23 MB, por lo que cualquier GPU con unos pocos cientos de MB libres es suficiente.
-- GPU recomendadas: cualquiera compatible con DirectML o CUDA. El autor midió 3,8 ms por fotograma 1080p en una RTX 3070 Laptop; en A100 o H100 la latencia sería menor, aunque el cuello de botella suele ser el preprocesado.
-- Cabe en cualquier GPU de consumo, incluidas integradas, y funciona en CPU sin GPU a 41,9 ms por fotograma 1080p (Ryzen 7 5800H, fp32).
-- Opciones de despliegue: ONNX Runtime con `CPUExecutionProvider`, `DmlExecutionProvider` (DirectML) o `CUDAExecutionProvider`; el paquete `yunet_multiscale` envuelve la carga y la inferencia. También es integrable en cualquier runtime compatible con ONNX.
-- Latencia y throughput: 3,8 ms/fotograma en GPU y 41,9 ms/fotograma en CPU para 1080p, solo red. El grafo se sirve en fp16 para GPU y fp32 para CPU, con el mismo AP en ambos casos.
+- VRAM estimada: mínima; los pesos ocupan 0,23 MB y el archivo ONNX 0,4 MB, por lo que cabe en cualquier GPU con unos pocos cientos de MB libres para buffers de inferencia.
+- GPU recomendadas: RTX 3070 Laptop (DirectML) medida por el autor con 3,8 ms por fotograma 1080p; cualquier GPU compatible con DirectML o CUDA es suficiente.
+- CPU: 41,9 ms por fotograma 1080p en Ryzen 7 5800H.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna, integrada o dedicada.
+- Opciones de despliegue: ONNX Runtime con proveedores CPU, DirectML y CUDA; paquete Python `yunet_multiscale` con ejemplo `examples/detect.py`.
+- Latencia y throughput: 3,8 ms (GPU, DirectML) y 41,9 ms (CPU) por fotograma 1080p, medidos solo en la red.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros / tamaño | Entrada | Hard AP (WIDER FACE) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| YuNet-Multiscale | 0,23 MB pesos / 0,4 MB ONNX | 1536 px multiescala | 81,36 | MIT | ONNX en Hugging Face |
-| YuNet (OpenCV Zoo) | 0,2 MB ONNX | escala única | 75,04 | MIT | OpenCV Zoo |
-| SCRFD-10G | 9,8 M params / 16,1 MB ONNX | VGA | 83,05 | no comercial | InsightFace |
-| CenterFace | 7,3 MB | multiescala + flip | 87,5 (publicado) | MIT | GitHub |
+| Modelo | Easy | Medium | Hard | GPU ms | CPU ms | ONNX | Licencia |
+|---|---:|---:|---:|---:|---:|---:|---|
+| YuNet-Multiscale | 90,50 | 89,07 | 81,36 | 3,8 | 41,9 | 0,4 MB | MIT |
+| YuNet (OpenCV Zoo) | 88,44 | 86,57 | 75,04 | 2,9 | 9,6 | 0,2 MB | MIT |
+| SCRFD-10G | 95,16 | 93,87 | 83,05 | 5,3 | 74,7 | 16,1 MB | no comercial |
+| CenterFace | 92,2 | 91,1 | 78,2 | 7,5 | 116,4 | 7,2 MB | MIT |
 
-Frente a YuNet estándar, YuNet-Multiscale gana 6,32 AP en hard a costa de un fichero algo mayor y más latencia. Frente a SCRFD-10G, queda 1,69 AP por debajo en hard pero ofrece licencia MIT, un fichero 40 veces menor y menor latencia en CPU. Frente a CenterFace, es más pequeño y rápido, aunque con menor AP hard según los valores publicados por cada autor.
+Los tiempos son de la red sola sobre un fotograma 1080p en RTX 3070 Laptop (DirectML) y Ryzen 7 5800H. Las filas de YuNet se midieron en el mismo entorno; SCRFD (VGA) y CenterFace (una sola escala) son valores publicados.
 
 ## Limitaciones y advertencias
 
-- Los pesos no se han reentrenado: todas las ganancias proceden de la fusión multiescala y la calibración, por lo que los sesgos del YuNet original se heredan sin corregir.
-- Los resultados de benchmarks están declarados por el autor y marcados como no verificados; las comparaciones con SCRFD y CenterFace mezclan mediciones propias y valores publicados con configuraciones de test distintas.
-- La calibración de scores se ajustó sobre un holdout de WIDER FACE para igualar la precisión de SCRFD-10G en umbrales concretos; en dominios muy distintos (iluminación, oclusión, resoluciones atípicas) esa equivalencia puede no mantenerse.
-- El detector está especializado en rostros: no detecta otras clases de objetos ni ofrece segmentación.
-- La resolución de entrada está fijada por el letterbox a 1536 px; rostros muy pequeños en imágenes de altísima resolución pueden quedar por debajo del umbral de detección.
-- No hay información sobre sesgos demográficos ni sobre rendimiento desagregado por género, edad o tono de piel.
-- Licencia MIT: permite uso comercial y modificación, pero conviene conservar el aviso de copyright y verificar las licencias de los pesos base de OpenCV Zoo.
-- El paquete Python y el repositorio tienen 0 descargas y 0 likes en el momento de la consulta; la validación comunitaria es inexistente.
+- Los resultados de benchmarks están marcados como no verificados (`verified: false`) en el model-index.
+- Los pesos no se reentrenan: las limitaciones del YuNet original en rostros muy pequeños, ocluidos o con ángulos extremos se heredan, aunque el multiescala mitiga parcialmente el caso de rostros pequeños.
+- La fusión multiescala aumenta la latencia en CPU respecto a YuNet de una sola escala (41,9 ms frente a 9,6 ms por fotograma 1080p).
+- La calibración de puntuaciones está ajustada a un holdout de WIDER FACE; en dominios muy distintos (iluminación, resolución, cámaras) la relación precisión-recall puede desviarse.
+- El modelo solo detecta rostros y puntos faciales; no realiza reconocimiento de identidad, estimación de edad ni análisis de emociones.
+- Licencia MIT: uso comercial permitido, sin las restricciones de SCRFD-10G.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/grepcut/yunet-multiscale
-- Web del autor (GrepCut): https://grepcut.com/en
-- LinkedIn de Adam Ziółko: https://www.linkedin.com/in/adam-zi%C3%B3%C5%82ko-9b6603351/
-- Open Clipper (proyecto donde se usa): https://github.com/GrepCut/OpenClipper
-- YuNet en OpenCV Zoo: https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
-- Dataset WIDER FACE: https://huggingface.co/datasets/CUHK-CSE/wider_face
-- SCRFD (InsightFace): https://github.com/deepinsight/insightface/tree/master/detection/scrfd
-- CenterFace: https://github.com/Star-Clouds/CenterFace
-- TinaFace (VedADet): https://github.com/Media-Smart/vedadet
-- Pytorch_Retinaface: https://github.com/biubug6/Pytorch_Retinaface
+- Hugging Face: https://huggingface.co/grepcut/yunet-multiscale
+- YuNet original (OpenCV Zoo): https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
+- Open Clipper (GrepCut): https://github.com/GrepCut/OpenClipper
+- Sitio del autor: https://grepcut.com/en
+- LinkedIn del autor: https://www.linkedin.com/in/adam-zi%C3%B3%C5%82ko-9b6603351/

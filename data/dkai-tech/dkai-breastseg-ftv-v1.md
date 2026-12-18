@@ -2,113 +2,106 @@
 
 ## Resumen
 
-DKAI BreastSeg-FTV v1 es un modelo de segmentacion 3D basado en nnU-Net v2, desarrollado por DKAI Tech, para la delimitacion automatica de volumen tumoral funcional (FTV, *functional tumor volume*) en resonancia magnetica de mama con contraste dinamico (DCE-MRI) previa al tratamiento. El modelo resuelve un problema concreto de imagen medica: generar mascaras binarias 3D del tumor a partir de tres canales de entrada (precontraste, postcontraste temprano y sustraccion positiva), con el objetivo de cuantificar el volumen tumoral de forma reproducible en estudios de investigacion.
+DKAI-BreastSeg-FTV-v1 es un modelo de segmentación 3D de volúmenes tumorales funcionales (FTV, por sus siglas en inglés) en imágenes de resonancia magnética mamaria con contraste dinámico (DCE-MRI) de pacientes en tratamiento previo. Lo desarrolla DKAI-Tech y está construido sobre nnU-Net v2 (`PlainConvUNet`), con 30.704.074 parámetros entrenables y un tamaño de parche de `[56, 192, 192]` vóxeles.
 
-Tecnicamente es una `PlainConvUNet` 3D en configuracion `3d_fullres` con 30.704.074 parametros entrenables, integrada en el framework nnU-Net v2.8.1 sobre PyTorch 2.8.0. El modelo se entrena y evalua sobre el corpus BreastDCEDL I-SPY2 (784 casos de entrenamiento y 99 de validacion en el fold 0, mas 99 casos de test interno bloqueado), y no sobre el conjunto I-SPY1. La licencia es CC BY 4.0, alineada con la del corpus de entrenamiento.
+El modelo resuelve una tarea muy concreta: generar una máscara binaria 3D de la región con realce temprano significativo (≥70 % dentro de un volumen de interés definido manualmente), que es la definición de FTV empleada en el corpus BreastDCEDL de I-SPY2 (ACRIN-6698). No reproduce contornos anatómicos de tumor completo (STV), una distinción crítica para interpretar correctamente sus métricas.
 
-Su relevancia actual reside en que ofrece un checkpoint reproducible con contrato de entrada documentado, hash SHA-256 verificado y metricas de validacion con intervalos de confianza bootstrap, lo que facilita la comparacion entre grupos de investigacion. No obstante, el propio autor lo restringe a uso de investigacion y advierte explicitamente de que no esta validado para diagnostico clinico ni para planificacion de tratamiento.
+Su relevancia radica en que ofrece un punto de partida reproducible y con protocolo de inferencia congelado para investigadores que comparan líneas base de nnU-Net sobre DCE-MRI mamaria. La licencia CC-BY-4.0 permite uso en investigación con atribución, aunque el autor restringe explícitamente su uso clínico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net v2 `PlainConvUNet`, configuracion `3d_fullres` |
-| Parametros totales | 30.704.074 parametros entrenables |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de segmentacion de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible (checkpoint `.pth` en precision de entrenamiento; no se documentan variantes cuantizadas) |
-| Idiomas soportados | en (documentacion y metadatos) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | `checkpoint_final.pth` dentro de un zip de exportacion nnU-Net (`nnunet-dataset010-ispy2-commercial_v1.0.0.zip`) |
-| Framework | nnunetv2 2.8.1, torch 2.8.0+cu128 |
-| SHA-256 del checkpoint | `c9afe7f8614192b4e50e2e2b47a7b44c8c7d1736dcf757dad6fd4e8a6df46eeb` |
+| Arquitectura | `PlainConvUNet` de nnU-Net v2 (6 etapas, características `[32, 64, 128, 256, 320, 320]`, `InstanceNorm3d`) |
+| Parametros totales | 30.704.074 entrenables |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de segmentación de imagen 3D); parche de entrada `[56, 192, 192]` vóxeles |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (etiqueta de idioma del repositorio); la tarea es de imagen, no lingüística |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | `checkpoint_final.pth` (PyTorch, incluido en el zip de exportación) |
+| Modalidales de entrada | 3 canales DCE-MRI: precontraste, postcontraste temprano y sustracción positiva |
+| Espaciado objetivo | `[2.0, 0.6836, 0.6836]` mm (tras transposición de ejes de nnU-Net) |
+| Stack | `nnunetv2==2.8.1`, `torch==2.8.0+cu128`, `dynamic-network-architectures==0.4.4` |
+| Dataset ID | `Dataset010_BreastTumor_ISPY2_Commercial` |
+| SHA-256 | `c9afe7f8614192b4e50e2e2b47a7b44c8c7d1736dcf757dad6fd4e8a6df46eeb` |
 | Tamano del repositorio | 0,2 GB |
-| Entrada | 3 canales NIfTI `.nii.gz`: precontraste (`_0000`), postcontraste temprano (`_0001`), sustraccion positiva `max(early - pre, 0)` (`_0002`) |
-| Salida | mascara binaria 3D (0 = fondo, 1 = tumor FTV) en la rejilla de entrada |
-| Fold | solo fold 0 (sin ensemble de 5 folds) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una U-Net convolucional 3D plana (`PlainConvUNet`) generada por el pipeline automatico de nnU-Net v2 en la configuracion `3d_fullres`. nnU-Net no es una arquitectura fija, sino un sistema que deriva hiperparametros (profundidad, numero de canales por nivel, tamano de parche, estrategia de aumento de datos y postprocesado) a partir de las propiedades estadisticas del dataset. En este caso el resultado es una red convolucional 3D con 30.704.074 parametros entrenables, sin atencion ni componentes transformer.
+La red es una U-Net convolucional 3D completa (`PlainConvUNet`) con seis etapas y supervisión profunda activada únicamente durante el entrenamiento. La normalización es z-score por canal con `use_mask_for_norm=False`, y la inicialización es aleatoria, sin pesos preentrenados de ImageNet ni externos. El optimizador es SGD con momento 0,99 y Nesterov, tasa de aprendizaje 0,01 y planificador `PolyLR` con exponente 0,9; la función de pérdida combina Dice y entropía cruzada, más la supervisión profunda.
 
-El entrenamiento se realizo sobre el corpus BreastDCEDL I-SPY2 (DOI TCIA `10.7937/42WQ-TH78`), con un split de 784 casos para entrenamiento y 99 para validacion del fold 0 durante el desarrollo, mas 99 casos de holdout interno bloqueado que no forman parte del zip publico de entrenamiento. Las etiquetas son mascaras funcionales de tipo FTV (con criterio de realce porcentual PE >= 70 %), no contornos estructurales de tumor completo (STV). No se documenta en la informacion disponible el numero exacto de tokens, la composicion detallada del dataset ni si se aplicaron fases de RLHF o DPO (no aplicables a un modelo de segmentacion). La innovacion tecnica destacable es la congelacion de los ajustes de inferencia (`tile_step_size=0.5`, `use_gaussian=True`, `use_mirroring=True` para TTA, sin postprocesado) y la publicacion del hash SHA-256 del checkpoint para garantizar reproducibilidad. El checkpoint evaluado es `checkpoint_final.pth`, no `checkpoint_best.pth`.
+El entrenamiento se realizó sobre 784 casos oficiales de entrenamiento de I-SPY2 (BreastDCEDL) durante 1000 épocas, aproximadamente 30 horas en una única NVIDIA L4. La selección del checkpoint se hizo con 99 pacientes de validación del fold 0. El autor publica los pesos finales (`checkpoint_final.pth`) en lugar del mejor checkpoint porque la validación avanzada mostró un Dice de volumen completo de 0,822 para el modelo final frente a 0,818 para el mejor checkpoint. No se emplea ensamblado de 5 folds ni EMA.
+
+El protocolo de inferencia está congelado para garantizar paridad con los benchmarks: configuración `3d_fullres`, fold 0, `tile_step_size` de 0,5, mezcla gaussiana activada, TTA con espejo activada y sin postprocesado.
 
 ## Capacidades
 
-- Segmentacion 3D binaria de tumor mamario de tipo FTV sobre DCE-MRI pretratamiento con tres canales de entrada.
-- Generacion de mascaras volumetricas en la rejilla del estudio de entrada, con calculo directo de volumen en mililitros mediante `voxel_count × prod(header.get_zooms()[:3]) / 1000.0`.
-- Inferencia con test-time augmentation (mirroring) y muestreo gaussiano de parches para mejorar la robustez de la prediccion.
-- Procesamiento de estudios NIfTI con geometria controlada: se exige que el espaciado de voxel sea correcto en la cabecera y que la orientacion DICOM se mapee a la convencion de entrenamiento (eje 0 = cortes axiales) antes de la inferencia.
-- No soporta tool calling, function calling, razonamiento multi-paso ni generacion de texto: es un modelo puramente de vision 3D.
-- Capacidades multilingues: no aplica; los metadatos y la documentacion estan en ingles.
-- Capacidad especial: cuantificacion de FTV correlacionada con el volumen de referencia (Pearson r = 0,956 en el test interno), lo que permite su uso como medida cuantitativa en estudios longitudinales.
+- Segmentación binaria 3D de regiones FTV (realce temprano ≥70 % dentro de un VOI) sobre DCE-MRI mamaria pretratamiento.
+- Entrada multimodal de tres canales: precontraste, postcontraste temprano y sustracción positiva (`float32 max(ch1 − ch0, 0)`).
+- Salida de máscara binaria en la misma rejilla de vóxeles que la entrada, con cálculo directo de volumen en mililitros a partir de los zooms del encabezado.
+- Inferencia por ventana deslizante con mezcla gaussiana y TTA de espejo, adecuada para volúmenes 3D completos.
+- No dispone de generación de texto, razonamiento, código, tool calling, capacidades de agente ni soporte multilingüe: es exclusivamente un modelo de imagen.
+- No incorpora modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- **Benchmarking de investigacion en segmentacion mamaria:** el modelo sirve como linea base reproducible para comparar nuevos metodos de segmentacion FTV sobre el corpus I-SPY2, gracias al contrato de entrada fijo, el hash del checkpoint y las metricas con intervalos de confianza publicadas.
-- **Cuantificacion de volumen tumoral en estudios longitudinales:** a partir de la mascara predicha se calcula el FTV en mililitros por estudio, lo que permite analizar la evolucion del volumen tumoral entre exploraciones previas y posteriores al tratamiento en cohortes de investigacion.
-- **Preprocesado de pipelines de imagen medica:** la salida binaria 3D puede alimentar etapas posteriores de extraccion de caracteristicas radiómicas o de clasificacion, ya que el modelo entrega mascaras en la misma rejilla que la entrada y sin postprocesado adicional.
-- **Auditoria y control de calidad de anotaciones:** comparar las mascaras predichas con las segmentaciones manuales de un estudio permite detectar discrepancias sistematicas y priorizar la revision de casos con Dice bajo (el 6,1 % de los casos del test interno queda por debajo de 0,5).
-- **Investigacion sobre subgrupos de tamano tumoral:** dado que el rendimiento decae en tumores pequenos (Dice medio 0,730 en el tercil mas pequeno frente a 0,837 en el mayor), el modelo es util para estudiar la sensibilidad de los metodos de segmentacion en funcion del volumen y disenar estrategias especificas para lesiones pequenas.
-- **Despliegue en entornos con GPU modesta para experimentacion:** con un pico de 2,33 GiB de VRAM en una NVIDIA L4, el modelo se puede ejecutar en estaciones de trabajo con GPU de gama media para prototipado e investigacion, sin necesidad de infraestructura de alto rendimiento.
-- **Reproduccion de resultados en publicaciones:** al estar el checkpoint congelado y documentados los ajustes de inferencia y la semilla del bootstrap (20261130), otros grupos pueden replicar exactamente las cifras reportadas en el articulo o memoria tecnica asociada.
+- Investigación en segmentación FTV sobre I-SPY2: el modelo sirve como línea base reproducible con protocolo de inferencia congelado para comparar variantes de nnU-Net o arquitecturas alternativas sobre entradas DCE de tres canales.
+- Validación de pipelines de preprocesado DICOM a NIfTI: al exigir una geometría concreta (matriz de cosenos identidad, eje 0 como pila axial, espaciado correcto), el modelo permite comprobar si la conversión de DICOM reproduce el diseño de la rejilla de entrenamiento.
+- Cuantificación de volumen tumoral funcional en estudios retrospectivos: la fórmula `volumen_mL = vóxeles × (sx × sy × sz) / 1000` permite obtener medidas de FTV para análisis de respuesta en cohortes de investigación.
+- Comparación de métricas FTV frente a STV: útil para equipos que quieran cuantificar la diferencia entre contornos funcionales y anatómicos y evitar mezclar métricas de I-SPY2 e I-SPY1.
+- Desarrollo de herramientas de anotación asistida en investigación: la máscara predicha puede servir como inicialización para revisión experta en conjuntos de datos propios, siempre con validación local.
+- Auditoría de generalización entre sitios: al estar entrenado solo en I-SPY2, permite medir la degradación al aplicar el modelo a escáneres con tiempos de contraste o geometrías distintos, como paso previo a cualquier reentrenamiento.
+- Docencia y reproducción metodológica: el repositorio documenta hiperparámetros, pérdidas y selección de checkpoint, lo que facilita replicar el flujo completo de nnU-Net v2 en un caso real.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card del autor. La validacion de desarrollo usa el fold 0 de I-SPY2 (n=99) y el test interno bloqueado usa el holdout de I-SPY2 (n=99). El bootstrap emplea 2.000 remuestreos por paciente con semilla 20261130 e intervalos de confianza al 95 %.
+| Cohorte | n | Metrica | Valor |
+|---|---|---|---|
+| Validación de desarrollo (fold 0) | 99 | Dice de volumen completo, checkpoint final | 0,822 |
+| Validación de desarrollo (fold 0) | 99 | Dice de volumen completo, mejor checkpoint | 0,818 |
+| Holdout bloqueado | 99 | Dice medio | 0,804 |
+| Holdout bloqueado | 99 | Dice mediano | No disponible en la información proporcionada |
+| Test externo I-SPY1 | No realizado | — | No disponible |
 
-| Metrica | Validacion desarrollo (n=99) | Test interno bloqueado (n=99) |
-|---|---|---|
-| Dice medio (IC 95 %) | 0,8218 [0,7886; 0,8500] | 0,8036 [0,7707; 0,8355] |
-| Dice mediano (IC 95 %) | 0,8749 | 0,8629 [0,8274; 0,8885] |
-| IoU medio (IC 95 %) | 0,7194 | 0,6969 [0,6604; 0,7346] |
-| HD95 mediano, mm (IC 95 %) | no disponible | 4,25 [2,95; 7,66] |
-| ASSD medio, mm | no disponible | 4,46 |
-| Sensibilidad media | no disponible | 0,815 |
-| Precision media | no disponible | 0,841 |
-| Correlacion de Pearson del FTV | no disponible | 0,956 |
-| Casos con Dice < 0,5 | 5,1 % (5/99) | 6,1 % (6/99) |
-| Casos con Dice < 0,7 | no disponible | 17,2 % (17/99) |
-| Fallos tecnicos | no disponible | 0 |
-
-Brecha de generalizacion (test interno menos desarrollo): Dice medio -0,0182. Rendimiento por subgrupo de tamano en el test interno: tercil pequeno Dice medio 0,730 (n=29), tercil medio 0,832 (n=41), tercil grande 0,837 (n=29). El autor advierte de que el pseudo Dice por EMA registrado durante el entrenamiento (~0,87) no es una validacion de volumen completo y no debe citarse como rendimiento de test.
+Las métricas siguen un plan de análisis congelado con bootstrap a nivel de paciente (2000 remuestreos, semilla `20261130`, intervalo de confianza percentil del 95 %). El autor advierte explícitamente de que el pseudo-Dice EMA de parche de entrenamiento (~0,87) no debe citarse como rendimiento de validación, porque es optimista frente a la evaluación de volumen completo por ventana deslizante. No se han publicado resultados de benchmarks adicionales (por ejemplo, comparativas con otras arquitecturas) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada:** pico de 2,33 GiB en inferencia sobre NVIDIA L4 con los ajustes congelados del modelo.
-- **GPU recomendadas:** NVIDIA L4 para el escenario medido; cualquier GPU con al menos 4 GiB de VRAM libre deberia ser suficiente para la inferencia en la configuracion documentada, aunque no se publican mediciones en otras tarjetas.
-- **GPU de consumo:** por el reducido consumo de memoria, el modelo cabe en GPUs de consumo con suficiente VRAM (por ejemplo, RTX 3060 de 12 GiB o superiores); no se documentan latencias medidas en estas tarjetas.
-- **Opciones de despliegue:** el flujo oficial es nnU-Net v2.8.1 con `nnUNetv2_install_pretrained_model_from_zip` y `nnUNetv2_predict`; requiere definir `nnUNet_results`, `nnUNet_raw` y `nnUNet_preprocessed`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- **Latencia y throughput:** latencia p50 de 13,2 s y p95 de 67,5 s por caso en NVIDIA L4. No se publica throughput agregado ni latencias en otras GPU.
-- **Dependencias:** `nnunetv2==2.8.1` y `torch>=2.8.0`; se recomienda CUDA 12.x para inferencia en GPU.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 30,7 millones de parámetros y parches de `[56, 192, 192]`, el requisito es moderado, pero el consumo real depende del tamaño del volumen y de la ventana deslizante.
+- GPU de entrenamiento de referencia: una NVIDIA L4, con ~30 horas para 1000 épocas sobre 784 casos.
+- GPU recomendadas para inferencia: cualquier GPU con soporte CUDA compatible con `torch==2.8.0+cu128`; una L4 o superior (A100, H100, RTX 4090) ofrece margen sobrado.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 8-16 GB de VRAM, aunque no se publica una cifra verificada.
+- Opciones de despliegue: nnU-Net v2 (`nnunetv2==2.8.1`) como vía oficial; no se documentan exportaciones a ONNX, TensorRT, llama.cpp ni Ollama, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de resultados de otros modelos de segmentacion FTV sobre el mismo split de I-SPY2, por lo que no es posible establecer una comparativa numerica fiable. A continuacion se resumen las caracteristicas del modelo frente a alternativas genericas de la misma categoria, sin cifras de rendimiento comparables.
-
-| Modelo | Tipo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / parche | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DKAI BreastSeg-FTV v1 | nnU-Net 3D `PlainConvUNet` | 30.704.074 | 3 canales DCE-MRI, parches 3D | CC BY 4.0 | Hugging Face |
-| nnU-Net v2 generico (entrenado por el usuario) | nnU-Net 3D | depende del dataset | configurable | Apache 2.0 (framework) | codigo abierto, sin checkpoint especifico de mama |
-| Otros segmentadores FTV de I-SPY2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DKAI-BreastSeg-FTV-v1 | 30.704.074 | Parche `[56, 192, 192]` vóxeles | Dice 0,804 en holdout I-SPY2 (n=99) | CC-BY-4.0 | Hugging Face |
+| nnU-Net v2 genérico (línea base del autor) | No disponible | Configurable | No disponible | Apache-2.0 (software) | Repositorio oficial |
+| Otros modelos de segmentación mamaria en DCE-MRI | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos publicados de modelos comparables en la información proporcionada; la única referencia directa es la propia línea base de nnU-Net v2 empleada por el autor.
 
 ## Limitaciones y advertencias
 
-- **Uso exclusivamente de investigacion:** el autor declara explicitamente que el modelo no esta validado para diagnostico clinico, planificacion de tratamiento ni despliegue, y que no cuenta con aprobacion FDA ni marcado CE.
-- **Sin evaluacion externa en I-SPY1:** la prueba externa no se ha realizado porque el mapeo de orientacion no esta resuelto, lo que limita la evidencia de generalizacion a otras cohortes.
-- **Un solo fold:** no se emplea ensemble de 5 folds, por lo que la varianza entre particiones no esta caracterizada.
-- **Orientacion y lateralidad no verificadas:** los NIfTI de origen usan cosenos directores identidad y no se ha comprobado la orientacion ni la lateralidad, lo que exige un mapeo cuidadoso desde DICOM antes de la inferencia.
-- **Solo mascaras FTV:** el modelo no segmenta el tumor estructural completo (STV); usar sus salidas como contornos STV requiere validacion de dominio adicional.
-- **Rendimiento debil en tumores pequenos:** Dice medio de 0,730 en el tercil de menor tamano, con un 17,2 % de casos por debajo de 0,7 en el test interno.
-- **Riesgo de falsos negativos y positivos:** sensibilidad media de 0,815 y precision media de 0,841 implican que una fraccion no despreciable de voxeles tumorales no se detecta y que parte de la mascara predicha corresponde a tejido no tumoral.
-- **Sesgos de la cohorte:** el modelo se entrena solo con I-SPY2, una cohorte concreta de cancer de mama; no se documenta su comportamiento en otras poblaciones, fabricantes de escaner o protocolos de adquisicion.
-- **Restricciones de licencia:** CC BY 4.0 exige atribucion; el uso comercial requiere revision legal separada segun el autor, a pesar de que la licencia permita uso comercial con atribucion.
-- **Sin garantia:** el modelo se distribuye sin garantia de ningun tipo.
-- **Advertencia sobre metricas:** el pseudo Dice por EMA del entrenamiento (~0,87) no debe citarse como rendimiento de test.
+- Uso exclusivo en investigación: el autor prohíbe explícitamente el uso en diagnóstico clínico, decisiones de tratamiento y despliegue regulatorio.
+- Evaluación limitada a I-SPY2: el holdout bloqueado tiene 99 casos y no se realizó test externo en I-SPY1, por lo que la generalización a otras cohortes no está demostrada.
+- Un solo fold: no hay ensamblado de 5 folds y los pesos liberados son los finales, no los de mejor Dice de parche.
+- Confusión FTV/STV: las etiquetas son funcionales (realce temprano ≥70 % dentro de un VOI), no contornos anatómicos manuales de tumor completo; no deben compararse con métricas STV de I-SPY1.
+- Riesgo en tumores FTV muy pequeños: el rendimiento cae en el tercil de menor tamaño tumoral, según el propio autor.
+- Contrato geométrico estricto: la conversión desde DICOM debe reproducir la disposición de ejes (eje 0 como pila axial) y el espaciado; asumir LPS/RAS sin mapeo puede invalidar los resultados.
+- Lateralidad no verificada: la orientación izquierda/derecha y el volteo en el plano no se comprobaron completamente desde DICOM en el corpus de entrenamiento, lo que supone un riesgo fuera de dominio.
+- Sensibilidad al protocolo de contraste: escáneres con tiempos de contraste o geometrías muy distintas requieren validación local.
+- Sin cuantización documentada: no se publican pesos en GGUF ni versiones cuantizadas, lo que limita el despliegue en entornos con recursos muy restringidos.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero las restricciones clínicas del autor prevalecen como advertencia de responsabilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DKAI-Tech/DKAI-BreastSeg-FTV-v1
-- Dataset BreastDCEDL I-SPY2 en Zenodo: https://zenodo.org/records/17578255
-- DOI TCIA del dataset: https://doi.org/10.7937/42WQ-TH78
-- Perfil del autor en Hugging Face: https://huggingface.co/DKAI-Tech
+- Organización DKAI-Tech: https://huggingface.co/DKAI-Tech
+- nnU-Net v2 (repositorio oficial): https://github.com/MIC-DKFZ/nnUNet
+- BreastDCEDL (conjunto de datos I-SPY2/ACRIN-6698): no se proporciona URL en la información disponible
+- I-SPY2 / ACRIN-6698: no se proporciona URL en la información disponible

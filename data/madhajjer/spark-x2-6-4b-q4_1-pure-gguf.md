@@ -2,100 +2,108 @@
 
 ## Resumen
 
-Spark-X2.6-4B-Q4_1-pure-GGUF es una cuantización en formato GGUF del modelo base XHToken/Spark-X2.6-4B, publicada por el usuario madhajjer. Se trata de un modelo de generación de texto de aproximadamente 4.000 millones de parámetros, orientado a tareas de programación (especialmente en Go) y optimizado para GPUs Pascal antiguas (sm_61, como la GTX 1050) mediante tipos de cuantización compatibles con `dp4a` y sin K-quants.
+Spark-X2.6-4B-Q4_1-pure-GGUF es un conjunto de cuantizaciones GGUF del modelo base XHToken/Spark-X2.6-4B, publicadas por el usuario madhajjer. El objetivo declarado es ofrecer inferencia rápida en GPU Pascal de 4 GiB (concretamente GTX 1050, arquitectura `sm_61`), evitando los tipos K-quant que no se ejecutan de forma eficiente en esa generación de hardware. Todas las variantes se cuantizan directamente desde el modelo en BF16.
 
-El repositorio agrupa cuatro variantes GGUF: una versión mixta `Q4_1-sharp-pascal` con imatrix de ciberseguridad y precisión mixta Q8_0/Q5_1/Q4_1, dos versiones puras Q4_1 (con y sin imatrix) y una versión con fine-tuning LoRA SFT en Go. El modelo está pensado para ejecutarse en 4 GiB de VRAM con contextos de hasta 24k tokens, y su relevancia radica en ofrecer un modelo de código competente en hardware muy limitado, con métricas de fidelidad frente a BF16 y resultados de evaluación en un harness agéntico de Go.
+El repositorio incluye cuatro variantes GGUF: una mixta de precisión (`Q4_1-sharp-pascal`, con matriz de importancia "cyber" y protección por tensor), dos puras `Q4_1` (con y sin matriz de importancia) y una versión con fine-tuning LoRA en Go (`SFT-Q4_1-pure`). Además se distribuyen la plantilla de chat Sharp-Spark v2.0.0, el adaptador LoRA PEFT y un informe de entrenamiento.
+
+La relevancia actual es que demuestra que un modelo de 4B puede ejecutarse con contexto de hasta 24k tokens en 4 GiB de VRAM con decodificación especulativa, y que la cuantización asistida por matriz de importancia mejora la fidelidad frente al BF16 en tareas de código Go sin penalizar la velocidad en hardware antiguo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla la variante concreta) |
-| Parametros totales | ~4B (según el nombre del modelo; no verificado) |
+| Arquitectura | no disponible (modelo base XHToken/Spark-X2.6-4B; no se detalla en la informacion proporcionada) |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado; no se infiere del tamano de pesos) |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 24k tokens (según variante y VRAM disponible) |
-| Tipos de cuantizacion | Q4_1 puro, Q4_1 con precisión mixta (Q8_0/Q5_1/Q4_1), sin K-quants |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF, safetensors (adapter LoRA en PEFT) |
+| Longitud de contexto | Hasta 24k tokens con `DSpark-Q4_1` y KV `q8_0` en 4 GiB; 8k en la variante mixta |
+| Tipos de cuantizacion | `Q4_1` puro; mixta `Q8_0`/`Q5_1`/`Q4_1` (variante sharp-pascal); sin K-quants |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); adaptador LoRA PEFT en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es XHToken/Spark-X2.6-4B, del que no se dispone de detalles arquitectónicos en la información proporcionada. Las cuantizaciones se generaron directamente desde BF16 con llama.cpp. La variante `Q4_1-sharp-pascal` emplea una imatrix de ciberseguridad de 14,9 millones de tokens con contexto de 4096, tomada de peculiar-ragdoll/Sharp-Spark-X2.6-4B-GGUF, junto con un mapa de protección por tensor, todo traducido a tipos de cuantización compatibles con `dp4a` para GPUs Pascal.
+La informacion disponible no describe la arquitectura interna del modelo base XHToken/Spark-X2.6-4B (tipo de transformer, atencion, datos de preentrenamiento, uso de RLHF o DPO). Lo que si se documenta es el proceso de cuantizacion y ajuste realizado sobre ese base:
 
-La variante SFT se entrenó mediante LoRA sobre el dataset madhajjer/go-verify-loop-tasks y posteriormente se fusionó y cuantizó a Q4_1 puro. El repositorio incluye el adaptador PEFT (122 MB) y un informe de entrenamiento (`sft_report.json`). No se especifican el número total de tokens de entrenamiento del modelo base ni si hubo RLHF o DPO.
+- Cuantizacion directa desde BF16 a `Q4_1`, con dos variantes: pura (todos los tensores en `Q4_1`) y mixta con proteccion por tensor (`Q8_0`/`Q5_1`/`Q4_1`).
+- Uso de una matriz de importancia ("cyber imatrix") de 14,9 millones de tokens y contexto 4096, procedente de `peculiar-ragdoll/Sharp-Spark-X2.6-4B-GGUF`, traducida a tipos compatibles con `dp4a` en Pascal.
+- Fine-tuning LoRA SFT sobre tareas de codigo Go, con el dataset `madhajjer/go-verify-loop-tasks`, fusionado y cuantizado a `Q4_1` puro.
+- Parche específico para `sm_61` (Pascal) y scripts de compilacion, cuantizacion y servicio publicados en el repositorio de GitHub del autor.
 
 ## Capacidades
 
-- Generación de texto en inglés con foco en código, especialmente Go.
-- Razonamiento agéntico en tareas de verificación y corrección de código (harness Go con 27 flags).
-- Soporte de plantilla de chat conversacional (Sharp-Spark v2.0.0 en formato Jinja).
-- Capacidad de decodificación especulativa con un modelo drafter (`DSpark-Q4_1`) para acelerar la inferencia.
-- Compatibilidad con llama.cpp y endpoints compatibles.
-- No se mencionan capacidades de visión, audio, tool calling explícito ni modo de razonamiento extendido.
+- Generacion de texto conversacional en ingles.
+- Generacion y verificacion de codigo, con enfasis en Go (el harness de evaluacion es un agente Go con 27 flags).
+- Razonamiento agente multi-paso: el harness `H-0..H-11 + v11` evalua tareas encadenadas con verificacion.
+- Soporte de plantilla de chat Jinja (Sharp-Spark v2.0.0) con modo "terse" que reduce tokens de salida.
+- Compatibilidad con decodificacion especulativa mediante un modelo drafter `DSpark-Q4_1`.
+- No se documentan capacidades de vision, audio, tool calling nativo ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia a la programación en Go en equipos con GPU Pascal: el modelo puede generar y revisar código Go en una GTX 1050 con 4 GiB de VRAM gracias a las cuantizaciones Q4_1 optimizadas para `dp4a`.
-- Agentes de verificación de código: el harness agéntico evaluado (Holdout-43, Full-104) demuestra que el modelo puede ejecutar bucles de verificación y corrección de código con múltiples pasos.
-- Generación de código en pipelines de CI/CD: la variante SFT y la plantilla terse reducen el número de tokens de salida (-10%) y los fallos de lint, lo que facilita su integración en validaciones automáticas.
-- Despliegue en entornos con VRAM limitada: con 2,39 GiB de VRAM para la variante pura Q4_1, cabe en GPUs consumer antiguas y permite contextos de hasta 24k tokens.
-- Prototipado de asistentes conversacionales en inglés: la plantilla de chat incluida permite conversaciones multi-turno con contexto amplio.
-- Evaluación comparativa de cuantizaciones: el repositorio publica métricas de divergencia KL frente a BF16, útil para investigar el impacto de la cuantización en modelos de código.
-- Inferencia acelerada con drafter: la variante `Q4_1-pure-cyberimatrix` alcanza 46-51 t/s con `DSpark-Q4_1`, adecuada para aplicaciones interactivas.
+- Asistente de codigo Go en estaciones de trabajo con GPU Pascal de 4 GiB: la variante `Q4_1-sharp-pascal` con plantilla terse obtiene 67,4% en Holdout-43 y cabe en 8k de contexto con drafter, por lo que es adecuada para autocompletado y generacion de funciones en entornos sin GPU moderna.
+- Agente de verificacion de codigo en bucle (verify-loop): el modelo fue ajustado con el dataset `go-verify-loop-tasks` y evaluado con un harness agente; puede usarse para generar codigo, ejecutar comprobaciones y corregir errores en pipelines locales.
+- Procesamiento de contexto largo en 4 GiB: la variante `Q4_1-pure-cyberimatrix` alcanza 24k tokens con KV `q8_0` y 16k en 3612 MiB, util para analizar archivos Go grandes o documentacion extensa en equipos con VRAM limitada.
+- Servicio local de chat en ingles: el modelo es conversacional y compatible con endpoints; puede desplegarse con llama.cpp server para prototipos internos sin depender de la nube.
+- Evaluacion comparativa de cuantizaciones: el repositorio publica KLD frente a BF16 en wikitext-2 y en un corpus Go, lo que permite usar estas variantes como referencia para estudiar el impacto de la matriz de importancia en modelos de 4B.
+- Integracion en pipelines de CI con recursos limitados: al caber en 4 GiB y ejecutarse con `dp4a` en Pascal, puede lanzarse en runners sin GPU dedicada moderna para linting asistido o generacion de tests.
 
 ## Benchmarks y rendimiento
 
-Resultados del harness agéntico de Go (mismo harness, 27 flags, seed=1):
+Resultados del harness agente Go (mismo harness, 27 flags, `seed=1`):
 
 | Modelo | Plantilla | Holdout-43 | Holdout-OOE (13) | Dev-61 | Full-104 | Call-1 (104) | Tokens salida (104) |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Base doblemente cuantizado (no publicado) | stock | 24/43 (55,8%) | 1/13 | 39/61 (63,9%) | 63/104 (60,6%) | 29/104 | — |
-| SFT Go LoRA, Q4_1-pure | stock | 26/43 (60,5%) | 4/13 | 34/61 (55,7%) | 60/104 (57,7%) | — | — |
-| bf16src: base, Q4_1-pure desde BF16 | stock | 27/43 (62,8%) | 2/13 | 34/61 (55,7%) | 61/104 (58,7%) | 21/104 | 464.437 |
-| Q4_1-sharp-pascal | stock | 27/43 (62,8%) | 5/13 | — | — | — | 184.593 (HO) |
-| Q4_1-sharp-pascal + plantilla terse | sharp-spark-chat-template.jinja | 29/43 (67,4%) | 5/13 | 38/61 (62,3%) | 67/104 (64,4%) | 29/104 | 418.005 (-10,0%) |
+| Base double-quantized (`BF16 -> Q4_0 -> Q4_1`), no publicado | stock | 24/43 (55,8%) | 1/13 | 39/61 (63,9%) | 63/104 (60,6%) | 29/104 | — |
+| `SFT`: Go LoRA, `Q4_1-pure` | stock | 26/43 (60,5%) | 4/13 | 34/61 (55,7%) | 60/104 (57,7%) | — | — |
+| `bf16src`: base, `Q4_1-pure` desde BF16 | stock | 27/43 (62,8%) | 2/13 | 34/61 (55,7%) | 61/104 (58,7%) | 21/104 | 464.437 |
+| `Q4_1-sharp-pascal`: base, cyber imatrix + mixta | stock | 27/43 (62,8%) | 5/13 | — | — | — | 184.593 (HO) |
+| `Q4_1-sharp-pascal` + plantilla terse | `sharp-spark-chat-template.jinja` | 29/43 (67,4%) | 5/13 | 38/61 (62,3%) | 67/104 (64,4%) | 29/104 | 418.005 (-10,0%) |
 
-Divergencia KL frente a BF16 (12 chunks × 512 tokens):
+Divergencia KL frente a BF16 (12 chunks de 512 tokens por corpus):
 
-| Modelo | Tamaño | Go KLD | Go same top-1 | Wiki KLD | Wiki same top-1 |
-|---|---:|---:|---:|---:|---:|
-| Q4_1-sharp-pascal (sin K-quants) | 2,83 GiB | 0,078 | 89,9% | 0,135 | 83,3% |
+| Modelo | Tamano | Go KLD | Go same top-1 | Wiki KLD |
+|---|---:|---:|---:|---:|
+| `Q4_1-sharp-pascal` | 3,04 GB | 0,078 | no disponible | no disponible |
+| `Q4_1-pure-cyberimatrix` | 2,58 GB | 0,118 | no disponible | no disponible |
+| `Q4_1-pure-bf16src` | 2,58 GB | 0,134 | no disponible | no disponible |
+| `SFT-Q4_1-pure` | 2,58 GB | 0,141 | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Otros datos publicados: comparacion pareada Full-104 de `Q4_1-sharp-pascal` + terse frente a `bf16src` con resultado `+13 / -7` (+6 neto), Call-1 `29/104` frente a `21/104` (+38%), y reduccion del 10,0% en tokens de salida. En calidad de codigo, `golangci-lint` falla 0 frente a 5, `guard` 1 frente a 4, `heldout` 1 frente a 4 y `parse` 0 frente a 1.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 2,39 GiB para las variantes Q4_1 puras (2,58 GB de archivo); 2,83 GiB para `Q4_1-sharp-pascal` (3,04 GB de archivo).
-- GPU recomendadas: GTX 1050 (4 GiB, Pascal sm_61) como objetivo principal; compatible con cualquier GPU que soporte llama.cpp.
-- Cabe en GPU consumer: sí, en GPUs de 4 GiB como la GTX 1050; contexto máximo de 8k con la variante sharp-pascal y de 24k con las puras (con KV cache q8_0).
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), endpoints compatibles; no se mencionan vLLM, Ollama ni TGI.
-- Rendimiento: 33,3 t/s en bruto para la variante pura; 46-51 t/s con el drafter `DSpark-Q4_1`; +39-40% más rápido en vivo que `Sharp-Spark Q4_K_XL` en GTX 1050.
+- VRAM: 2,39 GiB para las variantes puras `Q4_1`; 2,83 GiB para `Q4_1-sharp-pascal`. Con KV `q8_0` y drafter `DSpark-Q4_1`, 3876 MiB a 8k de contexto y 3612 MiB a 16k.
+- GPU objetivo: GTX 1050 de 4 GiB (Pascal, `sm_61`); el autor indica que las cuantizaciones evitan K-quants para aprovechar `dp4a` en esa arquitectura.
+- Cabe en GPU de consumo de 4 GiB; no se documentan requisitos para A100, H100 ni RTX 4090.
+- Despliegue: llama.cpp (formato GGUF, con parche `sm_61`), con decodificacion especulativa usando `DSpark-Q4_1`.
+- Rendimiento: 33,3 t/s en modo "bare" para las variantes puras; 46-51 t/s con drafter en `Q4_1-pure-cyberimatrix`; +39-40% de velocidad en vivo de `Q4_1-sharp-pascal` frente a `Sharp-Spark Q4_K_XL` en GTX 1050.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Spark-X2.6-4B-Q4_1-pure-GGUF | ~4B | hasta 24k | Apache 2.0 | Hugging Face (GGUF) |
-| peculiar-ragdoll/Sharp-Spark-X2.6-4B-GGUF | ~4B | no disponible | Apache 2.0 | Hugging Face (GGUF) |
-| XHToken/Spark-X2.6-4B (base BF16) | ~4B | no disponible | Apache 2.0 | Hugging Face |
-
-La comparativa se limita a variantes del mismo modelo base; no se dispone de datos de modelos de otros autores para comparar parámetros, contexto o rendimiento.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Q4_1-sharp-pascal` (este repo) | no disponible | 8k en 4 GiB | Holdout-43 29/43 (67,4%) con terse; Go KLD 0,078 | Apache-2.0 | GGUF en HF |
+| `Q4_1-pure-cyberimatrix` (este repo) | no disponible | 24k en 4 GiB | Go KLD 0,118; 46-51 t/s con drafter | Apache-2.0 | GGUF en HF |
+| `Sharp-Spark-X2.6-4B-GGUF` (`Q4_K_XL`) | no disponible | no disponible | KLD 0,079 en Go; ~40% mas lento en vivo en GTX 1050 | Apache-2.0 | GGUF en HF |
+| `XHToken/Spark-X2.6-4B` (base BF16) | no disponible | no disponible | Referencia de fidelidad (KLD 0) | Apache-2.0 | safetensors en HF |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se garantiza un rendimiento adecuado en otros idiomas.
-- El modelo está especializado en código Go; su rendimiento en otras tareas o lenguajes no está documentado.
-- Riesgo de alucinación en la generación de código no evaluado explícitamente; los benchmarks miden tasas de éxito en tareas concretas, no fiabilidad general.
-- Las cuantizaciones Q4_1 introducen pérdida de fidelidad frente a BF16 (KLD de 0,078 a 0,141 según variante).
-- El contexto máximo depende de la VRAM disponible: 8k en la variante sharp-pascal con 4 GiB, frente a 24k en las puras.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y las imatrix de terceros deben verificarse por separado.
-- El recuento de parámetros no está verificado por la plataforma; el tamaño de pesos y la VRAM no deben inferirse de ese dato.
-- La variante SFT rinde peor que el base en Full-104 (57,7% frente a 58,7%), por lo que no es una mejora universal.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- La evaluacion se limita a tareas de codigo Go con un harness propio; no hay benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+- El recuento de parametros no esta verificado y no debe inferirse del tamano de pesos.
+- Las cuantizaciones `Q4_1` puras introducen divergencia KL medible frente a BF16 (0,118-0,141 en Go), con riesgo de degradacion en tareas fuera del dominio evaluado.
+- La variante `Q4_1-sharp-pascal` depende de una matriz de importancia de terceros (`peculiar-ragdoll`) y de una plantilla de chat concreta; cambiar la plantilla altera los resultados (27/43 con stock frente a 29/43 con terse).
+- El fine-tuning SFT en Go reduce el rendimiento general en Dev-61 (34/61 frente a 39/61 del base double-quantized) y en Full-104 (60/104 frente a 63/104).
+- El parche `sm_61` y los scripts de compilacion son especificos de Pascal; en otras arquitecturas el rendimiento y la compatibilidad no estan garantizados.
+- Licencia Apache-2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base y de la plantilla de terceros.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/madhajjer/Spark-X2.6-4B-Q4_1-pure-GGUF
+- Repositorio Hugging Face: https://huggingface.co/madhajjer/Spark-X2.6-4B-Q4_1-pure-GGUF
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B
-- Imatrix y plantilla de referencia: https://huggingface.co/peculiar-ragdoll/Sharp-Spark-X2.6-4B-GGUF
-- Dataset SFT: madhajjer/go-verify-loop-tasks (referenciado en la model card, sin URL directa en la información disponible)
+- Repositorio de scripts y notas: https://github.com/madhajjer/spark2.6-4B-gtx1050-setup
+- Cuantizaciones de referencia Sharp-Spark: https://huggingface.co/peculiar-ragdoll/Sharp-Spark-X2.6-4B-GGUF
+- Dataset de SFT: `madhajjer/go-verify-loop-tasks` (referenciado en la model card; no se proporciona URL directa)

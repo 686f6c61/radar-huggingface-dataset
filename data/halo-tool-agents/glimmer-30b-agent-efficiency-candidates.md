@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Glimmer agent-efficiency candidates es un repositorio de adaptadores LoRA intermedios derivados del modelo base meta-models/Muse-Glimmer-30B, publicado por el colectivo halo-tool-agents. No se trata de un modelo final, sino de un conjunto de candidatos descartados durante la fase de seleccion de un experimento de eficiencia en tareas de agente. El autor lo conserva explicitamente "para el registro" y advierte que no debe usarse en produccion.
+Glimmer agent-efficiency candidates es un conjunto de adaptadores LoRA sobre el modelo base meta-models/Muse-Glimmer-30B, desarrollado por el equipo Glimmer Auditor para la competición White Circle Halo (pista ft-meta). No se trata de un modelo final, sino de un registro de los adaptadores de la Stage B que se descartaron durante el proceso de selección, junto con el adaptador SFT que sirvió como punto de partida.
 
-El objetivo del experimento era reducir el numero de tokens consumidos por tarea en entornos de agente con tool calling, manteniendo la precision. Para ello se parte de un adaptador SFT (sft-v3) y se aplica GRPO (Group Relative Policy Optimization) con distintas variantes de recompensa. Los dos adaptadores publicados aqui, grpo-a y grpo-wc, mejoran o igualan metricas parciales pero fallan los criterios de seleccion preinscritos, por lo que quedaron fuera frente al adaptador final.
+El objetivo del trabajo era optimizar la eficiencia de un modelo agente de 30B parámetros: reducir el número de tokens consumidos por tarea manteniendo la precisión. Para ello se aplicaron técnicas de ajuste supervisado (SFT) y optimización con GRPO offline, evaluando cada candidato con reglas pre-registradas sobre semillas de desarrollo frescas (12-13). El adaptador final seleccionado es `halo-tool-agents/glimmer-30b-agent-efficiency-lora`, que no forma parte de este repositorio.
 
-La relevancia de esta ficha es documental: muestra un caso real de evaluacion rigurosa con reglas preinscritas, semillas de desarrollo frescas y metricas de eficiencia (tokens por tarea) ademas de precision. El repositorio ocupa 2,3 GB y contiene unicamente pesos de adaptador en safetensors, no pesos completos del modelo base.
+El repositorio tiene un tamaño de 2,3 GB y contiene pesos en formato safetensors compatibles con la librería PEFT. Su relevancia es principalmente documental y metodológica: muestra el proceso de selección y los compromisos entre precisión y eficiencia en el ajuste de modelos agente, aunque el autor advierte explícitamente que los adaptadores aquí incluidos no se recomiendan para uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer denso meta-models/Muse-Glimmer-30B |
-| Parametros totales | no disponible (adaptador LoRA; el base se denomina 30B) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del base) |
-| Idiomas soportados | no disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | LoRA (PEFT) sobre transformer meta-models/Muse-Glimmer-30B |
+| Parametros totales | Modelo base de 30B; parametros del adaptador no disponibles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Muse-Glimmer-30B, del que no se aportan detalles arquitectonicos en la informacion disponible. Sobre el se entrena un adaptador LoRA en dos etapas: una etapa A de SFT que produce sft-v3 (punto de partida de la etapa B) y una etapa B de optimizacion con GRPO. El entrenamiento se evalua con reglas de seleccion preinscritas sobre semillas de desarrollo frescas (12 y 13), lo que evita el ajuste sobre el conjunto de evaluacion.
+Los adaptadores se construyen como LoRA sobre el modelo base Muse-Glimmer-30B y se entrenan con la herramienta Halo. El proceso consta de dos etapas: primero un ajuste supervisado (sft-v3) como punto de partida de la Stage B, y después dos variantes de GRPO offline: grpo-a, con learning rate 5e-6 y máscara sobre la salida de herramientas, y grpo-wc, que añade la puntuación de White Circle a la función de recompensa.
 
-Los dos candidatos publicados aplican GRPO de forma distinta. grpo-a usa GRPO offline desde sft-v3 con learning rate 5e-6 y una mascara sobre las salidas de herramienta (tool-output mask), de modo que la senal de recompensa no se aplica a los tokens generados por las herramientas. grpo-wc anade a esa configuracion una puntuacion "White Circle" en la funcion de recompensa. El resultado de grpo-a es el modelo mas rapido entrenado en el experimento (920 tokens por tarea frente a 1.216 de sft-v3), pero compra la velocidad respondiendo antes, lo que degrada la calidad de las respuestas.
+La selección se realizó con reglas pre-registradas sobre semillas de desarrollo frescas (12-13). Los resultados registrados son: sft-v3 alcanza 79,6 % de acc@8 con 1.216 tokens por tarea; grpo-a sube a 87,9 % con 920 tokens por tarea; grpo-wc se queda en 79,6 % con 928 tokens. Ninguno de los dos adaptadores GRPO superó los criterios de selección: grpo-a falla por una caída de 7 puntos en precisión final en el caso hard-shell y más respuestas incorrectas; grpo-wc falla por no ganar acc@8 y caer 13 puntos en hard-shell. El autor señala que grpo-a es el modelo más rápido entrenado, pero compra la velocidad respondiendo antes, y no lo recomienda para uso.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso orientado a tareas de agente.
-- Tool calling / function calling en entornos con herramientas externas.
-- Ejecucion de tareas de agente con metricas de precision acc@8 y consumo de tokens por tarea.
-- Optimizacion de eficiencia: reduccion del numero de tokens generados por tarea respecto a la linea base SFT.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio o modo thinking: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento orientado a tareas de agente.
+- Soporte de tool calling y ejecución de herramientas, con máscara específica sobre la salida de herramientas durante el entrenamiento GRPO.
+- Razonamiento multi-paso propio de un agente (el modelo base está orientado a agentes).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking: no disponible.
+- Visión o audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre eficiencia en agentes: sirve como referencia documentada de como GRPO con mascara de salidas de herramienta reduce tokens por tarea (de 1.216 a 920) y de por que esa ganancia puede no ser aceptable si degrada la precision final.
-- Diseno de funciones de recompensa: el par grpo-a / grpo-wc permite estudiar el efecto de anadir un termino de recompensa adicional (White Circle) sobre la precision y el consumo de tokens, con datos comparables entre ambos.
-- Reproduccion de experimentos de RLHF/GRPO: el repositorio conserva los adaptadores intermedios necesarios para replicar la seleccion con las mismas semillas de desarrollo (12 y 13) y las mismas reglas preinscritas.
-- Auditoria de metodologia: util como ejemplo de evaluacion con criterios fijados antes de ver resultados, util para equipos que disenan pipelines de seleccion de modelos.
-- Analisis de compromiso precision/eficiencia: los datos de hard-shell (caida de 7 y 13 puntos en grpo-a y grpo-wc respectivamente) permiten cuantificar el coste de responder antes en tareas de agente.
-- Base para experimentos derivados: al ser un adaptador PEFT sobre un base de 30B, un investigador puede partir de grpo-a o grpo-wc para probar correcciones de recompensa sin reentrenar desde cero.
+- Investigación sobre eficiencia en agentes: estos adaptadores sirven como referencia para estudiar el compromiso entre precisión y número de tokens por tarea en el ajuste con GRPO, comparando sft-v3 (1.216 tokens) frente a grpo-a (920 tokens).
+- Reproducción de experimentos de selección: el repositorio documenta las reglas pre-registradas y los resultados en semillas de desarrollo, útil para replicar metodologías de evaluación de adaptadores.
+- Análisis de fallos en tareas hard-shell: los datos de grpo-a y grpo-wc permiten estudiar por qué la optimización de velocidad degrada la precisión en casos difíciles.
+- Punto de partida para nuevos ajustes: sft-v3 puede usarse como base para experimentos posteriores de SFT o RL sobre el modelo base de 30B.
+- Evaluación de funciones de recompensa: la comparación entre grpo-a y grpo-wc (con y sin puntuación White Circle) sirve para analizar el efecto de añadir términos de recompensa compuestos.
+- Documentación de competición: como registro de los adaptadores descartados en la pista ft-meta de White Circle Halo, útil para auditoría del proceso de selección.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (precision acc@8 media sobre semillas de desarrollo 12-13 y tokens por tarea):
-
-| Adaptador | Metodo | Dev acc@8 (media) | Tokens / tarea | Seleccion |
+| Adaptador | Método | Dev acc@8 (media) | Tokens / tarea | Selección |
 |---|---|---|---|---|
-| sft-v3 | SFT, punto de partida de la etapa B | 79,6% | 1.216 | linea base |
-| grpo-a | GRPO offline desde sft-v3, lr 5e-6, mascara de salidas de herramienta | 87,9% | 920 | descartado: precision final en hard-shell -7 puntos, mas respuestas erroneas |
-| grpo-wc | grpo-a + puntuacion White Circle en la recompensa | 79,6% | 928 | descartado: sin ganancia en acc@8; hard-shell -13 puntos |
+| sft-v3 | SFT, punto de partida Stage B | 79,6 % | 1.216 | baseline |
+| grpo-a | GRPO offline desde sft-v3, lr 5e-6, máscara de salida de herramientas | 87,9 % | 920 | falla: precisión final hard-shell −7 pts, más respuestas incorrectas |
+| grpo-wc | grpo-a + puntuación White Circle en la recompensa | 79,6 % | 928 | falla: sin ganancia en acc@8; hard-shell −13 pts |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; depende del modelo base Muse-Glimmer-30B y de su cuantizacion. Como referencia orientativa, un transformer denso de 30B en FP16 requiere del orden de 60 GB solo para pesos, y en cuantizacion de 4 bits alrededor de 15-20 GB, pero estos calculos no proceden de la informacion proporcionada.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Cabe en GPU de consumo: no disponible; depende del base y de la cuantizacion elegida.
-- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el base con soporte de PEFT (por ejemplo, transformers + peft); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. El unico dato de eficiencia es el consumo de 920-928 tokens por tarea de los adaptadores GRPO frente a 1.216 de sft-v3.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; al tratarse de adaptadores LoRA sobre un modelo base de 30B, los requisitos dependen del modelo base y de la cuantización elegida.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio usa la librería PEFT, por lo que los adaptadores se cargan sobre el modelo base con PEFT; no se especifican integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; el autor solo indica cualitativamente que grpo-a es el modelo más rápido entrenado, sin cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| glimmer-30b-agent-efficiency-candidates (grpo-a / grpo-wc) | adaptador LoRA sobre base 30B | no disponible | GRPO para eficiencia en agentes | apache-2.0 | Hugging Face, descargas 0 |
-| glimmer-30b-agent-efficiency-lora (modelo final del mismo experimento) | adaptador LoRA sobre base 30B | no disponible | adaptador seleccionado segun reglas preinscritas | no disponible en esta ficha | Hugging Face (referenciado en la model card) |
-| sft-v3 (linea base del experimento) | adaptador LoRA sobre base 30B | no disponible | SFT | no disponible en esta ficha | referenciado en la model card |
+| glimmer-30b-agent-efficiency-candidates (este repo) | Adaptadores LoRA sobre 30B | No disponible | acc@8 79,6–87,9 % en dev | Apache 2.0 | Hugging Face (0 descargas) |
+| glimmer-30b-agent-efficiency-lora (modelo final) | Adaptadores LoRA sobre 30B | No disponible | No disponible en esta ficha | No disponible | Hugging Face |
+| meta-models/Muse-Glimmer-30B (modelo base) | 30B | No disponible | No disponible en esta ficha | No disponible | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos suficientes para comparar con alternativas de la misma categoría fuera del ecosistema de esta competición.
 
 ## Limitaciones y advertencias
 
-- El autor indica explicitamente que estos adaptadores no son el modelo final y que grpo-a "no se recomienda para uso".
-- grpo-a obtiene velocidad respondiendo antes: caida de 7 puntos en precision final en hard-shell y mas respuestas erroneas.
-- grpo-wc no aporta ganancia en acc@8 y empeora hard-shell en 13 puntos.
-- Alucinacion y sesgos: no documentados en la informacion disponible; al ser adaptadores descartados, no hay evaluacion de seguridad publicada.
-- Licencia apache-2.0 declarada para el adaptador, pero el uso comercial depende tambien de la licencia del modelo base Muse-Glimmer-30B, que no se detalla en la informacion proporcionada.
-- Idiomas y contexto no documentados; no apto para produccion sin validacion propia.
-- Repositorio con 0 descargas y 0 likes: sin validacion externa por parte de la comunidad.
+- El autor advierte explícitamente que estos adaptadores no son el modelo final y que grpo-a no se recomienda para uso.
+- grpo-a compra velocidad respondiendo antes, lo que degrada la precisión en tareas hard-shell (−7 puntos) y aumenta las respuestas incorrectas.
+- grpo-wc no mejora acc@8 y empeora hard-shell (−13 puntos).
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no cuantificado en la información disponible.
+- Limitaciones de contexto o idioma: no disponibles.
+- Licencia Apache 2.0: permite uso comercial, pero al ser adaptadores sobre un modelo base, las condiciones finales dependen también de la licencia del modelo base.
+- Caveat para producción: el repositorio es un registro de candidatos descartados; para producción debe usarse el adaptador final `glimmer-30b-agent-efficiency-lora`.
+- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/halo-tool-agents/glimmer-30b-agent-efficiency-candidates
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Modelo final del experimento (referenciado en la model card): https://huggingface.co/halo-tool-agents/glimmer-30b-agent-efficiency-lora
+- Modelo final: https://huggingface.co/halo-tool-agents/glimmer-30b-agent-efficiency-lora
+- Competición White Circle Halo: no disponible
+- Paper, blog o demo: no disponibles

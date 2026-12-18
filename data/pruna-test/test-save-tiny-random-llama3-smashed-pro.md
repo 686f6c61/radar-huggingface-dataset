@@ -2,94 +2,92 @@
 
 ## Resumen
 
-`pruna-test/test-save-tiny-random-llama3-smashed-pro` es un modelo de generacion de texto publicado por la organizacion `pruna-test` dentro del ecosistema de la libreria de optimizacion Pruna (Pruna AI). Se trata de un artefacto de prueba construido sobre una variante aleatoria de tamano minimo de la arquitectura Llama 3 (`tiny-random-Llama3ForCausalLM`), con 4.111.696 parametros totales, pensado para validar el flujo de guardado y carga de modelos procesados por Pruna.
+`pruna-test/test-save-tiny-random-llama3-smashed-pro` es un modelo de generacion de texto publicado por la organizacion `pruna-test` en Hugging Face, con arquitectura Llama 3 y un total de 4.111.696 parametros segun los metadatos del Hub. Su nombre indica que se trata de un modelo diminuto de inicializacion aleatoria ("tiny-random") procesado con la libreria de optimizacion Pruna en su variante Pro, es decir, un artefacto de prueba tecnica mas que un modelo entrenado para uso real.
 
-El modelo se distribuye en formato `safetensors` y es compatible con `transformers` y con `text-generation-inference`. La model card indica que la carga mediante `transformers` puede no aplicar todas las optimizaciones, y que para reproducir el comportamiento completo debe usarse `PrunaProModel.from_pretrained` de la libreria `pruna_pro`. El fichero `smash_config.json` incluido documenta la configuracion de compresion aplicada, en la que todas las tecnicas de optimizacion aparecen desactivadas (`false`), con `batch_size` 1 y `device` en CPU.
+El modelo se distribuye en formato `safetensors` y es compatible con `transformers` y con text-generation-inference. La model card explica que las optimizaciones aplicadas por Pruna pueden no cargarse por defecto si se usa `transformers` directamente, y que para garantizar su aplicacion debe cargarse mediante la clase `PrunaProModel` de la libreria `pruna_pro`. El archivo `smash_config.json` incluido en el repositorio documenta la configuracion de compresion, en la que todas las tecnicas de optimizacion aparecen desactivadas (`false`) y el dispositivo declarado es `cpu`.
 
-Su relevancia es unicamente instrumental: sirve como caso de prueba reproducible para desarrolladores que integran Pruna en pipelines de compresion y despliegue. No es un modelo apto para tareas reales de generacion, razonamiento o produccion, ya que sus pesos son aleatorios y su escala es de juguete.
+Su relevancia es fundamentalmente instrumental: sirve como ejemplo reproducible de como Pruna empaqueta y serializa modelos optimizados, y como banco de pruebas ligero para validar pipelines de carga e inferencia. No debe considerarse un modelo apto para tareas de produccion, ya que sus pesos son aleatorios y no existe informacion sobre entrenamiento, datos o evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama 3 (`Llama3ForCausalLM`), variante aleatoria de tamano minimo |
+| Arquitectura | Llama 3 (transformer causal, segun tags y nombre del modelo) |
 | Parametros totales | 4.111.696 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el `smash_config.json` muestra todas las tecnicas de cuantizacion desactivadas) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | `safetensors` |
-| Libreria | `transformers` |
-| Pipeline | `text-generation` |
-| Tamano del repositorio | 0.0 GB (redondeado en metadatos del Hub) |
-| Descargas | 3229 |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (todas las tecnicas del `smash_config.json` estan a `false`) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
+| Libreria | transformers |
+| Tamano del repositorio | 0.0 GB (segun metadatos del Hub) |
+| Dispositivo declarado en smash_config | cpu |
+| Descargas | 3067 |
 | Likes | 0 |
-| Creado | 2025-10-02 |
-| Actualizado | 2026-12-15 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a un transformer causal de la familia Llama 3 con configuracion reducida y pesos inicializados de forma aleatoria, segun se desprende del identificador del modelo (`tiny-random-llama3`) y de la referencia a `HuggingFaceM4/tiny-random-Llama3ForCausalLM` en la model card. No se ha aplicado entrenamiento supervisado, RLHF ni DPO: el modelo no ha sido entrenado para ninguna tarea, y su funcion es servir de base para pruebas de las rutinas de optimizacion y serializacion de Pruna.
+La arquitectura corresponde a la familia Llama 3, tal como indican el tag `llama` y el nombre del repositorio, con 4.111.696 parametros totales. El modelo deriva de un checkpoint "tiny-random" de Llama 3, es decir, una configuracion reducida con pesos inicializados aleatoriamente y sin entrenamiento supervisado asociado. No hay informacion disponible sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas propias del modelo base.
 
-El fichero `smash_config.json` describe la configuracion de compresion: todas las tecnicas disponibles en Pruna (AWQ, GPTQ, HQQ, FP8, FP4, `torch_compile`, `llama_cpp`, `sage_attn`, `kvpress`, `token_merging`, entre otras) estan marcadas como `false`. La unica funcion de carga registrada es `transformers`, con `batch_size` 1 y `device` en `cpu`. No se documenta ninguna innovacion tecnica de inferencia (decodificacion especulativa, atencion lineal, etc.) ni datos de entrenamiento.
+La particularidad del artefacto es el proceso de "smashing" de Pruna: el repositorio incluye un `smash_config.json` que enumera decenas de tecnicas de optimizacion (AWQ, GPTQ, HQQ, FP8, FP4, torch_compile, pruning estructurado y no estructurado, token merging, cacheo de difusion, etc.), todas ellas marcadas como `false` en esta configuracion concreta. Esto indica que el pipeline de serializacion de Pruna se ejecuto, pero sin aplicar ninguna transformacion efectiva sobre los pesos. Las funciones de carga registradas se limitan a `transformers`.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva mediante la interfaz estandar de `transformers` para modelos causales.
-- Compatibilidad con `text-generation-inference` y con endpoints compatibles, segun los tags del repositorio.
-- Carga mediante `PrunaProModel.from_pretrained` para aplicar el flujo de optimizacion de Pruna.
-- No dispone de capacidades de razonamiento, codigo, matematicas, vision, audio, tool calling, agentes ni modo de pensamiento, al tratarse de un modelo aleatorio de prueba.
-- No hay soporte multilingue documentado; los idiomas figuran como no disponibles.
+- Generacion de texto autoregresiva basica, heredada de la interfaz `LlamaForCausalLM`.
+- Compatibilidad con `transformers` y con text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`).
+- Carga mediante la API `PrunaProModel.from_pretrained` de la libreria `pruna_pro`.
+- No dispone de capacidades reales de razonamiento, codigo, matematicas ni vision, al tratarse de pesos aleatorios sin entrenamiento.
+- No hay evidencia de soporte de tool calling, function calling, agentes ni modo de razonamiento extendido.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Pruebas de integracion de la libreria Pruna: validar que `PrunaProModel.from_pretrained` carga correctamente un modelo guardado con `smash_config.json` y que la inferencia posterior funciona sin errores.
-- Tests de regresion en pipelines de serializacion: comprobar que el ciclo guardar-cargar en `safetensors` conserva la configuracion y los tensores esperados.
-- Desarrollo y depuracion de scripts de despliegue con `text-generation-inference`: usar el modelo como sustituto ligero de un Llama 3 real para probar endpoints compatibles sin consumir GPU.
-- Validacion de plantillas de prompt y de tokenizador en entornos de integracion continua, dado el bajo coste computacional de un modelo de 4,1 millones de parametros.
-- Pruebas unitarias de herramientas que consumen la API de `transformers` para generacion causal (por ejemplo, wrappers internos o adaptadores de servicio).
-- Benchmarking de infraestructura de carga de modelos: medir tiempos de arranque, uso de memoria y latencia base en CPU con `batch_size` 1.
+- Validacion de pipelines de serializacion de Pruna: el modelo permite comprobar que un flujo de `smash` y guardado produce un repositorio cargable con `PrunaProModel.from_pretrained` sin necesidad de descargar checkpoints de gran tamano.
+- Pruebas unitarias en integracion continua: con 4,1 millones de parametros y un repositorio de tamano practicamente nulo, es adecuado como fixture para tests de carga de modelos `transformers` en entornos con recursos limitados.
+- Verificacion de compatibilidad con text-generation-inference: el tag `text-generation-inference` permite usarlo para comprobar que un despliegue TGI arranca correctamente con un modelo Llama 3 minimo.
+- Desarrollo de herramientas de inspeccion de `smash_config.json`: util para construir parsers o validadores del esquema de configuracion de Pruna sin consumir GPU.
+- Docencia y demos de arquitectura Llama: sirve para ilustrar la estructura de un modelo causal de la familia Llama 3 con un coste de computo despreciable.
+- Pruebas de regresion de la API de `transformers`: al ser un checkpoint aleatorio y ligero, permite detectar cambios de interfaz en `LlamaForCausalLM` de forma rapida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un modelo con pesos aleatorios y sin entrenamiento, los resultados en tareas estandar (MMLU, HumanEval, GSM8K, etc.) no serian informativos.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un modelo de pesos aleatorios sin entrenamiento, no existen metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 0,1 GB en precision completa, dado que el modelo tiene 4.111.696 parametros (aproximadamente 16 MB en FP32 y 8 MB en FP16/BF16).
-- GPU recomendadas: no requiere GPU; la configuracion documentada en `smash_config.json` especifica `device: "cpu"`.
-- Cabe en cualquier GPU de consumo (incluso integradas) y en CPU sin problemas de memoria.
-- Opciones de despliegue: `transformers`, `text-generation-inference`, `PrunaProModel` y, potencialmente, `llama.cpp` si se convierte a GGUF, aunque no se documenta soporte nativo.
-- Latencia y throughput estimados: no disponibles; al ser un modelo de juguete, la latencia vendria dominada por la sobrecarga del runtime y no por el calculo.
+- VRAM estimada para inferencia: inferior a 100 MB en precision completa, dado que el modelo tiene 4.111.696 parametros (aproximadamente 16 MB en fp32 y 8 MB en fp16).
+- GPU recomendadas: cualquier GPU consumer, e incluso CPU, es suficiente; el `smash_config.json` declara `device: cpu`.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) y en equipos sin GPU.
+- Opciones de despliegue: `transformers`, `pruna_pro` (`PrunaProModel.from_pretrained`) y text-generation-inference segun los tags del repositorio.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `pruna-test/test-save-tiny-random-llama3-smashed-pro` | 4.111.696 | No disponible | Prueba de optimizacion con Pruna | No disponible | Hugging Face Hub |
-| `HuggingFaceM4/tiny-random-Llama3ForCausalLM` | No disponible en esta ficha | No disponible | Modelo aleatorio de prueba para tests de `transformers` | No disponible | Hugging Face Hub |
-| Modelos Llama 3 reales (8B, 70B) | 8.000 millones / 70.000 millones | 8192 tokens (version 3.1: 128K) | Generacion de texto en produccion | Llama 3 Community License | Hugging Face Hub / Meta |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| pruna-test/test-save-tiny-random-llama3-smashed-pro | 4.111.696 | no disponible | no disponible | Hugging Face (pruna-test) |
+| HuggingFaceM4/tiny-random-Llama3ForCausalLM | no disponible en la informacion | no disponible | no disponible | Hugging Face (referenciado en la model card como modelo base) |
+| Otros checkpoints "tiny-random" de Llama 3 | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa se limita a modelos de prueba equivalentes y a la familia Llama 3 de referencia; no existen alternativas de proposito general con este numero de parametros que resulten utiles en produccion.
+La comparativa se limita al modelo base referenciado en la propia model card (`HuggingFaceM4/tiny-random-Llama3ForCausalLM`), del que este artefacto deriva. No se dispone de datos de rendimiento ni de licencia para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Pesos aleatorios: el modelo no ha sido entrenado, por lo que sus salidas son incoherentes y no deben usarse en ninguna aplicacion real.
-- Sin licencia declarada: no se especifica licencia en los metadatos ni en la model card, lo que impide determinar las condiciones de uso comercial.
-- Sin idiomas documentados: no hay garantia de soporte para ningun idioma concreto.
-- Sin datos de contexto: se desconoce la longitud maxima de secuencia soportada.
-- La carga con `transformers` puede no aplicar todas las optimizaciones de Pruna; para reproducir el comportamiento completo es necesario usar `pruna_pro`.
-- El fichero `smash_config.json` muestra todas las tecnicas de optimizacion desactivadas, por lo que el modelo no incorpora compresion efectiva pese al sufijo `smashed-pro`.
-- Riesgo de confusion con modelos Llama 3 reales: el nombre puede llevar a error si se integra en catalogos o pipelines sin revisar los metadatos.
-- No apto para produccion, investigacion ni evaluacion de capacidades.
+- Los pesos son aleatorios: el modelo no produce texto coherente ni respuestas utiles. Cualquier uso en produccion carece de sentido.
+- No hay informacion sobre licencia, lo que impide determinar si el uso comercial esta permitido; debe consultarse al autor antes de cualquier redistribucion.
+- No se especifican idiomas soportados ni longitud de contexto en los metadatos.
+- La carga mediante `transformers` puede no aplicar las optimizaciones de Pruna; la model card recomienda usar `pruna_pro`.
+- El repositorio tiene un tamano de 0.0 GB segun el Hub, lo que sugiere que los artefactos pueden ser minimos o estar incompletos.
+- Riesgo de alucinacion: no aplica en el sentido habitual, ya que el modelo no genera contenido fiable en absoluto.
+- No existen datos de sesgos, evaluaciones de seguridad ni documentacion de entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pruna-test/test-save-tiny-random-llama3-smashed-pro
+- Modelo en Hugging Face: https://huggingface.co/pruna-test/test-save-tiny-random-llama3-smashed-pro
+- Modelo base referenciado: https://huggingface.co/HuggingFaceM4/tiny-random-Llama3ForCausalLM
 - Repositorio de Pruna: https://github.com/PrunaAI/pruna
 - Documentacion de Pruna: https://docs.pruna.ai/en/stable/
-- Modelo base de referencia: https://huggingface.co/HuggingFaceM4/tiny-random-Llama3ForCausalLM
 - Twitter de Pruna AI: https://twitter.com/PrunaAI
 - GitHub de Pruna AI: https://github.com/PrunaAI
 - LinkedIn de Pruna AI: https://www.linkedin.com/company/93832878/admin/feed/posts/?feedType=following

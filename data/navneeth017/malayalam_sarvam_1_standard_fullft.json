@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "Navneeth017/Malayalam_sarvam_1_standard_fullft",
+  "slug": "navneeth017-malayalam_sarvam_1_standard_fullft",
+  "author": "Navneeth017",
+  "url": "https://huggingface.co/Navneeth017/Malayalam_sarvam_1_standard_fullft",
+  "created_at": "2026-05-31T08:29:36.000Z",
+  "updated_at": "2026-12-18T16:32:04.000Z",
+  "license": "sarvam-ai-research-license",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "ml"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "malayalam",
+    "kerala",
+    "sft",
+    "instruction-tuning",
+    "conversational",
+    "ml",
+    "base_model:sarvamai/sarvam-1",
+    "base_model:finetune:sarvamai/sarvam-1",
+    "license:other",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2525087744,
+  "parameters_human": "2.53B",
+  "storage_bytes": 5050210561,
+  "storage_human": "5.1 GB",
+  "context_length": null,
+  "base_model": "sarvamai/sarvam-1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Top Fair Trade Coffee Brands: Ethical Sourcing Explained",
+      "url": "https://beanbrewdigest.com/bean-origins/which-coffee-brands-offer-fair-trade-options",
+      "snippet": "Mar 9, 2026 · Discover which coffee brands offer certified Fair Trade options — with verified standards, transparency tips, and how to …Read more"
+    }
+  ]
+}

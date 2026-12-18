@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Neo Axion Nano es un modelo text-to-speech (TTS) en turco desarrollado por Northeasterly One, diseñado para ejecutarse en dispositivos de recursos muy limitados. Con solo 5,1 millones de parámetros, es el modelo de voz más pequeño de la familia Neo Axion y está pensado para funcionar en telefonos, ordenadores antiguos o incluso un unico nucleo de CPU. Genera audio a 24 kHz con tres estilos de habla (normal, alegre y energico).
+Neo Axion Nano es un modelo de síntesis de voz (text-to-speech) en turco desarrollado por Northeasterly One, con tan solo 5,1 millones de parámetros. Forma parte de la familia Neo y está diseñado específicamente para ejecutarse en dispositivos con recursos muy limitados: teléfonos móviles, ordenadores antiguos o incluso un único núcleo de CPU. Genera audio a 24 kHz con tres estilos de habla (normal, alegre y enérgico) y procesa números, horas, fechas, monedas y abreviaturas mediante reglas lingüísticas deterministas (NeoNorm + NeoG2P), sin redes neuronales adicionales.
 
-El modelo resuelve el problema de sintesis de voz en entornos sin GPU: el autor reporta una velocidad de aproximadamente 44 veces tiempo real con dos hilos de CPU en fp32. La normalizacion de texto y la conversion grafema-fonema son basadas en reglas (NeoNorm y NeoG2P), sin redes neuronales, lo que permite leer correctamente numeros, horas, fechas, monedas y abreviaturas en turco.
+El modelo se entrenó desde cero, sin reutilizar pesos de otros modelos, y su arquitectura combina un codificador de fonemas basado en ConvNeXt con capas de atención corta, un módulo de prosodia con flow matching a nivel de fonema (que muestrea duración, tono y energía), un decodificador mel ConvNeXt y un vocoder iSTFT de tipo Vocos. Su relevancia actual radica en que demuestra que es posible obtener calidad de voz competitiva con un presupuesto de parámetros extremadamente bajo, lo que habilita despliegues en entornos donde los modelos TTS convencionales resultan inviables.
 
-Es relevante ahora por su enfoque en eficiencia extrema y porque todos los pesos se entrenaron desde cero, sin reutilizar pesos de terceros. Se distribuye bajo la licencia Neo Axion OpenRAIL-M 1.0, que permite uso comercial con atribucion y prohibe el uso malicioso. El propio autor lo marca como version temprana con una limitacion conocida: la melodia (entonacion) es mas plana que la de su modelo mayor, Neo Axion 15.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt para codificador de fonemas y decodificador mel, atencion de corta distancia, flujo de coincidencia (flow matching) a nivel de fonema para prosodia, vocoder iSTFT tipo Vocos |
-| Parametros totales | 5.116.388 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | fp32 (recomendado); int8 (menor memoria, ligera perdida de calidad) |
+| Arquitectura | ConvNeXt (codificador de fonemas y decodificador mel) + atención corta + flow matching de prosodia + vocoder iSTFT tipo Vocos |
+| Parámetros totales | 5.116.388 (~5,1 M) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantización | fp32 e int8 |
 | Idiomas soportados | turco (tr) |
-| Licencia | Neo Axion OpenRAIL-M 1.0 (pesos); MIT (codigo) |
-| Formato de pesos | safetensors (libreria pytorch) |
+| Licencia | Neo Axion OpenRAIL-M 1.0 (pesos); MIT (código) |
+| Formato de pesos | safetensors, PyTorch |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es de diseno propio y combina varias etapas: un codificador de fonemas basado en ConvNeXt con capas de atencion de corta distancia, seguido de un modelado de prosodia a nivel de fonema mediante flow matching que muestrea duracion, tono (pitch) y energia. Despues, un decodificador mel tambien basado en ConvNeXt genera la representacion mel y un vocoder iSTFT de tipo Vocos produce la forma de onda final. La conversion de texto a fonemas es completamente basada en reglas (NeoNorm + NeoG2P), sin componente neuronal.
+La arquitectura es de diseño propio y no sigue el esquema transformer estándar de los modelos TTS neuronales. El pipeline consta de cuatro etapas: un codificador de fonemas basado en ConvNeXt con capas de atención corta; un módulo de prosodia a nivel de fonema que emplea flow matching para muestrear duración, tono y energía; un decodificador mel también basado en ConvNeXt; y un vocoder iSTFT de tipo Vocos que convierte el espectrograma mel en audio a 24 kHz. La normalización de texto y la conversión grafema-fonema (NeoNorm y NeoG2P) son reglas deterministas, sin componente neuronal.
 
-El modelo se entreno desde cero, sin pesos de terceros. Los textos de entrenamiento provienen del ISSAI Turkish Speech Corpus (CC BY 4.0) y de versiones filtradas de Ulas Polat y Kaan Aydinli (MIT), segun se detalla en el archivo ATIF.md. La model card indica que el checkpoint publicado corresponde al paso 56.000 de entrenamiento y a la etapa 1 del vocoder. No se especifica el numero total de tokens ni si se emplearon tecnicas de RLHF o DPO, por lo que esos datos no estan disponibles.
+Todos los pesos se entrenaron desde cero, sin inicialización a partir de otros modelos. Los datos de entrenamiento provienen del ISSAI Turkish Speech Corpus (CC BY 4.0) y de versiones filtradas de Ulaş Polat y Kaan Aydınlı (MIT). No se especifica el número total de tokens ni de horas de audio empleadas en el entrenamiento, ni si se aplicaron técnicas de RLHF o DPO (no disponibles). El modelo soporta tres estilos de habla controlables mediante el parámetro `stil` y un parámetro `tohum` (semilla) para reproducibilidad.
 
 ## Capacidades
 
-- Sintesis de voz en turco a 24 kHz con una unica voz.
-- Tres estilos de habla: normal, alegre (neseli) y energico (enerjik).
-- Reproducibilidad mediante semilla (tohum): la misma semilla produce la misma voz.
-- Pausas entre parrafos mediante lineas en blanco en el texto de entrada.
-- Etiquetas de sonidos paralinguisticos entre corchetes: [gulme], [gulerek], [hmm], [ic cekme], [kahkaha], [kikirdama], [soru-hi], [sasirma-a], [sasirma-o], [sasirma-vay]. Estos son clips pregrabados del hablante original, no generados por el modelo.
-- Lectura correcta de numeros, horas, fechas, monedas y abreviaturas en turco gracias a la normalizacion basada en reglas.
-- Inferencia en CPU con aproximadamente 44 veces tiempo real usando dos hilos en fp32.
-- No soporta tool calling, agentes, vision, audio de entrada ni capacidades multilingues.
+- Síntesis de voz en turco a 24 kHz con una única voz.
+- Tres estilos de habla: normal, alegre y enérgico.
+- Normalización de texto turco: números, horas, fechas, monedas y abreviaturas se leen correctamente mediante reglas (NeoNorm).
+- Conversión grafema-fonema basada en reglas (NeoG2P), sin red neuronal.
+- Control de reproducibilidad mediante semilla (`tohum`).
+- Inserción de etiquetas de sonido no verbal (`[gülme]`, `[kahkaha]`, `[hmm]`, `[iç çekme]`, `[kıkırdama]`, `[soru-hı]`, `[şaşırma-a]`, `[şaşırma-o]`, `[şaşırma-vay]`), implementadas como clips de audio pregrabados de la voz original, no generados por el modelo.
+- Pausas entre párrafos mediante líneas en blanco.
+- No soporta tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso (es un modelo TTS puro).
 
 ## Casos de uso
 
-- Lectura de notificaciones y alertas en aplicaciones moviles: el modelo cabe en el almacenamiento de un telefono y se ejecuta en CPU, por lo que puede sintetizar avisos como horas de reunion o recordatorios sin conexion a red ni GPU.
-- Sistemas de megafonia y anuncios en transporte publico: la lectura fiable de horas, numeros y abreviaturas (NeoNorm) permite generar anuncios de proxima parada o anden de forma automatica y con baja latencia.
-- Asistentes de voz para personas con discapacidad visual en turco: al ser un modelo pequeno y rapido en CPU, puede integrarse en dispositivos de bajo coste para leer textos largos con pausas por parrafo.
-- Prototipado rapido de interfaces de voz: los tres estilos y las etiquetas de sonidos permiten generar demos de UX conversacional sin infraestructura de GPU, usando la semilla para mantener consistencia entre iteraciones.
-- Contenido educativo y audiolibros ligeros: la velocidad de 44x tiempo real en dos hilos de CPU permite procesar grandes volumenes de texto en servidores sin acelerador, con la salvedad de que la entonacion es mas plana en textos largos.
-- Sistemas embebidos y domotica: el modelo puede ejecutarse en un unico nucleo de CPU, lo que lo hace apto para dispositivos del hogar que anuncian estados, temperaturas o eventos en turco.
-- Generacion de avisos automatizados en aplicaciones de productividad: la lectura de fechas y monedas y el control de pausas facilitan la sintesis de resumenes de agenda o recordatorios financieros.
+- Asistentes de voz en dispositivos móviles: el modelo cabe en memoria de un teléfono y se ejecuta en CPU, por lo que puede integrarse en aplicaciones de accesibilidad o lectores de pantalla en turco sin depender de la nube.
+- Sistemas de megafonía y anuncios en transporte público: la normalización de horas, fechas y números permite generar avisos dinámicos ("El tren de las 14:30 con destino...") de forma fiable y con latencia baja.
+- Atención al cliente telefónica automatizada: al ejecutarse a ~44x tiempo real en CPU con 2 hilos, puede servir respuestas pregrabadas dinámicamente en centralitas IVR sin infraestructura GPU.
+- Lectura de contenidos en aplicaciones educativas: la ventana de contexto no aplica, pero el modelo puede leer textos largos por párrafos con pausas naturales, útil para aprender turco o para lectura asistida.
+- Generación de audiolibros y pódcast de bajo coste: los tres estilos permiten variar el tono entre secciones narrativas y diálogos, aunque la melodía es más plana que en modelos mayores.
+- Prototipado rápido de interfaces de voz: el paquete `neo-axion` en PyPI permite instalar y generar audio con una línea de código, adecuado para validar ideas antes de invertir en modelos mayores.
+- Sistemas embebidos y edge computing: con 5,1 M de parámetros en fp32 (unos 20 MB) o int8 (unos 10 MB), cabe en microcontroladores con Linux y en ordenadores de una sola placa.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones sobre 48 frases de confirmacion no usadas en entrenamiento ni seleccion, evaluadas por la ruta de producto (front-end + modelo). Son metricas automaticas que no sustituyen una prueba de escucha.
+Los datos provienen de 48 frases de confirmación no utilizadas en entrenamiento ni selección, evaluadas en el pipeline completo (front-end + modelo). Las métricas son automáticas y el propio autor advierte que no sustituyen a una prueba de escucha humana.
 
-| Modelo | UTMOS (mas alto mejor) | UTMOSv2 (mas alto mejor) | CER % (mas bajo mejor) | WER % (mas bajo mejor) | Entonacion (semitonos) | Velocidad (silabas/s) | Aspereza |
+| Sistema | UTMOS ↑ | UTMOSv2 ↑ | CER % ↓ | WER % ↓ | Tono (yt) | Velocidad (síl/s) | Rugosidad |
 |---|---|---|---|---|---|---|---|
-| Grabacion real (mismas frases) | 3,67 | 2,77 | 0,73 | 8,3 | 6,8 | 7,6 | 0,136 |
-| Neo Axion 15 (~0,2B) | 3,79 | 2,75 | 0,89 | 8,3 | 7,6 | 7,5 | 0,135 |
+| Grabación real (mismas frases) | 3,67 | 2,77 | 0,73 | 8,3 | 6,8 | 7,6 | 0,136 |
+| Neo Axion 15 (~0,2 B) | 3,79 | 2,75 | 0,89 | 8,3 | 7,6 | 7,5 | 0,135 |
 | Neo Axion Nano | 3,69 | 2,74 | 0,62 | 8,1 | 5,2 | 7,7 | 0,138 |
 
-No se han publicado resultados de benchmarks estandar de NLP (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que se trata de un modelo TTS y no de un modelo de lenguaje.
+UTMOS y UTMOSv2 estiman naturalidad (más alto es mejor); CER y WER se midieron con Whisper large-v3 (más bajo es mejor); el tono es el rango de pitch en semitonos (cercano a la grabación real es mejor); la rugosidad es la planitud espectral entre 4 y 12 kHz (cercana a la grabación real es mejor). El modelo iguala o supera a la grabación real en CER y WER, pero su rango de tono (5,2 semitonos) es notablemente inferior al de la grabación real (6,8) y al de Neo Axion 15 (7,6), lo que confirma la limitación declarada de una melodía más plana.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso principal, ya que el modelo esta disenado para CPU. Con 5,1 millones de parametros, los pesos en fp32 ocupan aproximadamente 20 MB, por lo que la memoria necesaria es minima.
-- GPU recomendadas: no se especifican; el modelo esta optimizado para CPU. Cualquier GPU moderna podria ejecutarlo, pero el autor no publica requisitos ni rendimiento en GPU.
-- Compatibilidad con GPU de consumo: si, el modelo es tan pequeno que cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU dedicada.
-- Opciones de despliegue: el paquete propio `neo_axion_nano` (Python, requiere torch, numpy, safetensors, huggingface_hub y pyloudnorm), con interfaz de linea de comandos (`python neo_axion_nano.py "Merhaba dunya" -o neo.wav -s enerjik`). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: aproximadamente 44 veces tiempo real con dos hilos de CPU en fp32, segun el autor. La version int8 reduce el uso de memoria a costa de una ligera perdida de calidad de audio.
+- VRAM estimada: no requiere GPU; en fp32 ocupa aproximadamente 20 MB de pesos y en int8 unos 10 MB.
+- GPU recomendadas: no aplica; el modelo está pensado para CPU. Puede ejecutarse en cualquier GPU, pero no se proporcionan datos de rendimiento en GPU.
+- Cabe en cualquier GPU de consumo (RTX 4090, etc.) y en CPU de gama baja; el autor indica que funciona en un único núcleo de CPU.
+- Rendimiento en CPU: aproximadamente 44x tiempo real con 2 hilos en fp32.
+- Opciones de despliegue: paquete Python `neo-axion` (PyPI), paquete `northeasterlyone` (familia completa), script `neo_axion_nano.py` con interfaz de línea de comandos, o carga directa con `snapshot_download` de Hugging Face y la clase `NeoAxionNano`. Dependencias: torch, numpy, safetensors, huggingface_hub y pyloudnorm. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no disponibles, y en general no aplicables a un modelo TTS).
+- Latencia y throughput: 44x tiempo real en CPU con 2 hilos (fp32); no se proporcionan cifras de latencia por frase.
 
 ## Comparativa con modelos similares
 
-La informacion disponible solo permite comparar con el modelo mayor de la misma familia. No se dispone de datos de otros modelos TTS turcos comparables en la informacion proporcionada.
-
-| Modelo | Parametros | Idioma | Estilos | Licencia | Contexto/notas |
+| Modelo | Parámetros | Idioma | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Neo Axion Nano | 5,1 M | Turco | 3 | Neo Axion OpenRAIL-M 1.0 | Version temprana; entonacion mas plana |
-| Neo Axion 15 | ~0,2 B | Turco | no disponible | no disponible | Mayor calidad de entonacion (7,6 semitonos frente a 5,2) |
+| Neo Axion Nano | ~5,1 M | Turco | no aplica (TTS) | OpenRAIL-M 1.0 | Hugging Face + PyPI |
+| Neo Axion 15 | ~0,2 B | Turco | no aplica (TTS) | no disponible | Familia Neo (Northeasterly One) |
+| Otros TTS turcos open source | no disponible | Turco | no aplica | no disponible | no disponible |
+
+La única comparación directa disponible en la información proporcionada es con Neo Axion 15, el modelo hermano de ~0,2 B de parámetros. Neo Axion 15 obtiene mejor UTMOS (3,79 frente a 3,69) y un rango de tono mucho mayor (7,6 frente a 5,2 semitonos), mientras que Nano obtiene mejor CER (0,62 % frente a 0,89 %) y WER (8,1 % frente a 8,3 %). La diferencia clave es el coste computacional: Nano es aproximadamente 40 veces menor en parámetros. No se dispone de datos de otros modelos TTS turcos comparables en la información suministrada.
 
 ## Limitaciones y advertencias
 
-- Una sola voz y unicamente turco; no soporta otros idiomas ni cambio de hablante.
-- La melodia (entonacion) es mas plana que la de Neo Axion 15; en textos largos el audio puede resultar algo monotonico. El autor reconoce que no supero su criterio interno de calidad en este aspecto (85 % del rango de la grabacion real).
-- Los sonidos paralinguisticos entre corchetes son clips pregrabados, no generados por el modelo, por lo que su insercion depende de la disponibilidad de dichos clips.
-- Puede haber errores de pronunciacion en nombres propios y palabras extranjeras.
-- La version int8 reduce la memoria pero degrada ligeramente la calidad; se recomienda fp32.
-- Riesgo de alucinacion no aplica en el sentido de texto generado, pero la sintesis puede producir pronunciaciones incorrectas en entradas no cubiertas por las reglas.
-- La licencia OpenRAIL-M 1.0 permite uso comercial con atribucion obligatoria ("Neo Axion Nano — Northeasterly One") y prohibe la suplantacion de personas reales, el fraude, el engano y la publicacion ocultando que el audio es generado por IA (Apendice A de la licencia).
-- Los audios generados son sinteticos y no deben presentarse como grabaciones de una persona real.
-- Es una version temprana (paso 56.000, etapa 1 del vocoder); el autor anuncia mejoras en futuras versiones de Nano.
+- Una sola voz y únicamente turco; no soporta otros idiomas.
+- La melodía (entonación) es más plana que en Neo Axion 15; en textos largos el habla puede resultar monótona. El autor reconoce que no superó el umbral interno de calidad de rango melódico (85 % de la grabación real).
+- Los sonidos no verbales entre corchetes son clips pregrabados de la voz original, no generados por el modelo; no son síntesis real.
+- Puede cometer errores de pronunciación en nombres propios y palabras extranjeras.
+- La versión int8 reduce el uso de memoria pero degrada ligeramente la calidad de audio; se recomienda fp32.
+- Es una versión temprana ("erken sürüm") y el autor anuncia mejoras en futuras versiones Nano.
+- Licencia OpenRAIL-M 1.0: uso comercial permitido con atribución obligatoria ("Neo Axion Nano — Northeasterly One"), pero prohíbe suplantar a personas reales, fraude, engaño y publicar audio sin declarar que es generado por IA (Anexo A de la licencia).
+- Los benchmarks son automáticos (UTMOS, Whisper large-v3) y no sustituyen una evaluación humana; el propio autor lo advierte.
+- Riesgo de alucinación no aplicable en el sentido de modelos de lenguaje, pero sí existe riesgo de pronunciación incorrecta en entradas fuera de dominio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/northeasterlyone/neo-axion-nano
-- Ejemplo de audio normal 1: https://huggingface.co/northeasterlyone/neo-axion-nano/resolve/main/ornekler/ornek_1_normal.wav
-- Ejemplo de audio normal 2: https://huggingface.co/northeasterlyone/neo-axion-nano/resolve/main/ornekler/ornek_2_normal.wav
-- Ejemplo de audio estilo alegre: https://huggingface.co/northeasterlyone/neo-axion-nano/resolve/main/ornekler/ornek_3_neseli.wav
-- Ejemplo de audio estilo energetico: https://huggingface.co/northeasterlyone/neo-axion-nano/resolve/main/ornekler/ornek_4_enerjik.wav
+- Hugging Face: https://huggingface.co/northeasterlyone/neo-axion-nano
+- Ejemplos de audio: https://huggingface.co/northeasterlyone/neo-axion-nano/resolve/main/ornekler/ornek_1_normal.wav (y ornek_2_normal.wav, ornek_3_neseli.wav, ornek_4_enerjik.wav)
+- Paquete PyPI: `pip install neo-axion` / `pip install northeasterlyone`
+- Corpus de entrenamiento: ISSAI Turkish Speech Corpus (CC BY 4.0)
+- Citación BibTeX disponible en la model card del repositorio de Hugging Face

@@ -2,86 +2,86 @@
 
 ## Resumen
 
-Talos-o1-32B es un modelo de lenguaje publicado en Hugging Face por el usuario liam2828 bajo el identificador `liam2828/Talos-o1-32B`. El nombre sugiere un modelo orientado a razonamiento (por el sufijo "o1") y con aproximadamente 32.000 millones de parámetros, coincidiendo con el dato real de pesos en formato safetensors: 32.763.876.352 parámetros. La etiqueta de arquitectura `qwen2` indica que se construye sobre la familia Qwen2, probablemente mediante fine-tuning o destilación a partir de una base de dicha familia.
+Talos-o1-32B es un modelo de lenguaje de 32.763.876.352 parámetros (aproximadamente 32,8B) obtenido mediante ajuste fino supervisado del modelo base Qwen/Qwen2.5-Coder-32B-Instruct. Lo publica el usuario liam2828 en Hugging Face bajo licencia Apache 2.0, con un enfoque declarado en desarrollo de software, arquitectura de sistemas complejos, resolución algorítmica y razonamiento lógico multi-paso.
 
-El repositorio tiene un tamaño de 65,5 GB, lo que es coherente con pesos en precisión bf16/fp16 para un modelo de ~32B parámetros (aproximadamente 2 bytes por parámetro). El modelo se publicó el 10 de diciembre de 2026 y, en el momento de redactar esta ficha, cuenta con 0 descargas y 1 like, lo que indica que es una publicación muy reciente y sin validación comunitaria significativa.
+El ajuste se realizó con LoRA (r=64, alpha=128) fusionado en pesos BF16 de precisión completa, sobre una mezcla curada de datos de generación de código (Magicoder-Evol-Instruct), razonamiento matemático (OpenMathInstruct-2) e instrucciones de razonamiento propias. La arquitectura es Qwen2 (transformer decoder-only), con una longitud de contexto declarada de 8.192 tokens, aunque hereda el soporte de RoPE extendido del modelo base.
 
-La información disponible en la model card es mínima: no se especifican licencia, idiomas, pipeline, datos de entrenamiento ni resultados de benchmarks. Por tanto, esta ficha recoge lo que puede inferirse de los metadatos y marca explícitamente como "no disponible" todo aquello que no puede confirmarse, evitando cualquier especulación sobre capacidades o rendimiento.
+Es relevante porque propone una especialización en razonamiento y código de un modelo abierto de 32B con licencia permisiva, publicada como pesos safetensors listos para transformers y con compatibilidad con text-generation-inference y endpoints. El modelo es reciente (creado en diciembre de 2026) y tiene una adopción muy baja en el Hub (130 descargas, 2 likes), por lo que debe evaluarse con cautela antes de usarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, familia Qwen2 (según tag `qwen2`) |
-| Parametros totales | 32.763.876.352 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no hay GGUF en el repo) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Qwen2 (transformer decoder-only) |
+| Parametros totales | 32.763.876.352 (aprox. 32,8B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 8.192 tokens (declarados; hereda soporte de RoPE extendido del base) |
+| Tipos de cuantizacion | no disponible en la model card; los pesos se distribuyen en BF16 |
+| Idiomas soportados | inglés (en) y hebreo (he), segun los metadatos de la model card |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16); repositorio de 65,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El tag `qwen2` del repositorio indica que el modelo se basa en la arquitectura Qwen2, un transformer decoder-only con atención causal, normalización RMSNorm y, en las variantes estándar de la familia, atención con query/key/value projections y RoPE para codificación posicional. El recuento exacto de parámetros (32.763.876.352) es consistente con un modelo denso de ~32B, no con una arquitectura MoE, aunque no se confirma en la información disponible.
+El modelo es un transformer decoder-only de la familia Qwen2, Tomando como base Qwen/Qwen2.5-Coder-32B-Instruct con 32,8B parámetros en BF16. El ajuste fino se hizo mediante LoRA con rango 64 y alpha 128, y los adaptadores se fusionaron posteriormente en los pesos de precisión completa, de modo que la inferencia no requiere cargar adaptadores separados.
 
-No se dispone de información sobre el proceso de entrenamiento: no se indica el número de tokens utilizados, la composición del dataset, si hubo fases de SFT, RLHF o DPO, ni si se aplicaron técnicas de destilación desde un modelo mayor de razonamiento. El sufijo "o1" en el nombre sugiere una orientación hacia razonamiento de estilo cadena de pensamiento, pero no hay documentación que lo confirme ni que detalle el formato de prompt esperado (por ejemplo, etiquetas think). Tampoco se especifican innovaciones técnicas como decodificación especulativa, atención lineal o modos de pensamiento explícitos.
+Los datos de entrenamiento declarados son una mezcla curada de tres fuentes: generación de código avanzada (Magicoder-Evol-Instruct), razonamiento matemático (OpenMathInstruct-2) e instrucciones de razonamiento personalizadas. La model card no detalla el número total de tokens de entrenamiento, la composición exacta por porcentajes ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineación posteriores al ajuste supervisado. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal; el modelo hereda las características del base Qwen2.5-Coder, incluido el soporte de RoPE extendido, aunque la longitud de contexto declarada en la ficha es de 8.192 tokens.
 
 ## Capacidades
 
-- Generación de texto autoregresiva, propia de un modelo decoder-only de la familia Qwen2.
-- Razonamiento multi-paso: el nombre "o1" sugiere entrenamiento orientado a razonamiento, aunque no está documentado ni verificado.
-- Capacidades multilingües: no disponibles; la familia Qwen2 base suele cubrir múltiples idiomas, pero no se confirma para este fine-tune.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes: no disponible.
-- Capacidades especiales (visión, audio, thinking mode explícito): no disponible.
+- Generación de texto y razonamiento multi-paso orientado a problemas de ingeniería y lógica.
+- Generación de código en múltiples lenguajes (herencia de Qwen2.5-Coder), con énfasis en diseño de sistemas y algoritmos.
+- Resolución de problemas matemáticos, apoyada en el entrenamiento con OpenMathInstruct-2.
+- Conversación multi-turno mediante plantilla de chat (apply_chat_template) con rol de sistema.
+- Soporte de tool calling / function calling: no documentado explícitamente en la model card; el modelo base Qwen2.5-Coder-Instruct lo soporta, pero no hay confirmación de que se haya preservado tras el ajuste.
+- Soporte de agentes y razonamiento multi-paso: declarado como objetivo del ajuste, sin evaluación publicada.
+- Capacidades multilingües: inglés y hebreo según los metadatos; no hay datos sobre calidad por idioma.
+- Capacidades especiales: no se documentan modo thinking, visión ni audio.
 
 ## Casos de uso
 
-Dado que no hay documentación sobre el entrenamiento ni validación de capacidades, los casos de uso son potenciales y deben validarse empíricamente antes de llevarlos a producción:
-
-- Experimentación en razonamiento: probar el modelo en tareas de matemáticas y lógica para verificar si el sufijo "o1" corresponde a un comportamiento de cadena de pensamiento real, comparándolo con la base Qwen2 de 32B.
-- Fine-tuning específico de dominio: al ser un modelo de ~32B en safetensors, puede servir como base para ajuste supervisado en dominios concretos (legal, médico, técnico) si la licencia lo permite, algo que debe confirmarse.
-- Evaluación comparativa interna: incluirlo como candidato en un banco de pruebas propio frente a otros modelos de 32B para medir calidad, latencia y coste.
-- Generación de código asistida: uso en entornos de desarrollo con validación humana, dado que no hay benchmarks publicados de HumanEval o similares.
-- Prototipado de asistentes conversacionales: desplegarlo con vLLM o TGI para evaluar calidad de diálogo multi-turno antes de comprometerse con un modelo comercial.
-- Investigación sobre modelos derivados: analizar qué cambios introduce este fine-tune respecto a la base Qwen2 medianteYes comparaciones de pesos y evaluaciones controladas.
-- Docencia y divulgación: estudiar cómo se publican y documentan modelos derivados y qué riesgos conlleva la falta de model card completa.
+- Asistente de diseño de arquitectura de software: el modelo puede generar propuestas de arquitectura (por ejemplo, limitadores de tasa distribuidos con Redis) y explicar compromisos de diseño, aprovechando su ajuste en arquitectura de sistemas y su contexto de 8.192 tokens.
+- Generación de código en pipelines de desarrollo: puede integrarse vía transformers o text-generation-inference para autocompletar funciones, generar pruebas unitarias o refactorizar módulos, dado su entrenamiento con Magicoder-Evol-Instruct.
+- Resolución de problemas algorítmicos y matemáticos: adecuado para tareas de programación competitiva o cálculo simbólico guiado, gracias a la mezcla con OpenMathInstruct-2.
+- Chat técnico multi-turno para soporte a desarrolladores: la plantilla de chat con rol de sistema permite mantener conversaciones con contexto técnico acumulado dentro de la ventana de 8.192 tokens.
+- Explicación y depuración de código existente: el modelo puede recibir fragmentos de código y razonar sobre errores o mejoras, aunque la ventana de contexto limita el tamaño de los archivos analizables de una sola vez.
+- Prototipado de asistentes en inglés y hebreo: los metadatos declaran ambos idiomas, por lo que puede usarse en herramientas internas bilingües, siempre que se valide la calidad real en hebreo.
+- Evaluación comparativa de modelos de código: como punto de partida para experimentos de ajuste fino reproducible (LoRA fusionado en BF16) sobre Qwen2.5-Coder-32B-Instruct.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas comparativas, y no hay evaluación independiente documentada en el Hub.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 65 GB solo para pesos, más overhead de KV cache y activaciones; se recomienda al menos 80 GB para contexto corto.
-- VRAM estimada en cuantización de 8 bits: en torno a 33-35 GB, viable en una A100 40GB o H100 80GB.
-- VRAM estimada en cuantización de 4 bits: en torno a 17-20 GB, potencialmente viable en una RTX 4090 (24 GB) con contexto limitado.
-- GPU recomendadas: A100 80GB, H100 80GB, o múltiples GPU consumer (2× RTX 4090) para precisión completa.
-- Cabe en GPU consumer: solo con cuantización agresiva (4 bits) en RTX 4090/3090; no cabe en bf16 en ninguna GPU consumer de una sola tarjeta.
-- Opciones de despliegue: vLLM, TGI o Transformers para safetensors; llama.cpp u Ollama requerirían convertir los pesos a GGUF, ya que el repo no incluye cuantizaciones.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 65,5 GB solo de pesos, más overhead de activaciones y KV cache; se recomienda al menos 80 GB de VRAM para una ejecución cómoda.
+- GPU recomendadas para BF16: A100 80GB, H100 80GB o H200; también configuraciones multi-GPU con tensor parallelism.
+- Cuantización: la model card no publica versiones cuantizadas (GGUF, AWQ, GPTQ). Si se generan cuantizaciones de 4 bits (aprox. 16-18 GB), el modelo podría caber en una RTX 4090 de 24 GB, pero esto no está verificado ni documentado.
+- Opciones de despliegue: transformers (ejemplo oficial en la model card), text-generation-inference (tag text-generation-inference) y endpoints compatibles; llama.cpp u Ollama requerirían conversión a GGUF no publicada.
+- Latencia y throughput: no disponibles; no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Talos-o1-32B | 32,76B | no disponible | no disponible | safetensors en HF |
-| Qwen2-32B (base de referencia) | ~32B | no disponible en esta ficha | según variante Qwen | ampliamente disponible |
-| Otros fine-tunes de 32B | variable | variable | variable | variable |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Talos-o1-32B | 32,8B | 8.192 tokens | Apache 2.0 | Hugging Face (130 descargas) | Ajuste LoRA de Qwen2.5-Coder-32B-Instruct |
+| Qwen/Qwen2.5-Coder-32B-Instruct | 32,8B | hasta 131.072 tokens (según documentación del base) | Apache 2.0 | Hugging Face, ampliamente adoptado | Modelo base; benchmarks públicos extensos |
+| Modelos Qwen2.5-Coder de menor tamaño (7B, 14B) | 7B / 14B | hasta 131.072 tokens | Apache 2.0 | Hugging Face | Menor huella de VRAM, rendimiento inferior en tareas complejas |
 
-La comparación con alternativas concretas no puede completarse con rigor porque no se dispone de benchmarks ni de la licencia del modelo. Se recomienda comparar directamente contra la base Qwen2 de tamaño equivalente una vez confirmada la licencia y el proceso de entrenamiento.
+No se dispone de datos de rendimiento de Talos-o1-32B que permitan compararlo empíricamente con el base u otras alternativas; la comparativa se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card detallada: no hay información sobre datos de entrenamiento, lo que impide evaluar sesgos y contaminación de benchmarks.
-- Licencia no especificada: no puede asumirse uso comercial; es imprescindible contactar con el autor o revisar el repo antes de cualquier despliegue productivo.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; sin benchmarks ni evaluaciones publicadas no hay evidencia de mitigación.
-- Idiomas no confirmados: no se puede garantizar calidad en castellano ni en otros idiomas distintos del inglés sin pruebas.
-- Contexto no documentado: se desconoce la ventana máxima soportada, lo que afecta al diseño de aplicaciones con documentos largos.
-- Publicación sin validación comunitaria: 0 descargas y 1 like indican que el modelo no ha sido probado por terceros; tratarlo como experimental.
-- Posible confusión con la serie o1 de OpenAI: el nombre puede inducir a error sobre el origen y las capacidades reales del modelo.
+- Riesgo de alucinación: no hay evaluación publicada que mida la tasa de alucinación tras el ajuste; el ajuste en razonamiento y código puede aumentar la confianza en respuestas incorrectas.
+- Sesgos conocidos: no documentados. Al derivar de Qwen2.5-Coder, hereda los sesgos del base, pero no se han caracterizado.
+- Limitaciones de contexto: la ventana declarada es de 8.192 tokens, inferior al contexto extendido del modelo base; esto restringe el análisis de repositorios o archivos grandes.
+- Idiomas: solo inglés y hebreo declarados; no hay garantía de calidad en castellano ni en otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las obligaciones de atribución y las condiciones del modelo base Qwen2.5-Coder.
+- Caveats para producción: adopción muy baja (130 descargas, 2 likes), sin benchmarks ni evaluaciones independientes; el autor no documenta el número de tokens de entrenamiento ni el proceso de alineación. No se recomienda su uso en producción sin una evaluación propia.
+- Tool calling y agentes: no confirmados tras el ajuste; deben validarse antes de integrarlos en sistemas agénticos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/liam2828/Talos-o1-32B
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct
+- Web del proyecto Talos: https://officialtalos.vercel.app/

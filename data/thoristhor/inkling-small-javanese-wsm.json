@@ -5,7 +5,7 @@
   "author": "thoristhor",
   "url": "https://huggingface.co/thoristhor/inkling-small-javanese-wsm",
   "created_at": "2026-12-17T23:59:11.000Z",
-  "updated_at": "2026-12-18T00:01:03.000Z",
+  "updated_at": "2026-12-18T01:35:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 22,
   "trending_score": 0,
   "parameters": 26388646440,
   "parameters_human": "26.39B",

@@ -2,92 +2,85 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-BF16PLE es una cuantizacion hibrida de un modelo derivado de Qwen/Qwen4-35B-A3B, publicado por kutup-project. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con aproximadamente 40.654 millones de parametros totales, del que solo se activan una fraccion por token (de ahi la denominacion A3B, en torno a 3.000 millones de parametros activos). La variante "abliterated" procede de orcarouter y elimina los mecanismos de rechazo del modelo original, de modo que no aplica filtros de seguridad en sus respuestas.
+`kutup-project/Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-BF16PLE` es una cuantización de precisión mixta del modelo Qwen4-35B-A3B en su variante "abliterated" (sin censura), publicada por el usuario kutup-project. El modelo base es un Mixture-of-Experts (MoE) de Qwen con 35.000 millones de parámetros nominales y aproximadamente 40.650 millones de parámetros totales según los metadatos del Hub, diseñado para tareas multimodales de imagen-texto-a-texto.
 
-La contribucion principal de esta ficha es la cuantizacion: los expertos MoE se almacenan en OCP MXFP4 (grupos de 32 con escalas e8m0), las proyecciones de atencion en FP8 E4M3 por canal con activaciones dinamicas por token, y las capas de embeddings PLE (Per-Layer Embeddings) se mantienen en BF16 exacto con 128 fragmentos descargados a CPU. El resultado ocupa 64,9 GB en disco y unos 23,9 GB de VRAM en pesos, pensado para servir contexto largo en GPUs AMD RDNA4 (gfx1201, Radeon AI PRO R9700) mediante el runtime kutup-inference.
+La relevancia de esta ficha radica en que combina tres técnicas poco habituales en un mismo artefacto: cuantización MXFP4 mediante AMD Quark (formato OCP Microscaling), atención en FP8 y capas de embeddings posicionales (PLE) en BF16. Está orientada a GPUs AMD RDNA4 (gfx1201), lo que la convierte en una opción específica para despliegue en hardware AMD reciente más que en un modelo de propósito general.
 
-Es relevante porque demuestra una estrategia de cuantizacion selectiva que preserva en BF16 las componentes sensibles a la precision (gates GDN, indexador QSA, router MoE, torre de vision, lm_head) mientras comprime agresivamente los expertos MoE, un patron cada vez mas habitual para desplegar modelos MoE grandes en hardware de consumo o en nodos AMD de gama profesional.
+El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia declarada es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido (30 capas GatedDeltaNet + 10 capas Qwen Sparse Attention, 40 capas de expertos) |
-| Parametros totales | 40.654.219.923 (~40,65 B) |
-| Parametros activos | ~3 B (denominacion A3B; no se detalla el desglose exacto) |
-| Longitud de contexto | No disponible (el runtime menciona KV_MEM configurable y CHUNK=4096) |
-| Tipos de cuantizacion | MXFP4 (expertos MoE, grupo 32, escala e8m0), FP8 E4M3 per-channel (atencion), BF16 exacto (PLE, gates, router, vision, lm_head) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | MoE (qwen4_moe) con atención en FP8 y PLE en BF16 |
+| Parametros totales | 40.654.219.923 (metadatos del Hub) |
+| Parametros activos | no disponible (el nombre indica A3B, ~3B activos, sin confirmación en la información) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP4 (Quark, OCP MX) para pesos; FP8 para atención; BF16 para PLE |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE hibrida: 30 capas de GatedDeltaNet (mecanismo de atencion lineal/SSM) combinadas con 10 capas de Qwen Sparse Attention, mas 40 capas de expertos con 256 expertos enrutados y 1 experto compartido por capa. Incluye tambien Per-Layer N-gram Embeddings (PLE) repartidos en 128 fragmentos, un indexador QSA, mezcladores HyperConnection y una torre de vision (pipeline image-text-to-text), lo que confirma capacidades multimodales de entrada de imagen y texto. Dispone ademas de componentes `mtp.*` (multi-token prediction), habituales en la familia Qwen.
+El modelo sigue una arquitectura Mixture-of-Experts del tipo `qwen4_moe`, con atención en precisión FP8 y capas PLE (embeddings posicionales) mantenidas en BF16, mientras que el resto de pesos se cuantizan a MXFP4 mediante AMD Quark. Esta combinación busca reducir el tamaño del checkpoint (64,9 GB en el repositorio) manteniendo la fidelidad en los componentes más sensibles a la cuantización.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La variante "abliterated" de orcarouter modifica los pesos para eliminar el comportamiento de rechazo, pero no se documenta el procedimiento exacto ni los datos empleados en esa transformacion. La cuantizacion de kutup-project no reentrena el modelo: aplica Quark (AMD) para pesos MXFP4/FP8, calibra escalas FP8 de KV para las capas QSA y mantiene en BF16 exacto las componentes criticas para la fidelidad factual y de codigo.
+La variante "abliterated" procede de un proceso de eliminación de direcciones de rechazo en el espacio de activaciones, orientado a reducir los mecanismos de censura del modelo original. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. Tampoco hay datos sobre innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias a la torre de vision incluida en BF16.
-- Generacion de codigo y matematicas, con fidelidad reforzada al mantener atencion en FP8 y PLE en BF16.
-- Soporte de contexto largo, favorecido por la mezcla de GatedDeltaNet (coste lineal) y Qwen Sparse Attention.
-- Modo de prediccion multi-token (componentes `mtp.*`) para decodificacion especulativa en el runtime kutup-inference.
-- Comportamiento sin rechazo (abliterated): el modelo no aplica filtros de seguridad propios.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento multimodal (pipeline `image-text-to-text`).
+- Procesamiento de imágenes junto con texto de entrada.
+- MoE con aproximadamente 3.000 millones de parámetros activos por token (según el nombre del modelo), lo que reduce el coste computacional por inferencia frente a un denso de tamaño equivalente.
+- Compatible con `transformers` y con endpoints compatibles (tag `endpoints_compatible`).
+- Variante "abliterated": menor tendencia a rechazar peticiones, orientada a usos sin filtros de contenido.
+- Soporte de tool calling, agentes y modo thinking: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Servicio de contexto largo en AMD RDNA4: con 23,9 GB de pesos y KV configurable (KV_MEM en el runtime), el modelo puede atender conversaciones o documentos extensos en una o dos Radeon AI PRO R9700, aprovechando las capas GatedDeltaNet para reducir el coste de atencion.
-- Asistente de codigo en produccion: la atencion en FP8 y el lm_head en BF16 preservan la fidelidad en generacion de codigo; puede integrarse en pipelines de CI/CD o editores mediante el runtime kutup-inference.
-- Analisis de imagenes y documentos: al ser image-text-to-text, permite extraer informacion de capturas, diagramas o documentos escaneados y responder preguntas sobre ellos.
-- Investigacion sobre alineacion y seguridad: la variante abliterated es util para estudiar comportamiento sin rechazo, evaluar sesgos y comparar con el modelo original; requiere capas de moderacion externas en cualquier despliegue real.
-- Generacion aumentada por recuperacion (RAG) en hardware de gama profesional: el bajo consumo de VRAM (23,9 GB) permite coexistir con indices vectoriales y bases de datos en el mismo nodo.
-- Despliegue en entornos con RAM de host amplia (>=128 GB): los 128 fragmentos PLE descargados a CPU (~41 GB de RAM) liberan VRAM para KV cache y permiten lotes mayores.
-- Evaluacion comparativa de cuantizaciones: la serie incluye variantes con PLE en FP8 y con atencion en BF16, lo que permite medir el impacto de cada decision de cuantizacion en tareas factuales y de codigo.
+- Despliegue en GPUs AMD RDNA4 (gfx1201): el formato MXFP4 con Quark está específicamente optimizado para esta arquitectura, por lo que es adecuado para entornos con hardware AMD reciente donde se quiera evitar la dependencia de CUDA.
+- Investigación sobre cuantización MXFP4: el modelo sirve como referencia para evaluar la pérdida de calidad al combinar MXFP4 en pesos con FP8 en atención y BF16 en PLE.
+- Evaluación de técnicas de abliteration: útil para estudiar cómo afecta la eliminación de direcciones de rechazo al rendimiento en tareas multimodales.
+- Inferencia multimodal con requisitos de memoria reducidos: el checkpoint de 64,9 GB permite ejecutar un MoE de ~40B en GPUs con menos VRAM que la versión en BF16.
+- Prototipado de asistentes de imagen-texto sin restricciones de contenido, en entornos de investigación controlados.
+- Benchmarking comparativo de cuantizaciones: permite contrastar MXFP4 frente a otras cuantizaciones del mismo modelo base (Qwen/Qwen4-35B-A3B).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para pesos: ~23,9 GB (segun la tabla de variantes de la model card).
-- RAM de host: ~41,0 GB para los 128 fragmentos PLE descargados a CPU; se recomienda un host con >=128 GB de RAM para la variante BF16PLE.
-- Disco: 64,9 GB para el repositorio completo.
-- GPU recomendadas: 1x o 2x AMD Radeon AI PRO R9700 (RDNA4, gfx1201), con tensor parallelism (TP=2) documentado en el script `serve.sh`.
-- Compatibilidad con GPU consumer: no se documenta soporte para NVIDIA ni para GPUs consumer; el runtime kutup-inference esta orientado a gfx1201.
-- Opciones de despliegue: kutup-project/kutup-inference (repositorio oficial con `serve.sh`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el runtime permite ajustar KV_MEM (por ejemplo 15.500.000.000) y CHUNK (4096) para equilibrar memoria y velocidad.
+- VRAM estimada: el repositorio ocupa 64,9 GB, por lo que la inferencia completa requiere al menos ~65-70 GB de VRAM si se carga todo en memoria; con descarga parcial de expertos (offloading) puede reducirse.
+- GPU recomendadas: AMD RDNA4 (gfx1201) por el soporte nativo de MXFP4 y FP8 en Quark; no se especifican modelos concretos.
+- Compatibilidad con GPU consumer: no disponible; el tamaño del checkpoint supera la VRAM de la mayoría de GPUs consumer actuales (24 GB), salvo con offloading.
+- Opciones de despliegue: `transformers` (librería declarada); no se confirma soporte en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-BF16PLE | ~40,65 B totales / ~3 B activos | No disponible | MXFP4 + FP8 + BF16 PLE | Apache 2.0 | Hugging Face (kutup-project) |
-| Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-FP8PLE | ~40,65 B totales / ~3 B activos | No disponible | MXFP4 + FP8 + FP8 PLE | Apache 2.0 | Hugging Face (kutup-project) |
-| Qwen4-35B-A3B-abliterated-Quark-MXFP4 | ~40,65 B totales / ~3 B activos | No disponible | MXFP4 (atencion y PLE en BF16) | Apache 2.0 | Hugging Face (kutup-project) |
-| orcarouter/Qwen4-35B-A3B-abliterated | ~40,65 B totales / ~3 B activos | No disponible | Sin cuantizar | Apache 2.0 | Hugging Face (orcarouter) |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| kutup-project/Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-BF16PLE | 40,65B totales (~3B activos según nombre) | no disponible | Apache 2.0 | Gated en HF |
+| Qwen/Qwen4-35B-A3B (base) | 35B nominales | no disponible | Apache 2.0 | Público en HF |
+| orcarouter/Qwen4-35B-A3B-abliterated | 35B nominales | no disponible | no disponible | Público en HF |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La diferencia principal frente a los dos modelos base es la cuantización MXFP4/FP8/BF16 y la orientación a hardware AMD RDNA4. El modelo base de Qwen no está abliterated y presumiblemente se distribuye en BF16.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: no aplica rechazo ni filtros de seguridad; es imprescindible anadir capas de moderacion en cualquier despliegue en produccion.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; la cuantizacion MXFP4 en expertos puede introducir degradacion adicional no medida.
-- Dependencia de hardware: el runtime y las optimizaciones estan orientados a AMD RDNA4 (gfx1201); no se documenta funcionamiento en NVIDIA u otras arquitecturas.
-- Requisitos de memoria: la variante BF16PLE necesita ~41 GB de RAM de host y ~23,9 GB de VRAM; en hosts de 64 GB conviene usar la variante FP8PLE.
-- Idiomas soportados no documentados; no se puede garantizar calidad multilingue.
-- Longitud de contexto no especificada en la model card; debe consultarse la del modelo base Qwen/Qwen4-35B-A3B.
-- Licencia Apache 2.0 heredada del modelo base y de la variante abliterated; se deben respetar los terminos de seguridad y descargo de responsabilidad del autor original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria publicada.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de la descarga.
+- La variante "abliterated" elimina mecanismos de rechazo, lo que incrementa el riesgo de generar contenido inapropiado y limita su uso en producción con usuarios finales.
+- La cuantización MXFP4 puede degradar la calidad respecto al modelo base en BF16; no hay benchmarks publicados que cuantifiquen esta pérdida.
+- Sin información sobre longitud de contexto, idiomas soportados ni capacidades de tool calling, no es posible garantizar su idoneidad para aplicaciones que dependan de estas funciones.
+- El modelo está optimizado para AMD RDNA4 (gfx1201); el rendimiento en GPUs NVIDIA u otras arquitecturas no está documentado.
+- Riesgo de alucinación: no cuantificado en la información disponible.
+- Sesgos conocidos: no disponibles.
+- Aunque la licencia es Apache 2.0, el uso comercial de una variante abliterated puede conllevar riesgos legales y reputacionales según la jurisdicción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kutup-project/Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-BF16PLE
-- Variante FP8PLE: https://huggingface.co/kutup-project/Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-FP8PLE
-- Variante MXFP4: https://huggingface.co/kutup-project/Qwen4-35B-A3B-abliterated-Quark-MXFP4
-- Modelo base abliterated: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Runtime de inferencia: https://github.com/kutup-project/kutup-inference
+- Hugging Face: https://huggingface.co/kutup-project/Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-BF16PLE
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante abliterated de origen: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated

@@ -2,48 +2,49 @@
 
 ## Resumen
 
-`sailor2-3b-ner-qlora-4bit-bnb-fast-train` es un ajuste fino (fine-tuning) del modelo base `sail/Sailor2-3B`, publicado por el usuario jonathanjordan21 en Hugging Face. Segun la nomenclatura del identificador, se trata de un entrenamiento orientado a reconocimiento de entidades nombradas (NER) mediante QLoRA de 4 bits con cuantizacion bitsandbytes, y el autor lo etiqueta como un entrenamiento "fast". El modelo se ha entrenado con la libreria TRL mediante SFT (supervised fine-tuning).
+`sailor2-3b-ner-qlora-4bit-bnb-fast-train` es un ajuste fino (fine-tuning) del modelo base `sail/Sailor2-3B`, desarrollado por el usuario jonathanjordan21 y publicado en Hugging Face. El nombre del repositorio indica que se ha entrenado con QLoRA en 4 bits mediante bitsandbytes sobre la tarea de reconocimiento de entidades nombradas (NER), aunque la model card no documenta explícitamente el conjunto de datos ni la métrica objetivo. El entrenamiento se ha realizado con SFT (supervised fine-tuning) usando la librería TRL de Hugging Face.
 
-El modelo base, Sailor2-3B, forma parte de la familia Sailor2 desarrollada por SEA AI Lab (sail), orientada a idiomas del sudeste asiatico. Sin embargo, en la informacion disponible no se detallan las caracteristicas especificas del ajuste: no hay dataset documentado, no hay metricas de evaluacion y no se especifica el esquema de etiquetas NER utilizado.
+El modelo hereda la arquitectura y el conocimiento multilingüe de Sailor2-3B, un modelo de 3.000 millones de parámetros orientado a idiomas del sudeste asiático y del sur de Asia. El ajuste se ha empaquetado en formato safetensors con un tamaño de repositorio de 26,3 GB, lo que sugiere la presencia de múltiples artefactos de entrenamiento (checkpoints, estados del optimizador o adaptadores) además de los pesos finales.
 
-La relevancia de esta ficha es limitada: el repositorio no presenta descargas ni interacciones, la model card es practicamente la plantilla autogenerada por TRL y no aporta informacion sobre datos, resultados ni licencia efectiva. Se trata, por tanto, de un artefacto de experimentacion mas que de un modelo listo para produccion.
+La relevancia de esta ficha es limitada: se trata de un experimento personal sin descargas ni "likes", sin licencia declarada y sin documentación de resultados. Se incluye aquí como referencia técnica del proceso de ajuste, pero no se recomienda su uso en producción sin una evaluación propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Sailor2-3B); no se detalla en la model card |
-| Parametros totales | 3B (segun el nombre del modelo base); no confirmado en la informacion disponible |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer decoder-only (heredada de Sailor2-3B) |
+| Parametros totales | 3.000 millones (aproximado, segun el nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Entrenamiento con QLoRA 4 bits (bitsandbytes); cuantizaciones de inferencia no documentadas |
-| Idiomas soportados | no disponible (el modelo base Sailor2 esta orientado a idiomas del sudeste asiatico, pero no se confirma para este ajuste) |
-| Licencia | no disponible (la model card incluye el campo "licence: license" sin valor real) |
-| Formato de pesos | safetensors (tag del repositorio); adaptadores LoRA/QLoRA en formato transformers |
+| Tipos de cuantizacion | QLoRA 4 bits (bitsandbytes) durante el entrenamiento; cuantizaciones de inferencia no documentadas |
+| Idiomas soportados | no disponible (heredados de Sailor2-3B, orientado a idiomas del sudeste y sur de Asia) |
+| Licencia | no disponible (la model card indica "licence: license" sin especificar) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino por SFT del checkpoint `sail/Sailor2-3B`, realizado con TRL 1.19.0, Transformers 5.18.0, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.3. El identificador indica QLoRA de 4 bits con bitsandbytes y un entrenamiento "fast", probablemente con Unsloth (tag presente en el repositorio). No se documenta el numero de pasos, el tamano del dataset, la composicion de los datos ni si se aplicaron tecnicas adicionales como RLHF o DPO.
+El modelo parte de `sail/Sailor2-3B`, un transformer decoder-only de 3.000 millones de parámetros. El ajuste se ha realizado mediante SFT con TRL 1.19.0, Transformers 5.18.0, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.3. El nombre del repositorio indica el uso de QLoRA con cuantización de 4 bits (bitsandbytes) y la herramienta Unsloth para acelerar el entrenamiento, aunque la model card no detalla hiperparámetros, número de pasos, tamaño del dataset ni composición de los datos.
 
-No se aporta informacion sobre hiperparametros, semillas, divisiones de entrenamiento/validacion ni sobre el esquema de anotacion NER empleado. Tampoco se especifica si los adaptadores se han fusionado con el modelo base o si se distribuyen por separado; el tamano del repositorio (14,1 GB) sugiere que se incluyen pesos completos o en precision alta, aunque no puede confirmarse.
+No se documenta si hubo fases de RLHF, DPO u otras técnicas de alineación posteriores al SFT. Tampoco se especifica la tarea exacta de NER (esquema de etiquetado, idioma de las entidades, dominio) ni el conjunto de datos utilizado. El tamaño del repositorio (26,3 GB) es considerablemente mayor que los pesos de un modelo de 3B en bf16 (unos 6 GB), lo que sugiere que se han subido checkpoints intermedios o estados de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva heredada del modelo base Sailor2-3B.
-- Ajuste orientado a reconocimiento de entidades nombradas (NER), segun el identificador del modelo; el esquema concreto de entidades no esta documentado.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles para este ajuste; el modelo base esta orientado a idiomas del sudeste asiatico.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de texto autoregresiva heredada del modelo base Sailor2-3B.
+- Ajuste específico para reconocimiento de entidades nombradas (NER), según el nombre del repositorio; no se documenta el esquema de etiquetas ni el formato de salida esperado.
+- Capacidades multilingües heredadas del modelo base, orientadas a idiomas del sudeste asiático y del sur de Asia (no se enumeran idiomas concretos).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo de razonamiento explícito (etiquetas think): no disponible.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Extraccion de entidades en textos del sudeste asiatico: si el ajuste conserva las capacidades linguisticas del modelo base, podria emplearse para identificar personas, organizaciones y lugares en textos en indonesio, tailandes, vietnamita y similares; sin embargo, no hay evidencia publicada de que funcione en estos idiomas.
-- Prototipado rapido de pipelines NER: al ser un ajuste ligero de 3B, puede servir como base para experimentar con esquemas de etiquetado propios antes de escalar a modelos mayores.
-- Anonimizacion de documentos: un modelo NER permite detectar nombres propios y entidades sensibles para su enmascaramiento previo a almacenamiento o comparticion.
-- Etiquetado asistido en anotacion de corpus: el modelo puede pre-etiquetar entidades para que anotadores humanos revisen, reduciendo el coste de construccion de datasets.
-- Investigacion academica sobre QLoRA: el repositorio documenta la combinacion TRL + Unsloth + bitsandbytes 4 bits, por lo que puede usarse como referencia de reproducibilidad de ese pipeline.
-- Evaluacion comparativa de ajustes NER: util como punto de partida para comparar estrategias de fine-tuning sobre modelos multilingues de 3B.
+- Extracción de entidades en textos multilingües del sudeste asiático: el modelo podría emplearse para identificar personas, organizaciones y localizaciones en documentos en indonesio, tailandés, vietnamita u otros idiomas cubiertos por Sailor2-3B, siempre que se valide el esquema de etiquetado con datos propios.
+- Prototipado de pipelines de NER con QLoRA: sirve como ejemplo reproducible de ajuste eficiente en memoria de un modelo de 3B en 4 bits, útil para equipos que quieran replicar el flujo con sus propios datos.
+- Anonimización de documentos: si el ajuste detecta entidades de tipo persona, podría integrarse en un pipeline de redacción previa a la publicación de textos, aunque requeriría evaluación de precisión y recall.
+- Enriquecimiento de bases de datos documentales: extracción automática de entidades para indexar corpus en buscadores internos o sistemas de gestión documental.
+- Investigación académica sobre fine-tuning eficiente: el repositorio documenta versiones de framework (TRL, Transformers, PyTorch) que permiten reproducir el entorno de entrenamiento.
+- Evaluación comparativa de QLoRA frente a fine-tuning completo: útil como punto de partida para medir la pérdida de calidad asociada a la cuantización de 4 bits en tareas de NER.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 3B en 4 bits, se situaria en torno a 2-3 GB de pesos mas overhead de activaciones y cache KV; en FP16, alrededor de 6-7 GB. Estas cifras son estimaciones generales, no datos del repositorio.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, cabria esperar que funcione en GPUs consumer con 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 4070), pero no esta verificado.
-- Cabe en GPU consumer: probablemente si, segun el tamano del modelo base, aunque no confirmado.
-- Opciones de despliegue: transformers (pipeline de generacion, segun la model card); vLLM, llama.cpp, Ollama o TGI no estan documentados para este checkpoint. Al tratarse de un ajuste QLoRA con posibles adaptadores, la conversion a GGUF requeriria fusion previa de pesos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa para un modelo de 3B, en bf16 se requieren aproximadamente 6-7 GB de VRAM; en cuantización de 4 bits, alrededor de 2-3 GB, aunque estos valores no están confirmados para este repositorio concreto.
+- GPU recomendadas: no disponibles. Por tamaño del modelo base, cabría esperar funcionamiento en GPUs consumer como RTX 3060 (12 GB), RTX 4070, RTX 4090, así como en A100 o H100 para entrenamiento o lotes grandes, pero no hay datos publicados.
+- Cabe en GPU consumer: probablemente sí en GPUs con 8 GB o más en cuantización de 4 bits, sin confirmación del autor.
+- Opciones de despliegue: el ejemplo de la model card usa `transformers.pipeline` con `device_map="auto"`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sailor2-3b-ner-qlora-4bit-bnb-fast-train | 3B (base) | no disponible | NER via QLoRA SFT | no disponible | Hugging Face, 0 descargas |
-| sail/Sailor2-3B (base) | 3B | no disponible en esta ficha | LLM multilingue sudeste asiatico | no disponible en esta ficha | Hugging Face |
-| Modelos NER clasicos (p. ej. variantes de XLM-R) | ~0,3-0,6B | 512 tokens tipicamente | Clasificacion token a token | habitualmente MIT/Apache-2.0 | amplia disponibilidad |
+| jonathanjordan21/sailor2-3b-ner-qlora-4bit-bnb-fast-train | ~3B | no disponible | NER (ajuste QLoRA) | no disponible | Hugging Face, 0 descargas |
+| sail/Sailor2-3B | 3B | no disponible en esta ficha | Generacion de texto multilingue | no disponible en esta ficha | Hugging Face (modelo base) |
+| Modelos NER encoder clasicos (p. ej. XLM-R large fine-tuned) | ~560M | 512 tokens tipicos | NER | variable segun checkpoint | Amplia disponibilidad |
 
-No se dispone de datos de rendimiento que permitan una comparacion cuantitativa fiable con alternativas.
+La comparativa con modelos NER encoder clásicos es orientativa: no se dispone de métricas de este ajuste para establecer una comparación cuantitativa. Frente al modelo base, la diferencia principal es el ajuste específico para NER, pero sin evaluación publicada no puede afirmarse una mejora.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion sobre datos de entrenamiento, esquema NER y metricas: no es posible validar su calidad ni su comportamiento esperado.
-- Riesgo elevado de alucinacion y de etiquetado inconsistente, dado que no hay evaluacion publicada.
-- Licencia no especificada de forma efectiva: el campo "licence: license" no constituye una licencia valida, por lo que el uso comercial es incierto y requiere contactar con el autor o consultar la licencia del modelo base.
-- El modelo base Sailor2-3B esta orientado a idiomas del sudeste asiatico; su rendimiento en castellano es altamente incierto y no documentado.
-- Repositorio sin descargas ni interacciones: no hay evidencia de uso en produccion ni de validacion por la comunidad.
-- Posible desalineacion entre el identificador ("ner") y el ejemplo de la model card (una pregunta generica de generacion de texto), lo que sugiere que la model card no se ha adaptado al proposito real del ajuste.
-- El tamano del repositorio (14,1 GB) es superior al esperado para un modelo de 3B en 4 bits, lo que puede indicar pesos duplicados, adaptadores sin fusionar o artefactos de entrenamiento; conviene revisar los archivos antes de descargar.
+- Ausencia total de documentación sobre el dataset de entrenamiento, el esquema de etiquetas NER y las métricas de evaluación: no es posible verificar la calidad del ajuste.
+- Licencia no especificada ("licence: license" en la model card): no se puede garantizar el uso comercial ni la redistribución. Es imprescindible consultar la licencia del modelo base `sail/Sailor2-3B` antes de cualquier uso.
+- Riesgo de alucinación heredado del modelo base y potencialmente amplificado por un ajuste SFT sin datos de alineación documentados.
+- El repositorio ocupa 26,3 GB, muy por encima de los pesos de un modelo de 3B, lo que sugiere checkpoints intermedios o artefactos de entrenamiento; conviene revisar qué ficheros se descargan antes de usar el modelo.
+- Sin descargas ni "likes": no hay evidencia comunitaria de uso ni validación externa.
+- Idiomas y contexto no documentados: no se puede asumir el soporte de idiomas concretos sin consultar la documentación de Sailor2-3B.
+- El ejemplo de la model card usa una pregunta genérica de generación de texto, no un ejemplo de NER, lo que sugiere que el autor no ha documentado el formato de entrada/salida esperado para la tarea ajustada.
+- No se recomienda su uso en producción sin una evaluación propia sobre un conjunto de validación representativo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jonathanjordan21/sailor2-3b-ner-qlora-4bit-bnb-fast-train
-- Modelo base: https://huggingface.co/sail/Sailor2-3B
-- Repositorio TRL: https://github.com/huggingface/trl
-- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.
+- Repositorio en Hugging Face: https://huggingface.co/jonathanjordan21/sailor2-3b-ner-qlora-4bit-bnb-fast-train
+- Modelo base Sailor2-3B: https://huggingface.co/sail/Sailor2-3B
+- TRL (librería de entrenamiento): https://github.com/huggingface/trl
+- Unsloth (herramienta de entrenamiento eficiente): https://github.com/unslothai/unsloth
+- bitsandbytes (cuantización): https://github.com/bitsandbytes-foundation/bitsandbytes

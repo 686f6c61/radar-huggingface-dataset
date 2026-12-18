@@ -2,110 +2,93 @@
 
 ## Resumen
 
-Asmile v1.0 es un sistema de asistencia a la conducción para bicicleta de tracción humana desarrollado por Daniele Rinaldi en el marco del proyecto Moving One Billion People. No se trata de un modelo de lenguaje, sino de un pipeline de percepción y decisión embarcado que combina una red de segmentación semántica DDRNet-23-slim, un módulo de estimación de distancia estéreo con dos cámaras global shutter y un motor de reglas determinista que decide cuándo frenar o corregir la trayectoria. El modelo se distribuye en formato ONNX cuantizado a INT8 para ejecución en CPU, con el objetivo explícito de funcionar en hardware de bajo consumo como una Raspberry Pi.
+Asmile v1.2.8 es un sistema de asistencia a la conducción para bicicletas de tracción humana desarrollado por rinaldiden dentro del proyecto "Moving One Billion People". No es un modelo de lenguaje, sino un conjunto de redes neuronales de visión por computador empaquetadas en formato ONNX que realizan segmentación semántica (61 clases) y estimación de profundidad estéreo a partir de dos cámaras, con el objetivo de asistir al ciclista frenando y corrigiendo el manubrio.
 
-La red de segmentación procesa imágenes en escala de grises de 512x288 píxeles y produce 61 clases semánticas (personas, bicicletas, vehículos, animales, postes, muros, calzada, acera, líneas de stop, señal de stop, entre otras). El sistema completo se encuentra en estado de prueba en sombra: registra las decisiones que tomaría pero no actúa sobre freno ni manillar, que permanecen bajo control del ciclista. Los pesos publicados corresponden únicamente a la red de segmentación; el resto del pipeline (estéreo, seguimiento, filtros y reglas) se describe en la model card pero no se distribuye como artefacto en el repositorio.
+El componente principal publicado es un modelo de segmentación semántica basado en DDRNet-23-slim con resolución de entrada de 512x288 en escala de grises, cuantizado a INT8 y con formato NHWC, orientado a ejecución en dispositivos de borde como Raspberry Pi. El repositorio incluye además un modelo estéreo ("piccolino") para calcular distancia a partir de dos cámaras, con una variante optimizada que reduce un 47% el cómputo manteniendo decisiones idénticas en 5656 comparaciones.
 
-La relevancia actual del proyecto reside en su enfoque de "democratización" de la conducción asistida sobre vehículos de bajo coste, usando destilación desde un modelo grande (SAM 3) para generar etiquetas y un conjunto de reglas explícitas y auditables en lugar de un policy end-to-end opaco. El repositorio ocupa 2,3 GB y no registra descargas ni interacciones en el momento de redactar esta ficha.
+El sistema opera en niveles de autonomía: registra (L0), decide en sombra sin actuar (L1), comanda el freno (L2, en pruebas en carretera) y comanda el esterzo con correcciones de hasta 8 grados (L3, en pruebas). La autonomía completa (L4) no está implementada. Es relevante como ejemplo de despliegue de visión embebida en hardware de bajo coste con requisitos de latencia estrictos (111 ms medianos desde fotograma hasta decisión).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DDRNet-23-slim (red de segmentación semántica CNN) para el módulo de visión; pipeline completo con estéreo, seguimiento y motor de reglas determinista |
-| Parámetros totales | no disponible (DDRNet-23-slim es una variante ligera; el número exacto no se indica en la model card) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada fija de 512x288 píxeles en escala de grises) |
-| Tipos de cuantización | INT8 (ONNX Runtime, CPUExecutionProvider) |
-| Idiomas soportados | it, en (etiquetas de la model card; el modelo no procesa texto) |
-| Licencia | other (no se especifican los términos concretos en la información disponible) |
-| Formato de pesos | ONNX (fichero `asmile_seg_ddrnet23slim_r4_512x288_61cl_c1_guaina_int8.onnx`) |
-| Clases de salida | 61 clases semánticas por píxel |
-| Resolución de entrada | 512x288, 1 canal (gris), normalización interna |
-| Corredor de la bicicleta | 1,30 m de ancho (silueta de 1,10 m más márgenes) |
-| Hardware objetivo | CPU (probado en el ordenador de a bordo; etiqueta `raspberry-pi`) |
+| Arquitectura | DDRNet-23-slim (segmentación semántica) y red estéreo "piccolino" (estimación de distancia); no disponible el detalle exacto de la red estéreo |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 512x288 en escala de grises para segmentación) |
+| Tipos de cuantizacion | INT8 (segmentación); no disponible para el modelo estéreo |
+| Idiomas soportados | it, en (etiquetas de la model card; el modelo procesa imágenes, no texto) |
+| Licencia | other |
+| Formato de pesos | ONNX (INT8, NHWC para segmentación) |
 
 ## Arquitectura y entrenamiento
 
-El módulo de visión es una DDRNet-23-slim que recibe una imagen en gris de 512x288 y devuelve un mapa de 288x512 con el índice de clase (0-60) por píxel. Según la model card, la red se entrenó con etiquetas generadas por un modelo grande (SAM 3) sobre las grabaciones de Daniele y posteriormente se corrigió con sus reglas. No se especifican el número de tokens, el volumen del dataset ni si hubo etapas de ajuste fino supervisado adicionales. El resultado se exportó a ONNX y se cuantizó a INT8 para inferencia en CPU.
+La segmentación se realiza con DDRNet-23-slim, una arquitectura de segmentación semántica en tiempo real con ramas duales (resolución alta y baja) y fusión de características. El modelo principal tiene 61 clases, opera sobre imágenes en escala de grises de 512x288, está cuantizado a INT8 y usa disposición NHWC, lo que indica optimización para inferencia en dispositivos de borde. La model card menciona que fue "aprendida del maestro" (aprendizaje por destilación desde un modelo maestro), aunque no se detallan el número de tokens, la composición del dataset ni si hubo RLHF o DPO (no aplica a un modelo de visión).
 
-El pipeline completo consta de siete compartimentos descritos en la model card: segmentación, estimación de distancia por par estéreo (dos cámaras global shutter, rejilla de 36x64 celdas), construcción de objetos con distancia, anchura y altura físicas, seguimiento temporal con modelo de movimiento, filtros de falsos obstáculos (objetos en el suelo, reflejos, distancias imposibles, el manillar), cálculo del corredor futuro a partir del manillar y la rueda, y un motor de reglas determinista (tabla `TABELLA` en `regole_asmile.py`) que produce las decisiones. Las reglas se organizan en categorías (Z0 para bici parada, F1-F8 para filtros, E1-E2 para emergencia, L1 para stop, P1-P4 y C6 para personas y vehículos, V1-V2 para pasos estrechos, C1 y S7 para curvas, B1-B4 y S8 para correcciones de dirección) y se ejecutan en decenas de microsegundos.
+El módulo estéreo "piccolino" calcula la distancia usando siempre las dos cámaras. La variante "veloce" (v1.2.7) mantiene la misma red y los mismos pesos que la v3d pero reduce un 47% el cómputo en Mac; en 5656 decisiones las salidas son idénticas. No se especifican detalles de entrenamiento, dataset ni innovaciones técnicas adicionales más allá de la cuantización y la optimización de cómputo.
 
 ## Capacidades
 
-- Segmentación semántica densa en 61 clases sobre imágenes en gris de 512x288, incluyendo personas, bicicletas, vehículos, animales, postes, muros, calzada, acera, líneas de stop y señal de stop.
-- Estimación de distancia por par estéreo con dos cámaras global shutter, con rejilla de 36x64 celdas; la distancia nunca se deriva de una sola cámara.
-- Construcción de objetos con distancia, anchura, altura física, altura sobre la calzada y contacto con muros.
-- Seguimiento temporal de objetos con modelo de movimiento, que evita saltos de distancia y herencia de trazas entre manchas distintas.
-- Detección de velocidad propia y velocidad lateral (para identificar quién entra en el corredor).
-- Filtrado de falsos obstáculos: objetos en el suelo, reflejos, distancias imposibles y el propio manillar.
-- Cálculo del corredor futuro de la bicicleta a partir del manillar y la rueda.
-- Motor de reglas determinista con decisiones de frenada suave, frenada de emergencia, retención por stop, adelantamiento con reducción de velocidad y corrección de dirección (esta última solo registrada, no actuada).
-- Ejecución en CPU vía ONNX Runtime, orientada a hardware de bajo consumo.
-- No soporta tool calling, function calling, agentes multi-paso, razonamiento textual ni capacidades multilingües en sentido lingüístico; las etiquetas `it` y `en` de la model card se refieren a la documentación, no a procesamiento de lenguaje.
+- Segmentación semántica de imágenes en 61 clases sobre entradas de 512x288 en escala de grises.
+- Estimación de distancia mediante visión estéreo con dos cámaras.
+- Detección de objetos y cálculo de corredor de circulación (mencionados como compartimentos del sistema).
+- Generación de decisiones de frenado proporcional al peligro y correcciones de esterzo limitadas a 8 grados.
+- Control en tiempo real con latencias medidas de 111 ms medianos (157 ms en el percentil 95, máximo 212 ms) desde fotograma hasta decisión.
+- Ejecución en Raspberry Pi y Mac mediante ONNX.
+- No dispone de generación de texto, razonamiento, código, tool calling ni capacidades de agentes; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Asistencia a la frenada en bicicleta urbana: el pipeline detecta obstáculos confirmados en el corredor y aplica una frenada suave o de emergencia cuando la frenada suave no basta, usando la distancia estéreo para no disparar falsos positivos por objetos en el suelo.
-- Retención ante señal de stop: la regla L1 combina la línea de stop en el suelo con el cartel vertical para detener la bici pocos centímetros antes de la línea cuando ambos se confirman desde lejos.
-- Gestión de pasos estrechos: las reglas V1-V2 frenan o centran la bici cuando el hueco disponible baja de 1,10 m, usando el corredor de 1,30 m como referencia de seguridad.
-- Detección de personas en el corredor: la regla P1 permite adelantar reduciendo la velocidad si hay espacio (nunca por la derecha en calzada) o frenar suavemente si no lo hay, apoyándose en el seguimiento temporal para no confundir una persona con una mancha nueva.
-- Anticipación de vehículos que se incorporan lateralmente: las reglas P2-P4 y C6 usan la velocidad lateral estimada por el seguimiento para frenar o reducir la marcha cuando un vehículo entra en el corredor.
-- Corrección de trayectoria en curvas y bordes: las reglas C1 y S7 reducen la velocidad por encima de 15 km/h en curva, y B1-B4 y S8 proponen correcciones de dirección cuando hay obstáculo en el borde o muro demasiado cerca (hoy solo registradas).
-- Investigación en percepción embarcada de bajo coste: el modelo ONNX INT8 sirve como referencia para experimentos de segmentación semántica en CPU sobre imágenes en gris, con 61 clases y entrada fija de 512x288.
-- Docencia y prototipado de sistemas de asistencia: el enfoque de "red que ve + reglas que deciden" es un ejemplo reproducible de separación entre percepción aprendida y política determinista auditable.
+- Asistencia al frenado en bicicleta: el modelo de segmentación detecta obstáculos y el sistema comanda un freno hidráulico proporcional al peligro, con pre-carga a 24 grados cuando se aproxima un riesgo. Es adecuado por su latencia de 111 ms medianos y su ejecución en hardware embebido.
+- Corrección de trayectoria en ciclismo urbano: el sistema calcula márgenes laterales (mínimo 0,20 + 0,03 × velocidad en metros) y aplica correcciones de hasta 8 grados de manubrio, con buzzer de aviso. Adecuado para asistencia en vías estrechas.
+- Estimación de distancia a obstáculos con visión estéreo: el módulo "piccolino" usa dos cámaras para calcular profundidad, útil en sistemas de seguridad de bajo coste que no pueden emplear LiDAR.
+- Prototipado de conducción autónoma de bajo coste: el proyecto sirve como plataforma de investigación para niveles L0-L3 en vehículos ligeros, con registro de datos y comparación entre decisiones del sistema y del conductor.
+- Sistemas de accesibilidad para movilidad asistida: el proyecto se enmarca en "Moving One Billion People" y apunta a personas con dificultades de movilidad, con control de freno y esterzo asistido.
+- Despliegue de visión embebida en Raspberry Pi: los modelos ONNX INT8 están optimizados para dispositivos de borde, adecuados para prototipos con restricciones de cómputo y energía.
+- Investigación en cuantización y optimización de redes de segmentación: la comparación entre variantes (v3d frente a veloce, con 47% menos cómputo y decisiones idénticas) es un caso práctico de optimización sin pérdida de precisión.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una comparación entre la versión de a bordo anterior y Asmile v1 sobre 5 vueltas registradas en Tirano (30/11-03/12), 20 minutos en movimiento y 60 frenadas anotadas por Daniele (excluidas 5 marcadas como pruebas o como frenadas del modelo antiguo). No son benchmarks estándar de segmentación (no hay mIoU, MMLU, HumanEval ni GSM8K).
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye métricas operativas del sistema en carretera:
 
-| Métrica | Versión anterior | Asmile v1 |
-|---|---|---|
-| Frenadas de Daniele anticipadas o acompañadas | 44 / 60 | 33 / 60 |
-| Episodios con emergencia | 146 | 9 |
-| Frenadas extra sin frenada de Daniele cercana | 116 (5,9/min) | 89 (4,5/min) |
-| Emergencias con la bici parada | 23 | 9 |
-
-El propio autor advierte que 4 de las 5 vueltas se usaron para ajustar las reglas y no constituyen una prueba limpia; solo la quinta (30/11) es semi-limpia. No se han publicado resultados de benchmarks estándar de segmentación (mIoU por clase, latencia medida, throughput) en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Latencia fotograma a decisión (mediana) | 111 ms |
+| Latencia fotograma a decisión (percentil 95) | 157 ms |
+| Latencia fotograma a decisión (máximo) | 212 ms |
+| Cadena de borde (mediana / p95) | 84 ms / 110 ms |
+| Frenadas solicitadas y ejecutadas (prueba en carretera) | 18 de 18 |
+| Frenadas por encima de 35 grados | 6 |
+| Correcciones de esterzo (giros del 16/12) | 44, ninguna en sentido incorrecto |
+| Reducción de cómputo de la variante veloce | 47% en Mac |
+| Decisiones idénticas entre variantes estéreo | 5656 de 5656 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está pensado para inferencia en CPU con ONNX Runtime. El repositorio ocupa 2,3 GB, pero el fichero ONNX INT8 concreto no se detalla en tamaño en la información disponible.
-- GPU recomendadas: no se especifican; el diseño apunta a CPU embarcada (etiqueta `raspberry-pi`), no a GPU de datacenter.
-- ¿Cabe en GPU de consumo? No aplica como requisito; al ser un modelo de visión pequeño en INT8, cabría en cualquier GPU de consumo, pero no es el objetivo declarado.
-- Opciones de despliegue: ONNX Runtime con `CPUExecutionProvider` (ejemplo de código incluido en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. La model card solo indica que el motor de reglas se ejecuta en "decenas de microsegundos"; no se da latencia de la red de segmentación ni FPS.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 2.3 GB, pero incluye múltiples modelos y artefactos; el modelo de segmentación INT8 es de tamaño reducido.
+- GPU recomendadas: no disponible. El proyecto está orientado a Raspberry Pi y Mac, no a GPU de datacenter.
+- Cabe en hardware de consumo: sí, está diseñado para Raspberry Pi y se han medido latencias en Mac.
+- Opciones de despliegue: ONNX Runtime (formato nativo de los pesos); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de visión.
+- Latencia y throughput estimados: 111 ms medianos y 212 ms máximos desde fotograma hasta decisión en la bicicleta #001; cadena de borde de 84 ms medianos y 110 ms en el percentil 95.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia cualitativa, se puede situar frente a otras redes ligeras de segmentación semántica embarcada, pero sin cifras verificables no es posible establecer una comparación rigurosa.
-
-| Modelo | Tipo | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Asmile v1 (segmentación) | DDRNet-23-slim, 61 clases | no disponible | 512x288 gris | other | Hugging Face (ONNX INT8) |
-| Alternativas de segmentación ligera (p. ej. DDRNet, BiSeNet, Fast-SCNN) | CNN de segmentación | no disponible en esta ficha | variable | variable | requieren verificación |
-| Modelos de conducción autónoma end-to-end | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No disponible una comparación cuantitativa con alternativas concretas a partir de la información suministrada.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de segmentación semántica o estéreo.
 
 ## Limitaciones y advertencias
 
-- Segmentación "a manchas": los bordes son en bloques y algunas clases cambian entre fotogramas; las reglas y el seguimiento lo compensan parcialmente, pero no del todo.
-- Detección de stop débil: las líneas de stop en el suelo se ven tarde o no se ven; el cartel vertical ayuda solo cuando está presente.
-- Estado de prueba en sombra: el sistema registra lo que haría pero no actúa sobre freno ni manillar; no es un sistema de seguridad certificado.
-- Falta una vuelta de validación limpia: 4 de las 5 vueltas se usaron para ajustar las reglas, por lo que las métricas están sesgadas.
-- La dirección solo se propone en el registro, no se acciona.
-- Condiciones probadas limitadas: ciudad, de día y a final de jornada, sobre una sola bicicleta; noche, lluvia y nieve no se han probado.
-- Sesgos conocidos: no se documentan sesgos demográficos o de otro tipo; el entrenamiento se basa en las grabaciones y correcciones de un único autor, lo que puede introducir sesgo de estilo de conducción y de entorno geográfico (Tirano).
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos y falsos negativos en la detección de obstáculos, como muestran las 89 frenadas extra y las 27 frenadas reales no acompañadas.
-- Restricciones de licencia: la licencia es "other" y no se detallan los términos; es imprescindible verificar las condiciones antes de cualquier uso comercial.
-- El repositorio solo publica los pesos de segmentación; el resto del pipeline (estéreo, seguimiento, filtros, reglas) se describe pero no se distribuye como artefacto, lo que limita la reproducibilidad completa.
-- Idiomas: las etiquetas `it` y `en` se refieren a la documentación; el modelo no procesa lenguaje natural.
+- El sistema no conduce de forma autónoma: el ciclista permanece siempre en la bicicleta con las manos en el manubrio y la palanca de freno. El nivel L4 (autonomía completa) no está implementado.
+- El esterzo está en pausa desde el 17/12 por el cambio de sensores; las correcciones de hasta 8 grados solo se han probado en carretera y las curvas amplias solo en modo sombra.
+- La estimación de ángulo amplio (hasta 40 grados) en modo sombra se basa actualmente en la curva que el ciclista ya está realizando, no en la carretera vista por delante; el siguiente paso (D040) es calcularlo a partir de la carretera visible.
+- La distancia se calcula siempre con dos cámaras; no hay modo monocular.
+- Licencia "other": no se detallan los términos de uso comercial en la información disponible, por lo que debe consultarse el repositorio antes de un uso comercial.
+- El modelo está entrenado para segmentación en escala de grises a 512x288; no se especifican condiciones de iluminación, clima o dominios fuera de los datos de entrenamiento.
+- Riesgo de alucinación no aplica (no es un modelo generativo), pero sí existe riesgo de error de segmentación o de distancia en condiciones no cubiertas por el dataset de entrenamiento.
+- Los idiomas it y en son etiquetas de la model card; el modelo no procesa texto, por lo que no hay soporte multilingüe en el sentido habitual.
+- La model card está en italiano y el proyecto se encuentra en fase de pruebas en carretera; no hay evidencia de validación independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rinaldiden/asmile
-- Repositorio del proyecto: no disponible en la información proporcionada
-- Artículo o blog técnico: no disponible en la información proporcionada
-- Paper: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada
+- Repositorio de evolución del proyecto (referenciado en la model card): `EVOLUZIONE.md` dentro del repositorio de Hugging Face.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

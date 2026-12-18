@@ -2,98 +2,110 @@
 
 ## Resumen
 
-Kanana-Korean-NLI-3B es un modelo de clasificación de inferencia de lenguaje natural (NLI) para coreano, publicado por el usuario independiente orqan137 bajo licencia Kanana Open License. No se trata de un modelo de 3B parámetros afinado, sino de una cabeza de clasificación lineal muy pequeña (7.683 parámetros) entrenada sobre las representaciones congeladas del modelo base kakaocorp/kanana-2-v-decide-3b-2611. El modelo base, de 3.665.430.640 parámetros, permanece completamente congelado y debe descargarse por separado.
+Kanana-Korean-NLI-3B es un clasificador de inferencia de lenguaje natural (NLI) para coreano desarrollado por el usuario de la comunidad orqan137. El modelo resuelve la tarea de determinar si una hipotesis queda respaldada (entailment), contradicha (contradiction) o es indeterminada (neutral) respecto a una premisa en coreano. Es relevante porque demuestra un enfoque de bajo coste computacional: en lugar de ajustar completamente un modelo de 3B parametros, entrena una cabeza de clasificacion lineal de solo 7.683 parametros sobre las representaciones congeladas del modelo base Kanana.
 
-El modelo resuelve una tarea concreta: dada una premisa y una hipótesis en coreano, clasificar la relación entre ambas en una de tres etiquetas (implicación, neutral o contradicción). Se entrenó con 6.000 ejemplos etiquetados del dataset KLUE NLI y se evaluó sobre 3.000 ejemplos de validación de KLUE y 5.009 pares del test externo KorNLI XNLI, deduplicado.
-
-La relevancia de esta ficha es doble: por un lado, documenta un caso de uso de adaptación ligera mediante cabezas de clasificación sobre modelos congelados; por otro, el propio autor es explícito sobre las limitaciones del artefacto, que no debe considerarse un detector de alucinaciones validado ni un sistema listo para producción. Es un baseline reproducible de investigación, no un modelo desplegable sin más.
+El artefacto principal es `classifier.safetensors`, una cabeza lineal que se aplica sobre los embeddings de decision del modelo base `kakaocorp/kanana-2-v-decide-3b-2611`, cuyos pesos de 3B no se incluyen en el repositorio y deben descargarse por separado. El modelo se entreno con 6.000 ejemplos etiquetados del dataset KLUE NLI y se evaluo en KLUE validation y KorNLI XNLI. Es un modelo independiente de la comunidad, no una publicacion oficial de Kakao.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza lineal (W: [3, 2560], b: [3]) sobre encoder transformer congelado (Kanana decision model) |
-| Parametros totales | 3.665.430.640 (base congelada, incluye componentes de visión no usados) + 7.683 (cabeza entrenada) |
+| Arquitectura | Cabeza de clasificacion lineal (7.683 parametros) sobre embeddings congelados de un transformer de 3B |
+| Parametros totales | 7.683 parametros entrenables en la cabeza; el modelo base de 3B se requiere por separado |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens tras aplicar la plantilla de tarea y el chat template; entrada máxima de 16.000 caracteres |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Coreano (ko) |
-| Licencia | Kanana Open License (licencia "other" con nombre específico) |
-| Formato de pesos | No disponible (el repositorio almacena solo la cabeza; el base se carga aparte) |
+| Licencia | kanana-open-license (other) |
+| Formato de pesos | safetensors (`classifier.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 32 capas de texto con tamaño oculto de 2.560 y encoder en BF16, denominado Kanana decision model. La característica utilizada para la clasificación es el último token no de relleno, normalizado en L2, lo que produce un vector de 2.560 valores en float32. Sobre esa representación se aplica una cabeza lineal con softmax que produce tres logits correspondientes a las etiquetas entailment, neutral y contradiction. La cabeza se ejecuta en CPU en float32.
+La arquitectura combina un modelo base transformer de 3B parametros (`kakaocorp/kanana-2-v-decide-3b-2611`) que permanece congelado, con una cabeza de clasificacion lineal de 7.683 parametros que se entrena sobre las representaciones de decision del modelo base. No se realiza fine-tuning completo ni LoRA del modelo base; unicamente se actualizan los pesos y el sesgo de la cabeza lineal.
 
-El entrenamiento consistió únicamente en ajustar la cabeza lineal: 7.683 parámetros actualizados, sin fine-tuning del base ni LoRA. Se usaron 6.000 ejemplos de entrenamiento y 900 de desarrollo del dataset KLUE NLI, con entropía cruzada como objetivo, optimizador AdamW (lr 0.003, weight decay 0.01, batch 256, semilla 137). Se completaron 13 épocas y se seleccionó la época 7 según Macro-F1 en desarrollo. El autor reporta que el código de entrenamiento liberado reproduce exactamente los tensores almacenados y el historial de entrenamiento a partir de las mismas características congeladas.
+El entrenamiento de la cabeza se realizo con 6.000 ejemplos etiquetados de KLUE NLI y 900 de desarrollo, usando entropia cruzada como objetivo, optimizador AdamW con learning rate 0.003, weight decay 0.01, tamano de batch 256 y semilla 137. Se completaron 13 epocas, seleccionandose la epoca 7 por Macro-F1 en desarrollo. El codigo de entrenamiento liberado reproduce exactamente los tensores almacenados y el historial de entrenamiento a partir de las mismas caracteristicas congeladas.
 
 ## Capacidades
 
-- Clasificación de pares de frases en coreano en tres clases: implicación (entailment), neutral y contradicción.
-- Procesamiento de entradas individuales (`str`) o listas de entradas (`list[str]`), devolviendo etiqueta y puntuaciones softmax por clase.
-- Manejo de entradas de hasta 16.000 caracteres, con truncamiento a 1.024 tokens tras el formateo de la tarea.
-- Formato de tarea específico: una única cadena con `전제: ...` y `가설: ...` en líneas separadas.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto libre.
-- No procesa imágenes ni audio, aunque el checkpoint base incluya componentes de visión no utilizados.
-- No es un detector de alucinaciones validado ni un verificador de verdad factual.
+- Clasificacion de pares de frases en coreano en tres clases: entailment, neutral y contradiction.
+- Devuelve etiquetas y puntuaciones normalizadas.
+- Perfil por defecto orientado a pares de frases coreanas generales.
+- Perfil alternativo `--profile translated` orientado a traducciones al coreano, con mejor rendimiento en XNLI.
+- Inferencia sobre GPU CUDA o CPU (`--device cpu`).
+- No soporta generacion de texto, tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Evaluación de pipelines de recuperación aumentada (RAG) en coreano: el modelo puede clasificar si un fragmento recuperado implica, es neutral o contradice una afirmación, como señal auxiliar en la evaluación de la calidad del retrieval, siempre con validación adicional.
-- Análisis de consistencia en respuestas generadas: comparar una respuesta de un LLM con una premisa de referencia para detectar contradicciones superficiales en coreano, usando las puntuaciones como indicador, no como veredicto.
-- Etiquetado semiautomático de pares de frases en corpus coreanos: servir como preanotador de NLI para reducir el esfuerzo humano en la construcción de datasets, con revisión posterior.
-- Investigación en adaptación ligera: usar el modelo como referencia reproducible para estudiar el rendimiento de cabezas lineales sobre representaciones congeladas de modelos grandes en tareas de clasificación coreana.
-- Filtrado de pares contradictorios en bases de conocimiento: detectar pares de afirmaciones que se contradicen entre sí en un corpus coreano, como paso de preprocesamiento.
-- Docencia y experimentación: ejemplo didáctico de cómo entrenar una cabeza de clasificación sobre un modelo congelado con un coste computacional mínimo, dado que solo se actualizan 7.683 parámetros.
+- Verificacion de coherencia en pipelines de QA sobre documentos coreanos: el modelo puede comprobar si una respuesta candidata esta respaldada por un pasaje de contexto, usando la cabeza lineal sobre el modelo base congelado para reducir coste de entrenamiento.
+- Filtrado de pares de frases en datasets de entrenamiento: permite etiquetar automaticamente relaciones entre premisas e hipotesis para construir corpus NLI o de deteccion de contradicciones en coreano.
+- Deteccion de contradicciones en bases de conocimiento: util para señalar afirmaciones incompatibles entre articulos o fichas dentro de un corpus coreano estructurado.
+- Evaluacion de traducciones al coreano: el perfil `translated` mejora el rendimiento en XNLI (83,21% Macro-F1 frente a 78,16% del perfil por defecto), lo que lo hace adecuado para comprobar la fidelidad semantica de traducciones respecto al original.
+- Clasificacion de relaciones en sistemas de recuperacion aumentada (RAG): como componente auxiliar para puntuar si un fragmento recuperado respalda o contradice una consulta, siempre que se combine con umbrales de confianza calibrados.
+- Investigacion reproducible en NLI coreano: el repositorio incluye codigo de entrenamiento, historial de epocas y ejemplos de salida que permiten reproducir el experimento y comparar cabezas lineales sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-| Split | Ejemplos | Macro-F1 base congelado | Macro-F1 cabeza liberada |
-|---|---:|---:|---:|
-| Validación KLUE | 3.000 | 0,9223 | 0,9252 |
-| Test externo KorNLI XNLI (deduplicado) | 5.009 | 0,7776 | 0,7816 |
+Resultados de Macro-F1 reportados en la model card:
 
-La ganancia en KLUE es de 0,00285 puntos de Macro-F1 y su intervalo de confianza pareado incluye el cero. El rendimiento en el test externo (0,7816) es notablemente inferior al de KLUE (0,9252), lo que indica una brecha de generalización entre dominios. El autor no reporta comparación con clasificadores encoder coreanos fuertes, ni estudios de semillas repetidas, ni umbral de abstención calibrado.
+| Split | Ejemplos | Frozen-base Macro-F1 | Released-head Macro-F1 |
+|---|---:|---:|---:|
+| KLUE validation | 3.000 | 0,9223 | 0,9252 |
+| KorNLI XNLI test (deduplicado) | 5.009 | 0,7776 | 0,7816 |
+
+Comparativa de perfiles (Macro-F1):
+
+| Split | Pares | Default | Translated |
+|---|---:|---:|---:|
+| KLUE validation | 3.000 | 92,52% | 92,20% |
+| XNLI test | 5.009 | 78,16% | 83,21% |
+| XNLI held out | 798 | 79,50% | 82,47% |
+
+En XNLI test, el perfil `translated` eleva el recall de entailment de 65,09% a 81,26%, mientras que el recall de neutral cae de 92,27% a 82,03%. La ganancia en KLUE respecto al modelo base congelado es de 0,00285 de Macro-F1 y su intervalo pareado incluye cero.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el base tiene 3.665.430.640 parámetros; en BF16 requiere aproximadamente 7,3 GB solo para pesos, más memoria para activaciones y el contexto de 1.024 tokens. En cuantización de 8 bits bajaría a unos 3,7 GB, aunque no se documentan cuantizaciones soportadas.
-- GPU recomendadas: A100, H100 o GPUs con al menos 16 GB de VRAM para el base en BF16 sin cuantizar. Una RTX 4090 (24 GB) es suficiente para inferencia en BF16.
-- Cabe en GPU de consumo: sí, en RTX 3090, RTX 4090 o superiores con 24 GB; en GPUs de 16 GB puede requerir cuantización o carga parcial.
-- Opciones de despliegue: el autor indica que debe usarse el loader incluido (`kanana_specialist.load_classifier`), no es un checkpoint compatible directamente con `transformers.pipeline` ni con PEFT. Requiere `trust_remote_code=True` para la implementación del base.
+- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base de 3B que se cargue por separado (aproximadamente 6-8 GB en fp16, sin datos confirmados en la model card).
+- GPU recomendadas: no especificadas; los ejemplos usan una GPU CUDA generica.
+- Cabe en GPU consumer: no confirmado en la informacion disponible.
+- Opciones de despliegue: el ejemplo usa `huggingface_hub==1.33.0` y PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Macro-F1 KLUE | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kanana-Korean-NLI-3B (este) | 3.665.430.640 base + 7.683 cabeza | 1.024 tokens | 0,9252 (val) / 0,7816 (externo) | Kanana Open License | Hugging Face |
-| Clasificadores encoder coreanos (p. ej. KLUE-RoBERTa) | No disponible | No disponible | No disponible | No disponible | No disponible |
-| Modelos NLI multilingües tipo XNLI | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se han publicado comparaciones con clasificadores encoder coreanos fuertes en la informacion disponible. La model card indica explicitamente que no existe una comparacion emparejada contra clasificadores encoder coreanos de referencia, ni estudio de semillas repetidas, ni umbral de abstencion calibrado.
 
-No se dispone de datos comparativos publicados en la información proporcionada para establecer una comparación cuantitativa con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kanana-Korean-NLI-3B | 7.683 (cabeza) + base 3B congelado | No disponible | KLUE 92,52% Macro-F1; XNLI 78,16% | kanana-open-license | Hugging Face |
+| Clasificadores encoder coreanos | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que no es un detector de alucinaciones en RAG validado ni un verificador de verdad factual; la clasificación NLI de pares de frases no valida un pipeline de recuperación.
-- La ganancia sobre el base congelado en KLUE es marginal (0,00285) y su intervalo pareado incluye cero, por lo que la mejora no es estadísticamente concluyente.
-- Brecha de generalización: Macro-F1 de 0,7816 en el test externo frente a 0,9252 en KLUE.
-- No hay comparación con clasificadores encoder coreanos fuertes, ni estudio de semillas repetidas, ni umbral de abstención calibrado, ni validación en distribución de producción.
-- Las puntuaciones softmax no son probabilidades calibradas del mundo real.
-- El modelo solo admite coreano; no hay soporte multilingüe documentado.
-- Entradas vacías o de más de 16.000 caracteres lanzan `ValueError`; el truncamiento a 1.024 tokens puede perder información en pares largos.
-- El modelo base debe descargarse por separado y su implementación requiere `trust_remote_code=True`, lo que implica revisar el código remoto antes del primer uso.
-- Licencia Kanana Open License: es necesario revisar los términos para uso comercial, ya que no es una licencia estándar tipo Apache o MIT.
-- Es un modelo de la comunidad, no una release oficial de Kakao; no debe citarse como tal.
-- El autor documenta un error observado de inversión de roles (sujeto y objeto intercambiados) que no se detecta como contradicción, lo que evidencia fragilidad en razonamiento relacional.
+- La tarea compara dos enunciados; no puede establecer la verdad real de una afirmacion.
+- No es un detector de alucinaciones validado de forma independiente ni un verificador de verdad.
+- El rendimiento en XNLI (0,7816 Macro-F1) es notablemente inferior al de KLUE (0,9252), lo que indica degradacion fuera de distribucion.
+- La ganancia sobre el modelo base congelado en KLUE es minima (0,00285) y su intervalo de confianza pareado incluye cero.
+- La model card documenta un fallo de inversion sujeto/objeto que permanece visible; una puntuacion alta no garantiza una relacion logica correcta.
+- No hay umbral de abstencion calibrado ni validacion en distribucion de produccion.
+- El modelo base de 3B debe descargarse por separado; la cabeza lineal sola no es utilizable.
+- La licencia `kanana-open-license` es de tipo "other"; deben revisarse sus terminos antes de uso comercial.
+- Solo soporta coreano; no hay capacidades multilingues documentadas.
+- El codigo Python personalizado del modelo base Kanana debe revisarse antes de cargarlo; se recomienda revisar avisos de seguridad upstream.
+- Las puntuaciones pueden variar ligeramente segun el dispositivo (GPU frente a CPU).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/orqan137/Kanana-Korean-NLI-3B
-- Modelo base: https://huggingface.co/kakaocorp/kanana-2-v-decide-3b-2611
-- Dataset KLUE: https://huggingface.co/datasets/klue/klue
-- Paper KLUE (arXiv:2105.09680): https://arxiv.org/abs/2105.09680
-- Registro de entrenamiento (training_summary.json): https://huggingface.co/orqan137/Kanana-Korean-NLI-3B/blob/main/evaluation/training_summary.json
-- Historial de épocas (training_history.json): https://huggingface.co/orqan137/Kanana-Korean-NLI-3B/blob/main/evaluation/training_history.json
-- Código de entrenamiento (fit_head.py): https://huggingface.co/orqan137/Kanana-Korean-NLI-3B/blob/main/fit_head.py
 - README en coreano: https://huggingface.co/orqan137/Kanana-Korean-NLI-3B/blob/main/README_KO.md
+- Modelo base: https://huggingface.co/kakaocorp/kanana-2-v-decide-3b-2611
+- Modelos relacionados del autor: https://huggingface.co/orqan137/Kanana-Korean-GroundedQA-3B, https://huggingface.co/orqan137/Kanana-Korean-RequestJSON-3B, https://huggingface.co/orqan137/Kanana-Korean-News-3B
+- Perfil del autor: https://huggingface.co/orqan137
+- Ejemplos de salida: https://huggingface.co/orqan137/Kanana-Korean-NLI-3B/blob/main/examples/outputs.json
+- Visor de ejemplos: https://huggingface.co/orqan137/Kanana-Korean-NLI-3B/blob/main/examples/viewer.html
+- Registro de entrenamiento: https://huggingface.co/orqan137/Kanana-Korean-NLI-3B/blob/main/evaluation/training_summary.json
+- Historial de epocas: https://huggingface.co/orqan137/Kanana-Korean-NLI-3B/blob/main/evaluation/training_history.json
+- Implementacion de entrenamiento: https://huggingface.co/orqan137/Kanana-Korean-NLI-3B/blob/main/fit_head.py
+- Paper KLUE (arXiv:2105.09680): https://arxiv.org/abs/2105.09680
+- Paper KorNLI (arXiv:2004.03289): https://arxiv.org/abs/2004.03289
+- Dataset KLUE: https://huggingface.co/datasets/klue/klue
+- Dataset KorNLI: https://huggingface.co/datasets/kakaobrain/kor_nli

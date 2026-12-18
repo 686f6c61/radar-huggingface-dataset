@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "mradermacher/QwQ-Light-R1-Med-32B-GGUF",
+  "slug": "mradermacher-qwq-light-r1-med-32b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/QwQ-Light-R1-Med-32B-GGUF",
+  "created_at": "2025-04-18T10:55:40.000Z",
+  "updated_at": "2026-12-18T16:14:49.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:YOYO-AI/QwQ-Light-R1-Med-32B",
+    "base_model:quantized:YOYO-AI/QwQ-Light-R1-Med-32B",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 231,
+  "trending_score": 0,
+  "parameters": 32759831552,
+  "parameters_human": "32.76B",
+  "storage_bytes": 223968819904,
+  "storage_human": "224.0 GB",
+  "context_length": 131072,
+  "base_model": "YOYO-AI/QwQ-Light-R1-Med-32B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "如何买到最便宜的国际机票？ - 知乎",
+      "url": "https://www.zhihu.com/question/23097399",
+      "snippet": "下面是常用的一些相关网站： (1) Google Flight，比价超级给力，但不直接提供订票服务。 很多情况下Google Flight查询出来的机票价 …Read more"
+    },
+    {
+      "title": "Track flights & prices - Computer - Travel Help - Google Help",
+      "url": "https://support.google.com/travel/answer/6235879?hl=en&co=GENIE.Platform%3DDesktop",
+      "snippet": "When the price for a flight or route you're tracking changes significantly, you can get email updates. Go to Google Flights. At the top, …Read more"
+    }
+  ]
+}

@@ -30,13 +30,13 @@
     "modelopt",
     "region:us"
   ],
-  "likes": 460,
-  "downloads_30d": 35403,
+  "likes": 461,
+  "downloads_30d": 34790,
   "trending_score": 12,
   "parameters": 187931804131,
   "parameters_human": "187.93B",
-  "storage_bytes": 435156638760,
-  "storage_human": "435.2 GB",
+  "storage_bytes": 446778642055,
+  "storage_human": "446.8 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3.8-Flash-Next",
   "formats": [

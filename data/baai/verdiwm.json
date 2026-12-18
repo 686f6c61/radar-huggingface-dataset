@@ -33,5 +33,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Beijing Academy of Artificial Intelligence - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Beijing_Academy_of_Artificial_Intelligence",
+      "snippet": "Beijing Academy of Artificial Intelligence (BAAI) (Chinese: 北京智源人工智能研究院; pinyin: Běijīng Zhìyuán réngōng zhìnéng …"
+    },
+    {
+      "title": "BAAI智源研究院",
+      "url": "https://www.baai.ac.cn/",
+      "snippet": "媒体联络: media@baai.ac.cn 联系电话: 010-50955974 ©2024 北京智源人工智能研究院 京ICP备19012194号-1 京公网安 …"
+    },
+    {
+      "title": "BAAI/bge-m3 · Hugging Face",
+      "url": "https://huggingface.co/BAAI/bge-m3",
+      "snippet": "Papers for BAAI/bge-m3 Evaluation results mteb/BRIGHT BrightAopsRetrieval Default Standard source"
+    },
+    {
+      "title": "BAAI Innovation Center",
+      "url": "https://www.baai.ac.cn/en/system",
+      "snippet": "Media Contact: media@baai.ac.cn Phone: 010-50955974 ICP No. 19012194-1 Beijing Public Security Record 11010802045062"
+    },
+    {
+      "title": "BAAI (Beijing Academy of Artificial Intelligence) - Hugging Face",
+      "url": "https://huggingface.co/BAAI",
+      "snippet": "Innata-0: A Native Embodied World System with Model-Agent Co-Design Project Page: https://baai-eai.github.io/innata-0/ …"
+    }
+  ]
 }

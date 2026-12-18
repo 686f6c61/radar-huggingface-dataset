@@ -5,7 +5,7 @@
   "author": "noshin-nawar",
   "url": "https://huggingface.co/noshin-nawar/policylens-classifier",
   "created_at": "2026-12-11T09:18:50.000Z",
-  "updated_at": "2026-12-11T09:21:37.000Z",
+  "updated_at": "2026-12-17T17:38:04.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 28,
+  "downloads_30d": 32,
   "trending_score": 0,
   "parameters": 82120707,
   "parameters_human": "82.1M",

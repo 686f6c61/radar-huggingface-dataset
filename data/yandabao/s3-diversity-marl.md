@@ -2,100 +2,87 @@
 
 ## Resumen
 
-s3-diversity-marl es una colección de checkpoints publicada por el usuario yandabao para dos entornos de aprendizaje por refuerzo multiagente (MARL) construidos sobre modelos Qwen. No se trata de un modelo único, sino de un repositorio que agrupa el modelo base, los checkpoints tras ajuste supervisado (SFT) y los checkpoints tras RL multiagente con distintos objetivos de equipo, para dos tareas: exploración coordinada de laberintos y razonamiento matemático. Los agentes son equipos de cuatro copias del mismo LLM que se coordinan a través de un tablón de mensajes compartido (el arnés s3).
+`yandabao/s3-diversity-marl` es un repositorio de checkpoints de investigación publicado por el usuario `yandabao` que agrupa los pesos de dos benchmarks de aprendizaje por refuerzo multiagente (MARL) construidos sobre modelos Qwen. En ambos entornos, equipos de cuatro copias del mismo LLM coordinan sus acciones a través de un tablón de mensajes compartido (el arnés denominado s³). El repositorio no contiene un modelo único, sino decenas de directorios de modelo completos: el modelo base sin ajustar, checkpoints tras fine-tuning supervisado (SFT) sobre el protocolo de comunicación y checkpoints tras RL multiagente con distintos objetivos de equipo.
 
-El modelo base es Qwen/Qwen3-1.7B para la tarea de laberintos y Qwen/Qwen3.5-4B-Base para la de matemáticas. La propuesta central es estudiar cómo distintos objetivos de equipo (normal, media de recompensa, policrómico y de diversidad) afectan a la coordinación y a la diversidad de estrategias, penalizando en todos los casos el coste de tokens del protocolo de comunicación.
-
-Es relevante para investigadores en RL multiagente y en coordinación de LLMs, porque publica checkpoints intermedios comparables (antes de SFT, tras SFT y tras RL) y objetivos alternativos, aunque el repositorio es grande (116,3 GB), tiene cero descargas y parte del material auxiliar (datos de SFT, código) es privado y requiere solicitud de acceso.
+Los dos entornos son exploración coordinada de laberintos en árbol (sobre Qwen/Qwen3-1.7B) y razonamiento matemático sobre problemas Polaris (sobre Qwen/Qwen3.5-4B-Base). El interés del repositorio es metodológico: permite reproducir y comparar objetivos de equipo (normal MARL, éxito medio, polychromic y diversidad) manteniendo constante el coste en tokens del arnés s³. El tamaño del repositorio es de 144,3 GB, coherente con el almacenamiento de múltiples checkpoints completos en precisión bfloat16. No tiene descargas ni likes en el momento de la consulta y no declara idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelos base Qwen3-1.7B y Qwen3.5-4B-Base) |
-| Parametros totales | 1,7 mil millones (laberintos) y 4 mil millones (matematicas) |
-| Parametros activos | no disponible (no se indica que sean MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16; compatibles con las cuantizaciones habituales de transformers/vLLM) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (carpetas completas de modelo Hugging Face; bfloat16) |
+| Arquitectura | Transformer decoder-only (heredada de los modelos base Qwen; detalles de capas y atención no disponibles) |
+| Parametros totales | 1,7 B (checkpoints de `maze/`, base Qwen/Qwen3-1.7B) y 4 B (checkpoints de `math/`, base Qwen/Qwen3.5-4B-Base) |
+| Parametros activos | No aplica (no se indica que los modelos base sean MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los checkpoints se publican en bfloat16; no se documentan versiones cuantizadas) |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (cada subcarpeta es un directorio completo de Hugging Face con `generation_config.json` en el caso de `math/base`) |
 
 ## Arquitectura y entrenamiento
 
-Cada checkpoint es un modelo Qwen completo (decoder-only transformer) que se usa como política de un agente dentro de un equipo de cuatro copias. El entrenamiento tiene dos fases. Primero un SFT sobre el protocolo de comunicación: en laberintos, 50 actualizaciones sobre demostraciones de equipo guionizadas (con variantes de control: solo, sin mensajería, y con desempate por primera puerta); en matemáticas, 45 actualizaciones sobre 1.637 historias guiadas del protocolo. Después, RL multiagente con distintos objetivos de equipo, todos multiplicados por el mismo coste de tokens del arnés s3.
+Los checkpoints parten de dos modelos base distintos. El entorno de laberintos (`maze/`) usa Qwen/Qwen3-1.7B sin modificar en `maze/base` (commit `70d244cc`) y entrena sobre él mediante SFT con demostraciones generadas por script (50 actualizaciones) y después RL multiagente. El entorno matemático (`math/`) usa Qwen/Qwen3.5-4B-Base (commit `1001bb4d`), al que se añade un `generation_config.json` que lista ambos tokens de fin; el SFT se realiza sobre 1.637 historias de protocolo guiadas durante 45 actualizaciones.
 
-Los objetivos de equipo son: `team`/`any_len` (éxito si acierta cualquier miembro), `mean` (proporción de miembros que aciertan), `poly`/`poly_len` (proporción de aciertos por proporción de estrategias distintas completadas con éxito) y `div` (mitad éxito de equipo, mitad diversidad de estrategias). En matemáticas, los agentes publican un CLAIM del método que usarán y un REPORT con su respuesta. Los runs de matemáticas usan 8 problemas × 8 equipos × 4 agentes por paso y una tasa de aprendizaje de 1e-6. Dos detalles técnicos: el `generation_config.json` de las carpetas de matemáticas lista tanto `<|endoftext|>` como `<|im_end|>` como tokens de fin, y los checkpoints de SFT y RL no contienen los 15 tensores `mtp.*` del modelo base (hay que injertarlos desde `math/base` para usar decodificación especulativa MTP en vLLM).
+El entrenamiento de RL emplea equipos de 4 agentes y, en el caso matemático, 8 problemas × 8 equipos × 4 agentes por paso con una tasa de aprendizaje de 1e-6. Los objetivos de equipo comparados son: `team`/`any_len` (1 si algún miembro acierta), `mean`/`acc_len` (proporción de miembros que aciertan), `poly`/`poly_len` (proporción de aciertos multiplicada por la proporción de estrategias distintas completadas con éxito) y `div` (media de éxito de equipo y diversidad de estrategias). Todos los objetivos se multiplican por el mismo coste en tokens del arnés s³, de modo que las comparaciones son homogéneas en coste. Los checkpoints `band_*` aplican muestreo dinámico sobre una banda de dificultad media (problemas donde 1 o 2 de 4 agentes base aciertan), descartando en cada paso los problemas en los que los 8 equipos fallan o aciertan todos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento dentro del protocolo de comunicación multiagente (mensajes en un tablón compartido).
-- Coordinación de equipo: los agentes comparten información sobre puertas tomadas, ramas agotadas o métodos propuestos.
-- Razonamiento matemático en el entorno Polaris, con declaración de método (CLAIM) y respuesta (REPORT).
-- Exploración de laberintos con decisiones de puerta y gestión de ramas agotadas.
-- Diversidad de estrategias: los objetivos `poly` y `div` entrenan explícitamente a los equipos para completar estrategias distintas con éxito.
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades multilingües: no disponibles.
-- Modo thinking, visión o audio: no disponible.
+- Generación de texto y razonamiento en el dominio específico de cada checkpoint (exploración de laberintos o resolución de problemas matemáticos).
+- Coordinación multiagente mediante mensajes en un tablón compartido: los agentes publican qué puerta toman y qué ramas agotan en `maze/`, y un CLAIM del método y un REPORT con la respuesta en `math/`.
+- Protocolo de comunicación aprendido por SFT y refinado por RL; los checkpoints `sft/` sirven como línea base del protocolo antes de RL.
+- Ejecución de estrategias diversas cuando se entrena con objetivos `poly` o `div`, frente a la convergencia a una única estrategia típica del objetivo `team`.
+- Integración con `transformers` (carga por subcarpeta con `AutoModelForCausalLM` y `AutoTokenizer` en bfloat16) y despliegue con vLLM descargando la subcarpeta deseada.
+- Capacidades generales de Qwen (tool calling, multilingüismo, modos de razonamiento) no están documentadas para estos checkpoints en la información disponible.
 
 ## Casos de uso
 
-- Investigación en RL multiagente: comparar checkpoints antes y después de SFT y de RL con distintos objetivos para estudiar el efecto de la función de recompensa sobre la coordinación y la diversidad.
-- Estudio de protocolos de comunicación entre LLMs: usar el arnés s3 y los checkpoints de laberintos para analizar qué mensajes emergen y cómo reducen el coste de tokens.
-- Reproducción de experimentos de diversidad: emplear los runs `poly` y `div` como línea base para medir si un objetivo policrómico mejora la tasa de éxito fuera de distribución (los resultados reportados indican 87%/76% frente a 34%/0% del MARL normal en el escenario A).
-- Evaluación de robustez fuera de distribución: los escenarios de test (un solo exit, o sin exit tras la familia fácil) sirven para probar la generalización de políticas coordinadas.
-- Razonamiento matemático colaborativo: usar los checkpoints de `math/rl` para estudiar cómo el reparto de métodos entre agentes afecta a la precisión en problemas Polaris.
-- Servido de políticas con vLLM: descargar una carpeta concreta con `hf download` y apuntar vLLM a ella para desplegar el agente en un bucle de simulación.
-- Docencia y divulgación: los checkpoints intermedios permiten mostrar paso a paso cómo evoluciona una política de LLM bajo RL.
+- Investigación en RL multiagente: comparar objetivos de equipo (`team`, `mean`, `poly`, `div`) con el mismo coste en tokens usando los checkpoints emparejados por semilla y paso (`A_mean_s1` frente a `A6s_poly_s1`, `B2_poly_s1` frente a `B2_div_s1`, etc.).
+- Estudio de diversidad de estrategias: analizar si el objetivo polychromic mantiene varias soluciones distintas con éxito en lugar de colapsar a una sola, usando los pares `poly_len_step100`/`poly_len_step200` y `band_poly_len_step110`.
+- Reproducción de experimentos de comunicación emergente: partir de `maze/sft/setting_A_team` o `math/sft/update_45` y relanzar RL con la receta documentada en `run.env` (8 problemas × 8 equipos × 4 agentes, lr 1e-6).
+- Evaluación de protocolos de mensajería en LLM: medir el efecto de un tablón compartido frente a agentes sin mensajes usando el control `maze/sft/setting_A_solo`.
+- Análisis de sesgo de desempate en demostraciones: comparar `setting_A_team` (desempate aleatorio) con `setting_A_team_first_door` (desempate por primera puerta listada) para aislar el efecto del sesgo en el SFT.
+- Docencia y experimentación académica: el repositorio permite cargar checkpoints individuales en una GPU de consumo (1,7 B en bfloat16) para ilustrar coordinación multiagente sin necesidad de infraestructura de gran escala.
+- Estudio de dificultad curricular: los checkpoints `band_*` con muestreo dinámico permiten analizar el efecto de entrenar solo en problemas de dificultad intermedia.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card se limitan al éxito de equipo fuera de distribución en laberintos:
-
-| Escenario | Objetivo | Exito de equipo (dos semillas) | SFT inicial |
-|---|---|---|---|
-| A (un solo exit) | MARL normal | 34% / 0% | 98% |
-| A (un solo exit) | policrómico | 87% / 76% | 98% |
-| B (sin exit tras la familia fácil) | MARL normal | 70% / 0% | no disponible |
-| B (sin exit tras la familia fácil) | media de recompensa | 62% / 6% | no disponible |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que las cifras de evaluación de los checkpoints no conservados están en los documentos de resultados (`FAIR_RESULTS.md`, `MEAN_RESULTS.md`) del repositorio privado `yandaboa/socialrl`, pero no se incluyen valores numéricos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint de laberintos (1,7B en bfloat16) requiere aproximadamente 3,4 GB de pesos; el de matemáticas (4B en bfloat16) unos 8 GB, más overhead de activaciones y caché KV.
-- GPU recomendadas: cualquier GPU con al menos 8-16 GB para el modelo de 1,7B; 16-24 GB para el de 4B en bfloat16. A100 y H100 son adecuadas para servir equipos de cuatro agentes en paralelo.
-- Cabe en GPU de consumo: sí, el modelo de 1,7B en una RTX 3060/4060 de 12 GB o superior; el de 4B en una RTX 4090 de 24 GB.
-- Opciones de despliegue: transformers (`AutoModelForCausalLM.from_pretrained` con `subfolder`) y vLLM (descargando la carpeta con `hf download` y apuntando vLLM a ella). No se mencionan llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: aproximadamente 3,4 GB para los checkpoints de 1,7 B en bfloat16 y aproximadamente 8 GB para los de 4 B en bfloat16 (estimación a partir del número de parámetros; no se documenta en la información disponible).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para los checkpoints de 4 B; los de 1,7 B caben en GPU de consumo como RTX 3060, RTX 4060 o superiores. Para entrenamiento de RL multiagente (múltiples agentes y rollouts por paso) se requiere hardware de mayor capacidad; no se especifica en la información disponible.
+- Cabe en GPU de consumo: sí, ambos tamaños en bfloat16, siempre que se ejecute un agente por vez; la coordinación de 4 agentes simultáneos multiplica los requisitos.
+- Opciones de despliegue: `transformers` (carga por subcarpeta con `AutoModelForCausalLM.from_pretrained(..., subfolder=...)` en bfloat16) y vLLM (descargando la subcarpeta con `hf download` y apuntando vLLM al directorio local). No se documentan otras opciones como llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| s3-diversity-marl (laberintos) | 1,7B | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| s3-diversity-marl (matematicas) | 4B | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3-1.7B (base) | 1,7B | no disponible | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B-Base (base) | 4B | no disponible | no disponible | Hugging Face |
+No se dispone de comparativas publicadas en la información proporcionada. Como referencia estructural, los checkpoints derivan de Qwen/Qwen3-1.7B y Qwen/Qwen3.5-4B-Base, pero no se ofrecen métricas comparativas frente a esos modelos base ni frente a otros trabajos de MARL.
 
-No se dispone de datos de rendimiento comparables con otros modelos MARL de la misma categoría en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| yandabao/s3-diversity-marl (maze) | 1,7 B | No disponible | No disponible | Apache-2.0 | Público en Hugging Face |
+| yandabao/s3-diversity-marl (math) | 4 B | No disponible | No disponible | Apache-2.0 | Público en Hugging Face |
+| Qwen/Qwen3-1.7B (base) | 1,7 B | No disponible | No disponible | Apache-2.0 | Público en Hugging Face |
+| Qwen/Qwen3.5-4B-Base (base) | 4 B | No disponible | No disponible | Apache-2.0 | Público en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de propósito general: los checkpoints están especializados en los entornos de laberinto y matemáticas Polaris; su uso fuera de esos entornos no está validado.
-- Repositorio de 116,3 GB: conviene descargar solo las subcarpetas necesarias con `--include`.
-- Partes del material auxiliar son privadas: el dataset de SFT (`yandabao/s3-diversity-marl-sft-data`) y el código (GitHub `yandaboa/socialrl`, rama `s3-trainer-modes`) requieren solicitud de acceso, lo que dificulta la reproducción completa.
-- Faltan checkpoints: los runs `team` de laberintos, los runs `poly` y `div` del escenario A con todos los dead ends como exits, y `A6_div_s1` no se conservaron y habría que reentrenarlos.
-- Los checkpoints de matemáticas no incluyen los tensores `mtp.*`; sin injertarlos desde `math/base` no se puede usar decodificación especulativa MTP en vLLM.
-- Sin el `generation_config.json` de las carpetas de matemáticas, vLLM no se detiene al final del turno (`<|im_end|>`).
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
-- Idiomas soportados: no disponibles; no se garantiza un comportamiento multilingüe.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo está pensado para investigación en MARL y no se ha validado en producción.
+- Los checkpoints están especializados en tareas concretas (laberintos y problemas Polaris) y no se documenta su comportamiento fuera de esos dominios; no deben tratarse como modelos de propósito general.
+- El repositorio pesa 144,3 GB por la acumulación de checkpoints completos; la descarga selectiva por subcarpeta es imprescindible en la práctica.
+- Faltan checkpoints: los de MARL normal (`team`) de laberintos, los runs `poly` y `div` del ajuste A con todos los callejones sin salida como salida, y `A6_div_s1` no se conservaron; deben reentrenarse según `sync_comm/s3_explore/ops`.
+- El código y los documentos de resultados están en un repositorio de GitHub privado (`yandaboa/socialrl`, rama `s3-trainer-modes`), lo que limita la reproducibilidad completa desde el repositorio público.
+- `B_div_s1` parte de un checkpoint SFT de ajuste B no conservado (misma receta que `setting_B_team`), por lo que su reproducibilidad exacta no está garantizada.
+- Los checkpoints `band_*` se detuvieron por límite de tiempo (135 y 120 pasos) y solo los pasos 110 forman pareja emparejada; los pasos 120 de `band_acc_len` no tienen contraparte polychromic.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación; al derivar de modelos Qwen, heredan los sesgos y limitaciones de sus bases.
+- La licencia Apache-2.0 permite uso comercial, pero la naturaleza experimental y de investigación de los checkpoints desaconseja su uso en producción sin evaluación propia.
+- El repositorio tiene 0 descargas y 0 likes, y las fechas de creación y actualización son de diciembre de 2026; no hay evidencia de mantenimiento continuado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yandabao/s3-diversity-marl
-- Dataset de SFT (privado, acceso bajo solicitud): https://huggingface.co/datasets/yandabao/s3-diversity-marl-sft-data
-- Código (privado, rama `s3-trainer-modes`): https://github.com/yandaboa/socialrl
-- Modelo base laberintos: https://huggingface.co/Qwen/Qwen3-1.7B
-- Modelo base matemáticas: https://huggingface.co/Qwen/Qwen3.5-4B-Base
+- Modelo en Hugging Face: https://huggingface.co/yandabao/s3-diversity-marl
+- Dataset de datos SFT, particiones de problemas e índice de dificultad: https://huggingface.co/datasets/yandabao/s3-diversity-marl-sft-data
+- Repositorio de código (privado): GitHub `yandaboa/socialrl`, rama `s3-trainer-modes`, carpetas `sync_comm/s3_explore` (laberintos) y `sync_comm/s3_math` (matemáticas)
+- Modelo base del entorno de laberintos: https://huggingface.co/Qwen/Qwen3-1.7B (commit `70d244cc`)
+- Modelo base del entorno matemático: https://huggingface.co/Qwen/Qwen3.5-4B-Base (commit `1001bb4d`)

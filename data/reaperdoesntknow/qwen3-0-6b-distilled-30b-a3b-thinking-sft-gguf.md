@@ -2,19 +2,19 @@
 
 ## Resumen
 
-Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT-GGUF es la version cuantizada en formato GGUF del modelo reaperdoesntknow/Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT, un modelo de 0,6B de parametros derivado de Qwen/Qwen3-0.6B mediante destilacion de conocimiento desde el profesor Qwen/Qwen3-30B-A3B-Thinking-2507. Lo desarrolla Reaperdoesntrun, division de investigacion de Convergent Intelligence LLC, y su objetivo es comprimir un modelo de razonamiento de 30B (MoE con 3B activos) aproximadamente 50 veces en parametros, hasta un tamano que cabe en dispositivos edge, moviles o incluso relojes inteligentes.
+Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT-GGUF es la version cuantizada en formato GGUF de un modelo de lenguaje de 0,6 mil millones de parametros desarrollado por reaperdoesntknow (Convergent Intelligence LLC, Research Division). Se construye en dos etapas sobre Qwen/Qwen3-0.6B: primero una destilacion de conocimiento desde el profesor Qwen3-30B-A3B-Thinking-2507 sobre 6.122 muestras STEM de chain-of-thought, y despues un ajuste supervisado (SFT) con el dataset Alignment-Lab-AI/Lawyer-Instruct para anadir razonamiento juridico.
 
-El proceso de construccion tiene dos etapas: una destilacion de cadenas de pensamiento STEM desde el profesor Thinking sobre 6.122 muestras, seguida de un ajuste supervisado (SFT) sobre el dataset Alignment-Lab-AI/Lawyer-Instruct con una tasa de aprendizaje conservadora de 5e-6 para anadir razonamiento juridico sin sobreescribir el conocimiento STEM previo. El modelo esta pensado para inferencia local con llama.cpp, Ollama y LM Studio.
+El modelo busca comprimir un profesor de 30B (MoE con 3B activos) unas 50 veces en parametros, hasta un estudiante de 0,6B que quepa en dispositivos de borde, moviles o incluso relojes inteligentes. La relevancia actual reside en la tendencia de destilacion de modelos de razonamiento hacia tamanos extremadamente pequenos para despliegue local sin GPU dedicada, manteniendo trazas de deliberacion (etiquetas think) en matematicas, fisica y derecho.
 
-Su relevancia actual reside en la combinacion de un modelo de razonamiento destilado con cuantizaciones que van desde 1,3 GB (F16) hasta 400 MB (Q4_K_M), lo que permite ejecutar tareas de derivacion matematica, fisica y legal basica en hardware muy limitado, con licencia Apache 2.0.
+Esta ficha corresponde exclusivamente a la variante GGUF para llama.cpp, con cuatro niveles de cuantizacion (F16, Q8_0, Q5_K_M y Q4_K_M) que van de ~1,3 GB a ~400 MB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3-0.6B) |
+| Arquitectura | Transformer (derivada de Qwen3-0.6B); no se detalla si es densa o hibrida en la informacion disponible |
 | Parametros totales | 751.632.384 (~0,75B segun metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE; el profesor si era MoE 30B-A3B) |
+| Parametros activos | No aplica (el estudiante es denso; el profesor Qwen3-30B-A3B-Thinking-2507 es MoE con 3B activos) |
 | Longitud de contexto | No disponible (los ejemplos de uso emplean n_ctx=1024) |
 | Tipos de cuantizacion | F16, Q8_0, Q5_K_M, Q4_K_M |
 | Idiomas soportados | Ingles (en) |
@@ -23,31 +23,31 @@ Su relevancia actual reside en la combinacion de un modelo de razonamiento desti
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-0.6B, un transformer denso de ~0,6B de parametros, y se entrena en dos fases. La primera es una destilacion de conocimiento desde Qwen/Qwen3-30B-A3B-Thinking-2507 sobre 6.122 muestras de chain-of-thought de ambito STEM. Segun la model card, el profesor Thinking genera trazas de razonamiento extendidas con distribuciones de mayor entropia, lo que transfiere al estudiante una estructura de deliberacion mas rica. La perdida combina entropia cruzada ponderada por demostracion (2,5x a 1,5x en tokens de derivacion) y divergencia KL con temperatura T=2.0.
+El modelo sigue un pipeline de dos etapas documentado en la model card. La primera etapa consiste en destilacion de conocimiento desde Qwen/Qwen3-30B-A3B-Thinking-2507 hacia Qwen/Qwen3-0.6B usando 6.122 muestras STEM de chain-of-thought. El profesor en variante Thinking genera trazas de razonamiento extendidas con distribuciones de mayor entropia, lo que transfiere estructura deliberativa mas rica al estudiante. La funcion de perdida combina entropia cruzada ponderada por prueba (2,5x a 1,5x en tokens de derivacion) con divergencia KL a temperatura T=2,0. La segunda etapa aplica SFT sobre Alignment-Lab-AI/Lawyer-Instruct con una tasa de aprendizaje conservadora de 5e-6 para superponer razonamiento juridico sin sobrescribir el backbone STEM.
 
-La segunda fase aplica SFT sobre Alignment-Lab-AI/Lawyer-Instruct con una tasa de aprendizaje de 5e-6, deliberadamente baja para anadir razonamiento juridico sobre el backbone STEM sin destruirlo. La model card menciona fundamentos matematicos propios (Discrepancy Calculus, Topological Knowledge Distillation, operador de discrepancia Df(x) y descomposicion BV) que supuestamente informan el pipeline de entrenamiento; estos conceptos no se detallan en la informacion disponible y proceden de la model card del modelo fuente.
-
-Esta variante GGUF es unicamente una conversion cuantizada del modelo fuente: no se ha reentrenado, solo se han generado los ficheros en F16, Q8_0, Q5_K_M y Q4_K_M para llama.cpp.
+La model card menciona fundamentos matematicos propios (Discrepancy Calculus, Topological Knowledge Distillation, operador de discrepancia Df(x) y descomposicion BV) que supuestamente informan el pipeline de entrenamiento y se conservan tras la cuantizacion. No se proporcionan detalles tecnicos verificables sobre estos metodos ni sobre el numero total de tokens de entrenamiento, la composicion exacta del dataset o si hubo RLHF/DPO. La cuantizacion GGUF se realiza con llama.cpp y preserva los pesos entrenados en precision completa.
 
 ## Capacidades
 
-- Generacion de texto en ingles con modo de razonamiento tipo cadena de pensamiento (la model card menciona etiquetas think en el modelo fuente).
-- Razonamiento matematico y derivaciones STEM (matematicas, fisica) con prompts especificos de derivacion.
-- Razonamiento juridico basico sobre conceptos generales (por ejemplo, promissory estoppel, diferencia entre felony y misdemeanor).
-- Instrucciones conversacionales mediante el formato `### Instruction:` / `### Response:`.
-- Ejecucion local en llama.cpp, Ollama y LM Studio.
-- Sin soporte documentado de tool calling, function calling, agentes, vision, audio ni multimodalidad.
-- Capacidades multilingues limitadas al ingles segun los metadatos.
+- Generacion de texto en ingles con modo de razonamiento extendido (etiquetas think), heredado del profesor Thinking.
+- Razonamiento matematico y fisico con trazas de derivacion paso a paso, orientado a problemas STEM.
+- Razonamiento juridico general (conceptos como promissory estoppel, diferencias entre felony y misdemeanor) gracias al SFT con Lawyer-Instruct.
+- Chain-of-thought explicito: el modelo puede producir derivaciones rigurosas cuando se le solicita con el formato de prompt STEM.
+- Seguimiento de instrucciones mediante formato de prompt tipo Alpaca (### Instruction / ### Response).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: limitado; la propia model card advierte que las pruebas de mas de ~8 pasos degradan.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales: modo thinking; no se menciona vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Inferencia en dispositivos edge o moviles: con la cuantizacion Q4_K_M (~400 MB) el modelo cabe en telefonos, Raspberry Pi o relojes inteligentes, permitiendo asistentes de razonamiento offline sin conexion.
-- Tutoria STEM basica en local: para resolver derivaciones matematicas o fisicas cortas (hasta ~8 pasos, segun la model card) en entornos sin acceso a la nube, usando el prompt de derivacion de la etapa 1.
-- Asistencia juridica preliminar en aplicaciones educativas: el SFT sobre Lawyer-Instruct permite explicar conceptos legales generales en ingles; adecuado para material de estudio, no para asesoramiento real.
-- Prototipado rapido de pipelines de razonamiento: por su tamano minimo y licencia Apache 2.0, sirve para validar integraciones con llama-cpp-python antes de escalar a modelos mayores.
-- Generacion de texto en entornos con restricciones de memoria: escenarios de IoT, kioscos o aplicaciones de escritorio donde no se puede cargar un modelo de varios GB.
-- Evaluacion de tecnicas de destilacion: util como referencia reproducible para investigadores que quieran medir la perdida de calidad al comprimir un profesor MoE de 30B a un estudiante denso de 0,6B.
-- Educacion en seguridad y verificacion de salidas: por sus limitaciones conocidas, sirve como caso de estudio sobre cuando un modelo pequeno necesita verificacion humana o formal.
+- Tutoria STEM en dispositivos de borde: el modelo puede resolver problemas de matematicas y fisica mostrando derivaciones paso a paso, ejecutandose en un movil o reloj inteligente con la cuantizacion Q4_K_M (~400 MB) sin conexion a la nube.
+- Asistente juridico de primera linea en aplicaciones moviles: gracias al SFT con Lawyer-Instruct, puede explicar conceptos legales generales (por ejemplo, diferencias entre delitos graves y leves) en entornos sin conectividad, siempre con verificacion humana posterior.
+- Educacion offline en zonas sin infraestructura: al caber en ~400 MB, permite desplegar un tutor de matematicas y fisica en hardware de bajo coste (Raspberry Pi, moviles antiguos) mediante llama.cpp u Ollama.
+- Generacion de explicaciones en pipelines de documentacion tecnica: el modelo puede redactar derivaciones y explicaciones de conceptos cientificos en ingles con el formato de prompt STEM, integrandose en scripts de Python via llama-cpp-python.
+- Prototipado rapido de asistentes conversacionales: con la API compatible de endpoints y el formato Instruction/Response, sirve para validar flujos conversacionales antes de escalar a modelos mayores.
+- Filtrado y clasificacion de consultas legales o STEM en el borde: el modelo puede preclasificar preguntas y generar respuestas preliminares en un dispositivo local, reduciendo llamadas a modelos en la nube en arquitecturas hibridas.
+- Investigacion sobre destilacion de razonamiento: como artefacto reproducible (Apache 2.0) para estudiar la transferencia de trazas de deliberacion de un profesor MoE de 30B a un estudiante denso de 0,6B.
 
 ## Benchmarks y rendimiento
 
@@ -55,43 +55,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: ~1,3 GB en F16, ~700 MB en Q8_0, ~500 MB en Q5_K_M y ~400 MB en Q4_K_M (tamanos de fichero indicados en la model card; el consumo real en ejecucion es algo mayor por el contexto y los buffers de llama.cpp).
-- GPU recomendadas: cualquier GPU consumer moderna puede ejecutarlo; no requiere A100 ni H100. Funciona tambien en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con >=2 GB de VRAM (GTX 1650, RTX 3050, RTX 4090, etc.), y en CPU en moviles y dispositivos edge.
-- Opciones de despliegue: llama.cpp (CLI y Python via llama-cpp-python), Ollama, LM Studio y cualquier runtime compatible con GGUF.
+- VRAM estimada para inferencia: ~1,3 GB en F16, ~700 MB en Q8_0, ~500 MB en Q5_K_M y ~400 MB en Q4_K_M (tamanos de fichero; la VRAM real depende del contexto y del runtime).
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer reciente (RTX 3060, RTX 4090) es sobrada, y el modelo esta pensado para CPU y dispositivos de borde.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer e incluso en GPU integradas; la model card lo orienta a moviles, IoT y relojes inteligentes.
+- Opciones de despliegue: llama.cpp (CLI y Python via llama-cpp-python), Ollama (creando un Modelfile a partir del GGUF), LM Studio y runtimes compatibles con GGUF. No se mencionan vLLM ni TGI.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT-GGUF (este) | ~0,75B | No disponible | Apache 2.0 | GGUF | Destilado de Qwen3-30B-A3B-Thinking, con SFT legal |
-| Qwen/Qwen3-0.6B | ~0,6B | No disponible en la informacion | Apache 2.0 | Safetensors | Modelo base original, sin destilacion ni SFT |
-| reaperdoesntknow/Qwen3-0.6B-STEM-Proof-Distilled-Thinking | ~0,6B | No disponible | No disponible | No disponible | Solo etapa 1 (STEM), sin SFT legal |
-| reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B-SFT-GGUF | ~1,7B | No disponible | No disponible | GGUF | Variante mayor de la misma serie |
+| Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT-GGUF (este) | ~0,75B | No disponible | Sin benchmarks publicados | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT | ~0,75B | No disponible | Sin benchmarks publicados | Apache 2.0 | Pesos completos en Hugging Face |
+| Qwen3-0.6B-STEM-Proof-Distilled-Thinking | ~0,6B | No disponible | Sin benchmarks publicados | No disponible | Hugging Face (solo etapa 1, STEM) |
+| Qwen3-1.7B-Distilled-30B-A3B-SFT-GGUF | ~1,7B | No disponible | Sin benchmarks publicados | No disponible | GGUF en Hugging Face (variante mayor) |
+
+La comparativa se limita a la familia del mismo autor, ya que no hay datos de benchmarks ni de modelos externos equivalentes en la informacion disponible. Frente a la variante de 1,7B del mismo autor, este modelo prioriza el minimo consumo de memoria (~400 MB en Q4_K_M) a costa de capacidad; frente a la variante STEM pura, anade el SFT juridico.
 
 ## Limitaciones y advertencias
 
-- Capacidad muy limitada: con 0,6B de parametros, la model card advierte explicitamente de que el modelo comete errores que modelos mayores evitan.
-- Razonamiento multi-paso: las demostraciones de mas de ~8 pasos degradan en calidad.
-- Razonamiento juridico superficial: cubre conceptos generales pero carece de matiz; no sustituye a asesoramiento legal profesional.
-- Riesgo de alucinacion: elevado en un modelo tan pequeno; hay que verificar siempre las salidas criticas.
-- Idioma: solo ingles segun los metadatos; no hay garantia de calidad en castellano u otros idiomas.
-- Contexto: la longitud de contexto no esta documentada en la informacion disponible; los ejemplos usan n_ctx=1024.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo fuente y los datasets de entrenamiento pueden tener condiciones adicionales que conviene revisar.
-- La model card menciona fundamentos matematicos propios (Discrepancy Calculus, Topological Knowledge Distillation) sin documentarlos en esta ficha; conviene tratarlos con cautela hasta revisar el modelo fuente.
-- No es un sustituto de verificacion formal de demostraciones ni de analisis profesional.
+- Capacidad muy limitada: 0,6B es una restriccion dura de capacidad; el modelo comete errores que modelos mayores evitan.
+- Razonamiento multi-paso fragil: las pruebas de mas de ~8 pasos degradan segun la propia model card.
+- Razonamiento juridico superficial: cubre conceptos generales pero carece de matiz; no sustituye asesoramiento legal profesional.
+- Riesgo de alucinacion: la model card recomienda verificar siempre las salidas criticas; no es sustituto de verificacion formal de pruebas.
+- Solo ingles: no hay soporte multilingue declarado.
+- Contexto limitado en los ejemplos (n_ctx=1024); la longitud maxima real no esta documentada.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo deriva de Qwen3-0.6B (Apache 2.0) y del profesor Qwen3-30B-A3B-Thinking-2507, cuyos terminos conviene revisar.
+- Metodologia de destilacion poco verificable: los fundamentos matematicos propios (Discrepancy Calculus, Topological Knowledge Distillation) no estan documentados con detalle tecnico en la informacion disponible.
+- Sin benchmarks publicados: no hay evidencia cuantitativa del rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/reaperdoesntknow/Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT-GGUF
-- Modelo fuente (full precision): https://huggingface.co/reaperdoesntknow/Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT
+- Modelo GGUF en Hugging Face: https://huggingface.co/reaperdoesntknow/Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT-GGUF
+- Modelo fuente (precision completa): https://huggingface.co/reaperdoesntknow/Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT
 - Variante solo STEM: https://huggingface.co/reaperdoesntknow/Qwen3-0.6B-STEM-Proof-Distilled-Thinking
 - Variante 1.7B GGUF: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B-SFT-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
 - Profesor: https://huggingface.co/Qwen/Qwen3-30B-A3B-Thinking-2507
-- Dataset SFT legal: https://huggingface.co/datasets/Alignment-Lab-AI/Lawyer-Instruct
+- Dataset de SFT juridico: https://huggingface.co/datasets/Alignment-Lab-AI/Lawyer-Instruct
 - llama.cpp: https://github.com/ggerganov/llama.cpp
 - LM Studio: https://lmstudio.ai/
-- Convergent Intelligence LLC: https://convergentintel.com
 - Perfil del autor: https://huggingface.co/reaperdoesntknow
+- Convergent Intelligence LLC: https://convergentintel.com

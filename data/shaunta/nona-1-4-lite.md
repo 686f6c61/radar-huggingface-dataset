@@ -2,102 +2,74 @@
 
 ## Resumen
 
-Nona-1.4-Lite es un modelo publicado en Hugging Face por el usuario Shaunta bajo el identificador `Shaunta/Nona-1.4-Lite`. La informacion disponible se limita a los metadatos del repositorio: licencia MIT, region de publicacion "us", cero descargas y cero likes en el momento de la consulta, y fechas de creacion y ultima actualizacion identicas (12 de septiembre de 2026), lo que indica que el repositorio no ha recibido modificaciones desde su publicacion inicial. La model card asociada no contiene mas que la linea de licencia, sin descripcion, sin instrucciones de uso y sin ejemplos.
+Nona-1.4-Lite es un modelo publicado en Hugging Face por el usuario Shaunta bajo licencia MIT, etiquetado como modelo de inteligencia artificial orientado a agentes y a asistencia matematica. La model card es extremadamente escueta: se limita a una bienvenida ("welcome to nona, your hands-on math helper") y a metadatos de licencia y etiquetas, sin documentacion tecnica adicional.
 
-No se dispone de ningun dato tecnico verificado sobre el modelo: se desconoce su arquitectura, su numero de parametros, la longitud de contexto soportada, los idiomas entrenados, el formato de pesos y el pipeline declarado (el campo aparece como no disponible). El sufijo "1.4-Lite" del nombre sugiere una version 1.4 de una familia previa y una variante ligera, pero no existe documentacion publica que confirme ni el linaje ni el significado de esa nomenclatura.
+No se dispone de informacion sobre arquitectura, numero de parametros, longitud de contexto, datos de entrenamiento ni proceso de entrenamiento. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un proyecto muy reciente o de baja difusion, sin validacion por parte de la comunidad.
 
-Los resultados de busqueda web obtenidos no guardan relacion con el modelo: todos apuntan al concurso televisivo frances "N'oubliez pas les paroles". En consecuencia, esta ficha recoge unicamente los metadatos confirmados y marca explicitamente como no disponibles todos los apartados para los que no hay evidencia. Cualquier evaluacion de idoneidad para produccion requeriria inspeccionar los archivos del repositorio, ejecutar el modelo y realizar pruebas propias.
+Dada la ausencia de especificaciones publicadas, esta ficha documenta los datos disponibles y marca explicitamente como "no disponible" todo aquello que el autor no ha hecho publico. Cualquier evaluacion en produccion requeriria inspeccionar directamente los archivos de pesos del repositorio y ejecutar pruebas propias.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | no disponible |
-| Pipeline declarado | no disponible |
-| Repositorio | Shaunta/Nona-1.4-Lite |
-| Autor | Shaunta |
-| Region declarada | us |
-| Fecha de creacion | 2026-09-12 |
-| Ultima actualizacion | 2026-09-12 |
-| Descargas | 0 |
-| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. No hay datos sobre si se trata de un transformer denso, un transformer con mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un modelo hibrido. Tampoco se documenta el numero de parametros, la longitud de contexto nativa, el tipo de tokenizador ni el vocabulario empleado.
+No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el numero de parametros, la longitud de contexto ni los datos de entrenamiento. La etiqueta `datasets: nonadata` indica que el autor no declara ningun dataset asociado, por lo que se desconoce la composicion del corpus de entrenamiento, el numero de tokens procesados y si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT.
 
-Respecto al entrenamiento, la model card no menciona el volumen de tokens, la composicion del dataset, la existencia de fases de ajuste supervisado, RLHF, DPO u otras tecnicas de alineamiento, ni innovaciones tecnicas como atencion lineal, decodificacion especulativa o variantes de atencion eficiente. Toda esta informacion debe considerarse no disponible.
+Tampoco hay constancia de innovaciones tecnicas destacables (decodificacion especulativa, atencion lineal, modos de razonamiento, etc.). La unica pista funcional es la etiqueta `agent` y la descripcion "hands-on math helper", que apuntan a un uso previsto como asistente matematico integrable en flujos de agentes, sin detalle sobre como se implementa esa capacidad.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada por documentacion del autor. No se puede afirmar que el modelo la soporte sin pruebas propias.
-- Razonamiento, matematicas y codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas del repositorio esta vacio.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Capacidad de seguir instrucciones o formato de chat: no disponible; no se declara plantilla de chat ni pipeline de conversacion.
+- Asistencia matematica: la model card describe el modelo como "hands-on math helper", por lo que su proposito declarado es resolver problemas y explicar conceptos matematicos.
+- Uso como agente: la etiqueta `agent` sugiere que el autor lo concibe para flujos de agente, aunque no se documenta soporte explicito de tool calling ni de razonamiento multi-paso.
+- Generacion de texto: capacidad implicita en cualquier modelo de lenguaje, sin especificaciones publicadas.
+- Capacidades multilingues: no disponible; el campo de idiomas del repositorio no esta informado.
+- Modo de razonamiento extendido, vision, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin datos verificados sobre el modelo. Los siguientes escenarios se plantean exclusivamente como hipotesis de evaluacion inicial, condicionadas a que las pruebas de validacion confirmen las capacidades correspondientes:
-
-- Evaluacion exploratoria en laboratorio: descargar los pesos, inspeccionar la configuracion y ejecutar una bateria basica de prompts para determinar si el modelo genera texto coherente y en que idiomas.
-- Pruebas comparativas frente a modelos ligeros conocidos: una vez identificado el numero de parametros real, situarlo en una tabla junto a alternativas del mismo rango para decidir si merece una evaluacion mas profunda.
-- Prototipado interno sin requisitos de produccion: al estar bajo licencia MIT, puede usarse como banco de pruebas en entornos de desarrollo sin riesgo legal inmediato, siempre que su calidad resulte suficiente en las pruebas.
-- Analisis de formatos de pesos y compatibilidad: comprobar si los archivos del repositorio se cargan con librerias estandar (transformers, llama.cpp, vLLM) para determinar el coste de integracion.
-- Estudio de artefactos publicados sin documentacion: util como caso de analisis sobre trazabilidad, reproducibilidad y buenas practicas de publicacion en Hugging Face.
-- Verificacion de licencia en proyectos comerciales: la licencia MIT permite uso comercial, modificacion y redistribucion, pero esta comprobacion debe completarse revisando si el repositorio incluye ficheros adicionales con terminos distintos.
-
-En ninguno de estos casos existe evidencia publicada que permita afirmar que el modelo es adecuado para atencion al cliente, generacion de codigo en produccion, analisis de documentos extensos ni ninguna otra tarea especifica.
+- Apoyo a estudiantes en ejercicios de matematicas: el modelo puede usarse como asistente conversacional para resolver problemas paso a paso y explicar el procedimiento, que es el uso declarado por el autor en la model card.
+- Prototipado de agentes educativos: al estar etiquetado como `agent`, puede integrarse en prototipos de tutores automaticos que combinen generacion de texto con llamadas a herramientas de calculo, aunque el soporte de function calling no esta documentado y habria que verificarlo.
+- Pruebas de concepto en entornos de investigacion: la licencia MIT y el reducido tamano aparente del proyecto lo hacen adecuado para experimentar con pipelines de agentes sin restricciones de licencia.
+- Evaluacion comparativa interna: puede servir como linea base en experimentos academicos sobre asistencia matematica, siempre que se documenten las limitaciones derivadas de la falta de benchmarks publicados.
+- Integracion en aplicaciones educativas de codigo abierto: la licencia MIT permite redistribucion y modificacion, lo que facilita incorporarlo a plataformas de aprendizaje sin coste de licencia.
+- Generacion de explicaciones y material didactico: puede emplearse para redactar explicaciones de conceptos matematicos y ejercicios resueltos, con revision humana obligatoria dado el riesgo de alucinacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion, y los resultados de busqueda web no aportan datos tecnicos sobre el modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Sin conocer el numero de parametros ni el formato de pesos no es posible calcular una estimacion fiable.
+- VRAM estimada para inferencia: no disponible; depende del numero de parametros y del formato de pesos, que el autor no documenta.
 - GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible. Depende por completo del tamano real del modelo, que se desconoce.
-- Opciones de despliegue: no disponible. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con la libreria transformers.
+- Viabilidad en GPU de consumo: no determinable sin conocer el tamano del modelo; habria que inspeccionar los archivos del repositorio (tamano de los safetensors o GGUF, si existen) para estimarlo.
+- Opciones de despliegue: no disponible; no se confirma la disponibilidad de pesos en formatos compatibles con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponible.
-- Recomendacion practica: inspeccionar el tamano de los ficheros del repositorio y el fichero de configuracion antes de planificar cualquier despliegue, ya que estos dos datos permiten acotar el rango de memoria necesario.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado ningun modelo comparable porque se desconoce el tamano, la arquitectura y la tarea objetivo de Nona-1.4-Lite. El nombre no coincide con ninguna familia de modelos ampliamente documentada, y la busqueda web no devuelve referencias tecnicas asociadas.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Datos verificados |
-|---|---|---|---|---|---|
-| Shaunta/Nona-1.4-Lite | no disponible | no disponible | MIT | Repositorio Hugging Face con 0 descargas | Solo metadatos |
-| Alternativas comparables | no disponibles | no disponibles | no disponible | no disponible | No se han identificado candidatos |
+No disponible. Al no haberse publicado parametros, contexto ni resultados de evaluacion, no es posible establecer una comparativa fundamentada con alternativas de la misma categoria. Cualquier comparacion requeriria primero caracterizar el modelo ejecutandolo y midiendo su rendimiento en tareas matematicas y de agente.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la licencia, por lo que no hay guia de uso, plantilla de chat ni recomendaciones de inferencia.
-- Capacidades no verificadas: no se puede confirmar que el modelo genere texto util, siga instrucciones o responda en algun idioma concreto.
-- Riesgo de alucinacion: no evaluado. Sin benchmarks ni pruebas publicadas, la tasa de invencion de hechos es desconocida.
-- Sesgos conocidos: no documentados. Al desconocerse la composicion del dataset de entrenamiento, no se puede estimar el sesgo demografico, linguistico o cultural.
-- Limitaciones de contexto e idioma: no disponibles. El repositorio no declara idiomas soportados.
-- Ausencia de adopcion: cero descargas y cero likes implican que no existe una comunidad que haya reportado problemas, correcciones ni comportamientos anomalos.
-- Riesgo de suplantacion de nombre: conviene verificar que el autor y el repositorio son los esperados, dado que no hay historial ni enlaces externos que acrediten procedencia.
-- Restricciones de licencia: la licencia declarada es MIT, que permite uso comercial, modificacion y redistribucion con atribucion y sin garantia. Es responsabilidad del usuario comprobar si el repositorio contiene ficheros o pesos sujetos a terminos adicionales.
-- Advertencia para produccion: no se recomienda integrar este modelo en un sistema en produccion sin una evaluacion previa completa, dado que no existe ninguna evidencia publica de calidad, seguridad o estabilidad.
-- Ruido en la busqueda: los resultados de busqueda obtenidos corresponden a un programa de television frances y no aportan ningun dato tecnico, por lo que no deben citarse como fuente.
+- Ausencia total de documentacion tecnica: no hay datos de arquitectura, parametros, contexto ni entrenamiento, lo que impide evaluar su idoneidad para produccion.
+- Riesgo de alucinacion: sin benchmarks ni informacion sobre el entrenamiento, no hay evidencia de fiabilidad en calculo matematico; las salidas deben verificarse siempre.
+- Sesgos conocidos: no disponible; no se ha publicado ninguna evaluacion de sesgos.
+- Idiomas: no se declara que idiomas soporta, por lo que no se garantiza un rendimiento correcto en castellano.
+- Licencia MIT: permisiva para uso comercial y modificacion, con la obligacion habitual de incluir el aviso de copyright y la licencia; no obstante, la ausencia de documentacion sobre el origen de los datos de entrenamiento impide descartar riesgos asociados a su procedencia.
+- Repositorio sin traccion: 0 descargas y 0 likes indican que el modelo no ha sido validado por la comunidad; se recomienda tratarlo como experimental.
+- Fecha de creacion y actualizacion muy recientes: el proyecto puede cambiar sin aviso y no hay historial de versiones documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Shaunta/Nona-1.4-Lite
-- Paper: no disponible
-- Blog o anuncio del autor: no disponible
-- Repositorio de codigo: no disponible
-- Demo o espacio interactivo: no disponible
-- Resultados de busqueda web: no relevantes para el modelo (corresponden al programa "N'oubliez pas les paroles" de France 2)
+- Repositorio en Hugging Face: https://huggingface.co/Shaunta/Nona-1.4-Lite

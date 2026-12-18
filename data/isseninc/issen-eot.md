@@ -2,100 +2,98 @@
 
 ## Resumen
 
-ISSEN-EOT (End of Turn) es un modelo de deteccion de fin de turno (turn detection o endpointing) para sistemas de voz conversacionales, desarrollado por isseninc y publicado con licencia Apache 2.0. Su funcion es decidir, en tiempo real, si el usuario ha terminado de hablar o si esta haciendo una pausa, de modo que el agente de voz no lo interrumpa ni espere en exceso antes de responder. Se construye como un fine-tuning de Qwen/Qwen3-ASR-1.7B y se distribuye como clasificador de audio en formato safetensors (repo de 0.3 GB).
+ISSEN-EOT (End of Turn) es un modelo de deteccion de fin de turno para voz en tiempo real, desarrollado por isseninc y publicado con pesos abiertos bajo licencia Apache 2.0. Se construye como un fine-tuning de `Qwen/Qwen3-ASR-1.7B`, un backbone de reconocimiento de voz de 1.7B parametros, y se distribuye como clasificador de audio (`audio-classification`) que recibe audio crudo a 16 kHz y, opcionalmente, contexto textual de la conversacion para predecir si el hablante ha terminado su turno o esta a mitad de una frase.
 
-El modelo resuelve un problema central en agentes de voz: el equilibrio entre baja latencia y respeto de las pausas naturales del hablante. A diferencia de los detectores basados unicamente en voz, ISSEN-EOT acepta audio y, opcionalmente, contexto textual de la conversacion en una sola pasada, lo que permite desambiguar pausas de duda frente a finales de turno reales. Soporta hasta 15 segundos de audio mono a 16 kHz y no requiere transcripcion ASR previa.
+El problema que resuelve es el "endpointing" en agentes de voz: decidir cuando el asistente debe responder sin interrumpir al usuario. El modelo procesa hasta 15 segundos de audio mono a 16 kHz y devuelve una prediccion en aproximadamente 45 ms (p50) en una NVIDIA L4, lo que permite colocarlo en el pipeline justo despues del VAD y antes del STT final o del LLM. Es relevante porque cubre 15 idiomas (en, es, fr, de, it, pt, nl, tr, ar, hi, id, ja, ko, zh, yue) y ofrece una alternativa de pesos abiertos a APIs propietarias de turn detection como Sprag Turns o Krisp.
 
-Su relevancia actual radica en que ofrece pesos abiertos con un rendimiento cercano al estado del arte propietario (Sprag Turns) en el benchmark Krisp v1, con 97.0% de ROC-AUC, y con mejoras medidas en produccion (reduccion de 388 ms de latencia mediana y 36% menos cortes al usuario). Esta pensado para integrarse tras el VAD y antes del STT/LLM final en pipelines de voz.
+El modelo esta pensado para aplicaciones de aprendizaje de idiomas y agentes conversacionales donde las pausas pueden ser largas (hasta 6 segundos) y el habla mezcla idiomas o tiene pronunciacion imperfecta. En el caso de estudio del autor, su despliegue redujo la latencia mediana de respuesta en 388 ms y los cortes al usuario en un 36% frente a SmartTurn.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fine-tuning de Qwen/Qwen3-ASR-1.7B (clasificador de audio con contexto de texto opcional) |
-| Parametros totales | 1.7B (heredados del modelo base) |
+| Arquitectura | Fine-tuning de Qwen/Qwen3-ASR-1.7B (transformer) para clasificacion de audio |
+| Parametros totales | 1.7B (heredados del backbone Qwen3-ASR-1.7B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Hasta 15 s de audio mono a 16 kHz por pasada |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16 fusionado) |
+| Longitud de contexto | hasta 15 s de audio mono a 16 kHz por inferencia; contexto textual de conversacion opcional |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16 merged) |
 | Idiomas soportados | en, es, fr, de, it, pt, nl, tr, ar, hi, id, ja, ko, zh, yue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 0.3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone Qwen/Qwen3-ASR-1.7B, un modelo de reconocimiento de voz de 1.7B parametros, y se reentrena como clasificador binario de fin de turno. La innovacion principal es que procesa en una sola pasada el audio y, de forma opcional, el texto de la conversacion previa, lo que aporta contexto linguistico para distinguir pausas internas de finales de turno. El modelo opera sobre fragmentos de hasta 15 segundos de audio mono a 16 kHz y se situa en el pipeline despues del VAD y antes del STT final o del LLM, sin necesitar transcripcion ASR.
+ISSEN-EOT parte de `Qwen/Qwen3-ASR-1.7B`, un modelo de reconocimiento automatico del habla de 1.7B parametros, y lo adapta como clasificador binario de fin de turno. La entrada combina audio crudo a 16 kHz con contexto textual opcional de la conversacion, de modo que el modelo puede aprovechar tanto las pistas acusticas (prosodia, pausas, energia) como el contenido linguistico previo. No requiere transcripcion ASR intermedia, lo que elimina una etapa del pipeline y reduce la latencia.
 
-La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Si se documenta el proceso de calibracion: el umbral bruto de 0.50 es intencionadamente conservador (98.6% de especificidad en holds), y se ofrecen umbrales calibrados por balanced accuracy (0.18) y por F1 (0.24). El modelo se evalua en escenarios de ruido acustico (6 condiciones), en benchmarks multilingues y en datos de produccion reales de la aplicacion ISSEN.
+El autor no detalla en la model card el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Los datos disponibles indican que el modelo se evaluo en modo zero-shot audio-only sobre Krisp v1, en benchmarks acusticos con seis condiciones de ruido, en Sesame TurnBench v2 y en el conjunto multilingue de LiveKit, lo que sugiere un entrenamiento orientado a robustez acustica y multilingue. La innovacion principal es operativa: una inferencia de ~45 ms p50 que permite colocarlo en el camino critico de un agente de voz sin penalizar la latencia percibida. El modelo se distribuye fusionado en BF16, con un consumo de VRAM de 4.14 GB (aproximadamente 5.1 GB en CUDA).
 
 ## Capacidades
 
-- Clasificacion de fin de turno (end-of-turn) en tiempo real sobre audio de voz.
-- Deteccion de endpointing para decidir cuando debe responder un agente de voz.
-- Procesamiento conjunto de audio y contexto textual de la conversacion en una sola pasada.
-- Funcionamiento sin transcripcion ASR: no requiere el texto del habla para clasificar.
-- Soporte multilingue en 15 idiomas (en, es, fr, de, it, pt, nl, tr, ar, hi, id, ja, ko, zh, yue).
-- Robustez ante ruido acustico y condiciones adversas (evaluado en 6 condiciones de estres).
-- Manejo de pausas largas (hasta 6 segundos en aprendices de idiomas) y de habla mixta entre idiomas.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio generativo; es un clasificador, no un modelo generativo.
+- Clasificacion binaria de fin de turno (shift/hold) sobre audio de 16 kHz, con prediccion en ~45 ms p50.
+- Acepta contexto textual opcional de la conversacion ademas del audio.
+- Procesa hasta 15 segundos de audio mono por inferencia.
+- Multilingue en 15 idiomas, incluidos espanol, ingles, frances, aleman, italiano, portugues, neerlandes, turco, arabe, hindi, indonesio, japones, coreano, chino y cantonés.
+- No requiere transcripcion ASR previa: funciona directamente sobre audio crudo.
+- Pensado para integrarse despues de un VAD y antes del STT final o del LLM.
+- No dispone de tool calling, generacion de texto ni capacidades de vision o audio generativo; es un clasificador.
 
 ## Casos de uso
 
-- Agentes de voz en atencion al cliente: el modelo decide si el cliente ha terminado de hablar antes de que el agente responda, reduciendo interrupciones en conversaciones multi-turno con pausas naturales.
-- Aplicaciones de aprendizaje de idiomas: permite esperar pausas de hasta 6 segundos mientras el estudiante construye frases en su idioma objetivo, sin cortarlo, como se valido en produccion en ISSEN.
-- Telefonia y call centers automatizados: colocado tras el VAD y antes del STT, reduce la latencia de respuesta y las cancelaciones innecesarias de LLM/TTS previas al audio.
-- Asistentes de voz embebidos en dispositivos: con 4.14 GB de VRAM en BF16, cabe en GPUs de 8 GB o mas (L4, A10G, L40S, RTX consumer), lo que facilita el despliegue en edge o en instancias pequenas de cloud.
-- Sistemas de voz multilingues: al cubrir 15 idiomas, sirve para agentes que atienden usuarios en varios idiomas o con habla mixta sin reentrenar por idioma.
-- Reduccion de costes en pipelines de voz: sustituye APIs externas de deteccion de turno (coste 0 $/dia de terceros segun la model card) y disminuye cancelaciones desperdiciadas de LLM/TTS en un 28%.
-- Investigacion en interaccion humano-maquina: al ser Apache 2.0 y con pesos abiertos, permite reproducir y extender experimentos de endpointing y turn-taking.
+- Agentes de voz en tiempo real: el modelo se coloca tras el VAD y antes del LLM para decidir si el asistente debe responder o esperar. Su latencia de 45 ms permite reaccionar sin cortar al usuario mientras piensa.
+- Aplicaciones de aprendizaje de idiomas: estudiantes que construyen frases con pausas de hasta 6 segundos y habla mezclada. El modelo distingue pausas de duda de finales reales, reduciendo cortes del tutor.
+- Atencion al cliente automatizada: conversaciones multi-turno donde el cliente duda o dicta datos; el clasificador evita interrupciones prematuras y mejora la fluidez percibida.
+- Sistemas de dictado o transcripcion en directo: segmentacion fiable de turnos antes de enviar el audio al STT final, evitando transcripciones partidas.
+- Evaluacion de calidad de pipelines de voz: el modelo sirve como referencia para medir cortes (cutoffs) y colisiones duras en produccion.
+- Investigacion en endpointing multilingue: base abierta para comparar tecnicas de deteccion de turno en 15 idiomas con licencia Apache 2.0.
+- Integracion en frameworks de agentes de voz como Pipecat o LiveKit, donde el modelo actua como modulo de decision de turno.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Metrica | ISSEN-EOT | Referencia |
 |---|---|---|---|
-| Krisp v1 (zero-shot, audio-only) | ROC-AUC | 97.0% | Sprag Turns 97.7% (cerrado); SmartTurn v3.2 88.8% |
-| Krisp v1 | Balanced Accuracy | 92.0% | Sprag Turns 87.1%; SmartTurn v3.2 77.4% |
-| Krisp v1 | F1 (shift) | 88.9% | Sprag Turns 84.4%; SmartTurn v3.2 70.9% |
-| ISSEN Learner Calls (500 pausas ciegas) | ROC-AUC | 93.25% | SmartTurn v3.2 76.93% (+16.3 AUC) |
-| Estres acustico (6 condiciones) | Balanced Accuracy media | 84.5% (79.0% con ruido alto) | p99lab/turn-1 76.1%; SmartTurn +19.3 pts |
-| SmartTurn v3.2 Human / Easy-Turn | ROC-AUC | 99.84% / 98.26% | 99.33% en 10.887 clips |
-| Sesame TurnBench v2 (+0/+200/+500 ms) | ROC-AUC | 84.81% / 85.99% / 86.06% | p99lab/turn-1 +4.1 AUC a +0 ms |
-| LiveKit Multilingual (5 idiomas / 14 idiomas) | Silencio medio a 5% de corte | 525.1 ms (0.9821) / 657.4 ms (0.9652) | 623.8 ms media no ingles |
+| Krisp v1 (zero-shot, audio-only) | ROC-AUC / BalAcc / F1 (tuned) | 97.0% / 92.0% / 88.9% | Sprag Turns (closed): 97.7% / 93.5% / 90.8%; Krisp v3: 94.6% / 88.1% / 84.4% |
+| Krisp v1 (default) | ROC-AUC / BalAcc / F1 | 97.0% / 79.0% / 73.3% | Sprag Turns default: 97.7% / 87.1% / 84.4% |
+| ISSEN Learner Calls (500 pausas ciegas) | ROC-AUC / slow-10 | 93.25% / 22.0% | SmartTurn v3.2: 76.93% AUC |
+| Estres acustico 6 condiciones | BalAcc media | 84.5% (79.0% ruido alto) | p99lab/turn-1: 76.1%; SmartTurn: +19.3 pts por debajo |
+| SmartTurn v3.2 Human / Easy-Turn | ROC-AUC | 99.84% / 98.26% | 99.33% en 10.887 clips; 0.11% slow-10 humano |
+| Sesame TurnBench v2 dev, continuo (+0/+200/+500 ms) | ROC-AUC | 56.57% / 84.48% / 83.59% | Replay continuo con Silero VAD |
+| Sesame TurnBench v2 dev, clips (+0/+200/+500 ms) | ROC-AUC | 84.81% / 85.99% / 86.06% | Clips cortados en tiempos conocidos |
+| LiveKit Multilingual (14 idiomas / 13 no-EN) | Latencia a 5% cutoff / AUC | 657.4 ms / 0.9652; 623.8 ms | LiveKit Cloud: 541.6 ms; Sprag Turns: 590.7 ms |
 
-En produccion (llamadas reales), ISSEN-EOT registro 0 errores y 0 fallbacks en 100.835 pausas sobre una AWS g6.xlarge (NVIDIA L4), con latencia de inferencia de 45.3 ms p50 y 50.4 ms p95, y 57.2 ms en A10G.
+Resultados de produccion del autor (llamadas reales): 0 errores y 0 fallbacks en 100.835 pausas sobre una AWS `g6.xlarge` (NVIDIA L4); reduccion del 28% en cancelaciones de LLM/TTS antes de audio; coste de API de terceros de 0 USD/dia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4.14 GB en BF16 fusionado (~5.1 GB total con CUDA); cabe en cualquier GPU de 8 GB o mas.
-- GPUs recomendadas: NVIDIA L4, A10G, L40S y RTX consumer de gama media-alta; validado en AWS g6.xlarge (L4).
-- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas de VRAM.
-- Opciones de despliegue: no se especifican frameworks concretos (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible; el modelo se distribuye en safetensors y se integra en pipelines de voz tras el VAD.
-- Latencia: 45.3 ms p50 y 50.4 ms p95 en L4; 53.0 ms p50 y 98.0 ms p99 de RTT HTTP en VPC; 57.2 ms en A10G.
-- Throughput: no disponible.
+- VRAM: 4.14 GB en BF16 fusionado, aproximadamente 5.1 GB en CUDA total.
+- GPU recomendadas: NVIDIA L4 (45.3 ms p50 / 50.4 ms p95), A10G (57.2 ms), L40S, y GPUs consumer RTX con 8 GB o mas de VRAM.
+- Cabe en GPU consumer: si, en cualquier RTX con 8 GB o superior.
+- Opciones de despliegue: el autor no especifica frameworks concretos; por el formato safetensors y el pipeline `audio-classification` de Hugging Face, es desplegable con Transformers y servidores de inferencia compatibles. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 45.3 ms p50 y 50.4 ms p95 en L4; 53.0 ms p50 y 98.0 ms p99 de RTT HTTP en VPC; 57.2 ms en A10G. El throughput no se detalla.
 
 ## Comparativa con modelos similares
 
-| Modelo | Licencia | ROC-AUC (Krisp v1) | Balanced Accuracy | F1 (shift) | Disponibilidad |
+| Modelo | Licencia | Parametros | Contexto audio | ROC-AUC Krisp v1 (tuned) | Disponibilidad |
 |---|---|---|---|---|---|
-| ISSEN-EOT | Apache 2.0 | 97.0% | 92.0% | 88.9% | Pesos abiertos (HF) |
-| Sprag Turns | API cerrada | 97.7% | 87.1% | 84.4% | Solo API |
-| Pipecat SmartTurn v3.2 | BSD-2 | 88.8% | 77.4% | 70.9% | Abierto |
-| LiveKit Turn Detector | Abierto | 88.7% | 82.7% | 76.7% | Abierto |
-| Krisp Turn Prediction v3 | SDK cerrado | 94.6% | 88.1% | 84.4% | Solo SDK |
+| ISSEN-EOT | Apache 2.0 | 1.7B | hasta 15 s | 97.0% | Pesos abiertos en Hugging Face |
+| Sprag Turns | Cerrada (API) | no disponible | no disponible | 97.7% | API propietaria |
+| Krisp Turn Prediction v3 | Cerrada (SDK) | no disponible | no disponible | 94.6% | SDK propietario |
+| Pipecat SmartTurn v3.2 | no disponible | no disponible | no disponible | 76.93% en ISSEN Learner Calls | Pesos abiertos |
+
+ISSEN-EOT se posiciona como el mejor modelo de pesos abiertos en Krisp v1 y en LiveKit Multilingual, a menos de un punto de ROC-AUC de Sprag Turns (API cerrada) en Krisp v1.
 
 ## Limitaciones y advertencias
 
-- El modelo es un clasificador de turno, no un modelo generativo: no produce texto, codigo ni respuestas; su unica salida es la decision de fin de turno.
-- El umbral por defecto de 0.50 es intencionadamente conservador (98.6% de especificidad en holds, 79.0% de balanced accuracy); en produccion conviene calibrar el umbral (0.18 para balanced accuracy, 0.24 para F1).
-- La model card no documenta sesgos conocidos ni tasas de alucinacion; al ser un clasificador binario, el riesgo se traduce en falsos positivos (cortar al usuario) o falsos negativos (esperar de mas).
-- El rendimiento depende de la calidad del audio: en condiciones de ruido alto la balanced accuracy baja al 79.0%.
-- La ventana de audio es de hasta 15 segundos por pasada; no se documenta comportamiento con fragmentos mas largos.
-- Aunque cubre 15 idiomas, el rendimiento multilingue varia: la latencia de silencio media en LiveKit es de 525.1 ms en 5 idiomas y 657.4 ms en 14 idiomas.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales documentadas, pero se recomienda verificar los terminos del modelo base Qwen3-ASR-1.7B.
-- No se detallan los datos de entrenamiento ni el proceso de RLHF/DPO, lo que limita la reproducibilidad y la evaluacion de sesgos.
+- Es un clasificador binario de fin de turno: no genera texto, no hace tool calling ni razonamiento. Su utilidad depende de integrarlo en un pipeline de voz completo.
+- El rendimiento cae en condiciones de ruido alto (79.0% BalAcc en la condicion mas adversa del estres acustico), por debajo del promedio de 84.5%.
+- En Sesame TurnBench v2 con replay continuo a +0 ms el ROC-AUC es de 56.57%, muy inferior al de los clips cortados en tiempos conocidos (84.81%); el rendimiento depende de la calidad del VAD previo.
+- El autor no publica detalles del dataset de entrenamiento ni sesgos conocidos; el riesgo de alucinacion no aplica como tal, pero si el de falsos positivos o negativos en la decision de turno.
+- El limite de 15 segundos de audio por inferencia puede requerir segmentacion previa en intervenciones largas.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, el modelo hereda las caracteristicas del backbone Qwen3-ASR-1.7B; conviene revisar la licencia y condiciones de ese modelo base.
+- El modelo tiene 0 descargas y 2 likes en el momento de la consulta, por lo que la validacion comunitaria es todavia muy limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/isseninc/issen-eot
-- Post de lanzamiento: https://www.issen.com/isseneot/
-- Sitio de ISSEN: https://www.issen.com/
+- Hugging Face: https://huggingface.co/isseninc/issen-eot
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
+- Documentacion de TurnBench incluida en el repo: ./TURNBENCH.md
+- Dataset de evaluacion Krisp v1: https://huggingface.co/datasets/Krisp-AI/turn-taking-test-v1

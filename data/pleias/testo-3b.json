@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "id": "PleIAs/testo-3b",
+  "slug": "pleias-testo-3b",
+  "author": "PleIAs",
+  "url": "https://huggingface.co/PleIAs/testo-3b",
+  "created_at": "2026-12-16T14:10:02.000Z",
+  "updated_at": "2026-12-18T16:31:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "fr",
+    "de",
+    "es",
+    "it",
+    "pt",
+    "nl",
+    "el",
+    "da"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5_text",
+    "text-generation",
+    "gated-deltanet",
+    "hybrid",
+    "tool-calling",
+    "long-context",
+    "conversational",
+    "en",
+    "fr",
+    "de",
+    "es",
+    "it",
+    "pt",
+    "nl",
+    "el",
+    "da",
+    "dataset:PleIAs/SYNTH",
+    "arxiv:2609.37891",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 3467328528,
+  "parameters_human": "3.47B",
+  "storage_bytes": 13869623474,
+  "storage_human": "13.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Pleias — Training data for the models you own",
+      "url": "https://pleias.ai/",
+      "snippet": "Pleias is an AI lab built around data efficiency. From your processes and documents, and our expert collections, we create the …"
+    },
+    {
+      "title": "Pleias",
+      "url": "https://pleias.ai/about",
+      "snippet": "Pleias is building the data infrastructure layer for enterprise agentic AI. Efficient, competitive and adapted to enterprise and …"
+    },
+    {
+      "title": "PleIAs (PleIAs) - Hugging Face",
+      "url": "https://huggingface.co/PleIAs",
+      "snippet": "Model and training data for language detection Text Classification • Updated Apr 28 • 430 • 31 Fully generalist synthetic dataset and …"
+    },
+    {
+      "title": "La startup IA Française Pleias bouscule OpenAI avec Common …",
+      "url": "https://www.leptidigital.fr/actualites/common-corpus-pleias-54783/",
+      "snippet": "Mar 21, 2024 · Pleias élabore des pipelines innovants pour l’extraction de corpus, permettant l’intégration de ressources ouvertes …"
+    },
+    {
+      "title": "pleias - LinkedIn",
+      "url": "https://www.linkedin.com/company/pleias",
+      "snippet": "pleias | 5,459 followers on LinkedIn. We help companies build factual AI with quality data and vertical reasoning models | Pleias is …"
+    }
+  ]
+}

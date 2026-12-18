@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/shoemoney-qwen4-35b-a3b-shoemoney-ai-gguf-uncensored-nsfw-loom",
   "created_at": "2026-12-17T06:03:56.000Z",
-  "updated_at": "2026-12-17T06:03:57.000Z",
+  "updated_at": "2026-12-18T10:28:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "not-for-all-audiences"
   ],
   "likes": 0,
-  "downloads_30d": 7,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

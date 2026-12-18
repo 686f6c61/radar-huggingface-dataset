@@ -2,90 +2,97 @@
 
 ## Resumen
 
-Qwen3-ASR-1.7B es un modelo de reconocimiento automatico del habla (ASR) desarrollado por el equipo Qwen de Alibaba. Combina un codificador de audio con un modelo de lenguaje Qwen3 que se encarga de generar la transcripcion, sumando aproximadamente 2.038 millones de parametros. El repositorio `kjarni-ai/Qwen3-ASR-1.7B` es un rehosting sin modificaciones del modelo original de Qwen, publicado para que funcione localmente con la libreria Kjarni sin necesidad de Python, PyTorch, vLLM ni CUDA.
+Qwen3-ASR-1.7B es un modelo de reconocimiento automatico del habla (ASR) desarrollado por el equipo Qwen de Alibaba, con aproximadamente 2.000 millones de parametros. Combina un codificador de audio con un modelo de lenguaje Qwen3 que genera la transcripcion, e incluye deteccion automatica del idioma hablado. Esta version concreta, publicada por kjarni-ai en Hugging Face, es una copia byte a byte del release original de Qwen en formato transformers, reempaquetada para ejecutarse localmente con la libreria Kjarni (Rust, con bindings para Python, C#, C++, Go y CLI) sin necesidad de Python, PyTorch, vLLM ni CUDA.
 
-El modelo transcribe voz a texto en 30 idiomas (entre ellos arabe, cantonés, chino, ingles, espanol, frances, aleman, japones, coreano, hindi y ruso) y ademas identifica el idioma detectado en el audio. Segun la model card de este rehosting, tambien cubre 22 dialectos chinos. Es relevante para quienes necesitan transcripcion offline, ligera y multiplataforma, ya que la integracion con Kjarni permite ejecutarlo desde linea de comandos, Python, Rust, C#, C++, Go y con aceleracion GPU via Vulkan, Metal o DirectX 12 sin CUDA.
+El modelo cubre 30 idiomas (entre ellos espanol, ingles, chino, arabe, hindi, japones, coreano, aleman y frances) mas 22 dialectos chinos, y es la variante mas grande y precisa de las dos que publico Qwen en la familia Qwen3-ASR. Su relevancia actual radica en que ofrece transcripcion multilingue de alta calidad en un tamano que cabe en GPU de consumo y que puede desplegarse en entornos sin stack de Python, usando aceleracion por Vulkan, Metal o DirectX 12 (AMD, Intel, Apple y NVIDIA).
 
-El modelo se distribuye bajo licencia Apache 2.0 y los pesos ocupan aproximadamente 4,1 GB en formato safetensors. Es la variante mas grande y precisa de las dos que componen la familia Qwen3-ASR.
+La licencia es Apache 2.0, lo que permite uso comercial. El repositorio ocupa 4,1 GB y el modelo se descarga en el primer uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de audio + modelo de lenguaje Qwen3 (transcripcion) |
-| Parametros totales | 2.038.052.480 |
+| Arquitectura | Codificador de audio + modelo de lenguaje Qwen3 (ASR) |
+| Parametros totales | 2.038.052.480 (aprox. 2,04 mil millones) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (procesa audio en fragmentos de hasta 1 minuto; con timestamps, hasta 15 segundos) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | 30 idiomas: ar, yue, zh, cs, da, nl, en, fil, fi, fr, de, el, hi, hu, id, it, ja, ko, mk, ms, fa, pl, pt, ro, ru, es, sv, th, tr, vi; mas 22 dialectos chinos |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (formato transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseno de dos componentes: un codificador de audio que procesa la senal de voz y un modelo de lenguaje Qwen3 que genera el texto de la transcripcion. Esta estructura es habitual en los sistemas ASR modernos basados en modelos de lenguaje, donde el decodificador linguistico aporta capacidad de modelado del texto y robustez ante ruido o acentos. La model card de este rehosting no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; remite a la model card original de Qwen y al repositorio Qwen3-ASR para esa informacion.
+El modelo sigue un diseno de dos componentes: un codificador de audio que convierte la senal de voz en representaciones, y un modelo de lenguaje Qwen3 de aproximadamente 2.000 millones de parametros que genera el texto de la transcripcion. El modelo es capaz de identificar el idioma que escucha y devolverlo junto con la transcripcion, y permite fijar manualmente el idioma mediante el codigo correspondiente. No traduce: solo transcribe en el idioma original.
 
-La innovacion practica de este repositorio no esta en el modelo en si (que es byte a byte identico al original de Qwen en la revision `bcd2b5b7f32b480ab5790554cfa8347f246a14f3`), sino en el runtime: la libreria Kjarni permite ejecutar el modelo de forma nativa en multiples lenguajes y plataformas sin dependencias de Python ni CUDA, con soporte de GPU a traves de Vulkan, Metal y DirectX 12. El procesamiento de audio largo se realiza en fragmentos de hasta un minuto, cortados en los puntos de menor energia sonora; con marcas de tiempo activadas, los fragmentos se limitan a 15 segundos y cada uno constituye un segmento.
+El entrenamiento, la composicion del dataset y los detalles de alineacion (RLHF/DPO) no se describen en la informacion proporcionada; la model card de kjarni-ai remite a la model card original de Qwen y al repositorio Qwen3-ASR para esos datos. La innovacion practica de este empaquetado es la integracion con Kjarni, que permite inferencia nativa sin runtime de Python ni CUDA, con lectura directa de WAV, MP3, FLAC, Ogg Vorbis, M4A, MP4 y AAC sin ffmpeg. Los audios largos se procesan en fragmentos de hasta un minuto, cortados en los puntos de mayor silencio.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en 30 idiomas, con deteccion automatica del idioma hablado.
-- Identificacion explicita del codigo de idioma detectado junto a la transcripcion.
-- Soporte de 22 dialectos chinos adicionales.
-- Fijacion manual del idioma de entrada mediante parametro (`language="zh"` o `--language zh`).
-- Lectura directa de WAV, MP3, FLAC, Ogg Vorbis, M4A, MP4 y AAC sin necesidad de ffmpeg.
-- Segmentacion automatica de grabaciones largas en fragmentos de hasta un minuto.
-- Generacion de marcas de tiempo por segmento (fragmentos de hasta 15 segundos).
-- Exportacion de transcripciones en formato SRT.
-- Ejecucion en CPU o GPU (Vulkan, Metal, DirectX 12) sin CUDA.
-- API nativa en linea de comandos, Python, Rust, C#, C++ y Go.
-- No traduce: solo transcribe.
+- Transcripcion de voz a texto en 30 idiomas y 22 dialectos chinos.
+- Deteccion automatica del idioma hablado, devuelto como codigo junto al texto.
+- Fijacion manual del idioma de entrada (por ejemplo, `language="zh"`).
+- Procesamiento de audios largos mediante segmentacion automatica en fragmentos de hasta 60 segundos.
+- Generacion de subtitulos en formato SRT mediante la CLI de Kjarni.
+- Soporte de marcas de tiempo opcionales: con timestamps activados, los segmentos son de hasta 15 segundos.
+- Lectura de multiples formatos de audio sin dependencias externas (WAV, MP3, FLAC, Ogg Vorbis, M4A, MP4, AAC).
+- Ejecucion en CPU o GPU (Vulkan, Metal, DirectX 12), sin CUDA.
+- API multiplataforma: CLI, Python, Rust, C#, C++ y Go.
+- No soporta traduccion entre idiomas.
 
 ## Casos de uso
 
-- Transcripcion offline de reuniones: el modelo procesa grabaciones largas dividiendolas en fragmentos de hasta un minuto y permite exportar el resultado a SRT, util para actas y resumenes posteriores sin enviar audio a servicios en la nube.
-- Subtitulado de video: la generacion de marcas de tiempo por segmento (hasta 15 segundos) y la salida SRT permiten crear subtitulos directamente desde la linea de comandos con `kjarni transcribe --format srt`.
-- Atencion al cliente con audio: integrado via la API de Python o C#, transcribe llamadas o mensajes de voz en 30 idiomas y devuelve el idioma detectado, lo que facilita el enrutamiento multilingue.
-- Investigacion en linguistica y ASR: al ser un rehosting identico del modelo original con licencia Apache 2.0, sirve como base reproducible para experimentos y comparativas sin depender de frameworks Python.
-- Aplicaciones de escritorio nativas: las APIs en Rust, C++ y C# permiten incrustar transcripcion en aplicaciones de escritorio o herramientas internas sin empaquetar un runtime de Python.
-- Despliegue en hardware heterogeneo: el soporte de Vulkan, Metal y DirectX 12 hace posible ejecutar el modelo en equipos con GPU AMD, Intel o Apple, o en servidores sin CUDA, algo habitual en entornos corporativos con hardware mixto.
-- Procesamiento por lotes de archivos multimedia: la lectura nativa de MP3, M4A, MP4 y AAC sin ffmpeg simplifica pipelines de transcripcion masiva en entornos donde no se pueden instalar dependencias adicionales.
+- Transcripcion de reuniones y llamadas multilingues: el modelo detecta el idioma y procesa grabaciones largas en fragmentos, generando texto en el idioma original sin necesidad de configurar el idioma de antemano.
+- Generacion de subtitulos para video: la CLI de Kjarni exporta directamente SRT con marcas de tiempo de hasta 15 segundos por segmento, util para pipelines de subtitulado.
+- Atencion al cliente y analisis de llamadas: transcripcion offline de grabaciones en espanol, ingles y otros 28 idiomas para extraer texto indexable y alimentar sistemas de analitica o busqueda.
+- Despliegue en entornos sin Python ni CUDA: al ejecutarse con Kjarni en CPU o GPU via Vulkan/Metal/DirectX 12, encaja en aplicaciones de escritorio, servidores sin NVIDIA o equipos con GPU AMD, Intel o Apple.
+- Integracion en aplicaciones nativas en Rust, C#, C++ o Go: los bindings permiten incorporar transcripcion local a software de escritorio sin empaquetar un runtime de Python ni PyTorch.
+- Procesamiento de contenido en dispositivos con privacidad: al ser offline y descargarse en local, permite transcribir audio sensible sin enviar datos a servicios en la nube.
+- Accesibilidad y dictado: transcripcion en tiempo casi real para herramientas de dictado o subtitulado en directo; en una RTX A2000 un clip de 15 segundos tarda unos 2 segundos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica referencia de rendimiento es la latencia indicada en la model card: en una NVIDIA RTX A2000, un clip de 15 segundos tarda aproximadamente dos segundos en transcribirse.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la model card original de Qwen y al repositorio Qwen3-ASR para los datos de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; los pesos ocupan aproximadamente 4,1 GB en safetensors, por lo que se requiere al menos esa cantidad de memoria en el dispositivo de ejecucion.
-- GPU recomendadas: la model card cita una NVIDIA RTX A2000 como referencia (unos 2 segundos para un clip de 15 segundos). Al usar Vulkan, Metal o DirectX 12, tambien son validas GPU AMD, Intel y Apple.
-- Cabe en GPU de consumo: si, siempre que dispongan de al menos unos 4-5 GB de memoria libre; no se especifican modelos concretos mas alla de la RTX A2000.
-- Opciones de despliegue: libreria Kjarni (linea de comandos, Python, Rust, C#, C++, Go). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: aproximadamente 2 segundos por clip de 15 segundos en RTX A2000; no se proporcionan cifras de throughput agregado.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 4,1 GB en pesos safetensors, por lo que la carga completa requiere del orden de 4 GB de memoria.
+- GPU recomendadas: no hay lista oficial; la model card cita una NVIDIA RTX A2000 como ejemplo, donde un clip de 15 segundos tarda aproximadamente 2 segundos.
+- Cabe en GPU de consumo: si, al tratarse de un modelo de unos 2.000 millones de parametros y 4,1 GB de pesos; no se especifican modelos concretos.
+- Aceleracion: Vulkan, Metal o DirectX 12 (AMD, Intel, Apple y NVIDIA), sin CUDA.
+- Opciones de despliegue: libreria Kjarni (CLI, Python, Rust, C#, C++, Go); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: unos 2 segundos por clip de 15 segundos en RTX A2000; no se proporcionan cifras de throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos de la misma categoria, por lo que no es posible establecer una comparativa rigurosa.
+| Modelo | Parametros | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3-ASR-1.7B (kjarni-ai) | 2,04 mil millones | 30 + 22 dialectos chinos | Apache 2.0 | Hugging Face, via Kjarni |
+| Qwen3-ASR (variante pequena de Qwen) | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Otras alternativas ASR | no disponible | no disponible | no disponible | no disponible |
+
+La informacion proporcionada solo menciona que Qwen3-ASR-1.7B es la variante mas grande y precisa de las dos que publico Qwen; no se detallan datos de la segunda ni de modelos de otros proveedores.
 
 ## Limitaciones y advertencias
 
-- El modelo transcribe pero no traduce; no debe usarse como sistema de traduccion automatica.
-- No genera marcas de tiempo precisas a nivel de palabra: con marcas activadas, la granularidad es de segmentos de hasta 15 segundos.
-- La segmentacion de audio largo se realiza por cortes en los puntos de menor energia, lo que puede producir cortes no alineados con pausas semanticas en audio con ruido de fondo.
-- No se dispone de datos sobre sesgos, tasas de alucinacion o rendimiento por idioma en la informacion proporcionada.
-- El rendimiento en los 30 idiomas y 22 dialectos no esta cuantificado; la calidad puede variar entre idiomas.
-- La licencia Apache 2.0 permite uso comercial, pero el rehosting no esta afiliado ni respaldado por Alibaba ni por el equipo Qwen; para garantias y soporte debe consultarse la fuente original.
-- El repositorio es un rehosting sin modificaciones; cualquier correccion o actualizacion del modelo debe provenir de Qwen.
-- El uso de GPU depende de los drivers Vulkan, Metal o DirectX 12 del sistema; no se soporta CUDA de forma nativa.
+- No traduce: transcribe en el idioma original, no genera traducciones.
+- No proporciona marcas de tiempo por palabra; con timestamps activados, los segmentos son de hasta 15 segundos.
+- Los audios largos se procesan en fragmentos de hasta un minuto, lo que puede afectar a la coherencia en transcripciones muy largas.
+- Sesgos conocidos: no se documentan en la informacion disponible.
+- Riesgo de alulcinacion en la transcripcion: no se documenta; al ser un modelo ASR, los errores tipicos serian omisiones o sustituciones de palabras, no evaluados en la informacion disponible.
+- Cobertura limitada a 30 idiomas y 22 dialectos chinos; otros idiomas no estan soportados.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales conocidas.
+- El repositorio es una copia no oficial de Qwen: kjarni-ai no esta afiliado ni respaldado por Alibaba ni por el equipo Qwen.
+- La libreria Kjarni es necesaria para el uso descrito; no se documenta compatibilidad con otros runtimes (transformers, vLLM, etc.) en esta ficha.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kjarni-ai/Qwen3-ASR-1.7B
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Version en formato transformers: https://huggingface.co/Qwen/Qwen3-ASR-1.7B-hf
-- Repositorio Qwen3-ASR en GitHub: https://github.com/QwenLM/Qwen3-ASR
+- Hugging Face: https://huggingface.co/kjarni-ai/Qwen3-ASR-1.7B
+- Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
+- Release transformers de Qwen: https://huggingface.co/Qwen/Qwen3-ASR-1.7B-hf
+- Repositorio Qwen3-ASR: https://github.com/QwenLM/Qwen3-ASR
+- Guia de Kjarni: https://kjarni.ai/blog/qwen3-asr-python-cpu/
 - Documentacion de Kjarni: https://kjarni.ai
-- Repositorio de Kjarni en GitHub: https://github.com/kjarni-ai/kjarni
+- Repositorio Kjarni: https://github.com/kjarni-ai/kjarni
 - Releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
-- SDK de Kjarni para Go: https://github.com/kjarni-ai/kjarni-go
-- Audio de ejemplo de Qwen: https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen3-ASR-Repo/asr_en.wav
+- Audio de ejemplo: https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen3-ASR-Repo/asr_en.wav

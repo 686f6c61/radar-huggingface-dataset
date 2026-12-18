@@ -2,88 +2,101 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-heretic-Magma-NgramTable es un repositorio de cuantizaciones GGUF de la tabla de búsqueda n-gram (PLE) del modelo Qwen3.8-Flash-Next, publicada por el usuario darrellbest. No se trata de un modelo completo, sino de un conjunto de shards que contienen únicamente el tensor de la tabla de embeddings n-gram de 320.001.536 filas por 160 dimensiones, lo que equivale a 51.200 millones de parámetros. El repositorio complementa a darrellbest/Qwen3.8-Flash-Next-heretic-Magma-GGUF, que contiene los pesos del modelo propiamente dichos.
+`darrellbest/Qwen3.8-Flash-Next-heretic-Magma-NgramTable` es un repositorio de cuantizaciones GGUF y MLX de la tabla de búsqueda n-gram (PLE, *per-layer embedding*) del modelo Qwen3.8-Flash-Next, en su variante "abliterated" (decensurada) publicada por trohrbaugh mediante la herramienta Heretic. No es un modelo completo: contiene únicamente los pesos de la tabla n-gram de 320.001.536 filas x 160 dimensiones (51.200 millones de parámetros) en distintos niveles de cuantización, pensados para sustituir la tabla BF16 que ya viene incluida en los repositorios GGUF de la misma familia.
 
-El modelo subyacente es una versión "abliterada" (decensurada mediante la herramienta Heretic, fork v1.3.0+custom de p-e-w) realizada por trohrbaugh sobre Qwen/Qwen3.8-Flash-Next. La tabla n-gram que aquí se cuantiza es byte-idéntica a la del modelo original de Qwen, ya que Heretic no modificó ese tensor, lo que permite reutilizarla con cualquier GGUF de Qwen3.8-Flash-Next que use el mismo diseño de 6 shards.
+El interés de estos ficheros es puramente práctico: la tabla BF16 ocupa 102,4 GB y el repositorio completo asciende a 486,4 GB, de modo que las variantes Q8_0 (54,4 GB), Q5_0 (35,2 GB), Q4_0 (28,8 GB) e IQ4_NL (28,8 GB) permiten reducir el espacio en disco a costa de una degradación medible en la distribución de probabilidades. Según las mediciones del autor, incluso la tabla Q8_0 cambia el token top-1 en el 7 % de las posiciones, por lo que la recomendación explícita es usar BF16 desde una unidad NVMe rápida siempre que el almacenamiento lo permita.
 
-La relevancia de este repositorio es operativa: ofrece la tabla PLE en cinco formatos (BF16, Q8_0, Q5_0, Q4_0 e IQ4_NL) para que los usuarios puedan elegir entre fidelidad y uso de disco. El repo completo ocupa 249,6 GB. La licencia es Qwen Community License 1.0, heredada del modelo base, y el autor advierte explícitamente de que los modelos abliterados cumplen peticiones dañinas con mucha más frecuencia que el original.
+El modelo subyacente es un Qwen3.8-Flash-Next de arquitectura MoE con tabla PLE, pero el repositorio no documenta su configuración completa (número de capas, expertos activos, contexto, etc.), y la información disponible se limita a los datos de la tabla n-gram y a la licencia Qwen Community License 1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tabla de búsqueda n-gram (PLE) del modelo Qwen3.8-Flash-Next; no es un modelo completo |
-| Parametros totales | 51.200 millones en la tabla (320.001.536 filas x 160); el modelo completo no se detalla en la información disponible |
+| Arquitectura | Qwen3.8-Flash-Next (MoE con tabla n-gram PLE); el repo solo contiene la tabla n-gram |
+| Parametros totales | 51.200 millones en la tabla n-gram (320.001.536 filas x 160); total del modelo base no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (102,4 GB), Q8_0 (54,4 GB), Q5_0 (35,2 GB), Q4_0 (28,8 GB), IQ4_NL (28,8 GB) |
+| Tipos de cuantizacion | BF16 (102,4 GB), Q8_0 (54,4 GB), Q5_0 (35,2 GB), Q4_0 (28,8 GB), IQ4_NL (28,8 GB); tambien ficheros `mlx-*/ngram_table.bin` |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (license: other) |
-| Formato de pesos | GGUF (shards de un solo tensor, etiquetados como "3 of 6") |
+| Licencia | Qwen Community License 1.0 (`license: other`, `license_name: qwen-community-1.0`) |
+| Formato de pesos | GGUF (shard unico que se integra como shard "3 of 6") y `ngram_table.bin` para MLX |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado de forma autónoma, sino la tabla de búsqueda n-gram (PLE, probablemente "Per-Layer Embedding" o n-gram lookup) del modelo Qwen3.8-Flash-Next. Esta tabla tiene 320.001.536 filas de 160 dimensiones cada una, lo que suma 51.200 millones de parámetros. Al ser una tabla de búsqueda, solo se leen las filas correspondientes a los n-gramas activos en cada paso, por lo que puede permanecer en disco y no necesita residir en memoria o VRAM. El autor recomienda usar la versión BF16 desde una unidad NVMe rápida, salvo que el espacio en disco sea limitante.
+La tabla n-gram es una tabla de búsqueda de embeddings por capa (*per-layer embedding*, PLE) con 320.001.536 filas de 160 dimensiones, equivalente a 51.200 millones de parámetros. En inferencia funciona como una consulta indexada: solo se leen las filas correspondientes a los n-gramas activos en cada paso, por lo que la tabla puede permanecer en disco sin cargarse completa en memoria. Las filas miden 160 elementos, lo que restringe las cuantizaciones posibles a tipos de bloque de 32 (Q8_0, Q5_0, Q4_0, IQ4_NL), aplicadas fila a fila con el cuantizador de llama.cpp.
 
-Las cuantizaciones se generaron con el cuantizador de llama.cpp, fila por fila, sin imatrix, ya que una tabla de búsqueda no tiene activaciones de entrada. Solo se usaron tipos de bloque de 32 elementos (Q8_0, Q5_0, Q4_0, IQ4_NL) porque las filas son de 160 elementos. Cada tabla se evaluó con el mismo cuantizado del modelo (Q5) contra la referencia heretic Q8_0 + tabla BF16, de modo que las diferencias entre filas reflejan únicamente el efecto de la cuantización de la tabla. La tabla Q8_0 original proviene de Unsloth. No se proporcionan datos sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información disponible.
+No se aplica imatrix a esta tabla: al ser una búsqueda de embeddings (las filas se recolectan, nunca se multiplican por activaciones), `llama-imatrix` no registra estadísticas para ella. Ni la imatrix recalculada del modelo heretic ni la del modelo base contienen una entrada `per_layer_token_embd`, por lo que pasar cualquiera de las dos al cuantizador produciría los mismos bytes; la recalculación de la imatrix afecta a los pesos del modelo, no a esta tabla.
+
+La abliteración de Heretic (fork personalizado v1.3.0+custom de trohrbaugh) no modificó la tabla: los 128 shards comparados son idénticos byte a byte a la tabla original de Qwen3.8-Flash-Next, de modo que estos ficheros funcionan también con cualquier otro GGUF de Qwen3.8-Flash-Next con el mismo diseño de 6 shards. La tabla Q8_0 procede de Unsloth. No hay información sobre el dataset de entrenamiento del modelo base ni sobre procesos de RLHF/DPO.
 
 ## Capacidades
 
-- No aplica directamente: este repositorio solo contiene la tabla n-gram, no los pesos del modelo. Las capacidades dependen del GGUF del modelo al que se empareje (darrellbest/Qwen3.8-Flash-Next-heretic-Magma-GGUF o cualquier Qwen3.8-Flash-Next GGUF con el mismo diseño de 6 shards).
-- La tabla es un componente de búsqueda de n-gramas que complementa al transformer del modelo base; no genera texto por sí misma.
-- Al ser byte-idéntica a la tabla original de Qwen3.8-Flash-Next, es compatible con cualquier GGUF del mismo modelo que use el diseño de 6 shards.
-- El modelo base heretic es una versión abliterada, por lo que su comportamiento de alineación y rechazo difiere del original de Qwen.
-- Capacidades específicas del modelo base (tool calling, agentes, multilingüismo, visión, modo thinking): no disponibles en la información proporcionada.
+- Generación de texto y razonamiento heredados del modelo base Qwen3.8-Flash-Next (capacidades concretas no documentadas en este repositorio).
+- Orientación declarada a uso en programación y agentes: el autor indica que la calibración de las cuantizaciones se realizó "for coding and agent use".
+- Sustitución de la tabla n-gram BF16 en modelos GGUF de 6 shards para reducir el espacio en disco.
+- Compatibilidad con paquetes MLX mediante los ficheros `mlx-*/ngram_table.bin` (sustituyen el `ngram_table.bin` del paquete; `mlx-bf16` es el que viene de serie).
+- No es un modelo autónomo: no genera texto por sí mismo, requiere un modelo Qwen3.8-Flash-Next completo que lo cargue.
+- Soporte de tool calling, agentes multi-paso, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de Qwen3.8-Flash-Next en llama.cpp con la tabla PLE en disco: el usuario empareja estos shards con el GGUF del modelo y mantiene la tabla en NVMe, aprovechando que solo se leen las filas de los n-gramas activos.
-- Optimización de espacio en disco en entornos con recursos limitados: elegir Q4_0 o IQ4_NL (28,8 GB) en lugar de BF16 (102,4 GB) reduce el almacenamiento a costa de una posible pérdida de fidelidad en la tabla.
-- Inferencia de máxima fidelidad en servidores con NVMe rápido: usar la tabla BF16 (102,4 GB), que el autor marca como sin pérdida y recomendada.
-- Reutilización de la tabla con otros GGUF de Qwen3.8-Flash-Next: al ser byte-idéntica a la original, estos shards sirven para cualquier GGUF del mismo modelo con diseño de 6 shards, no solo para los quants heretic.
-- Evaluación comparativa de cuantizaciones de tablas de búsqueda: el autor documenta una metodología (mismo cuantizado Q5 del modelo contra referencia Q8_0 + BF16) que permite reproducir la comparación entre tablas.
-- Investigación sobre modelos abliterados: combinado con el GGUF heretic, permite estudiar el comportamiento de un modelo decensurado en tareas de código y agentes, para lo que el autor indica que está calibrado.
+- Despliegue en disco limitado de un Qwen3.8-Flash-Next GGUF: sustituir la tabla BF16 (102,4 GB) por la Q8_0 (54,4 GB) o Q5_0 (35,2 GB) permite ejecutar el modelo en máquinas con menos almacenamiento, asumiendo una pérdida de calidad medible (top-1 idéntico al BF16 en el 92,7 % y 92,4 % de posiciones, respectivamente).
+- Inferencia con tabla en disco: al ser una búsqueda que solo lee las filas de los n-gramas activos, la tabla puede residir en un NVMe y no ocupar VRAM, lo que libera memoria para los pesos del modelo y la caché KV.
+- Sustitución en paquetes MLX en macOS: los ficheros `mlx-*/ngram_table.bin` reemplazan el `ngram_table.bin` de un paquete MLX existente para reducir su tamaño sin tocar el resto del modelo.
+- Reutilización cruzada entre GGUF: como la tabla es byte-idéntica a la original de Qwen3.8-Flash-Next, estos shards sirven para cualquier GGUF de esa familia con diseño de 6 shards, lo que facilita estandarizar una única tabla cuantizada en un catálogo interno de modelos.
+- Evaluación de impacto de cuantización en tablas PLE: los datos de KLD (mediana 0,0023 en Q8_0; 0,0030 en Q4_0) y de coincidencia top-1 permiten a un equipo decidir el compromiso calidad/disco antes de desplegar.
+- Entornos de investigación sobre modelos abliterated: el repositorio acompaña a la variante heretic de trohrbaugh, útil para estudiar el efecto de la abliteración con tablas n-gram cuantizadas en lugar de BF16.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de evaluación de las cuantizaciones de la tabla, pero las columnas de KLD (mediana y media) y Top-1 aparecen sin valores ("—") en la información proporcionada. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Los únicos datos publicados son las métricas de fidelidad de cada tabla cuantizada frente a la tabla BF16, evaluadas con el mismo modelo (el quant Q5) sobre un conjunto held-out de código y agentes de 43 fragmentos de 4.096 tokens, de modo que el efecto medido es exclusivamente el de la tabla:
 
-| Tabla | Tamano (GB) | KLD mediana (held-out) | KLD media | Top-1 | Nota |
-|---|---|---|---|---|---|
-| BF16 | 102,4 | no disponible | no disponible | no disponible | sin pérdida, recomendada; leer desde NVMe |
-| Q8_0 | 54,4 | no disponible | no disponible | no disponible | tabla Q8_0 original de Unsloth |
-| Q5_0 | 35,2 | no disponible | no disponible | no disponible | |
-| Q4_0 | 28,8 | no disponible | no disponible | no disponible | |
-| IQ4_NL | 28,8 | no disponible | no disponible | no disponible | |
+| Tabla | GB | KLD mediana vs BF16 | KLD media | KLD p99 | Top-1 igual que BF16 | Nota |
+|---|---|---|---|---|---|---|
+| BF16 | 102,4 | 0,0000 | 0,000 | 0,00 | 100,0 % | sin pérdida, recomendada (incluida en cada modelo); leer desde NVMe |
+| Q8_0 | 54,4 | 0,0023 | 0,089 | 1,59 | 92,7 % | tabla Q8_0 original de Unsloth |
+| Q5_0 | 35,2 | 0,0027 | 0,100 | 1,84 | 92,4 % | |
+| Q4_0 | 28,8 | 0,0030 | 0,111 | 2,03 | 92,0 % | |
+| IQ4_NL | 28,8 | 0,0029 | 0,113 | 2,06 | 92,0 % | |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para la tabla: no requiere VRAM dedicada, ya que es una tabla de búsqueda que puede permanecer en disco y solo se leen las filas de los n-gramas activos.
-- Almacenamiento: entre 28,8 GB (Q4_0 o IQ4_NL) y 102,4 GB (BF16) solo para la tabla; el repo completo ocupa 249,6 GB.
-- Disco recomendado: NVMe rápido para la variante BF16, según el autor.
-- VRAM del modelo completo: no disponible en la información proporcionada; depende del GGUF del modelo con el que se empareje.
-- GPU recomendadas: no disponible.
-- Opciones de despliegue: llama.cpp (cuantizadores y formato GGUF); otras opciones no disponibles.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: la tabla puede permanecer en disco porque solo se leen las filas de los n-gramas activos; la VRAM necesaria corresponde a los pesos del modelo base y la caché KV, no a la tabla.
+- Almacenamiento: 102,4 GB para BF16, 54,4 GB para Q8_0, 35,2 GB para Q5_0 y 28,8 GB para Q4_0/IQ4_NL; el repositorio completo ocupa 486,4 GB.
+- Unidad recomendada: NVMe rápido para la tabla BF16; el autor recomienda explícitamente BF16 desde NVMe salvo que el espacio en disco lo impida.
+- GPU recomendadas: no disponible (depende del modelo base, no documentado en este repositorio).
+- ¿Cabe en GPU de consumo? No disponible; la tabla en sí no necesita cargarse en GPU.
+- Opciones de despliegue: llama.cpp (formato GGUF, el shard se nombra como shard 3 del conjunto de 6) y MLX (ficheros `ngram_table.bin`). vLLM, Ollama o TGI no están mencionados en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo comparable con alternativas de la misma categoría, sino un conjunto de shards de la tabla n-gram de un modelo concreto. La comparación relevante es entre las propias cuantizaciones de la tabla (BF16, Q8_0, Q5_0, Q4_0, IQ4_NL), recogida en la tabla de benchmarks.
+| Modelo | Parámetros de la tabla | Tamaño en disco | Calidad relativa | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Tabla BF16 (incluida en cada modelo) | 51.200 M | 102,4 GB | Referencia (100 % top-1) | Qwen Community License 1.0 | Incluida en los repositorios GGUF de la familia |
+| Este repo, Q8_0 | 51.200 M | 54,4 GB | KLD mediana 0,0023; 92,7 % top-1 | Qwen Community License 1.0 | Hugging Face (darrellbest) |
+| Este repo, Q5_0 | 51.200 M | 35,2 GB | KLD mediana 0,0027; 92,4 % top-1 | Qwen Community License 1.0 | Hugging Face (darrellbest) |
+| Este repo, Q4_0 / IQ4_NL | 51.200 M | 28,8 GB | KLD mediana 0,0030 / 0,0029; 92,0 % top-1 | Qwen Community License 1.0 | Hugging Face (darrellbest) |
+
+No se dispone de información sobre otras cuantizaciones de la misma tabla fuera de las listadas (Q8_0 de Unsloth es la única referencia externa mencionada).
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo funcional por sí solo: solo incluye la tabla n-gram; requiere emparejarse con el GGUF del modelo (darrellbest/Qwen3.8-Flash-Next-heretic-Magma-GGUF u otro Qwen3.8-Flash-Next con el mismo diseño de 6 shards).
-- Cada archivo es un shard de un solo tensor etiquetado "3 of 6"; debe nombrarse como shard 3 del conjunto del modelo (ver el repo GGUF).
-- Modelo abliterado: el autor advierte de que los modelos abliterados cumplen peticiones dañinas con mucha más frecuencia que el original, y que la responsabilidad de uso recae en el usuario.
-- Licencia Qwen Community License 1.0: es necesario mantener el aviso; un producto con más de 100 millones de usuarios activos mensuales o 20 millones de dólares de ingresos mensuales debe mostrar el nombre del modelo; un negocio de Model-as-a-Service o AI Work Assistant requiere una licencia separada de Qwen antes del uso comercial. El texto de LICENSE es el que rige.
-- No es un proyecto oficial de Qwen, Alibaba ni de los autores de Heretic; es una cuantización comunitaria no afiliada ni respaldada.
-- Las cuantizaciones de la tabla se generaron sin imatrix y solo con tipos de bloque de 32 elementos; no se dispone de métricas de fidelidad (KLD, Top-1) en la información proporcionada.
-- Idiomas soportados y sesgos conocidos: no disponibles en la información proporcionada.
+- El repositorio no contiene un modelo utilizable por sí solo: solo la tabla n-gram; requiere un Qwen3.8-Flash-Next completo en diseño de 6 shards.
+- La cuantización de la tabla degrada la calidad: incluso Q8_0 cambia el token top-1 en el 7 % de posiciones y las tablas de 4 bits en el 8 %; el autor recomienda BF16 salvo restricción de disco.
+- El modelo base está abliterated (decensurado con Heretic): según el propio aviso, los modelos abliterated cumplen solicitudes dañinas con mucha más frecuencia que el original, y la responsabilidad de uso recae en el usuario.
+- Cuantización comunitaria no oficial: no está afiliada ni respaldada por Qwen/Alibaba ni por los autores de Heretic.
+- Licencia Qwen Community License 1.0: hay que conservar el aviso; un producto con más de 100 M de usuarios activos mensuales o 20 M USD de ingresos mensuales debe mostrar el nombre del modelo; un negocio de Model-as-a-Service o AI Work Assistant necesita una licencia separada de Qwen antes del uso comercial. El resumen no es asesoramiento legal; prevalece el texto de `LICENSE`.
+- No se aplica imatrix a la tabla; no debe esperarse mejora de calidad por esa vía.
+- No hay datos de idiomas soportados, contexto, benchmarks de tareas ni requisitos de GPU en la información disponible.
+- Repositorio con 0 descargas y 2 likes en el momento de la consulta: ecosistema muy reducido, sin validación comunitaria amplia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-heretic-Magma-NgramTable
-- Modelo base (abliterado): https://huggingface.co/trohrbaugh/Qwen3.8-Flash-Next-heretic-2
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio GGUF complementario: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-heretic-Magma-GGUF
+- Hugging Face: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-heretic-Magma-NgramTable
+- Modelo base (abliterated): https://huggingface.co/trohrbaugh/Qwen3.8-Flash-Next-heretic-2
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Repositorio GGUF asociado: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-heretic-Magma-GGUF
 - Heretic (herramienta de abliteración): https://github.com/p-e-w/heretic

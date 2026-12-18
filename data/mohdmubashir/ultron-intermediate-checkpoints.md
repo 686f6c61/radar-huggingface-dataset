@@ -2,51 +2,47 @@
 
 ## Resumen
 
-ULTRON-Intermediate-Checkpoints es una colección de adaptadores LoRA publicada por el usuario MOHDMUBASHIR en Hugging Face, construida sobre el modelo base Qwen/Qwen3.8-27B. No se trata de un modelo completo, sino de un conjunto de checkpoints intermedios de un proceso de destilación orientado a razonamiento (reasoning), etiquetado por el autor como material de investigación. El repositorio se distribuye bajo la librería PEFT y contiene pesos en formato safetensors.
+ULTRON-Intermediate-Checkpoints es una coleccion de adaptadores LoRA publicados por el usuario MOHDMUBASHIR sobre el modelo base Qwen/Qwen3.8-27B. El repositorio se distribuye en formato PEFT (safetensors) y esta orientado a investigacion en destilacion y razonamiento, segun las etiquetas declaradas (distillation, reasoning, research-checkpoints). No se trata de un modelo entrenado desde cero, sino de checkpoints intermedios de un proceso de ajuste fino sobre el modelo base de Qwen.
 
-El interés de esta ficha es limitado pero real: documenta un experimento de destilación sobre un modelo de 27B de la familia Qwen3.8, con un tamaño de repositorio de 79,4 GB, lo que sugiere que los checkpoints incluyen múltiples estados intermedios del entrenamiento o pesos de mayor precisión. Al ser checkpoints intermedios y no un modelo final, su utilidad práctica en producción es reducida, pero puede resultar relevante para investigadores que quieran reproducir o analizar el proceso de destilación.
+El modelo resulta relevante para la comunidad porque documenta el proceso intermedio de destilacion sobre un modelo de 27B de parametros, lo que permite estudiar la evolucion del entrenamiento y reutilizar adaptadores LoRA sin necesidad de redistribuir los pesos completos del modelo base. El repositorio ocupa 79,4 GB, un tamano coherente con multiples checkpoints intermedios de adaptadores de rango alto o con copias parciales de pesos.
 
-El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar los pesos. La licencia declarada combina Apache 2.0 con el aviso de la comunidad Qwen 1.0, lo que impone obligaciones adicionales derivadas del modelo base. No consta información sobre idiomas soportados, pipeline ni resultados de evaluación.
+El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia declarada es apache-2.0-with-qwen-community-1.0-notice, por lo que hereda las obligaciones de la licencia comunitaria de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.8-27B |
-| Parametros totales | no disponible (adaptadores LoRA; el base es de 27B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del base Qwen3.8-27B, sin confirmar) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (adaptadores LoRA sobre Qwen/Qwen3.8-27B) |
+| Parametros totales | no disponible (modelo base de 27B; tamano de los adaptadores no especificado) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion no documentada) |
+| Idiomas soportados | no disponibles |
 | Licencia | apache-2.0-with-qwen-community-1.0-notice |
-| Formato de pesos | safetensors (adaptadores LoRA) |
+| Formato de pesos | safetensors (PEFT / LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene adaptadores LoRA (Low-Rank Adaptation) entrenados mediante PEFT sobre el modelo base Qwen/Qwen3.8-27B. La etiqueta "distillation" y "reasoning" indica que el entrenamiento se orientó a transferir capacidades de razonamiento desde un modelo profesor hacia el modelo base, probablemente mediante datos de traza de razonamiento generados por un modelo mayor. Al tratarse de checkpoints intermedios, el repositorio preserva estados parciales del proceso de entrenamiento en lugar de un único adaptador final consolidado.
+La informacion disponible indica que se trata de adaptadores LoRA (PEFT) sobre el modelo base Qwen/Qwen3.8-27B, con etiquetas que apuntan a destilacion y razonamiento. No se especifican el rango de los adaptadores, los modulos objetivo, la tasa de aprendizaje, el numero de tokens de entrenamiento ni la composicion del dataset utilizado. Tampoco se documenta si hubo fases de RLHF, DPO o destilacion supervisada desde un modelo profesor.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni detalles sobre hiperparámetros LoRA (rango, alpha, módulos objetivo). Tampoco se documenta ninguna innovación técnica específica más allá del propio proceso de destilación. El tamaño del repositorio (79,4 GB) es notablemente grande para adaptadores LoRA convencionales, lo que sugiere múltiples checkpoints o pesos almacenados en precisión alta.
+El nombre del repositorio ("Intermediate-Checkpoints") sugiere que contiene varios checkpoints guardados durante el proceso de entrenamiento, lo que explicaria el tamano de 79,4 GB. No obstante, no se detalla cuantos checkpoints incluye ni en que paso del entrenamiento se encuentra cada uno.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo base Qwen3.8-27B soporta tareas de razonamiento; los adaptadores están orientados explícitamente a reforzar esta capacidad mediante destilación.
-- Razonamiento multi-paso: la etiqueta "reasoning" del repositorio indica entrenamiento sobre trazas de razonamiento, aunque no se documenta el formato exacto.
-- Capacidades del modelo base: al ser un adaptador LoRA, hereda las capacidades de Qwen3.8-27B (código, matemáticas, multilingüismo), si bien no se confirman en esta ficha por falta de datos.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (visión, audio, modo thinking): no disponible.
+- Generacion de texto y razonamiento, heredadas del modelo base Qwen/Qwen3.8-27B, segun las etiquetas del repositorio.
+- Destilacion: los checkpoints estan etiquetados como parte de un proceso de destilacion, por lo que pueden emplearse para estudiar o continuar dicho proceso.
+- Capacidades de codigo, matematicas, tool calling, agentes o vision: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Modo de razonamiento explicito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Investigación sobre destilación de razonamiento: el repositorio permite analizar checkpoints intermedios para estudiar cómo evoluciona la capacidad de razonamiento durante el entrenamiento, comparando estados sucesivos del adaptador.
-- Reproducción de experimentos: investigadores que trabajen en destilación pueden cargar los adaptadores sobre Qwen3.8-27B y replicar el pipeline con sus propios datos.
-- Análisis de adaptadores LoRA: los checkpoints permiten estudiar la magnitud y distribución de las actualizaciones de bajo rango en un modelo de 27B.
-- Fine-tuning comparativo: sirve como punto de partida para experimentos que comparen destilación frente a otros métodos (SFT, DPO) sobre el mismo modelo base.
-- Evaluación de estabilidad de entrenamiento: al conservar estados intermedios, facilita el diagnóstico de colapso o degradación durante el proceso.
-- Docencia y formación: útil como ejemplo práctico de un pipeline PEFT con checkpoints intermedios sobre un modelo grande.
-
-No se recomienda su uso en producción: son checkpoints intermedios de investigación, sin evaluación publicada ni garantías de calidad.
+- Investigacion sobre destilacion de modelos: los checkpoints intermedios permiten analizar como evoluciona el rendimiento del adaptador a lo largo del entrenamiento y comparar distintas fases.
+- Reutilizacion de adaptadores LoRA: al ser PEFT, los adaptadores pueden cargarse sobre el modelo base Qwen/Qwen3.8-27B sin redistribuir los pesos completos, lo que facilita experimentos en entornos con almacenamiento limitado.
+- Ajuste fino continuado: los checkpoints pueden servir como punto de partida para continuar el entrenamiento con datos adicionales o con hiperparametros distintos.
+- Evaluacion comparativa de checkpoints: permite medir el efecto de cada fase de entrenamiento sobre tareas de razonamiento, siempre que se disponga del modelo base y de un conjunto de evaluacion.
+- Reproducibilidad de experimentos: al publicar checkpoints intermedios, otros investigadores pueden reproducir el proceso y verificar resultados sin repetir el entrenamiento completo.
+- Estudio de adaptadores de rango alto: el tamano del repositorio (79,4 GB) sugiere adaptadores de gran capacidad, utiles para analizar el compromiso entre tamano del adaptador y rendimiento.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +50,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo base Qwen3.8-27B requiere, en FP16/BF16, aproximadamente 54 GB de VRAM solo para pesos, más overhead de activaciones y KV cache; en cuantización de 8 bits, en torno a 27-30 GB; en 4 bits, alrededor de 15-18 GB.
-- Los adaptadores LoRA añaden una sobrecarga mínima en inferencia una vez fusionados con el base; sin fusionar, el coste adicional es despreciable.
-- GPU recomendadas para el base en precisión completa: A100 80 GB, H100 80 GB, o múltiples GPUs consumer.
-- GPU consumer: un modelo de 27B en 4 bits puede caber en una RTX 4090 (24 GB) con cuantización agresiva y contexto limitado; en 8 bits requiere al menos 32 GB, por lo que no cabe en GPUs consumer de gama alta convencionales.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama para el base cuantizado; los adaptadores PEFT se cargan con la librería `peft` sobre el base en PyTorch.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. Depende del modelo base Qwen/Qwen3.8-27B (27B parametros) y de la cuantizacion elegida; como referencia general, un modelo de 27B en FP16 requiere del orden de 54 GB de VRAM solo para pesos, y en cuantizacion de 4 bits alrededor de 14-16 GB, aunque estos valores no estan confirmados en la informacion proporcionada.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Para un modelo base de 27B en precision completa serian necesarias GPU de clase A100/H100 de 80 GB; en cuantizacion podria caber en RTX 4090 (24 GB) o similares, sin datos confirmados.
+- Cabe en consumer GPU: no disponible (depende de la cuantizacion y del modelo base).
+- Opciones de despliegue: no disponibles. Al ser adaptadores PEFT, requeririan cargarse junto al modelo base mediante frameworks compatibles con PEFT, pero no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ULTRON-Intermediate-Checkpoints | LoRA sobre 27B | no disponible | Apache 2.0 + aviso Qwen 1.0 | Gated en HF |
-| Qwen3.8-27B (base) | 27B | no disponible | Qwen Community 1.0 | Pública en HF |
-| Adaptadores LoRA de razonamiento sobre Qwen (genéricos) | variable | heredado del base | variable | Pública en HF |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ULTRON-Intermediate-Checkpoints | Adaptadores LoRA sobre base de 27B | no disponible | no disponible | apache-2.0-with-qwen-community-1.0-notice | Gated en Hugging Face |
+| Qwen/Qwen3.8-27B (modelo base) | 27B | no disponible | no disponible | licencia comunitaria Qwen | Publico en Hugging Face |
+| Otros adaptadores LoRA sobre Qwen | no disponible | no disponible | no disponible | variable | variable |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas. La comparación se limita a parámetros, licencia y disponibilidad.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Checkpoints intermedios: no representan un modelo final entrenado ni validado; su calidad puede ser inferior a la del base o a la de un adaptador consolidado.
-- Sin evaluación publicada: no hay benchmarks, por lo que no se puede verificar la mejora en razonamiento que sugiere la etiqueta.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad y el uso automatizado.
-- Licencia con obligaciones: la combinación Apache 2.0 con el aviso de la comunidad Qwen 1.0 impone restricciones adicionales; es necesario revisar los términos del modelo base antes de cualquier uso comercial.
-- Riesgo de alucinación: inherente al modelo base y no mitigado por los adaptadores; sin datos de evaluación no se puede cuantificar.
-- Idiomas no documentados: se desconoce qué idiomas cubren los adaptadores; el multilingüismo del base no está confirmado en esta ficha.
-- Sesgos: no documentados; se heredan los del modelo base y los del dataset de destilación, que no se describe.
-- Tamaño del repositorio (79,4 GB): la descarga y el almacenamiento requieren recursos considerables, especialmente si se quieren conservar varios checkpoints.
-- Sin soporte documentado de tool calling ni agentes: no se debe asumir que estas capacidades estén presentes o funcionen correctamente.
+- Sesgos conocidos: no disponibles; al heredar el comportamiento del modelo base, arrastra los sesgos de este, que no se documentan.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada.
+- Limitaciones de contexto o idioma: no documentadas.
+- Restricciones de licencia: la licencia apache-2.0-with-qwen-community-1.0-notice impone las condiciones de la licencia comunitaria de Qwen, que deben revisarse antes de cualquier uso comercial.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que limita su uso automatizado y su redistribucion.
+- Checkpoints intermedios: al tratarse de estados intermedios de entrenamiento, no hay garantia de que esten convergidos ni de que sean aptos para produccion.
+- Dependencia del modelo base: los adaptadores no son autonomos; requieren cargar Qwen/Qwen3.8-27B, lo que condiciona el despliegue y el consumo de recursos.
+- Falta de documentacion: no se especifican hiperparametros, datos de entrenamiento ni evaluaciones, lo que dificulta la reproducibilidad y la evaluacion rigurosa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/MOHDMUBASHIR/ULTRON-Intermediate-Checkpoints
-- Modelo base Qwen/Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Librería PEFT: https://github.com/huggingface/peft
-- Documentación de PEFT: https://huggingface.co/docs/peft
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

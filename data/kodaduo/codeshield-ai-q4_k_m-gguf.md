@@ -2,84 +2,91 @@
 
 ## Resumen
 
-CodeShield-AI-Q4_K_M-GGUF es una cuantizacion en formato GGUF del modelo kodaduo/CodeShield-AI, generada automaticamente mediante el espacio GGUF-my-repo de ggml.ai a partir de llama.cpp. El repositorio contiene 7.615.616.512 parametros en los metadatos del Hub y ocupa 4,7 GB, lo que corresponde a una cuantizacion Q4_K_M de un modelo de aproximadamente 7.600 millones de parametros.
+CodeShield-AI (7B) es un modelo de lenguaje especializado en auditoría de seguridad de código, desarrollado por kodaduo y publicado en Hugging Face. Se trata de un ajuste fino de Qwen/Qwen2.5-Coder-7B-Instruct realizado con QLoRA (4-bit NF4 vía Unsloth) y entrenado sobre un dataset orientado a reparación defensiva de vulnerabilidades, con el objetivo de inspeccionar código fuente, mapear hallazgos a identificadores CWE (Common Weakness Enumeration), explicar el impacto de los exploits y generar versiones parcheadas.
 
-El modelo esta orientado, por su denominacion, a tareas de codigo y seguridad (CodeShield), aunque la model card del repositorio cuantizado no aporta informacion sobre el entrenamiento, la arquitectura interna ni los datos utilizados. La relevancia de esta publicacion radica en que permite ejecutar el modelo en hardware de consumo mediante llama.cpp, con la etiqueta endpoints_compatible que indica compatibilidad con la API de inferencia de Hugging Face.
-
-Se trata de un repositorio con cero descargas y cero likes en el momento de la consulta, creado y actualizado el 15 de diciembre de 2026, y sin licencia ni idiomas declarados en los metadatos.
+La versión publicada en esta ficha es la cuantización Q4_K_M en formato GGUF (4,68 GB), pensada para despliegue local con Ollama o llama.cpp en hardware modesto. El modelo base aporta una ventana de contexto de hasta 32.768 tokens (8.192 recomendados para auditorías) y una arquitectura transformer densa de 7.615.616.512 parámetros. Su relevancia actual radica en que ofrece capacidades de análisis estático asistido por IA ejecutables en local, sin depender de APIs externas, bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base kodaduo/CodeShield-AI; presumiblemente transformer, no confirmado) |
-| Parametros totales | 7.615.616.512 (segun metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (la model card usa -c 2048 en el ejemplo de servidor, no como contexto maximo declarado) |
-| Tipos de cuantizacion | Q4_K_M (unica variante en este repositorio) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | Transformer denso (base Qwen2.5-Coder-7B-Instruct) |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 32.768 tokens (8.192 recomendados para auditorías) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); pesos completos en 16-bit Safetensors en el repo kodaduo/CodeShield-AI |
+| Idiomas soportados | Inglés y uzbeko (según model card); lenguajes de programación: Python, JavaScript/TypeScript, PHP, C/C++, Java, Go, SQL |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (Q4_K_M); Safetensors 16-bit en el repositorio de pesos completos |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base kodaduo/CodeShield-AI: la model card del repositorio cuantizado remite a la model card original sin reproducir detalles. El numero de parametros (7.615.616.512) es consistente con un transformer denso de aproximadamente 7.600 millones de parametros, pero no se confirma ni la familia arquitectonica ni si emplea atencion agrupada, RoPE u otras tecnicas.
+El modelo parte de la arquitectura transformer densa de Qwen2.5-Coder-7B-Instruct, con 7,6B parámetros. El ajuste fino se realizó mediante QLoRA con cuantización 4-bit NF4 usando Unsloth, exportado posteriormente a Safetensors de 16 bits y cuantizado a Q4_K_M para distribución en GGUF. No se han documentado innovaciones arquitectónicas propias más allá del ajuste fino; las capacidades técnicas heredadas son las del modelo base (atención estándar, decodificación autoregresiva).
 
-Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La unica informacion tecnica verificable es el proceso de conversion: el modelo fue convertido a GGUF mediante llama.cpp a traves del espacio GGUF-my-repo de ggml.ai, con la cuantizacion Q4_K_M, que emplea bloques de 4 bits con escalas y minimos cuantizados en K-quants y deja algunas capas en mayor precision.
+El dataset de entrenamiento se compone en un 85% de CyberNative/Code_Vulnerability_Security_DPO (pares de reparación defensiva de vulnerabilidades) y un 15% de mlabonne/FineTome-100k (retención de capacidades generales de código y razonamiento). La partición es de 3.609 muestras de entrenamiento, 773 de validación y 774 de test. La pérdida final documentada es de 0,2660 en entrenamiento y 0,2870 en validación.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta conversational en los metadatos del Hub indica que el modelo esta preparado para dialogos.
-- Compatibilidad con endpoints de inferencia: la etiqueta endpoints_compatible sugiere que puede desplegarse en la infraestructura de inferencia de Hugging Face.
-- Ejecucion local mediante llama.cpp: soportada tanto en modo CLI (llama-cli) como en servidor HTTP (llama-server).
-- Orientacion a codigo: el nombre CodeShield-AI sugiere capacidades de analisis o generacion de codigo, aunque no hay documentacion que lo confirme.
-- Tool calling, agentes, razonamiento multi-paso, vision, audio o modo thinking: no disponible.
+- Inspección de código fuente en busca de vulnerabilidades de seguridad (inyección SQL, XSS, SSRF, path traversal, command injection, deserialización insegura, IDOR, entre otras).
+- Mapeo de hallazgos a identificadores CWE concretos.
+- Explicación del impacto de explotación de cada vulnerabilidad detectada.
+- Generación de código parcheado y endurecido listo para producción.
+- Razonamiento multi-paso sobre flujos de datos y sinks peligrosos (taint checking a nivel de sink).
+- Generación de código general y razonamiento heredados del modelo base (Qwen2.5-Coder-7B-Instruct).
+- Soporte de conversación multi-turno con contexto de hasta 32.768 tokens.
+- No se documenta soporte explícito de tool calling, function calling ni visión en la información disponible.
 
 ## Casos de uso
 
-- Ejecucion local de un asistente de codigo en estacion de trabajo: con 4,7 GB de pesos en Q4_K_M, el modelo puede cargarse en una GPU de consumo de 8 GB de VRAM mediante llama-server y usarse como asistente de autocompletado o revision de codigo en el editor.
-- Servidor de inferencia ligero en CPU: llama.cpp permite ejecutar el modelo sin GPU; en un servidor con suficiente RAM (8-16 GB) se puede exponer una API compatible con OpenAI para integrarla en herramientas internas.
-- Prototipado de aplicaciones conversacionales: la etiqueta conversational y la compatibilidad con endpoints permiten desplegar un chatbot de pruebas sin infraestructura dedicada.
-- Analisis de seguridad de codigo en pipelines internos: si el modelo cumple la orientacion sugerida por su nombre, podria integrarse en revisiones de codigo automatizadas, aunque esta capacidad no esta documentada.
-- Educacion y experimentacion con modelos cuantizados: util para estudiar el impacto de la cuantizacion Q4_K_M en la calidad de un modelo de ~7,6B de parametros.
-- Despliegue en entornos con restricciones de red: al ser un unico archivo GGUF descargable, puede trasladarse a entornos aislados y ejecutarse sin dependencias de servicios en la nube.
+- Revisión de seguridad en pre-commit: el modelo puede integrarse en hooks de Git para analizar diffs antes de cada commit y señalar vulnerabilidades con su CWE correspondiente, aprovechando la ventana de 8.192 tokens recomendada para funciones o ficheros individuales.
+- Auditoría de código heredado en Python o JavaScript: permite revisar funciones con `cursor.execute`, `innerHTML`, `subprocess(shell=True)` o `pickle.loads` y obtener parches concretos con `json.loads`, `textContent` o listas de argumentos con `shell=False`.
+- Formación en desarrollo seguro: el modelo explica el impacto de cada vulnerabilidad y genera la versión parcheada, lo que lo hace útil como asistente didáctico en cursos de seguridad de aplicaciones.
+- Análisis estático asistido en pipelines de CI/CD: mediante `llama-server` o Ollama se puede invocar el modelo desde un job de integración continua para auditar pull requests y bloquear merges con hallazgos críticos.
+- Revisión de APIs web en PHP y Node.js: detecta path traversal en `path.join`/`sendFile`, SSRF en `requests.get`/`urllib` y XSS en plantillas sin escapar, con recomendaciones de allowlist de dominios y validación de rutas canónicas.
+- Despliegue local en entornos con requisitos de privacidad: al ejecutarse en GPU consumer o CPU con 6-8 GB de memoria, permite auditar código propietario sin enviar fuentes a servicios externos.
+- Asistencia a equipos de AppSec en triaje de hallazgos SAST: el modelo puede priorizar y explicar alertas existentes, aunque requiere verificación posterior con herramientas SAST/DAST dedicadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye un campo `model-index` con `results: []` (vacío) y únicamente reporta métricas de pérdida de entrenamiento (0,2660) y validación (0,2870).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-6 GB con Q4_K_M (4,7 GB de pesos mas cache KV y overhead de llama.cpp).
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090, A100, H100). En GPUs de 8 GB cabe con contexto moderado; en 16 GB o mas queda margen amplio.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB o superiores con cuantizacion Q4_K_M.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), y por compatibilidad de formato GGUF, teoricamente Ollama y otros runners basados en llama.cpp; vLLM y TGI no soportan GGUF de forma nativa. La etiqueta endpoints_compatible indica soporte en los endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponible (no se han publicado mediciones).
+- VRAM mínima estimada: 6 GB en GPU para la cuantización Q4_K_M (4,68 GB de pesos).
+- RAM mínima estimada: 8 GB en CPU o memoria unificada.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM; el modelo cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 y H100 con holgura. En GPUs de 8 GB (RTX 3070, RTX 4060) cabe con contexto reducido.
+- Cabe en GPU consumer: sí, desde 6 GB de VRAM.
+- Opciones de despliegue: Ollama (`ollama run hf.co/kodaduo/CodeShield-AI-Q4_K_M-GGUF`), llama.cpp (`llama-server -hf kodaduo/CodeShield-AI-Q4_K_M-GGUF --port 8080 -ngl 99 -c 8192`), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Ajustes recomendados de inferencia: `temperature` 0,1-0,2, `top_p` 0,9, `num_ctx` 8.192.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones del modelo base que permitan una comparativa fundamentada. Como referencia estructural, un modelo denso de ~7,6B en Q4_K_M ocupa un espacio similar al de otras cuantizaciones Q4 de modelos de la misma escala (por ejemplo, familias de 7-8B en GGUF), pero no hay informacion verificable para comparar calidad, contexto o licencia.
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CodeShield-AI-Q4_K_M-GGUF | 7.615.616.512 | no disponible | GGUF | no disponible | Hugging Face (0 descargas) |
-| Alternativas de ~7-8B en GGUF | no disponible | no disponible | GGUF | no disponible | no disponible |
+| CodeShield-AI 7B (Q4_K_M GGUF) | 7,6B | 32.768 | Auditoría de seguridad de código (CWE, parches) | Apache 2.0 | Hugging Face (GGUF) y Safetensors 16-bit |
+| Qwen2.5-Coder-7B-Instruct | 7,6B | 32.768 | Generación de código general | Apache 2.0 | Hugging Face |
+| Modelos de auditoría de seguridad de código de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+El modelo base Qwen2.5-Coder-7B-Instruct es el comparable más directo: misma arquitectura, mismo tamaño y misma licencia, pero sin el ajuste específico en detección de vulnerabilidades ni el mapeo a CWE. No se dispone de datos de benchmarks que permitan comparar el rendimiento cuantitativo entre ambos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo describe el proceso de conversion; no hay informacion sobre entrenamiento, datos, sesgos ni evaluaciones.
-- Licencia no declarada: sin licencia explicita no se puede asumir permiso para uso comercial; es necesario consultar el repositorio del modelo base kodaduo/CodeShield-AI.
-- Idiomas no declarados: no se puede garantizar un buen rendimiento en castellano ni en otros idiomas distintos del que se uso en el entrenamiento.
-- Contexto no declarado: el ejemplo de la model card usa -c 2048, lo que sugiere un contexto de trabajo conservador; no se debe asumir una ventana mayor sin verificacion.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin benchmarks ni evaluaciones publicadas no hay forma de cuantificarlo.
-- Repositorio sin traccion: cero descargas y cero likes, creado en diciembre de 2026; no hay evidencia de uso en produccion ni de mantenimiento.
-- La cuantizacion Q4_K_M introduce perdida de precision respecto al modelo original; para tareas sensibles a la exactitud (codigo critico, matematicas) conviene validar frente al modelo base en mayor precision.
-- El nombre sugiere una orientacion a seguridad de codigo que no esta respaldada por documentacion tecnica; no debe asumirse como garantia de deteccion de vulnerabilidades.
+- Riesgo de falsos positivos y de omisión de vulnerabilidades complejas de lógica de negocio que abarcan múltiples ficheros.
+- La model card advierte explícitamente de que las auditorías automáticas con LLM deben verificarse con herramientas SAST/DAST dedicadas y tests unitarios antes de desplegar parches en producción.
+- El contexto recomendado para auditorías es de 8.192 tokens, inferior al máximo de 32.768; revisiones de repositorios grandes requieren fragmentación.
+- Los idiomas naturales documentados son inglés y uzbeko; el rendimiento en castellano no está verificado.
+- La temperatura recomendada es muy baja (0,1-0,2) para mantener determinismo en la clasificación CWE y la sintaxis de los parches; valores más altos pueden degradar la precisión.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen2.5-Coder-7B-Instruct.
+- El modelo está orientado a uso defensivo; no se documenta ni se respalda su uso ofensivo.
+- No se han publicado benchmarks independientes que validen la tasa de detección real frente a herramientas SAST consolidadas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kodaduo/CodeShield-AI-Q4_K_M-GGUF
-- Modelo base: https://huggingface.co/kodaduo/CodeShield-AI
-- Espacio GGUF-my-repo: https://huggingface.co/spaces/ggml-org/gguf-my-repo
-- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
-- Instrucciones de uso de llama.cpp: https://github.com/ggerganov/llama.cpp?tab=readme-ov-file#usage
+- Repositorio Hugging Face (GGUF Q4_K_M): https://huggingface.co/kodaduo/CodeShield-AI-Q4_K_M-GGUF
+- Repositorio Hugging Face (pesos completos 16-bit Safetensors): https://huggingface.co/kodaduo/CodeShield-AI
+- Repositorio GitHub (código fuente, CLI scanner y releases): https://github.com/kodaduo/CodeShield-AI
+- Notebook de demostración en Colab: https://colab.research.google.com/github/kodaduo/colab/blob/main/CodeShield_AI_Demo.ipynb
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
+- Dataset de entrenamiento principal: https://huggingface.co/datasets/CyberNative/Code_Vulnerability_Security_DPO
+- Dataset de retención: https://huggingface.co/datasets/mlabonne/FineTome-100k

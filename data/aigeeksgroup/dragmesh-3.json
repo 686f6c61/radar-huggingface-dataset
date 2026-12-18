@@ -37,16 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AIGeeksGroup/DragMesh-3 · Hugging Face",
-      "url": "https://huggingface.co/AIGeeksGroup/DragMesh-3",
-      "snippet": "Assets and evidence for DragMesh-3. This model-type repository is an artifact hub, not a newly trained model release. interaction/: curated 200-rollout baseline, exact asset bundle, manifests, audits, selected review videos and frozen pipeline reference/runtime archives. scene/: seven complete room ..."
-    },
-    {
-      "title": "AIGeeksGroup/DragMesh-3 at main - Hugging Face",
-      "url": "https://huggingface.co/AIGeeksGroup/DragMesh-3/tree/main",
-      "snippet": "AIGeeksGroup / DragMesh-3 Like 0 Follow AI Geeks 70 Robotics mujoco articulated-objects humanoid Model card FilesFiles and versions xet Community Copy to bucket new main DragMesh-3 1.26 GB Ctrl+K Ctrl+K 2 contributors History:3 commits Neptune-T Publish seven portable MuJoCo scenes with checksum and loading manifests c186837 verified1 day ago interactionCurate interaction artifacts with pinned ..."
-    }
-  ]
+  "sources": []
 }

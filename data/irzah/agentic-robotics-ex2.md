@@ -1,110 +1,104 @@
 # Irzah/agentic-robotics-ex2
 
 ## Resumen
+El modelo `Irzah/agentic-robotics-ex2` es un repositorio de aprendizaje por imitación para el robot diferencial Magni, publicado por el autor Irzah en Hugging Face. Contiene checkpoints entrenados con dos políticas distintas: ACT (Action Chunking with Transformers) y SmolVLA (una política de visión-lenguaje-acción basada en SmolVLM), junto con los datasets de demostraciones teleoperadas y los resultados de evaluación en bucle cerrado. El objetivo es que el robot navegue hasta la bandera de color indicada en una instrucción en lenguaje natural usando únicamente su cámara RGB frontal (160×120), un LiDAR de 360 haces y las velocidades de sus ruedas.
 
-Agentic-robotics-ex2 es un conjunto de checkpoints y datasets de aprendizaje por imitacion para un robot movil diferencial Magni, publicado por el usuario Irzah en el marco de una asignatura de robotica (Programming Assignment 2, Group 9). El modelo resuelve una tarea de navegacion dirigida por lenguaje: el robot debe conducir hasta la bandera de color indicada en una instruccion textual usando unicamente su camara frontal RGB, un LiDAR de 360 haces y las velocidades de sus ruedas, sin conocer la posicion del objetivo.
-
-Tecnicamente no es un unico modelo, sino dos politicas entrenadas sobre la libreria LeRobot: un ACT (Action Chunking Transformer) con chunk size K=20 y un SmolVLA afinado desde `lerobot/smolvla_base` en su variante C (camara mas 30 valores de sector LiDAR en el estado). El repositorio incluye ademas 209 episodios de demostracion teleoperados (58.257 frames a 20 Hz) y los artefactos de validacion de cada variante.
-
-Es relevante como ejemplo reproducible de pipeline completo de imitation learning en robotica de bajo coste: grabacion de demos con LeRobotDataset v3, entrenamiento en hardware consumer (Apple M4, sin GPU NVIDIA), evaluacion en bucle cerrado sobre layouts no vistos y comparacion controlada de variantes de entrada sensorial. La licencia MIT y el formato safetensors facilitan su reutilizacion.
+El repositorio tiene un tamaño de 14,0 GB e incluye 349 episodios de demostraciones exitosas (91.329 fotogramas a 20 Hz) y múltiples ejecuciones de entrenamiento documentadas. La política final de la tarea 3 (ACT) alcanza un 77,1 % de éxito en 48 episodios de validación, mientras que la política final de la tarea 4 (SmolVLA) alcanza un 74,7 % en 87 episodios. Es relevante porque documenta de forma reproducible el proceso completo de entrenamiento y evaluación de políticas de imitación para robótica con LeRobot, incluyendo estudios de ablación sobre tamaño de chunk, variantes de entrada LiDAR y número de pasos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de imitacion (ACT con action chunking; SmolVLA derivado de `lerobot/smolvla_base`) |
+| Arquitectura | ACT (Action Chunking with Transformers) y SmolVLA (política VLA basada en SmolVLM) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors y `.pt`) |
-| Idiomas soportados | no disponible (las instrucciones de tarea son en lenguaje natural; la model card no especifica idiomas) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (instrucciones en lenguaje natural; idioma no especificado) |
 | Licencia | MIT |
-| Formato de pesos | safetensors y `.pt` (checkpoints de entrenamiento) |
-| Entradas sensoriales | Camara RGB frontal 160x120 (fovy 90 grados), LiDAR 360 haces, maximo 4 m; velocidades de rueda |
-| Frecuencia de control | 20 Hz |
-| Tamano del repositorio | 1,3 GB |
-| Libreria | LeRobot |
+| Formato de pesos | safetensors y checkpoints `.pt` (PyTorch); librería LeRobot |
 
 ## Arquitectura y entrenamiento
+El repositorio contiene dos familias de políticas. La primera es ACT, un transformer que predice chunks de acciones de tamaño K (K = 20 en la política final) y se ejecuta con ensamblado temporal (temporal ensemble). Se entrenó sobre 308 episodios durante 20.000 pasos. La segunda es SmolVLA, una política de visión-lenguaje-acción que recibe la instrucción en lenguaje natural junto con la observación visual; la variante final (C3, batch 32, 12.000 pasos) se entrenó sobre 320 episodios y se ejecuta con `n_action_steps = 10`.
 
-El repositorio contiene dos familias de politicas. La primera es ACT (Action Chunking Transformer), un transformer que predice bloques de acciones de tamano K; el checkpoint final usa K=20 con ensemble temporal en la ejecucion, y se compara con una variante K=1 sin chunking. La segunda es SmolVLA, un modelo vision-language-action afinado desde `lerobot/smolvla_base`, con tres variantes de entrada LiDAR: A solo camara, B camara mas imagen top-down del LiDAR y C camara mas 30 valores de sector LiDAR concatenados al estado. La variante final es C con `n_action_steps = 5`.
-
-Los datos de entrenamiento son 209 episodios exitosos teleoperados (58.257 frames a 20 Hz), organizados en LeRobotDataset v3 con un sidecar `magni_episodes.jsonl` y `splits.json`: 125 episodios en `train` (106 layouts) y 84 en `train_multi` (84 layouts). El ACT se entreno hasta el paso 15.000; el SmolVLA se entreno en una Apple M4 con batch size 8 y 5.000 pasos por variante, aproximadamente 0,8 epocas sobre 50.334 frames de entrenamiento. La model card no documenta uso de RLHF ni DPO; se trata de aprendizaje supervisado por imitacion puro.
+Los datos de entrenamiento son 349 episodios teleoperados por humanos (91.329 fotogramas a 20 Hz), grabados en tres rondas: episodios 0–208 (primera entrega), 209–307 (v2, dirigida) y 308–348 (v3, dirigida). La partición de validación de 29 episodios es idéntica en las tres versiones. Se documentan estudios de ablación sobre tamaño de chunk (K = 1, 10, 20, 40), semilla, peso KL, resolución de imagen, demostraciones sin pausas y variantes de entrada LiDAR (solo cámara, cámara + imagen cenital del LiDAR, y una tercera variante C). No se menciona el uso de RLHF ni DPO.
 
 ## Capacidades
-
-- Navegacion a objetivo dirigida por lenguaje: conducir hasta la bandera de color nombrada en la instruccion, sin recibir la posicion del objetivo.
-- Percepcion multimodal: fusion de camara RGB de baja resolucion con LiDAR de 360 haces (variantes B y C de SmolVLA).
-- Prediccion de acciones en bloque (action chunking) con K=20 en ACT y ejecucion con horizonte deslizante o ensemble temporal.
-- Generalizacion a layouts de validacion no vistos (single-goal y multi-goal).
-- Ejecucion en bucle cerrado a 20 Hz sobre el robot fisico.
-- No soporta tool calling, function calling, agentes multi-paso ni generacion de texto libre; es una politica robotica, no un LLM conversacional.
+- Navegación robótica guiada por instrucción en lenguaje natural: el robot se desplaza hasta la bandera del color nombrado.
+- Control de un robot diferencial Magni a partir de cámara RGB frontal (160×120, fovy 90°), LiDAR de 360 haces (alcance máximo 4 m) y velocidades de rueda.
+- Aprendizaje por imitación con predicción de chunks de acciones (ACT) y ensamblado temporal.
+- Política de visión-lenguaje-acción (SmolVLA) que condiciona la acción en la instrucción textual.
+- Evaluación en bucle cerrado con métricas de éxito, colisión, timeout y SPL.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo de pensamiento (thinking mode), visión general o audio: no disponible; la visión se limita a la cámara del robot.
 
 ## Casos de uso
-
-- Navegacion de robot movil en almacen: el robot recibe la instruccion "ve a la bandera roja" y se desplaza usando camara y LiDAR, adecuado porque el modelo fue entrenado exactamente para esa tarea con 106 layouts distintos.
-- Investigacion docente en imitation learning: el repositorio sirve como referencia completa (demos, splits, curvas, evaluaciones) para reproducir un pipeline LeRobot de principio a fin.
-- Benchmark de variantes sensoriales: permite comparar el efecto de anadir LiDAR como imagen top-down (variante B) frente a valores de sector en el estado (variante C) con metricas de exito y colision.
-- Prototipado en hardware consumer: al haberse entrenado en una Apple M4 sin GPU NVIDIA, es un punto de partida realista para laboratorios con recursos limitados.
-- Base para fine-tuning en tareas de seguimiento de color: el checkpoint ACT K=20 puede reutilizarse como inicializacion para objetivos visuales similares.
-- Evaluacion de estrategias de ejecucion de chunking: los checkpoints K=20 permiten probar ensemble temporal, horizonte deslizante y bucle abierto con los mismos pesos.
+- Navegación autónoma a objetivos por color en interiores: el robot recibe una instrucción como "ve a la bandera roja" y la política SmolVLA o ACT genera las acciones de las ruedas a partir de la cámara y el LiDAR. Es adecuado porque las políticas están entrenadas específicamente para esa tarea con 349 episodios y evaluación en bucle cerrado.
+- Investigación en aprendizaje por imitación con LeRobot: el repositorio sirve como referencia reproducible para comparar ACT frente a SmolVLA con los mismos datos y métricas. Es adecuado porque incluye datasets, configuraciones, curvas de entrenamiento y resultados por episodio.
+- Estudio de ablación de entradas sensoriales: las variantes A (solo cámara), B (cámara + LiDAR cenital) y C permiten analizar el impacto del LiDAR en el éxito (43,7 % frente a 49,4 % en la comparativa documentada). Es adecuado para diseñar experimentos de fusión de sensores.
+- Desarrollo de políticas de chunking de acciones: los checkpoints con K = 1, 10, 20 y 40 permiten estudiar el efecto del tamaño de chunk en el éxito y la suavidad del movimiento. Es adecuado porque el repositorio documenta que K = 1 sin chunking obtiene un 0 % de éxito.
+- Docencia y formación en robótica: el material incluye datasets en formato LeRobotDataset v3, scripts de evaluación (`scripts/eval_policy.py`) y registros de experimentos. Es adecuado para prácticas de aprendizaje por imitación con hardware de bajo coste.
+- Evaluación de robustez en entornos con colisiones: las métricas de colisión (8,3 % en la política ACT final frente a 41,7 % en la primera entrega) permiten analizar el comportamiento en bucle cerrado. Es adecuado para estudiar la seguridad de políticas de navegación.
 
 ## Benchmarks y rendimiento
+Resultados en bucle cerrado sobre layouts de validación reservados.
 
-Task 3 - ACT (48 episodios, layouts single-goal):
+Tarea 3 – ACT (48 episodios, layouts de un solo objetivo):
 
-| Modelo / ejecucion | Exito [IC 95 %] | Colision | Timeout | SPL |
+| Modelo / ejecución | Éxito [IC 95 %] | Colisión | Timeout | SPL |
 |---|---|---|---|---|
-| K=20, ensemble temporal (final) | 56,2 % [42,3; 69,3] | 41,7 % | 2,1 % | 0,48 |
-| K=20, horizonte deslizante 10 | 54,2 % | 41,7 % | 4,2 % | 0,44 |
-| K=20, bucle abierto | 60,4 % | 35,4 % | 4,2 % | 0,54 |
-| K=1 (sin chunking) | 0 % | 0 % | 100 % | 0 |
+| K = 20 v2 (308 ep.), ensamblado temporal (final) | 77,1 % [63,5, 86,7] | 8,3 % | 14,6 % | 0,71 |
+| K = 20 v2, bucle abierto | 79,2 % [65,7, 88,3] | 8,3 % | 12,5 % | 0,71 |
+| K = 20 v2, horizonte deslizante 10 | 68,8 % [54,7, 80,1] | 12,5 % | 18,8 % | 0,63 |
+| K = 20 v3 (349 ep.), ensamblado temporal / bucle abierto / horizonte 10 | 72,9 % / 77,1 % / 75,0 % | 18,8 / 22,9 / 16,7 % | 8,3 / 0 / 8,3 % | 0,64 / 0,66 / 0,64 |
+| K = 20 (209 ep., primera entrega), ensamblado temporal | 56,2 % [42,3, 69,3] | 41,7 % | 2,1 % | 0,48 |
+| K = 20 (209 ep.), horizonte deslizante 10 | 54,2 % | 41,7 % | 4,2 % | 0,44 |
+| K = 20 (209 ep.), bucle abierto | 60,4 % | 35,4 % | 4,2 % | 0,54 |
+| K = 1 (sin chunking, 209 ep.) | 0 % | 0 % | 100 % | 0 |
 
-Task 4 - SmolVLA (87 episodios, single y multi-goal):
+Tarea 4 – SmolVLA (87 episodios, layouts de uno y varios objetivos):
 
-| Variante (entrada LiDAR) | n_action_steps | Exito [IC 95 %] | Single-goal | Multi-goal | Colision |
+| Variante (entrada LiDAR) | n_action_steps | Éxito [IC 95 %] | Un objetivo | Varios objetivos | Colisión |
 |---|---|---|---|---|---|
-| A - solo camara | 10 | 43,7 % [33,7; 54,1] | 60,4 % | 23,1 % | 50,6 % |
-| B - camara + imagen top-down | 10 | 49,4 % [39,2; 59,7] | 62,5 % | 33,3 % | 46,0 % |
-| C - camara + 30 sectores en estado | 10 | 54,0 % [43,6; 64,1] | 64,6 % | 41,0 % | 36,8 % |
-| C (final) | 5 | 57,5 % [47,0; 67,3] | 60,4 % | 53,8 % | 33,3 % |
-| C | 25 | 50,6 % [40,3; 60,8] | 43,8 % | 59,0 % | 36,8 % |
+| A – solo cámara | 10 | 43,7 % [33,7, 54,1] | 60,4 % | 23,1 % | 50,6 % |
+| B – cámara + imagen cenital LiDAR | 10 | 49,4 % [39,2, 59,7] | 62,5 % | 33,3 % | 46,0 % |
+
+La política final de la tarea 4 (C3, batch 32, 12.000 pasos, `n_action_steps = 10`) obtiene un 74,7 % de éxito. Los checkpoints intermedios de esa ejecución obtienen 64,4 % (6.000 pasos) y 73,6 % (9.000 pasos). La variante C3 con batch 8 obtiene 43,7 % y la ejecución C3 con 6.000 pasos (política final anterior) obtiene 62,1 %. No se dispone del resto de desgloses de la variante C en la información proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; el repositorio pesa 1,3 GB e incluye datasets y multiples checkpoints, por lo que el peso de un checkpoint individual es una fraccion de esa cifra.
-- GPU recomendadas: no especificadas en la model card; el entrenamiento se realizo en una Apple M4 sin GPU NVIDIA.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano reducido del checkpoint y la resolucion de entrada (160x120), aunque no se aportan mediciones.
-- Opciones de despliegue: scripts de LeRobot (`scripts/eval_policy.py`) con los checkpoints `task3_act/k20/best.pt` y `task4_smolvla/C/checkpoint_005000`; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a una politica robotica).
-- Latencia y throughput: control a 20 Hz; no se publican mediciones de latencia por inferencia.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 14,0 GB, pero incluye datasets, checkpoints y registros de múltiples ejecuciones, no solo pesos de una política.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: LeRobot con PyTorch (checkpoints `.pt`); el repo usa la librería `lerobot` y el script `scripts/eval_policy.py`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible. Se reportan tiempos de llegada al objetivo en la política ACT final (12,9 s con ensamblado temporal frente a 15,6 s en bucle abierto), pero no latencia por paso ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Exito en tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ACT K=20 (este repo) | no disponible | no disponible | 56,2 % (ensemble temporal) | MIT | Hugging Face |
-| SmolVLA C (este repo) | no disponible | no disponible | 57,5 % (n_action_steps=5) | MIT | Hugging Face |
-| `lerobot/smolvla_base` | no disponible | no disponible | no disponible (modelo base sin fine-tuning en esta tarea) | no disponible | Hugging Face |
-| ACT K=1 (este repo) | no disponible | no disponible | 0 % | MIT | Hugging Face |
+| Irzah/agentic-robotics-ex2 (ACT, K = 20 v2) | no disponible | no disponible | 77,1 % éxito en 48 episodios | MIT | Hugging Face, LeRobot |
+| Irzah/agentic-robotics-ex2 (SmolVLA, C3 12k) | no disponible | no disponible | 74,7 % éxito en 87 episodios | MIT | Hugging Face, LeRobot |
+| SmolVLA (política base) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ACT (implementación de referencia LeRobot) | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes en la información proporcionada para comparar con alternativas de la misma categoría (por ejemplo, políticas ACT o SmolVLA de otros autores) en parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
-
-- Tasa de exito moderada: el mejor resultado en bucle cerrado es 57,5 % en SmolVLA C y 56,2 % en ACT K=20; las colisiones superan el 33 % en todos los casos.
-- El ACT sin chunking (K=1) falla sistematicamente (100 % timeout), lo que evidencia dependencia critica del action chunking.
-- Entrenamiento corto: SmolVLA se entreno solo 5.000 pasos (aproximadamente 0,8 epocas) por variante, por lo que el modelo esta claramente infraentrenado.
-- Rendimiento sensible a `n_action_steps`: la variante C pasa de 43,8 % en single-goal con 25 pasos a 60,4 % con 5 pasos, lo que exige ajuste por tarea.
-- Resolucion de camara muy baja (160x120) y alcance LiDAR limitado a 4 m; el modelo no vera objetivos fuera de ese rango.
-- Entrenado en un unico tipo de robot (Magni diferencial) y en un entorno concreto; la transferencia a otras plataformas o entornos no esta validada.
-- No hay informacion sobre sesgos, idiomas de las instrucciones ni robustez ante iluminacion o texturas distintas.
-- Licencia MIT permite uso comercial, pero el autor no ofrece garantias ni soporte; los resultados proceden de una asignatura, no de una validacion industrial.
-- El repositorio mezcla datasets y checkpoints de comparacion; usar el checkpoint equivocado (por ejemplo `task3_act/k1`) produce fallos totales.
+- El modelo está entrenado para una tarea concreta (navegar a una bandera de color con el robot Magni) y no es un modelo de propósito general.
+- El éxito en layouts de varios objetivos es notablemente inferior: en SmolVLA, 23,1 % (variante A) y 33,3 % (variante B) frente a 60,4 % y 62,5 % en layouts de un solo objetivo.
+- Las tasas de colisión son elevadas en varias configuraciones (hasta 50,6 % en la variante A de SmolVLA y 41,7 % en la primera entrega de ACT).
+- El éxito depende fuertemente del modo de ejecución: K = 1 sin chunking obtiene un 0 % de éxito con 100 % de timeout.
+- Los intervalos de confianza son amplios debido al tamaño reducido de la validación (48 y 87 episodios).
+- Los idiomas soportados no están especificados; las instrucciones en lenguaje natural se han probado probablemente en un único idioma, no indicado.
+- La licencia MIT permite uso comercial, pero el modelo depende de hardware y sensores específicos del robot Magni y de la librería LeRobot.
+- No se documentan sesgos, riesgo de alucinación en el sentido de modelos de lenguaje, ni comportamiento fuera de la distribución de entrenamiento.
+- El repositorio incluye múltiples checkpoints de experimentos que no son políticas finales; usar el checkpoint incorrecto degrada el rendimiento (por ejemplo, 56,2 % frente a 77,1 % en ACT).
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Irzah/agentic-robotics-ex2
-- Checkpoint ACT: https://huggingface.co/Irzah/agentic-robotics-ex2/tree/main/task3_act/k20
-- Checkpoint SmolVLA: https://huggingface.co/Irzah/agentic-robotics-ex2/tree/main/task4_smolvla/C/checkpoint_005000
-- Modelo base SmolVLA: https://huggingface.co/lerobot/smolvla_base
-- Repositorio de codigo del grupo (TIK GitHub, carpeta `ex2_imitation_learning`): no disponible como URL directa en la informacion proporcionada
-- Paper de ACT (Action Chunking Transformer): no disponible en la informacion proporcionada
-- Paper de SmolVLA: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/Irzah/agentic-robotics-ex2
+- Checkpoint ACT final: https://huggingface.co/Irzah/agentic-robotics-ex2/tree/main/task3_act/k20_v2
+- Checkpoint SmolVLA final: https://huggingface.co/Irzah/agentic-robotics-ex2/tree/main/task4_smolvla/C3_batch32_12k/checkpoint_012000
+- Estudio ACT: https://huggingface.co/Irzah/agentic-robotics-ex2/blob/main/task3_act/ACT_STUDY.md
+- Repositorio de código del grupo (TIK, carpeta `ex2_imitation_learning`): no disponible como URL en la información proporcionada.

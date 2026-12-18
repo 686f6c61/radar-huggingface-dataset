@@ -5,7 +5,7 @@
   "author": "sumergoconicio",
   "url": "https://huggingface.co/sumergoconicio/Clairvoyance-2b",
   "created_at": "2026-12-08T08:42:18.000Z",
-  "updated_at": "2026-12-13T22:27:15.000Z",
+  "updated_at": "2026-12-18T11:12:26.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "any-to-any",
@@ -45,8 +45,6 @@
     "reasoning",
     "onnxruntime",
     "llama.cpp",
-    "mlx",
-    "mlx-vlm",
     "edge",
     "conversational",
     "custom_code",
@@ -75,7 +73,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 4,
+  "likes": 3,
   "downloads_30d": 3852,
   "trending_score": 0,
   "parameters": 2033460032,
@@ -86,7 +84,6 @@
   "base_model": "LiquidAI/LFM3-VL-2B",
   "formats": [
     "gguf",
-    "mlx",
     "onnx",
     "safetensors"
   ],

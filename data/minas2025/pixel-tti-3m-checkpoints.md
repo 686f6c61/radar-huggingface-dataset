@@ -2,78 +2,82 @@
 
 ## Resumen
 
-PixelForge-SOTA 3M es un conjunto de checkpoints intermedios de entrenamiento publicados en Hugging Face por el usuario minas2025. No se trata de un modelo liberado ni de una versión estable, sino de volcados automáticos del estado de un entrenamiento en curso, subidos cada 500 pasos. El propio autor advierte explícitamente de que el repositorio no debe instalarse ni usarse como paquete o librería, y de que el formato, los pesos y el código pueden romperse en cualquier momento.
+`minas2025/pixel-tti-3m-checkpoints` es un repositorio de checkpoints intermedios de un modelo de generacion de imagenes a partir de texto (pipeline `text-to-image`) publicado por el usuario `minas2025` en Hugging Face. El identificador sugiere un modelo de aproximadamente 3 millones de parametros ("3m") orientado a generacion pixel a pixel, aunque no hay documentacion tecnica que lo confirme.
 
-El nombre sugiere un modelo orientado a generación de imágenes ("pixel", "tti" podría interpretarse como text-to-image), aunque la model card no confirma la tarea, la arquitectura ni el pipeline. El repositorio ocupa 3,4 GB, un tamaño compatible con un modelo de difusión de tamaño moderado o con varios checkpoints parciales, pero no hay información que permita determinarlo con certeza.
+El repositorio ocupa 0,5 GB y su model card contiene unicamente la advertencia "DO NOT INSTALL. THIS IS UNFINISHED.", lo que indica que se trata de un trabajo en curso no apto para uso en produccion. No se ha publicado informacion sobre arquitectura, datos de entrenamiento, licencia efectiva ni resultados de evaluacion.
 
-Por su naturaleza (checkpoints WIP, cero descargas, cero likes, licencia "other" sin texto), este repositorio no es apto para evaluación comparativa ni para producción. Es relevante únicamente como material de seguimiento para quien esté interesado en el progreso del entrenamiento concreto de PixelForge-SOTA 3M, y siempre asumiendo que los artefactos son efímeros.
+Su relevancia actual es muy limitada: no hay descargas ni likes, y la ausencia de documentacion impide evaluar su calidad o idoneidad para cualquier caso de uso real. Se incluye en esta ficha por completitud, pero debe considerarse un artefacto experimental sin garantias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros totales | no disponible (el nombre sugiere ~3M, sin confirmar) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (sin texto de licencia publicado) |
-| Formato de pesos | no disponible (checkpoints de entrenamiento en bruto) |
+| Licencia | other (sin terminos especificados) |
+| Formato de pesos | no disponible (repositorio de 0,5 GB; probablemente safetensors o similar, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura del modelo. El nombre "PixelForge-SOTA 3M" y el sufijo "tti" apuntan a un sistema de generación de imágenes a partir de texto, pero no se confirma ni el tipo de red (difusión, transformer multimodal u otro) ni el número de parámetros. El sufijo "3M" podría referirse a millones de parámetros o a millones de pasos o muestras, sin que la model card lo aclare.
+No se ha publicado informacion sobre la arquitectura del modelo. El pipeline declarado (`text-to-image`) y el sufijo "pixel" del identificador apuntan a un modelo de difusion o autorregresivo para generacion de imagenes, pero no hay confirmacion en la model card ni en metadatos adicionales.
 
-Lo único documentado es el proceso de publicación: se suben checkpoints automáticamente cada 500 pasos de entrenamiento. No se indican el volumen de tokens o pares texto-imagen, la composición del dataset, ni si hubo etapas de ajuste fino, RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
+Tampoco existen datos sobre el corpus de entrenamiento, el numero de tokens o imagenes procesadas, el uso de tecnicas de ajuste (RLHF, DPO, fine-tuning supervisado) ni innovaciones tecnicas destacables. La unica informacion disponible es la advertencia del autor indicando que el trabajo esta inacabado.
 
 ## Capacidades
 
-- No se documentan capacidades funcionales del modelo en la información disponible.
-- No hay confirmación de generación de texto, código, matemáticas, visión ni audio.
-- No se indica soporte de tool calling ni de function calling.
-- No se indica soporte de agentes ni de razonamiento multi-paso.
-- No se documentan capacidades multilingües.
-- No se documenta ningún modo especial (thinking, visión, audio).
-- El propio autor advierte de que los checkpoints no son estables ni aptos para uso como librería.
+- Generacion de imagenes a partir de texto: es la unica capacidad implicita en el pipeline declarado (`text-to-image`), aunque no hay evidencia de que funcione correctamente dado el estado inacabado.
+- No hay informacion sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No hay informacion sobre modos especiales (thinking mode, vision, audio, edicion de imagen, inpainting, etc.).
 
 ## Casos de uso
 
-- Seguimiento de entrenamiento: descargar checkpoints sucesivos para inspeccionar la evolución de las pérdidas o de las muestras generadas, si el autor publica el código de entrenamiento correspondiente.
-- Investigación de dinámicas de entrenamiento: analizar cómo cambian los pesos entre pasos separados por 500 iteraciones en un mismo run.
-- Reproducción experimental: si en el futuro se publica la receta completa, estos checkpoints podrían servir para reanudar o comparar estados intermedios.
-- Auditoría de artefactos: verificar el formato real de los ficheros (3,4 GB en total) para entender qué convención de serialización usa el pipeline del autor.
-- Docencia sobre buenas prácticas de publicación: usar el repositorio como ejemplo de por qué no conviene publicar checkpoints WIP sin model card completa ni licencia redactada.
-- Ningún caso de uso en producción: el autor prohíbe explícitamente instalar o usar el repositorio como paquete, y no hay garantía de estabilidad, formato ni licencia comercial.
+Dado el estado inacabado del repositorio y la ausencia total de documentacion, no es posible recomendar casos de uso en produccion. A continuacion se enumeran escenarios teoricos que solo serian viables si el modelo se completase y documentase adecuadamente:
+
+- Prototipado de investigacion en generacion de imagenes de baja resolucion: un modelo de ~3M de parametros podria servir como banco de pruebas para experimentos academicos sobre difusion o modelos autorregresivos pixel a pixel, siempre que se documentase su arquitectura.
+- Educacion y aprendizaje: el codigo y los checkpoints podrian utilizarse en cursos para ilustrar el entrenamiento de modelos generativos pequenos, una vez completado el trabajo.
+- Experimentos de destilacion: como modelo estudiante de muy bajo coste computacional en pipelines de compresion de modelos de difusion mayores.
+- Pruebas de infraestructura de despliegue: validar pipelines de inferencia (por ejemplo, con `diffusers`) con un modelo minimo antes de escalar a modelos mayores.
+- Reproducibilidad de articulos: si el autor publicase un paper asociado, los checkpoints permitirian reproducir resultados.
+- Generacion de datasets sinteticos a pequena escala: en escenarios donde la calidad de imagen no sea critica y se priorice el coste computacional.
+
+En todos los casos, el uso requeriria que el autor completase el entrenamiento, publicase la arquitectura y aclarase la licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse arquitectura y número de parámetros.
+- VRAM estimada para inferencia: no disponible. Por el tamano del repositorio (0,5 GB) y el posible tamano de ~3M de parametros, cabria en cualquier GPU consumer, pero no hay confirmacion del tamano real de los pesos.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable con los datos aportados.
-- Opciones de despliegue: no disponible; el autor desaconseja cualquier uso como librería o paquete.
+- Compatibilidad con GPU consumer: probablemente si, dado el reducido tamano aparente, pero sin confirmar.
+- Opciones de despliegue: no disponible. El pipeline `text-to-image` sugiere compatibilidad potencial con `diffusers`, sin confirmar.
 - Latencia y throughput estimados: no disponible.
-- Almacenamiento: el repositorio completo ocupa 3,4 GB, lo que da una cota inferior del espacio en disco necesario para descargarlo.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables porque la información publicada no permite identificar la categoría, el tamaño ni la tarea del modelo.
+No disponible. No hay informacion suficiente sobre arquitectura, tamano real ni rendimiento para identificar modelos comparables de forma rigurosa.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pixel-tti-3m-checkpoints | no disponible (~3M segun nombre) | no disponible | no disponible | other | Hugging Face, sin descargas |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Checkpoints en progreso: no son una release estable; el formato, los pesos y el código pueden cambiar o romperse sin aviso.
-- Prohibición explícita del autor de instalar o usar el repositorio como paquete o librería.
-- Licencia "other" sin texto publicado: no hay base clara para uso comercial ni para redistribución.
-- Ausencia total de documentación sobre arquitectura, datos de entrenamiento, idiomas y evaluación.
-- Riesgo de sesgos y alucinaciones: no evaluable, al no existir información sobre el dataset ni sobre pruebas de calidad.
-- Cero descargas y cero likes en el momento de la consulta: sin validación por parte de la comunidad.
-- No apto para producción bajo ningún supuesto mientras el autor no publique una versión estable y una licencia redactada.
+- El autor indica explicitamente "DO NOT INSTALL. THIS IS UNFINISHED.": el modelo no esta terminado y no deberia instalarse ni desplegarse.
+- Ausencia total de documentacion tecnica: no se conocen arquitectura, datos de entrenamiento ni hiperparametros.
+- Licencia "other" sin terminos especificados: no se puede determinar si el uso comercial esta permitido.
+- Riesgo elevado de salidas de baja calidad o incoherentes dado el estado inacabado del entrenamiento.
+- Sin datos sobre sesgos, alucinaciones o limitaciones de idioma; al ser un modelo text-to-image, el sesgo relevante seria el de las imagenes generadas, no evaluado.
+- Cero descargas y cero likes: no hay evidencia de uso o validacion por parte de la comunidad.
+- Repositorio de checkpoints (posiblemente multiples iteraciones de entrenamiento): no se indica cual es el checkpoint "final" ni como seleccionarlo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/minas2025/pixel-tti-3m-checkpoints
-- No se han encontrado en la búsqueda web papers, blogs, repositorios de código ni demos adicionales asociados a este modelo.
+- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.

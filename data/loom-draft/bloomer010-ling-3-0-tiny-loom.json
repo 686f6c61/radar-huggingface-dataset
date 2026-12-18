@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/bloomer010-Ling-3.0-tiny-loom",
   "created_at": "2026-12-17T05:22:47.000Z",
-  "updated_at": "2026-12-17T05:22:49.000Z",
+  "updated_at": "2026-12-17T13:55:35.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 36,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,51 +2,50 @@
 
 ## Resumen
 
-`mradermacher/Qwen4-35B-A3B-Aoi-i1-GGUF` es una coleccion de cuantizaciones GGUF en formato imatrix (etiquetadas como `i1`) del modelo base `Kandandan/Qwen4-35B-A3B-Aoi`, una variante de la familia Qwen4 con arquitectura MoE (Mezcla de Expertos) de 35B parametros totales y 3B parametros activos por token. El modelo base esta orientado a conversacion multilingue (japones, ingles y otros idiomas) y presenta capacidades multimodales, segun las etiquetas de la model card.
+`mradermacher/Qwen4-35B-A3B-Aoi-i1-GGUF` es una coleccion de cuantizaciones GGUF con calibracion imatrix (metodo i1) del modelo base `Kandandan/Qwen4-35B-A3B-Aoi`, un modelo de la familia Qwen4 con arquitectura Mixture-of-Experts (MoE) de 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token. El autor de las cuantizaciones es mradermacher, que publica versiones comprimidas listas para su uso en llama.cpp, Ollama y otros motores compatibles con GGUF.
 
-El trabajo de cuantizacion lo firma mradermacher, un publicador conocido de cuantizaciones GGUF para llama.cpp. El repositorio ofrece 24 variantes de cuantizacion que van desde IQ1_S (20,8 GB) hasta Q6_K (52,0 GB), lo que permite ejecutar un modelo MoE de gran tamano en hardware de consumo mediante tecnicas de cuantizacion agresiva con matrices de importancia (imatrix).
+El modelo base esta etiquetado como multimodal, con soporte de japones, ingles y caracteres multilingues, y ha sido entrenado con tecnicas de RLVR (Reinforcement Learning with Verifiable Rewards). La licencia Apache 2.0 permite uso comercial sin restricciones adicionales. El interes practico de esta publicacion reside en que ofrece 25 variantes de cuantizacion desde 20,8 GB (IQ1_S) hasta 52,0 GB (Q6_K), lo que permite desplegar un MoE de 35B en GPUs de consumo con 24-48 GB de VRAM manteniendo un rendimiento razonable.
 
-La relevancia de esta publicacion radica en que facilita el despliegue local de un modelo MoE de ultima generacion con licencia Apache 2.0, algo poco comun en modelos de este tamano. El modelo base incorpora RLVR (Reinforcement Learning with Verifiable Rewards) segun las etiquetas, lo que sugiere un entrenamiento orientado a tareas verificables como matematicas o codigo.
+El repositorio ocupa 697,8 GB en total porque agrupa todas las variantes, pero el usuario solo necesita descargar el archivo GGUF correspondiente a la cuantizacion elegida. Los metadatos del Hub indican 56.376.690.560 parametros en los pesos completos, cifra superior a los 35B nominales del nombre, probablemente por la inclusion de componentes multimodales (proyector de vision) y embeddings.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mezcla de Expertos), transformer, multimodal (vision) |
-| Parametros totales | 56.376.690.560 (56,4B) segun metadatos del Hub; 35B segun el nombre del modelo |
-| Parametros activos | 3B (segun nombre "A3B") |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), multimodal |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); 35B nominales en el nombre |
+| Parametros activos | 3B (segun el sufijo A3B del nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_M, Q3_K_S, IQ3_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, ademas de fichero imatrix |
-| Idiomas soportados | Japones (ja), ingles (en), multilingue |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_M, Q3_K_S, IQ3_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (todas con calibracion imatrix i1) |
+| Idiomas soportados | japones (ja), ingles (en), multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado con imatrix); el modelo base en safetensors/transformers |
+| Formato de pesos | GGUF (cuantizado); pesos originales en safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `Kandandan/Qwen4-35B-A3B-Aoi` emplea una arquitectura de Mezcla de Expertos (MoE) con 35B parametros totales y aproximadamente 3B activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso de tamano equivalente. Las etiquetas indican que es un modelo multimodal (vision) y que se ha entrenado con RLVR (Reinforcement Learning with Verifiable Rewards), una tecnica de refuerzo que utiliza recompensas verificables automaticamente, tipica de entrenamientos orientados a razonamiento y tareas con respuesta comprobable.
+La arquitectura es un transformer Mixture-of-Experts con 35.000 millones de parametros totales y 3.000 millones activos por token, lo que reduce el coste computacional de inferencia a niveles cercanos a un modelo denso de 3B. El modelo base incorpora componentes multimodales, segun los tags `multimodal` y la mencion a `mmproj` en la model card. El entrenamiento incluye RLVR, una tecnica de refuerzo con recompensas verificables que suele emplearse para mejorar razonamiento y matemáticas en modelos de la familia Qwen.
 
-La model card del autor de la cuantizacion no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO adicionales. Las cuantizaciones `i1` de mradermacher se generan con matrices de importancia (imatrix) que ponderan la precision de cada tensor segun su impacto en la perplejidad, lo que permite obtener cuantizaciones de baja precision (IQ2, IQ3) con perdida de calidad menor que las cuantizaciones estaticas equivalentes.
+Las cuantizaciones de este repositorio emplean el metodo `i1` de mradermacher, que combina cuantizacion ponderada con un fichero imatrix (matriz de importancia) generado a partir de datos de calibracion. El fichero imatrix se incluye en el repositorio (0,5 GB) para que otros usuarios puedan generar sus propias cuantizaciones. El autor indica que las variantes IQ suelen ser preferibles a las K de tamano similar, y que Q4_K_S es el punto optimo entre tamano, velocidad y calidad, mientras que Q4_K_M es la opcion recomendada para uso general.
 
 ## Capacidades
 
-- Generacion de texto conversacional en japones, ingles y otros idiomas (multilingue).
-- Razonamiento y tareas verificables gracias al entrenamiento con RLVR.
-- Capacidades multimodales (vision): el autor indica que es un modelo de vision y que los ficheros `mmproj` estan en el repositorio estatico.
-- Soporte de conversacion multi-turno (etiqueta `conversational`).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
-- Modo de pensamiento (thinking): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en japones, ingles y otros idiomas multilingues.
+- Capacidades multimodales (procesamiento de imagen) segun los tags del modelo base; el soporte efectivo depende de que el motor GGUF cargue el proyector correspondiente.
+- Razonamiento mejorado mediante entrenamiento con RLVR, orientado a tareas verificables como matematicas y logica.
+- Arquitectura MoE que permite throughput alto con coste por token bajo (3B activos).
+- Compatibilidad con endpoints y librerias del ecosistema transformers y llama.cpp.
+- Soporte de cuantizacion agresiva hasta IQ1_S, lo que facilita despliegue en hardware limitado.
+- No se documenta explicitamente soporte de tool calling, function calling ni modo agente en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente en japones e ingles: el modelo puede gestionar conversaciones multi-turno en ambos idiomas gracias a su entrenamiento multilingue y su etiqueta `conversational`, desplegandose en local con llama.cpp o Ollama mediante las cuantizaciones Q4_K_M (37 GB).
-- Asistente de vision por computador en local: al ser un modelo multimodal con ficheros `mmproj`, puede emplearse para descripcion de imagenes, extraccion de informacion de documentos escaneados o moderacion de contenido visual en entornos con requisitos de privacidad.
-- Razonamiento verificable en entornos educativos: el entrenamiento con RLVR lo hace adecuado para tutoria de matematicas o resolucion de problemas con comprobacion automatica de respuestas.
-- Despliegue en hardware de consumo: las cuantizaciones IQ2/IQ3 (22-31 GB) permiten ejecutar el modelo en GPUs de 24 GB como la RTX 4090 o en configuraciones con memoria unificada, algo inviable con el modelo en precision completa.
-- Generacion de codigo asistida en IDE local: la arquitectura MoE con 3B parametros activos reduce la latencia por token, lo que facilita su integracion en asistentes de codigo con requisitos de respuesta interactiva.
-- Investigacion sobre cuantizacion extrema: el repositorio incluye 24 variantes y el fichero imatrix, lo que lo convierte en un banco de pruebas para estudiar el compromiso entre tamano, velocidad y calidad en modelos MoE.
-- Procesamiento de documentos multilingues en pipelines internos: con licencia Apache 2.0 y formato GGUF, puede integrarse en servidores sin GPU dedicada mediante llama.cpp.
+- Atencion al cliente en japones e ingles: el modelo maneja conversaciones multi-turno en ambos idiomas y, al ser MoE con 3B activos, permite servir muchas peticiones concurrentes en una sola GPU.
+- Despliegue en estaciones de trabajo con GPU de consumo: la variante Q4_K_M (37,0 GB) cabe en una RTX 4090 de 24 GB solo con offload parcial a CPU, pero Q3_K_M (30,1 GB) o IQ3_M (28,2 GB) permiten un equilibrio razonable con 24 GB de VRAM y RAM del sistema.
+- Procesamiento de documentos con imagenes: el componente multimodal permite extraer informacion de capturas, formularios o diagramas en flujos de digitalizacion, siempre que el motor cargue el proyector mmproj.
+- Generacion de codigo y asistencia tecnica en entornos con recursos limitados: la cuantizacion Q4_K_S (35,3 GB) ofrece un compromiso de calidad aceptable para autocompletado y explicacion de codigo en ingles.
+- Investigacion sobre cuantizacion y evaluacion de calidad: el repositorio incluye 25 variantes y el fichero imatrix, lo que permite comparar perplejidad y calidad entre esquemas IQ y K sobre el mismo modelo base.
+- Razonamiento matematico y logico en entornos educativos: el entrenamiento RLVR del modelo base lo hace adecuado para tutoria automatica de problemas verificables, con la ventaja de un coste de inferencia bajo.
+- Prototipado rapido con Ollama o llama.cpp: la disponibilidad de GGUF listo para usar permite probar el modelo en minutos sin necesidad de infraestructura de servidores dedicados.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +53,48 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (segun cuantizacion): IQ1_S ~20,8 GB; IQ2_M ~25,0 GB; IQ3_M ~28,2 GB; Q4_K_S ~35,3 GB; Q4_K_M ~37,0 GB; Q5_K_M ~41,9 GB; Q6_K ~52,0 GB. Hay que sumar overhead de contexto KV cache.
-- GPU recomendadas: A100 80 GB o H100 para cuantizaciones Q5/Q6 con contexto largo; A100 40 GB o RTX 6000 Ada para Q4_K_M; RTX 4090 (24 GB) solo con cuantizaciones IQ1/IQ2 y contexto reducido.
-- Cabe en consumer GPU: si, en RTX 4090 (24 GB) con IQ1_S/IQ1_M/IQ2_XXS/IQ2_XS y contexto limitado; en GPUs de 32 GB (RTX 5090 si disponible) con IQ3/IQ4_XS.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Para el modelo base en transformers: vLLM o TGI (no confirmado para esta arquitectura).
-- Latencia y throughput estimados: no disponible. Al ser MoE con 3B activos, el throughput por token deberia ser superior al de un denso de 35B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia (tamano del fichero GGUF mas overhead de contexto y KV cache):
+  - IQ1_S (20,8 GB): ~22-24 GB de VRAM.
+  - IQ2_M (25,0 GB): ~26-28 GB.
+  - IQ3_M (28,2 GB): ~30-32 GB.
+  - Q4_K_S (35,3 GB): ~37-39 GB.
+  - Q4_K_M (37,0 GB, recomendada): ~39-41 GB.
+  - Q6_K (52,0 GB): ~54-56 GB.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB, RTX A6000 48 GB para cuantizaciones medias y altas; RTX 4090 24 GB solo con cuantizaciones IQ2/IQ3 y offload parcial a CPU.
+- Cabe en GPU de consumo: si, en RTX 4090 24 GB con IQ2_XXS (22,8 GB) o IQ2_XS (23,8 GB) y contexto corto; en RTX 3090 24 GB en condiciones similares. Para Q4_K_M se requiere una GPU de 48 GB o configuracion multi-GPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF como llama-cpp-python. No se documenta soporte de vLLM ni TGI para GGUF en la informacion disponible.
+- Latencia y throughput: no disponibles. Al ser MoE con 3B activos, se espera throughput alto por token generado en comparacion con un denso de 35B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Aoi (i1-GGUF) | 56,4B totales / 3B activos | no disponible | Apache 2.0 | GGUF | Multimodal, RLVR, japones/ingles |
-| Modelo base Kandandan/Qwen4-35B-A3B-Aoi | 56,4B totales / 3B activos | no disponible | Apache 2.0 | safetensors | Precision completa |
-| Cuantizaciones estaticas mradermacher/Qwen4-35B-A3B-Aoi-GGUF | 56,4B totales / 3B activos | no disponible | Apache 2.0 | GGUF | Incluye mmproj para vision |
-| Otros MoE de ~30-50B (p. ej. familia Qwen3-MoE) | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Aoi (este) | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF y safetensors |
+| Qwen3-30B-A3B | 30B totales / 3B activos | 32K-128K (segun variante) | Apache 2.0 | GGUF y safetensors |
+| Mixtral 8x7B | 46,7B totales / 12,9B activos | 32K | Apache 2.0 | GGUF y safetensors |
+| DeepSeek-V2-Lite | 15,7B totales / 2,4B activos | 32K | MIT | GGUF y safetensors |
+
+La comparativa se basa en caracteristicas publicas de modelos MoE de tamano similar; no hay datos de rendimiento comparado para este modelo concreto en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones IQ1/IQ2 (20-25 GB) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality". Para produccion se recomienda Q4_K_M o superior.
-- El repositorio pesa 697,8 GB en total por incluir todas las variantes; hay que descargar solo el fichero GGUF deseado.
-- Los ficheros `mmproj` para vision no estan en este repositorio, sino en el repositorio estatico enlazado; sin ellos no funcionan las capacidades multimodales.
-- No hay informacion sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad del modelo base.
-- La longitud de contexto no esta documentada en la informacion disponible, lo que impide planificar despliegues con ventanas largas.
-- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), el modelo base puede tener terminos adicionales no reflejados aqui; conviene revisar la model card de `Kandandan/Qwen4-35B-A3B-Aoi`.
-- El modelo esta especialmente optimizado para japones e ingles; el rendimiento en castellano no esta documentado.
-- Los metadatos del Hub indican 56,4B parametros totales frente a los 35B del nombre, discrepancia que debe verificarse antes de dimensionar hardware.
+- No se han publicado resultados de benchmarks, por lo que la calidad real del modelo base es desconocida y debe evaluarse antes de usarlo en produccion.
+- Las cuantizaciones por debajo de Q3 (IQ1, IQ2, Q2_K) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- El modelo esta orientado a japones e ingles; el rendimiento en castellano no esta documentado y podria ser inferior.
+- El soporte multimodal en GGUF depende del proyector mmproj, que no aparece listado en los ficheros del repositorio; puede requerir descarga adicional del modelo base.
+- La longitud de contexto no esta indicada, lo que impide planificar tareas de contexto largo sin consultar el modelo base.
+- Riesgo de alucinacion no cuantificado; al ser un modelo conversacional sin benchmarks publicados, conviene validar salidas en dominios sensibles.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base es de terceros (`Kandandan/Qwen4-35B-A3B-Aoi`) y conviene verificar su procedencia y terminos antes de redistribuir.
+- El repositorio ocupa 697,8 GB; descargar el repo completo es innecesario y conviene seleccionar solo el fichero GGUF deseado.
 
 ## Enlaces
 
-- Repositorio GGUF (esta ficha): https://huggingface.co/mradermacher/Qwen4-35B-A3B-Aoi-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Aoi-i1-GGUF
 - Modelo base: https://huggingface.co/Kandandan/Qwen4-35B-A3B-Aoi
-- Cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Qwen4-35B-A3B-Aoi-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#Qwen4-35B-A3B-Aoi-i1-GGUF
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Aoi-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Qwen4-35B-A3B-Aoi-i1-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Preguntas frecuentes y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

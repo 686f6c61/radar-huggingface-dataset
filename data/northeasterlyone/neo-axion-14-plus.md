@@ -2,92 +2,97 @@
 
 ## Resumen
 
-Neo Axion 14 Plus es un modelo de síntesis de voz (text-to-speech) centrado en turco, desarrollado por Northeasterly One. Se presenta como la fase 2 (52k) de la familia Neo Axion y su objetivo es convertir texto turco en audio natural de 24 kHz con control de estilo, énfasis y sonidos paralingüísticos. Es relevante porque cubre una laguna real: la mayoría de los TTS de alta calidad no tratan bien la morfología aglutinante, la armonía vocálica ni las convenciones de lectura de números, horas y moneda del turco, y este modelo incorpora módulos específicos (NeoNorm v2, NeoG2P v6) para resolverlo.
+Neo Axion 14 Plus es un modelo de síntesis de voz (text-to-speech) en turco desarrollado por Northeasterly One, identificado como la versión «Faz 2, 52k» de la familia Neo Axion. El modelo convierte texto turco en audio a 24 kHz con una única voz (la de «Neo», entrenada a partir de grabaciones propias del autor con su consentimiento) y soporta tres estilos de habla (`normal`, `neşeli`, `enerjik`) más un modo automático que infiere la emoción del texto.
 
-La arquitectura se basa en StyleTTS 2 (arXiv:2306.07691) pero con una implementación propia: no contiene pesos de terceros. El paquete suma 199,8 M de parámetros (según safetensors) repartidos entre el modelo acústico NeoStyle (104,0 M), dos copias de Neo-BERT (46,2 M cada una), un modelo de pausas B2 (1,0 M) y un limpiador de ruido NeoTemiz (2,2 M). El repositorio ocupa 0,8 GB y se distribuye en formato safetensors para PyTorch.
+La arquitectura declarada en las etiquetas es StyleTTS2, un modelo acústico no autorregresivo con generador neuronal de voz denominado NeoStyle. El autor indica que todos los componentes —modelo acústico, generador de voz, Neo-BERT, modelo de pausas, limpiador de ruido y conversor de fonemas turcos— se entrenaron o escribieron con datos propios, sin pesos de terceros. El repositorio pesa 0,8 GB y los metadatos del Hub registran 199.809.301 parámetros.
 
-La relevancia actual viene también de su licencia: el modelo se publicó inicialmente con Neo Axion OpenRAIL-M (uso comercial permitido) y el 13 de noviembre de 2026 pasó a la licencia Neo Axion Beta (no comercial) v1.0, con atribución obligatoria, hasta que se aclare la situación de un corpus de texto usado en el entrenamiento. Es, por tanto, un modelo experimental y no apto para producción comercial en su estado actual.
+Su relevancia radica en ser un TTS específicamente diseñado para las particularidades del turco (lectura de números, horas, fechas, porcentajes, moneda, teléfonos y abreviaturas, además de vocales largas), con licencia OpenRAIL-M que permite uso comercial con atribución. El modelo está publicado con 34 descargas y 2 «likes» en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS 2 (implementación propia, NeoStyle): codificador de texto, codificadores de estilo, predictor de prosodia (duración, tono, energía), decodificador AdaIN y generador neuronal tipo HiFi-GAN con fuente NSF |
-| Parametros totales | 199.809.301 (199,8 M) según safetensors |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; procesa texto por tramos, sin ventana declarada) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en precisión de entrenamiento; no se documentan variantes GGUF/INT8) |
-| Idiomas soportados | turco (tr) |
-| Licencia | neo-axion-beta-nc (Neo Axion Beta License, no comercial, con atribución obligatoria) |
+| Arquitectura | StyleTTS2 (modelo acústico no autorregresivo) + generador neuronal de voz NeoStyle |
+| Parametros totales | 199.809.301 (metadatos del Hub) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Turco (`tr`) |
+| Licencia | OpenRAIL (Neo Axion OpenRAIL-M 1.0, uso comercial permitido con atribución obligatoria) |
 | Formato de pesos | safetensors (librería PyTorch) |
+| Frecuencia de muestreo | 24 kHz |
+| Sonoridad / pico | -18 LUFS, pico real ≤ -1 dBTP |
+| Estilos de voz | `normal`, `neşeli`, `enerjik`, `oto` (automático por emoción del texto) |
+| Tamaño del repositorio | 0,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El pipeline es explícito y modular: el texto pasa por NeoNorm v2 (normalización de números, horas, fechas, porcentajes, moneda, teléfonos y abreviaturas), después por NeoG2P v6 (conversión grafema-fonema con vocales largas y marcado de énfasis), luego por el modelo B2 de pausas y comas, y a continuación por Neo-BERT, que aporta contexto, énfasis y emoción. La parte acústica, NeoStyle, combina un codificador de texto, codificadores de estilo (timbre y prosodia), un predictor de prosodia (duración, tono, energía) y un decodificador AdaIN seguido de un vocoder tipo HiFi-GAN con fuente NSF, filtro Snake y filtrado en frecuencia; la salida se normaliza a 24 kHz, -18 LUFS y pico real ≤ -1 dBTP.
+El modelo sigue la arquitectura StyleTTS2, referenciada en las etiquetas del repositorio con el identificador arXiv 2306.07691. Se trata de un sistema TTS de dos etapas: un modelo acústico que predice representaciones intermedias a partir del texto y un generador neuronal (NeoStyle) que sintetiza la forma de onda final. El pipeline incluye componentes auxiliares propios: Neo-BERT para representaciones textuales, un modelo de pausas, un limpiador de ruido y un conversor de fonemas turcos, además de NeoNorm para la normalización de números, horas, fechas, porcentajes, moneda, teléfonos y abreviaturas.
 
-El entrenamiento se hizo desde cero en un piloto de aproximadamente 10 horas de audio, con alineador, NeoSLM (entendimiento de voz en turco, sustituto propio de WavLM) y vocoder entrenados por separado. En la fase de discriminación se usaron varios jueces que no se incluyen en el paquete (MPD, MRD, MS-SB-CQT, wavelet, STFT complejo, armónico, juez de prosodia y NeoSLM+). La voz única del modelo procede de grabaciones del propio autor con su consentimiento. No se documentan en la información disponible el número total de tokens, la composición exacta del dataset ni si hubo RLHF o DPO.
+El autor declara que no se emplearon pesos de terceros y que el entrenamiento se realizó con datos propios. La voz única del modelo se aprendió a partir de grabaciones del propietario con su permiso explícito. No se proporcionan en la información disponible el número de tokens, horas de audio, composición del dataset ni si se aplicaron técnicas de RLHF o DPO, por lo que esos datos deben considerarse no disponibles. La model card menciona que una parte de los textos de entrenamiento provino de un corpus intermedio filtrado cuya licencia estuvo en revisión entre el 13 de noviembre y el 17 de diciembre de 2026; el titular concedió permiso escrito de uso comercial el 17 de noviembre de 2026 y añadió licencia MIT a la ficha del dataset el 18 de noviembre de 2026.
 
 ## Capacidades
 
-- Síntesis de voz en turco a 24 kHz con salida float32 y frecuencia de muestreo fija de 24000.
-- Control de estilo: `normal`, `neşeli` (alegre), `enerjik` (enérgico) y `oto` (selección automática de emoción a partir del texto).
-- Énfasis léxico mediante asteriscos: `*kelime*` resalta la palabra indicada.
-- Sonidos paralingüísticos insertables en el texto: `[gülme]`, `[gülerek]`, `[hmm]`, `[iç çekme]`, `[kahkaha]`, `[kıkırdama]`, `[soru-hı]`, `[şaşırma-a]`, `[şaşırma-o]`, `[şaşırma-vay]`.
-- Lectura correcta de números, horas, fechas, porcentajes, moneda, teléfonos y abreviaturas mediante NeoNorm v2.
-- Manejo de vocales largas del turco ("haa-rika") en la conversión fonética.
-- Control de semilla (`tohum`): la misma semilla produce la misma locución; semillas distintas generan variaciones naturales pequeñas.
-- Ajuste fino de velocidad de habla, fuerza del énfasis y melodía de párrafo a través de `tts.say(...)`.
-- No dispone de tool calling, function calling, razonamiento multi-paso ni capacidades de agente: es un modelo puramente generativo de audio.
-- No soporta visión, audio de entrada ni otros idiomas distintos del turco.
+- Síntesis de voz en turco a 24 kHz con una única voz («Neo»).
+- Tres estilos de habla seleccionables (`normal`, `neşeli`, `enerjik`) y modo automático (`oto`) que elige el estilo a partir de la emoción detectada en el texto.
+- Marcado de énfasis en línea mediante asteriscos alrededor de una palabra (`*kelime*`).
+- Inserción de sonidos intermedios mediante etiquetas entre corchetes: `[gülme]`, `[gülerek]`, `[hmm]`, `[iç çekme]`, `[kahkaha]`, `[kıkırdama]`, entre otras.
+- Normalización de texto turco: números, horas, fechas, porcentajes, moneda, teléfonos, abreviaturas y vocales largas (por ejemplo, «haa-rika»).
+- Control de reproducibilidad mediante semilla (`tohum`): la misma semilla produce la misma locución y semillas distintas introducen variaciones naturales pequeñas.
+- Ajuste fino de parámetros de síntesis a través de `tts.say(...)` (velocidad de habla, fuerza del énfasis, melodía de párrafo, etc.).
+- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada; el modelo es exclusivamente text-to-speech.
 
 ## Casos de uso
 
-- Audiolibros y narración en turco: el control de melodía de párrafo y de énfasis permite dar entonación natural a textos largos, y la normalización de números y fechas evita lecturas erróneas en pasajes con cifras.
-- Asistentes de voz para aplicaciones turcas: la latencia de un modelo de 200 M y la posibilidad de fijar semilla permiten respuestas reproducibles en pruebas y demos interactivas.
-- Accesibilidad: conversión de artículos, documentos y avisos a audio para usuarios con discapacidad visual, aprovechando la lectura correcta de moneda, horas y abreviaturas.
-- Prototipado de interfaces conversacionales: los estilos `neşeli` y `enerjik` y los sonidos `[gülme]` o `[hmm]` permiten construir personajes con expresividad sin grabar un actor de voz.
-- Investigación en TTS para lenguas aglutinantes: el código de NeoG2P v6 y NeoNorm v2 sirve como referencia para estudiar el tratamiento de morfología y armonía vocálica en turco.
-- Contenido educativo y material de e-learning: generación de locuciones para cursos, con velocidad ajustable y énfasis en términos clave.
-- Pruebas de calidad y evaluación de prosodia: el parámetro de semilla y los estilos permiten generar variantes controladas para comparar métricas subjetivas y objetivas.
+- Audiolibros y narración de contenido editorial en turco: el modelo lee texto largo con normalización automática de números, fechas y abreviaturas, y permite marcar énfasis con asteriscos para reproducir la intención del autor en pasajes concretos.
+- Asistentes de voz y atención al cliente: al ser un TTS puro con salida a 24 kHz y sonoridad normalizada a -18 LUFS, se integra como etapa final de un pipeline de diálogo (ASR + LLM + TTS) para responder al usuario en turco con una voz consistente.
+- Generación de avisos y notificaciones automatizadas: el modo `oto` selecciona el estilo según la emoción del texto, lo que permite producir mensajes informativos en estilo `normal` y mensajes promocionales o de alerta en estilo `enerjik` sin intervención manual.
+- Accesibilidad y lectura de pantalla: la normalización de horas, porcentajes, moneda y teléfonos cubre los casos que más fallan en lectores de pantalla genéricos, y la API por semilla permite reproducir exactamente una locución ya validada.
+- Doblaje y locución para vídeo corto: los estilos `neşeli` y `enerjik`, junto con sonidos intermedios como `[gülme]` o `[kahkaha]`, permiten generar locuciones con matices expresivos para piezas de marketing o redes sociales.
+- Prototipado de interfaces conversacionales: la instalación vía `pip install neo-axion` y la API `neo_axion.konus(...)` permiten integrar el modelo en prototipos en pocas líneas, con selección automática de la versión más reciente mediante `model="son"`.
+- Sistemas de megafonía o anuncios en espacios públicos: la salida normalizada a -18 LUFS con pico ≤ -1 dBTP reduce la necesidad de post-procesado de nivel antes de emitir por altavoces.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas objetivas como MOS, CMOS, WER de ASR sobre la salida ni comparaciones numéricas con otros sistemas TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 199,8 M de parámetros en safetensors y un repositorio de 0,8 GB, la huella en memoria es del orden de 1-2 GB en FP32, incluyendo buffers del vocoder y del codificador de estilo.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el código usa GPU automáticamente si está disponible (`device=None`).
-- Cabe en GPU de consumo: sí, previsiblemente en GTX 1650, RTX 3050, RTX 4060 y superiores; también puede ejecutarse en CPU, aunque con mayor latencia.
-- Opciones de despliegue: el paquete se usa con PyTorch y el módulo `neo_tts` (`NeoTTS`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo TTS de este tipo. Existe un Space de Hugging Face para probarlo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 199,8 millones de parámetros en precisión completa (fp32), los pesos ocupan aproximadamente 0,8 GB, por lo que la inferencia cabe holgadamente en GPU de consumo; el consumo adicional depende del generador de voz y de los componentes auxiliares (Neo-BERT, modelo de pausas, limpiador de ruido), cuyo tamaño no se detalla.
+- GPU recomendadas: no se especifican modelos concretos. La librería `NeoTTS` detecta GPU automáticamente (`device=None` usa GPU si está disponible) y puede ejecutarse en CPU.
+- GPU de consumo: por el tamaño del repositorio (0,8 GB) y el número de parámetros, es razonable esperar que quepa en tarjetas de consumo con 4-8 GB de VRAM, aunque el fabricante no publica requisitos mínimos verificados.
+- Opciones de despliegue: paquete Python `neo-axion` (PyPI) o `northeasterlyone` (familia completa), con CLI `neo-axion konus "texto" -m 14-plus -o salida.wav`; carga directa desde el repositorio de Hugging Face con `snapshot_download` y la clase `NeoTTS`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de este tipo.
+- Latencia y throughput estimados: no disponibles. La model card no publica tiempos de síntesis ni factor de tiempo real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Neo Axion 14 Plus | 199,8 M | no disponible | turco | Neo Axion Beta NC (no comercial, atribución) | Hugging Face, safetensors, Space de demo |
-| StyleTTS 2 (referencia académica) | no disponible en la información | no disponible | inglés principalmente | MIT (según el paper original) | Repositorio académico |
-| XTTS v2 (Coqui) | no disponible en la información | no disponible | multilingüe | Coqui Public Model License (no comercial) | Hugging Face |
-| Piper TTS | no disponible en la información | no disponible | multilingüe, incluye turco | MIT | GitHub, ONNX |
+No se han proporcionado datos de benchmarks ni comparativas oficiales con otros sistemas TTS en la información disponible. La tabla siguiente recoge únicamente los atributos declarados del modelo frente a categorías genéricas de TTS, sin cifras de rendimiento:
 
-La comparación con alternativas es limitada porque la información proporcionada no incluye sus especificaciones numéricas; los datos de StyleTTS 2, XTTS v2 y Piper son de conocimiento general y deben verificarse en sus fuentes antes de usarse en una decisión técnica.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Rendimiento |
+|---|---|---|---|---|---|
+| Neo Axion 14 Plus | 199.809.301 | No disponible (TTS) | Turco | OpenRAIL-M (comercial con atribución) | No disponible |
+| StyleTTS2 (referencia de arquitectura) | No disponible | No disponible (TTS) | Inglés principalmente | MIT (según el paper original) | No disponible en esta ficha |
+| Otros TTS turcos open source | No disponible | No disponible (TTS) | Turco | Variable | No disponible |
+
+No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Licencia no comercial: la Neo Axion Beta License v1.0 prohíbe el uso comercial hasta que se aclare la licencia del corpus de texto usado en el entrenamiento; la atribución es obligatoria.
-- Cambio de licencia retroactivo: el modelo se publicó con OpenRAIL-M y pasó a no comercial el 13 de noviembre de 2026, lo que afecta a despliegues planificados con la licencia anterior.
-- Una sola voz: el timbre está ligado a las grabaciones del autor; no hay clonación de voz ni selección de hablante.
-- Solo turco: no se ha entrenado ni evaluado en otros idiomas, y la información no reporta calidad fuera del turco.
-- Riesgo de alucinación acústica: como todo TTS generativo, puede producir artefactos, prosodia incorrecta o pronunciaciones erróneas en palabras poco frecuentes, nombres propios y extranjerismos.
-- Sesgos: al derivar de un único hablante y de un corpus limitado (unas 10 horas en el piloto), el modelo puede reflejar el registro, acento y estilo del autor, y no está documentada la diversidad dialectal del turco.
-- Uso responsable: la licencia prohíbe suplantar a personas reales sin consentimiento, fraudes y presentar el audio como palabras de una persona real; los audios generados deben identificarse como sintéticos.
-- Estado beta: no hay benchmarks publicados, ni latencias, ni estudios de robustez, por lo que no es recomendable para producción sin una evaluación propia.
-- Sin soporte documentado de cuantización: no se ofrecen variantes GGUF, ONNX ni INT8, lo que limita el despliegue en entornos con requisitos estrictos de memoria.
+- Una sola voz: el modelo solo reproduce la voz «Neo»; no soporta clonación de voz ni selección entre múltiples hablantes.
+- Un solo idioma: únicamente turco (`tr`); no se declara soporte para otros idiomas.
+- Riesgo de alucinación y artefactos: no se publican métricas de calidad (MOS, WER) ni análisis de errores de pronunciación; la calidad en textos atípicos (siglas poco frecuentes, nombres propios extranjeros) no está verificada.
+- Restricciones de licencia: la licencia Neo Axion OpenRAIL-M 1.0 permite uso comercial pero exige atribución. El uso responsable prohíbe suplantar a personas reales sin consentimiento, fraudes, contenido engañoso y presentar las salidas como palabras de una persona real. Las salidas deben identificarse como generadas por inteligencia artificial.
+- Historial de licencia: entre el 13 de noviembre y el 17 de diciembre de 2026 el modelo estuvo bajo licencia experimental no comercial por la situación legal de un corpus intermedio; aunque el autor declara el problema resuelto, conviene conservar la documentación de atribución (`ATIF.md`) por si se requiere trazabilidad.
+- Dependencia de componentes propios: el pipeline incluye Neo-BERT, modelo de pausas, limpiador de ruido y conversor de fonemas cuyas características, tamaño y licencias individuales no se detallan en la información disponible.
+- Ausencia de benchmarks: no hay evidencia publicada de rendimiento comparativo, lo que dificulta la evaluación objetiva frente a alternativas antes de desplegar en producción.
+- Repositorio con adopción baja (34 descargas, 2 «likes»): el soporte comunitario y la validación por terceros son limitados.
+- El paquete Python se distribuye bajo licencia MIT, pero los pesos del modelo se rigen por la licencia OpenRAIL-M de la model card; es necesario revisar ambas por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/northeasterlyone/neo-axion-14-plus
-- Demo (Space): https://huggingface.co/spaces/northeasterlyone/neo-axion-14-plus
-- Paper de referencia StyleTTS 2: https://arxiv.org/abs/2306.07691
-- Licencia del modelo: https://huggingface.co/northeasterlyone/neo-axion-14-plus/blob/main/LICENSE
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/northeasterlyone/neo-axion-14-plus
+- Paper de referencia de la arquitectura StyleTTS2: https://arxiv.org/abs/2306.07691
+- Documento de atribución: https://huggingface.co/northeasterlyone/neo-axion-14-plus/blob/main/ATIF.md
+- Licencia: https://huggingface.co/northeasterlyone/neo-axion-14-plus/blob/main/LICENSE
+- Ejemplos de audio: https://huggingface.co/northeasterlyone/neo-axion-14-plus/tree/main/ornekler

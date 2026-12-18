@@ -2,83 +2,85 @@
 
 ## Resumen
 
-HlinenaGPT es un modelo de lenguaje conversacional publicado en Hugging Face por el usuario UMATFanclub bajo licencia Apache 2.0. El repositorio contiene pesos en formato GGUF, lo que indica que está pensado para su ejecución en motores de inferencia locales compatibles con este formato, como llama.cpp u Ollama. El modelo cuenta con aproximadamente 9.241 millones de parámetros totales y un tamaño de repositorio de 15,1 GB, coherente con pesos de precisión reducida orientados a despliegue en hardware de consumo.
+HlinenaGPT es un modelo de lenguaje conversacional publicado por el usuario UMATFanclub en Hugging Face bajo licencia Apache 2.0. Segun los metadatos del Hub, el checkpoint contiene 9.241.705.984 parametros (aproximadamente 9,2 mil millones) y se distribuye en formato GGUF, lo que sugiere que esta pensado para inferencia local mediante llama.cpp u otros motores compatibles con este formato. El repositorio ocupa 20,9 GB, un tamano coherente con un modelo de ~9B en varias precisiones o cuantizaciones empaquetadas.
 
-La información pública disponible es muy limitada: la model card únicamente declara la licencia Apache 2.0, sin documentar arquitectura, datos de entrenamiento, idiomas ni capacidades específicas. El modelo está etiquetado como conversacional y compatible con endpoints, y registra 23 descargas y 0 likes en el momento de la consulta.
+La model card se presenta explicitamente como una parodia experimental no oficial, sin afiliacion con la Brno University of Technology (VUT) ni con la persona real a la que alude el nombre del modelo. El autor declara que todas las salidas son generadas por IA y no representan declaraciones reales de ningun individuo o institucion, y prohibe usos como suplantacion, difamacion, acoso o deshonestidad academica. No se aporta informacion sobre arquitectura interna, datos de entrenamiento, idiomas soportados ni resultados de evaluacion.
 
-Su relevancia actual es reducida dado el escaso respaldo documental y la ausencia de benchmarks publicados, por lo que debe evaluarse con cautela antes de considerarlo en entornos de producción.
+Por su naturaleza de proyecto de parodia con metadatos minimos, el modelo resulta relevante principalmente como ejemplo de publicacion experimental en el ecosistema GGUF y como caso de estudio sobre etiquetado responsable y avisos legales en model cards, mas que como candidato para despliegues de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | 9.241.705.984 (aproximadamente 9,24 mil millones) |
+| Parametros totales | 9.241.705.984 (~9,2B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en GGUF, niveles concretos no especificados) |
+| Tipos de cuantizacion | no disponible (formato GGUF; cuantizaciones concretas no especificadas) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El único dato estructural disponible es el número total de parámetros (9.241.705.984), que sugiere un transformer de escala cercana a los 9B, aunque no se confirma el tipo de arquitectura ni si emplea técnicas como atención lineal, mezcla de expertos o arquitecturas híbridas.
+No se ha publicado informacion sobre la arquitectura del modelo (tipo de transformer, atencion, normalizacion, tokenizador, etc.) en la model card ni en los metadatos del Hub. El unico dato estructural disponible es el recuento de parametros (9.241.705.984) y el formato de distribucion (GGUF), lo que indica que el checkpoint esta preparado para motores de inferencia de la familia llama.cpp, aunque no se especifica el modelo base ni si se trata de un fine-tuning, un merge o un entrenamiento desde cero.
 
-Tampoco se documentan el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. La única señal sobre el propósito del modelo es la etiqueta "conversational" del repositorio.
+Tampoco hay datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni sobre tecnicas de alineacion como RLHF, DPO o instruction tuning. La model card se limita a avisos legales y de responsabilidad, sin seccion tecnica. Cualquier afirmacion sobre metodo de entrenamiento seria especulativa y no se incluye.
 
 ## Capacidades
 
-- Generación de texto en formato conversacional, según la etiqueta del repositorio.
-- Compatibilidad con endpoints de inferencia (etiqueta "endpoints_compatible").
-- No se documentan capacidades de razonamiento, código, matemáticas o visión.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- No se documentan capacidades especiales como modo de razonamiento extendido, visión o audio.
+- Generacion de texto conversacional: el tag `conversational` del Hub indica que el modelo esta orientado a dialogos multi-turno.
+- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que puede desplegarse mediante la infraestructura de Inference Endpoints de Hugging Face.
+- Formato GGUF: permite ejecucion local en CPU y GPU con llama.cpp, Ollama, LM Studio y motores similares.
+- Razonamiento, codigo, matematicas, vision, tool calling, agentes y modo thinking: no disponible; no hay evidencia en la informacion proporcionada de que el modelo soporte estas capacidades.
+- Capacidades multilingues: no disponible; no se declaran idiomas en los metadatos.
 
 ## Casos de uso
 
-- Chat conversacional local: el formato GGUF permite ejecutar el modelo con llama.cpp u Ollama en equipos de sobremesa, gestionando diálogos de propósito general sin depender de servicios en la nube.
-- Prototipado de asistentes personales: al ser un modelo de ~9B parámetros en GGUF, puede integrarse en aplicaciones de escritorio para pruebas de concepto de asistentes conversacionales.
-- Evaluación comparativa interna: sirve como candidato adicional en pruebas de calidad conversacional frente a otros modelos de tamaño similar, siempre que se validen sus resultados con evaluaciones propias dado que no hay benchmarks públicos.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita su uso comercial y modificación sin restricciones adicionales, lo que lo hace apto para proyectos que exijan este tipo de licencia.
-- Inferencia offline en estaciones de trabajo: el formato GGUF y el tamaño del repositorio (15,1 GB) permiten su ejecución en máquinas sin GPU dedicada, usando cuantizaciones de menor precisión.
-- Integración en pipelines compatibles con endpoints: la etiqueta "endpoints_compatible" sugiere que puede servirse mediante infraestructuras de inferencia estándar, aunque no se especifica el motor recomendado.
+- Experimentacion con modelos GGUF en local: el modelo puede cargarse en llama.cpp u Ollama para probar flujos de inferencia en CPU o GPU consumer, gracias a su formato y a su tamano de ~9B parametros.
+- Investigacion sobre etiquetado responsable en model cards: el repositorio sirve como ejemplo practico de avisos de no afiliacion, descargo de responsabilidad y prohibicion de usos concretos, util para quienes disenan fichas de modelos experimentales.
+- Docencia sobre riesgos de suplantacion: el caso ilustra como un modelo con nombre de persona real puede generar texto que parezca atribuible a ella, y por que los avisos explicitos son necesarios.
+- Pruebas de pipelines de despliegue compatibles con endpoints: el tag `endpoints_compatible` permite validar integraciones con la API de Hugging Face Inference Endpoints en entornos de prueba.
+- Evaluacion de calidad de modelos de parodia: investigadores interesados en medir hasta que punto un modelo pequeno imita un estilo o dominio concreto pueden usar este checkpoint como objeto de estudio, siempre respetando las prohibiciones de la model card.
+- Benchmarking de motores de inferencia: al ser un GGUF de ~9B, puede emplearse para comparar throughput y latencia entre llama.cpp, Ollama y otros motores en hardware concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en los 9,24B parámetros, una cuantización de 4 bits requeriría aproximadamente 5-6 GB de VRAM, una de 8 bits unos 10 GB y precisión completa (FP16) alrededor de 18-19 GB. Estos valores son estimaciones generales, no datos publicados por el autor.
-- GPU recomendadas: no disponibles. Por tamaño, cabría en GPUs de consumo como RTX 3090 o RTX 4090 en cuantizaciones de 4-8 bits, y en GPUs de datacenter como A100 o H100 en precisión completa.
-- Cabe en GPU de consumo: probablemente sí en cuantizaciones de 4-8 bits, aunque no está confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF. No se documenta soporte de vLLM o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia general para un modelo de ~9,2B parametros en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 5-6 GB de VRAM, las de 8 bits en torno a 10 GB y FP16 alrededor de 18-19 GB; estos valores son estimaciones genericas y no estan confirmados por el autor.
+- GPU recomendadas: no disponible. Por tamano, el modelo podria ejecutarse en GPUs consumer como RTX 3090 o RTX 4090 en cuantizaciones de 4-8 bits, y en GPUs de datacenter como A100 o H100 sin problema de capacidad, pero no hay datos oficiales.
+- Cabe en GPU consumer: probablemente si en cuantizaciones bajas (4 bits) en GPUs con 8 GB o mas de VRAM, aunque no esta verificado.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros motores compatibles con GGUF; tambien Hugging Face Inference Endpoints segun el tag `endpoints_compatible`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a características estructurales con alternativas de tamaño comparable en formato GGUF.
+No se dispone de datos de rendimiento del modelo, por lo que una comparativa cuantitativa no es posible. A modo orientativo, se listan alternativas de tamano similar en formato GGUF y licencia permisiva:
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Benchmarks publicados |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| HlinenaGPT | ~9,24B | no disponible | Apache 2.0 | GGUF | no |
-| Llama 3.1 8B | ~8B | 128K | Llama 3.1 Community License | GGUF, safetensors | si |
-| Mistral 7B | ~7,3B | 32K | Apache 2.0 | GGUF, safetensors | si |
-| Gemma 2 9B | ~9B | 8K | Gemma Terms of Use | GGUF, safetensors | si |
+| HlinenaGPT | ~9,2B | no disponible | Apache 2.0 | GGUF | Proyecto de parodia experimental, sin benchmarks |
+| Llama 3.1 8B | 8B | 128K | Llama 3.1 Community | GGUF, safetensors | Benchmarking publico extenso |
+| Mistral 7B | 7,3B | 32K | Apache 2.0 | GGUF, safetensors | Ampliamente soportado |
+| Gemma 2 9B | 9,2B | 8K | Gemma Terms | GGUF, safetensors | Buen rendimiento en tareas generales |
+
+La comparativa se ofrece solo como referencia de categoria; no implica equivalencia de calidad ni de capacidades.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el autor no documenta evaluación de sesgos.
-- Riesgo de alucinación: no evaluado; al no haber benchmarks ni model card detallada, el riesgo es desconocido.
-- Limitaciones de contexto o idioma: no se especifica la longitud de contexto ni los idiomas soportados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y sin restricciones copyleft.
-- Caveats para producción: la ausencia total de documentación técnica (arquitectura, entrenamiento, evaluación) y el escaso respaldo de la comunidad (23 descargas, 0 likes) hacen desaconsejable su uso en producción sin una evaluación exhaustiva propia.
-- La model card no incluye información sobre seguridad, filtrado de contenido ni comportamiento en dominios sensibles.
+- Proyecto de parodia no oficial: el autor declara explicitamente que no existe afiliacion con VUT ni con la persona real aludida por el nombre del modelo.
+- Salidas sinteticas: todo el texto generado es producido por IA y puede ser fabricado, inexacto o matematicamente incorrecto; no debe interpretarse como declaraciones reales de ningun individuo o institucion.
+- Prohibicion de usos: suplantacion, difamacion, acoso, deshonestidad academica, fraude y presentacion de texto generado como declaraciones genuinas de una persona o universidad estan expresamente prohibidos.
+- Riesgo de alucinacion: el autor advierte que las salidas pueden ser inventadas o incorrectas; no hay evaluaciones que cuantifiquen este riesgo.
+- Idiomas y contexto: no disponibles; se desconoce el soporte multilingue y la ventana de contexto maxima.
+- Licencia: Apache 2.0 permite uso comercial segun los terminos de la licencia, pero las prohibiciones de uso de la model card anaden restricciones adicionales que conviene revisar antes de cualquier despliegue.
+- Sin informacion tecnica: la ausencia de datos de arquitectura, entrenamiento y benchmarks impide evaluar su idoneidad para tareas concretas.
+- Takedown: el autor se compromete a retirar el repositorio ante solicitudes de titulares de derechos, lo que implica que su disponibilidad no esta garantizada a largo plazo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/UMATFanclub/HlinenaGPT
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

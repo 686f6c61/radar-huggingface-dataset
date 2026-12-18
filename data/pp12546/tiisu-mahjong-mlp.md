@@ -2,96 +2,111 @@
 
 ## Resumen
 
-7Neuu v4 es una red de política neuronal de pequeño tamaño desarrollada por PP12546 (DSH) para elegir descartes en Tiisu Mahjong (七子麻将), una variante de mahjong de escritorio para un solo jugador construida en torno a manos mínimas de 7 fu, declaraciones tipo call/riichi y partidas contra tres IAs. El modelo no es un LLM ni un transformer: es un perceptrón multicapa de tres capas (339 → 128 → 128 → 34) con activación ReLU y aproximadamente 64.000 parámetros, entrenado exclusivamente mediante self-play sobre el motor propio del proyecto.
+7Neuu v4 es una política de descarte (discard policy) para Tiisu Mahjong (七子麻将), una variante de mahjong de escritorio para un jugador construida alrededor de manos con un mínimo de 7 fu, declaraciones tipo call/riichi y partidas de 4 jugadores con IA. Lo desarrolla el autor PP12546 dentro del proyecto Tiisu Mahjong y se publica en Hugging Face como `PP12546/Tiisu-Mahjong-MLP` bajo licencia MIT.
 
-La entrada son 339 características hechas a mano y normalizadas con z-score que describen el estado público de la mesa (ríos de descartes de los cuatro jugadores, melds, puntuaciones, honba, vientos de ronda y asiento) junto con la mano propia y un conjunto de patrones de mano (secuencias, tríos, parejas, tendencias flush/outside, combinaciones de tres colores y parejas de honores). La salida son 34 logits, uno por clase de ficha, y el descarte se selecciona por argmax.
+El modelo no es un LLM: es un perceptrón multicapa (MLP) de 3 capas con arquitectura `339 → 128 → 128 → 34` y funciones de activación ReLU, con aproximadamente 64 000 parámetros. Recibe 339 características hechas a mano (conteos de fichas en mano, ríos de descartes de los cuatro jugadores, melds, puntuaciones, vientos de ronda y asiento, y patrones de mano) normalizadas con z-score, y produce 34 logits correspondientes a las clases de ficha; el argmax determina el descarte.
 
-Su relevancia es acotada pero clara: sirve como referencia reproducible de política de descarte entrenada por self-play en una variante no estándar de mahjong, con pesos en un JSON personalizado de 1,4 MB y licencia MIT. No compite con modelos de lenguaje ni con motores de mahjong de nivel experto; es una pieza de referencia dentro de una aplicación de escritorio en C#.
+Es relevante como referencia reproducible de una política pequeña entrenada íntegramente con self-play sobre el motor propio del juego (100 000 partidas, 2 365 513 muestras), sin datasets externos de mahjong (MCR, Tenhou u otros). Su utilidad principal es servir de línea base neutra en pruebas A/B del proyecto y como ejemplo didáctico de entrenamiento de políticas de descarte con recursos mínimos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | MLP de 3 capas: 339 → 128 → 128 → 34, activación ReLU |
-| Parametros totales | ~64.000 |
+| Parametros totales | ~64 000 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (no aplica; entrada fija de 339 características) |
-| Tipos de cuantizacion | no disponible (pesos en JSON de precisión nativa) |
-| Idiomas soportados | en (inglés; la model card incluye un resumen en chino) |
+| Tipos de cuantizacion | no disponible; pesos en FP32 |
+| Idiomas soportados | en (etiqueta de la model card; el modelo no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | JSON personalizado (`policy_weights_v4.json`), 1.427.116 bytes |
+| Formato de pesos | safetensors (FP32) y JSON de compatibilidad |
+
+Datos adicionales de los artefactos:
+
+| Parametro | Valor |
+|---|---|
+| Tamano safetensors | 261 160 bytes |
+| SHA-256 safetensors | `1C7EA37E3942D2023D124BC4BF13B5FCDA97EE11915810BC77101CEC7878D2F4` |
+| Tamano JSON | 1 427 116 bytes |
+| SHA-256 JSON | `B3650D2819D6BD3FEC75805A83F994EDA9E7A0696F25599D14C5951C2B581680` |
+| Muestras de entrenamiento | 2 365 513 |
+| Partidas de self-play | 100 000 |
+| Top-1 de validacion | 0.947 |
+| Tamano del repo | 0.0 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un perceptrón multicapa totalmente conectado de tres capas con activación ReLU, que mapea un vector de 339 características normalizadas a 34 logits de clase de ficha. El vector de entrada se divide en bloques: recuentos de fichas de la mano propia (0–33), ríos de descartes de los cuatro jugadores (34–169), melds de los cuatro jugadores (170–305), recuentos de grupos de melds (306–309), puntuaciones y diferencias de puntuación (310–317), honba (318), one-hot del viento de ronda (319–322), one-hot del viento de asiento (323–326) y características de patrón de mano (327–338). El modelo no observa el orden del muro ni las manos ocultas de los rivales: solo estado público y mano propia.
+La arquitectura es un MLP totalmente conectado de tres capas con ReLU: `fc1` de `[128, 339]`, `fc2` de `[128, 128]` y `fc3` de `[34, 128]`, cada una con su sesgo correspondiente. Junto a los pesos se almacenan los vectores `feature_mean` y `feature_std` de longitud 339 para la normalización z-score de la entrada. La salida son 34 logits, uno por clase de ficha, y el descarte se elige por argmax.
 
-El entrenamiento se generó íntegramente con el motor del propio proyecto: 100.000 partidas de self-play con un 10 % de exploración mediante descartes legales aleatorios, lo que produjo 2.365.513 muestras. La recompensa combina la diferencia final de puntos con términos de call, shanten, misfire, deal-in, fold y lead-decay, normalizada con `tanh(raw / 20)`. Se aplicó label smoothing de 0,02 y la normalización z-score de características se almacena junto a los pesos. No se usaron datasets externos de MCR, Tenhou ni otras manos. El script de entrenamiento es `ml/train_policy_selfplay.py`.
+El entrenamiento se generó íntegramente con el motor propio del proyecto: 100 000 partidas de self-play con un 10 % de exploración mediante descartes legales aleatorios, lo que produjo 2 365 513 muestras. La recompensa combina la diferencia final de puntos con términos de call, shanten, misfire, deal-in, fold y lead-decay, normalizada mediante `tanh(raw / 20)`. Se aplicó label smoothing de 0.02. No se usaron datasets externos de manos (MCR, Tenhou ni otros). El script de entrenamiento es `ml/train_policy_selfplay.py`.
+
+La entrada de 339 características se descompone así: índices 0–33, conteos de fichas en la mano propia; 34–169, ríos de descartes de los cuatro jugadores; 170–305, fichas de meld de los cuatro jugadores; 306–309, conteos de grupos de meld; 310–317, puntuaciones y diferencias de puntuación; 318, honba; 319–322, one-hot del viento de ronda; 323–326, one-hot del viento de asiento; y 327–338, características de patrón de mano (secuencias, tríos, parejas, tendencias de flush/outside, combinaciones de tres colores y parejas de honores). El modelo no ve el orden del muro ni las manos ocultas de los otros jugadores: solo el estado público de la mesa y la mano del jugador que actúa.
 
 ## Capacidades
 
-- Selección de descarte: elige una ficha de entre las 14 de la mano actual, devolviendo la clase de ficha con mayor logit.
-- Modelado del estado público: incorpora ríos, melds, puntuaciones, honba y vientos de los cuatro jugadores.
-- Detección de patrones de mano: secuencias, tríos, parejas, tendencias flush/outside, combinaciones de tres colores y parejas de honores.
-- Integración en la app de escritorio mediante el cargador C# `NeuralPolicyAi.ChooseDiscard(context, weightsPath)`.
-- Fallback controlado: si falta el archivo de pesos, la aplicación recurre a una IA que solo descarta y no contabiliza la partida.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidad multilingüe: no aplica; el modelo no procesa lenguaje natural.
+- Selección de descarte: elige una ficha de entre las 14 de la mano actual mediante argmax sobre 34 logits de clase de ficha.
+- Evaluación de estado público: incorpora ríos de descartes, melds, puntuaciones, honba y vientos de ronda y asiento de los cuatro jugadores.
+- Detección de patrones de mano: secuencias, tríos, parejas, tendencias de flush/outside, combinaciones de tres colores y parejas de honores.
+- Integración en la aplicación de escritorio: el cargador en C# acepta safetensors o JSON mediante `NeuralPolicyAi.ChooseDiscard(context, weightsPath)`.
+- Compatibilidad de formato: exportación en safetensors FP32 con metadatos y copia JSON legible por humanos.
+- Alcance limitado: solo decide descartes; las llamadas, melds, declaraciones tipo riichi/call y decisiones de victoria las gestiona la capa de reglas del juego.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni procesamiento de lenguaje natural.
 
 ## Casos de uso
 
-- Descarte asistido en la app de escritorio Tiisu Mahjong: el modelo se carga desde `%APPDATA%\TiisuMahjong\models\policy_weights_v4.json` y sustituye a la IA de descarte por defecto, mejorando la selección de ficha en cada turno.
-- Referencia para investigación en políticas de descarte pequeñas: sirve como baseline reproducible para comparar variantes de arquitectura o de recompensa en self-play, dado que el pipeline y los pesos son públicos.
-- Evaluación A/B de variantes de personalidad/rol: la model card indica que v4 se trata como referencia neutra frente a variantes experimentales, lo que permite medir el efecto de cambios en la política.
-- Pruebas de integración del motor de juego: al ser un JSON con esquema documentado, se puede usar para validar el cargador C#, la normalización de características y el flujo de fallback.
-- Docencia y divulgación sobre self-play: el tamaño reducido (64k parámetros) y el formato JSON legible permiten inspeccionar pesos y características en un entorno controlado.
-- Desarrollo de la variante Tiisu Mahjong: el modelo actúa como oponente de referencia en partidas de un solo jugador contra cuatro IAs, ayudando a validar reglas de call, riichi y recuento de 7 fu.
+- IA de descarte en la aplicación de escritorio Tiisu Mahjong: el modelo se descarga a `%APPDATA%\TiisuMahjong\models\policy_weights_v4.safetensors` y responde a cada turno con un índice de ficha; su tamaño de 261 KB permite cargarlo al instante en el arranque.
+- Línea base neutra en pruebas A/B del proyecto: la model card indica que las pruebas A/B propias tratan v4 como referencia neutra frente a variantes experimentales de rol/persona, lo que permite medir si una variante mejora o empeora respecto a una política fija.
+- Referencia de investigación para políticas pequeñas de self-play: con ~64 000 parámetros y un pipeline documentado (`ml/train_policy_selfplay.py`, `docs/SELFPLAY_TRAINING.md`), sirve para reproducir o comparar métodos de entrenamiento por imitación sobre datos de self-play.
+- Fallback operativo ante ausencia de pesos: si el archivo de pesos falta, la aplicación entra en modo de IA que solo descarta y no cuenta la partida; el modelo define el comportamiento nominal de ese componente.
+- Integración en motores de juego propios: al ser un MLP con entrada fija de 339 características y salida de 34 logits, puede portarse a otros lenguajes o motores que reproduzcan el mismo esquema de características y la normalización z-score almacenada.
+- Evaluación de pipelines de exportación de pesos: la pareja safetensors/JSON con SHA-256 publicados permite verificar la integridad de la descarga y probar rutas de carga alternativas (incluido el mirror `hf-mirror.com`).
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
+| Metrica | Valor | Nota |
 |---|---|---|
-| Top-1 de validación (acuerdo con el teacher de self-play) | 0,947 | Mide imitación del teacher, no fuerza humana |
-| Muestras de entrenamiento | 2.365.513 | Generadas con 100.000 partidas de self-play |
-| Exploración aleatoria | 10 % | Descartes legales aleatorios durante self-play |
+| Top-1 de validacion | 0.947 | Concordancia con el profesor de self-play; mide imitación, no fuerza frente a humanos |
+| Partidas de self-play | 100 000 | 10 % de exploración con descartes legales aleatorios |
+| Muestras de entrenamiento | 2 365 513 | Generadas por el motor propio |
+| Parametros | ~64 000 | MLP 339 → 128 → 128 → 34 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni equivalentes de mahjong) en la información disponible. El único dato de rendimiento es el top-1 de validación, que el propio autor advierte que no equivale a tasa de victoria.
+No se han publicado resultados de benchmarks adicionales (win-rate, Elo, comparativas frente a otros motores) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 10 MB para los pesos (1,4 MB en JSON) más el overhead del runtime; no requiere GPU.
-- GPU recomendadas: no aplica; la inferencia es trivial en CPU.
-- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU.
-- Opciones de despliegue: cargador C# incluido en la app de escritorio (`NeuralPolicyAi.ChooseDiscard`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles de forma explícita; por el tamaño del MLP, la inferencia por turno es del orden de microsegundos a milisegundos en CPU.
-- Almacenamiento: 1.427.116 bytes para `policy_weights_v4.json`, con espejo de descarga en `hf-mirror.com`.
+- VRAM estimada: inferior a 1 MB para los pesos en FP32 (261 160 bytes en safetensors); el modelo cabe en CPU sin GPU dedicada.
+- GPU recomendadas: no se requiere GPU; cualquier CPU moderna es suficiente para la inferencia de un MLP de ~64 000 parámetros.
+- Cabe en cualquier GPU consumer y en dispositivos sin GPU; el cuello de botella no es el modelo sino el motor del juego.
+- Opciones de despliegue: carga nativa desde la aplicación C# de escritorio mediante `NeuralPolicyAi.ChooseDiscard`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamaño del modelo se espera una inferencia de microsegundos a milisegundos en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| 7Neuu v4 (PP12546/Tiisu-Mahjong-MLP) | MLP de política de descarte | ~64k | no aplica | MIT | Hugging Face, 0 descargas |
-| Políticas de descarte de motores de mahjong de código abierto | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Modelos de lenguaje para razonamiento sobre juegos | transformer | miles de millones | miles de tokens | variable | no disponible |
+No se han publicado comparativas con otros modelos en la informacion disponible. El modelo pertenece a la categoría de políticas de descarte para mahjong entrenadas por self-play, y la model card no cita alternativas ni resultados frente a motores externos.
 
-No se dispone de información sobre modelos comparables de la misma categoría (políticas de descarte para Tiisu Mahjong o variantes no estándar) en la documentación proporcionada. La comparación con LLM no es pertinente por diferencia de tarea, escala y formato.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| 7Neuu v4 (Tiisu-Mahjong-MLP) | ~64 000 | no aplica (339 características) | top-1 0.947 frente al profesor de self-play | MIT | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado en una variante no estándar de mahjong (Tiisu Mahjong); no se debe asumir fuerza equivalente en riichi estándar.
-- Solo elige descartes: las llamadas, melds, declaraciones de riichi/call y decisiones de victoria las gestiona la capa de reglas del juego.
+- Entrenado sobre una variante no estándar de mahjong (Tiisu Mahjong, con mínimo de 7 fu); no debe asumirse su fuerza en riichi estándar.
+- Solo elige descartes: llamadas, melds, declaraciones tipo riichi/call y decisiones de victoria quedan fuera del modelo y las resuelve la capa de reglas.
 - No modela psicología del oponente a largo plazo ni búsqueda completa del juego.
-- El top-1 de validación (0,947) mide imitación del teacher de self-play, no tasa de victoria ni fuerza humana.
-- Riesgo de sobreajuste al estilo del motor propio, ya que no se usaron datasets externos.
-- Sesgos conocidos: no documentados explícitamente; al entrenarse solo con self-play del propio motor, hereda las limitaciones estratégicas de ese motor.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto; el riesgo equivalente es elegir descartes subóptimos en estados poco representados.
-- Licencia MIT permite uso comercial, pero la model card restringe el uso previsto a partidas offline para un jugador e investigación; no para juego online, apuestas con dinero real ni ocultación de información a los oponentes.
-- Si falta el archivo de pesos, la app entra en modo de descarte simple y no contabiliza la partida, lo que puede alterar métricas de evaluación.
-- Idiomas: solo inglés en la documentación; el resumen en chino de la model card no implica soporte multilingüe del modelo.
+- La precisión de validación (0.947) mide imitación del profesor de self-play y no garantiza tasa de victoria.
+- El modelo no ve el orden del muro ni las manos ocultas de los demás jugadores; su información se limita al estado público y a la mano propia.
+- Si falta el archivo de pesos, la aplicación cae a una IA que solo descarta y no cuenta la partida.
+- Uso previsto restringido: partidas offline para un jugador en la aplicación de escritorio e investigación; no para juego online, apuestas con dinero real ni para ocultar información a los oponentes.
+- Licencia MIT: permite uso comercial, pero los assets y textos de reglas del repositorio principal se rigen por `LICENSE` y `THIRD-PARTY-NOTICES.md`.
+- El repositorio en Hugging Face registra 0 descargas y 0 likes, y el tamano reportado es 0.0 GB; conviene verificar la integridad de los archivos con los SHA-256 publicados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/PP12546/Tiisu-Mahjong-MLP
-- Código fuente (app de escritorio C#): https://github.com/Pub-Polaris/Tiisu-Mahjong-CSharp
-- Repositorio principal y reglas: https://github.com/Pub-Polaris/Tiisu-Mahjong-main
-- Pipeline de entrenamiento: `docs/SELFPLAY_TRAINING.md` y `docs/ML-PROVENANCE.md` en el repositorio principal
-- Espejo de descarga: `hf-mirror.com`
+- Modelo en Hugging Face: https://huggingface.co/PP12546/Tiisu-Mahjong-MLP
+- Codigo fuente de la aplicacion de escritorio en C#: https://github.com/Pub-Polaris/Tiisu-Mahjong-CSharp
+- Repositorio de reglas principal: https://github.com/Pub-Polaris/Tiisu-Mahjong-main
+- Documentacion del pipeline de entrenamiento (en el repositorio principal): `docs/SELFPLAY_TRAINING.md`
+- Procedencia de los pesos (en el repositorio principal): `docs/ML-PROVENANCE.md`
+- Script de entrenamiento (en el repositorio principal): `ml/train_policy_selfplay.py`
+- Mirror de descarga alternativo: `hf-mirror.com`

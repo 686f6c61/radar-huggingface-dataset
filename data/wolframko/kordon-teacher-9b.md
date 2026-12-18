@@ -2,110 +2,109 @@
 
 ## Resumen
 
-Kordon-Teacher-9B es un adaptador LoRA de rango 64 (307 MB) sobre el modelo de embeddings `perplexity-ai/pplx-embed-v2-late-9b`, desarrollado por Roman Khomutov en el contexto de infraestructura de IA en produccion de Winvestor. Resuelve un problema muy concreto: la deteccion de informacion personal identificable (PII) y secretos en texto bilingue ruso/ingles, con un enfoque de token-classification (etiquetado BIOES) y una cabeza CRF fusionada implementada en Triton.
+Kordon-Teacher-9B es un adaptador LoRA de rango 64 (307 MB) con una cabeza CRF BIOES fusionada en Triton, entrenado sobre el modelo base `perplexity-ai/pplx-embed-v2-late-9b` para la deteccion de informacion personal identificable (PII) y secretos en texto bilingue ruso/ingles. Lo desarrollan Roman Khomutov (Winvestor, DSTU) y Artem Parshin (DSTU) como parte de la familia de modelos Kordon, orientada a deteccion de PII en entornos de produccion.
 
-El modelo no es un generador de texto al uso: es un teacher de un ensemble de tres arquitecturas denominado Kordon-3Ens, donde aporta el peso mayor (`w=0.45`). Su relevancia radica en que combina la representacion semantica de un modelo de embeddings de 9B con una capa CRF que impone coherencia estructural en las secuencias de etiquetas, logrando un 100% de AnyF1 en el conjunto CastelStudio RU y un FPR de limpieza (CleanFPR) macro del 1,90% sobre cuatro holdouts no vistos.
+El modelo actua como "teacher" principal (peso 0.45) dentro del ensemble de tres arquitecturas Kordon-3Ens, que combina este modelo con Kordon-Teacher-BGE (peso 0.30) y Kordon-0.6B-Base (peso 0.25) para alcanzar un 98.40% de Macro AnyF1 y un 95.53% de StrictF1. Su relevancia radica en que demuestra que un adaptador LoRA de 307 MB sobre un modelo de 9B puede lograr deteccion de PII con muy baja tasa de falsos positivos (1.90% Macro CleanFPR) y un 100% de AnyF1 en el conjunto CastelStudio RU, lo que lo hace util como componente de destilacion hacia modelos mucho mas pequenos (12M-0.6B) desplegables en CPU.
 
-La familia Kordon incluye variantes desde 12M hasta 9B, con el objetivo declarado de destilar el comportamiento de estos teachers grandes en modelos ligeros aptos para CPU. El modelo se publica bajo licencia Apache 2.0 y esta pensado para entornos de produccion donde el coste por inferencia y la privacidad son criticos.
+La tarea es `token-classification` con 18 clases de PII y 73 etiquetas BIOES, sobre un corpus bilingue de 167.230 documentos (Kordon-Corpus-159K). El modelo no es un generador de texto: es un detector de entidades entrenado especificamente para reconocer datos personales y secretos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA r=64 sobre `perplexity-ai/pplx-embed-v2-late-9b` (hibrido) + cabeza BIOES-CRF fusionada en Triton |
-| Parametros totales | no disponible (adaptador de 307 MB sobre un base de 9B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible para este adaptador (la familia incluye Q4, Q8 y BF16 en otras variantes) |
-| Idiomas soportados | ruso (ru), ingles (en) |
+| Arquitectura | LoRA r=64 sobre `perplexity-ai/pplx-embed-v2-late-9b` (hibrida, tag `qwen3.5`) + cabeza BIOES-CRF fusionada en Triton |
+| Parametros totales | No disponible (modelo base 9B; adaptador LoRA de 307 MB) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en precision de entrenamiento; el modelo base admite cuantizacion estandar) |
+| Idiomas soportados | Ruso (ru), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 0,3 GB; presumiblemente safetensors para el adaptador LoRA) |
+| Formato de pesos | Adaptador LoRA (safetensors, 307 MB) + cabeza CRF; requiere el modelo base `perplexity-ai/pplx-embed-v2-late-9b` |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye como un adaptador LoRA de rango 64 sobre el modelo de embeddings `pplx-embed-v2-late-9b`, al que se anade una cabeza CRF con esquema BIOES de 73 etiquetas (18 clases de PII). La cabeza CRF esta implementada de forma fusionada en Triton con coste `O(T·L)`, lo que permite imponer restricciones de transicion entre etiquetas y evitar secuencias de etiquetas invalidas, algo que un clasificador token a token puro no garantiza.
+El modelo es un adaptador LoRA de rango 64 (307 MB) acoplado a `perplexity-ai/pplx-embed-v2-late-9b`, un modelo base de 9B de arquitectura hibrida etiquetado como `qwen3.5`. Sobre las representaciones del modelo base se anade una cabeza CRF BIOES con complejidad `O(T·L)` fusionada en kernels Triton, que modela las transiciones entre etiquetas BIOES para la extraccion de entidades. El pipeline completo es de token-classification, no de generacion.
 
-El entrenamiento se realiza sobre `Kordon-Corpus-159K`, un corpus bilingue RU/EN de 167.230 documentos en Parquet, con 18 clases de PII y protocolo estricto de cero fugas (0-leakage) entre train y evaluacion. La model card menciona tecnicas de "LLM-healed" en la construccion del corpus, asi como el uso de GRPO a nivel de documento en otras variantes de la familia (Kordon-MoE-GRPO), aunque para este teacher concreto no se detalla si se aplico RLHF/DPO. No se especifica el numero de tokens de entrenamiento ni la composicion exacta del dataset mas alla de la referencia al corpus.
+El entrenamiento se realizo sobre `Kordon-Corpus-159K`, un corpus bilingue RU/EN de 167.230 documentos (formato Parquet) con 18 clases de PII y 73 etiquetas BIOES, curado mediante un protocolo de "LLM-healing" y validacion de cero fugas (strict 0-leakage). No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF/DPO. La innovacion tecnica destacable es la combinacion de LoRA de bajo rango con una cabeza CRF fusionada en Triton, que permite servir el modelo como teacher de un ensemble sin necesidad de reentrenar el backbone completo.
 
 ## Capacidades
 
-- Deteccion de PII en texto bilingue ruso/ingles: nombres de persona, y otras 17 clases de PII segun el esquema BIOES de 73 etiquetas.
-- Deteccion de secretos (secrets-detection) en texto, segun los tags del modelo.
-- Etiquetado de secuencias con coherencia estructural garantizada por la cabeza CRF.
-- Alto recall semantico en nombres de persona en ruso de forma aislada (97% en `PERSON_PARTIAL` sobre RedMadRobot).
-- Participacion como teacher en un ensemble de tres arquitecturas (Kordon-3Ens) con peso `w=0.45`.
-- No se documentan capacidades de generacion de texto, razonamiento general, codigo, matematicas, vision, tool calling ni agentes; el modelo es exclusivamente de token-classification.
-- Capacidades multilingues limitadas a ru y en.
+- Deteccion de PII en texto bilingue ruso/ingles: 18 clases de entidades y 73 etiquetas BIOES.
+- Deteccion de secretos (secrets-detection) ademas de datos personales.
+- Clasificacion a nivel de token con modelado de transiciones BIOES mediante CRF.
+- Capacidad de recuperacion semantica standalone: 97% de recall en nombres de persona rusos aislados (`PERSON_PARTIAL`) en el conjunto RedMadRobot.
+- Baja tasa de falsos positivos en texto limpio: 1.90% Macro CleanFPR en cuatro holdouts no vistos.
+- Actua como teacher en un ensemble de tres arquitecturas (peso 0.45) para destilacion hacia modelos mas pequenos.
+- No es un modelo generativo: no soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto.
+- No dispone de capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Redaccion y anonimizacion de PII en produccion: el modelo etiqueta entidades personales en documentos rusos e ingleses con un FPR de limpieza del 1,90% macro, lo que reduce el ruido en pipelines de anonimizacion automatica antes de almacenar o compartir datos.
-- Cumplimiento normativo (GDPR y equivalentes): integrado como teacher en un ensemble, permite auditar corpus y flujos de datos para localizar PII antes de exportaciones o entrenamientos.
-- Deteccion de secretos en repositorios y logs: los tags `secrets-detection` indican uso para localizar credenciales y claves embebidas en texto, como paso previo a un escaneo mas profundo.
-- Generacion de datos de entrenamiento destilados: al ser un teacher de 9B, se usa para producir etiquetas de alta calidad que entrenan las variantes ligeras (Probe-12M, 0.6B-Full) aptas para CPU.
-- Evaluacion de calidad de otros detectores de PII: sirve como referencia en benchmarks internos gracias a su 100% AnyF1 en CastelStudio RU y su bajo FPR en holdouts no vistos.
-- Procesamiento de documentacion empresarial bilingue RU/EN: llamadas a soporte, contratos o tickets donde conviven ambos idiomas y se requiere identificar entidades personales con alta precision.
-- Filtrado previo en pipelines de ingesta de datos: descartar o marcar documentos con PII antes de que entren en un almacen o en un sistema de retrieval.
+- Redaccion y anonimizacion de documentos en produccion: el modelo identifica entidades PII (nombres, direcciones, identificadores) en textos RU/EN para enmascararlas antes de almacenar o compartir, con una tasa de falsos positivos del 1.90% que reduce el ruido en revisiones manuales.
+- Cumplimiento normativo y auditoria de datos: integrado en pipelines de ingesta para detectar y etiquetar PII en logs, correos y registros antes de que entren en sistemas de analitica, aprovechando su cobertura de 18 clases y su bajo CleanFPR.
+- Deteccion de fugas de secretos en repositorios y canales corporativos: la capacidad de secrets-detection permite escanear codigo, tickets y mensajes en busca de credenciales o tokens expuestos.
+- Generacion de datos etiquetados para destilacion: al ser el teacher principal del ensemble Kordon-3Ens, sus predicciones se usan para entrenar detectores mucho mas pequenos (Kordon-Probe-12M, Kordon-0.6B-Full) desplegables en CPU con latencias de 22-60 ms.
+- Filtrado de datasets para entrenamiento de LLM: eliminar documentos con PII de corpus web o internos antes de usarlos en entrenamiento, con el objetivo de reducir riesgos de memorizacion de datos personales.
+- Enrutamiento y moderacion en plataformas multilingues RU/EN: clasificar mensajes entrantes para decidir si requieren tratamiento especial (redaccion, bloqueo o revision humana) en funcion de las entidades detectadas.
+- Analisis forense y de incidentes: localizar rapidamente identificadores personales y secretos en volcados de texto durante investigaciones de seguridad.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Resultado |
 |---|---|
-| AnyF1 en CastelStudio RU | 100,0% |
-| Leak en CastelStudio RU | 0,0% |
-| CleanFPR en CastelStudio RU | 0,0% |
-| Macro CleanFPR (4 holdouts) | 1,90% |
-| CleanFPR Castel | 0,0% |
-| CleanFPR eGemma | 0,0% |
-| CleanFPR Hivetrace | 0,3% |
-| CleanFPR RedMadRobot | 7,3% |
-| Recall en `PERSON_PARTIAL` (RedMadRobot) | 97% |
-| Macro AnyF1 (4 holdouts, standalone) | 97,73% |
-| Macro AnyF1 Kordon-3Ens (ensemble) | 98,40% |
-| StrictF1 Kordon-3Ens (ensemble) | 95,53% |
+| Macro AnyF1 (4 holdouts) | 97.73% |
+| CastelStudio RU AnyF1 | 100.0% |
+| CastelStudio RU Leak | 0.0% |
+| CastelStudio RU CleanFPR | 0.0% |
+| Macro CleanFPR (4 holdouts) | 1.90% |
+| CleanFPR eGemma | 0.0% |
+| CleanFPR Hivetrace | 0.3% |
+| CleanFPR RedMadRobot | 7.3% |
+| Recall PERSON_PARTIAL (RedMadRobot) | 97% |
+| Kordon-3Ens Macro AnyF1 | 98.40% |
+| Kordon-3Ens StrictF1 | 95.53% |
 
-No se han publicado resultados de benchmarks estandar de NLP (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el modelo no esta orientado a esas tareas.
+Los cuatro holdouts no vistos son CastelStudio RU, eGemma, Hivetrace y RedMadRobot. No se han publicado resultados de benchmarks estandar de NLP (MMLU, HumanEval, GSM8K) porque el modelo es un detector de entidades y no un modelo generativo.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 307 MB, pero requiere cargar el modelo base `perplexity-ai/pplx-embed-v2-late-9b` (9B), por lo que la VRAM real depende del base.
-- VRAM estimada para inferencia: no disponible de forma explicita; para un base de 9B en BF16 se situaria en torno a 18-20 GB, y en cuantizaciones de 8 o 4 bits en rangos de 9-10 GB y 5-6 GB respectivamente (estimacion orientativa, no confirmada en la model card).
-- GPU recomendadas: no especificadas. Por tamano del base, encaja en A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) en BF16 ajustado o cuantizado.
-- Cabe en GPU de consumo (RTX 4090, 3090) si se cuantiza el base; no confirmado por el autor.
-- Opciones de despliegue: no se detallan en la model card; al ser token-classification con cabeza CRF en Triton, el despliegue tipico requeriria un servidor propio con soporte Triton, no siendo directamente compatible con vLLM o llama.cpp en su forma actual.
-- Latencia y throughput: no disponibles para este teacher; la familia documenta cifras para variantes ligeras (por ejemplo, 22,3 ms y 2.023 tok/s en CPU para Kordon-0.6B-Full), no para el 9B.
+- VRAM estimada para inferencia: el adaptador LoRA ocupa 307 MB; el modelo base de 9B requiere aproximadamente 18 GB en BF16, unos 10 GB en FP8/INT8 y unos 5-6 GB en cuantizacion de 4 bits.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para el modelo base en BF16 o cuantizado. El adaptador en si es ligero pero no funciona sin el backbone.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) con el modelo base en BF16; en GPUs de 12-16 GB sera necesario cuantizar el backbone a 8 o 4 bits.
+- Opciones de despliegue: vLLM o TGI no aplican directamente porque la tarea es token-classification; el despliegue tipico seria con PyTorch/Transformers cargando el backbone y el adaptador LoRA mas la cabeza CRF, o mediante un servidor de inferencia custom con los kernels Triton. No se documenta soporte de llama.cpp ni Ollama para este adaptador.
+- Latencia y throughput estimados: no disponibles para este modelo concreto. Como referencia de la familia, los modelos destilados alcanzan 22-60 ms por documento en CPU; el teacher de 9B requiere GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Macro AnyF1 (4 holdouts) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kordon-Teacher-9B | 9B base + LoRA 307 MB | no disponible | 97,73% | Apache 2.0 | Hugging Face |
-| Kordon-Teacher-BGE | 568M (XLM-R) + CRF | no disponible | 97,90% | no disponible | Hugging Face |
-| Kordon-Probe-12M | 12,5 MB cabeza sobre pplx-0.6b | no disponible | 97,80% | no disponible | Hugging Face |
-| Kordon-0.6B-Full | 239M activos | no disponible | 97,70% | no disponible | Hugging Face |
+| Modelo | Arquitectura / rol | Tamano | Macro AnyF1 (4 holdouts) | Licencia |
+|---|---|---:|---:|---|
+| Kordon-Teacher-9B | LoRA r=64 sobre pplx-9b + BIOES-CRF | 307 MB adaptador | 97.73% | Apache 2.0 |
+| Kordon-Teacher-BGE | BAAI/bge-m3 (XLM-R, 568M) + BIOES-CRF | 1.083 MB | 97.90% | Apache 2.0 |
+| Kordon-0.6B-Full | Qwen3.5 Hybrid 12 capas + CRF | 239M activos / 366-480 MiB cuantizado | 97.70% (BF16) / 97.28% (CPU Q8) | Apache 2.0 |
+| Kordon-Probe-12M | pplx-0.6b congelado + BiGRU+CRF | 12.5 MB cabeza | 97.80% (BF16) / 97.55% (CPU Q4) | Apache 2.0 |
 
-La comparativa relevante es interna a la familia Kordon: el teacher de 9B no supera en Macro AnyF1 a sus companeros mas ligeros (BGE y Probe), pero aporta el mayor peso en el ensemble y el mejor resultado en CastelStudio RU (100% AnyF1). No se dispone de comparacion con detectores de PII de terceros en la informacion proporcionada.
+El Teacher-9B obtiene un AnyF1 ligeramente inferior al Teacher-BGE (97.73% frente a 97.90%) pero destaca en el holdout CastelStudio RU (100.0% AnyF1 y 0.0% CleanFPR) y en el recall de nombres rusos aislados (97%). Su ventaja competitiva no es el rendimiento aislado, sino su papel como miembro del ensemble y como fuente de destilacion hacia modelos desplegables en CPU.
 
 ## Limitaciones y advertencias
 
-- El modelo solo cubre ruso e ingles; el rendimiento en otros idiomas no esta documentado.
-- El CleanFPR en RedMadRobot es del 7,3%, notablemente superior al resto de holdouts (0,0% en Castel y eGemma), lo que indica sensibilidad al dominio y riesgo de falsos positivos en ciertos corpus.
-- No es un modelo generativo: no debe esperarse razonamiento, codigo ni respuestas conversacionales.
-- El recall del 97% en `PERSON_PARTIAL` deja un 3% de nombres no detectados en ese escenario, relevante para anonimizacion con requisitos estrictos.
-- El despliegue requiere cargar un base de 9B y una cabeza CRF en Triton, lo que complica la integracion en stacks estandar (vLLM, TGI, llama.cpp) y aumenta el coste de inferencia frente a las variantes ligeras.
-- No se documentan sesgos especificos, pero al entrenarse sobre un corpus RU/EN concreto puede heredar sesgos de ese dataset.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base `pplx-embed-v2-late-9b` antes de uso comercial en produccion.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y la fecha de creacion (2026-12-09) es posterior a la de esta ficha; tratar los resultados como no validados de forma independiente.
+- Sesgos conocidos: el entrenamiento se limita a ruso e ingles; el rendimiento en otros idiomas no esta evaluado y probablemente sea pobre.
+- Riesgo de alucinacion: al ser un clasificador de tokens, no genera texto, pero puede producir falsos positivos en entidades ambiguas; el CleanFPR en RedMadRobot alcanza el 7.3%, notablemente superior al de los otros holdouts.
+- Limitaciones de contexto o idioma: la longitud maxima de contexto no esta documentada; el modelo solo cubre ru/en y 18 clases de PII definidas en el corpus.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base `perplexity-ai/pplx-embed-v2-late-9b` tiene su propia licencia que debe verificarse antes de uso comercial.
+- Caveat de produccion: el adaptador requiere cargar el backbone de 9B, por lo que no es apto para entornos sin GPU; para despliegue en CPU deben usarse los modelos destilados de la familia.
+- El modelo esta disenado como componente de un ensemble; su uso aislado puede no alcanzar el rendimiento del Kordon-3Ens (98.40% Macro AnyF1).
+- No se documentan tasas de error por clase ni evaluacion en dominios distintos a los cuatro holdouts citados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wolframko/Kordon-Teacher-9B
 - Modelo base: https://huggingface.co/perplexity-ai/pplx-embed-v2-late-9b
-- Dataset: https://huggingface.co/datasets/wolframko/Kordon-Corpus-159K
-- Paper tecnico: https://huggingface.co/wolframko/Kordon-Probe-12M/blob/main/paper/kordon_paper.pdf
+- Dataset Kordon-Corpus-159K: https://huggingface.co/datasets/wolframko/Kordon-Corpus-159K
 - Kordon-Probe-12M: https://huggingface.co/wolframko/Kordon-Probe-12M
 - Kordon-0.6B-Full: https://huggingface.co/wolframko/Kordon-0.6B-Full
 - Kordon-Shared128: https://huggingface.co/wolframko/Kordon-Shared128
 - Kordon-MoE-GRPO: https://huggingface.co/wolframko/Kordon-MoE-GRPO
 - Kordon-Teacher-BGE: https://huggingface.co/wolframko/Kordon-Teacher-BGE
+- Paper tecnico: https://huggingface.co/wolframko/Kordon-Probe-12M/blob/main/paper/kordon_paper.pdf
 - Winvestor: https://winvestor.ru/
+- Perfil del coautor: https://huggingface.co/apararti

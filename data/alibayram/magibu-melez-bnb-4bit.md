@@ -2,80 +2,85 @@
 
 ## Resumen
 
-`alibayram/magibu-melez-bnb-4bit` es la version cuantizada a 4 bits (formato NF4 mediante bitsandbytes) del modelo `alibayram/magibu-melez`, un modelo multimodal de tipo image-text-to-text con arquitectura hibrida Mamba/Mamba-3 desarrollado por el usuario alibayram. El modelo trabaja con texto e imagenes, esta orientado a generacion de texto conversacional y declara soporte para turco (tr) e ingles (en). Su licencia es Apache 2.0, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+Magibu Melez (bnb-4bit) es una versión cuantizada en 4 bits (formato NF4 mediante bitsandbytes) del modelo `alibayram/magibu-melez`, un modelo multimodal de tipo imagen-texto-a-texto con arquitectura híbrida Mamba/Mamba-3 y capacidades conversacionales. Lo desarrolla el usuario alibayram y se distribuye en Hugging Face bajo licencia Apache 2.0, con acceso restringido que exige aceptar las condiciones del repositorio.
 
-La relevancia de esta ficha radica en que se trata de una cuantizacion de 4 bits de un modelo hibrido Mamba, una familia arquitectonica que busca reducir el coste de atencion cuadratica en contextos largos frente a los transformers clasicos. El repositorio ocupa 21,7 GB, un tamano considerable que sugiere un modelo base de gran escala, aunque el recuento de parametros no esta verificado y no debe inferirse a partir del tamano de los pesos. No hay descargas ni likes registrados en el momento de la consulta, lo que indica un modelo muy reciente o poco difundido.
+El modelo está orientado a tareas de generación de texto y comprensión de imágenes en entornos conversacionales, con soporte declarado para turco (tr) e inglés (en). Su relevancia práctica radica en que la cuantización 4-bit reduce de forma sustancial el espacio de almacenamiento y los requisitos de memoria frente al modelo base, aunque el repositorio ocupa 21,7 GB y el recuento de parámetros no está verificado, por lo que no es posible inferir con fiabilidad el tamaño real de los pesos ni la VRAM necesaria.
 
-Esta ficha se redacta con la informacion disponible en la model card y los metadatos de Hugging Face; los datos no publicados se marcan explicitamente como no disponibles.
+La información pública disponible es limitada: no se documentan detalles de entrenamiento, benchmarks ni configuración de despliegue, y el número de descargas (2) y likes (0) indica un modelo recién publicado y con adopción prácticamente nula. Esta ficha refleja únicamente los datos verificables de la model card y marca como "no disponible" todo aquello que no se ha publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Mamba / Mamba-3 (segun tags del repositorio) |
-| Parametros totales | No disponible (recuento sin verificar) |
-| Parametros activos | No disponible |
+| Arquitectura | Híbrida Mamba / Mamba-3 (tags: mamba, mamba-3, hybrid) |
+| Parametros totales | No disponible (recuento de parámetros sin verificar) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | 4-bit NF4 (bitsandbytes) |
-| Idiomas soportados | Turco (tr), ingles (en) |
+| Idiomas soportados | Turco (tr), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (cuantizacion bitsandbytes 4-bit NF4) |
+| Formato de pesos | safetensors (librería transformers, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se presenta como una arquitectura hibrida basada en Mamba y Mamba-3, segun los tags del repositorio (`mamba`, `mamba-3`, `hybrid`). Mamba es una familia de modelos de espacio de estados (SSM) que sustituye la atencion cuadratica por mecanismos de seleccion y recurrencia, lo que en teoria permite escalar a contextos mas largos con coste lineal. La calificacion de "hibrida" sugiere la combinacion de capas SSM con algun componente de atencion, aunque la model card disponible no detalla la composicion exacta de capas ni la proporcion entre ambos tipos.
+La model card etiqueta el modelo como híbrido con componentes Mamba y Mamba-3, lo que sugiere una combinación de capas de espacio de estados (SSM) con mecanismos de atención, en lugar de un transformer puramente atencional. El pipeline declarado es `image-text-to-text`, lo que implica que el modelo acepta imágenes y texto como entrada y genera texto como salida. El repositorio requiere `custom_code`, es decir, código propio incluido en el repo para cargar la arquitectura con `trust_remote_code=True`.
 
-El modelo base es `alibayram/magibu-melez` y esta version concreta aplica cuantizacion de 4 bits en formato NF4 con bitsandbytes, lo que reduce el espacio de memoria de los pesos a costa de una posible perdida de precision. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras etapas de alineamiento. Tampoco hay datos publicados sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal mas alla de lo que implica la propia arquitectura Mamba. El pipeline declarado es image-text-to-text, lo que confirma capacidad multimodal de entrada imagen y texto.
+No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas concretas más allá de la propia arquitectura híbrida y la cuantización NF4. El modelo base es `alibayram/magibu-melez`, y esta versión es una cuantización del mismo; tampoco se documenta el proceso de calibración de la cuantización ni qué capas se han cuantizado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en turco e ingles.
-- Procesamiento multimodal de entrada imagen-texto (pipeline image-text-to-text).
-- Razonamiento y generacion de texto en contexto conversacional.
-- Capacidad de ejecucion con cuantizacion 4-bit NF4 para reducir requisitos de memoria.
-- Soporte de `custom_code`, lo que implica que la carga requiere `trust_remote_code=True` en transformers.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, modo thinking, audio ni otras capacidades especiales en la informacion disponible.
+- Generación de texto conversacional en turco e inglés.
+- Procesamiento multimodal de imagen y texto (`image-text-to-text`): el modelo recibe imágenes junto con instrucciones textuales.
+- Razonamiento y respuesta a instrucciones en formato de diálogo (tag `conversational`).
+- Capacidades de código, matemáticas, tool calling y agentes: no documentadas en la información disponible.
+- Modo de razonamiento extendido (etiquetas think): no documentado.
+- Capacidades de audio: no disponibles.
+- Multilingüismo fuera de turco e inglés: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal en turco: el modelo puede gestionar dialogos que combinen texto e imagenes, aprovechando su pipeline image-text-to-text para responder preguntas sobre contenido visual en turco o ingles.
-- Descripcion y analisis de imagenes en aplicaciones de accesibilidad: integrado en un pipeline que reciba una imagen y genere una descripcion textual para usuarios con discapacidad visual, con la ventaja de la cuantizacion 4-bit para desplegar en hardware mas modesto.
-- Prototipado de chatbots de atencion al cliente en turco: al soportar conversacion multi-turno y estar cuantizado, permite iterar rapidamente en entornos de desarrollo con GPUs de gama media.
-- Clasificacion y extraccion de informacion de documentos con imagenes: el modelo puede recibir capturas o escaneos y generar texto estructurado, util en tareas de digitalizacion de formularios o recibos.
-- Generacion de contenido en turco para medios y marketing: el soporte nativo de turco lo hace adecuado para redaccion asistida y variaciones de copy en ese idioma.
-- Investigacion sobre arquitecturas hibridas Mamba: al ser una implementacion cuantizada de un modelo Mamba/Mamba-3, sirve como banco de pruebas para estudiar el comportamiento de SSM cuantizados en tareas multimodales.
-- Despliegue en entornos con memoria limitada: la cuantizacion NF4 reduce el footprint de pesos, permitiendo ejecutar el modelo en GPUs consumer de gama alta donde la version en precision completa no cabria.
+- Descripción y etiquetado de imágenes en turco: el modelo puede recibir una imagen y generar una descripción textual en turco, útil para construir datasets anotados o sistemas de accesibilidad en ese idioma.
+- Asistente conversacional multimodal en atención al cliente: integrado en un chat que recibe capturas de pantalla o fotos de productos y responde con texto, aprovechando el pipeline `image-text-to-text` y el formato conversacional.
+- Extracción de información de documentos escaneados: dado que acepta imagen y texto, puede emplearse para transcribir o resumir contenidos de facturas, formularios o tickets en inglés y turco, siempre que la calidad de la cuantización 4-bit sea suficiente para la tarea.
+- Prototipado de asistentes bilingües turco-inglés: el soporte declarado de ambos idiomas permite construir demos de chat que alternan entre las dos lenguas con entrada de imagen.
+- Evaluación de arquitecturas SSM híbridas en investigación: al ser una implementación Mamba/Mamba-3 con código propio, sirve como banco de pruebas para estudiar el comportamiento de modelos híbridos cuantizados en tareas de visión-lenguaje.
+- Despliegue en entornos con memoria limitada: la cuantización NF4 reduce el espacio de pesos respecto al modelo base, lo que facilita ejecutar el modelo en GPUs de gama media para pruebas internas, aunque el tamaño real de los pesos no está verificado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma fiable, ya que el recuento de parametros no esta verificado. El repositorio ocupa 21,7 GB en disco, lo que da una cota inferior aproximada del espacio necesario para cargar los pesos cuantizados, pero no permite estimar la VRAM total con activaciones y cache.
-- GPU recomendadas: no disponible. Dado el tamano del repositorio, es probable que requiera GPUs de datacenter (A100, H100) o, como minimo, GPUs consumer de gama alta con suficiente VRAM, pero no hay datos confirmados.
-- Cabe en GPU consumer: no confirmado; el tamano de 21,7 GB sugiere que no cabria en GPUs de 16 GB o menos sin tecnicas adicionales de offloading.
-- Opciones de despliegue: transformers con bitsandbytes (la libreria declarada), con `trust_remote_code=True` por el uso de `custom_code`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El recuento de parámetros no está verificado y el repositorio ocupa 21,7 GB, por lo que no es posible calcular la VRAM con fiabilidad.
+- GPU recomendadas: no disponibles. Al tratarse de una cuantización 4-bit NF4, se requiere una GPU compatible con bitsandbytes (NVIDIA con soporte CUDA); no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no confirmada. La cuantización 4-bit apunta a reducir el consumo de memoria, pero sin el número de parámetros verificado no se puede afirmar que quepa en una RTX 4090 o similar.
+- Opciones de despliegue: la librería declarada es `transformers` con `bitsandbytes` y `custom_code` (requiere `trust_remote_code=True`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; llama.cpp y Ollama no son aplicables a pesos NF4 de bitsandbytes sin conversión adicional.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones verificadas de parametros y contexto que permitan una comparativa cuantitativa fiable con alternativas de la misma categoria. Se indica "no disponible".
+| Modelo | Arquitectura | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| alibayram/magibu-melez-bnb-4bit | Híbrida Mamba/Mamba-3, multimodal | No disponible | Apache 2.0 | Gated en Hugging Face | Cuantización NF4 del modelo base |
+| alibayram/magibu-melez | Híbrida Mamba/Mamba-3, multimodal | No disponible | No disponible en esta ficha | Hugging Face | Modelo base sin cuantizar |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No se han identificado modelos equivalentes en la información proporcionada |
+
+No se dispone de datos suficientes para comparar este modelo con alternativas de la misma categoría (modelos multimodales híbridos SSM/atención de tamaño similar), ya que no se han publicado parámetros, contexto ni resultados de evaluación.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que afecta a la automatizacion de pipelines.
-- Recuento de parametros sin verificar: no se debe inferir el tamano del modelo ni la VRAM a partir del tamano del repositorio.
-- Cuantizacion 4-bit NF4: puede introducir degradacion en la calidad de generacion respecto al modelo base en precision completa, especialmente en tareas de razonamiento y generacion multimodal.
-- Cobertura linguistica limitada a turco e ingles; no hay evidencia de buen rendimiento en castellano u otros idiomas.
-- Ausencia de benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
-- Requiere `custom_code` y `trust_remote_code=True`, lo que implica ejecutar codigo remoto no auditado en el entorno de inferencia.
-- Riesgo de alucinacion inherente a los modelos generativos; no se documentan medidas de mitigacion.
-- Sin datos sobre sesgos conocidos, composicion del dataset de entrenamiento ni proceso de alineamiento.
-- Licencia Apache 2.0 permite uso comercial, pero el acceso gated y la ausencia de documentacion de entrenamiento limitan la evaluacion de riesgos en produccion.
+- Sesgos conocidos: no documentados. Al estar entrenado principalmente en turco e inglés, es previsible un rendimiento inferior en otros idiomas, pero no hay evidencia publicada.
+- Riesgo de alucinación: no evaluado. No hay benchmarks ni estudios de fiabilidad.
+- Limitaciones de contexto e idioma: la longitud de contexto no está publicada; el soporte multilingüe se limita a turco e inglés según los tags.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio está restringido (gated) y exige aceptar las condiciones en Hugging Face antes de descargar los pesos.
+- Cuantización 4-bit NF4: puede degradar la calidad respecto al modelo base, especialmente en tareas de visión o razonamiento; no se documenta la pérdida de precisión.
+- Código personalizado: requiere `trust_remote_code=True`, lo que implica ejecutar código del autor del repositorio; conviene auditar el código antes de usarlo en producción.
+- Madurez: 2 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni de mantenimiento continuado.
+- Tamaño del repositorio: 21,7 GB, lo que exige espacio en disco considerable incluso en versión cuantizada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/alibayram/magibu-melez-bnb-4bit
 - Modelo base: https://huggingface.co/alibayram/magibu-melez
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

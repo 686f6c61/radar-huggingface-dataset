@@ -2,97 +2,90 @@
 
 ## Resumen
 
-Posta-kodu-mini es un modelo de clasificación de texto en turco desarrollado por icitech, concebido como un reranker cross-encoder de tipo BERT para el análisis de direcciones postales y la resolución de códigos postales en Turquía. No es un modelo generativo: se integra en un sistema de dos etapas donde una capa basada en reglas genera hasta 10 candidatos a partir de la lista oficial de códigos postales de PTT y de datos de calles de OpenStreetMap, y el modelo puntúa la compatibilidad entre la dirección libre y cada candidato para seleccionar el más adecuado.
+`icitech/posta-kodu-mini` es un modelo de tipo cross-encoder basado en BERT, desarrollado por icitech, especializado en el análisis de direcciones postales turcas y la resolución de códigos postales. Se apoya en el modelo base `ytu-ce-cosmos/turkish-mini-bert-uncased` y funciona como reranker dentro de un sistema de dos etapas: un generador de candidatos basado en reglas (que consulta la lista oficial de códigos postales de PTT y datos de calles de OpenStreetMap) y el propio modelo, que puntúa cada candidato para seleccionar el mejor.
 
-El modelo parte de `ytu-ce-cosmos/turkish-mini-bert-uncased` y se distribuye en dos variantes: `mini` (11,6 millones de parámetros, 45 MB) y `tiny` (4,6 millones de parámetros, 18 MB). Su relevancia reside en que resuelve un problema práctico de normalización de direcciones sin memorizar códigos postales: al apoyarse en la lista PTT externa, las actualizaciones de códigos no requieren reentrenar el modelo. Está pensado para ejecución en CPU con latencias de milisegundos, lo que lo hace apto para entornos de producción ligeros.
+El sistema extrae componentes detallados de una dirección en texto libre (provincia, distrito, barrio, calle, número de portal, número de piso, código postal y una puntuación de confianza entre 0 y 1). Su relevancia radica en que no memoriza códigos postales: cuando la lista de PTT se actualiza, los nuevos códigos pueden utilizarse sin reentrenar el modelo, lo que simplifica el mantenimiento en producción.
 
-La licencia es "other" con uso interno corporativo (repositorio privado), lo que condiciona su adopción fuera de la organización. El modelo se publicó en diciembre de 2026 y, en el momento de redactar esta ficha, no registra descargas ni interacciones en Hugging Face.
+El repositorio incluye dos variantes del modelo (`mini` con 11,6 M de parámetros y 45 MB, y `tiny` con 4,6 M de parámetros y 18 MB), una exportación a ONNX con cuantización int8 (11,8 MB), un servicio REST en FastAPI con imagen Docker preconstruida y ejemplos de cliente en Python, Go, C# y Flutter/Dart.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder BERT (base: ytu-ce-cosmos/turkish-mini-bert-uncased) |
-| Parametros totales | 11,6 M (variante mini); 4,6 M (variante tiny) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se menciona un futuro ONNX, sin cuantizaciones publicadas) |
-| Idiomas soportados | turco (tr) |
-| Licencia | other (uso interno corporativo, repositorio privado) |
-| Formato de pesos | safetensors (librería transformers) |
+| Arquitectura | Cross-encoder BERT (basado en `ytu-ce-cosmos/turkish-mini-bert-uncased`) |
+| Parametros totales | 11,6 M (`mini`); 4,6 M (`tiny`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el servicio rechaza direcciones de más de 1000 caracteres con error 422) |
+| Tipos de cuantizacion | fp32 (46 MB en ONNX) e int8 (11,8 MB en ONNX) |
+| Idiomas soportados | Turco (`tr`); la model card declara también `en` en metadatos |
+| Licencia | `other` (licencia personalizada; consultar términos del repositorio) |
+| Formato de pesos | safetensors, ONNX (`model.onnx`, `model_int8.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en BERT en miniatura, afinado sobre el checkpoint turco `ytu-ce-cosmos/turkish-mini-bert-uncased`. Recibe pares de dirección y candidato y produce una puntuación de compatibilidad; el sistema selecciona el candidato mejor puntuado, pero solo entre aquellos que quedan a menos de 2 puntos del mejor candidato según la etapa de reglas, de modo que la región geográfica la determina el componente determinista y el modelo solo desempata dentro de ese conjunto restringido.
+El modelo es un cross-encoder basado en BERT que recibe pares de texto (dirección de entrada y candidato generado por reglas) y produce una puntuación de afinidad. Forma parte de un pipeline de dos etapas: primero, `adres.py` escanea la lista de códigos postales de PTT y los datos de calles de OpenStreetMap (229 mil calles de 81 provincias) y genera como máximo 10 candidatos tolerando erratas; después, `model.py` puntúa cada candidato y selecciona el mejor, restringiéndose a aquellos que estén a menos de 2 puntos del candidato con mayor puntuación de reglas (las reglas fijan el área geográfica).
 
-El entrenamiento se realizó en una GPU T4 de Google Colab durante 2 épocas con tasa de aprendizaje 1e-4 y función de pérdida listwise cross-entropy. El conjunto de entrenamiento ronda las 317 000 filas, compuestas por direcciones sintéticas generadas a partir de los datos de PTT y por la mitad reservada para entrenamiento de direcciones reales, con los números de portal enmascarados. La innovación principal no está en la arquitectura sino en el diseño híbrido: el modelo no memoriza códigos postales y la lista PTT puede actualizarse sin reentrenar.
+El modelo base es `ytu-ce-cosmos/turkish-mini-bert-uncased`, un BERT mini entrenado para turco. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación técnica destacable es la separación entre el conocimiento geográfico (en datos externos actualizables) y el modelo de puntuación, que evita el reentrenamiento ante cambios en la lista de códigos postales.
 
 ## Capacidades
 
-- Análisis de direcciones postales en turco libre: extrae provincia, distrito, barrio, calle, número de portal, piso y código postal.
-- Resolución de códigos postales con puntuación de confianza entre 0 y 1.
-- Reranking de candidatos generados por reglas a partir de datos PTT y OpenStreetMap.
-- Tolerancia a errores ortográficos en la etapa de reglas (hasta 10 candidatos por dirección).
-- Funcionamiento en CPU con latencias de milisegundos.
-- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso; es un clasificador de texto especializado.
-- Capacidad multilingüe limitada al turco.
+- Análisis de direcciones en texto libre en turco: extrae provincia (il), distrito (ilçe), barrio (mahalle), calle, número de portal, número de piso y código postal.
+- Generación de puntuación de confianza (0-1) para cada resolución.
+- Tolerancia a erratas en la entrada gracias a la etapa de reglas con generación de candidatos.
+- Funcionamiento como reranker de candidatos (cross-encoder) restringido al área geográfica fijada por las reglas.
+- Devolución de hasta 3 candidatos alternativos (provincia, distrito, barrio, código postal).
+- Aceptación opcional de la provincia como parámetro para mejorar la precisión.
+- Actualización de códigos postales sin reentrenamiento (los datos de PTT se cargan desde CSV).
+- Despliegue como servicio REST (FastAPI) con endpoint `POST /v1/parse` y `GET /health`.
+- Clientes de ejemplo en Python, Go, C# y Flutter/Dart.
+- No dispone de capacidades de generación de texto, razonamiento general, código, matemáticas, visión, tool calling ni agentes.
 
 ## Casos de uso
 
-- Normalización de direcciones en comercio electrónico: antes de generar una etiqueta de envío, el modelo valida y completa la dirección introducida por el cliente, extrayendo provincia, distrito y código postal con una puntuación de confianza que permite derivar a revisión manual los casos dudosos.
-- Enriquecimiento de bases de datos de clientes: procesar en lote direcciones históricas mal formateadas para segmentarlas por provincia y distrito, aprovechando el rendimiento en CPU (unos 11 ms por dirección en la etapa de reglas más unos pocos milisegundos de modelo).
-- Validación en formularios web: integrar el sistema en el frontend o backend para detectar direcciones incompletas o incoherentes en el momento de la introducción y sugerir la corrección con los candidatos mostrados al usuario.
-- Logística y reparto de última milla: asignar códigos postales correctos a pedidos para enrutar paquetes a la delegación adecuada, con la ventaja de que la actualización de la lista PTT no exige reentrenar el modelo.
-- Geolocalización aproximada de registros: combinar la salida del modelo con las coordenadas de OpenStreetMap para situar direcciones en un mapa cuando no se dispone de geocodificación directa.
-- Sistemas de atención al cliente: interpretar direcciones dictadas en lenguaje natural por teléfono o chat y devolver los componentes estructurados con nivel de confianza para confirmar con el usuario.
+- Normalización de direcciones en formularios de comercio electrónico: el sistema convierte direcciones escritas libremente por el usuario (con erratas y abreviaturas) en campos estructurados y un código postal, usando el reranker para desambiguar entre candidatos de PTT y OpenStreetMap.
+- Enrutamiento logístico y cálculo de zonas de reparto: a partir de la dirección de entrega se obtiene el código postal y el barrio, que alimentan la asignación de rutas y la validación de cobertura.
+- Validación de direcciones en altas de clientes: el servicio REST puede integrarse en el backend para verificar que la dirección existe y devolver la confianza de la resolución, marcando para revisión manual las que tengan confianza baja.
+- Enriquecimiento de bases de datos existentes: procesar por lotes direcciones históricas almacenadas como texto libre y completar los campos de provincia, distrito y código postal mediante llamadas al endpoint `POST /v1/parse`.
+- Aplicaciones móviles en Flutter: el ejemplo en Dart permite consumir el servicio desde una app móvil para autocompletar direcciones durante el registro de usuarios.
+- Servicios de atención al cliente: parsear direcciones mencionadas en conversaciones o tickets para recuperar el código postal y dirigir la incidencia al centro logístico correspondiente.
+- Integración en pipelines de otras plataformas: los clientes de ejemplo en Go y C# permiten incorporar la resolución de direcciones en servicios escritos en esos lenguajes sin dependencias de Python en el cliente.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 2 882 direcciones reales no vistas en entrenamiento (81 provincias, la mitad de Estambul). La métrica es el porcentaje de acierto del código postal en la primera predicción.
-
-| Método / modelo | Tamaño | Turquía completa (provincia desconocida) | Provincia correcta | Estambul* | Ankara* | Izmir* |
-|---|---|---|---|---|---|---|
-| Solo reglas | – | 80,2 % | 93,7 % | 88,5 % | 89,6 % | 87,9 % |
-| mini | 45 MB | 85,8 % | 96,0 % | 91,2 % | 92,6 % | 89,4 % |
-| tiny | 18 MB | 85,2 % | 95,5 % | 90,1 % | 93,0 % | 89,4 % |
-
-\* Con la provincia proporcionada de antemano.
-
-El autor indica además que la respuesta correcta entra en los 10 primeros candidatos de la etapa de reglas en el 88,1 % de los casos, lo que constituye el techo alcanzable del sistema. En velocidad, la etapa de reglas tarda unos 11 ms por dirección en CPU y la etapa de modelo unos pocos milisegundos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el modelo fue probado sobre 2.882 casos (el texto se corta en "2,882 re"), pero no se proporcionan métricas completas ni comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB para la variante mini (45 MB de pesos) y aún menor para tiny (18 MB); funciona sin GPU.
-- GPU recomendadas: ninguna imprescindible; el autor entrenó en una T4 de Google Colab y la inferencia se ejecuta en CPU.
-- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU.
-- Opciones de despliegue: transformers con PyTorch; el autor planea una versión ONNX para ejecución offline en Flutter y Go.
-- Latencia: aproximadamente 11 ms por dirección en la etapa de reglas más unos pocos milisegundos en la etapa de modelo, todo en CPU.
+- VRAM estimada: muy baja. El modelo `mini` ocupa 45 MB en fp32 y el `tiny` 18 MB; la versión ONNX int8 ocupa 11,8 MB. Cabe en cualquier GPU consumer y también puede ejecutarse en CPU.
+- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente. En caso de usar GPU, cualquier modelo consumer (por ejemplo, RTX 3060 o superior) es más que suficiente.
+- Cabe en GPU consumer: sí, en todas, y también en CPU y dispositivos con recursos limitados.
+- Opciones de despliegue: servicio REST con FastAPI y uvicorn (`MODEL=mini uvicorn servis:app --port 8000`), imagen Docker preconstruida (`docker run -p 8000:8000 icobani/posta-kodu:mini`), inferencia directa con PyTorch (`torch` + `transformers`) o con ONNX Runtime (`onnxruntime` + `transformers`, sin necesidad de torch).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| posta-kodu-mini (mini) | Cross-encoder BERT | 11,6 M | no disponible | Resolución de códigos postales en turco | other (uso interno) | Hugging Face, repo privado |
-| posta-kodu-mini (tiny) | Cross-encoder BERT | 4,6 M | no disponible | Resolución de códigos postales en turco | other (uso interno) | Hugging Face, repo privado |
-| ytu-ce-cosmos/turkish-mini-bert-uncased | Encoder BERT | no disponible | no disponible | Modelo base turco | no disponible | Hugging Face |
+No se dispone de datos de rendimiento comparativos en la información proporcionada. Como referencia estructural:
 
-No se dispone de información sobre otros modelos comparables de resolución de códigos postales en turco en la documentación proporcionada.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `icitech/posta-kodu-mini` | 11,6 M (`mini`) / 4,6 M (`tiny`) | No disponible | Reranker de direcciones turcas y códigos postales | `other` | Hugging Face, Docker, ONNX |
+| `ytu-ce-cosmos/turkish-mini-bert-uncased` | No disponible | No disponible | Modelo base BERT turco | No disponible | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El rendimiento cae cuando la dirección no incluye el nombre del barrio, hasta alrededor del 75 % en algunas provincias.
-- Algunas aldeas figuran como "Mahallesi" en OpenStreetMap y como "KÖYÜ" en PTT, lo que puede provocar fallos de coincidencia de calles.
-- Si no se indica la provincia, barrios con el mismo nombre en ciudades distintas pueden confundirse.
-- El modelo no memoriza códigos postales: depende de la lista PTT y de los datos OSM, cuya calidad y actualización condicionan el resultado.
-- Cuando la puntuación de confianza es baja, el autor recomienda mostrar los candidatos y dejar la decisión final al usuario.
-- Licencia "other" con uso interno corporativo (repositorio privado): el uso comercial externo requiere contacto con el autor.
-- Los datos de calles están bajo ODbL (OpenStreetMap) y los códigos postales provienen de la lista oficial de PTT, con las obligaciones de atribución correspondientes.
-- No es un modelo generativo ni conversacional; no admite tool calling ni razonamiento multi-paso.
-- No se han publicado datos sobre sesgos ni sobre comportamiento fuera del dominio de direcciones turcas.
+- Ámbito geográfico restringido a Turquía: el sistema depende de la lista de códigos postales de PTT y de los datos de calles de OpenStreetMap de las 81 provincias turcas; no es aplicable a otros países.
+- Dependencia de la etapa de reglas: el modelo solo elige entre los candidatos generados por `adres.py` (máximo 10) y dentro de los 2 puntos del mejor candidato de reglas; si las reglas no generan el candidato correcto, el modelo no puede recuperarlo.
+- Riesgo de resolución incorrecta en direcciones ambiguas o incompletas: la puntuación de confianza (0-1) debe usarse para filtrar o marcar casos dudosos en producción.
+- Límite de longitud: el servicio rechaza direcciones de más de 1000 caracteres con error 422, así como provincias desconocidas o direcciones vacías.
+- Licencia `other`: es necesario revisar los términos concretos del repositorio antes de un uso comercial.
+- Idiomas: el modelo está orientado al turco; aunque los metadatos declaran `en`, no hay información sobre su rendimiento en inglés.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- No es un modelo generativo: no puede redactar respuestas, razonar ni ejecutar herramientas; su única función es puntuar candidatos de dirección.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/icitech/posta-kodu-mini
+- Hugging Face: https://huggingface.co/icitech/posta-kodu-mini
 - Modelo base: https://huggingface.co/ytu-ce-cosmos/turkish-mini-bert-uncased
-- OpenStreetMap (datos de calles, ODbL): https://www.openstreetmap.org
-- PTT (lista oficial de códigos postales): https://www.ptt.gov.tr
+- Imagen Docker: `icobani/posta-kodu:mini` (referenciada en la model card)
+- Datos de PTT y OpenStreetMap: incluidos en el repositorio (`veri/ptt_posta_kodlari_2026-09-30.csv`, `veri/osm_sokaklar.csv`)

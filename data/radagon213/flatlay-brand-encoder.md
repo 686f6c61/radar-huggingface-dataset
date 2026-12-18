@@ -2,103 +2,111 @@
 
 ## Resumen
 
-Flat-lay brand encoder es una familia de dos codificadores de imagen derivados de SigLIP2 y Marqo-FashionSigLIP, ajustados por radagon213 para una tarea muy concreta: agrupar y emparejar prendas de vestir fotografías de tipo flat-lay (prenda extendida sobre fondo plano) según su marca comercial, incluso cuando la marca no ha aparecido en el entrenamiento. El modelo resuelve el problema de open-set brand clustering y few-shot brand matching, es decir, identificar a qué marca pertenece una prenda con entre una y cinco imágenes de referencia.
+`radagon213/flatlay-brand-encoder` es un codificador de imagenes basado en SigLIP2 orientado a fotografia de prendas en plano (flat-lay) para dos tareas concretas: generar un vector por articulo a partir de foto, nombre de marca y descripcion (pensado como entrada de un modelo de precios) y realizar brand matching entre una foto de prenda y una marca codificada a partir de 1-5 fotos de ejemplo mas su nombre. Lo desarrolla el usuario radagon213 y se distribuye como fine-tune de `Marqo/marqo-fashionSigLIP`, que a su vez parte de `google/siglip2-so400m-patch14-378`.
 
-La relevancia técnica del modelo no está en su tamaño, sino en el protocolo de entrenamiento: se usa exclusivamente la identidad de marca como etiqueta (con pérdidas ArcFace y SupCon) y se eliminan deliberadamente los logotipos como atajo, entrenando con pares de la misma imagen original y una versión con los logos difuminados. Esto fuerza al encoder a aprender señales de estilo, corte, materiales y patrones en lugar de depender del logo.
+El modelo resuelve un problema especifico del comercio de moda: identificar la marca de una prenda a partir de una imagen cuando solo se dispone de unos pocos ejemplos por marca, incluyendo marcas nunca vistas en entrenamiento. La innovacion principal es la combinacion de embeddings visuales afinados con embeddings de texto del nombre de marca procedentes de los towers congelados de SigLIP2, lo que aporta la mayor parte de la mejora en las pruebas de precios y de matching.
 
-Se publican dos variantes: `siglip2-so400m-ft12` (428M parámetros, 512 dimensiones de embedding, ~68 img/s en TITAN RTX fp16, 43.0 de accuracy 5-shot en test 128-way sin logos) y `fashionsiglip-ft6` (93M parámetros, ~1000 img/s, 28.5 de accuracy 5-shot). La licencia es research-only, lo que restringe su uso comercial.
+El repositorio ocupa 1,1 GB, la inferencia requiere aproximadamente 7 GB de memoria en GPU y la latencia declarada es de unos 0,1 s por articulo en una TITAN RTX para el item encoder y unos 140 ms por foto en el matching con nombre de marca. La licencia es `research-only`, por lo que no esta autorizado el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de visión (SigLIP2 / SigLIP), codificador de imagen con embedding L2-normalizado |
-| Parametros totales | 428M (`siglip2-so400m-ft12`); 93M (`fashionsiglip-ft6`) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen; entrada 576×768 flat-lay, padding a cuadrado blanco) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; se asume fp16 en inferencia) |
-| Idiomas soportados | No disponible (modelo de imagen, no de texto) |
-| Licencia | Research-only (non-commercial research use only) |
-| Formato de pesos | Safetensors |
-| Dimension de embedding | 512 |
-| Modelo base | google/siglip2-so400m-patch14-378; Marqo/marqo-fashionSigLIP |
-| Libreria | open_clip (open_clip_torch>=3.2) |
-| Tamano del repo | 1.1 GB |
+| Arquitectura | SigLIP2 (vision-language encoder con towers de imagen y texto) afinado sobre `Marqo/marqo-fashionSigLIP`, base `google/siglip2-so400m-patch14-378` |
+| Parametros totales | no disponible (pesos afinados de 0,9 GB; base SigLIP2-SO400M de aproximadamente 4,5 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de embedding de imagen y texto, no generativo) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el texto se usa para nombres de marca y descripciones de producto) |
+| Licencia | other / research-only |
+| Formato de pesos | safetensors (libreria `open_clip`) |
+| Dimension del embedding | 3968 en `embed_item` (4 bloques L2-normalizados de 512 + 1152 + 1152 + 1152); 1664 en `embed_query` / `embed_brand` |
 | Pipeline | image-feature-extraction |
 
 ## Arquitectura y entrenamiento
 
-Ambas variantes son codificadores de imagen tipo ViT derivados de SigLIP2 y de Marqo-FashionSigLIP. El ajuste fino es parcial: en `siglip2-so400m-ft12` se entrenan los últimos 12 de 27 bloques del transformer; en `fashionsiglip-ft6` se entrenan los últimos 6 bloques. La salida es un embedding de 512 dimensiones L2-normalizado, adecuado para similitud coseno.
+El modelo parte de `google/siglip2-so400m-patch14-378`, un encoder vision-language con towers separados de imagen y texto, y aplica un fine-tune sobre `Marqo/marqo-fashionSigLIP`, un modelo especializado en moda. El resultado es un encoder de imagen afinado para fotografia flat-lay de prendas (chaqueta, camisa, pantalon, pantalon corto, vestido) que se combina en inferencia con los towers congelados de SigLIP2 para producir representaciones multimodales.
 
-El entrenamiento usa identidad de marca como única etiqueta, combinando ArcFace (margen angular para separar clases) y SupCon (aprendizaje contrastivo supervisado). Para evitar que el modelo aprenda el logotipo como atajo, cada ítem se presenta en dos versiones: la foto original y una copia con los logos difuminados, muestreadas aleatoriamente durante el entrenamiento. El dataset son 72.8k flat-lays frontales de cinco tipos de prenda, procedentes de dos storefronts de Farfetch, con nombres de marca normalizados a 2.140 marcas. El split es por marca: 1.927 marcas / 54k ítems en train, 85 / 6.7k en validación (selección de modelo) y 128 / 12k en test.
+El item encoder (`embed_item`) construye un vector de 3968 dimensiones concatenando cuatro bloques L2-normalizados: el embedding visual afinado (512), el embedding visual del SigLIP2 congelado (1152), el embedding de texto del nombre de marca (1152) y el embedding de texto de la descripcion (1152). Un nombre o descripcion ausente se representa como bloque de ceros. El brand matcher (`embed_brand`, 1664 dimensiones) combina la media de los embeddings afinados de las fotos de ejemplo con una mezcla normalizada de 0,25 veces la media de embeddings visuales congelados y 0,75 veces el embedding de texto del nombre de marca; sin nombre, la marca se codifica solo con las fotos.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card indica que las descripciones de producto (titulos) no aportaron mejora en matching una vez incluido el nombre de marca (peso 0 en validacion; +0,1 puntos sin nombres), por lo que no se usan en esa tarea.
 
 ## Capacidades
 
-- Extracción de embeddings de imagen de prendas flat-lay (512 dimensiones, L2-normalizados).
-- Open-set brand clustering: agrupa prendas de marcas no vistas en entrenamiento.
-- Few-shot brand matching (1 a 5 disparos): construye un prototipo por marca como media de los embeddings de soporte y clasifica por similitud coseno.
-- Emparejamiento y recuperación de imágenes (image retrieval) por identidad de marca o colección.
-- Robustez parcial a la ausencia de logotipos, gracias al entrenamiento con versiones logo-removed.
-- Evaluación estándar en episodios N-way k-shot (5-way 5-shot: 84.9; 20-way 5-shot: 66.7).
-- No soporta texto, tool calling, agentes ni otras capacidades multimodales más allá de la codificación de imagen.
+- Extraccion de features de imagen para prendas en flat-lay sobre fondo plano, con recorte automatico de la prenda.
+- Generacion de un vector unico por articulo a partir de foto, nombre de marca y descripcion (`embed_item`), con bloques opcionales que se anulan si faltan.
+- Brand matching few-shot: codificacion de una marca a partir de 1-5 fotos de ejemplo mas su nombre (`embed_brand`) y consulta con una foto nueva (`embed_query`) mediante producto escalar.
+- Generalizacion a marcas nunca vistas en entrenamiento (evaluado con 128 marcas no vistas y clasificacion 128-way).
+- Capacidad de operar sin nombre de marca (`name=None`), codificando la marca solo a partir de fotos.
+- No es un modelo generativo: no produce texto, codigo, razonamiento ni tool calling.
+- No dispone de modo thinking, vision generativa, audio ni capacidades de agente.
 
 ## Casos de uso
 
-- Agrupación de catálogo por marca: dado un conjunto de fotos flat-lay sin metadatos, el modelo genera embeddings y un clustering (por ejemplo, k-means o HDBSCAN) para proponer agrupaciones de marca, útil para auditar catálogos de marketplace.
-- Verificación de atribución de marca: con 5 imágenes de referencia por marca, se calcula el prototipo y se compara por coseno cada nueva prenda, permitiendo detectar listados mal etiquetados o falsificaciones de atribución.
-- Deduplicación y organización de inventario: agrupar ítems del mismo diseño o colección dentro de un almacén de imágenes, usando la similitud de embedding para reducir duplicados.
-- Búsqueda visual interna (visual search): indexar un catálogo con embeddings de 512 dimensiones y servir búsquedas por similitud para encontrar prendas de la misma marca o estilo.
-- Análisis de surtido y tendencias: agrupar por marca y tipo de prenda para medir presencia de marcas en un retailer o comparar colecciones entre temporadas.
-- Detección de marcas no catalogadas (open-set): al no requerir que la marca esté en el conjunto de entrenamiento, permite descubrir marcas nuevas o emergentes en un flujo de imágenes.
-- Preprocesado para pipelines de recomendación: usar los embeddings como features de entrada para modelos de recomendación o ranking de moda.
+- Clasificacion de marca en catalogos de moda: codificar cada marca candidata una vez con `embed_brand` a partir de 1-5 fotos y su nombre, almacenar los vectores en un indice de producto interno (FAISS `IndexFlatIP`, pgvector `<#>`) y resolver cada nueva foto con una llamada a `embed_query`. El modelo esta disenado exactamente para este flujo y mantiene 48,4 puntos en 5-shot sin logos sobre 128 marcas no vistas.
+- Estimacion de precios de articulos: usar `embed_item` para generar el vector de 3968 dimensiones y entrenar encima una regresion ridge sobre el logaritmo del precio de lista. En la prueba del autor, el vector completo reduce el error tipico (MdSA) del 47,5% al 36,8% en marcas no vistas y del 39,0% al 22,3% en marcas conocidas con productos nuevos.
+- Deteccion de marcas no autorizadas o falsificaciones: comparar la foto de una prenda sospechosa contra el indice de marcas codificadas y revisar el top-5 de puntuaciones para marcar casos que requieran inspeccion manual.
+- Enriquecimiento de inventario procedente de proveedores: cuando un proveedor entrega fotos sin metadatos de marca, el matcher asigna una marca probable y el item encoder genera el vector para el modelo de precios o de recomendacion.
+- Sistemas de recomendacion visual de moda: reutilizar los embeddings de 1664 o 3968 dimensiones como features en un buscador de similitud o en un ranker de recomendaciones por estilo y categoria.
+- Agrupacion y deduplicacion de articulos: agrupar fotos de prendas similares mediante similitud coseno sobre los vectores de `embed_item` o `embed_query` para consolidar fichas de producto duplicadas entre comercios.
+- Analisis de surtido y posicionamiento de precio por marca: combinar el embedding de nombre de marca con las predicciones del modelo de precios para estudiar como se situa cada marca en el mercado, aprovechando que el texto del nombre aporta la mayor parte de la senal de precio en marcas no vistas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (test, logos eliminados; accuracy media por marca sobre 5 sorteos de soporte):
+Prueba de precios: ridge sobre log del precio de lista, evaluado en 18,7k articulos de 213 marcas; metrica MdSA (error tipico, menor es mejor).
 
-| Modelo (test, sin logos) | 1-shot | 5-shot | NMI | ARI | Pair AUC | 5-shot con logos |
-|---|---:|---:|---:|---:|---:|---:|
-| DINOv2-L (frozen) | 9.5 | 11.9 | 28.5 | – | 60.7 | 11.9 |
-| FashionSigLIP (frozen) | 13.0 | 25.6 | 33.5 | – | 73.7 | 28.4 |
-| fashionsiglip-ft6 | 14.9 | 28.5 | 37.8 | 7.7 | 73.5 | 30.8 |
-| SigLIP2-SO400M (frozen) | 16.2 | 30.9 | 37.6 | – | 77.3 | 39.1 |
-| siglip2-so400m-ft12 | 24.9 | 43.0 | 49.9 | 16.7 | 84.4 | 49.0 |
+| Vector de item | Marcas no vistas | Marcas conocidas, productos nuevos |
+|---|---:|---:|
+| Solo foto (SigLIP2 congelado) | 47,5% | 39,0% |
+| + foto afinada | 47,0% | 38,7% |
+| + descripcion | 46,1% | 38,2% |
+| + nombre de marca | 36,8% | 22,3% |
+| Foto + nombre de marca + descripcion (`embed_item`) | 36,8% | 22,4% |
 
-Niveles de azar: 128-way accuracy 0.8%, pair AUC 50, NMI ~12.5, ARI 0. Episodios estándar para `siglip2-so400m-ft12`: 5-way 5-shot 84.9; 20-way 5-shot 66.7.
+Prueba de brand matching: 128 marcas no vistas, clasificacion 128-way.
+
+| Configuracion | 5-shot, sin logos | 5-shot, con logos | 1-shot | Latencia por foto |
+|---|---:|---:|---:|---:|
+| Foto + nombre de marca | 48,4 | 58,1 | 33,0 | ~140 ms |
+| Solo foto (sin nombre de marca) | 44,0 | 50,5 | 24,5 | ~130 ms |
+| Encoder afinado solo (`siglip2-so400m-ft12`) | 43,0 | 49,0 | 24,9 | 26 ms |
+
+Notas del autor: en marcas no vistas, el embedding de texto del nombre de marca reduce el error tipico en 10,7 puntos; en marcas conocidas, una ridge simple sobre estos vectores no supera a una appraiser dedicada que use el historial de precios de cada marca. La mayor parte de la ganancia procede del texto del nombre de marca, no del embedding visual afinado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo completo ocupa 1.1 GB; en fp16, `siglip2-so400m-ft12` (428M parámetros) requiere aproximadamente 1 GB de pesos más overhead de activaciones; `fashionsiglip-ft6` (93M) cabe holgadamente en menos de 1 GB.
-- GPU recomendadas: TITAN RTX (medición oficial: ~68 img/s para la variante SO400M, ~1000 img/s para la variante 93M en fp16). Cualquier GPU con al menos 4-8 GB de VRAM es suficiente para inferencia.
-- Cabe en GPU de consumo: sí, en RTX 3060/4060/4090 y similares; la variante de 93M es especialmente ligera.
-- Opciones de despliegue: el código oficial usa `open_clip_torch>=3.2`, `torch`, `safetensors`, `huggingface_hub` y `pillow`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un encoder de imagen).
-- Latencia y throughput: ~68 img/s (SO400M, TITAN RTX fp16) y ~1000 img/s (93M, TITAN RTX fp16). No se reportan latencias por imagen individuales.
+- Memoria: aproximadamente 7 GB de memoria en GPU para cargar el encoder afinado (0,9 GB) y la base SigLIP2-SO400M (unos 4,5 GB).
+- GPU recomendadas: el autor reporta latencias sobre una TITAN RTX; no se especifican otras GPU. Por requisito de memoria, encajan tarjetas con 8 GB o mas de VRAM.
+- GPU de consumo: si cabe en tarjetas consumer con al menos 8 GB de VRAM; no se detallan modelos concretos.
+- Despliegue: la model card proporciona un script propio `flatlay_matcher.py` que se descarga desde el Hub y se carga con `importlib`, usando `torch`, `torchvision`, `open_clip_torch`, `safetensors`, `huggingface_hub`, `pillow` y `numpy`. Para busqueda a escala, sugiere indices de producto interno como FAISS `IndexFlatIP` o pgvector.
+- Latencia: aproximadamente 0,1 s por articulo en `embed_item` y unos 140 ms por foto en matching con nombre de marca (130 ms sin nombre) sobre TITAN RTX. Se recomienda procesar muchas fotos por llamada.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Embedding | 5-shot (128-way, sin logos) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| siglip2-so400m-ft12 | 428M | 512 | 43.0 | Research-only | Hugging Face |
-| fashionsiglip-ft6 | 93M | 512 | 28.5 | Research-only | Hugging Face |
-| SigLIP2-SO400M (frozen) | ~400M | – | 30.9 | Apache-2.0 | Hugging Face |
-| FashionSigLIP (frozen) | ~93M | – | 25.6 | Apache-2.0 | Hugging Face |
-| DINOv2-L (frozen) | ~300M | – | 11.9 | Apache-2.0 (uso general) | Hugging Face |
-
-La ventaja del ajuste fino es clara frente a los modelos base congelados: +12.1 puntos en 5-shot sobre SigLIP2-SO400M y +17.4 sobre FashionSigLIP. El coste es una licencia restringida a investigación.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `radagon213/flatlay-brand-encoder` | base SigLIP2-SO400M; pesos afinados de 0,9 GB | no aplica (embedding) | 48,4 en 5-shot sin logos, 128-way, marcas no vistas | research-only | Hugging Face, 0 descargas, 0 likes |
+| `Marqo/marqo-fashionSigLIP` | no disponible | no aplica (embedding) | no disponible en la informacion proporcionada | no disponible | Hugging Face (modelo base) |
+| `google/siglip2-so400m-patch14-378` | no disponible | no aplica (embedding) | no disponible en la informacion proporcionada | no disponible | Hugging Face (modelo base) |
+| Encoder afinado solo (`siglip2-so400m-ft12`) | no disponible | no aplica (embedding) | 43,0 en 5-shot sin logos, 128-way | no disponible | referenciado en la model card |
 
 ## Limitaciones y advertencias
 
-- Entrenado con el catálogo de un único retailer (Farfetch, lujo/diseñador, solo flat-lays frontales); se espera una brecha de dominio en otros retailers, fotos sobre modelo o tomas de detalle.
-- Sin logotipos, la mayoría de errores confunden marcas del mismo nicho (por ejemplo, plumas de lujo o denim premium); las marcas grandes y diversas son las más difíciles.
-- 19 marcas de test tienen una línea hermana en train (por ejemplo, `moncler` frente a `moncler grenoble`); excluirlas eleva la accuracy de test a 45.3, lo que indica cierta confusión entre líneas hermanas.
-- Licencia research-only: no se permite uso comercial de los pesos. Las imágenes de entrenamiento son © Farfetch y las marcas respectivas, usadas solo para investigación; no se incluyen imágenes ni metadatos de producto.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de falsos positivos en el emparejamiento de marcas cuando las prendas son visualmente similares.
-- No dispone de capacidades de texto, tool calling ni agentes; es exclusivamente un encoder de imagen.
-- El preprocesado asume flat-lays 3:4 a 576×768 y rellena a cuadrado blanco; otras relaciones de aspecto pueden degradar el rendimiento.
+- Licencia `research-only`: no esta permitido el uso comercial sin autorizacion expresa del autor.
+- Entrada restringida: el modelo espera fotos flat-lay frontales sobre fondo plano, similares a fotos de producto de minorista; no se ha evaluado con fotos en modelo, fondos complejos ni angulos distintos.
+- Categorias cubiertas: chaqueta, camisa, pantalon, pantalon corto y vestido; el comportamiento fuera de estas categorias no esta documentado.
+- En marcas conocidas, una ridge simple sobre estos vectores no supera a un modelo dedicado con historial de precios de la marca; el item encoder no sustituye a un appraiser especifico.
+- La mayor parte de la mejora en precios y matching proviene del embedding de texto del nombre de marca; si el nombre es generico, desconocido o incorrecto, el rendimiento cae al nivel de solo foto (44,0 frente a 48,4 en 5-shot sin logos).
+- Riesgo de confusion entre marcas con estetica similar: el matching devuelve un ranking por producto escalar, no una probabilidad calibrada; conviene revisar el top-5 en produccion.
+- No hay informacion sobre sesgos, composicion del dataset de entrenamiento ni evaluacion multilingue de los nombres de marca.
+- El modelo no es generativo y no admite instrucciones en lenguaje natural; su uso requiere integrarlo en un pipeline propio.
+- Repositorio con 0 descargas y 0 likes: no hay validacion externa de la comunidad ni soporte documentado mas alla de la model card.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/radagon213/flatlay-brand-encoder
-- Código: https://github.com/DaixuanLi/flatlay-brand-encoder
-- Modelo base SigLIP2: https://huggingface.co/google/siglip2-so400m-patch14-378
-- Modelo base Marqo-FashionSigLIP: https://huggingface.co/Marqo/marqo-fashionSigLIP
+- Modelo base: https://huggingface.co/Marqo/marqo-fashionSigLIP
+- Modelo base original: https://huggingface.co/google/siglip2-so400m-patch14-378
+- Script de carga referenciado en la model card: `flatlay_matcher.py` dentro del repositorio de Hugging Face del modelo
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

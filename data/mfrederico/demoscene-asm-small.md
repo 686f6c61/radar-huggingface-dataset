@@ -2,93 +2,87 @@
 
 ## Resumen
 
-demoscene-asm-small es un adaptador LoRA de rango 32, acompañado de tres cabezas auxiliares, desarrollado por el usuario mfrederico sobre el modelo base Qwen/Qwen3.5-0.8B. No es un modelo conversacional ni de generación de texto: su proposito es emitir, linea a linea, instrucciones de ensamblador RISC-V de 32 bits que componen una intro de demoscene para una maquina desnuda. Cada linea se produce como un registro estructurado de trece numeros (codigo de operacion, tres registros, un numero de ocho digitos y una etiqueta) emitido desde una cabeza situada en la capa 12 del decodificador.
+`demoscene-asm-small` es un adaptador LoRA (junto con tres cabezales auxiliares) desarrollado por el usuario `mfrederico` sobre el modelo base Qwen/Qwen3.5-0.8B. Su proposito no es generar texto, sino emitir lineas de ensamblador RISC-V para una maquina "bare metal" que ejecuta intros de demoscene. El adaptador se dispara desde una capa intermedia del transformer (capa 12 de 24) y produce, por cada linea, un registro estructurado con una operacion, tres registros, un numero de 8 digitos y una etiqueta.
 
-El diseno es inusual: solo se ejecutan las 13 capas inferiores de las 24 del modelo base, y la salida no pasa por el vocabulario de texto sino por una cabeza de escritura entrenada especificamente. Por tanto, el adaptador no produce nada util en transformers estandar ni en llama.cpp, tal y como advierte el propio autor. El interes tecnico reside en el enfoque: usar un modelo de lenguaje pequeno como planificador de bajo nivel para generar codigo de maquina verificable por un ensamblador externo (clang con soporte RISC-V) y ejecutable en QEMU.
+La relevancia de este modelo es experimental y muy especifica: demuestra que un modelo de lenguaje pequeno (0.8B parametros) puede actuar como generador de codigo ensamblador estructurado mediante cabezales de clasificacion sobre estados ocultos intermedios, en lugar de decodificacion autoregresiva de tokens de texto. No produce texto en transformers ni en llama.cpp estandar, por lo que su uso requiere el repositorio de codigo asociado (`demoscene-machine`), un ensamblador RISC-V (clang) y QEMU.
 
-La relevancia actual es limitada pero singular: demuestra que un modelo de 0,8 mil millones de parametros, ajustado con LoRA en una GPU de 6 GB, puede reproducir listados completos de ensamblador de unas 430 lineas con alta fidelidad cuando la peticion sigue una gramatica estricta. El repositorio ocupa 0,1 GB y la licencia es Apache-2.0, la misma del modelo base.
+El checkpoint ocupa 0.1 GB en el repositorio (42 MB de LoRA rank 32 y 8.5 MB de cabezales en `heads.pt`), se distribuye bajo licencia Apache-2.0 y fue entrenado con unas 11.000 actualizaciones en seis ejecuciones sobre una GPU de 6 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5-0.8B) con adaptador LoRA rango 32 y cabezas MLP auxiliares |
-| Parametros totales | 0,8 mil millones (modelo base); adaptador LoRA de 42 MB |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; las cabezas en PyTorch state dict) |
-| Idiomas soportados | no disponible (la entrada es una gramatica de generador, no lenguaje natural libre) |
+| Arquitectura | LoRA (rank 32) sobre transformer Qwen/Qwen3.5-0.8B, con cabezales de escritura y MLP de lectura sobre la capa 12 del decodificador |
+| Parametros totales | No disponible (adaptador LoRA de 42 MB; modelo base 0.8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se usa en precision de PyTorch; no se documentan cuantizaciones GGUF/INT8) |
+| Idiomas soportados | No disponible (el modelo no genera texto libre; emite registros de ensamblador) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (LoRA) y PyTorch state dict (heads.pt) |
+| Formato de pesos | safetensors (LoRA) y PyTorch state dict (`heads.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de 0,8 mil millones de parametros y 24 capas. El adaptador LoRA (rango 32) se aplica sobre las capas inferiores, y solo se ejecutan las 13 primeras capas del decodificador. Sobre la capa 12 se situa una cabeza de escritura que emite trece numeros por linea, mas dos MLP de lectura que devuelven al modelo un resumen en palabras llanas de lo que acaba de escribir (la letra, el par de notas, el nombre y numero de la instruccion), expresado con la misma terminologia que la peticion.
+El adaptador se aplica sobre Qwen/Qwen3.5-0.8B, un transformer de 24 capas de decodificador. En lugar de ejecutar el modelo completo y decodificar tokens, el sistema solo ejecuta las 13 capas inferiores y lee el estado oculto de la capa 12. Sobre ese estado, un cabezal de escritura emite trece numeros pequenos por linea: un codigo de operacion, tres registros, un numero de 8 digitos y una etiqueta. Dos MLP de lectura devuelven al modelo informacion sobre lo que se acaba de escribir (la letra, el par de notas, el nombre y numero de instruccion), de modo que el modelo puede condicionar la linea siguiente. Un ensamblador en CPU valida cada linea y la maquina responde por cada rutina.
 
-El entrenamiento consistio en aproximadamente 11.000 actualizaciones repartidas en seis ejecuciones, con cuatro ejemplos por paso, sobre demos generadas, en una GPU de 6 GB. No se documentan el numero de tokens de entrenamiento ni la composicion exacta del dataset mas alla de que son demos sinteticas. La innovacion tecnica destacable es el bucle de realimentacion: tras cada linea aceptada, el modelo recibe una descripcion textual de su propia salida; sin ese mecanismo, segun el autor, el modelo no copiaba nada de la peticion. No se menciona RLHF ni DPO.
+El entrenamiento consistio en aproximadamente 11.000 actualizaciones repartidas en seis ejecuciones (cuatro ejemplos por actualizacion) sobre demos generadas, en una GPU de 6 GB. Tras cada linea aceptada, se mostraba al modelo unas pocas palabras en lenguaje natural describiendo lo escrito, con la misma redaccion que emplea la peticion; sin ese mecanismo de realimentacion el modelo no copiaba nada de la peticion. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de listados de ensamblador RISC-V de 32 bits linea a linea, en formato de registro estructurado de trece campos.
-- Comprension de la gramatica concreta del generador de peticiones: frecuencia de refresco, tabla de senos, watchdog, scroller, sintetizador, mensaje deletreado letra a letra, patron de 32 pasos con notas principales y de bajo, y entre dos y cuatro escenas con formula de pixeles.
-- Interpretacion de formulas de pixeles por escena, por ejemplo `(sin(((r2 >> 6) - t*2)) - t)`.
-- Autocorreccion parcial: con una linea danada en su camino al ensamblador, mantiene 23 de 24 demos identicas al listado de referencia.
-- Ejecucion verificada sobre QEMU: dos demos escritas en una maquina viva, de unas 500 lineas cada una en aproximadamente un minuto, sin lineas rechazadas y con estado "running fine" tras el arranque y tras cada una de las cuatro escenas.
-- No soporta tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento en el sentido habitual; la etiqueta think no aparece en la model card.
+- Generacion de lineas de ensamblador RISC-V para intros de demoscene, una linea por registro emitido desde la capa 12.
+- Interpretacion de peticiones en el formato exacto del generador (`asm/asm_gen.py`): frame rate, tabla de seno, watchdog, scroller, sintetizador, mensaje deletreado letra a letra, patron de 32 pasos con notas de lead y bass numeradas, y de dos a cuatro escenas con formula de pixel.
+- Generacion de formulas de pixel por escena, por ejemplo `Scene 2: 8 beats, ember, time x2: (sin(((r2 >> 6) - t*2)) - t)`.
+- Realimentacion de lectura: el modelo recibe descripcion textual de las lineas ya aceptadas para mantener coherencia entre lineas.
+- No soporta generacion de texto libre, tool calling, function calling, agentes, razonamiento multi-paso general ni capacidades multilingues en el sentido habitual.
+- No soporta vision, audio ni modo de razonamiento (thinking).
 
 ## Casos de uso
 
-- Generacion de intros de demoscene para RISC-V: el modelo produce el listado completo de ensamblador a partir de una peticion con la gramatica del generador, y un ensamblador externo lo convierte en binario ejecutable en QEMU. Es adecuado porque la salida es verificable mecanicamente.
-- Investigacion en generacion de codigo de bajo nivel: sirve como banco de pruebas para estudiar como un modelo pequeno planifica instrucciones de maquina cuando la salida se restringe a un esquema fijo de trece numeros.
-- Estudio de cabezas de salida no textuales: el par cabeza de escritura y MLP de lectura permite investigar realimentacion estructurada en modelos de lenguaje sin pasar por el vocabulario.
-- Validacion de pipelines de ensamblado: al integrarse con clang y QEMU, el modelo encaja en flujos de CI que compilan y ejecutan la salida para comprobar que el listado es ensamblable y arranca.
-- Docencia sobre demoscene y sistemas de bajo nivel: la peticion en lenguaje casi natural y el listado resultante permiten mostrar la relacion entre una formula de pixeles y las instrucciones que la implementan.
-- Pruebas de robustez ante corrupcion de entrada: el autor documenta el comportamiento con una linea danada, lo que lo hace util para experimentos sobre tolerancia a fallos en generacion estructurada.
-- Prototipado de sintesis y efectos en hardware minimo: la peticion incluye sintetizador, scroller y patrones de notas, de modo que el modelo puede emplearse para generar demos con esos componentes sobre una maquina desnuda.
+- Generacion automatica de intros de demoscene para RISC-V bare metal: el modelo escribe el listado completo de ensamblador (unas 430 lineas por demo) a partir de una peticion en el formato del generador; es adecuado porque el bucle de validacion con ensamblador y QEMU garantiza que cada linea se ensambla y ejecuta.
+- Investigacion sobre generacion de codigo estructurado sin decodificacion de texto: sirve para estudiar cabezales de clasificacion sobre estados ocultos intermedios como alternativa a la decodificacion autoregresiva de tokens.
+- Prototipado de maquinas virtuales y emuladores: las demos generadas se ejecutan sobre QEMU (`qemu-system-riscv32`) y permiten probar rutinas de runtime, scroller, sintetizador y watchdog en un entorno controlado.
+- Evaluacion de tecnicas de realimentacion en modelos pequenos: el mecanismo de "unas pocas palabras de lo escrito" tras cada linea aceptada es un caso de estudio replicable para entrenar modelos que dependen de contexto estructurado.
+- Docencia y divulgacion de ensamblador RISC-V: el modelo produce listados legibles y verificables por un ensamblador (clang con soporte RISC-V), utiles como ejemplos de rutinas de bajo nivel.
+- Generacion de patrones de musica y escenas graficas por formula: la peticion admite un patron de 32 pasos con notas de lead y bass y formulas de pixel por escena, lo que permite generar variaciones de una intro sin escribir el ensamblador a mano.
 
 ## Benchmarks y rendimiento
 
+Resultados publicados por el autor en demos no vistas durante el entrenamiento:
+
 | Metrica | Resultado |
 |---|---|
-| Demos completas identicas al listado de referencia (24 demos no vistas) | 23 de 24, linea por linea (unas 430 lineas cada una) |
-| Demos identicas con una linea danada camino del ensamblador | 23 de 24 |
-| Demos escritas sobre QEMU en vivo | 2, de unas 500 lineas cada una en aproximadamente un minuto, sin lineas rechazadas |
-| Estado tras arranque y tras cada una de cuatro escenas | "running fine" |
-| Verificacion con el ensamblador de clang | Las rutinas se construyen a las mismas palabras |
+| Demos completas identicas al listado de referencia (linea a linea) | 23 de 24 (unas 430 lineas cada una) |
+| Demos con una linea danada antes de llegar al ensamblador | 23 de 24 identicas |
+| Demos escritas sobre QEMU en vivo | 2 demos, unas 500 lineas cada una en aproximadamente un minuto, ninguna linea rechazada, "running fine" tras el runtime y tras cada una de las cuatro escenas |
+| Verificacion con ensamblador de clang | Las rutinas se ensamblan a las mismas palabras |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,5 GiB de memoria de GPU para inferencia, segun el autor.
-- GPU recomendadas: el autor cita una RTX 3060 de portatil; cualquier GPU consumer con 2 GB o mas de VRAM deberia bastar.
-- Cabe en GPU consumer: si, con margen amplio; el entrenamiento se realizo en una GPU de 6 GB.
-- Opciones de despliegue: no se usa vLLM, llama.cpp, Ollama ni TGI; el autor advierte que el adaptador no hace nada util en transformers estandar ni en llama.cpp. El despliegue requiere el repositorio de codigo, `qemu-system-riscv32`, clang con soporte RISC-V, PyTorch, transformers y peft, colocando los ficheros en `asm/ckpt_asm7/`.
-- Latencia y throughput: aproximadamente 15 lineas por segundo en una RTX 3060 de portatil, lo que equivale a una demo completa en torno a un minuto.
+- VRAM estimada: aproximadamente 1.5 GiB de memoria de GPU para ejecutar el adaptador y los cabezales junto con las 13 capas inferiores del modelo base.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor reporta pruebas en una GPU de portatil RTX 3060 y entrenamiento en una GPU de 6 GB.
+- Cabe en GPU de consumo: si, en RTX 3060 de portatil y superiores.
+- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI en su forma estandar; requiere el repositorio `demoscene-machine`, PyTorch, transformers, peft, clang con soporte RISC-V y `qemu-system-riscv32`. El arranque se hace con `chipset/bare/build.sh` y `.venv/bin/python asm/boot.py`.
+- Latencia y throughput: aproximadamente 15 lineas por segundo en RTX 3060 de portatil; una demo completa en torno a un minuto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| demoscene-asm-small | 0,8 mil millones (base) + LoRA rango 32 | no disponible | Generacion de ensamblador RISC-V estructurado | Apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-0.8B | 0,8 mil millones | no disponible | Modelo de lenguaje general | no disponible en la informacion | Hugging Face |
-| Alternativas de generacion de codigo de bajo nivel | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks ni de modelos comparables de la misma categoria en la informacion proporcionada, por lo que la comparativa se limita al modelo base.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (adaptadores LoRA que emiten ensamblador RISC-V estructurado desde capas intermedias de un transformer pequeno).
 
 ## Limitaciones y advertencias
 
-- Solo entiende la redaccion exacta del generador (`asm/asm_gen.py`); las peticiones libres no se han probado.
-- No produce texto en transformers estandar ni en llama.cpp; sin las cabezas y el bucle de ejecucion no genera nada util.
-- No detecta escenas que se ejecutan pero dibujan una imagen incorrecta: la maquina informa de fallos y de pantalla congelada, no de si la imagen coincide con la formula.
-- La muestra de evaluacion es de 24 demos, por lo que las cifras deben tratarse como indicativas.
-- El modelo base tiene 0,8 mil millones de parametros; no se documentan sesgos especificos, pero hereda los del modelo base, no disponibles en la informacion.
-- Riesgo de alucinacion en el sentido de lineas sintacticamente validas pero semanticamente incorrectas respecto a la peticion; el ensamblador las acepta y el fallo solo se manifiesta en la imagen.
-- Licencia Apache-2.0, que permite uso comercial con las condiciones habituales de atribucion y aviso; no se documentan restricciones adicionales.
-- El repositorio tiene 0 descargas y 0 me gusta, y fue actualizado por ultima vez el 8 de diciembre de 2026; no hay senales de mantenimiento comunitario.
+- El adaptador no hace nada util en transformers ni en llama.cpp estandar: no produce texto y solo funciona con el bucle de ejecucion del repositorio `demoscene-machine` y las 13 capas inferiores del modelo base.
+- Solo entiende peticiones en la redaccion exacta del generador (`asm/asm_gen.py`); las peticiones libres no se han probado.
+- No detecta escenas que se ejecutan pero dibujan una imagen incorrecta: la maquina reporta fallos y pantalla congelada, pero no si la imagen coincide con la formula.
+- La evaluacion se basa en 24 demos, una muestra pequena; los resultados deben tratarse como indicativos.
+- Riesgo de alucinacion en el sentido de lineas de ensamblador sintacticamente validas pero semanticamente incorrectas: el ensamblador filtra errores de sintaxis, no de logica.
+- Sesgos conocidos: no disponibles.
+- Restricciones de licencia: Apache-2.0, la misma que el modelo base Qwen/Qwen3.5-0.8B; permite uso comercial con atribucion y sin garantias.
+- Caveat para produccion: el modelo depende de un modelo base concreto (Qwen/Qwen3.5-0.8B) y de la capa 12 exacta; cambios en el modelo base o en el numero de capas invalidan el adaptador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mfrederico/demoscene-asm-small
-- Repositorio de codigo, ensamblador, maquina y scripts de entrenamiento: https://github.com/mfrederico/demoscene-machine
+- Hugging Face: https://huggingface.co/mfrederico/demoscene-asm-small
+- Repositorio de codigo (ensamblador, maquina y scripts de entrenamiento): https://github.com/mfrederico/demoscene-machine
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B

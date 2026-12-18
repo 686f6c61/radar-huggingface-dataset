@@ -2,92 +2,103 @@
 
 ## Resumen
 
-Vidu-S3 Avatar Mini INT4 es una cuantización a 4 bits del modelo Vidu-S3 de GensPI, adaptada por locraftapp para generación de vídeo con avatar y audio sincronizado (audio-driven avatar video generation). El modelo base Vidu-S3 es un sistema de generación de vídeo que, a partir de una imagen de referencia y una pista de audio, produce un vídeo con el avatar moviéndose y hablando de forma sincronizada. Esta versión "mini" con cuantización INT4 reduce el peso del repositorio hasta unos 41,6 GB, lo que la hace más manejable en infraestructuras con VRAM limitada que el modelo original en precisión completa.
+Vidu S3 Avatar Mini INT4 es un paquete de pesos cuantizados y reempaquetados por locraftapp a partir del modelo Vidu S3 de Shengshu (GensPI/Vidu-S3), orientado a la generacion de avatares animados con sincronizacion labial a partir de un retrato, audio de conduccion y un prompt de texto o linea temporal de prompts. No es un modelo de lenguaje, sino un pipeline de generacion de video image-to-video con componentes de difusion, VAE de video, VAE de audio, codificadores de texto y audio, y un upscaler opcional.
 
-La relevancia de esta ficha radica en que el modelo está publicado bajo una licencia comunitaria propia (vidu-s3-community-model-license) y con acceso restringido (gated), lo que condiciona su uso comercial y su distribución. Además, el repositorio no incluye información sobre arquitectura interna, parámetros, contexto ni benchmarks, por lo que muchos campos de esta ficha quedan marcados como "no disponible". Se trata, por tanto, de una ficha orientada a documentar lo que sí se sabe con certeza: pipeline, cuantización, licencia y requisitos de despliegue estimados.
+El paquete esta disenado para el runtime nativo C++/CUDA de LocAvatar, no para frameworks genericos como diffusers o transformers. Incluye el backbone Avatar Mini de 19B parametros en cuantizacion W4A16 por grupos de 128, el Avatar Refiner de 13B en W8A8 simetrico, el encoder T5Gemma 9B cuantizado a W4A16, el encoder de audio Wav2vec2 Base 960h, el VAE de video Wan2.2, el decoder LightVAE podado de Vidu S3, el VAE de audio DAC en FP32 y NanoVSR-644K para reescalado 2x y 4x. Ademas, el bundle incluye componentes auxiliares para una demo interactiva de voz: SenseVoice-Small-INT8 (ASR), MOSS-TTS-Nano-100M (TTS) y Silero VAD.
 
-El modelo se distribuye en formato safetensors y está etiquetado para CUDA, con el pipeline image-to-video de Hugging Face. Su caso de uso principal es la creación de vídeos de avatar parlante a partir de una imagen y un audio, una tarea con aplicaciones en formación, marketing, doblaje y asistentes virtuales.
+Su relevancia radica en que permite ejecutar un pipeline completo de avatar hablante de alta fidelidad en una unica GPU consumer de gama alta (RTX 4090), con una inferencia en caliente de 5,54 segundos para un clip de 5 segundos a 120 fotogramas y 576x960 tras upscaling 2x. El repo ocupa 56,1 GB y la licencia es la Vidu S3 Community Model License, que impone restricciones de uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de generación de vídeo audio-driven; detalles internos no publicados) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 (cuantización del modelo base Vidu-S3) |
-| Idiomas soportados | no disponible |
-| Licencia | vidu-s3-community-model-license (acceso restringido/gated) |
-| Formato de pesos | safetensors |
+| Arquitectura | Pipeline de difusion para image-to-video con backbone denso Avatar Mini (19B), refiner (13B), VAE de video Wan2.2, decoder LightVAE, VAE de audio DAC, encoder de texto T5Gemma 9B y encoder de audio Wav2vec2 Base |
+| Parametros totales | Backbone 19B + refiner 13B + encoder de texto 9B (aproximadamente 41B en el nucleo de generacion, sin contar VAE y auxiliares) |
+| Parametros activos | No aplica (arquitectura densa, no MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; el condicionamiento textual lo gestiona T5Gemma 9B) |
+| Tipos de cuantizacion | W4A16 por grupos de 128 (backbone y encoder de texto), W8A8 simetrico por grupos (refiner), INT8 (SenseVoice-Small), BF16 (VAE encoder, encoder de texto en cache opcional), FP32 (VAE de audio DAC) |
+| Idiomas soportados | No disponible (el prompt textual se procesa con T5Gemma 9B, multilingue; el habla la aporta el audio de entrada) |
+| Licencia | Vidu S3 Community Model License (campo `license: other`, `license_name: vidu-s3-community-model-license`) |
+| Formato de pesos | Safetensors (mayoria de componentes), directorios con tokenizer y configuracion para T5Gemma y Wav2vec2; sidecar JSON `avatar-mini-int4.json` que mapea componentes a rutas |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información pública sobre la arquitectura interna del modelo base Vidu-S3 ni de esta cuantización. Por las etiquetas del repositorio (audio-driven, video-generation, image-to-video, avatar) se deduce que se trata de un modelo generativo de vídeo condicionado por imagen y audio, probablemente basado en difusión o en un transformer de vídeo, pero no se confirma ni el tipo de backbone, ni el número de parámetros, ni el esquema de atención.
+El pipeline sigue un esquema de difusion en latentes para generacion de video condicionada por imagen y audio. El backbone Avatar Mini (19B, denso) genera los latentes de video base a partir del retrato de referencia (codificado con el encoder Wan2.2), las caracteristicas de audio (Wav2vec2 Base 960h) y el condicionamiento textual (T5Gemma 9B). El Avatar Refiner (13B, compartido entre las variantes Mini y Pro del upstream) refina esos latentes a la resolucion de entrega. El decoder LightVAE podado de Vidu S3 convierte los latentes refinados en video RGB, mientras que el VAE de audio DAC en FP32 codifica la onda de conduccion en latentes de audio.
 
-Tampoco se documentan los datos de entrenamiento (número de tokens, composición del dataset, resolución y duración de los clips), ni si hubo etapas de alineación como RLHF o DPO. La única innovación técnica verificable es la cuantización INT4 aplicada por locraftapp sobre el modelo base GensPI/Vidu-S3, que reduce el tamaño de los pesos y facilita el despliegue en GPUs con menos memoria, a costa de una posible pérdida de calidad frente al modelo en precisión completa.
+Los pesos provienen del modelo Vidu S3 de Shengshu (GensPI/Vidu-S3). locraftapp no ha reentrenado el modelo: ha consolidado y cuantizado los checkpoints originales (BF16 a W4A16 en el backbone y el encoder de texto; W8A8 simetrico en el refiner) y los ha reempaquetado como Safetensors para su runtime nativo C++/CUDA. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El paquete incluye NanoVSR-644K para reescalado de video 2x y 4x, y componentes auxiliares para la demo interactiva de voz (SenseVoice-Small-INT8 para ASR, MOSS-TTS-Nano-100M para TTS y Silero VAD).
 
 ## Capacidades
 
-- Generación de vídeo a partir de una imagen de referencia y una pista de audio (image-to-video con avatar).
-- Sincronización labial y de movimiento del avatar con el audio de entrada (audio-driven).
-- Producción de clips de avatar parlante para aplicaciones de locución y presentación.
-- Integración con el pipeline image-to-video de Hugging Face.
-- Ejecución en CUDA con pesos en safetensors cuantizados a INT4.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo de lenguaje).
-- Capacidades multilingües: no disponible.
+- Generacion de video image-to-video a partir de un retrato y audio de conduccion, con sincronizacion labial del avatar.
+- Condicionamiento por prompt de texto o linea temporal de prompts (prompt timeline), lo que permite controlar la evolucion de la animacion a lo largo del clip.
+- Generacion de video con duracion exacta (opcion `--exact-duration`) y tamanos de avatar configurables (por ejemplo, 288x480).
+- Reescalado de video 2x y 4x mediante NanoVSR-644K integrado.
+- Cache de backbone y de texto en BF16 (`--cache-backbone-bf16`, `--cache-text-bf16`) para acelerar inferencias repetidas.
+- Demo interactiva de voz WebRTC con ASR (SenseVoice-Small-INT8), TTS (MOSS-TTS-Nano-100M) y deteccion de actividad de voz (Silero VAD).
+- No dispone de tool calling, function calling ni capacidades de agente: no es un modelo de lenguaje.
+- Capacidades multilingues: no disponibles de forma explicita; el habla depende del audio de entrada y el prompt textual se procesa con T5Gemma 9B, que es multilingue.
 
 ## Casos de uso
 
-- **Formación corporativa y e-learning**: a partir de una foto del instructor y una locución grabada, el modelo genera un vídeo de avatar que presenta el contenido, evitando regrabar vídeo cuando cambia el guion o el idioma de la narración.
-- **Marketing y comunicación de producto**: creación de vídeos de presentación con un avatar de marca a partir de una imagen fija y un audio promocional, útil para campañas que requieren múltiples versiones con bajo coste de producción.
-- **Doblaje y localización**: sustitución de la pista de audio de un vídeo existente por una versión en otro idioma, regenerando el movimiento labial del avatar para que coincida con la nueva locución.
-- **Asistentes virtuales y atención al cliente**: generación de respuestas en vídeo con un avatar corporativo a partir de texto convertido previamente a audio, para portales de soporte o quioscos interactivos.
-- **Creación de contenido para redes sociales**: producción de clips cortos de un presentador virtual a partir de una imagen y un audio grabado con el móvil, sin necesidad de plató ni cámara.
-- **Accesibilidad**: generación de vídeos con intérprete o presentador virtual que acompañe contenido textual, facilitando la comprensión a personas con dificultades de lectura.
-- **Prototipado de personajes para videojuegos y animación**: generación rápida de bocetos animados de un personaje a partir de un retrato y una muestra de voz, para validar dirección artística antes de la producción final.
+- Avatares hablantes para atencion al cliente: dado un retrato corporativo y un audio con la respuesta generada por un TTS, el pipeline produce un video del avatar articulando el mensaje, con sincronizacion labial y resolucion configurable (por ejemplo, 288x480 con upscaling 2x a 576x960).
+- Presentadores virtuales para contenidos formativos: se genera un clip de un presentador a partir de un retrato y una locucion grabada o sintetizada, con control de la animacion mediante una linea temporal de prompts que marca gestos o cambios de expresion por tramos.
+- Demos interactivas de voz en tiempo real: el bundle incluye ASR, TTS y VAD, de modo que la demo WebRTC permite conversar con el avatar en un bucle cerrado de voz a video.
+- Prototipado de asistentes personales con cara visible: integracion en aplicaciones de escritorio o web que necesiten un avatar animado que responda con voz y video sincronizados, usando el runtime C++/CUDA de LocAvatar.
+- Generacion de clips cortos para redes sociales: clips de 5 segundos a 120 fotogramas con duracion exacta y upscaling 2x o 4x, adecuados para piezas breves de marketing o comunicacion interna.
+- Investigacion en sincronizacion labial y generacion de video condicionada por audio: el paquete expone los componentes por separado (backbone, refiner, VAE de video, VAE de audio, encoders), lo que facilita experimentos controlados sobre cada etapa.
+- Reconstruccion de videos de formacion a partir de material existente: se puede reutilizar un retrato fijo y sustituir la locucion por una nueva pista de audio para actualizar el contenido sin regrabar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento proporcionado por el autor es una medicion de inferencia en caliente: en una RTX 4090, un clip de 5 segundos y 120 fotogramas con NanoVSR 2x produjo video de 576x960 en 5,54 segundos.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: no disponible de forma exacta. El repositorio pesa 41,6 GB en INT4; como referencia, cargar los pesos requiere al menos esa cantidad de memoria, más el overhead de activaciones y buffers de vídeo, por lo que se recomienda un mínimo orientativo de 48 GB de VRAM para el modelo completo en una sola GPU.
-- **GPU recomendadas**: A100 80 GB, H100 80 GB o L40S 48 GB para ejecución holgada; en configuraciones multi-GPU se puede repartir el modelo entre varias tarjetas.
-- **¿Cabe en GPU consumer?**: no de forma completa en una RTX 4090 (24 GB) ni en una RTX 3090 (24 GB); sería necesario repartir el modelo entre varias GPUs consumer o usar offloading a CPU/RAM, con la consiguiente penalización de latencia.
-- **Opciones de despliegue**: Diffusers (pipeline image-to-video) con CUDA, vLLM no aplica (no es un LLM), llama.cpp/Ollama no aplican (no es un modelo de lenguaje). Para servir el modelo se recomienda un servidor con Diffusers o un wrapper propio sobre PyTorch.
-- **Latencia y throughput estimados**: no disponibles. La generación de vídeo con avatar suele ser costosa (decenas de segundos a minutos por clip según resolución y duración), pero no hay cifras publicadas para esta cuantización.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repo ocupa 56,1 GB en disco y el bundle se describe como de aproximadamente 41,58 GB; el backbone de 19B en W4A16 y el refiner de 13B en W8A8 dominan el consumo. La medicion de referencia se hizo en una RTX 4090 (24 GB), lo que indica que el pipeline cabe en 24 GB de VRAM con las opciones de cache indicadas.
+- GPU recomendadas: RTX 4090 (validada por el autor); no se han publicado pruebas en A100, H100 u otras GPU.
+- Cabe en GPU consumer: si, al menos en RTX 4090 segun la medicion del autor. No hay datos para GPUs con menos VRAM.
+- Opciones de despliegue: runtime nativo C++/CUDA de LocAvatar (`vidu_generate`, binario compilado desde el repositorio de GitHub); no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de pipeline.
+- Latencia y throughput estimados: 5,54 segundos de inferencia en caliente para 5 segundos de video a 120 fotogramas y 576x960 con upscaling 2x en una RTX 4090. No hay datos de throughput para otras resoluciones ni para el modo interactivo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. A modo orientativo, esta cuantización se posiciona frente a:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Vidu S3 Avatar Mini INT4 (este) | Backbone 19B + refiner 13B + encoder de texto 9B | No aplica | 5,54 s para 5 s de video 576x960 en RTX 4090 | Vidu S3 Community Model License | Hugging Face, runtime LocAvatar |
+| Vidu S3 Avatar Mini BF16 (upstream) | Backbone 19B en BF16 + refiner 13B | No aplica | No disponible | Vidu S3 Community Model License | Hugging Face (GensPI/Vidu-S3) |
+| Vidu S3 Avatar Pro (upstream) | No disponible | No aplica | No disponible | Vidu S3 Community Model License | Hugging Face (GensPI/Vidu-S3) |
+| Otros modelos de avatar audio-driven | No disponible | No aplica | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| locraftapp/vidu-s3-avatar-mini-int4 | no disponible | no disponible | vidu-s3-community-model-license (gated) | Hugging Face, acceso restringido |
-| GensPI/Vidu-S3 (base, precisión completa) | no disponible | no disponible | vidu-s3-community-model-license | Hugging Face |
-| Alternativas de avatar audio-driven (p. ej. SadTalker, EchoMimic) | variable | no aplica | variable (MIT/Apache en algunos casos) | Hugging Face / GitHub |
-
-La comparación cuantitativa de rendimiento no está disponible; se recomienda evaluar calidad de sincronización labial y fidelidad del avatar con un conjunto propio de imágenes y audios antes de adoptar el modelo en producción.
+La comparativa se limita a las variantes del propio Vidu S3, ya que la informacion proporcionada no incluye datos de modelos competidores de generacion de avatar audio-driven.
 
 ## Limitaciones y advertencias
 
-- **Acceso restringido**: el repositorio es gated; es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- **Licencia restrictiva**: la vidu-s3-community-model-license puede imponer condiciones al uso comercial, a la redistribución y a la atribución; hay que revisarla antes de desplegar en producción.
-- **Falta de transparencia técnica**: no se publican parámetros, arquitectura, datos de entrenamiento ni benchmarks, lo que dificulta evaluar sesgos y calidad de forma rigurosa.
-- **Riesgo de alucinación visual**: como todo modelo generativo de vídeo, puede producir artefactos, movimientos irreales o desincronización labial, especialmente con audios ruidosos o imágenes de baja calidad.
-- **Sesgos**: no documentados; es previsible que herede sesgos de representación (edad, género, etnia) del dataset de entrenamiento del modelo base.
-- **Idiomas**: no se especifican los idiomas soportados para la sincronización labial; conviene validar el idioma objetivo antes de usarlo.
-- **Cuantización INT4**: puede degradar la calidad frente al modelo base en precisión completa; no se han publicado comparativas de fidelidad.
-- **Coste computacional**: requiere GPUs de alta gama o configuraciones multi-GPU; no es apto para inferencia en tiempo real en hardware consumer.
-- **Uso responsable**: la generación de avatares realistas a partir de una imagen y un audio plantea riesgos de suplantación de identidad y deepfakes; es necesario aplicar consentimiento explícito y marcas de agua.
+- La licencia Vidu S3 Community Model License impone restricciones de uso comercial; es necesario revisar el archivo LICENSE antes de cualquier despliegue en produccion.
+- El paquete esta disenado exclusivamente para el runtime nativo C++/CUDA de LocAvatar; no es directamente utilizable con diffusers, transformers u otros frameworks sin trabajo adicional de integracion.
+- No es un modelo de lenguaje: no soporta tool calling, agentes ni razonamiento multi-paso.
+- El rendimiento solo se ha validado en una RTX 4090; no hay datos de latencia ni de calidad en otras GPU.
+- No se dispone de informacion sobre sesgos, tasa de alucinacion visual, calidad de sincronizacion labial en distintos idiomas o robustez ante audios ruidosos.
+- El repo ocupa 56,1 GB, lo que exige espacio en disco considerable y descarga completa del bundle, incluyendo sidecar JSON, tokenizers e indices.
+- La cuantizacion W4A16 del backbone y del encoder de texto puede degradar la calidad respecto al checkpoint BF16 original; no se han publicado comparativas de calidad entre ambas versiones.
+- El modelo base es de terceros (GensPI/Vidu-S3) y este paquete es una redistribucion cuantizada; los terminos de la licencia original se aplican en cascada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/locraftapp/vidu-s3-avatar-mini-int4
-- Modelo base: https://huggingface.co/GensPI/Vidu-S3
-- Licencia comunitaria: vidu-s3-community-model-license (referenciada en la model card del repositorio)
-- Pipeline image-to-video de Hugging Face: https://huggingface.co/docs/diffusers/using-diffusers/text-img2vid
-- Repositorio Diffusers: https://github.com/huggingface/diffusers
+- Hugging Face: https://huggingface.co/locraftapp/vidu-s3-avatar-mini-int4
+- Pagina de producto: https://locraft.app/locavatar
+- Repositorio GitHub de LocAvatar: https://github.com/locraftapp/locavatar
+- Guia de instalacion Linux y NVIDIA: https://github.com/locraftapp/locavatar/blob/main/docs/LINUX_NVIDIA.md
+- Modelo upstream Vidu S3: https://huggingface.co/GensPI/Vidu-S3
+- Codigo y ejemplos upstream Vidu S3: https://github.com/shengshu-ai/Vidu-S3
+- Demo en ingles (26 s): https://files.locraft.app/locavatar/demo-en.mp4
+- Checkpoint BF16 original del backbone: https://huggingface.co/GensPI/Vidu-S3/tree/main/avatar-mini/backbone/bf16
+- Release cuantizado oficial del backbone: https://huggingface.co/GensPI/Vidu-S3/tree/main/avatar-mini/backbone/quantized
+- Avatar Refiner INT8 upstream: https://huggingface.co/GensPI/Vidu-S3/tree/main/refiner/avatar/quantized
+- VAE de Wan2.2 TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B/blob/main/Wan2.2_VAE.pth
+- Decoder LightVAE de Vidu S3: https://huggingface.co/GensPI/Vidu-S3/tree/main/lightvae
+- Pesos del VAE de audio de Vidu S3: https://huggingface.co/GensPI/Vidu-S3/tree/main/audio_vae
+- Arquitectura Descript Audio Codec: https://github.com/descriptinc/descript-audio-codec
+- Google T5Gemma 9B-9B PrefixLM IT: https://huggingface.co/google/t5gemma-9b-9b-prefixlm-it
+- Meta wav2vec2 Base 960h: https://huggingface.co/facebook/wav2vec2-base-960h
+- Proyecto NanoVSR: https://github.com/filippawlicki/nanovsr
+- Checkpoint NanoVSR 644K: https://github.com/filippawlicki/nanovsr/releases/download/v1.0/nanovsr_644k.pth

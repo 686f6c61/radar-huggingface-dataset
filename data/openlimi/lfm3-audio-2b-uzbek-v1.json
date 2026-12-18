@@ -63,8 +63,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "openlimiuzz/LFM3-Audio-2B-Uzbek-v1",
-  "renamed_at": "2026-12-15T18:26:18.499Z",
+  "renamed_to": "OpenLimi/LFM3-Audio-2B-Uzbek",
+  "renamed_at": "2026-12-18T15:54:30.820Z",
   "benchmarks": [],
   "sources": []
 }

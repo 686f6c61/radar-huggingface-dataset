@@ -57,29 +57,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Real-Time Voice AI API for Voice Agents | Gradium",
+      "title": "Gradium: Fastest Voice API for Voice AI Agents",
       "url": "https://gradium.ai/",
-      "snippet": "2 days ago · Built by the pioneers of voice AI Gradium translates years of peer-reviewed work into production-grade APIs that handle …Read more"
+      "snippet": "Built by the pioneers of voice AI Gradium translates years of peer-reviewed work into production-grade APIs that handle the hard …Read more"
+    },
+    {
+      "title": "Sign in · Gradium",
+      "url": "https://studio.gradium.ai/",
+      "snippet": "Sign in · Gradium English"
     },
     {
       "title": "Gradium, la nouvelle start-up française spécialiste d’IA vocale",
       "url": "https://www.lemonde.fr/economie/article/2025/12/02/gradium-nouvelle-start-up-francaise-specialiste-d-ia-vocale_6655699_3234.html",
-      "snippet": "Dec 2, 2025 · La France et l’Europe comptent une start-up supplémentaire capable de créer ses propres modèles d’intelligence …"
+      "snippet": "Dec 2, 2025 · La France et l’Europe comptent une start-up supplémentaire capable de créer ses propres modèles d’intelligence …Read more"
     },
     {
-      "title": "Text to Speech : Real-Time, Expressive Voices | Gradium",
+      "title": "Text to Speech API: Natural, Low-Latency AI Voices - gradium.ai",
       "url": "https://gradium.ai/text-to-speech",
-      "snippet": "2 3Read https://docs.gradium.ai/guides/text-to-speech first and follow it over 4anything you assume. Use the official Gradium SDK for this codebase's 5language."
+      "snippet": "#1 on Artificial Analysis, 74 ms to first audio Artificial Analysis averages time to first audio across every request and prompt length. Of …Read more"
     },
     {
-      "title": "Gradium: Solving voice",
-      "url": "https://gradium.ai/blog/gradium",
-      "snippet": "Dec 2, 2025 · Today we're excited to launch Gradium, the core engine powering the next generation of voice products and interactions."
-    },
-    {
-      "title": "Gradium : la startup française qui réinvente l'IA vocale",
-      "url": "https://prompt-inspiration.com/blog/actualite/gradium-startup-ia-vocale-francaise",
-      "snippet": "Dec 3, 2025 · Gradium est une startup française spécialisée dans l'intelligence artificielle vocale, fondée par d'anciens chercheurs de …"
+      "title": "Gradium API Documentation - Gradium API",
+      "url": "https://docs.gradium.ai/",
+      "snippet": "Build voice-powered applications with the Gradium API. Our TTS and STT models deliver natural-sounding output with best-in-class …Read more"
     }
   ]
 }

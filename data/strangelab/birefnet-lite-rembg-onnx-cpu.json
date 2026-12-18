@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/BiRefNet-lite-rembg-ONNX-CPU",
   "created_at": "2026-12-17T18:24:57.000Z",
-  "updated_at": "2026-12-17T18:26:45.000Z",
+  "updated_at": "2026-12-17T18:36:08.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",

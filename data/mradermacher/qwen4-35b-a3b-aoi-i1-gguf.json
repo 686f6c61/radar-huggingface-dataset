@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Qwen4-35B-A3B-Aoi-i1-GGUF",
   "created_at": "2026-12-12T15:23:19.000Z",
-  "updated_at": "2026-12-13T10:00:34.000Z",
+  "updated_at": "2026-12-17T17:47:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 4967,
+  "downloads_30d": 6356,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

@@ -2,90 +2,97 @@
 
 ## Resumen
 
-Flat-lay price predictor (SGN-017) es un sistema de estimación de precios de prendas de vestir desarrollado por el usuario linsha1 y publicado en Hugging Face. A diferencia de un modelo de lenguaje, se trata de un pipeline de aprendizaje automático tabular que combina características visuales extraídas de tres backbones de visión congelados (DFN5B CLIP-H, C-RADIOv3-H y SigLIP 2 giant) junto con expertos entrenados y un combinador basado en gradient boosting. El modelo predice el precio de lista en USD de una prenda a partir de una única fotografía frontal tipo flat-lay, opcionalmente acompañada del nombre de la marca.
+Flat-lay price predictor (SGN-017) es un sistema de estimación de precios de prendas de vestir desarrollado por el usuario linsha1 (equipo SGN-017) y publicado en Hugging Face. A partir de una única fotografía frontal de una prenda colocada en plano (flat-lay), y opcionalmente el nombre de la marca, el modelo devuelve un precio de lista en USD junto con un intervalo de confianza del 80 %. No es un modelo de lenguaje ni una red neuronal de propósito general: es un pipeline de stacking tabular sobre características extraídas de la imagen, empaquetado con pesos en formato joblib.
 
-El sistema resuelve un problema concreto de estimación de precios en el sector de la moda: dado un producto fotografiado al estilo de un catálogo minorista, devuelve un precio puntual y un intervalo de confianza del 80 %. Está entrenado sobre 71.515 artículos y reconoce 1.977 familias de marcas. La relevancia actual radica en su enfoque de stacking tabular sobre características visuales congeladas, que evita el coste de entrenar un modelo multimodal de extremo a extremo.
+La versión 1.1 integra dos contribuciones de compañeros de equipo: catálogos externos de precios de marcas (Wai Han) para marcas sin historial propio, y un narrador basado en SmolVLM-256M (Jintong Hou) que genera explicaciones en inglés verificadas contra un "recibo matemático" de descomposición del precio. El sistema cubre cinco tipos de prenda (chaqueta, camisa, pantalón, pantalón corto y vestido) y se distribuye con licencia research-only, lo que restringe su uso comercial.
 
-El repositorio ocupa 2,9 GB y requiere descargar además tres backbones externos (3,7 GB, 4,2 GB y 7,5 GB) desde sus repositorios originales en revisiones fijadas. La licencia es de solo investigación (research-only), lo que restringe su uso comercial.
+Su relevancia radica en la combinación de estimación de precios con explicabilidad auditable: cada predicción se descompone en líneas en dólares que suman exactamente el precio final mediante TreeSHAP y un reparto de Shapley, algo poco habitual en sistemas de visión aplicada a moda.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de stacking tabular sobre caracteristicas visuales congeladas de tres backbones (DFN5B CLIP-H/14-378, C-RADIOv3-H, SigLIP 2 giant-opt/16-384) con expertos y combinador gradient-boosted |
-| Parametros totales | no disponible (no es un modelo neuronal unico; el repo pesa 2,9 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada: una imagen mas marca opcional) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la entrada de marca es texto, principalmente nombres en latin) |
-| Licencia | research-only (other) |
-| Formato de pesos | joblib (serializacion de scikit-learn) mas backbones en safetensors desde sus repositorios |
+| Arquitectura | Pipeline de stacking tabular sobre características visuales extraídas de imagen (no es un transformer de lenguaje) |
+| Parametros totales | No disponible (pesos en joblib; el componente narrador usa SmolVLM-256M, 256 M de parámetros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada: una imagen y metadatos de marca/tipo de prenda) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (la narración se genera en inglés) |
+| Licencia | research-only (license: other) |
+| Formato de pesos | joblib, empaquetado en repositorio de 2,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un transformer generativo sino un ensamblado de modelos tabulares. Cada articulo se representa mediante 21.248 numeros extraidos de tres backbones de vision congelados: DFN5B CLIP-H/14-378 sobre la foto y dos recortes de 448 px (borde superior y centro), C-RADIOv3-H sobre la foto, y SigLIP 2 giant-opt/16-384 sobre la foto y los dos recortes. Sobre estas caracteristicas se entrenan varios expertos: cabezas de precio HL-Gauss (precio absoluto, residuo respecto al nivel de la marca y posicion en la linea de la marca), dos clasificadores de marca, un lector de nombres de marca de vocabulario abierto, priors de marca derivados de los articulos de entrenamiento y de 214.872 listados adicionales de Farfetch, una cabeza de contexto de marca y un prior de linea listada. Tambien se entrenan cabezas sobre 35.602 productos extra.
+El sistema combina un extractor de características visuales con un conjunto de modelos "expertos" tabulares y un combinador (stacking). El predictor selecciona uno de tres regímenes según la entrada: `photo + brand` (marca entre las 1.977 familias de marca vistas en entrenamiento, usando historial de precios propio y listados de Farfetch), `photo + named brand, other shops' prices` (marca presente en los catálogos externos de 2.289 claves de marca) y `photo` (sin marca o marca desconocida, solo la imagen). Los expertos, el combinador y los modelos de rango se entrenaron de forma anidada en validación cruzada de 5 pliegues sobre 71.515 ítems, agrupados por producto para evitar fuga entre variantes de color.
 
-Un combinador gradient-boosted por regimen (foto sola o foto mas marca) se entrena sobre las salidas out-of-fold de los expertos y corrige una estimacion base. El intervalo del 80 % se obtiene mediante prediccion conforme a partir de combinadores de cuantiles q10/q90, con anchura calibrada sobre filas out-of-fold. El entrenamiento y la validacion se realizaron con validacion cruzada de cinco pliegues agrupada por producto sobre 71.515 articulos, de modo que las variantes de color de un mismo producto nunca aparecen a la vez en entrenamiento y test. No se documenta uso de RLHF ni DPO, al no tratarse de un modelo generativo.
+La explicabilidad se construye con TreeSHAP exacto sobre el combinador del régimen y un reparto de Shapley en dólares, de modo que las líneas del recibo suman el precio predicho al céntimo. Se añaden etiquetas visuales (36 etiquetas de corte, material y decoración) mediante una sonda lineal con probabilidad calibrada, y un "logo tax" opcional comparando la foto original con una copia con los logotipos grisados. El narrador (SmolVLM-256M) responde cuatro preguntas sobre corte, sastrería, herrajes y superficie usando la imagen con logos grisados para que no pueda leer la marca. No se dispone de datos sobre el número de tokens ni sobre técnicas de RLHF/DPO, que no aplican a este tipo de sistema.
 
 ## Capacidades
 
-- Estimacion de precio de lista en USD de una prenda a partir de una foto flat-lay frontal.
-- Devolucion de un intervalo de precio del 80 % calibrado (cobertura observada del 80,5 % en regimen foto y 80,0 % en foto mas marca).
-- Reconocimiento de 1.977 familias de marcas y mapeo de la marca indicada a su familia y linea (por ejemplo, "mm6 maison margiela").
-- Prediccion del precio usando solo la foto cuando la marca no se proporciona o no esta entre las conocidas.
-- Adivinacion informativa de la marca a partir de la foto, con probabilidad asociada.
-- Tipos de prenda soportados: chaqueta, camisa, pantalon, pantalon corto y vestido.
-- Ejecucion en CPU (lenta) o GPU; el modo GPU alcanza un pico de 9,1 GiB en una RTX 5090.
+- Estimación de precio de lista en USD a partir de una foto flat-lay frontal de una prenda sobre fondo plano.
+- Intervalo de precio del 80 % junto al precio puntual.
+- Selección automática de régimen según disponibilidad de marca e historial de precios.
+- Descomposición del precio en líneas en dólares que suman exactamente el total (recibo matemático).
+- Explicación en inglés verificada frase a frase contra el recibo.
+- Cálculo opcional del "logo tax" comparando imagen original y con logos grisados.
+- 36 etiquetas visuales de corte, material y decoración con probabilidad calibrada.
+- Integración con catálogos externos de precios de marcas no vistas en entrenamiento.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües más allá del inglés en la narración.
 
 ## Casos de uso
 
-- Tasacion automatizada de inventario en plataformas de segunda mano: el sistema puede asignar un precio de lista estimado a prendas fotografiadas al estilo flat-lay, con un intervalo del 80 % que ayuda al vendedor a fijar un rango razonable.
-- Control de precios en comercio electronico: un minorista puede comparar el precio de sus productos con la estimacion del modelo para detectar desviaciones respecto a lo esperado para su marca y categoria.
-- Analisis de posicionamiento de marca: dado un catalogo de fotos, el modelo permite inferir el nivel de precio asociado a cada familia de marca y comparar lineas dentro de una misma marca.
-- Verificacion de coherencia en catalogos de moda: detectar articulos cuyo precio declarado se aleja mucho del intervalo predicho, como senal para revision manual.
-- Investigacion academica sobre percepcion de valor en moda: el modelo sirve como referencia cuantitativa de como las caracteristicas visuales y la marca determinan el precio de lista.
-- Enriquecimiento de datasets de moda: generar precios estimados y rangos para articulos sin precio etiquetado, con la cautela de que solo es valido para fotos flat-lay de minorista.
-- Estimacion de precios para marcas desconocidas: aunque con menor precision (error tipico del 40-48 % en pruebas previas con marcas no vistas), permite obtener una aproximacion solo a partir de la foto.
+- Tasación automática en marketplaces de segunda mano: el modelo estima el precio de lista original de una prenda a partir de la foto del vendedor, con un intervalo del 80 % que ayuda a fijar el precio de venta de forma informada.
+- Control de precios en retail online: comparar el precio publicado de un producto con la estimación del modelo para detectar anomalías o errores de etiquetado en catálogos de gran volumen.
+- Auditoría de explicabilidad en seguros o devoluciones: el recibo matemático desglosa en dólares cuánto aporta la marca, el tipo de prenda y las señales visuales, útil para justificar valoraciones ante reclamaciones.
+- Análisis de posicionamiento de marca: usar el modo `photo + named brand` con catálogos externos para estimar cómo se sitúa una marca desconocida frente a su historial de precios en otras tiendas.
+- Etiquetado automático de atributos de moda: las 36 etiquetas visuales con probabilidad calibrada permiten enriquecer fichas de producto (cuero, acolchado, blazer) sin anotación manual.
+- Investigación en visión aplicada a moda: el pipeline sirve como referencia reproducible para estudiar stacking tabular, calibración de intervalos y explicabilidad con TreeSHAP en tareas de regresión.
+- Detección de la contribución del logotipo: comparar la predicción con y sin logos grisados cuantifica el "logo tax" de una marca, útil en estudios de percepción de valor.
 
 ## Benchmarks y rendimiento
 
-Resultados de validacion cruzada de cinco pliegues sobre 71.515 articulos, agrupada por producto. MdSA es el error simetrico mediano (MdSA 20 % implica que la mitad de las predicciones caen dentro de un factor de 1,20 del precio real).
+Los datos de precisión publicados en la model card se expresan como error simétrico mediano (MdSA) y cobertura dentro de umbrales:
 
-| Dato proporcionado | Error tipico (MdSA) | Por pliegue | Dentro de ±20 % | Dentro de ±50 % | Dentro de 2x | Cobertura del rango 80 % | Anchura mediana del rango (alto / bajo) |
-|---|---:|---|---:|---:|---:|---:|---:|
-| Foto | 22,7 % | 22,5 / 23,0 / 22,9 / 22,6 / 22,5 | 45,9 % | 75,2 % | 90,2 % | 80,5 % | 2,46x |
-| Foto + marca | 16,7 % | 16,5 / 16,8 / 16,6 / 16,9 / 16,7 | 56,5 % | 86,8 % | 97,0 % | 80,0 % | 1,90x |
+| Régimen | Prueba | Error típico (MdSA) | Dentro de ±20 % | Dentro de ±50 % | Dentro de 2× | Cobertura del rango 80 % | Anchura mediana del rango |
+|---|---|---:|---:|---:|---:|---:|---:|
+| photo | marcas conocidas, productos nuevos | 22,7 % | 45,9 % | 75,2 % | 90,2 % | 80,5 % | 2,46× |
+| photo + brand | marcas conocidas, productos nuevos | 16,7 % | 56,5 % | 86,8 % | 97,0 % | 80,0 % | 1,90× |
+| photo + named brand, other shops' prices | marcas no vistas en entrenamiento | 22,4 % | 45,9 % | 80,2 % | 95,3 % | 80,4 % | 2,24× |
 
-Estos numeros corresponden a marcas vistas por el modelo (productos nuevos de marcas conocidas). Para marcas no incluidas entre las 1.977 familias, pruebas anteriores con un combinador especifico mostraron un error tipico del 40-48 % usando solo la foto; el combinador de la version 1 se entreno con marcas conocidas, por lo que su rendimiento en marcas nuevas no se ha probado y podria ser algo peor. No se han publicado comparaciones con otros modelos en la informacion disponible.
+En el régimen de marca nombrada con catálogos externos, el error típico baja del 42,3 % al 23,0 % respecto al enfoque anterior que tasaba solo con la foto. Las marcas que no aparecen en ninguna de las dos listas se tasan solo con la imagen, con un coste de aproximadamente 40-48 % en pruebas con marcas reservadas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: pico de 9,1 GiB en una RTX 5090; los backbones se cargan uno a uno, lo que reduce el pico.
-- GPU recomendadas: RTX 5090 (medida oficial); cualquier GPU con al menos 10-12 GiB de VRAM deberia ser suficiente, aunque no se documentan pruebas en otras tarjetas.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GiB o mas (por ejemplo, RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090), aunque solo la RTX 5090 esta verificada.
-- CPU: funciona en CPU pero de forma lenta, segun la model card.
-- Despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI al no ser un modelo generativo; se usa mediante la libreria `sgnprice` incluida en el repositorio, con `snapshot_download` de Hugging Face.
-- Latencia: aproximadamente 13 s por llamada en una RTX 5090 antes de procesar ninguna foto, debido a la carga sucesiva de los tres backbones; se recomienda pasar muchas fotos por llamada.
-- Descargas en el primer uso: 2,9 GB del repositorio mas 3,7 GB (DFN5B-CLIP-H), 4,2 GB (C-RADIOv3-H) y 7,5 GB (SigLIP 2 giant), en total unos 18,3 GB.
-- Entorno probado: torch 2.15, pandas 3.1, transformers 5.25, open_clip 4.2; las predicciones coincidieron con el pipeline de entrenamiento dentro del 0,6 %.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 2,9 GB en disco y la model card recomienda GPU, aunque indica que `device="cpu"` funciona lentamente.
+- GPU recomendadas: no se especifican modelos concretos; el componente narrador (SmolVLM-256M) es ligero y puede ejecutarse en GPU consumer.
+- Cabe en GPU consumer: sí, previsiblemente en tarjetas con varios GB de VRAM, aunque no se detalla el mínimo.
+- Opciones de despliegue: carga directa mediante `snapshot_download` de `huggingface_hub` e importación del paquete `sgnprice`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un pipeline joblib.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables de estimacion de precios de moda a partir de imagen en la documentacion proporcionada. La model card no incluye comparaciones con alternativas. No disponible.
+No se dispone de modelos comparables publicados en la información proporcionada. El sistema es un pipeline propietario de estimación de precios de moda con stacking tabular y explicabilidad Shapley; no se han identificado alternativas directas en la model card ni en los metadatos del repositorio.
+
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| flatlay-price-predictor | no disponible (joblib) | no aplica | MdSA 16,7-22,7 % según régimen | research-only | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Estilo de foto: entrenado y probado solo con flat-lays de minorista; fotos de movil, prendas puestas o fondos recargados estan fuera de distribucion y probablemente produzcan predicciones poco fiables.
-- Marcas desconocidas: si la marca no esta entre las 1.977 familias, el modelo usa solo la foto, con un error tipico estimado del 40-48 % en pruebas previas; el combinador actual no se ha validado en ese escenario.
-- Sesgo de catalogo: entrenado sobre articulos de un catalogo minorista concreto y 214.872 listados de Farfetch, por lo que puede reflejar los sesgos de precios y marcas de esas fuentes.
-- Licencia research-only: no permite uso comercial; cualquier despliegue en produccion requeriria autorizacion expresa del autor.
-- Riesgo de sobreajuste a marcas conocidas: los resultados de precision reportados son para marcas vistas; el rendimiento en marcas nuevas es incierto.
-- Dependencia de descargas externas: requiere descargar tres backbones de gran tamano desde sus repositorios en revisiones fijadas, lo que anade latencia inicial y dependencia de terceros.
-- Tipos de prenda limitados: solo chaqueta, camisa, pantalon, pantalon corto y vestido.
-- Salida en USD unicamente; no se documenta soporte para otras divisas.
-- Sin datos de benchmarks comparativos con alternativas, por lo que la evaluacion relativa no es posible.
+- Licencia research-only: el uso comercial está restringido; cualquier despliegue en producción requiere autorización explícita del autor.
+- Solo acepta una prenda por foto, en vista frontal, colocada en plano sobre fondo liso, como una foto de producto de retail; fotos de personas, fondos complejos o varias prendas quedan fuera de dominio.
+- Cubre únicamente cinco tipos de prenda: chaqueta, camisa, pantalón, pantalón corto y vestido.
+- Las marcas que no aparecen ni en las 1.977 familias de entrenamiento ni en los 2.289 catálogos externos se tasan solo con la imagen, con un error típico del 40-48 %.
+- El error típico del 16,7-22,7 % implica que aproximadamente la mitad de las predicciones se desvían más de un 17-23 % del precio real; no es apto para tasaciones de precisión sin revisión humana.
+- El narrador genera explicaciones en inglés y depende de SmolVLM-256M; puede producir descripciones imprecisas aunque las frases se verifiquen contra el recibo.
+- Riesgo de sesgo por la composición del dataset de entrenamiento (71.515 ítems, precios de Farfetch y catálogos externos), que puede infrarrepresentar marcas, rangos de precio o regiones geográficas concretas.
+- El "logo tax" puede ser negativo, lo que debe interpretarse con cautela en contextos de marca.
+- No se dispone de información sobre sesgos demográficos ni sobre robustez frente a imágenes degradadas o con iluminación adversa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/linsha1/flatlay-price-predictor
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/linsha1/flatlay-price-predictor
+- Catálogos externos de precios (Wai Han): https://huggingface.co/waihan/garment-pricing-artifacts
+- Código del motor de precios (Wai Han): https://github.com/waihankan/garment-pricing-engine
+- Narrador de precios de prendas (Jintong Hou): https://huggingface.co/Jintong11221177/garment-price-narrator

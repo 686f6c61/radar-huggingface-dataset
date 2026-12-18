@@ -2,108 +2,107 @@
 
 ## Resumen
 
-food-photo-nutrition-dinov2 es un modelo de regresión multimodal ligero desarrollado por GlucoseDao que estima, a partir de una fotografía cenital de un plato, cinco magnitudes nutricionales: peso del alimento en gramos, energía en kilocalorías, carbohidratos, proteínas y grasas. No es un modelo generativo ni un VLM: combina un extractor de características visuales DINOv2-base congelado con cinco cabezas lineales (regresión ridge) entrenadas sobre el dataset Nutrition5k. Se distribuye como un único fichero ONNX de unos 350 MB que se ejecuta en CPU con onnxruntime, sin conexión a internet ni claves de API.
+GlucoseDao/food-photo-nutrition-dinov2 es un modelo de regresion visual que estima cinco valores nutricionales (peso en gramos, energia en kilocalorias, carbohidratos, proteinas y grasas) a partir de una fotografia cenital de un plato de comida. Lo desarrolla GlucoseDAO y se distribuye como un unico fichero ONNX de 166 MiB en float16, pensado para ejecutarse en un telefono Android o un reloj Wear OS mediante onnxruntime, sin conexion a internet ni clave de API.
 
-El modelo resuelve un problema acotado: el etiquetado nutricional automático de comidas a partir de imagen, orientado a aplicaciones de seguimiento de diabetes y control de carbohidratos. Su relevancia es fundamentalmente práctica y educativa: demuestra que un pipeline de encoder congelado más cabezas lineales puede ofrecer estimaciones razonables dentro de la distribución de entrenamiento con un coste computacional mínimo, y sirve como base para fine-tuning sobre fotografías propias.
+El modelo no es una red neuronal entrenada de extremo a extremo: reutiliza el backbone DINOv2-base de Meta congelado (sin reentrenar) para extraer un vector de 1.536 dimensiones por imagen, y sobre ese vector aplica cinco cabezas lineales independientes entrenadas con regresion ridge sobre 2.755 fotografias del dataset Nutrition5k. El resultado es un pipeline ligero y determinista, con un coste de inferencia muy bajo, pero con una capacidad de generalizacion muy limitada fuera de la distribucion de entrenamiento.
 
-La limitación principal está documentada por el propio autor: el modelo aprendió de aproximadamente 2.750 platos de una única cafetería de Google en California, fotografiados desde arriba. Fuera de ese dominio, su error de estimación de peso (unos 260 g en el Food Portion Benchmark) es peor que predecir la media del dataset (190 g), por lo que debe tratarse como un punto de partida para reentrenar, no como un contador de calorías listo para producción.
+Su relevancia actual reside en el ecosistema GlucoSuite: es el modelo "grande" de la coleccion de modelos de nutricion que caben en el limite de 200 MiB de la aplicacion GlucoWatch. La propia documentacion lo presenta como punto de partida para fine-tuning con fotos propias, no como un contador de comidas listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DINOv2-base congelado (ViT) como extractor de características + 5 cabezas lineales de regresión ridge |
-| Parametros totales | no disponible (el encoder DINOv2-base ronda los 86 M; las cabezas son lineales) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de una sola imagen) |
-| Tipos de cuantizacion | no disponible (se distribuye un único fichero ONNX float32) |
-| Idiomas soportados | no disponible (no procesa texto) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (fichero `food_nutrition_dinov2.onnx`, ~350 MB) |
+| Arquitectura | Backbone DINOv2-base congelado (ViT) + 5 cabezas lineales de regresion ridge |
+| Parametros totales | No disponible (backbone DINOv2-base de aproximadamente 86 M, mas 5 cabezas lineales de 1.536 entradas) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision, entrada de imagen 224x224 px) |
+| Tipos de cuantizacion | Pesos almacenados en float16; aritmetica en float32 |
+| Idiomas soportados | No disponible (modelo de imagen a valores numericos, sin salida de texto) |
+| Licencia | cc-by-4.0 (el backbone DINOv2-base es Apache-2.0) |
+| Formato de pesos | ONNX (fichero unico de 166 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no entrena el backbone: utiliza DINOv2-base de Meta (licencia Apache-2.0) tal cual, sin reentrenar. DINOv2 convierte la imagen en un vector de 1.536 dimensiones que combina el token de resumen (CLS) con la media de los tokens de parche. Sobre ese vector se ajustan cinco regresores ridge independientes, uno por cada salida (masa, kcal, carbohidratos, proteínas y grasas), entrenados con las 2.755 fotografías de entrenamiento de Nutrition5k. Los hiperparámetros se seleccionaron mediante validación cruzada agrupada por plato, evitando que un mismo plato apareciera en entrenamiento y validación a la vez.
+La arquitectura es un extractor de caracteristicas visuales seguido de regresores lineales. La parte de imagen es DINOv2-base de Meta, usado tal cual y sin reentrenar, que convierte la fotografia en un vector de 1.536 numeros combinando el token de resumen y el promedio de los parches. Sobre ese vector se entrenan cinco modelos lineales independientes (regresion ridge), uno por cada salida nutricional, con 2.755 fotografias de entrenamiento de Nutrition5k. Los hiperparametros se seleccionaron mediante validacion cruzada que nunca divide un mismo plato entre entrenamiento y validacion.
 
-El preprocesado es fijo: redimensionado del lado corto a 256 píxeles con interpolación bicúbica, recorte central de 224×224, normalización de píxeles a [0, 1] y transposición a formato CHW con lote. La entrada ONNX se denomina `pixels` con forma `[N, 3, 224, 224]` en float32 y la salida `nutrition` con forma `[N, 5]` en float32, con valores truncados a cero (nada negativo). No hay RLHF, DPO ni ajuste por preferencias: es un pipeline puramente supervisado de regresión. El código de generación está publicado en el repositorio glucosuite-ml (`scripts/food_encoder_embed.py`, `scripts/food_encoder_heads.py`, `scripts/export_food_onnx.py`).
+El preprocesado de entrada es fijo: se redimensiona el lado corto a 256 px con interpolacion bicubica, se recorta centralmente a 224x224 px y se normalizan los pixeles RGB al rango 0-1. La salida es un tensor float32 de forma [N, 5] con el orden masa (g), kcal, carbohidratos (g), proteinas (g) y grasas (g), con valores truncados a cero por debajo. El cambio de float32 a float16 en los pesos (de 330,5 MiB a 166 MiB) se realizo para cumplir el limite de 200 MiB de la aplicacion movil, con un impacto maximo de 0,02 en el error medio de cada salida.
 
 ## Capacidades
 
-- Estimación de peso del alimento en gramos a partir de una fotografía cenital del plato.
-- Estimación de energía en kilocalorías.
-- Estimación de macronutrientes: carbohidratos, proteínas y grasas en gramos.
-- Inferencia local en CPU mediante onnxruntime, sin conexión ni servicios externos.
-- Ejecución por lotes: la forma de entrada `[N, 3, 224, 224]` admite varias imágenes simultáneas.
-- Portabilidad a dispositivos móviles vía onnxruntime-android.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades multilingües ni de audio; no procesa lenguaje natural.
-- No dispone de modo de razonamiento (thinking) ni etiquetas think.
+- Estimacion de cinco valores nutricionales simultaneos a partir de una foto: peso del plato, energia, carbohidratos, proteinas y grasas.
+- Inferencia totalmente local en dispositivo (telefono o portatil) con onnxruntime, sin conexion a red.
+- Ejecucion por lotes: la entrada admite N imagenes en un unico tensor [N, 3, 224, 224].
+- Integracion con la aplicacion GlucoWatch para Android y Wear OS.
+- Sin soporte de tool calling, agentes, razonamiento multi-paso ni generacion de texto.
+- Sin capacidades multilingues: la salida son numeros, no texto.
+- No dispone de modo de razonamiento ni de salida explicativa.
 
 ## Casos de uso
 
-- Prototipado de aplicaciones de conteo de carbohidratos: integración del fichero ONNX en una app Android con onnxruntime-android para mostrar los cinco valores bajo la foto, útil como demo de concepto antes de invertir en un modelo mayor.
-- Fine-tuning sobre un dominio propio: mantener DINOv2 congelado y reajustar las cinco cabezas ridge con scikit-learn usando fotografías y pesadas reales del comedor de una organización, aprovechando que el coste de reentrenamiento es de segundos o minutos en CPU.
-- Talleres y docencia sobre visión por computador: el pipeline encoder congelado más regresión lineal es un ejemplo didáctico completo, con código reproducible y métricas de referencia publicadas.
-- Etiquetado asistido de datasets nutricionales: preanotar peso y macros de imágenes cenitales para que un revisor humano corrija los valores, acelerando la construcción de un corpus propio.
-- Investigación sobre sesgo de dominio: comparar el error en distribución (Nutrition5k) con el error fuera de distribución (Food Portion Benchmark) para estudiar cómo un encoder congelado generaliza a cocinas y vajillas distintas.
-- Filtro previo en pipelines híbridos: usar la estimación barata en CPU como primera pasada y derivar solo los casos de alta incertidumbre a un VLM mayor, reduciendo el coste de inferencia en un sistema de análisis dietético.
-- Aplicaciones offline de bienestar: registro aproximado de comidas en entornos sin conectividad, aceptando el margen de error documentado y sin uso clínico.
+- Registro rapido de comidas en aplicaciones moviles de diabetes: el modelo cabe en 166 MiB y se ejecuta en el telefono con onnxruntime, permitiendo estimar carbohidratos de un plato sin enviar la foto a la nube.
+- Punto de partida para fine-tuning con fotos propias: al ser un backbone congelado mas cabezas lineales, sustituir las cabezas y reentrenarlas con imagenes de la cocina o comedor del usuario es rapido y barato en computo.
+- Prototipado de pipelines de vision nutricional: sirve para validar la infraestructura de captura, preprocesado y despliegue ONNX antes de invertir en un modelo mayor.
+- Aplicaciones de wearables con recursos muy limitados: el bajo coste de inferencia permite ejecutar la estimacion en relojes Wear OS o dispositivos embebidos sin GPU.
+- Investigacion sobre regresion visual con backbones congelados: permite comparar el rendimiento de cabezas lineales frente a modelos de vision-lenguaje en tareas de estimacion de porciones.
+- Filtro previo en sistemas de recomendacion dietetica: como primera estimacion de energia y macros para descartar o priorizar imagenes antes de un analisis mas costoso.
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor sobre 60 platos de test de Nutrition5k no vistos en entrenamiento (fotografías cenitales), comparada con la línea base de predecir siempre el plato medio:
+Resultados sobre 60 platos de test de Nutrition5k nunca vistos en entrenamiento (fotos cenitales, preparadas como en la aplicacion):
 
-| Salida | Error medio del modelo | Error medio de predecir la media |
+| Salida | Error medio del modelo | Error medio de adivinar la media del plato |
 |---|---|---|
 | Peso | 29 g | 118 g |
-| Energía | 56 kcal | 174 kcal |
+| Energia | 56 kcal | 174 kcal |
 | Carbohidratos | 5,7 g | 13,3 g |
-| Proteínas | 4,5 g | 15,1 g |
+| Proteinas | 4,5 g | 15,1 g |
 | Grasas | 5,1 g | 11,7 g |
 
-Evaluación fuera de distribución en el Food Portion Benchmark (otros alimentos y vajilla):
+Resultados sobre comidas de otras distribuciones:
 
-| Modelo | Error de peso del plato |
-|---|---|
-| Este modelo | ~260 g |
-| Predecir la media | 190 g |
-| VLMs grandes (Codex, Kimi, Qwen) | 113–144 g |
+| Test | Carbohidratos: este modelo | Carbohidratos: adivinar la media |
+|---|---|---|
+| DFood-TJ (3.280 fotos de comidas chinas) | 24,4 g | 27,7 g |
+| CGMacros (1.352 comidas fotografiadas con movil) | 34,7 g | 27,6 g |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es de lenguaje.
+En el Food Portion Benchmark (otros alimentos y platos), el error de peso es de aproximadamente 260 g, peor que adivinar la media (190 g). Para comparar, modelos de vision-lenguaje grandes como Codex, Kimi y Qwen tienen errores de 113 a 144 g en esos mismos platos. En CGMacros, el modelo Qwen4-35B-A3B obtiene 29,7 g de error en carbohidratos frente a los 34,7 g de este modelo, y la correlacion de Spearman de este modelo en esa prueba es de -0,07 (no ordena las comidas por carbohidratos).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el fichero ONNX de ~350 MB en float32 cabe en memoria RAM de cualquier portátil o teléfono.
-- GPU recomendadas: no aplica; la inferencia está pensada para CPU con onnxruntime. Cualquier GPU compatible con onnxruntime (CUDA o DirectML) puede acelerar el proceso, pero no es necesario.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos ~1 GB de memoria libre, aunque el diseño apunta a CPU.
-- Opciones de despliegue: onnxruntime (Python, C++, Android, iOS), onnxruntime-android para apps móviles; no se distribuyen pesos GGUF ni safetensors, por lo que llama.cpp, Ollama, vLLM y TGI no son aplicables.
-- Latencia y throughput: no disponibles de forma explícita; al tratarse de un ViT-base con cabezas lineales, la inferencia por imagen en CPU moderna es del orden de decenas de milisegundos, pero el autor no publica cifras.
+- VRAM estimada para inferencia: menos de 1 GB; el fichero ONNX ocupa 166 MiB en float16 y la aritmetica es float32.
+- GPU recomendadas: no requiere GPU; funciona en CPU. En caso de usar GPU, cualquier tarjeta consumer (RTX 3060 o superior) es mas que suficiente.
+- Cabe en GPU consumer y en dispositivos moviles: disenado explicitamente para telefonos Android y relojes Wear OS.
+- Opciones de despliegue: onnxruntime (Python, Android, iOS), integracion en GlucoWatch; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Parametros | Contexto / entrada | Rendimiento en peso (fuera de dominio) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| food-photo-nutrition-dinov2 | DINOv2 congelado + cabezas ridge | ~86 M (encoder) + lineales | Imagen 224×224 | ~260 g de error | CC BY 4.0 | ONNX en Hugging Face |
-| VLMs grandes (Codex, Kimi, Qwen) citados por el autor | Modelos generativos multimodales | no disponible | Contexto de texto largo + imagen | 113–144 g de error | varía según modelo | APIs o pesos abiertos |
-| Línea base de la media del dataset | Predicción constante | 0 | no aplica | 190 g de error | no aplica | trivial |
+| Modelo | Parametros | Contexto / entrada | Rendimiento en Nutrition5k | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GlucoseDao/food-photo-nutrition-dinov2 | DINOv2-base (~86 M) + 5 cabezas lineales | Imagen 224x224 | Error de 29 g en peso, 5,7 g en carbohidratos | cc-by-4.0 (backbone Apache-2.0) | Hugging Face, ONNX |
+| Modelos de vision-lenguaje grandes (Codex, Kimi, Qwen) | Decenas de miles de millones | Imagen + texto | Error de 113-144 g en peso en platos ajenos | Variable | APIs o pesos abiertos |
+| Qwen4-35B-A3B | 35B totales (MoE) | Imagen + texto | 29,7 g de error en carbohidratos en CGMacros | No disponible | No disponible |
 
-No se dispone de datos comparativos adicionales sobre otros modelos especializados en estimación nutricional a partir de imagen en la información proporcionada.
+La comparativa con modelos de vision-lenguaje es la unica referencia disponible en la documentacion del autor; no se han publicado comparaciones con otros modelos especificos de estimacion nutricional.
 
 ## Limitaciones y advertencias
 
-- Sesgo de dominio severo: entrenado con ~2.750 platos de una sola cafetería de Google en California, fotografiados desde arriba; generaliza mal a otras cocinas, vajillas, iluminaciones y ángulos.
-- Fuera de distribución supera a la línea base de la media en error de peso (~260 g frente a 190 g), lo que invalida su uso directo como contador de calorías en poblaciones o entornos distintos al de entrenamiento.
-- Riesgo de estimaciones erróneas sin señal de incertidumbre: el modelo devuelve cinco números sin intervalos de confianza ni indicador de fiabilidad.
-- No es un dispositivo médico: el autor advierte explícitamente que nunca debe usarse para calcular dosis de insulina.
-- Dependencia del preprocesado exacto (redimensionado a 256, recorte central 224×224, normalización a [0, 1]); desviarse de ese pipeline degrada la salida sin aviso.
-- Solo admite fotografías cenitales de platos individuales; no maneja imágenes con múltiples platos, ingredientes ocultos ni alimentos fuera de la vista.
-- Licencia CC BY 4.0: permite uso comercial con atribución a Nutrition5k (Thames et al., CVPR 2021) y a DINOv2 de Meta (Apache-2.0); es necesario conservar los créditos.
-- Repositorio sin descargas ni likes en el momento de la consulta y creado en 2026, por lo que no hay validación independiente de las métricas publicadas.
-- Sin soporte de texto: no puede interpretar instrucciones, preguntas ni contexto conversacional.
+- Sesgo de dominio severo: entrenado con unas 2.750 comidas de una unica cafeteria de Google en California, fotografiadas desde arriba. Sobre comida de otros lugares el rendimiento cae por debajo de adivinar la media (error de peso de 260 g frente a 190 g en el Food Portion Benchmark).
+- En fotos de movil de usuarios reales (CGMacros) predice de media 27 g por debajo en carbohidratos y no ordena las comidas por contenido de carbohidratos (Spearman -0,07).
+- Riesgo de estimaciones erroneas en produccion: la propia documentacion lo describe como punto de partida para fine-tuning, no como contador de comidas listo para usar.
+- Dependencia del preprocesado: requiere recorte central 224x224 y normalizacion 0-1; desviaciones en el encuadre o la iluminacion degradan la salida.
+- Sin salida textual ni explicabilidad: devuelve cinco numeros sin indicar alimentos detectados ni nivel de confianza.
+- Licencia cc-by-4.0: permite uso comercial con atribucion; el backbone DINOv2-base es Apache-2.0.
+- No apto para decisiones clinicas sin validacion: errores de decenas de gramos en carbohidratos son relevantes para el calculo de dosis de insulina.
+- El modelo no esta verificado aun en la aplicacion GlucoWatch (su comprobacion esta en cola, segun la documentacion).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GlucoseDao/food-photo-nutrition-dinov2
-- Repositorio de código glucosuite-ml: https://github.com/GlucoseDAO/glucosuite-ml
-- DINOv2-base de Meta: https://huggingface.co/facebook/dinov2-base
-- Dataset Nutrition5k (Thames et al., CVPR 2021): no disponible enlace directo en la información proporcionada
+- Hugging Face: https://huggingface.co/GlucoseDao/food-photo-nutrition-dinov2
+- Backbone DINOv2-base: https://huggingface.co/facebook/dinov2-base
+- Aplicacion GlucoWatch: https://github.com/GlucoseDAO/glucowatch
+- Ultima release de GlucoWatch: https://github.com/GlucoseDAO/glucowatch/releases/latest
+- Instrucciones de instalacion en telefono: https://github.com/GlucoseDAO/glucowatch/blob/main/docs/install-phone.md
+- Issues de GlucoWatch: https://github.com/GlucoseDAO/glucowatch/issues
+- Coleccion GlucoSuite: https://huggingface.co/collections/GlucoseDao/glucosuite-models-that-run-on-the-phone-or-watch-6b1c64c5caea133f02c683b3
+- Codigo de entrenamiento (glucosuite-ml): https://github.com/GlucoseDAO/glucosuite-ml

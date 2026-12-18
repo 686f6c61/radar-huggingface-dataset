@@ -2,91 +2,98 @@
 
 ## Resumen
 
-`stdlogits/rs-lenses-qwen3` no es un modelo generativo, sino un paquete de lentes lineales de interpretabilidad (R-lens y S-lens) ajustadas para toda la familia Qwen3 de Qwen: desde las variantes densas de 0,6B, 1,7B, 4B, 8B y 14B (tanto post-entrenadas como base) hasta el modelo de mezcla de expertos Qwen3-30B-A3B. Cada lente es una matriz lineal que transforma un vector interno del modelo en un ranking sobre el vocabulario, lo que permite leer qué "dice" el modelo en una capa intermedia concreta.
+`stdlogits/rs-lenses-qwen3` es un repositorio de lentes lineales de interpretabilidad (R-lens y S-lens) ajustadas sobre la familia Qwen3 de Alibaba, no un modelo generativo. Las lentes son matrices `[d, d]` en fp32 que transforman vectores del residual stream de una capa `L` en un ranking sobre el vocabulario, permitiendo leer qué "dice" o qué "escucha" el modelo en cada punto de su cómputo interno. El paquete cubre once checkpoints: las versiones post-entrenadas y base de Qwen3-0.6B, 1.7B, 4B, 8B y 14B, más el modelo de mezcla de expertos Qwen3-30B-A3B.
 
-La R-lens lee lo que un vector del flujo residual en la capa L provoca en la salida una vez aplicadas las capas posteriores (usando la normalización final y la matriz de desanclaje W_U). La S-lens hace el camino inverso: identifica qué entradas del vocabulario colocan un vector en la capa L (usando la matriz de embeddings W_E). Ambas se ajustan con un único estimador sobre los mismos 1.000 documentos web, lo que hace comparables las lecturas entre modelos y capas.
+La propuesta se apoya en el artículo arXiv:2508.21258 y en el código del repositorio `stdlogits/neuron-lens`. Su relevancia radica en que generaliza el clásico logit lens: la R-lens lee el efecto de las capas posteriores sobre un vector del residual stream (usando la norm final y la matriz de unembedding `W_U`), mientras que la S-lens invierte el sentido y lee qué entradas producen un vector dado (usando la matriz de embeddings `W_E`). Todas las lentes se ajustan con un único estimador sobre los mismos 1.000 documentos web, lo que facilita comparaciones entre tamaños y entre modelos base y post-entrenados.
 
-El interés actual de este artefacto es metodológico: proporciona una infraestructura estandarizada para analizar el comportamiento interno de los modelos Qwen3, incluida la lectura de cada neurona MLP y cada cabeza de atención (publicadas como dataset aparte). Está vinculado al artículo arXiv:2508.21258 y al repositorio `stdlogits/neuron-lens`. No obstante, el repositorio ocupa 244,6 GB, lo que refleja el coste de almacenar matrices de ancho completo por capa para once modelos.
+El repositorio ocupa 68,4 GB y se publica bajo licencia CC-BY-4.0. No incluye pesos del modelo original: para usarlo hay que descargar por separado el checkpoint Qwen3 correspondiente desde Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Lentes lineales (matrices densas por capa) aplicadas sobre modelos transformer Qwen3 |
-| Parámetros totales | No aplica: no es un modelo generativo; las lentes son matrices [d, d] por capa |
-| Parámetros activos | No aplica (aunque cubre un modelo MoE, Qwen3-30B-A3B, con 128 expertos por capa) |
-| Longitud de contexto | No aplica al artefacto; heredada del modelo base subyacente (Qwen3) |
-| Tipos de cuantización | No disponible (matrices almacenadas en fp32) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Lentes lineales (matrices `[d, d]` en fp32) ajustadas sobre modelos transformer Qwen3; no es un modelo generativo |
+| Parametros totales | No aplica (las lentes son matrices por capa; 67 MB por capa en Qwen3-8B, 2,4 GB por fichero) |
+| Parametros activos | No aplica (los modelos base Qwen3-30B-A3B son MoE con 128 expertos por capa de 768 neuronas) |
+| Longitud de contexto | No disponible (heredada del modelo Qwen3 base correspondiente) |
+| Tipos de cuantizacion | No aplica (ficheros `.pt` en fp32) |
+| Idiomas soportados | No disponibles |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | `.pt` (diccionarios de matrices fp32 por capa: `lens.pt`, `mid.pt`, `out.pt`, `scale.pt`) |
+| Formato de pesos | PyTorch (`.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto contiene dos familias de lentes lineales. La R-lens (`J[L]`) mapea la salida de la capa L al vector residual que entra en el último bloque (la penúltima capa), con `J[n-2]` y `J[n-1]` iguales a la identidad. La variante `mid.pt` mapea la entrada del MLP de la capa L a esa misma salida penúltima. La S-lens (`K[L]`) mapea los embeddings de tokens a la entrada del MLP (`mid.pt`) o a la salida de la capa (`out.pt`). Además, `scale.pt` guarda la desviación típica por coordenada en la entrada de cada normalización (`in[L]` y `mid[L]`), necesaria para interpretar las lecturas.
+Las lentes son estimadores lineales que aproximan transformaciones entre espacios de representación del modelo. La R-lens (`J[L]`) mapea la salida de la capa `L` a la salida de la penúltima capa (el residual que entra en el último bloque), con `J[n-2]` y `J[n-1]` iguales a la identidad; la variante `mid.pt` mapea la entrada de la MLP de la capa `L` a esa misma salida. La S-lens (`K[L]`) hace el recorrido inverso: mapea embeddings de tokens a la entrada de la MLP (`mid.pt`) o a la salida de la capa `L` (`out.pt`). El fichero `scale.pt` guarda la desviación típica por coordenada en la entrada de cada normalización (`in[L]`, `mid[L]`), útil para normalizar lecturas.
 
-Todas las lentes de los once modelos se ajustaron con un único estimador sobre los mismos 1.000 documentos web, lo que garantiza comparabilidad entre tamaños y linajes. Cada fichero es un diccionario de matrices fp32 indexadas por capa, con tamaño [d, d] para un modelo de anchura d y n capas (por ejemplo, 67 MB por capa y 2,4 GB por fichero en Qwen3-8B). La model card detalla las diferencias split-half por capa como medida de fiabilidad, con valores típicamente entre 0,00 y 0,06 según modelo y lente. Se documenta también que Qwen3-4B y Qwen3-0.6B son podas de anchura de Qwen3-8B y Qwen3-1.7B respectivamente, y que los modelos pequeños atan sus embeddings (W_U y W_E son la misma matriz).
+Todas las lentes se ajustaron con un único estimador sobre los mismos 1.000 documentos web. El repositorio documenta diferencias split-half por capa (fiabilidad) en el rango 0,00-0,06 según modelo y tipo de lente. Se incluyen además detalles de linaje: Qwen3-4B y Qwen3-0.6B son versiones podadas en anchura de Qwen3-8B y Qwen3-1.7B respectivamente, y los modelos de 0.6B y 1.7B (y sus bases) atan embeddings, de modo que `W_U` y `W_E` son la misma matriz. Qwen3-30B-A3B enruta cada token por 128 expertos de 768 neuronas por capa bajo los pesos del router.
 
 ## Capacidades
 
-- Lectura de vectores residuales intermedios como distribuciones sobre el vocabulario (R-lens).
-- Lectura inversa: identificar qué tokens de entrada producen un vector dado en una capa (S-lens).
-- Análisis por capa de todos los modelos Qwen3 cubiertos: 28 capas en 0,6B y 1,7B; 36 en 4B y 8B; 40 en 14B; 48 en 30B-A3B.
-- Lectura de cada neurona MLP y cada cabeza de atención mediante el dataset asociado `stdlogits/neuron-lens-qwen3`.
-- Soporte para modelos densos post-entrenados y base, permitiendo comparar el efecto del post-entrenamiento en las representaciones internas.
-- Soporte para el modelo de mezcla de expertos Qwen3-30B-A3B, con enrutamiento por token a 128 expertos de 768 neuronas por capa.
-- No genera texto ni realiza tareas de razonamiento, código o visión: es una herramienta de análisis.
+- Lectura de vectores del residual stream de una capa `L` como distribución sobre tokens mediante la R-lens (`lens.pt`, `mid.pt`).
+- Lectura inversa: dado un vector de embedding, identificar qué entradas lo producen mediante la S-lens (`mid.pt`, `out.pt`).
+- Normalización por coordenada con `scale.pt` para estabilizar lecturas entre capas.
+- Cobertura de once checkpoints Qwen3: 0.6B, 1.7B, 4B, 8B y 14B (post-entrenados y base) más el MoE 30B-A3B.
+- Compatibilidad con el dataset `stdlogits/neuron-lens-qwen3`, que contiene lecturas de cada neurona MLP y cabeza de atención a través de estas lentes.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües propias.
 
 ## Casos de uso
 
-- Interpretabilidad mecanicista de Qwen3: usar la R-lens para inspeccionar qué tokens "predice" el modelo en cada capa y localizar dónde se forma una decisión concreta.
-- Análisis de circuitos neuronales: combinar la S-lens y la R-lens para trazar qué entradas activan una neurona MLP o una cabeza de atención y qué salida produce, usando el dataset de neuronas asociado.
-- Comparación base vs. post-entrenado: las lentes ajustadas sobre los mismos documentos permiten medir cómo cambia la legibilidad de las representaciones tras el ajuste por instrucciones y RLHF en Qwen3-8B frente a Qwen3-8B-Base.
-- Estudio de poda de anchura: comparar las lentes de Qwen3-4B con las de Qwen3-8B (su modelo padre) para evaluar qué información se conserva tras la poda.
-- Auditoría de modelos en producción: leer capas intermedias para detectar representaciones asociadas a sesgos o contenidos problemáticos antes de que lleguen a la salida final.
-- Investigación en seguridad y alineación: analizar el flujo residual en modelos con etiquetas think para estudiar cómo se representa el razonamiento intermedio en capas profundas.
-- Análisis de mezcla de expertos: estudiar el enrutamiento de Qwen3-30B-A3B leyendo la contribución de expertos concretos a través de las lentes.
+- Auditoría de mecanismos internos: aplicar la R-lens capa a capa sobre un prompt para observar en qué capa aparece un concepto o una respuesta candidata, útil para depurar comportamientos anómalos en modelos Qwen3 desplegados.
+- Análisis de neuronas y cabezas: cruzar las lentes con el dataset `neuron-lens-qwen3` para identificar qué neuronas MLP o cabezas de atención contribuyen a una predicción concreta.
+- Comparación base vs. post-entrenado: usar las lentes de Qwen3-8B y Qwen3-8B-Base para medir cómo el post-entrenamiento (RLHF/DPO) desplaza las representaciones internas en capas concretas.
+- Estudio de modelos podados: aprovechar que Qwen3-4B es una poda de Qwen3-8B y Qwen3-0.6B de Qwen3-1.7B para comparar lentes entre padre e hijo y evaluar el efecto de la poda en la representación.
+- Investigación en MoE: usar la lente de Qwen3-30B-A3B para leer el residual stream pese al enrutamiento por expertos, algo que el logit lens clásico no cubre bien.
+- Enseñanza y divulgación de interpretabilidad: reproducir experimentos de logit lens, J-lens y K-lens sobre modelos Qwen3 pequeños (0.6B, 1.7B) que caben en GPU de consumo.
+- Validación de pipelines de interpretabilidad: comprobar que una implementación propia de lentes lineales reproduce las matrices publicadas con diferencias split-half dentro del rango 0,00-0,06.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta diferencias split-half por capa como medida de fiabilidad de las lentes (rangos entre 0,00 y 0,06 según modelo y lente), que no constituyen benchmarks de rendimiento de tareas.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio solo reporta métricas de fiabilidad split-half de las propias lentes (diferencias por capa en el rango 0,00-0,06 según modelo y tipo), no resultados de tareas estándar como MMLU o HumanEval.
 
 ## Requisitos de hardware
 
-- Almacenamiento: el repositorio completo ocupa 244,6 GB; conviene descargar solo las carpetas de los modelos de interés.
-- Memoria para carga: cada fichero de lentes de Qwen3-8B pesa 2,4 GB (67 MB por capa); los de modelos mayores escalan con d² y el número de capas.
-- GPU: no requiere GPU para el uso básico de las matrices; para aplicar las lentes sobre activaciones del modelo base se necesita la VRAM del modelo subyacente (Qwen3-0.6B cabe en cualquier GPU consumer; Qwen3-14B requiere cuantización o GPUs de 24 GB o más; Qwen3-30B-A3B necesita al menos 24-48 GB según cuantización).
-- Despliegue: las lentes se cargan con PyTorch (`torch.load`); el modelo base se sirve con vLLM, llama.cpp, Ollama o TGI según el caso.
-- Latencia y throughput: no disponibles; dependen enteramente del modelo base y del pipeline de extracción de activaciones.
+- Las lentes en sí son ligeras: 67 MB por capa en Qwen3-8B y 2,4 GB por fichero completo; caben en CPU o en cualquier GPU con unos pocos GB de VRAM.
+- Para aplicar las lentes hay que ejecutar el modelo Qwen3 base correspondiente. VRAM estimada en fp16: Qwen3-0.6B ~1,5 GB; Qwen3-1.7B ~3,5 GB; Qwen3-4B ~8 GB; Qwen3-8B ~16 GB; Qwen3-14B ~28 GB; Qwen3-30B-A3B ~60 GB (o menos con cuantización, ya que solo activa una fracción de parámetros).
+- GPU recomendadas: RTX 4090 (24 GB) para hasta Qwen3-8B en fp16 o Qwen3-14B cuantizado; A100 40/80 GB o H100 para Qwen3-14B y Qwen3-30B-A3B en precisión completa.
+- Modelos de 0.6B y 1.7B caben en GPU de consumo (RTX 3060 12 GB, RTX 4070, etc.) con margen amplio.
+- Opciones de despliegue: el repositorio es PyTorch puro; para el modelo base se puede usar transformers, vLLM o llama.cpp, pero las lentes requieren acceso a los estados internos, por lo que en la práctica se usan con transformers y hooks.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Modelos cubiertos | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `stdlogits/rs-lenses-qwen3` | 11 variantes Qwen3 (0,6B a 30B-A3B) | R-lens y S-lens lineales, estimador único sobre 1.000 documentos | cc-by-4.0 | Hugging Face |
-| `stdlogits/rs-lenses-qwen3.5` | Familia Qwen3.5 | Mismo método | cc-by-4.0 | Hugging Face |
-| `stdlogits/rs-lenses-gemma-4` | Gemma 4 12B | Mismo método | cc-by-4.0 | Hugging Face |
-| `stdlogits/rs-lenses-olmo-3` | OLMo 3 7B | Mismo método | cc-by-4.0 | Hugging Face |
-| `camilablank/workspace-lenses` | No disponible | Lentes de espacio de trabajo; referencia metodológica citada | No disponible | Hugging Face |
+| Repositorio | Familia | Checkpoints cubiertos | Licencia |
+|---|---|---|---|
+| `stdlogits/rs-lenses-qwen3` | Qwen3 | 11 (0.6B a 30B-A3B, base y post-entrenado) | cc-by-4.0 |
+| `stdlogits/rs-lenses-qwen3.5` | Qwen3.5 | No disponible | No disponible |
+| `stdlogits/rs-lenses-gemma-4` | Gemma 4 12B | 1 | No disponible |
+| `stdlogits/rs-lenses-olmo-3` | OLMo 3 7B | 1 | No disponible |
+| `stdlogits/rs-lenses-pythia` | Pythia | No disponible | No disponible |
+| `camilablank/workspace-lenses` | Distintas familias | No disponible | No disponible |
+
+La ventaja de `rs-lenses-qwen3` frente a los otros repositorios de la misma serie es la cobertura: once checkpoints que permiten comparar escalas, linajes de poda y modelos base frente a post-entrenados con el mismo estimador y el mismo corpus de ajuste.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no puede usarse para tareas de texto, código o razonamiento; solo para análisis interno de los modelos Qwen3.
-- Las lentes son aproximaciones lineales: las diferencias split-half de hasta 0,06 indican cierta variabilidad según capa, por lo que las lecturas deben interpretarse con cautela.
-- El ajuste se realizó sobre 1.000 documentos web; el comportamiento puede degradarse en dominios muy distintos (código, matemáticas, multilingüe).
-- La R-lens de esta versión termina en la penúltima capa (§30), no en la última; hay que tenerlo en cuenta al comparar con lecturas de la capa final.
-- El repositorio de 244,6 GB exige planificar la descarga por carpetas; descargar todo es inviable en la mayoría de entornos.
-- Licencia cc-by-4.0: permite uso comercial con atribución, pero conviene verificar las licencias de los modelos Qwen3 subyacentes para el uso combinado.
-- No se documentan sesgos propios del artefacto, pero las lentes reflejan los sesgos de los modelos base sobre los que se ajustaron.
+- No es un modelo de lenguaje: no genera texto ni responde a prompts; es un artefacto de interpretabilidad.
+- Las lentes son aproximaciones lineales; su fidelidad varía por capa y modelo, con diferencias split-half de hasta 0,06.
+- Requiere descargar por separado el checkpoint Qwen3 correspondiente y acceder a sus estados internos, lo que limita el uso a entornos con transformers y hooks.
+- El repositorio pesa 68,4 GB; conviene descargar solo la carpeta del modelo de interés.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero no cubre los pesos Qwen3 base, que tienen su propia licencia.
+- No hay información sobre sesgos, alucinación o idiomas porque las lentes no son un modelo generativo; esos riesgos dependen del Qwen3 subyacente.
+- La fiabilidad de las lentes en Qwen3-30B-A3B es la más baja del conjunto (0,00-0,04), lo que refleja la dificultad de ajustar lentes sobre un MoE.
+- No se han publicado benchmarks de rendimiento de las lentes frente a alternativas como el logit lens clásico o el J-lens en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stdlogits/rs-lenses-qwen3
-- Dataset de neuronas: https://huggingface.co/datasets/stdlogits/neuron-lens-qwen3
-- Repositorio de código y métodos: https://github.com/stdlogits/neuron-lens
+- Repositorio Hugging Face: https://huggingface.co/stdlogits/rs-lenses-qwen3
+- Dataset de lecturas de neuronas: https://huggingface.co/datasets/stdlogits/neuron-lens-qwen3
+- Código y método: https://github.com/stdlogits/neuron-lens
 - Artículo: https://arxiv.org/abs/2508.21258
-- Lentes para Qwen3.5: https://huggingface.co/stdlogits/rs-lenses-qwen3.5
-- Lentes para Gemma 4 12B: https://huggingface.co/stdlogits/rs-lenses-gemma-4
-- Lentes para OLMo 3 7B: https://huggingface.co/stdlogits/rs-lenses-olmo-3
-- Lentes para Pythia: https://huggingface.co/stdlogits/rs-lenses-pythia
-- Referencia metodológica: https://huggingface.co/camilablank/workspace-lenses
+- Lentes Qwen3.5: https://huggingface.co/stdlogits/rs-lenses-qwen3.5
+- Lentes Gemma 4 12B: https://huggingface.co/stdlogits/rs-lenses-gemma-4
+- Lentes OLMo 3 7B: https://huggingface.co/stdlogits/rs-lenses-olmo-3
+- Lentes Olmo Hybrid 7B: https://huggingface.co/stdlogits/rs-lenses-olmo-hybrid
+- Lentes Olmicro: https://huggingface.co/stdlogits/rs-lenses-olmicro
+- Lentes Pythia: https://huggingface.co/stdlogits/rs-lenses-pythia
+- Referencia de lentes de workspace: https://huggingface.co/camilablank/workspace-lenses
+- Modelos base Qwen3: https://huggingface.co/Qwen/Qwen3-0.6B, https://huggingface.co/Qwen/Qwen3-1.7B, https://huggingface.co/Qwen/Qwen3-4B, https://huggingface.co/Qwen/Qwen3-8B, https://huggingface.co/Qwen/Qwen3-14B, https://huggingface.co/Qwen/Qwen3-30B-A3B

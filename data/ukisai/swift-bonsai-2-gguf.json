@@ -5,7 +5,7 @@
   "author": "ukisai",
   "url": "https://huggingface.co/ukisai/Swift-Bonsai-2-GGUF",
   "created_at": "2026-09-22T08:12:19.000Z",
-  "updated_at": "2026-09-24T16:16:58.000Z",
+  "updated_at": "2026-12-18T12:15:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 85,
-  "downloads_30d": 10250,
+  "downloads_30d": 10192,
   "trending_score": 10,
   "parameters": 26895998464,
   "parameters_human": "26.90B",

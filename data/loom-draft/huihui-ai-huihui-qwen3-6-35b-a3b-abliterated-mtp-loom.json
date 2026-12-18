@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/huihui-ai-Huihui-Qwen3.6-35B-A3B-abliterated-MTP-loom",
   "created_at": "2026-12-17T05:01:16.000Z",
-  "updated_at": "2026-12-17T05:01:17.000Z",
+  "updated_at": "2026-12-17T18:17:41.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 12,
+  "downloads_30d": 39,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

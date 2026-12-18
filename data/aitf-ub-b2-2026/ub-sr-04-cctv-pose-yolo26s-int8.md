@@ -2,106 +2,104 @@
 
 ## Resumen
 
-UB-SR-04 CCTV Pose es un modelo de estimación de pose humana de 17 puntos clave (formato COCO) obtenido a partir de YOLO26s-pose y exportado a formato OpenVINO IR con cuantización INT8. Lo desarrolla el equipo `ub-sr-04` (Tim 4) en el marco del programa AITF Komdigi × Universitas Brawijaya Batch 2 (2026), con el objetivo de alimentar un sistema de analítica de vídeo CCTV desplegado en el contexto de las escuelas Sekolah Rakyat (Indonesia). El modelo actúa como componente intermedio de una cadena de inferencia: detecta personas y sus articulaciones, y sus salidas disparan clasificadores posteriores especializados (MoViNet-A0 para violencia y contenido sexual, MobileNetV4 para tabaquismo) junto con un motor de reglas.
+UB-SR-04 CCTV Pose YOLO26s (OpenVINO INT8) es un modelo de estimacion de pose humana orientado a analitica de video CCTV, desarrollado por el equipo `ub-sr-04` del programa AITF Komdigi x Universitas Brawijaya Batch 2 (2026). Detecta a cada persona presente en el fotograma y localiza 17 puntos clave corporales (formato COCO-17: cabeza, hombros, codos, munecas, etc.) mediante la arquitectura Ultralytics YOLO26s-pose, exportada a OpenVINO IR y cuantizada a INT8 con NNCF 3.5.
 
-El modelo no ha sido reentrenado: parte de los pesos COCO-17 preentrenados de Ultralytics y solo se ha sometido a un proceso de exportación y calibración de cuantización. Con 10,36 millones de parámetros y 30,8 GFLOPs a resolución 544×960, el artefacto OpenVINO INT8 ocupa aproximadamente 11,8 MB. Se ofrece como la variante "Accuracy Tier" de una frontera de Pareto que lo compara con una versión YOLO26n más ligera, ejecutándose a 3 FPS frente a los 5 FPS de esta última.
+Su funcion principal no es clasificar eventos por si mismo, sino actuar como filtro de activacion: la salida de pose determina cuando deben ejecutarse otros modelos del sistema (MoViNet-A0 para violencia y actos obscenos, MobileNetV4 para deteccion de tabaquismo) y alimenta un RuleEngine. Esta disenado para procesar video CCTV de escuelas (Sekolah Rakyat) en CPU, con un rendimiento de 3 FPS por camara y un coste estimado de unos 335 ms de CPU por camara en el sistema completo.
 
-Su relevancia es acotada y muy específica: no es un modelo de propósito general, sino un componente de un pipeline vertical de videovigilancia con contrato de entrada/salida fijado (frame BGR redimensionado a 960 px de ancho, confianza 0,20) e idéntico al de su variante `yolo26n`, lo que permite intercambiarlos por cámara mediante configuración. La licencia es "other" y hereda la restricción AGPL-3.0 de la arquitectura base Ultralytics.
+El modelo cuenta con 10,36 millones de parametros, un coste computacional de 30,8 GFLOPs a resolucion 544x960 y un peso de aproximadamente 11,8 MB en formato INT8. Su contrato de entrada y salida es identico al de la variante `yolo26n-int8`, lo que permite seleccionar entre ambas por configuracion segun la camara.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26s-pose (detector de pose de una etapa, familia Ultralytics), exportado a OpenVINO IR |
-| Parámetros totales | 10,36 M |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantización | INT8 (post-entrenamiento, NNCF 3.5, calibrado con 300 imágenes sintéticas fold 0) |
-| Idiomas soportados | no aplica (visión); etiqueta de idioma `id` en el repo |
-| Licencia | other (arquitectura base bajo AGPL-3.0) |
-| Formato de pesos | OpenVINO IR (`.xml` + `.bin` + `metadata.yaml`), ~11,8 MB |
-| Resolución de entrada | 544×960 (ancho 960 px), confianza 0,20 |
-| Puntos clave | 17 keypoints COCO `(x, y, conf)` |
-| Cómputo | 30,8 GFLOPs @ 544×960 |
-| Salida | Cajas de persona `(x0, y0, x1, y1, conf)` + 17 keypoints |
+| Arquitectura | YOLO26s-pose (Ultralytics), exportada a OpenVINO IR |
+| Parametros totales | 10,36 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | INT8 (calibracion con NNCF 3.5 sobre 300 imagenes sinteticas del fold 0) |
+| Idiomas soportados | No aplica; metadatos del repo indican `id` (indonesio) |
+| Licencia | other (arquitectura base AGPL-3.0 de Ultralytics) |
+| Formato de pesos | OpenVINO IR INT8 (`.xml` + `.bin` + `metadata.yaml`) |
+| Entrada | Fotograma BGR redimensionado a 544x960, `conf=0.20` |
+| Salida | Cajas de persona `(x0, y0, x1, y1, conf)` y 17 puntos clave COCO `(x, y, conf)` |
+| Coste computacional | 30,8 GFLOPs a 544x960 |
+| Tamano del repo | 0,0 GB (pesos ~11,8 MB) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un detector de pose de una sola etapa de la familia YOLO26 (Ultralytics), que predice simultáneamente cajas delimitadoras de persona y 17 puntos clave COCO. El modelo no fue entrenado desde cero ni ajustado: los pesos corresponden al checkpoint COCO-17 preentrenado de Ultralytics y el trabajo del equipo consistió en la exportación a OpenVINO 2026.5 y la cuantización INT8 mediante NNCF 3.5, usando un conjunto de calibración de 300 imágenes sintéticas del fold 0.
+El modelo emplea la arquitectura YOLO26s-pose de Ultralytics para estimacion de pose de una sola etapa: detecta cajas de persona y regresiona simultaneamente los 17 puntos clave corporales en formato COCO. Los pesos base son los preentrenados en COCO-17 de Ultralytics y **no se han reentrenado**; el trabajo del equipo consistio exclusivamente en la exportacion a OpenVINO 2026.5 y la cuantizacion INT8 con NNCF 3.5, usando 300 imagenes sinteticas del fold 0 como conjunto de calibracion.
 
-La innovación técnica principal no está en el modelo en sí, sino en el proceso de optimización y en su integración en un sistema mayor. La cuantización INT8 reduce el tiempo de inferencia en CPU de 256,7 ms (PyTorch FP32) a 146,1 ms (OpenVINO INT8), una aceleración de 1,76× sobre un i7-13650HX con 8 hilos y batch 1. El autor advierte explícitamente de que la cuantización INT8 produce más cajas de persona duplicadas que FP32, por lo que exige aplicar un NMS de cajas de persona con IoU ≥ 0,5 (conservando la confianza más alta) antes de emparejar personas o alimentar el motor de reglas. Las salidas del modelo disparan dos clasificadores: MoViNet-A0 cuando dos personas tienen sus centros de caja a menos de 0,6 × la altura de la persona, y MobileNetV4 cuando una muñeca (keypoint 9/10, conf > 0,5) está a menos de 0,18 × la altura de la persona de la nariz (keypoint 0, conf > 0,5).
+La cuantizacion INT8 reduce el peso a unos 11,8 MB y acelera la inferencia en CPU: en un i7-13650HX (8 hilos, batch 1, 544x960), el tiempo por llamada pasa de 256,7 ms en PyTorch FP32 a 146,1 ms en OpenVINO INT8, una mejora de 1,76x. Como efecto secundario, la cuantizacion genera mas cajas de persona duplicadas que FP32, por lo que el autor exige aplicar NMS sobre las cajas de persona (`IoU >= 0.5`, conservando la confianza mas alta) antes de emparejar personas para MoViNet o de pasar datos al RuleEngine.
 
 ## Capacidades
 
-- Estimación de pose humana multijugador con 17 puntos clave COCO por persona.
-- Detección de cajas de persona con puntuación de confianza.
-- Salida calibrada para disparar clasificadores de acción (violencia, contenido sexual, tabaquismo) mediante reglas geométricas.
-- Inferencia optimizada en CPU Intel mediante OpenVINO INT8 (no requiere GPU).
-- Contrato de entrada/salida idéntico al de la variante `yolo26n`, lo que permite sustitución por configuración.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de lenguaje: es exclusivamente un modelo de visión.
-- No soporta visión general (clasificación, detección de objetos genéricos): solo pose y cajas de persona.
+- Deteccion de personas en fotogramas de CCTV con cajas delimitadoras y confianza.
+- Estimacion de 17 puntos clave corporales COCO (cabeza, hombros, codos, munecas, caderas, rodillas, tobillos) con confianza por punto.
+- Activacion condicional de modelos secundarios: MoViNet-A0 (violencia y actos obscenos) cuando dos personas tienen centros de caja a distancia `< 0,6 x altura`; MobileNetV4 (tabaquismo) cuando una muneca (punto 9 o 10, conf > 0,5) esta a distancia `< 0,18 x altura` de la nariz (punto 0, conf > 0,5).
+- Alimentacion de un RuleEngine con las detecciones y puntos clave.
+- Ejecucion en CPU via OpenVINO a 3 FPS por camara.
+- Interoperabilidad: mismo contrato de entrada/salida que la variante `yolo26n-int8`, seleccionable por configuracion.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un modelo de vision puro).
 
 ## Casos de uso
 
-- **Videovigilancia escolar con detección de violencia:** el modelo extrae poses a 3 FPS por cámara y, cuando dos personas están a menos de 0,6 × la altura de persona entre centros de caja, dispara MoViNet-A0 para clasificar el clip como violento o no. Es adecuado por su bajo coste en CPU y su contrato de salida pensado para este encadenamiento.
-- **Detección de tabaquismo en zonas vigiladas:** la proximidad entre muñeca y nariz (umbral 0,18 × altura) activa MobileNetV4 para confirmar el gesto de fumar. El modelo de pose actúa como filtro barato que evita ejecutar el clasificador en cada frame.
-- **Análisis de proximidad interpersonal:** el emparejamiento de personas por distancia de centros de caja permite generar alertas de aglomeración o contacto físico en pasillos y patios, con reglas configurables en el motor de reglas.
-- **Despliegue masivo en servidores CPU sin GPU:** con un coste estimado de ~335 ms de CPU por cámara (detector a 1 FPS + pose a 3 FPS) y ~2,7 hilos por cámara, el modelo permite planificar el escalado a 96 cámaras con aproximadamente 2 servidores de 64c/128t, sin aceleradores dedicados.
-- **Sustitución selectiva por cámara:** al compartir contrato con la variante `yolo26n`, un operador puede asignar la variante de precisión a cámaras críticas y la ligera a cámaras de menor prioridad, ajustando el equilibrio precisión/coste desde configuración.
-- **Generación de datasets de pose anotados:** las salidas de keypoints y cajas pueden registrarse para auditoría, revisión humana o reentrenamiento de clasificadores posteriores, aprovechando el formato COCO estándar.
-- **Prototipado de pipelines de analítica de vídeo:** al ser un artefacto OpenVINO de ~11,8 MB, sirve como bloque de construcción para validar cadenas detector → pose → clasificador → reglas en entornos de laboratorio antes de un despliegue en producción.
+- **Vigilancia escolar con activacion selectiva de modelos pesados**: el modelo corre de forma continua a 3 FPS por camara y solo dispara MoViNet-A0 o MobileNetV4 cuando detecta la geometria corporal asociada a violencia, actos obscenos o tabaquismo, reduciendo drasticamente el coste computacional frente a ejecutar los clasificadores en cada fotograma.
+- **Deteccion de agresiones entre alumnos**: cuando dos personas aparecen con centros de caja a menos de 0,6 veces la altura del individuo, se invoca MoViNet-A0 (hasta 0,5 ventanas por segundo) para confirmar el evento de violencia.
+- **Deteccion de tabaquismo en zonas escolares**: la proximidad entre muneca y nariz por debajo de 0,18 veces la altura dispara MobileNetV4 para verificar si el alumno esta fumando.
+- **Alimentacion de reglas de negocio en tiempo real**: los puntos clave y las cajas se envian al RuleEngine, que aplica logica configurable (zonas prohibidas, permanencia, aglomeraciones) sin necesidad de reentrenar el modelo.
+- **Despliegue en infraestructura CPU sin GPU**: con ~335 ms de CPU por camara (detector a 1 FPS, pose a 3 FPS), el sistema completo escala a unas 96 camaras con aproximadamente 2 servidores de 64 nucleos / 128 hilos, sin necesidad de aceleradores graficos.
+- **Seleccion de variante por camara**: al compartir contrato de entrada/salida con `yolo26n-int8`, el backend puede elegir la variante `s` (mayor precision) o `n` (menor coste) por camara mediante configuracion, optimizando el equilibrio precision/coste en instalaciones heterogeneas.
+- **Analitica forense offline de clips**: el modelo puede procesarse sobre grabaciones archivadas para extraer poses y alimentar revisiones posteriores de incidentes.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Tiempo de pose en CPU (PyTorch FP32 → OpenVINO INT8) | 256,7 ms → 146,1 ms (1,76×) |
-| F1 medio en 4 tareas (con NMS 0,5) | 0,81 |
-| F1 violencia, CCTV real (22+18) | 0,88 |
-| F1 violencia, sintético (17+155) | 0,79 |
-| F1 contenido sexual, sintético (31+138) | 0,78 |
-| F1 tabaquismo, sintético (24+145) | 0,79 |
-| CPU total del sistema por cámara (detector 1 FPS, pose 3 FPS) | ~335 ms (~2,7 hilos/cámara) |
-| Estimación de límite superior para 96 cámaras | ~2 servidores (64c/128t), sin decodificación H.264 ni RAM |
+| Tiempo de pose en CPU (PyTorch FP32 -> OpenVINO INT8) | 256,7 ms -> 146,1 ms (1,76x) |
+| F1 promedio en 4 tareas (con NMS 0,5) | 0,81 |
+| - Violencia en CCTV real (22+18) | 0,88 |
+| - Violencia sintetica (17+155) | 0,79 |
+| - Actos obscenos sinteticos (31+138) | 0,78 |
+| - Tabaquismo sintetico (24+145) | 0,79 |
+| Coste total de CPU del sistema por camara (detector 1 FPS, pose 3 FPS) | ~335 ms (~2,7 hilos/camara) |
+| Estimacion de limite superior para 96 camaras | ~2 servidores (64c/128t), sin incluir decodificacion H.264 ni RAM |
 
-Las mediciones de latencia se realizaron en un Intel i7-13650HX con 8 hilos, batch 1 y resolución 544×960. Los F1 corresponden al sistema completo (detector + pose + NMS 0,5), con una sola semilla y etiquetas en estado de borrador. No se han publicado resultados de benchmarks estándar de pose (AP COCO, PCK) en la información disponible.
+Las mediciones se realizaron en un Intel i7-13650HX (8 hilos, batch 1, 544x960). Los F1 provienen del sistema WS4 completo (detector a 1 FPS, pose a 3 FPS, NMS 0,5, 1 semilla, etiquetas en borrador).
 
 ## Requisitos de hardware
 
-- **VRAM:** no aplica; el modelo está diseñado para inferencia en CPU (OpenVINO). No se proporcionan requisitos de VRAM para GPU.
-- **CPU:** medida sobre Intel i7-13650HX con 8 hilos; 146,1 ms por llamada a 544×960.
-- **GPU:** no se documentan GPU recomendadas; el artefacto es OpenVINO IR orientado a CPU Intel. No se indica compatibilidad con A100, H100 o RTX 4090.
-- **Consumer GPU:** no disponible en la información proporcionada.
-- **Despliegue:** OpenVINO Runtime 2026.5 y NNCF 3.5; el ejemplo de uso emplea Ultralytics `YOLO` con `device="intel:cpu"`. No se documentan opciones vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- **Latencia y throughput:** 146,1 ms por inferencia de pose; el sistema completo a 3 FPS de pose y 1 FPS de detector consume ~335 ms de CPU por cámara y ~2,7 hilos por cámara. El límite superior estimado para 96 cámaras es de ~2 servidores de 64c/128t, sin contar decodificación H.264 ni RAM.
+- **VRAM**: no aplica; el modelo esta disenado para inferencia en CPU con OpenVINO.
+- **CPU recomendada**: Intel i7-13650HX (8 hilos) como referencia medida; para 96 camaras, ~2 servidores de 64 nucleos / 128 hilos.
+- **GPU**: no requerida; no se han publicado datos de rendimiento en GPU para esta exportacion.
+- **Cabe en hardware consumer**: si, en cualquier CPU moderna con soporte OpenVINO; el peso INT8 es de ~11,8 MB.
+- **Opciones de despliegue**: runtime OpenVINO 2026.5; carga mediante Ultralytics (`YOLO(..., task="pose")` con `device="intel:cpu"`). No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de vision).
+- **Latencia y throughput**: 146,1 ms por llamada de pose en i7-13650HX; 3 FPS por camara en el sistema completo; ~335 ms de CPU por camara incluyendo detector a 1 FPS.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Resolución | Formato / cuantización | Coste CPU | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| UB-SR-04 CCTV Pose YOLO26s INT8 (este) | 10,36 M | 544×960 | OpenVINO IR INT8 | 146,1 ms | other (base AGPL-3.0) | Hugging Face |
-| UB-SR-04 CCTV Pose YOLO26n INT8 | no disponible | 544×960 (contrato idéntico) | OpenVINO IR INT8 | no disponible (variante ligera, 5 FPS) | other (base AGPL-3.0) | Hugging Face |
-| YOLO26s-pose (Ultralytics, FP32) | 10,36 M (mismo checkpoint) | 544×960 | PyTorch FP32 | 256,7 ms | AGPL-3.0 | Ultralytics |
+| Modelo | Parametros | Entrada | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| UB-SR-04 CCTV Pose YOLO26s INT8 (este) | 10,36 M | 544x960 | OpenVINO IR INT8 | other (base AGPL-3.0) | Variante de mayor precision; 146,1 ms/llamada en CPU |
+| UB-SR-04 CCTV Pose YOLO26n INT8 | No disponible | 544x960 | OpenVINO IR INT8 | other (base AGPL-3.0) | Variante de menor coste; mismo contrato de E/S, seleccionable por configuracion |
+| YOLO26s-pose (Ultralytics, FP32) | 10,36 M | 544x960 | PyTorch | AGPL-3.0 | Referencia upstream; 256,7 ms/llamada en el mismo CPU |
 
-La única comparación documentada es con la variante `yolo26n` del mismo equipo, que ocupa el punto de menor coste de la frontera de Pareto (5 FPS) y comparte contrato de entrada/salida. No se dispone de datos de benchmarks frente a otros modelos de estimación de pose (MediaPipe, RTMPose, etc.) en la información proporcionada.
+No se dispone de datos comparativos con otros modelos de estimacion de pose (por ejemplo, variantes de MediaPipe o RTMPose) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **No reentrenado:** los pesos son COCO-17 preentrenados de Ultralytics; el dominio objetivo (CCTV escolar) no ha guiado el entrenamiento, solo la calibración de cuantización.
-- **Cajas duplicadas por INT8:** la cuantización genera más cajas de persona duplicadas que FP32; es obligatorio aplicar NMS IoU ≥ 0,5 antes de emparejar personas o alimentar el motor de reglas. Omitirlo degrada la precisión del sistema.
-- **Uso incorrecto para conteo:** el autor indica explícitamente que para contar personas en una sala debe usarse el detector (`ub-sr-04-cctv-detector-yolo26n-int8`), no el modelo de pose.
-- **Evaluación limitada:** la evaluación del sistema es offline por clip, con una sola semilla y etiquetas en estado de borrador; la integración con streaming en vivo y tracker no se ha probado de extremo a extremo.
-- **Licencia:** licencia "other" con arquitectura base AGPL-3.0; el uso comercial requiere revisar las obligaciones de la AGPL-3.0 heredada de Ultralytics.
-- **Alcance restringido:** no es un modelo de lenguaje ni de visión general; solo produce cajas de persona y 17 keypoints. No admite tool calling, agentes ni razonamiento.
-- **Idioma:** la etiqueta de idioma `id` no implica capacidades lingüísticas; el modelo no procesa texto.
-- **Riesgo de falsos positivos/negativos en las reglas geométricas:** los umbrales (0,6 × altura para proximidad, 0,18 × altura para tabaquismo) son heurísticas fijas que pueden fallar con oclusiones, perspectivas de cámara o personas de distinta estatura.
-- **Sin datos de sesgo:** no se documentan análisis de sesgo por género, edad, etnia o condiciones de iluminación.
+- **Sin reentrenamiento**: los pesos son COCO-17 preentrenados de Ultralytics; no se ha ajustado a dominios especificos de CCTV escolar, lo que puede degradar la precision en condiciones de iluminacion, angulos o resolucion distintos a los de calibracion.
+- **Cajas duplicadas por la cuantizacion INT8**: obligatorio aplicar NMS (`IoU >= 0.5`, conservando la mayor confianza) sobre las cajas de persona antes de emparejar para MoViNet o de alimentar el RuleEngine; de lo contrario, las cajas duplicadas pueden corromper la seleccion de pares.
+- **No sirve para contar personas**: para contar ocupantes de una sala debe usarse el detector `ub-sr-04-cctv-detector-yolo26n-int8`, no este modelo de pose.
+- **Evaluacion limitada**: los resultados F1 provienen de evaluacion offline por clip, con 1 semilla y etiquetas en borrador; el flujo en vivo con tracker no se ha probado de extremo a extremo.
+- **Licencia**: el campo de licencia del repo es `other`, pero la arquitectura base YOLO26s-pose de Ultralytics esta bajo AGPL-3.0, lo que impone obligaciones de copyleft para uso comercial y redistribucion; debe revisarse antes de un despliegue productivo.
+- **Ambito linguistico/regional**: el modelo esta orientado al programa Sekolah Rakyat en Indonesia; su calibracion se realizo con imagenes sinteticas del fold 0, lo que puede introducir sesgos respecto a escenas reales.
+- **Riesgo de alucinacion**: no aplica en el sentido de generacion de texto, pero si existe riesgo de falsos positivos/negativos en la deteccion de puntos clave con confianza baja, que deben filtrarse por umbral antes de disparar modelos secundarios.
+- **Dependencia de versiones**: requiere OpenVINO 2026.5 y NNCF 3.5 para reproducir la exportacion; versiones distintas pueden alterar el rendimiento o los pesos cuantizados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aitf-ub-b2-2026/ub-sr-04-cctv-pose-yolo26s-int8
-- Variante ligera (contrato idéntico): https://huggingface.co/aitf-ub-b2-2026/ub-sr-04-cctv-pose-yolo26n-int8
-- Detector de personas del mismo equipo: `aitf-ub-b2-2026/ub-sr-04-cctv-detector-yolo26n-int8` (referenciado en la model card, sin URL directa en la información disponible)
-- Ultralytics YOLO26 (arquitectura base): no disponible en la información proporcionada
-- Intel OpenVINO: no disponible en la información proporcionada
-- Intel NNCF: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/aitf-ub-b2-2026/ub-sr-04-cctv-pose-yolo26s-int8
+- Variante hermanada (yolo26n): https://huggingface.co/aitf-ub-b2-2026/ub-sr-04-cctv-pose-yolo26n-int8
+- Repositorio de Ultralytics (arquitectura base YOLO26s-pose): no disponible en la informacion proporcionada
+- Paper o blog del programa AITF Komdigi x Universitas Brawijaya: no disponible en la informacion proporcionada
+- Demo o espacio interactivo: no disponible en la informacion proporcionada

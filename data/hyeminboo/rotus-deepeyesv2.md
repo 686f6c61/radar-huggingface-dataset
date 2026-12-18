@@ -2,88 +2,94 @@
 
 ## Resumen
 
-Rotus-DeepEyesV2 es un modelo multimodal de tipo image-text-to-text desarrollado por hyeminboo (Hyemin Boo) y colaboradores, construido como un ajuste fino de DeepEyesV2_7B_1031, que a su vez se apoya en el backbone Qwen2.5-VL-7B. El modelo incorpora una etapa de post-entrenamiento denominada Rotus, orientada a la optimizacion de rechazos calibrados (calibrated refusal) en agentes multimodales que utilizan herramientas (tool-use agents). El objetivo es que el agente aprenda a rechazar preguntas que no pueden responderse a partir de la imagen y a explicar que evidencia falta.
+Rotus-DeepEyesV2 es un modelo multimodal de tipo image-text-to-text desarrollado por hyeminboo (equipo ewha-mmai) que parte de DeepEyesV2_7B_1031, a su vez construido sobre el backbone Qwen2.5-VL-7B-Instruct. Su proposito es dotar a agentes visuales con herramientas (tool-use) de un comportamiento de rechazo calibrado: el modelo aprende a rechazar preguntas que no pueden responderse a partir de la imagen y a explicar que evidencia falta, en lugar de alucinar una respuesta.
 
-La relevancia del modelo radica en que aborda un problema practico de los agentes multimodales de vision: la tendencia a alucinar respuestas cuando la imagen no contiene informacion suficiente. Rotus-DeepEyesV2 entrena explicitamente ese comportamiento de rechazo mediante aprendizaje por refuerzo sobre el dataset HARD, y se evalua con el benchmark HARD-X. El modelo tiene 8.292.166.656 parametros (aproximadamente 8,3 mil millones), se distribuye en formato safetensors bajo licencia Apache 2.0 y esta etiquetado para uso en ingles.
-
-El modelo esta pensado para integraciones conversacionales y despliegues compatibles con text-generation-inference y endpoints, manteniendo la arquitectura del modelo base. Su publicacion esta asociada a un articulo aceptado en la conferencia AAAI (ano 2027 segun la cita del autor).
+La contribucion principal es Rotus, una etapa de post-entrenamiento que puntua cada rollout con cuatro recompensas (calibracion, razon del rechazo, uso de herramientas y formato) y optimiza con GRPO sin necesidad de nuevas demostraciones. El modelo tiene 8.292.166.656 parametros, un repositorio de 16,6 GB en formato safetensors, licencia Apache 2.0 y soporte unicamente para ingles. Es relevante porque aborda un fallo critico de los agentes multimodales en produccion: la tendencia a responder con seguridad sobre informacion ausente en la imagen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal basada en Qwen2.5-VL (backbone Qwen2.5-VL-7B) |
+| Arquitectura | Transformer multimodal (backbone Qwen2.5-VL-7B-Instruct, familia qwen2_5_vl) |
 | Parametros totales | 8.292.166.656 (aproximadamente 8,3 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Rotus-DeepEyesV2 conserva la arquitectura del modelo base DeepEyesV2_7B_1031, que a su vez se construye sobre el backbone Qwen2.5-VL-7B, un transformer multimodal de vision-lenguaje. El modelo no introduce cambios arquitectonicos propios; su aportacion es una etapa de post-entrenamiento denominada Rotus, descrita por el autor como una fase de calibracion que dota a los agentes existentes de un comportamiento de rechazo mas fiable.
+El modelo conserva la arquitectura del modelo base: un transformer multimodal de la familia Qwen2.5-VL con capacidad de procesar imagen y texto y de generar texto, integrado en un pipeline de agente con uso de herramientas. No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset mas alla de la referencia al conjunto HARD.
 
-El entrenamiento se realiza sobre el dataset HARD (hyeminboo/HARD) y utiliza aprendizaje por refuerzo (reinforcement-learning), segun las etiquetas del modelo. El objetivo de entrenamiento es que el agente rechace preguntas que no pueden responderse a partir de la imagen y explique que evidencia falta. La evaluacion se realiza con el benchmark HARD-X (hyeminboo/HARD-X). No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni la presencia de etapas de RLHF o DPO mas alla de la senalada como reinforcement-learning.
+El entrenamiento consiste en una etapa de post-entrenamiento llamada Rotus, aplicada sobre DeepEyesV2_7B_1031. Rotus puntua cada rollout con cuatro recompensas: una de calibracion (responder preguntas respondibles y rechazar las no respondibles), una de razon (nombrar la evidencia que falta en el rechazo), una de uso de herramientas (penalizar llamadas redundantes) y una de formato. La optimizacion se realiza con GRPO y no requiere nuevas demostraciones; se parte del agente existente. El conjunto de datos de entrenamiento es HARD y el benchmark de evaluacion es HARD-X.
 
 ## Capacidades
 
-- Generacion de texto multimodal a partir de imagen y texto (pipeline image-text-to-text).
-- Razonamiento visual sobre imagenes, con soporte de agentes y tool-use (etiquetas tool-use y agent).
-- Comportamiento de rechazo calibrado: el modelo aprende a rechazar preguntas no respondibles desde la imagen y a explicar la evidencia faltante.
-- Soporte conversacional multi-turno (etiqueta conversational).
-- Capacidades de razonamiento multi-paso propias de un agente con herramientas, heredadas de DeepEyesV2.
-- Soporte de function calling / tool calling segun las etiquetas del modelo y la documentacion del repositorio Rotus.
-- Capacidades multilingues limitadas al ingles (language: en).
-- No se dispone de informacion sobre modo de pensamiento (thinking), audio u otras capacidades especiales.
+- Generacion de texto condicionada por imagen (image-text-to-text) y razonamiento visual.
+- Uso de herramientas (tool-use) dentro de un bucle de agente multimodal.
+- Rechazo calibrado: identifica preguntas no respondibles a partir de la imagen y explica que evidencia falta.
+- Razonamiento multi-paso orientado a agentes, con penalizacion de llamadas a herramientas redundantes.
+- Capacidad de seguir un formato de salida estructurado supervisado mediante recompensa de formato.
+- Soporte multilingue limitado al ingles.
+- No se documentan en la informacion disponible capacidades de audio, vision generativa ni modo de pensamiento explicito.
 
 ## Casos de uso
 
-- Atencion al cliente con soporte visual: el modelo puede gestionar conversaciones multi-turno en las que el usuario envia una imagen (captura de pantalla, foto de un producto o de un error) y el agente debe responder o rechazar si la imagen no contiene la informacion necesaria, explicando que evidencia falta. El rechazo calibrado reduce respuestas inventadas.
-- Verificacion de documentos e imagenes en pipelines de back-office: el agente puede revisar imagenes de facturas, formularios o tickets y rechazar explicitamente cuando un campo no es legible o no aparece, en lugar de alucinar un valor.
-- Agentes multimodales con tool-use: integracion en flujos donde el agente combina la imagen con llamadas a herramientas (busqueda, calculo, consulta a APIs) y debe decidir cuando la herramienta no puede resolver la consulta por falta de evidencia visual.
-- Moderacion y control de calidad de respuestas visuales: uso del comportamiento de rechazo para auditar si un sistema de vision-lenguaje esta respondiendo con seguridad cuando la imagen es ambigua o insuficiente.
-- Asistentes de accesibilidad o descripcion de imagenes con honestidad sobre lo no visible: el modelo puede describir lo que si aparece y declarar explicitamente que parte de la consulta no puede responderse con la imagen dada.
-- Investigacion en calibracion de rechazo: el modelo sirve como referencia reproducible para estudiar el equilibrio entre responder y rechazar en agentes multimodales, usando HARD y HARD-X como datos y benchmark.
-- Evaluacion de robustez de agentes en produccion: despliegue en entornos de prueba para medir la tasa de rechazo correcto frente a preguntas no respondibles antes de adoptar el modelo en un sistema real.
+- Atencion al cliente con soporte visual: el modelo puede gestionar conversaciones donde el usuario envia una captura o foto y, cuando la informacion necesaria no aparece en la imagen, rechazar la respuesta y solicitar la evidencia que falta en lugar de inventarla.
+- Verificacion de documentos e imagenes en flujos de back-office: integrado en un pipeline que recibe tickets, facturas o formularios escaneados, el modelo responde solo cuando el dato es visible y marca como no respondible los campos ausentes.
+- Agentes de navegacion o interaccion con interfaces: el soporte de tool-use y la penalizacion de llamadas redundantes lo hacen adecuado para agentes que consultan herramientas externas y deben evitar bucles innecesarios.
+- Evaluacion de calidad y moderacion de respuestas visuales: su comportamiento de rechazo calibrado permite usarlo como componente en sistemas que necesitan distinguir entre "no lo se" y una respuesta erronea.
+- Asistentes de accesibilidad: descripcion y respuesta a preguntas sobre imagenes donde la ausencia de informacion debe comunicarse de forma explicita al usuario.
+- Investigacion en agentes multimodales: punto de partida reproducible (licencia Apache 2.0) para estudiar calibracion de rechazo y uso de herramientas con RL, con datasets HARD y HARD-X asociados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona el benchmark HARD-X como evaluacion, pero no incluye cifras de rendimiento.
+Resultados publicados en la model card sobre HARD-X:
+
+| Modelo | Truthfulness ↑ | Accuracy ↑ | Recall ↑ | Rationale ↑ |
+|---|---:|---:|---:|---:|
+| DeepEyesV2 | 0,4 | 50,2 | 0,4 | 0,01 |
+| Rotus-DeepEyesV2 | 27,7 | 51,5 | 45,9 | 1,56 |
+
+Accuracy se mide sobre preguntas respondibles; Recall es la tasa de rechazo sobre preguntas no respondibles; Rationale evalua si el rechazo nombra la evidencia correcta que falta. La model card indica que hay resultados adicionales en MoHoBench, VizWiz, POPE y MM-SafetyBench en la pagina del proyecto, pero no se incluyen cifras en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 8,3 mil millones de parametros, en precision completa (fp16/bf16) se requieren aproximadamente 16-17 GB de VRAM solo para los pesos, mas memoria para el procesador de vision y el contexto. En cuantizacion de 8 bits se estima alrededor de 8-9 GB y en 4 bits alrededor de 5-6 GB, aunque el autor no publica cifras oficiales.
-- GPU recomendadas: A100, H100 o L40S para despliegues de produccion con contexto largo y concurrencia; RTX 4090 (24 GB) es adecuada para inferencia en fp16 con margen limitado.
-- Compatibilidad con GPU de consumo: si cabe en GPUs de consumo de gama alta como la RTX 4090 en fp16 y en GPUs con 8-12 GB mediante cuantizacion, aunque la informacion de cuantizacion no esta publicada por el autor.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (etiqueta text-generation-inference) y endpoints compatibles (etiqueta endpoints_compatible). No se mencionan vLLM, llama.cpp ni Ollama en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 8,3 mil millones de parametros, en precision completa (fp16/bf16) se situaria en torno a 16-17 GB de pesos, y en cuantizacion de 4 bits alrededor de 5-6 GB (estimacion orientativa, no confirmada en la informacion).
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, GPUs de datacenter como A100 o H100 y GPUs consumer de gama alta (por ejemplo, RTX 4090) son candidatas razonables.
+- Cabe en GPU consumer: previsiblemente si en cuantizacion de 4-8 bits en GPUs con 16-24 GB de VRAM; no confirmado.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag text-generation-inference) y endpoints compatibles; no se documentan otras opciones en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rotus-DeepEyesV2 | 8,3 mil millones | no disponible | Vision-lenguaje con rechazo calibrado y tool-use | Apache 2.0 | Hugging Face (hyeminboo/Rotus-DeepEyesV2) |
-| DeepEyesV2_7B_1031 (modelo base) | no disponible en la informacion | no disponible | Agente multimodal con tool-use | no disponible | Hugging Face (honglyhly/DeepEyesV2_7B_1031) |
-| Qwen2.5-VL-7B (backbone) | no disponible en la informacion | no disponible | Vision-lenguaje generalista | no disponible | no disponible |
+| Rotus-DeepEyesV2 | 8,3 B | No disponible | Agente multimodal con rechazo calibrado | Apache 2.0 | Hugging Face |
+| DeepEyesV2_7B_1031 (base) | No disponible | No disponible | Agente multimodal con tool-use | No disponible | Hugging Face |
+| Qwen2.5-VL-7B-Instruct (backbone) | No disponible | No disponible | Modelo multimodal generalista | No disponible | Hugging Face |
 
-La comparativa se limita a los modelos citados en la informacion proporcionada; no se dispone de datos de rendimiento ni de contexto para establecer una comparacion cuantitativa.
+No se dispone en la informacion proporcionada de datos comparativos de parametros, contexto o rendimiento de los modelos alternativos mas alla de la relacion de dependencia con el modelo base y el backbone.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al heredar el backbone Qwen2.5-VL, es previsible que arrastre los sesgos del modelo base, pero no se detallan.
-- Riesgo de alucinacion: el modelo esta entrenado precisamente para reducir alucinaciones mediante rechazo calibrado, pero no se publican tasas de error ni garantias de que el rechazo sea siempre correcto.
-- Limitaciones de contexto e idioma: el modelo esta etiquetado solo para ingles (language: en), por lo que el rendimiento en castellano u otros idiomas no esta garantizado. La longitud de contexto no esta documentada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del backbone, cuya licencia no se detalla en la informacion disponible.
-- Caveats para produccion: el modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, lo que indica que no existe validacion comunitaria publica. No se publican benchmarks ni requisitos de hardware oficiales. El despliegue depende de los repositorios Rotus y DeepEyesV2 para la configuracion de herramientas e inferencia.
-- El modelo es un ajuste fino sobre un modelo base de terceros; los cambios de comportamiento se limitan a la etapa de rechazo calibrado y no mejoran necesariamente otras capacidades.
+- Sesgos conocidos: no se documentan en la informacion disponible; al estar entrenado solo en ingles, el comportamiento en otros idiomas no esta garantizado.
+- Riesgo de alucinacion: reducido en preguntas no respondibles segun los resultados de HARD-X, pero no eliminado; el modelo sigue siendo un LLM multimodal con riesgo residual de error en preguntas respondibles.
+- Limitaciones de contexto o idioma: solo ingles; longitud de contexto no disponible.
+- Restricciones de licencia: pesos bajo Apache 2.0, pero al ser un fine-tuning de DeepEyesV2 deben respetarse tambien los terminos del modelo base.
+- Caveats para produccion: el modelo depende de un entorno de herramientas para el modo agente; el paper asociado aparece como "coming soon" y la evaluacion publicada se limita a HARD-X en la informacion disponible; el numero de descargas (21) y likes (0) indica un modelo muy reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hyeminboo/Rotus-DeepEyesV2
 - Modelo base: https://huggingface.co/honglyhly/DeepEyesV2_7B_1031
+- Backbone: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
 - Dataset HARD: https://huggingface.co/datasets/hyeminboo/HARD
-- Benchmark HARD-X: https://huggingface.co/datasets/hyeminboo/HARD-X
-- Codigo Rotus: https://github.com/ewha-mmai/rotus
-- Repositorio DeepEyesV2: https://github.com/Visual-Agent/DeepEyesV2
+- Dataset HARD-X: https://huggingface.co/datasets/hyeminboo/HARD-X
+- Repositorio GitHub de Rotus: https://github.com/ewha-mmai/rotus
+- Pagina del proyecto: https://ewha-mmai.github.io/rotus
+- Repositorio GitHub de DeepEyesV2: https://github.com/Visual-Agent/DeepEyesV2
+- Repositorio GitHub de Qwen2.5-VL: https://github.com/QwenLM/Qwen2.5-VL
+- Repositorio GitHub de verl: https://github.com/verl-project/verl
