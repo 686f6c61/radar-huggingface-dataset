@@ -2,87 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) desarrollado por el equipo Qwen de Alibaba Group. El repositorio analizado, getcodes/Qwen4-35B-A3B-GGUF, contiene conversiones y cuantizaciones en formato GGUF del modelo original, realizadas y mantenidas por el usuario Codes, no una release oficial de Qwen. El modelo tiene 35.000 millones de parámetros totales con 3.000 millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño.
+Qwen4-35B-A3B-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Qwen4-35B-A3B, un transformer de tipo Mixture of Experts (MoE) desarrollado originalmente por el equipo Qwen de Alibaba Group. La conversion y cuantizacion ha sido realizada por el usuario Codes (getcodes) y publicada en Hugging Face bajo licencia Apache 2.0. No se trata de un lanzamiento oficial de Qwen ni de Alibaba.
 
-El pipeline declarado es image-text-to-text, por lo que el modelo acepta entradas de imagen y texto. Los metadatos del Hub indican 56.376.690.560 parámetros de pesos completos, lo que sugiere que el total de 35B corresponde a los parámetros activos o al recuento del modelo base y no al tamaño real del checkpoint. El repositorio ocupa 90,0 GB e incluye siete niveles de cuantización, desde F16 hasta Q2_K, lo que facilita su despliegue en hardware con distintas restricciones de memoria. La licencia es Apache 2.0.
+El modelo combina 35.000 millones de parametros totales con solo 3.000 millones activos por token, lo que permite una inferencia mucho mas rapida y economica que un modelo denso de tamano equivalente. El pipeline declarado es image-text-to-text, lo que indica soporte multimodal de entrada imagen y texto, y los idiomas declarados son checo (cs) e ingles (en).
+
+Su relevancia practica reside en que las cuantizaciones GGUF (desde F16 hasta Q2_K) permiten ejecutar un modelo MoE de 35B en hardware de consumo o en servidores modestos mediante llama.cpp y herramientas compatibles, manteniendo la ventaja de los 3B parametros activos. El repositorio ocupa 355,1 GB e incluye los pesos completos de todas las variantes de cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Mixture of Experts (MoE) |
-| Parametros totales | 35B (segun model card); 56.376.690.560 en metadatos del Hub |
+| Parametros totales | 35B (56.376.690.560 parametros segun metadatos del Hub) |
 | Parametros activos | 3B |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K |
 | Idiomas soportados | checo (cs), ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 355,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es Mixture of Experts (MoE), con 35B parámetros totales y 3B activos por token. Esta configuración permite que cada token active solo una fracción de los expertos, reduciendo el coste de inferencia respecto a un modelo denso de 35B. El pipeline image-text-to-text indica soporte multimodal de entrada (imagen y texto), aunque la model card del repositorio GGUF no detalla el codificador visual ni la composición de los expertos.
+La arquitectura es un transformer de tipo Mixture of Experts con 35B parametros totales y 3B parametros activos por token. El enrutamiento disperso permite que cada token pase solo por una fraccion de los expertos, reduciendo el coste computacional de inferencia respecto a un modelo denso de 35B. El pipeline image-text-to-text indica que el modelo acepta imagenes y texto como entrada, por lo que incorpora un codificador visual y una proyeccion hacia el espacio de tokens del transformer.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se detallan innovaciones técnicas específicas como decodificación especulativa, atención lineal u otras optimizaciones. El repositorio es una conversión a GGUF del modelo base Qwen/Qwen4-35B-A3B, por lo que las características de entrenamiento corresponden al modelo original, no descrito en la información disponible.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) en la informacion proporcionada. La model card del repositorio GGUF solo describe la conversion de formato y las cuantizaciones, no los detalles de entrenamiento del modelo original.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional (etiqueta conversational).
-- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text).
-- Soporte multilingüe limitado a checo e inglés según los metadatos.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
-- Arquitectura MoE con activación eficiente de 3B parámetros por token.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
+- Generacion de texto conversacional en checo e ingles.
+- Procesamiento de entrada multimodal imagen-texto (pipeline image-text-to-text).
+- Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues limitadas a los idiomas declarados (cs, en).
+- Modo de razonamiento extendido (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional multilingüe en checo e inglés: el modelo puede gestionar diálogos multi-turno en estos dos idiomas, con la ventaja de que la activación MoE de 3B parámetros reduce la latencia frente a un modelo denso de 35B.
-- Procesamiento de documentos con imágenes: al aceptar entradas image-text-to-text, puede usarse para extraer información de capturas, formularios o diagramas combinados con texto, integrándose en pipelines de digitalización.
-- Despliegue en hardware con memoria limitada: las cuantizaciones Q4_K_M, Q3_K_M y Q2_K permiten ejecutar el modelo en GPUs de consumo o servidores con VRAM reducida, manteniendo la arquitectura MoE.
-- Inferencia local mediante GGUF: al estar en formato GGUF, es compatible con llama.cpp y Ollama, lo que facilita su uso en entornos de desarrollo sin infraestructura de servidor dedicada.
-- Prototipado de aplicaciones conversacionales: la etiqueta endpoints_compatible indica que puede servirse a través de endpoints compatibles, útil para pruebas de concepto con APIs estándar.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece siete niveles de cuantización, lo que permite medir el compromiso entre fidelidad y memoria en un mismo modelo para elegir el nivel óptimo en producción.
+- Asistente conversacional en checo: el modelo declara soporte nativo de checo, por lo que puede emplearse para atencion al usuario, resumen y generacion de texto en ese idioma sin depender de traduccion intermedia.
+- Descripcion y analisis de imagenes: al ser un modelo image-text-to-text, puede recibir una imagen junto con una pregunta y generar una respuesta textual, util para etiquetado automatico o accesibilidad.
+- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M, Q3_K_M y Q2_K permiten ejecutar el modelo en GPUs de gama alta para consumidor o en CPU con llama.cpp, gracias a que solo 3B parametros se activan por token.
+- Servidores de inferencia economicos: con vLLM o llama.cpp server se puede servir el modelo para cargas concurrentes moderadas, aprovechando la eficiencia del enrutamiento MoE.
+- Prototipado de aplicaciones multimodales: integracion en pipelines que combinen texto e imagen, como clasificacion asistida o generacion de informes a partir de capturas.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece siete niveles de cuantizacion, lo que permite medir el impacto de la precision en calidad y latencia para un caso de uso concreto antes de fijar una variante en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, el repositorio completo ocupa 90,0 GB; el archivo F16 sería el más grande y Q2_K el más pequeño, pero no se proporcionan tamaños por archivo.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en consumer GPU: no confirmado; las cuantizaciones Q3_K_M y Q2_K están orientadas a "reduced memory requirements" y "minimum memory requirements" según la model card, lo que sugiere compatibilidad con GPUs de consumo, pero sin cifras concretas.
-- Opciones de despliegue: llama.cpp y Ollama por el formato GGUF; Codes Runner (npm install -g @codesai/runner, codes install Qwen4 35B A3B, codes run Qwen4 35B A3B); Codes Console con inferencia alojada; endpoints compatibles.
+- VRAM estimada para inferencia (aproximada, segun cuantizacion y pesos de 35B):
+  - F16: en torno a 70 GB.
+  - Q8_0: en torno a 37 GB.
+  - Q6_K: en torno a 29 GB.
+  - Q5_K_M: en torno a 25 GB.
+  - Q4_K_M: en torno a 21 GB.
+  - Q3_K_M: en torno a 17 GB.
+  - Q2_K: en torno a 13 GB.
+  (Estimaciones basadas en el tamano de pesos; no confirmadas en la informacion proporcionada.)
+- GPU recomendadas: A100 80 GB o H100 para F16 y Q8_0; RTX 4090 (24 GB) para Q4_K_M y cuantizaciones inferiores; GPUs de 16 GB o menos para Q3_K_M y Q2_K.
+- Cabe en GPU de consumo: si, en RTX 4090 con Q4_K_M o inferior, y en GPUs de 16 GB con Q3_K_M o Q2_K, siempre que el contexto no sea muy largo.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia tipo Hugging Face.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (este repo) | 35B | 3B | no disponible | Apache 2.0 | GGUF |
-| Qwen/Qwen4-35B-A3B (base) | 35B | 3B | no disponible | Apache 2.0 | safetensors (presumible) |
-| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-GGUF (este) | 35B | 3B | no disponible | Apache 2.0 | GGUF |
+| Qwen/Qwen4-35B-A3B (original) | 35B | 3B | no disponible | Apache 2.0 | safetensors (presumible) |
+| Alternativas MoE de ~30-40B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento ni de otros modelos comparables en la información proporcionada para establecer una comparativa cuantitativa.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El repositorio es una conversión no oficial realizada por Codes; no es una release de Qwen ni de Alibaba Group, por lo que la calidad de la cuantización no está avalada por el desarrollador original.
-- Los metadatos del Hub indican 56.376.690.560 parámetros de pesos completos, frente a los 35B declarados en la model card; esta discrepancia debe verificarse antes de dimensionar hardware.
-- Idiomas soportados limitados a checo e inglés según los metadatos; no se declara soporte de español.
-- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de rendimiento frente al modelo base ni frente a alternativas.
-- No se detalla la longitud de contexto, lo que impide planificar aplicaciones que requieran ventanas largas.
-- Riesgo de alucinación y sesgos conocidos: no disponible en la información proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero al tratarse de una conversión de terceros conviene revisar los términos del modelo base Qwen/Qwen4-35B-A3B.
-- El repositorio tiene 34 descargas y 0 likes, lo que indica una validación comunitaria muy baja.
+- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo entrenado por un tercero, pueden existir sesgos propios del dataset original.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada; como todo modelo generativo, existe riesgo en tareas factuales.
+- Limitaciones de contexto o idioma: solo se declaran checo e ingles; el rendimiento en castellano no esta garantizado. La longitud de contexto no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, esta cuantizacion es una obra derivada no oficial de Codes, por lo que conviene verificar la licencia del modelo base Qwen/Qwen4-35B-A3B.
+- Caveats para produccion: el repositorio ocupa 355,1 GB, lo que implica un coste de almacenamiento y descarga considerable; las cuantizaciones Q2_K y Q3_K_M degradan la calidad frente a Q4_K_M o superiores; no hay garantia de soporte ni mantenimiento por parte de Qwen o Alibaba.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/getcodes/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Perfil del autor: https://huggingface.co/getcodes
-- Equipo Qwen: https://huggingface.co/Qwen
-- Codes Console: https://accounts.codes
-- Codes Runner (npm): https://www.npmjs.com/package/@codesai/runner
+- Organizacion Qwen: https://huggingface.co/Qwen

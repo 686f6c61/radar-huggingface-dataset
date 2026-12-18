@@ -2,84 +2,91 @@
 
 ## Resumen
 
-Ulanvamos-Bilge-1B-RAG (GGUF) es una conversión comunitaria a formato GGUF del modelo de embeddings turco `BILGEM-AI/Bilge-embedding-1B`, desarrollado originalmente por TÜBİTAK BİLGEM. El modelo está orientado a la generación de representaciones vectoriales (embeddings) para pipelines de recuperación aumentada por generación (RAG) en turco, y esta variante ha sido exportada y cuantizada por el usuario `ulanvamos` para su uso con `llama.cpp` y con la herramienta TR Flow (`tr-autocomplete`).
+Ulanvamos-Bilge-1B-RAG (GGUF) es una conversion comunitaria a formato GGUF del modelo de embeddings `BILGEM-AI/Bilge-embedding-1B`, desarrollado originalmente por TÜBİTAK BİLGEM y distribuido por el usuario `ulanvamos`. No es una publicacion oficial de TÜBİTAK ni de TÜBİTAK BİLGEM. Su proposito es ofrecer cuantizaciones listas para ejecutar en `llama.cpp` orientadas a busqueda semantica y RAG en turco, con el pre-tokenizador nativo `bilge` (`tokenizer.ggml.pre = "bilge"`).
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de embeddings de 1.268 millones de parámetros en CPU o GPU de consumo mediante cuantización de 3 y 4 bits, con ficheros de entre 681,9 MB y 793,4 MB. Se trata de una derivación no oficial: no está avalada ni certificada por TÜBİTAK BİLGEM, y su licencia (Bilge Community License 1.0) impone condiciones específicas de atribución y uso.
+El modelo cuenta con 1.268.058.144 parametros (aproximadamente 1,27 mil millones) y una dimension de embedding de 2048, con 16 capas completas. Se publica en tres cuantizaciones GGUF (Q4_K_M, IQ4_XS y Q3_K_M) con tamanos de 793 MB, 737 MB y 682 MB respectivamente. Su relevancia inmediata radica en que permite ejecutar un modelo de embeddings turco de 1,27B en hardware local modesto sin necesidad de GPU de gran formato, integrandose en el ecosistema TR Flow (`tr-autocomplete`) y en servidores `llama-server` con modo embedding.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bidireccional de 16 capas, exportado como `LlamaForCausalLM` con `tie_word_embeddings=true` y atención bidireccional preservada |
-| Parametros totales | 1.268.058.144 (aproximadamente 1,27B) |
+| Arquitectura | Transformer de 16 capas (modelo de embeddings; detalles internos de atencion no disponibles) |
+| Parametros totales | 1.268.058.144 (aprox. 1,27B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el ejemplo de uso emplea `-c 512`) |
-| Tipos de cuantizacion | Q4_K_M (793,4 MB), IQ4_XS (736,8 MB), Q3_K_M (681,9 MB) |
-| Idiomas soportados | Turco (tr) |
-| Licencia | Bilge Community License 1.0 (`bilge-community-1.0`) |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de uso emplea `-c 512`) |
+| Tipos de cuantizacion | Q4_K_M (793 MB), IQ4_XS (737 MB), Q3_K_M (682 MB) |
+| Idiomas soportados | Turco (`tr`) |
+| Licencia | `bilge-community-1.0` (TÜBİTAK Bilge Community License) |
+| Formato de pesos | GGUF |
+| Dimension de embedding | 2048 |
+| Modelo base | BILGEM-AI/Bilge-embedding-1B |
+| Pipeline | feature-extraction |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 16 capas con atención bidireccional, diseñado para extracción de características (embeddings) y no para generación autoregresiva. La conversión a GGUF mantiene los pesos completos de 1,27B parámetros, conserva la atención bidireccional y emplea el pre-tokenizador nativo de `llama.cpp` `LLAMA_VOCAB_PRE_TYPE_BILGE` (`tokenizer.ggml.pre = "bilge"`). El pooling recomendado para obtener embeddings es la media (`--pooling mean`).
+El modelo base `Bilge-embedding-1B` es un modelo de embeddings de 16 capas con 1,27B de parametros y representaciones de 2048 dimensiones, orientado a recuperacion semantica en turco. La version publicada aqui es una conversion comunitaria a GGUF para `llama.cpp`, que preserva las 16 capas completas del modelo original y anade el pre-tokenizador nativo `bilge` de `llama.cpp` para tokenizacion correcta del turco.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base utilizó RLHF, DPO u otras técnicas de ajuste. Tampoco se documentan innovaciones técnicas adicionales más allá de la propia conversión a GGUF y la cuantización.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos ni si se aplicaron tecnicas de RLHF, DPO o ajuste contrastivo para embeddings. Tampoco se documentan innovaciones tecnicas especificas del modelo base en la informacion proporcionada. Existe una variante derivada, `ulanvamos-bilge-mini-13l-rag-gguf`, con 13 capas podadas y destilada para autocompletado, descrita por el autor como mas rapida, pero sus detalles tecnicos no se incluyen en esta ficha.
 
 ## Capacidades
 
-- Generación de embeddings de texto en turco para búsqueda semántica y recuperación de información.
-- Extracción de características vectoriales con pooling por media, apta para pipelines RAG.
-- Integración con `llama.cpp` mediante `llama-server --embedding`.
-- Compatibilidad con la herramienta TR Flow (`tr-autocomplete`) del autor de la conversión.
-- Soporte de cuantización en 3 y 4 bits para ejecución local en CPU y GPU.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- No dispone de capacidades multimodales (visión, audio) ni de modo de razonamiento.
+- Generacion de embeddings de 2048 dimensiones para busqueda semantica y recuperacion de informacion en turco.
+- Extraccion de caracteristicas (`feature-extraction`) mediante pooling por media (`--pooling mean`).
+- Integracion con `llama.cpp` y `llama-server` en modo embedding (`--embedding`).
+- Soporte para RAG local en turco, orientado a indexacion y recuperacion de documentos.
+- Compatibilidad con el ecosistema TR Flow (`tr-autocomplete`) para autocompletado y memoria/RAG de escritorio.
+- Tokenizacion especifica para turco mediante el pre-tokenizador `bilge`.
+- No se documentan capacidades de generacion de texto, tool calling, agentes, vision, audio ni modo de razonamiento; el modelo es exclusivamente de embeddings.
 
 ## Casos de uso
 
-- Búsqueda semántica en corpus turcos: el modelo genera embeddings de consultas y documentos para recuperar los fragmentos más relevantes en una base vectorial, aprovechando su entrenamiento específico en turco.
-- Pipelines RAG en producción: se integra como componente de recuperación mediante `llama-server --embedding --pooling mean`, sirviendo embeddings a un LLM generador posterior.
-- Autocompletado en editor de código o texto turco: la variante está pensada para TR Flow (`tr-autocomplete`), que consume los embeddings para sugerencias contextuales.
-- Indexación de documentación interna en empresas turcas: al ejecutarse en CPU con ficheros de menos de 800 MB, permite desplegar búsqueda semántica sin GPU dedicada.
-- Deduplicación y agrupamiento de documentos: los vectores permiten detectar similitud entre textos turcos para clustering o eliminación de duplicados.
-- Sistemas de preguntas y respuestas sobre normativa o documentación legal turca: la recuperación semántica en el idioma nativo mejora la precisión frente a modelos multilingües genéricos.
-- Filtrado de contenido en plataformas turcas: comparación de embeddings para clasificación y moderación de textos.
+- Busqueda semantica local en turco: indexar documentacion interna en turco y recuperar fragmentos relevantes mediante similitud de embeddings generados por el modelo, ejecutando `llama-server` en modo embedding con pooling por media.
+- RAG para atencion al cliente en turco: construir un pipeline de recuperacion aumentada que consulte una base de conocimiento turca y alimente a un LLM generador con los fragmentos mas relevantes, aprovechando la dimension de 2048 para representaciones densas.
+- Autocompletado y asistencia de escritura en turco: integrar el modelo en TR Flow (`tr-autocomplete`) para sugerencias contextuales en aplicaciones de escritorio, descargando y seleccionando la cuantizacion desde la pestana Hafiza & RAG.
+- Recuperacion de informacion en entornos sin GPU: desplegar la cuantizacion Q3_K_M (682 MB) o IQ4_XS (737 MB) en equipos de sobremesa o portatiles con CPU, usando `llama.cpp` para busqueda semantica sobre corpus turcos.
+- Deduplicacion y clustering de documentos turcos: generar embeddings de articulos, tickets o registros y agruparlos por similitud coseno para detectar duplicados o temas recurrentes.
+- Clasificacion y enrutamiento de consultas: calcular embeddings de consultas entrantes en turco y asignarlas a categorias predefinidas mediante comparacion con prototipos, como paso previo a un sistema de ticketing.
+- Filtrado semantico en pipelines de datos: usar el modelo para puntuar la relevancia de documentos turcos respecto a una consulta antes de pasarlos a etapas posteriores de procesamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,7-0,8 GB para Q3_K_M, 0,75-0,85 GB para IQ4_XS y 0,8-0,9 GB para Q4_K_M, más el overhead de contexto y del servidor.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; se puede usar `-ngl 99` para descargar todas las capas a GPU.
-- Cabe en GPU de consumo: sí, en tarjetas como GTX 1650, RTX 3050, RTX 4060 o superiores; también funciona íntegramente en CPU.
-- Opciones de despliegue: `llama.cpp` (`llama-server --embedding --pooling mean`), y cualquier runtime compatible con GGUF que soporte el pre-tokenizador `bilge`.
-- Latencia y throughput estimados: no disponibles. El autor recomienda `-c 512` en el ejemplo de servidor.
+- VRAM estimada para inferencia: aproximadamente 0,7-0,8 GB para Q4_K_M, 0,74 GB para IQ4_XS y 0,68 GB para Q3_K_M, segun el tamano de los ficheros GGUF publicados.
+- GPU recomendadas: no se especifican; por el tamano del modelo, cualquier GPU consumer con al menos 1-2 GB de VRAM libre es suficiente, incluyendo GTX 1650, RTX 3050, RTX 4060 o superiores. El ejemplo de uso emplea `-ngl 99` para descargar todas las capas en GPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna, y tambien en CPU.
+- Opciones de despliegue: `llama.cpp` (`llama-server` con `--embedding --pooling mean`), TR Flow (`TRFlow.exe`, pestana Hafiza & RAG) y cualquier runtime compatible con GGUF que soporte el pre-tokenizador `bilge`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| Ulanvamos-Bilge-1B-RAG (GGUF) | 1,27B | No disponible | Turco | Bilge Community 1.0 | GGUF | Conversión comunitaria no oficial |
-| BILGEM-AI/Bilge-embedding-1B | 1,27B | No disponible | Turco | Bilge Community 1.0 | Safetensors (base) | Modelo original de TÜBİTAK BİLGEM |
-| ulanvamos/ulanvamos-bilge-mini-13l-rag-gguf | No disponible (13 capas, 720 MB en Q4_K_M) | No disponible | Turco | Bilge Community 1.0 | GGUF | Versión podada y destilada para RAG, con mayor Recall@3 y MRR según el autor |
+| Ulanvamos-Bilge-1B-RAG (GGUF) | 1,27B | No disponible | Turco | bilge-community-1.0 | GGUF | Conversion comunitaria de Bilge-embedding-1B, 3 cuantizaciones |
+| BILGEM-AI/Bilge-embedding-1B | 1,27B | No disponible | Turco | bilge-community-1.0 | No disponible | Modelo base oficial de TÜBİTAK BİLGEM |
+| Ulanvamos-Bilge-mini-13L-RAG (GGUF) | No disponible | No disponible | Turco | bilge-community-1.0 | GGUF | Variante podada a 13 capas y destilada para autocompletado, descrita como mas rapida |
+| Ulanvamos-Bilge-5B-TR-Autocomplete-WSP (GGUF) | No disponible | No disponible | Turco | bilge-community-1.0 | GGUF | LLM de autocompletado de 5B del mismo autor, fuera de la categoria de embeddings |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no está avalada, certificada ni validada por TÜBİTAK BİLGEM; el autor lo indica explícitamente.
-- Licencia restrictiva: Bilge Community License 1.0 impone atribución obligatoria ("Built with Bilge — https://bilge.gov.tr/license") y condiciones específicas que deben revisarse antes de uso comercial.
-- Solo turco: no está entrenado ni validado para otros idiomas.
-- No es un modelo generativo: no debe usarse para completar texto ni para tareas de generación; su única salida son embeddings.
-- Riesgo de sesgos: no se documentan análisis de sesgo del modelo base ni de la conversión.
-- Longitud de contexto no documentada: el ejemplo de uso fija `-c 512`, por lo que textos más largos pueden requerir truncado o chunking.
-- La cuantización a 3 y 4 bits puede degradar ligeramente la calidad de los embeddings frente a los pesos originales en safetensors.
-- No se han publicado benchmarks que permitan validar el rendimiento de esta conversión concreta.
+- El modelo esta especializado exclusivamente en turco (`tr`); su rendimiento en otros idiomas no esta documentado y probablemente sea limitado.
+- Es una conversion comunitaria no oficial; no cuenta con el respaldo ni la validacion de TÜBİTAK o TÜBİTAK BİLGEM.
+- La licencia `bilge-community-1.0` impone condiciones especificas de atribucion ("Built with Bilge — https://bilge.gov.tr/license") y puede restringir el uso comercial; es necesario revisar los terminos completos antes de desplegar en produccion.
+- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de calidad de recuperacion frente a alternativas.
+- La longitud de contexto no esta documentada; el ejemplo de uso emplea `-c 512`, lo que sugiere ventanas cortas en la configuracion recomendada.
+- Al ser un modelo de embeddings, no genera texto ni soporta tool calling, agentes o razonamiento multi-paso; debe combinarse con un LLM generador en pipelines RAG.
+- Riesgo de sesgos y alucinacion en la recuperacion: no hay informacion sobre la composicion del dataset de entrenamiento ni sobre evaluaciones de sesgo.
+- Las cuantizaciones Q3_K_M e IQ4_XS reducen el tamano pero pueden degradar la calidad de los embeddings frente a Q4_K_M; no se documenta la perdida de rendimiento por cuantizacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ulanvamos/ulanvamos-bilge-1b-rag-gguf
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-embedding-1B
-- Versión mini 13 capas: https://huggingface.co/ulanvamos/ulanvamos-bilge-mini-13l-rag-gguf
-- Licencia Bilge: https://www.bilge.gov.tr/license/
-- Repositorio TR Flow (`tr-autocomplete`): https://github.com/ulanvamos/tr-autocomplete
+- Variante podada 13L: https://huggingface.co/ulanvamos/ulanvamos-bilge-mini-13l-rag-gguf
+- LLM de autocompletado 5B: https://huggingface.co/ulanvamos/ulanvamos-bilge-5b-tr-autocomplete-wsp-gguf
+- Repositorio TR Flow: https://github.com/ulanvamos/tr-autocomplete
+- Licencia Bilge Community: https://www.bilge.gov.tr/license/

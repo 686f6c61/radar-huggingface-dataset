@@ -52,16 +52,5 @@
   "renamed_to": "OpenRAL/rskill-act-aloha-aloha_insertion",
   "renamed_at": "2026-12-08T04:45:29.037Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenRAL/rskill-act-aloha-aloha_insertion-fp32 · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-act-aloha-aloha_insertion-fp32",
-      "snippet": "Instructions to use OpenRAL/rskill-act-aloha-aloha_insertion-fp32 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "OpenRAL/rskill-act-aloha-insertion · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-act-aloha-insertion",
-      "snippet": "How to use OpenRAL/rskill-act-aloha-insertion with LeRobot ..."
-    }
-  ]
+  "sources": []
 }

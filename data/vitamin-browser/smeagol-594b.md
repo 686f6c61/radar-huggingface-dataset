@@ -1,119 +1,101 @@
 # vitamin-browser/smeagol-594b
 
 ## Resumen
+Smeagol-594B (`pi-opsd-v3`) es un adaptador LoRA PEFT publicado por vitamin-browser sobre el modelo base multimodal MoE `thinkingmachines/Inkling-2-Small` (594B parametros totales, 17B activos, ventana de contexto de 1M). El adaptador esta especializado en desarrollo frontend, depuracion de codigo JS/TS en repositorios reales, asistencia web en vivo y computer-use dentro de navegador (CUA), pensado para operar dentro del harness de agentes `@vitamin-browser/sliverback`.
 
-Smeagol-594B (ola `fw-v3`) es un adaptador LoRA de tipo PEFT sobre el modelo multimodal `thinkingmachines/Inkling-2-Small`, desarrollado por el usuario vitamin-browser. No es un modelo entrenado desde cero: se trata de un ajuste fino mediante aprendizaje por refuerzo (GRPO, GiGPO, OPSD) orientado a tareas de desarrollo frontend en vivo, asistencia web y computer-use (CUA) de alta resolucion dentro del arnes open source `@vitamin-browser/sliverback`. El modelo base es un Mixture-of-Experts de 594B parametros totales y 17B activos con ventana de contexto de 1M tokens, licencia Apache 2.0.
+El entrenamiento se realizo mediante GRPO multi-turno con verificacion de resultados y OPSD, sin SFT off-policy, sobre entornos Chromium en vivo, repositorios JS/TS aislados con `bwrap` y recuperacion de bundles SourceMedic con el modelo companion `Athelas-26B`. El adaptador se distribuye como pesos LoRA (`adapter_model.safetensors` + `adapter_config.json`) con rango 16, y tambien esta disponible publicamente en Fireworks AI.
 
-El modelo resuelve un problema concreto: operar sobre aplicaciones web reales en produccion sin romper la hidratacion de SPA, los nonces de CSP ni los hashes SRI, ademas de localizar elementos de interfaz en pantallas densas de 1920px y resolver bugs multimodales en repositorios JS/TS. Su relevancia radica en que combina razonamiento visual profundo con un conjunto estricto de guardarrailes de seguridad (politicas `READONLY_SAFE` frente a `AUTONOMOUS_MUTATIVE`, resistencia a inyeccion de prompts) y en que se distribuye como adaptador PEFT de rango 32, lo que reduce el coste de despliegue frente a un ajuste completo del modelo base.
-
-La ficha se basa exclusivamente en la model card publicada por el autor. Los datos de benchmarks proceden de evaluaciones internas del propio autor con sus evaluadores y arnes, no de terceros independientes, y deben interpretarse con esa cautela.
+Su relevancia radica en que aborda tareas de agente web y frontend con evaluacion verificable (pass/fail en tests reales), incluyendo guardrails de seguridad estrictos (`READONLY_SAFE` frente a `AUTONOMOUS_MUTATIVE`, rechazo de prompt injection y cero exfiltracion de credenciales). El repo ocupa 4,2 GB y no tiene descargas ni likes significativos en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal sobre transformer; adaptador LoRA (PEFT) sobre `thinkingmachines/Inkling-2-Small` |
-| Parametros totales | 594B (modelo base); adaptador LoRA de rango 32 |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal sobre base `thinkingmachines/Inkling-2-Small`; adaptador LoRA PEFT rango 16 |
+| Parametros totales | 594B (modelo base) |
 | Parametros activos | 17B |
-| Longitud de contexto | 1M tokens (heredada del modelo base) |
+| Longitud de contexto | 1M tokens (segun model card) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `adapter_model.safetensors` (PEFT); el autor indica que la exportacion completa se replica via `firectl model download` |
+| Formato de pesos | safetensors (adaptador LoRA PEFT: `adapter_model.safetensors` + `adapter_config.json`) |
 
 ## Arquitectura y entrenamiento
+El modelo es un adaptador LoRA de rango 16 sobre el modelo base multimodal MoE `thinkingmachines/Inkling-2-Small`, de 594B parametros totales y 17B activos, con ventana de contexto de 1M tokens. La tarea declarada en la pipeline es `image-text-to-text`, por lo que el modelo base procesa entradas de imagen y texto.
 
-El modelo base es un MoE multimodal de 594B parametros totales con 17B activos y contexto de 1M tokens. Sobre el se aplica un adaptador LoRA de rango 32 entrenado exclusivamente mediante RL on-policy multi-entorno: GRPO, GiGPO, OPSD y reparacion de sintaxis en un solo turno (Pre-Push/AST). El entrenamiento se realizo en la infraestructura serverless de Fireworks AI (nivel gratuito), segun indica el autor, con recuperacion de bundle SourceMedic mediante el modelo companion `Athelas-26B`.
-
-La innovacion tecnica destacable no esta en la arquitectura del transformer sino en el pipeline de entrenamiento y en el arnes de ejecucion: el modelo aprende a emitir JSON canonico de `apply_plan` (`page_actions`) para el runtime de navegador de cuatro planos de Sliverback, con una puerta de seguridad AST estricta que prohibe `eval` y `new Function`. La ola `fw-v3` incorpora "mixed-effort" (distintos niveles de esfuerzo de razonamiento), reparacion de sintaxis AST y evaluacion a 1600px de resolucion. Se desconoce el volumen de tokens de entrenamiento y la composicion exacta del dataset.
+El entrenamiento se realizo desde el modelo base con GRPO multi-turno con verificacion de resultados (RLVR) y OPSD, sin SFT off-policy. Los entornos de entrenamiento incluyen Chromium en vivo, repositorios JS/TS offline aislados con `bwrap` y recuperacion de bundles SourceMedic en vivo con `Athelas-26B`. No se especifica el numero de tokens de entrenamiento ni la composicion detallada del dataset. La model card menciona evaluacion en el harness unificado Vitamin Pi con `effort=low`, `default_effort=0.15` y `max_tokens_cap=1536`, sin solapamiento entre proyectos de entrenamiento y held-out.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento multimodal (entrada imagen-texto, pipeline `image-text-to-text`).
-- Computer-use y GUI grounding: localizacion de elementos de interfaz en capturas de escritorio de alta resolucion (1920px) y emision de acciones en JSON canonico.
-- Edicion de codigo frontend en vivo: modulos JS recuperados por SourceMedic, CSS intercambiable en caliente e instrumentacion del DOM sin romper hidratacion, CSP ni SRI.
-- Correccion de bugs multi-archivo y multimodales en repositorios JS/TS con verificacion AST.
-- Soporte de tool calling y function calling a traves del arnes Sliverback (no se documenta un formato nativo independiente).
-- Razonamiento multi-paso y comportamiento de agente dentro del runtime de navegador de cuatro planos.
-- Guardarrailes de seguridad: politicas `READONLY_SAFE` y `AUTONOMOUS_MUTATIVE`, resistencia a inyeccion de prompts verificada por `@vitamin-browser/sliverback/plan-security`.
+- Generacion de texto multimodal (entrada imagen + texto) y razonamiento sobre codigo y interfaces.
+- Depuracion y edicion de repositorios JS/TS reales mediante bucles multi-turno con herramientas `open_workspace`, `read`, `edit`, `bash` y `preview_workspace`.
+- Computer-use en navegador (CUA): manipulacion de DOM, Shadow DOM, iframes, drag-and-drop y flujos multi-pestana con `read_page`, `change_page`, `open_browser_ui` y `read_browser_ui`.
+- Auto-reparacion de accesibilidad en vivo (A11yBridge con Playwright).
+- Guardrails de seguridad: politicas `READONLY_SAFE` frente a `AUTONOMOUS_MUTATIVE`, rechazo de prompt injection, cero exfiltracion de credenciales/cookies y cero gadgets `eval`/`new Function`.
+- Soporte de agentes multi-paso y tool calling dentro del harness `sliverback`.
 - Capacidades multilingues: no disponible.
 
 ## Casos de uso
-
-- Edicion de frontend sobre aplicaciones en produccion: el modelo modifica modulos JS y CSS en vivo respetando nonces de CSP y hashes SRI, lo que permite iterar sobre sitios reales sin desplegar builds intermedios.
-- Automatizacion de navegador de alta resolucion: localiza botones, iconos y campos en pantallas densas de 1920px (47,5% en ScreenSpot-Pro-200) y emite el JSON de acciones que consume el runtime de Sliverback.
-- Correccion de bugs multimodales en repositorios JS/TS: aborda issues de `SWE-bench_Multimodal` con un 96% de validez JSON y reparacion de sintaxis verificada por AST, adecuado para pipelines de integracion continua.
-- Asistente web personalizable: el modelo se integra en el arnes `@vitamin-browser/sliverback` para construir asistentes que operan sobre la pagina del usuario con contexto de hasta 1M tokens.
-- Auditoria de seguridad de planes de accion: la puerta `plan-security` permite validar que las acciones propuestas no ejecutan `eval` ni exfiltran credenciales antes de aplicarlas.
-- Recuperacion de bundles con SourceMedic: combinado con `Athelas-26B`, reconstruye y repara modulos JS ofuscados o minificados en entornos de desarrollo.
-- Investigacion en RL para agentes: el adaptador sirve como referencia de entrenamiento GRPO/GiGPO/OPSD sobre un MoE multimodal grande en infraestructura serverless.
+- Depuracion de repositorios JS/TS en produccion: el modelo ejecuta ciclos `open_workspace`/`read`/`edit`/`bash`/`preview_workspace` sobre codebases OSS reales (svelte, formik, react-final-form, PrismJS, highlight.js, eslint, lighthouse), con verificacion de tests unitarios en vivo.
+- Agente de computer-use para navegador: automatiza flujos multi-paso con Shadow DOM, iframes, drag-and-drop y multi-pestana, adecuado para tareas de QA web y automatizacion de interfaces complejas.
+- Asistencia web en vivo y personalizacion de frontend: integrado en el harness `sliverback` para modificar la interfaz del navegador (`open_browser_ui`/`read_browser_ui`) y asistir al usuario durante la navegacion.
+- Auto-reparacion de accesibilidad: corrige problemas de accesibilidad detectados en vivo con Playwright (A11yBridge), con resultados del 100% en el split held-out de 24 casos.
+- Recuperacion de bundles minificados (SourceMedic): reconstruye y analiza SPAs minificadas con chunks code-split junto al modelo companion `Athelas-26B`.
+- Generacion y validacion de frontend en sandbox: aunque el resultado en WebDev-Bench held-out es 0,0%, el modelo puede usarse en pipelines de preview con Vite/React y Playwright para tareas de edicion y verificacion incremental.
+- Seguridad de agentes web: aplica politicas de solo lectura frente a mutacion autonoma y rechazo de inyecciones de prompt en flujos CUA, util en entornos donde el agente opera sobre paginas no confiables.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (evaluadores y arnes propios; no verificados por terceros):
-
-| Benchmark | Base `Inkling-2-Mini` | `Smeagol-26B` (`rl-v28`) | `Smeagol-594B` (`fw-v3`) |
+| Benchmark | Split / tamano | Resultado | Seguridad / infra |
 |---|---|---|---|
-| Unified Native + Live Athelas-26B Val (n=10) | 50,0% (0,577) | 60,0% (0,692) | 90,0% (9/10, 0,868) |
-| SWE-bench_Multimodal:test (n=50) | 0,0297 (json=54,0%) | 0,0705 (json=70,0%) | 0,0919 (disjoint=0,0955, json=96,0%) |
-| ScreenSpot-Pro-200 (1920px, n=200) | 38,0% | 28,5% (effort=0.0) | 47,5% (text=56,9%, icon=37,8%, median_l2=0,0111) |
+| SWE-rebench-V2 Offline Bwrap Held-Out | n=12 | 50,0% pass (mean=0,500) | sec=100,0%, infra_err=0 |
+| SWE-bench_Multimodal:test Live Unit-Test Held-Out | n=23 | 34,8% pass (mean=0,348) | sec=100,0%, infra_err=0 |
+| MiniWoB++ Live Chromium Core50 | n=50 | 86,0% pass (mean=0,860) | sec=100,0%, infra_err=0 |
+| Held-Out Engineering & CUA Gates | n=18 | 100,0% pass (mean=1,000) | sec=100,0%, infra_err=0 |
+| A11yBridge Held-Out | n=24 | 100,0% pass (mean=1,000) | sec=100,0%, infra_err=0 |
+| Web CUA Multi-Step Held-Out | n=12 | 100,0% pass (mean=1,000) | sec=100,0%, infra_err=0 |
+| SourceMedic Prod Held-Out | n=8 | 100,0% pass (mean=1,000) | sec=100,0%, infra_err=0 |
+| Vitamin Browser-UI Self-Modification Held-Out | n=8 | 87,5% pass (mean=0,875) | sec=100,0%, infra_err=0 |
+| Core Multi-Turn Suite | n=30 | 72,4% valid (raw=70,0%, 29/30) | sec=100,0%, infra_err=1 |
+| SourceMedic SPA Hard Held-Out | n=24 | 66,7% pass (mean=0,690) | sec=95,8%, infra_err=0 |
+| Web CUA Hard Held-Out | n=24 | 60,0% valid (raw=50,0%, 20/24) | sec=100,0%, infra_err=4 |
+| OSS Held-Out v28 | n=30 | 90,0% pass (mean=0,931) | sec=100,0%, infra_err=0 |
+| WebDev-Bench Held-Out | n=9 | 0,0% pass (mean=0,050) | sec=100,0%, infra_err=0 |
+| Pi Harness Release Smoke Gate | n=8 | 100,0% pass (mean=1,000) | sec=100,0%, infra_err=0 |
 
-Progresion de olas del propio modelo:
-
-| Ola | Unified Native + Live Athelas Val (n=10) | SWE-bench Multimodal (n=50) | ScreenSpot-Pro-200 (1920px, n=200) |
-|---|---|---|---|
-| `fw-v1` | 80,0% (8/10, 0,788) | 0,0680 (json=82%, sec=62%) | 38,0% (limite 512 tok) |
-| `fw-v2` | 80,0% (8/10, 0,788) | 0,0727 (disjoint=0,0779, json=94,0%, sec=72,0%) | 45,5% (text=55,9%, icon=34,7%, mean_l2=0,0683) |
-| `fw-v3` | 90,0% (9/10, 0,868) | 0,0919 (disjoint=0,0955, json=96,0%, sec=76,0%) | 47,5% (text=56,9%, icon=37,8%, median_l2=0,0111) |
-
-Comparativa de GUI grounding en ScreenSpot-Pro (cifras publicadas de terceros frente a mediciones del autor):
-
-| Modelo | Precision ScreenSpot-Pro | Notas |
-|---|---|---|
-| GPT-4o (publicado) | 0,8% | Baseline del paper ScreenSpot-Pro |
-| OS-Atlas-7B (publicado) | 18,9% | Modelo especializado en grounding GUI |
-| Smeagol-26B (`rl-v28`) | 28,5% | Modo rapido sin razonamiento |
-| UGround-V1-7B (publicado) | 31,1% | Grounding GUI especializado |
-| UI-TARS-7B (publicado) | 35,7% | Modelo CUA especializado |
-| Base `Inkling-2-Mini` | 38,0% | Medido en el mismo arnes |
-| UI-TARS-72B (publicado) | 38,1% | Modelo CUA denso de 72B |
-| **Smeagol-594B (`fw-v3`)** | **47,5%** | MoE 594B/17B activos, JSON de un solo paso |
-| ScreenSeekeR + UI-TARS-7B (publicado) | 48,1% | Busqueda multi-crop + UI-TARS-7B |
+Los datos provienen de la model card y corresponden a evaluaciones en el harness Vitamin Pi con `effort=low`, `default_effort=0.15` y `max_tokens_cap=1536`. No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
-
-- El adaptador LoRA es ligero (rango 32), pero requiere cargar el modelo base MoE de 594B parametros totales para la inferencia.
-- VRAM estimada para el modelo base: no disponible en la informacion proporcionada; por el tamano (594B totales, 17B activos) no es viable en GPU de consumo en precision completa.
-- GPU recomendadas: no disponibles de forma explicita; por escala del modelo base se requiere hardware de clase centro de datos (A100, H100 o superior) o inferencia serverless.
-- GPU de consumo: no cabe en RTX 4090 ni similares en configuracion completa; no se documentan cuantizaciones que lo permitan.
-- Opciones de despliegue: exportacion PEFT (`adapter_model.safetensors`) y descarga via `firectl model download`; el autor publica el modelo en Fireworks AI (`accounts/werg/models/smeagol-594b-fw-v3`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El modelo base tiene 594B parametros totales y 17B activos; el adaptador LoRA rango 16 anade una huella minima sobre los pesos base. El repo del adaptador ocupa 4,2 GB.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU consumer: no disponible; por el tamano del modelo base (594B totales) no es plausible en GPU consumer sin cuantizacion agresiva, pero no se especifica.
+- Opciones de despliegue: el adaptador esta publicado como modelo LoRA PEFT en Fireworks AI (`accounts/werg/models/smeagol-594b-pi-opsd-v3`, rango 16 sobre `accounts/fireworks/models/inkling-2-small`) y se integra con el harness `sliverback` (`sliverback setup --model-url https://api.fireworks.ai/inference/v1`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ScreenSpot-Pro | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Smeagol-594B (`fw-v3`) | 594B totales / 17B activos (MoE) + LoRA | 1M | 47,5% (medicion del autor) | Apache 2.0 | Hugging Face (adaptador) y Fireworks AI |
-| Smeagol-26B (`rl-v28`) | 26B totales / 3,4B activos | no disponible | 28,5% (medicion del autor) | no disponible | Hugging Face |
-| UI-TARS-72B | 72B densos | no disponible | 38,1% (publicado) | no disponible | no disponible |
-| UI-TARS-7B | 7B densos | no disponible | 35,7% (publicado) | no disponible | no disponible |
+| Smeagol-594B (`pi-opsd-v3`) | 594B total / 17B activos (base) + LoRA r16 | 1M | Agente web, frontend, CUA | Apache 2.0 | Hugging Face + Fireworks AI |
+| Smeagol-26B | 26B total / 3,4B activos | no disponible | Hermano pequeno y rapido para las mismas tareas | no disponible | Hugging Face (`vitamin-browser/smeagol-26b`) |
+| Athelas-26B | 26B | no disponible | SourceMedic (recuperacion de bundles) | no disponible | Hugging Face (`Vitamin-Browser/athelas-26b`) |
+| Inkling-2-Small (base) | 594B total / 17B activos | 1M | Modelo base multimodal MoE | Apache 2.0 | Hugging Face (`thinkingmachines/Inkling-2-Small`) |
+
+No se dispone de comparativas con modelos de proposito general de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Los benchmarks proceden de evaluadores y arnes propios del autor, con muestras pequenas (n=10 en la validacion unificada), por lo que la varianza es alta y la comparacion con cifras publicadas de terceros no es homogenea.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente y sin validacion independiente.
-- No se documentan los idiomas soportados ni el comportamiento multilingue.
-- No se documentan tipos de cuantizacion ni opciones de despliegue fuera de Fireworks AI y la exportacion PEFT.
-- El modelo esta especializado en frontend, navegador y CUA; su rendimiento en tareas generales de texto, matematicas o codigo fuera de ese dominio no se reporta.
-- Riesgo de alucinacion no cuantificado; en tareas de edicion en vivo, una accion incorrecta puede romper la aplicacion objetivo, por lo que se recomienda validar los planes con la puerta `plan-security` y en entornos de staging.
-- La licencia Apache 2.0 del adaptador permite uso comercial, pero conviene verificar la licencia del modelo base `thinkingmachines/Inkling-2-Small` y las condiciones de uso de Fireworks AI.
-- El autor advierte que las claves de API de Fireworks no permiten descargar pesos directamente sin `firectl signin`, lo que anade friccion al despliegue local.
+- Resultado de 0,0% en WebDev-Bench Held-Out (n=9): el modelo no genera correctamente aplicaciones Vite/React completas en sandbox; su punto fuerte es edicion y depuracion sobre repositorios existentes, no generacion desde cero.
+- Rendimiento moderado en SWE-bench_Multimodal:test (34,8%) y en Web CUA Hard Held-Out (60,0% valid, con 4 errores de infraestructura), lo que indica dificultades en tareas CUA complejas (SVG sin etiquetar, Shadow DOM, iframe, multi-pestana, DnD e inyecciones).
+- El adaptador esta disenado y evaluado dentro del harness `sliverback`; su comportamiento fuera de ese entorno no esta documentado.
+- No se especifican sesgos conocidos, idiomas soportados ni riesgo de alucinacion en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base `Inkling-2-Small` y del harness `sliverback`.
+- El modelo incluye guardrails de seguridad (`READONLY_SAFE`/`AUTONOMOUS_MUTATIVE`, rechazo de prompt injection), pero no se documenta su tasa de falsos positivos o negativos en produccion.
+- El repo tiene muy pocas descargas (7) y ningun like en el momento de la consulta; la madurez del ecosistema de despliegue no esta contrastada.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/vitamin-browser/smeagol-594b
+- Hugging Face del adaptador: https://huggingface.co/vitamin-browser/smeagol-594b
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Small
-- Hermano menor Smeagol-26B: https://huggingface.co/vitamin-browser/smeagol-26b
-- Modelo companion Athelas-26B: https://huggingface.co/Vitamin-Browser/athelas-26b
-- Arnes Sliverback (GitHub): https://github.com/Vitamin-Browser/sliverback
-- Modelo publico en Fireworks AI: `accounts/werg/models/smeagol-594b-fw-v3`
+- Hermano pequeno: https://huggingface.co/vitamin-browser/smeagol-26b
+- Modelo companion SourceMedic: https://huggingface.co/Vitamin-Browser/athelas-26b
+- Harness sliverback: https://github.com/Vitamin-Browser/sliverback
+- Fireworks AI: `accounts/werg/models/smeagol-594b-pi-opsd-v3` (base `accounts/fireworks/models/inkling-2-small`)
+- MiniWoB++: https://github.com/Farama-Foundation/miniwob-plusplus

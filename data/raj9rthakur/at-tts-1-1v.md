@@ -2,107 +2,96 @@
 
 ## Resumen
 
-AT-TTS 1.1v (también denominado 60db-piko V1.1) es un modelo de síntesis de voz (text-to-speech) de tamano muy reducido desarrollado por el usuario raj9rthakur y publicado en Hugging Face bajo licencia CC BY 4.0. Resuelve el problema de generar voz en hindi, inglés y hinglish (código mezclado) con un consumo de recursos mínimo: el modelo completo ocupa 5,2 MB en formato ONNX FP16 y ejecuta inferencia en CPU a través de ONNX Runtime, sin necesidad de GPU. Está pensado como una alternativa ligera para despliegues en entornos con recursos limitados, aplicaciones de escritorio o servicios embebidos.
+AT-TTS 1.1v (también denominado 60db-piko V1.1, Path B) es un modelo text-to-speech (TTS) de pequeño tamaño desarrollado por el usuario raj9rthakur, orientado a la síntesis de voz en hindi, inglés y hinglish. Se distribuye en formato ONNX y está diseñado para ejecutarse en CPU mediante ONNX Runtime, lo que lo hace apto para entornos sin GPU. La versión actual (actualización del 9 de diciembre de 2026) incorpora dos voces bilingües reales (`female` y `male`), cada una grabada por un mismo hablante en hindi e inglés, procedentes del corpus IndicTTS del IIT Madras.
 
-La arquitectura sigue el paradigma FastSpeech2 con bloques ConvNeXt para el modelo acústico (1,36 M de parámetros) y un vocoder estilo Vocos (1,19 M de parámetros), sumando 2,55 M de parámetros totales y operando a 24 kHz. El sistema se completa con datos G2P de eSpeak-NG (0,9 MB) para la conversión de grafemas a fonemas. Dispone de dos voces, femenina y masculina, y se distribuye junto con un script de inferencia autónomo y una interfaz web local para Windows.
+El modelo tiene 5,2 millones de parámetros y un tamaño de 10,6 MB en FP16, con una arquitectura ConvNeXt estilo FastSpeech2 para el modelo acústico y un vocoder estilo Vocos condicionado por pitch a 24 kHz. Incluye un predictor de pitch a nivel de frame (log-F0 y sonoridad cada 10 ms) y controles de expresión ajustables (estilo, rango de pitch, pausas, énfasis, etc.). Su relevancia radica en ofrecer TTS bilingüe hindi/inglés de baja latencia y huella mínima para despliegue en CPU, aunque se trata de una vista previa de investigación con limitaciones documentadas.
 
-El modelo es relevante por su extrema eficiencia: un factor de tiempo real (RTF) de 0,008 en un solo hilo de CPU lo hace viable para síntesis en tiempo real en hardware modesto. No obstante, el propio autor lo describe como una vista previa de investigación, con prosodia plana y sin pruebas de escucha formales (MOS), por lo que su uso en producción requiere validación adicional.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | FastSpeech2 con bloques ConvNeXt (modelo acústico) + vocoder estilo Vocos |
-| Parametros totales | 2,55 M (1,36 M acústico + 1,19 M vocoder) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS, no procesa contexto de texto largo) |
-| Tipos de cuantizacion | FP16 (ONNX); no se documentan otras cuantizaciones |
-| Idiomas soportados | Hindi (hi), inglés (en), hinglish (código mezclado) |
-| Licencia | CC BY 4.0 |
+| Arquitectura | ConvNeXt FastSpeech2-style (modelo acústico) + vocoder Vocos-style condicionado por pitch |
+| Parámetros totales | 5,2 M |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantización | FP16 (pesos); frame graph con pesos FP16 y cómputo FP32 |
+| Idiomas soportados | Hindi (hi), inglés (en), hinglish (mediante fonemas compartidos) |
+| Licencia | CC BY 4.0 para `pathb_run10_fp16`; CC BY 4.0 + IndicTTS (IIT Madras) para `ft1_expr_fp16` |
 | Formato de pesos | ONNX (FP16) |
 | Frecuencia de muestreo | 24 kHz |
-| Voces | Femenina y masculina |
-| Tamano del modelo | 5,2 MB (ONNX FP16) + 0,9 MB datos G2P eSpeak-NG |
+| Tamaño del modelo | 10,6 MB (11,5 MB con datos G2P de eSpeak-NG) |
+| Voces | `female`, `male` (bilingües) |
 | Runtime | ONNX Runtime (CPU) |
 
 ## Arquitectura y entrenamiento
 
-El modelo acústico es un FastSpeech2 con bloques ConvNeXt que predice duraciones, pitch y energía a partir de la secuencia de fonemas; el vocoder, de estilo Vocos, transforma los fotogramas acústicos en espectro de audio y reconstruye la onda mediante ISTFT. La conversión texto-fonema se delega a eSpeak-NG, cuyos datos G2P (0,9 MB) se incluyen en el repositorio. El pipeline se distribuye en dos grafos ONNX separados: `piko_text.onnx` (texto a duraciones/pitch/energía) y `piko_frame.onnx` (fotogramas a espectro).
+El modelo combina un modelo acústico ConvNeXt con estructura FastSpeech2 que predice características ocultas y duraciones a partir del texto, y un vocoder estilo Vocos condicionado por pitch (log-F0, sonoridad y seno/coseno de la fase fundamental). Un predictor de pitch a nivel de frame genera log-F0 y sonoridad cada 10 ms. El pipeline se divide en dos grafos ONNX: `piko_text.onnx` (texto a características y duraciones) y `piko_frame.onnx` (frames a pitch y espectro de audio).
 
-El entrenamiento se realizó en una GPU T4 gratuita de Kaggle. La versión V1 constó de cuatro etapas: alineador (5.000 pasos), modelo acústico (80.000 pasos), vocoder con GAN (250.000 pasos) y ajuste fino (20.000 pasos). La versión V1.1 añade 30.000 pasos de entrenamiento GAN conjunto extremo a extremo del modelo acústico y el vocoder. Los datos de entrenamiento provienen de Rasa (AI4Bharat, voces hindi femenina y masculina) y Hi-Fi TTS (hablantes 92 y 9017, inglés), ambos bajo CC BY 4.0. No se menciona uso de RLHF ni DPO; el entrenamiento es puramente supervisado y adversarial para el vocoder.
+La primera release (`pathb_run10_fp16`) se entrenó desde cero en una Kaggle T4 gratuita: 5k pasos de aligner, 100k de acústico, 200k de GAN del vocoder y 30k pasos de entrenamiento GAN conjunto end-to-end. La versión bilingüe (`ft1_expr_fp16`) se afinó sobre 47,9 h de audio (Rasa Hindi, Hi-Fi TTS English e IndicTTS Hindi 12,4 h + English 17,0 h) con 1,5k pasos de aligner, 15k acústicos y 15k conjuntos GAN, añadiendo una pérdida de suavidad de pitch (Δlog-F0 frame a frame). Los datos de entrenamiento son Rasa (AI4Bharat) y Hi-Fi TTS (hablantes 92 y 9017), ambos CC BY 4.0, más IndicTTS del IIT Madras.
 
 ## Capacidades
 
-- Síntesis de voz en hindi, inglés y hinglish con dos voces seleccionables (femenina y masculina).
-- Verbalización de números y fechas en el texto de entrada, gestionada por el script de inferencia.
-- Conversión G2P mediante eSpeak-NG para hindi e inglés.
-- Manejo de hinglish: las palabras hindi se escriben en devanagari y las inglesas en alfabeto latino; el hindi en alfabeto romano se lee como inglés.
-- Inferencia en CPU con ONNX Runtime, sin dependencia de GPU.
-- Interfaz web local para Windows (`server.py`, `index.html`, scripts `.bat`).
-- Script de inferencia autónomo (`piko_infer.py`) que incluye G2P, verbalización e ISTFT.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo TTS).
-- No dispone de modo thinking, visión ni audio de entrada.
+- Síntesis de voz en hindi, inglés y hinglish (hinglish escribiendo palabras hindi en devanagari y palabras inglesas en alfabeto latino).
+- Dos voces bilingües reales: `female` y `male`.
+- Controles de expresión sin reentrenamiento: presets de estilo (`natural`, `friendly`, `storytelling`, `calm`, `excited`, `serious`, `sad`, `neutral`) y parámetros finos (`pitch_range`, `pitch_shift`, `emphasis`, `pause`, `final_lengthening`, `declination`, `question_rise`, `loudness_db`, `pace`).
+- Slider único de expresión (`expression` de 0 a 2) en la versión `ft1_expr_fp16`.
+- Verbalización de números y fechas.
+- Ejecución en CPU con ONNX Runtime, sin necesidad de GPU.
+- Interfaz web local (Windows) con estilos y sliders.
+- No dispone de tool calling, agentes, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Síntesis de voz en dispositivos embebidos: con 5,2 MB y RTF de 0,008 en un hilo de CPU, el modelo puede ejecutarse en Raspberry Pi o routers para asistentes de voz locales sin conexión a la nube.
-- Aplicaciones de accesibilidad: lectura de texto en pantalla para usuarios con discapacidad visual en hindi e inglés, aprovechando la inferencia en CPU y la baja latencia.
-- Asistentes de voz para atención al cliente en hindi: generación de respuestas habladas en centros de contacto automatizados, con la voz femenina o masculina según el caso, sin coste de GPU.
-- Sistemas de anuncios y megafonía: verbalización de números y fechas para avisos en estaciones, aeropuertos o comercios, donde el script de inferencia ya gestiona la lectura de cifras y fechas.
-- Prototipado rápido de interfaces de voz: la UI web local para Windows permite evaluar la calidad de síntesis y ajustar textos sin escribir código.
-- Generación de audio para contenido educativo bilingüe: creación de material de aprendizaje en hindi e inglés con una única herramienta ligera, adecuada para entornos con recursos limitados.
-- Pruebas de concepto de hinglish: aunque no hay audio de entrenamiento en hinglish, el modelo comparte fonemas entre ambos idiomas, lo que permite experimentar con código mezclado en prototipos.
+- Atención al cliente automatizada en hindi e inglés: el modelo puede generar respuestas habladas en ambos idiomas con una única voz bilingüe, adecuado para IVR y asistentes telefónicos en CPU.
+- Sistemas embebidos y dispositivos de bajo consumo: con 10,6 MB y ejecución en CPU vía ONNX Runtime, cabe en dispositivos sin GPU para avisos de voz y accesibilidad.
+- Lectura de contenido en hinglish: permite locutar textos mixtos hindi/inglés (por ejemplo, noticias o avisos) escribiendo las palabras hindi en devanagari y las inglesas en latín.
+- Generación de audiolibros y narración con estilos: los presets `storytelling`, `calm` o `excited` permiten ajustar la entrega sin reentrenar el modelo.
+- Prototipado rápido de TTS en investigación: su tamaño reducido y licencia CC BY 4.0 facilitan experimentos reproducibles en entornos gratuitos (Kaggle T4).
+- Integración en pipelines de accesibilidad web: generación de audio bajo demanda en servidor CPU para lectores de pantalla en hindi e inglés.
+- Demos interactivas: existe un Space de Hugging Face y una UI web local para probar voces y controles de expresión.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor sobre 120 clips reservados (Kaggle):
+Resultados medidos en 120 clips retenidos (Kaggle, estilo neutral):
 
-| Metrica | V1 | V1.1 (este modelo) |
-|---|---|---|
-| CER con Whisper-small sobre voz sintetizada (suelo de audio real) | 10,1% (9,9%) | 12,8% (7,8%)* |
-| MCD de copia-síntesis (relativo) | 10,57 | 11,43 |
-| MCD con teacher forcing (relativo) | 26,4 | 27,4 |
-| Factor de tiempo real, 1 hilo de CPU (Kaggle x86) | 0,007 | 0,008 |
+| Métrica | V1 | V1.1 pulido (anterior) | Este modelo |
+|---|---|---|---|
+| CER Whisper-small, voz sintetizada (suelo de audio real) | 10,1 % (9,9 %) | 12,8 % (7,8 %) | 22,9 % (7,8 %) |
+| MCD copy-synthesis (relativo) | 10,57 | 11,43 | 10,40 |
+| MCD teacher-forced (relativo) | 26,4 | 27,4 | 27,0 |
+| Variación de pitch, síntesis libre (voz real: 351 cents) | n/d | n/d | 301 cents (estilo `natural`: ~364) |
+| Wobble de pitch, síntesis libre (voz real: 22,1) | n/d | n/d | 24,4 |
+| Tamaño del modelo | 3,9 MB | 5,2 MB | 10,6 MB |
 
-\* Un clip en hindi produjo una alucinación de Whisper; sin él, el CER es aproximadamente igual al de V1. El autor indica que V1.1 prioriza la naturalidad, que estas métricas no miden, y que no se ha realizado ninguna prueba de escucha (MOS).
+CER Whisper-small en clips retenidos de las nuevas voces bilingües (suelo de audio real entre paréntesis): inglés femenino 3,5 % (3,8 %), inglés masculino 1,2 % (1,0 %), hindi femenino 13,9 % (14,1 %), hindi masculino 10,2 % (11,8 %). Media de los 240 clips de test: 8,2 % (suelo 13,6 %). La voz masculina muestra más wobble de pitch que el habla real (40 frente a 27 en hindi). No se ha realizado test de escucha (MOS).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB; el modelo está diseñado para ejecutarse en CPU.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en cualquier CPU x86 con ONNX Runtime.
-- Cabe en cualquier GPU consumer, aunque no es necesario su uso.
-- Opciones de despliegue: ONNX Runtime (principal), script `piko_infer.py`, interfaz web local para Windows (`start_ui.bat` en http://127.0.0.1:7861).
-- Latencia y throughput: RTF de 0,008 en un solo hilo de CPU (Kaggle x86), lo que equivale a sintetizar 1 segundo de audio en aproximadamente 8 milisegundos de cómputo.
-- Dependencias: numpy, onnxruntime, soundfile, phonemizer, espeakng-loader.
+- VRAM: no requiere GPU; ejecución en CPU mediante ONNX Runtime.
+- GPU recomendadas: no aplica; el modelo se entrenó en una Kaggle T4 gratuita, pero la inferencia está pensada para CPU.
+- Cabe en cualquier equipo consumer, incluidos dispositivos de bajo consumo, dado su tamaño de 10,6 MB.
+- Opciones de despliegue: ONNX Runtime (CPU), script `piko_infer.py`, UI web local en Windows (`setup.bat` / `start_ui.bat`, puerto 7861) y Space de Hugging Face.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| AT-TTS 1.1v | 2,55 M | No aplica | hi, en, hinglish | CC BY 4.0 | ONNX FP16 | CPU, 24 kHz, 2 voces, RTF 0,008 |
-| Piper TTS | Variable (por voz) | No aplica | Múltiples | MIT / varias | ONNX | CPU, voces por idioma, ecosistema amplio |
-| Coqui TTS (XTTS) | ~450 M | No aplica | Multilingüe | Coqui CPML | Varios | GPU recomendada, clonación de voz |
-| VITS | Variable | No aplica | Múltiples | MIT / varias | Varios | Calidad alta, mayor coste computacional |
-
-La comparación con Piper TTS es la más directa por tamano y enfoque CPU, pero no se dispone de datos de benchmarks comparativos en la información proporcionada. No se han publicado comparaciones formales con estos modelos en la documentación disponible.
+No se dispone de datos de benchmarks ni especificaciones de modelos comparables en la información proporcionada. Como referencia cualitativa, el propio repositorio incluye versiones anteriores del mismo modelo (V1 de 3,9 MB y V1.1 pulido de 5,2 MB) con los resultados de la tabla de benchmarks. No se han identificado alternativas externas comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Vista previa de investigación: la prosodia es bastante plana (pitch a nivel de fonema) y la voz puede sonar sintética.
-- No se ha realizado ninguna prueba de escucha formal (MOS); las métricas de CER y MCD no miden naturalidad.
-- No hay audio de entrenamiento en hinglish; el soporte de código mezclado depende de fonemas compartidos y puede degradarse.
-- La redacción en hindi de números y fechas no ha sido revisada por un hablante nativo.
-- Riesgo de alucinación en la transcripción de evaluación (un clip en hindi produjo una alucinación de Whisper), lo que sugiere posibles artefactos en la síntesis.
-- El CER de V1.1 (12,8%) es superior al de V1 (10,1%) en la métrica global, aunque el autor atribuye parte de la diferencia a un clip problemático.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero obliga a creditar los datasets Rasa (AI4Bharat) y Hi-Fi TTS.
-- El modelo no procesa contexto largo ni entrada de audio; es exclusivamente texto a voz.
-- La interfaz web está limitada a Windows.
-- No hay garantías de calidad para producción sin validación adicional y pruebas de escucha.
+- Vista previa de investigación: la voz puede sonar sintética y algunas palabras son menos claras que en releases anteriores (CER de 22,9 % frente a 10,1 % en V1).
+- Los estilos cambian únicamente la entrega (pitch, timing, loudness); no hay emociones entrenadas.
+- No hay audio de entrenamiento en hinglish; funciona mediante fonemas compartidos, y el hindi en alfabeto latino se lee como inglés.
+- La redacción hindi de números y fechas no ha sido revisada por hablantes nativos.
+- La voz masculina presenta más wobble de pitch que el habla real (40 frente a 27 en hindi).
+- No se ha realizado test de escucha (MOS).
+- Licencia: CC BY 4.0 para `pathb_run10_fp16` (con atribución a Rasa y Hi-Fi TTS); `ft1_expr_fp16` añade IndicTTS (IIT Madras), por lo que debe verificarse el cumplimiento de ambas licencias para uso comercial.
+- Riesgo de alucinación no aplica en sentido estricto (es TTS), pero sí existe riesgo de pronunciación incorrecta o inteligibilidad reducida en algunos términos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/raj9rthakur/AT-TTS-1.1v
-- Dataset Rasa (AI4Bharat): no disponible en la información proporcionada
-- Dataset Hi-Fi TTS: no disponible en la información proporcionada
-- Repositorio de eSpeak-NG: no disponible en la información proporcionada
-- Documentación de ONNX Runtime: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/raj9rthakur/AT-TTS-1.1v
+- Demo online (Space): https://huggingface.co/spaces/raj9rthakur/AT-TTS-1.1v_demo
+- Repositorio de datos Rasa (AI4Bharat): no disponible en la información proporcionada
+- Repositorio de datos Hi-Fi TTS: no disponible en la información proporcionada
+- Repositorio de datos IndicTTS (IIT Madras): no disponible en la información proporcionada

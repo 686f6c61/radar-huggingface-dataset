@@ -2,99 +2,106 @@
 
 ## Resumen
 
-SmolVLA metaworld TR kodlayici es un adaptador lingüístico para el modelo robótico SmolVLA (Meta-World), desarrollado por el usuario mvdelibas y publicado bajo licencia Apache-2.0. SmolVLA es una política visión-lenguaje-acción (VLA) de tipo transformer que ejecuta tareas de manipulación en el simulador Meta-World, pero su capa de lenguaje procede de SmolVLM2, un modelo pequeño con sesgo hacia el inglés. Este adaptador permite que la política siga comandos en turco libre, incluyendo erratas, ausencia de caracteres turcos y formulaciones coloquiales.
+`smolvla-metaworld-tr-kodlayici` es un adaptador de lenguaje en turco sobre el modelo base `pepijn223/smolvla_metaworld` (a su vez derivado de `lerobot/smolvla_metaworld`), publicado por el usuario mvdelibas. Se trata de un modelo de vision-lenguaje-accion (VLA) orientado a robótica, concretamente al entorno de simulación Meta-World con un brazo Sawyer fijo sobre mesa, cámara cenital y pinza. El modelo recibe una imagen, el estado articular y un comando en lenguaje natural en turco, y produce una acción de 4 dimensiones (dx, dy, dz y apertura de pinza).
 
-Técnicamente, el adaptador codifica la frase turca con BERTurk (dbmdz/bert-base-turkish-cased) para obtener un vector de 768 dimensiones, que una red MLP de dos capas transforma en 8 «tokens suaves» de lenguaje. Estos tokens sustituyen a los tokens de lenguaje originales de SmolVLA, cuyos pesos permanecen completamente congelados: sin el adaptador, el comportamiento en inglés no cambia. El adaptador supone unos 8,7 millones de parámetros entrenables y se entrenó por destilación de las trayectorias que genera la misma política con la frase inglesa original.
+La contribución principal es el ajuste fino del módulo de lenguaje para aceptar comandos en turco coloquial, con errores tipográficos, sin caracteres turcos y en registro conversacional, en lugar del inglés canónico del modelo original. El autor reporta tasas de éxito medidas en simulación para dos tareas de Meta-World (push-v3 y drawer-open-v3), así como comparaciones frente al modelo base sin adaptador. La relevancia es acotada: es un experimento de adaptación lingüística de un VLA pequeño, sin validación en robot real y con un conjunto de tareas cerrado.
 
-El modelo es relevante como experimento de adaptación lingüística de bajo coste en robótica: demuestra que es posible acercar el rendimiento en turco al inglés (57,5 % de éxito medio frente a referencias inglesas del 48-64 %) entrenando solo el adaptador en una RTX 3050 de 4 GB. No obstante, el propio autor advierte que, cuando es posible llamar a un LLM en tiempo de ejecución, enrutar el comando turco a la frase inglesa original funciona mejor (72,5 % frente a 57,5 %).
+La licencia es Apache 2.0 y el repositorio tiene un tamaño de 0.0 GB, lo que sugiere que solo se publican los pesos del adaptador o ficheros de configuración, no el modelo completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador sobre SmolVLA (política VLA transformer); codificador BERTurk + MLP de 2 capas que genera 8 tokens suaves |
-| Parametros totales | No disponible (solo el adaptador: ~8,7 millones entrenables) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Turco (entrada de comandos); política base entrenada en inglés |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No disponible (repositorio de 0,0 GB; librería lerobot, safetensors citado en instrucciones de uso) |
+| Arquitectura | SmolVLA (VLA basado en transformer; el adaptador modifica solo la entrada de lenguaje) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (entrada de lenguaje como comando corto, no conversacional) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | turco (tr); el modelo base soporta inglés |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (repositorio gestionado con la librería LeRobot) |
+
+Interfaz declarada en la model card:
+
+| Campo | Tipo | Forma |
+|---|---|---|
+| observation.state | STATE | [4] |
+| observation.images.camera1 | VISUAL | [3, 480, 480] |
+| action | ACTION | [4] (dx, dy, dz, kiskac) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no modifica la arquitectura de SmolVLA, que se mantiene congelada. La frase turca se codifica con BERTurk en un vector de 768 dimensiones; un MLP de dos capas lo proyecta a 8 tokens suaves que ocupan el lugar de los tokens de lenguaje de SmolVLA. El entrenamiento es por destilación: el «profesor» es la misma política SmolVLA alimentada con la frase inglesa original de la tarea, y el «alumno» es el mismo modelo con la entrada de lenguaje procedente del adaptador. La pérdida mide la diferencia entre los dos campos de velocidad generados, de modo que no se usan etiquetas de acción humanas sino la señal producida por el modelo en inglés (supervisión indirecta).
+El modelo sigue la arquitectura SmolVLA de LeRobot, un VLA que combina un codificador visual, un codificador de lenguaje y un decodificador de acciones. Según la model card, el adaptador publicado "solo cambia la entrada de lenguaje" respecto al modelo base `pepijn223/smolvla_metaworld`, cuya configuración de interfaz (observation.state de dimensión 4, imagen 480x480 y acción de dimensión 4) se hereda tal cual.
 
-El conjunto de frases cubre 10 tareas de Meta-World con sinónimos en turco, copias con erratas y sin caracteres turcos (80 %), mezcladas con las frases inglesas originales (20 %). Las frases de test se excluyeron del entrenamiento. El entrenamiento constó de 4.000 pasos con batch 8, actualizando únicamente el adaptador (~8,7 millones de parámetros) en una RTX 3050 de 4 GB.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset de ajuste, ni si se empleó RLHF, DPO u otra técnica de alineación. El entorno de evaluación declarado es Meta-World push-v3 y drawer-open-v3 con LeRobot 0.7 (`lerobot-eval`), con un máximo de 500 pasos por episodio y semilla fija. Las métricas se obtienen del flag de éxito propio de Meta-World.
+
+El autor advierte que el adaptador está pensado para escenarios donde no se puede invocar un modelo de lenguaje en tiempo de ejecución: en un conjunto cerrado de tareas, mapear el comando turco a la frase inglesa original con un LLM y pasar esa frase al SmolVLA original logró 102/120 éxitos en push, frente a 62/120 del adaptador.
 
 ## Capacidades
 
-- Ejecución de tareas de manipulación en Meta-World a partir de comandos en turco libre, incluyendo erratas y ausencia de caracteres turcos.
-- Comprensión de formulaciones coloquiales y sinónimos para 10 tareas de Meta-World (por ejemplo, empujar un disco o abrir un cajón).
-- Sustitución transparente de la entrada de lenguaje de SmolVLA sin alterar los pesos de la política base.
-- Comportamiento en inglés intacto cuando el adaptador no se utiliza.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni planificación de agentes.
-- No dispone de modo de pensamiento, visión adicional ni audio más allá de lo que aporta la política base.
-- Capacidad multilingüe limitada al turco como entrada; no se documentan otros idiomas.
+- Generación de acciones robóticas de 4 dimensiones (dx, dy, dz, pinza) a partir de imagen, estado articular y comando en lenguaje natural.
+- Comprensión de comandos en turco coloquial: errores tipográficos, ausencia de caracteres turcos (ç, ğ, ı, ö, ş, ü) y registro conversacional.
+- Ejecución de dos habilidades declaradas en la model card: `push-v3` (empujar un disco o puck hasta un objetivo) y `drawer-open-v3` (abrir un cajón).
+- Reconocimiento de sinónimos de acción y objeto en turco (por ejemplo, "it", "ittir", "kaydır", "sür", "push"; "disk", "pul", "puck").
+- Soporte de comandos en inglés con el adaptador desactivado (el modelo base).
+- No dispone de tool calling, function calling, modo de razonamiento extendido, visión generalista ni capacidades de audio.
+- No gestiona diálogo multi-turno ni rechazo de comandos fuera de dominio.
 
 ## Casos de uso
 
-- Investigación en adaptación lingüística de políticas VLA: permite estudiar cuánto rendimiento se recupera sustituyendo la capa de lenguaje de un modelo entrenado en inglés por un adaptador ligero entrenado por destilación, sin reentrenar la política.
-- Despliegue en entornos sin conectividad: en escenarios offline o de baja latencia donde no es posible llamar a un LLM para traducir o enrutar comandos al inglés, el adaptador procesa directamente la frase turca en el propio pipeline.
-- Prototipado rápido en robótica de simulación: con `lerobot[smolvla,metaworld]` y el script `calistir.py` se puede evaluar el modelo con comandos turcos en Meta-World sin infraestructura adicional.
-- Docencia y demostraciones: el adaptador y el espacio de demo permiten mostrar de forma tangible cómo se conecta un codificador textual a una política robótica congelada.
-- Evaluación comparativa de estrategias de adaptación: sirve como línea base frente a alternativas como LoRA (resultados de 4,6 %, 6,2 % y 17,9 % en las variantes v6, v7 y v8) o el enrutamiento mediante LLM (72,5 %).
-- Experimentos de robustez lingüística: al incluir erratas y frases sin caracteres turcos en el entrenamiento, permite medir la tolerancia del sistema a entradas ruidosas en turco.
+- Control de brazo robótico simulado en Meta-World con instrucciones en turco: el modelo traduce directamente un comando como "diski hedefe it" en una secuencia de acciones de pinza y efector, útil para prototipos de investigación en robótica con hablantes de turco.
+- Evaluación de adaptadores lingüísticos en VLA: sirve como caso de estudio para medir cuánto degrada el ajuste fino de lenguaje la precisión de la política original (el autor reporta 62/120 frente a 102/120 con un pipeline LLM + SmolVLA original).
+- Integración en pipelines de LeRobot: al estar empaquetado como política LeRobot con interfaz estándar (`observation.state`, `observation.images.camera1`, `action`), puede cargarse con `lerobot-eval` y compararse contra otros checkpoints en el mismo banco de pruebas.
+- Entornos sin acceso a un LLM en tiempo de ejecución: el adaptador evita la llamada a un modelo de lenguaje externo para traducir el comando turco a inglés, lo que reduce latencia y dependencias en despliegues embebidos.
+- Investigación en traducción de instrucciones coloquiales a acciones: los seis comandos turcos de evaluación (con erratas, sin diacríticos y en registro hablado) sirven como conjunto de prueba reproducible para estudiar robustez lingüística en VLA.
+- Generación de datos sintéticos de evaluación: combinado con el dataset `mvdelibas/tr-vla-degerlendirme-metaworld`, permite reproducir las métricas publicadas y comparar variantes del adaptador.
 
 ## Benchmarks y rendimiento
 
-Resultados en simulación Meta-World (éxito medido con el flag `success` del propio entorno, episodios de hasta 500 pasos con `lerobot-eval` de LeRobot 0.7):
+Resultados reportados por el autor en simulación (Meta-World, LeRobot 0.7 `lerobot-eval`, máximo 500 pasos, semilla fija, flag de éxito de Meta-World):
 
-| Medición | Adaptador TR | SmolVLA original |
-|---|---:|---:|
-| «Diski hedefe it» (50 episodios) | 44 % | – |
-| «Çekmeceyi aç» (50 episodios) | 64 % | – |
-| Inglés «Push the puck to a goal» (50 episodios) | 48 % | 64 % |
-| Inglés «Open a drawer» (50 episodios) | – | 58 % |
-| 12 comandos turcos libres, media (20 episodios por comando) | 57,5 % | – |
-| Enrutamiento por LLM a frase inglesa (240 episodios) | 57,5 % | 72,5 % (enrutado) |
-| Traducción libre al inglés por LLM (240 episodios) | 57,5 % | 17,5 % (traducido) |
+| Tarea | Comando | Idioma | Variante | Éxitos | Éxito |
+|---|---|---|---|---|---|
+| push-v3 | 6 comandos turcos libres (erratas, sin diacríticos, coloquial) | tr | adaptador activo | 62/120 | 51,7 % |
+| push-v3 | "Diski hedefe it" | tr | adaptador activo | 22/50 | 44,0 % |
+| push-v3 | "Push the puck to a goal" | en | adaptador activo | 24/50 | 48,0 % |
+| push-v3 | "Push the puck to a goal" | en | SmolVLA original (adaptador desactivado) | 32/50 | 64,0 % |
+| drawer-open-v3 | 6 comandos turcos libres | tr | adaptador activo | 76/120 | 63,3 % |
 
-La media de 57,5 % corresponde a 138/240 episodios (intervalo de Wilson del 95 % aproximado: 51-64 %). Las referencias inglesas usan 50 episodios cada una (empuje 32/50, 50-76 %; cajón 29/50, 44-71 %). El autor señala que los intervalos se solapan, por lo que el resultado debe leerse como «se acerca al nivel del inglés», no como superioridad. La comparación con enrutamiento por LLM arroja McNemar pareado p = 0,000005, con ventaja del enrutamiento concentrada en la tarea de empuje (102/120 frente a 62/120) y ligera ventaja del adaptador en la de cajón (76 frente a 72). A nivel de comando, la mediana del adaptador es 57,5 % (cuartiles 50-65 %) frente a 72,5 % (60-85 %) del enrutamiento, con bootstrap por conglomerados de comandos que sitúa la diferencia en +4 a +27 puntos.
+El autor también reporta que, en el conjunto cerrado de tareas, mapear el comando turco a la frase inglesa original mediante un LLM y pasarla al SmolVLA original alcanzó 102/120 en push, frente a 62/120 del adaptador. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Entrenamiento del adaptador: RTX 3050 de 4 GB, 4.000 pasos con batch 8 (según el autor).
-- Inferencia: requiere cargar la política SmolVLA base (pepijn223/smolvla_metaworld) más BERTurk; la VRAM exacta no está documentada en la información disponible.
-- GPU recomendadas: no disponibles de forma explícita; por el tamaño del adaptador y la política base, se espera que quepa en GPUs de consumo, aunque no se confirma.
-- Despliegue: LeRobot 0.7 con extras `smolvla` y `metaworld`, `transformers` y `safetensors`; script `calistir.py` para ejecución y `kodlayici_ortak.py` para conectar el adaptador.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio es 0.0 GB, lo que indica que solo se distribuye el adaptador o los ficheros de configuración, no los pesos completos del modelo base.
+- GPU recomendadas: no disponible. Al tratarse de un VLA de la familia SmolVLA (orientada a modelos pequeños), es plausible su ejecución en GPU de consumo, pero no hay datos confirmados en la model card.
+- Cabe en GPU de consumo: no confirmado en la información disponible.
+- Opciones de despliegue: LeRobot 0.7 (`lerobot-eval`) es el entorno de evaluación declarado. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Idioma de comando | Tareas | Licencia | Éxito reportado |
 |---|---|---|---|---|---|
-| smolvla-metaworld-tr-kodlayici | Adaptador ~8,7 M sobre SmolVLA | No disponible | 57,5 % medio en 12 comandos turcos | Apache-2.0 | Hugging Face (mvdelibas) |
-| SmolVLA Meta-World original (pepijn223/smolvla_metaworld) | No disponible | No disponible | 64 % empuje, 58 % cajón en inglés | No disponible en la información | Hugging Face |
-| Enrutamiento por LLM (gemma-4-31b) sobre SmolVLA | No aplica (adaptador externo) | No disponible | 72,5 % en los mismos 12 comandos | No disponible | Procedimiento, no modelo publicado |
-| Variantes LoRA destiladas (v6, v7, v8) | No disponible | No disponible | 4,6 %, 6,2 %, 17,9 % | No disponible | Resultados en el dataset de evaluación |
+| `mvdelibas/smolvla-metaworld-tr-kodlayici` | Adaptador VLA sobre SmolVLA | Turco coloquial | push-v3, drawer-open-v3 | Apache 2.0 | 51,7 % push (62/120); 63,3 % drawer (76/120) |
+| `pepijn223/smolvla_metaworld` (modelo base) | VLA SmolVLA | Inglés | push-v3, drawer-open-v3 | no disponible | 64,0 % push (32/50) |
+| LLM + SmolVLA original (pipeline del autor) | Traducción + VLA | Turco → inglés | push-v3 | según componentes | 85,0 % push (102/120) |
+
+No se dispone de comparativas con otros VLA (OpenVLA, Octo, RT-2, pi0) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se ha evaluado en simulación Meta-World y con las frases de 10 tareas; no se ha probado en un robot real.
-- El adaptador aprende el significado de la tarea, pero la habilidad procede de SmolVLA: no enseña tareas nuevas.
-- Cuando es posible llamar a un LLM en tiempo de ejecución, el enrutamiento a la frase inglesa original rinde mejor (72,5 % frente a 57,5 %); el adaptador es preferible solo en entornos offline o de baja latencia.
-- La traducción libre al inglés mediante LLM sin lista de tareas falla (17,5 %), porque la política original está fuertemente ligada a la forma exacta de la frase de tarea.
-- Riesgo de alucinación no documentado; al tratarse de una política de acciones, el fallo se manifiesta como ejecución incorrecta de la tarea.
-- Sesgos lingüísticos: entrenado solo con turco e inglés; no se documenta comportamiento en otros idiomas.
-- Licencia Apache-2.0 permite uso comercial, pero la información no detalla restricciones adicionales de la política base.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte limitados.
+- Solo se ha probado en simulación (Meta-World); no hay validación en robot real.
+- El adaptador degrada el rendimiento en inglés: con el adaptador activo, push pasa de 32/50 a 24/50. El autor recomienda desactivarlo para comandos en inglés.
+- En el conjunto cerrado de tareas, un pipeline LLM + SmolVLA original obtiene 102/120 en push frente a 62/120 del adaptador. El adaptador solo es preferible cuando no se puede invocar un LLM en tiempo de ejecución.
+- No distingue comandos ambiguos ("bunu it", "aç") ni rechaza comandos fuera de dominio; el autor recomienda anteponer un enrutador o una puerta de seguridad.
+- El conjunto de habilidades está limitado a dos tareas (push-v3 y drawer-open-v3) y a los objetos y acciones declarados en la model card.
+- No hay datos publicados sobre sesgos, alucinación, cuantización, latencia ni requisitos de hardware.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el dataset de evaluación tienen sus propias condiciones, no detalladas aquí.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mvdelibas/smolvla-metaworld-tr-kodlayici
-- Modelo base: https://huggingface.co/pepijn223/smolvla_metaworld
-- Demo con vídeos: https://huggingface.co/spaces/mvdelibas/turkce-smolvla-demo
 - Dataset de evaluación: https://huggingface.co/datasets/mvdelibas/tr-vla-degerlendirme-metaworld
-- Codificador BERTurk: https://huggingface.co/dbmdz/bert-base-turkish-cased
+- Modelo base citado en la model card: https://huggingface.co/pepijn223/smolvla_metaworld
+- Modelo base de LeRobot: https://huggingface.co/lerobot/smolvla_metaworld

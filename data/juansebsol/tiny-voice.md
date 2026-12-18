@@ -2,92 +2,108 @@
 
 ## Resumen
 
-tiny-voice es un encoder de audio de tipo keyword spotting diseñado para ejecutarse íntegramente en microcontroladores. Lo desarrolla juansebsol y se publica como vista previa de investigación bajo licencia Apache 2.0. El modelo convierte un segundo de audio a 16 kHz en un vector de 64 dimensiones (una "huella" o embedding) que permite enseñar palabras nuevas al dispositivo por voz, sin reentrenar ni flashear de nuevo el firmware: basta con pronunciar la palabra ocho veces y almacenar el promedio de sus huellas.
+tiny-voice es un encoder de voz de tipo GE2E-64 desarrollado por juansebsol, orientado a keyword spotting few-shot en microcontroladores. Convierte un segundo de audio a 16 kHz en un vector de embedding de 64 dimensiones (una "huella" de la palabra pronunciada) mediante una red de 66.048 pesos cuantizada a int8. El modelo no reconoce palabras de serie: aprende a distinguir si dos grabaciones corresponden a la misma palabra, lo que permite ensenar palabras nuevas en el dispositivo con tan solo 8 repeticiones, sin reentrenamiento, sin conexion a internet y sin reflashear el firmware.
 
-La red es una CNN pequeña con convoluciones separables en profundidad, cuantizada a int8 con pesos por canal y activaciones int8 calibradas sobre datos reservados. Tiene 66.048 pesos (72.640 bytes) y consume aproximadamente 4,04 millones de multiply-adds por clip, lo que la sitúa en el rango de TinyML para hardware sin instrucciones vectoriales. El objetivo declarado es el M5Stack Core2 (ESP32 original a 240 MHz).
+El objetivo de diseno es el M5Stack Core2 (ESP32 original a 240 MHz, sin instrucciones vectoriales). Los pesos ocupan 72.640 bytes y un reconocimiento cuesta unos 4 millones de multiplicaciones-acumulaciones, lo que se traduce en 227 ms medidos en el dispositivo. El proyecto se distribuye bajo licencia Apache 2.0 e incluye firmware en PlatformIO, un playground en TypeScript y dos implementaciones de referencia del front-end de audio (TypeScript y C++ sin dependencias) que coinciden bit a bit.
 
-El modelo no conoce ninguna palabra de fábrica: aprende una métrica general de similitud entre grabaciones de la misma palabra (entrenamiento con pérdida GE2E) y en tiempo de ejecución compara la huella de entrada con las almacenadas mediante similitud coseno, con una regla de decisión que devuelve "no estoy seguro" cuando la confianza es baja. Es relevante como ejemplo de reconocimiento de voz personalizable on-device, sin internet ni nube.
+Se trata de una vista previa de investigacion: las cifras de precision se han medido con aritmetica entera identica a la del dispositivo, pero la validacion con microfono real en el Core2 se limita a un unico hablante y 12 palabras ensenadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN con convoluciones separables en profundidad, encoder de embeddings (GE2E-64) |
-| Parametros totales | 66.048 pesos |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de 1 s de audio (49 x 40 espectrograma log-Mel) |
-| Tipos de cuantizacion | int8 (pesos por canal, activaciones int8); pesos int32 para sesgos |
-| Idiomas soportados | ingles (entrenado con palabras inglesas de MSWC) |
+| Arquitectura | Red neuronal de embeddings de voz tipo GE2E (encoder de 64 dimensiones) |
+| Parametros totales | 66.048 pesos (int8) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana de audio de 1 s (grabacion de 1,5 s, se conserva la ventana de 1 s mas fuerte) |
+| Tipos de cuantizacion | int8 con escalas por canal (base64 en `model.json`), sesgos int32 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | JSON propietario (`model.json`) con pesos int8 y escalas en base64; sin safetensors ni GGUF |
+| Formato de pesos | `model.json` (pesos int8, formas de capa, escalas y regla de decision) |
 
 ## Arquitectura y entrenamiento
 
-La entrada es un espectrograma log-Mel de 49 x 40 (ventanas Hann de 30 ms cada 20 ms, FFT de 512 puntos, 40 bandas Mel entre 60 y 7.800 Hz, en dB con pasos de 0,5 dB), normalizado respecto al fotograma más fuerte para ser robusto a volumen y distancia. La red aplica una convolución 10x4 con stride 2, seguida de cinco bloques separables en profundidad (dos de ellos con stride 2), un pooling global sobre tiempo y frecuencia, una capa densa a 64 dimensiones y normalización a longitud 1. El resultado es la huella de 64 números.
+El modelo es un encoder GE2E-64 que transforma una representacion log-mel en un embedding de 64 numeros. El front-end de audio graba 1,5 s de audio mono a 16 kHz, selecciona la ventana de 1 s con mayor energia y calcula un espectrograma de 49 x 40 bandas Mel (ventanas Hann de 30 ms cada 20 ms, FFT de 512 puntos, 40 bandas Mel entre 60 y 7.800 Hz en dB, almacenadas en pasos de 0,5 dB). El encoder procesa ese espectrograma con aritmetica entera (int8 en pesos, int32 en sesgos, escalas por canal) y produce el vector de 64 dimensiones.
 
-El entrenamiento usa 907 palabras inglesas del Multilingual Spoken Words Corpus (hasta 200 grabaciones por palabra), con exclusión estricta de todas las palabras de Google Speech Commands y sus variantes, 180 palabras adicionales de desarrollo y prueba, y todos los hablantes de evaluación. Se aumenta con ruido de babble, ruidos de fondo de Speech Commands, ruido sintético (blanco, rosa, marrón, zumbido de red y ventilador), eco de sala, coloración de micrófono, variación de velocidad de ±15 %, desplazamientos temporales y enmascaramiento parcial. La pérdida es GE2E, que acerca cada clip al centroide de su palabra y lo aleja de los demás, replicando el proceso de enrolamiento en inferencia.
+El entrenamiento se realizo sobre los conjuntos MLCommons/ml_spoken_words y google/speech_commands, segun las etiquetas del repositorio. La model card no detalla el numero de tokens, la composicion exacta del dataset ni si se empleo RLHF o DPO; estos datos figuran como no disponibles. La innovacion principal es el paradigma few-shot: el modelo aprende una metrica de similitud entre palabras en lugar de clasificar un vocabulario fijo. En el dispositivo, ensenar una palabra consiste en promediar 8 huellas y almacenar 64 numeros; reconocer consiste en comparar la huella de entrada con todas las almacenadas y aceptar la mas cercana solo si supera un umbral (`info.threshold`, por defecto 0,787) y una ventaja clara sobre la segunda (`info.margin`, 0,06).
 
 ## Capacidades
 
-- Keyword spotting few-shot: reconocer palabras nuevas a partir de ocho grabaciones de enrolamiento, incluidas palabras inventadas.
-- Generación de embeddings de voz de 64 dimensiones (similitud coseno entre −1 y 1).
-- Detección de palabras desconocidas mediante regla de decisión con umbral y margen ("no estoy seguro").
-- Funcionamiento completamente on-device, sin conexión a internet ni reentrenamiento.
-- Inferencia con aritmética entera int8 reproducible bit a bit entre las implementaciones TypeScript y C++.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio generativo; es exclusivamente un clasificador/encoder de audio.
-- Multilingüe: no; solo inglés en el entrenamiento.
+- Generacion de embeddings de voz de 64 dimensiones a partir de 1 s de audio, aptos para comparacion por similitud.
+- Keyword spotting few-shot: ensenanza de palabras nuevas en el dispositivo con 8 repeticiones, incluidas palabras inventadas o nombres propios nunca vistos en entrenamiento.
+- Deteccion de palabras no ensenadas: la regla de decision devuelve "not sure" cuando la confianza no alcanza el umbral o la ventaja sobre la segunda candidata es insuficiente.
+- Almacenamiento de hasta 32 palabras ensenadas en el firmware de demostracion del M5Stack Core2.
+- Ejecucion completamente en dispositivo (on-device) con aritmetica int8, sin conexion a internet ni reentrenamiento.
+- Soporte de dos implementaciones de referencia del front-end (TypeScript y C++ sin dependencias) que coinciden bit a bit con el encoder.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, vision, tool calling ni agentes.
 
 ## Casos de uso
 
-- Activación por palabra clave en dispositivos embebidos: integrado en el firmware de un M5Stack Core2 o ESP32, permite definir una palabra de activación personalizada sin recompilar, útil en wearables y electrodomésticos.
-- Control por voz de dispositivos sin conectividad: en entornos industriales o agrícolas sin red, el dispositivo aprende comandos locales ("encender", "parar") y los reconoce con latencia de milisegundos.
-- Interfaces de accesibilidad de bajo coste: un usuario con movilidad reducida puede enseñar al dispositivo nombres de acciones y activarlas por voz, con la ventaja de que el modelo cabe en microcontroladores de menos de un euro.
-- Prototipado rápido de productos de voz: el playground en TypeScript sobre Mac reproduce exactamente la aritmética del dispositivo, lo que permite validar la viabilidad de un comando antes de invertir en hardware.
-- Investigación en TinyML: sirve como referencia reproducible para estudiar embeddings de voz cuantizados, calibración de umbrales y despliegue en MCU.
-- Clasificación de eventos acústicos personalizada: aunque está pensado para palabras, el esquema de enrolamiento por promedio de huellas puede aplicarse a sonidos cortos y repetibles (golpes, alarmas) con validación previa.
+- Control por voz en microcontroladores: ensenar comandos como "turn on" o "turn off" en un M5Stack Core2 y ejecutar acciones locales sin conexion, gracias a los 227 ms por reconocimiento y al uso de 139.184 bytes de RAM.
+- Dispositivos IoT sin conectividad: activacion por palabra clave en sensores remotos o industriales donde no hay red ni presupuesto para reflashear firmware al cambiar el vocabulario.
+- Interfaces de accesibilidad de bajo coste: botones virtuales por voz para personas con movilidad reducida, con vocabulario personalizable por el propio usuario en 8 repeticiones por palabra.
+- Juguetes y dispositivos educativos: ensenar nombres propios o palabras inventadas ("Jabba-dabba") en juguetes interactivos, aprovechando que el modelo no depende de un vocabulario preentrenado.
+- Prototipado rapido en escritorio: usar el playground en TypeScript (`npm run playground`) para validar vocabularios y umbrales con el microfono del ordenador antes de desplegar en hardware.
+- Investigacion en TinyML: banco de pruebas reproducible para estudiar cuantizacion int8, calibracion de umbrales y rendimiento de embeddings de voz en ESP32.
+- Automatizacion de espacios de trabajo: comandos de voz locales para activar rutinas en un puesto de trabajo o mesa de laboratorio sin enviar audio a la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que todas las cifras se midieron sobre habla grabada en un ordenador con la aritmética entera exacta del dispositivo, y que aún no se ha medido nada en el Core2 real (ni velocidad, ni memoria en ejecución, ni precisión con su micrófono). El umbral por defecto de 0,787 y el margen de 0,06 se calibraron para un 5 % de falsos positivos sobre hablantes de desarrollo y se comprobaron una vez sobre hablantes de test.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card presenta mediciones propias en el M5Stack Core2:
+
+| Metrica | Resultado |
+|---|---|
+| Tiempo por palabra en Core2 | 227 ms (40 ms de audio a espectrograma, 187 ms de red; mediana de 228 ms y maximo de 230 ms en 198 grabaciones reales) |
+| RAM para reconocimiento | 139.184 bytes (64.000 de memoria de trabajo de la red, 48.000 de grabacion de 1,5 s, 17.324 de procesado de sonido, 9.860 para 32 palabras ensenadas) |
+| Flash | 72.640 bytes de pesos; 83.776 con tablas de procesado de sonido y codigo del motor |
+| RAM interna libre | 181.208 bytes en reposo (minimo observado 162.912) |
+| Precision con el microfono del Core2 | Un hablante, sala silenciosa, 12 palabras ensenadas, 72 intentos ciegos y 30 de palabras no ensenadas: la palabra mas cercana fue correcta el 95,8% de las veces; la regla por defecto reconocio el 65,3%, respondio "not sure" el 33,3%, eligio mal el 1,4% y acepto 0 de 30 palabras no ensenadas |
+
+Barrido de umbral medido en el Core2 (margen 0,06):
+
+| Umbral | Palabra correcta reconocida | Palabra incorrecta | Palabras no ensenadas aceptadas |
+|---|---|---|---|
+| 0,70 | 77,8% | 1,4% | 1 de 30 |
+| 0,75 | 72,2% | 1,4% | 0 de 30 |
+| 0,787 (por defecto) | 65,3% | 1,4% | 0 de 30 |
+| 0,80 | 61,1% | 1,4% | 0 de 30 |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo ocupa 72.640 bytes de pesos y requiere dos buffers de activación de 32.000 bytes.
-- Hardware objetivo: M5Stack Core2 con ESP32 a 240 MHz sin instrucciones vectoriales; también apto para otros ESP32 y MCU con suficiente RAM y flash.
-- GPU: no requiere GPU; la inferencia es puramente de CPU/MCU con aritmética int8.
-- Cabe en cualquier microcontrolador con al menos ~140 KB de RAM libre para pesos y buffers.
-- Despliegue: firmware PlatformIO en `firmware/`, biblioteca C++ sin dependencias en `firmware/lib/tiny_voice/src/`, y playground TypeScript (`npm run playground`) para Mac.
-- Latencia y throughput: no medidos en el dispositivo; la model card lo declara explícitamente como pendiente.
+- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo ocupa 72.640 bytes de pesos en flash y 139.184 bytes de RAM para reconocimiento en el ESP32.
+- GPU recomendadas: no requiere GPU; el objetivo es ESP32 a 240 MHz sin instrucciones vectoriales (M5Stack Core2). En escritorio se ejecuta mediante el playground en TypeScript.
+- Cabe en microcontrolador: si, en el ESP32 original del M5Stack Core2, con 181.208 bytes de RAM interna libre en reposo.
+- Opciones de despliegue: firmware PlatformIO en `firmware/` con el modelo compilado; playground web en localhost:5180; integracion en codigo propio mediante las implementaciones de referencia en TypeScript y C++ sin dependencias.
+- Latencia y throughput: 227 ms por reconocimiento medidos en el Core2 (mediana de 228 ms, maximo de 230 ms en 198 grabaciones reales).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Licencia | Enfoque |
-|---|---|---|---|---|
-| tiny-voice (ge2e-64) | 66.048 pesos int8 | 1 s de audio, 49x40 log-Mel | Apache 2.0 | Embeddings few-shot en MCU |
-| Google Speech Commands baseline (CNN) | ~decenas de miles | 1 s, 40 MFCC | Varía | Clasificación cerrada de 12 palabras |
-| Modelos de keyword spotting en TFLite Micro | ~10k-100k | 1 s | Varía | Detección fija, sin few-shot |
+No se dispone de datos de modelos comparables en la informacion proporcionada. Los modelos habituales de keyword spotting (por ejemplo, redes convolucionales entrenadas sobre Speech Commands) suelen clasificar un vocabulario fijo y no ofrecen aprendizaje few-shot en dispositivo; sin embargo, no se han aportado cifras de esos modelos en la documentacion disponible para establecer una comparacion cuantitativa.
 
-No se dispone de datos de benchmarks comparativos publicados para tiny-voice; la comparación se limita a características estructurales.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tiny-voice (GE2E-64) | 66.048 (int8) | Ventana de audio de 1 s | 65,3% de reconocimiento con umbral por defecto en Core2 (un hablante) | Apache 2.0 | Hugging Face y GitHub |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Estado de vista previa de investigación: no se ha validado en el hardware objetivo ni con su micrófono.
-- Solo inglés en entrenamiento; el rendimiento con otras lenguas o acentos no está caracterizado.
-- No conoce palabras de fábrica; requiere enrolamiento por el usuario (ocho repeticiones por palabra).
-- Sensible al front-end de audio: cualquier desviación en el pipeline log-Mel invalida las huellas.
-- Riesgo de falsos positivos y confusiones entre palabras acústicamente próximas, mitigado parcialmente por la regla de umbral y margen.
-- Sin datos publicados sobre sesgos por edad, género o acento de los hablantes.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- No apto para tareas generativas, razonamiento, código ni visión.
+- Vista previa de investigacion: la precision con microfono real en el Core2 se ha medido con un unico hablante y 12 palabras ensenadas; una muestra tan pequena no permite fijar el umbral por defecto de forma definitiva.
+- Confusion entre palabras acusticamente parecidas: "turn on" y "turn off" produjeron huellas con similitud 0,89 y causaron 5 casos limite y el unico error de palabra.
+- Umbral calibrado en microfonos de portatil y telefono: en el microfono del Core2 resulta conservador (18 intentos reales por debajo de 0,787 frente a un maximo de 0,72 en palabras no ensenadas).
+- Dependencia estricta del front-end: el preprocesado de audio debe coincidir exactamente con el de referencia o las huellas carecen de sentido.
+- Solo ingles: el modelo esta etiquetado para ingles y no se documenta soporte multilingue.
+- Sin capacidades de generacion de texto ni razonamiento; es exclusivamente un encoder de embeddings de voz.
+- Riesgo de falsos positivos y negativos inherente a la deteccion por umbral; la regla de decision debe recalibrarse por dispositivo y entorno acustico.
+- Licencia Apache 2.0: permite uso comercial con atribucion, pero el estado de investigacion desaconseja su uso en produccion sin validacion adicional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/juansebsol/tiny-voice
 - Repositorio GitHub: https://github.com/juansebsol/tiny-voice
-- Documentación de dispositivo: https://github.com/juansebsol/tiny-voice/blob/main/docs/DEVICE.md
+- Documentacion del dispositivo: https://github.com/juansebsol/tiny-voice/blob/main/docs/DEVICE.md
 - Front-end TypeScript: https://github.com/juansebsol/tiny-voice/blob/main/src/features/logmel.ts
-- Motor TypeScript: https://github.com/juansebsol/tiny-voice/blob/main/src/device/engine.ts
-- Biblioteca C++: https://github.com/juansebsol/tiny-voice/tree/main/firmware/lib/tiny_voice/src
-- Dataset MSWC: https://huggingface.co/datasets/MLCommons/ml_spoken_words
-- Dataset Speech Commands: https://huggingface.co/datasets/google/speech_commands
-- Paper de referencia (arXiv 1804.03209): https://arxiv.org/abs/1804.03209
+- Motor en dispositivo (TypeScript): https://github.com/juansebsol/tiny-voice/blob/main/src/device/engine.ts
+- Motor en C++: https://github.com/juansebsol/tiny-voice/tree/main/firmware/lib/tiny_voice/src
+- Dataset MLCommons/ml_spoken_words: https://huggingface.co/datasets/MLCommons/ml_spoken_words
+- Dataset google/speech_commands: https://huggingface.co/datasets/google/speech_commands
+- Paper de referencia (arXiv 1804.03209, GE2E): https://arxiv.org/abs/1804.03209

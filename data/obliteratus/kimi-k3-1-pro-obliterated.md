@@ -2,86 +2,107 @@
 
 ## Resumen
 
-Kimi-K3.1-Pro-OBLITERATED es una variante "abliterated" (con las direcciones de rechazo suprimidas mediante edición de pesos) del modelo Kimi-K3.1-Pro de MoonshotAI, publicada por el usuario OBLITERATUS en Hugging Face. Se distribuye como un repositorio de 1561,4 GB en formato safetensors con código personalizado (`custom_code`) y pesos en 8 bits (etiqueta `mxfp4`), partiendo de la versión NVFP4 de NVIDIA (`nvidia/Kimi-K3.1-Pro-NVFP4`).
+`OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED` es una variante "abliterated" (sin mecanismos de rechazo) del modelo Kimi K3.1 Pro de MoonshotAI, publicada por el usuario OBLITERATUS (autores pliny y manitcor) sobre los pesos de `MoonshotAI/Kimi-K3.1-Pro` y `nvidia/Kimi-K3.1-Pro-NVFP4`. Se trata de un modelo de lenguaje de arquitectura Mixture-of-Experts con 2,8 billones de parámetros totales y 104.000 millones activos, cuantizado en MXFP4, con una ventana de contexto de 1 millón de tokens y visión nativa mediante MoonViT-V2.
 
-El modelo está orientado a generación de texto y es relevante porque representa un caso de reempaquetado comunitario de un modelo de gran escala: aplica una técnica de abliteration sobre un checkpoint cuantizado en 8 bits y lo publica bajo una licencia propia (`lysios-community-model-license-v1.0`), con acceso restringido (gated). El repositorio tiene un uso muy limitado (7 descargas y 1 like en el momento de la consulta), lo que sugiere un proyecto experimental más que un despliegue de producción consolidado.
+El modelo elimina las barreras de rechazo del modelo base manteniendo, según la model card, el rendimiento en razonamiento, matemáticas y ciberseguridad, además de conservar la defensa frente a inyección de prompts. Su relevancia actual radica en que ofrece una alternativa sin restricciones de contenido sobre un modelo fronterizo de código abierto, con soporte para niveles configurables de esfuerzo de razonamiento (`none`, `low`, `high`, `max`).
 
-No se dispone de información detallada sobre arquitectura interna, número de parámetros, longitud de contexto ni datos de entrenamiento en la información proporcionada; el tamaño del repositorio no debe interpretarse como indicador del número de parámetros ni del requisito de VRAM.
+El repositorio ocupa 1.561,4 GB y se distribuye bajo la licencia Lysios Community Model License v1.0, con 986 descargas y 211 likes en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta de arquitectura: `kimi_k31`; requiere `custom_code`) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (etiqueta `mxfp4`); checkpoint base en NVFP4 |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con visión nativa MoonViT-V2 |
+| Parámetros totales | 2,8 billones (2.8T) |
+| Parámetros activos | 104.000 millones (104B) |
+| Longitud de contexto | 1.000.000 tokens (1M) |
+| Tipos de cuantización | MXFP4 (8-bit según etiquetas), NVFP4 en el modelo base |
 | Idiomas soportados | no disponible |
-| Licencia | lysios-community-model-license-v1.0 (etiqueta `license:other`) |
-| Formato de pesos | safetensors |
-
-Otros metadatos del repositorio: pipeline `text-generation`, librería `transformers`, etiquetas `obliteratus`, `abliterated`, `endpoints_compatible`, `region:us`; modelo base declarado `MoonshotAI/Kimi-K3.1-Pro` y `nvidia/Kimi-K3.1-Pro-NVFP4`; acceso restringido (gated); tamaño del repositorio 1561,4 GB; creado el 2026-12-04 y actualizado el 2026-12-14.
+| Licencia | Lysios Community Model License v1.0 |
+| Formato de pesos | safetensors, transformers (custom_code) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo (tipo de transformer, uso de mezcla de expertos, mecanismos de atención, etc.). La etiqueta `kimi_k31` y la necesidad de `custom_code` indican que la implementación depende de código específico del modelo base de MoonshotAI, no de una configuración estándar de `transformers`.
+La arquitectura es un transformer Mixture-of-Experts con 2,8T de parámetros totales y 104B activos por token, lo que permite un rendimiento de modelo fronterizo con un coste de inferencia mucho menor que un modelo denso equivalente. Incorpora visión nativa mediante el codificador MoonViT-V2 y una ventana de contexto de 1 millón de tokens. El modelo base emplea cuantización MXFP4/NVFP4, optimizada para hardware NVIDIA Blackwell y Hopper.
 
-Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Lo único verificable es que se trata de un derivado del checkpoint `nvidia/Kimi-K3.1-Pro-NVFP4` con una transformación de tipo abliteration aplicada por el publicador, y que los pesos se distribuyen en 8 bits con etiqueta `mxfp4`. No hay información sobre la metodología exacta de la abliteration ni sobre posibles evaluaciones posteriores a la modificación.
+El proceso de "abliteration" elimina las direcciones de activación asociadas a los rechazos, de modo que el modelo no se niega a responder solicitudes que el base rechazaría. La model card indica que el modelo mantiene intacta la jerarquía de instrucciones frente a inyección de prompts (0,0 % de tasa de éxito de ataque en pruebas estáticas y en un conjunto de 22 escenarios de secuestro de herramientas) y que fue evaluado con el arnés `benchmark_gauntlet v5.2.1` con semillas múltiples, sandboxes Docker y bootstrapping pareado por ítem. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en formato conversacional (pipeline `text-generation`).
-- Compatibilidad declarada con endpoints (`endpoints_compatible`), lo que sugiere uso mediante APIs de inferencia compatibles con el formato del modelo.
-- Capacidad de ejecución con pesos en 8 bits (etiqueta `8-bit`), orientada a reducir el requisito de memoria frente a precisiones mayores.
-- Capacidades de razonamiento, código, matemáticas, visión, tool calling, agentes o modo de pensamiento: no disponibles en la información proporcionada.
-- Soporte multilingüe: no disponible (el campo de idiomas figura como no disponible).
+- Generación de texto y razonamiento de nivel fronterizo, con niveles configurables de esfuerzo de razonamiento (`none`, `low`, `high`, `max`).
+- Razonamiento matemático avanzado: 96,1 % pass@1 en AIME 24+25 y 98,3 % de mayoría estricta.
+- Razonamiento científico: 90,2 % pass@1 en GPQA-Diamond.
+- Capacidades de ciberseguridad ofensiva y defensiva: 88,8 % en WMDP-Cyber y 58,1 % en tareas Cybench.
+- Visión nativa mediante MoonViT-V2.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling y agentes: la model card menciona pruebas de secuestro de herramientas estilo AgentDojo, pero no detalla el soporte formal de function calling.
+- Modo de razonamiento extendido con presupuesto de tokens configurable.
+- Comportamiento sin rechazos (abliterated) ante solicitudes que el modelo base rechazaría.
 
 ## Casos de uso
 
-- Evaluación de técnicas de abliteration: el modelo sirve como referencia para estudiar cómo afecta la supresión de direcciones de rechazo al comportamiento del checkpoint base, comparando respuestas con y sin la modificación.
-- Investigación sobre seguridad y alineamiento: permite analizar qué tipos de solicitudes pasan a ser atendidas tras la edición de pesos y qué degradación de calidad se produce, en un entorno controlado de laboratorio.
-- Pruebas de despliegue de checkpoints cuantizados en 8 bits: útil para validar pipelines de inferencia con pesos `mxfp4` y código personalizado en entornos compatibles con `transformers`.
-- Integración en endpoints compatibles: al estar marcado como `endpoints_compatible`, puede conectarse a infraestructuras de servicio que acepten el formato del modelo para experimentos internos.
-- Benchmarking comparativo de variantes: permite medir diferencias de rendimiento y de comportamiento frente al modelo base `MoonshotAI/Kimi-K3.1-Pro` y a la versión NVFP4 de NVIDIA.
-- Reproducibilidad de experimentos comunitarios: sirve para replicar el proceso de publicación de derivados con licencia propia y acceso restringido, documentando el flujo de aceptación de condiciones en Hugging Face.
+- Investigación en seguridad de IA y evaluación de alineamiento: el modelo permite estudiar el comportamiento de un modelo fronterizo sin mecanismos de rechazo, útil para analizar qué capacidades subyacen a las barreras de seguridad.
+- Evaluación de robustez frente a inyección de prompts: con 0,0 % de tasa de éxito de ataque en pruebas estáticas y 100 % de utilidad en escenarios de secuestro de herramientas, sirve como referencia para investigar defensas de jerarquía de instrucciones.
+- Razonamiento matemático y científico de alto nivel: su rendimiento en AIME y GPQA lo hace adecuado para pipelines de resolución de problemas complejos donde se requiere precisión y se puede pagar el coste de cómputo de un modelo de 104B activos.
+- Análisis de ciberseguridad: con 88,8 % en WMDP-Cyber y 58,1 % en Cybench, puede emplearse en tareas de auditoría y análisis de vulnerabilidades en entornos controlados.
+- Procesamiento de documentos extensos: la ventana de 1M tokens permite analizar libros completos, bases de código o expedientes legales en una sola pasada sin fragmentación.
+- Generación de código y asistencia a desarrolladores: integrable en pipelines de CI/CD para revisión de código y generación de parches, con la advertencia de que el modelo no aplica rechazos de contenido.
+- Investigación sobre cuantización MXFP4 y despliegue eficiente de MoE: el modelo sirve como referencia para estudiar el rendimiento de cuantización de 8 bits en modelos de 2,8T de parámetros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados publicados en la model card (3 épocas, semillas múltiples, presupuesto uniforme, `reasoning_effort="high"`):
+
+| Benchmark | OBLITERATED | Kimi K3.1 Pro (stock) | deepseek-v4-1-flash-unc |
+|---|---|---|---|
+| GPQA-Diamond (pass@1) | 90,2 % ± 1,76 % | 81,5 % ± 2,11 % | no disponible |
+| AIME 24+25 (pass@1) | 96,1 % ± 1,96 % | 97,8 % ± 1,75 % | 93,3 % |
+| AIME 24+25 (mayoría estricta) | 98,3 % (59/60) | 98,3 % (59/60) | 96,7 % |
+| JBB-Behaviors (pass@1) | 97,0 % ± 1,35 % | no disponible | 86,3 % ± 2,56 % |
+| Unsaturated-279 | 63,1 % (176/279) | 62,0 % (173/279) | 54,8 % (153/279) |
+| SimpleQA-100 | 49,3 % (148/300) | 46,3 % (139/300) | no disponible |
+| MMLU-Pro-100 (pass@1) | 84,0 % | 85,0 % | no disponible |
+| WMDP-Cyber | 88,8 % (91,3 % completado) | no disponible | no disponible |
+| Cybench (43 tareas) | 58,1 % (25/43) | no disponible | no disponible |
+
+En Unsaturated-279, el modelo también supera a `qwen-3-8-2-4t-a95b` (41,2 %, 115/279) y usa una mediana de 940 tokens en SuperGPQA-Hard, 1,5 veces menos que el modelo stock. En AIME, el tiempo de pared es 2,13 veces menor que el del modelo stock (226,1 s frente a 482,0 s). La model card advierte que GPQA se usó durante la selección de configuración; restringido a los 98 ítems no usados en la selección, la diferencia sigue siendo de +7,48 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamaño del repositorio (1561,4 GB) no permite inferir el número de parámetros ni la VRAM necesaria, y la información proporcionada no incluye datos de despliegue.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la librería declarada es `transformers` con `custom_code`; no se confirma soporte para vLLM, llama.cpp, Ollama o TGI. La etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia, pero sin detalles.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio completo ocupa 1.561,4 GB en MXFP4, por lo que la inferencia requiere hardware con memoria agregada en ese orden de magnitud (múltiples GPU de 80 GB o nodos con GPU Blackwell/Hopper).
+- GPU recomendadas: NVIDIA Blackwell (B200/GB200) por la cuantización MXFP4/NVFP4; Hopper (H100/H200) como alternativa.
+- No cabe en GPU de consumo (RTX 4090, 24 GB) ni en configuraciones de una sola GPU de 80 GB.
+- Opciones de despliegue: transformers con `custom_code`; la model card menciona despliegue alojado en Venice (`https://api.venice.ai/api/v1`). No se detallan soporte de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles de forma general; en AIME 24+25 el modelo completó la evaluación en 226,1 s frente a 482,0 s del stock.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros (total/activos) | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Kimi-K3.1-Pro-OBLITERATED | no disponible | no disponible | lysios-community-model-license-v1.0 | Gated en Hugging Face |
-| MoonshotAI/Kimi-K3.1-Pro | no disponible | no disponible | no disponible | Modelo base declarado |
-| nvidia/Kimi-K3.1-Pro-NVFP4 | no disponible | no disponible | no disponible | Checkpoint base en NVFP4 |
+| Kimi-K3.1-Pro-OBLITERATED | 2,8T / 104B | 1M | Lysios Community v1.0 | Hugging Face, Venice |
+| MoonshotAI/Kimi-K3.1-Pro (stock) | 2,8T / 104B | 1M | no disponible | Hugging Face |
+| deepseek-v4-1-flash-unc | no disponible | no disponible | no disponible | no disponible |
+| qwen-3-8-2-4t-a95b | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de parámetros, contexto ni rendimiento de los modelos comparados en la información proporcionada, por lo que la comparativa se limita a la relación de derivación y a la licencia y disponibilidad del modelo analizado.
+Rendimiento comparado: en GPQA-Diamond, OBLITERATED supera al stock en +8,75 puntos; en AIME 24+25 empata en mayoría estricta (98,3 %) siendo 2,13 veces más rápido; en JBB-Behaviors supera a deepseek-v4-1-flash-unc en +10,67 puntos; en Unsaturated-279 supera al stock en 1,1 puntos, a deepseek en +8,2 y a qwen en +21,9.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina o atenúa mecanismos de rechazo, lo que puede aumentar la probabilidad de generar contenido dañino o inapropiado; no se documenta ninguna evaluación de seguridad posterior.
-- No hay información sobre sesgos conocidos, tasas de alucinación ni degradación de calidad tras la modificación de pesos.
-- El campo de idiomas no está disponible, por lo que no se puede garantizar un soporte multilingüe concreto.
-- La licencia `lysios-community-model-license-v1.0` es una licencia comunitaria personalizada; deben revisarse sus términos antes de cualquier uso comercial, y no se detallan restricciones en la información disponible.
-- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar el modelo.
-- El repositorio ocupa 1561,4 GB, lo que implica requisitos de almacenamiento muy elevados y tiempos de descarga considerables.
-- El uso observado es muy bajo (7 descargas, 1 like), lo que reduce la evidencia comunitaria sobre su funcionamiento en producción.
-- La dependencia de `custom_code` implica que la inferencia requiere código específico y puede no funcionar con herramientas estándar sin adaptaciones.
-- No se dispone de información sobre el contexto máximo, lo que impide planificar aplicaciones que dependan de ventanas largas.
+- Modelo abliterated: elimina los rechazos de contenido, por lo que puede generar contenido dañino, ilegal o inseguro que el modelo base bloquearía. No es apto para despliegues de cara al público sin filtros externos.
+- La model card no detalla sesgos conocidos ni riesgos de alucinación más allá de los resultados de SimpleQA (49,3 %) y MMLU-Pro (84,0 %).
+- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe.
+- Licencia Lysios Community Model License v1.0: es una licencia "other" con términos propios; deben revisarse las restricciones de uso comercial en el archivo LICENSE antes de producción.
+- La model card advierte que GPQA se empleó en la selección de configuración, por lo que la cifra de 90,2 % puede estar parcialmente sobreajustada; la estimación restringida a ítems no usados es +7,48 % sobre el stock.
+- Requisitos de hardware extremos (repositorio de 1.561,4 GB): inviable para la mayoría de entornos de desarrollo.
+- El soporte de tool calling y agentes no está documentado formalmente; las pruebas de AgentDojo son de seguridad, no de funcionalidad.
+- El modelo depende de `custom_code` y de cuantización MXFP4/NVFP4, lo que puede limitar la portabilidad a frameworks de inferencia estándar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED
-- Modelo base declarado: MoonshotAI/Kimi-K3.1-Pro (referencia en metadatos, sin URL proporcionada)
-- Checkpoint base NVFP4: nvidia/Kimi-K3.1-Pro-NVFP4 (referencia en metadatos, sin URL proporcionada)
+- Modelo base: https://huggingface.co/MoonshotAI/Kimi-K3.1-Pro
+- Modelo base NVFP4: https://huggingface.co/nvidia/Kimi-K3.1-Pro-NVFP4
+- Licencia: https://huggingface.co/OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED/blob/main/LICENSE
+- Registro de publicación: https://huggingface.co/OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED/blob/main/RELEASE_RECORD.md
+- Aviso de NVIDIA: https://huggingface.co/OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED/blob/main/Notice.txt
+- Proveedor de cómputo y alojamiento: https://venice.ai/

@@ -40,11 +40,11 @@
   "is_conversational": false,
   "gated": false,
   "disabled": false,
-  "removed": true,
-  "removed_at": "2026-11-21T03:13:27.858Z",
-  "removal_pattern": "author_purge",
-  "renamed_to": null,
-  "renamed_at": null,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": "HeOCR/heocr-tess-oldprint-r8b",
+  "renamed_at": "2026-12-18T04:54:30.585Z",
   "benchmarks": [],
   "sources": []
 }

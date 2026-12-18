@@ -2,107 +2,95 @@
 
 ## Resumen
 
-Qwen3-VL-2B-Instruct-QC es una distribucion precompilada del modelo multimodal Qwen3-VL-2B-Instruct de Qwen, empaquetada por Xylolabs Inc. como binarios de contexto QNN para el acelerador Hexagon HTP v68 de Qualcomm, junto con un runner en Python puro. El objetivo es ejecutar un modelo de vision-lenguaje de 2.000 millones de parametros integramente en la NPU del SoC, sin caida a CPU (`session.disable_cpu_ep_fallback=1`), sobre dispositivos edge como el QCS6490 DragonWing.
+Xylolabs/Qwen3-VL-2B-Instruct-QC es una cuantización y empaquetado para NPU de Qualcomm (Hexagon) del modelo multimodal Qwen3-VL-2B-Instruct de Alibaba Qwen. El repositorio no redistribuye pesos en formato safetensors ni GGUF, sino binarios de contexto QNN (Qualcomm Neural Network) listos para ejecutarse con `onnxruntime-qnn` sobre aceleradores Hexagon HTP, con un codificador visual cuantizado en W8A16 a resolución 384x384 y un decodificador de texto en W4A16 con caché KV en UINT8 y longitud de contexto limitada a 1024 tokens.
 
-El paquete combina una torre de vision de 384x384 con inyeccion de caracteristicas DeepStack de tres niveles y un decodificador de texto de 28 capas con atencion GQA (16 cabezas de consulta, 8 de clave/valor, head_dim 128, hidden_size 2048) y M-RoPE 3D intercalado. La cuantizacion es agresiva: vision en W8A16 y texto con QuaRot + W4A16, capas L2/L21..27 en W8, KV en UINT8 y cabeza lm_head en W8.
-
-Su relevancia radica en que demuestra inferencia multimodal real sobre NPU de bajo consumo (48,4 C de temperatura maxima, RSS de 245-265 MB) con paridad verificada frente a PyTorch BF16 en ingles, matematicas y coreano. La licencia Apache 2.0 del modelo base se mantiene.
+El interés de esta ficha es práctico: permite ejecutar un modelo visión-lenguaje de 2B parámetros en hardware Qualcomm de gama edge (el autor reporta mediciones sobre QCS6490 DragonWing con HTP v68) sin necesidad de GPU dedicada. El repositorio ocupa 3,0 GB y se distribuye bajo licencia Apache-2.0 heredada del modelo base. Es un proyecto comunitario independiente, no afiliado ni patrocinado por Qualcomm.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer 384x384 con DeepStack (3 niveles) + decodificador transformer de 28 capas, GQA, M-RoPE 3D |
-| Parametros totales | 2B (modelo base Qwen3-VL-2B-Instruct) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens en la configuracion medida (`ctx_len=1024`) |
-| Tipos de cuantizacion | Vision W8A16; texto QuaRot + W4A16 + L2/L21..27-W8 + KV UINT8 + head W8 |
+| Arquitectura | No disponible en detalle; modelo base Qwen3-VL-2B-Instruct (visión-lenguaje) empaquetado como binarios QNN para Hexagon NPU |
+| Parametros totales | 2B (según el nombre del modelo base; desglose no disponible) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | 1024 tokens (ctx_len=1024 en el decodificador de texto) |
+| Tipos de cuantizacion | Codificador visual W8A16; decodificador de texto W4A16 con caché KV UINT8 |
 | Idiomas soportados | en, zh, ko |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Binarios de contexto QNN (ONNX Runtime QNN), empaquetado ONNX |
-| Libreria | onnxruntime 1.27.0 + onnxruntime-qnn 2.9.0 |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Binarios de contexto QNN (QNN context binaries) para onnxruntime-qnn; no safetensors ni GGUF |
+| Resolucion de vision | 384x384 |
+| Libreria | onnxruntime (onnxruntime-qnn) |
 | Tamano del repo | 3,0 GB |
-| Hardware objetivo | Qualcomm Hexagon HTP v68 (QCS6490 DragonWing) |
-| Pipeline | image-text-to-text |
+| Hardware objetivo | Qualcomm Hexagon NPU (HTP), probado en QCS6490 DragonWing (HTP v68) |
 
 ## Arquitectura y entrenamiento
 
-La torre de vision procesa imagenes de 384x384 y produce 144 tokens fusionados mas tres mapas DeepStack que se inyectan en el decodificador de texto. El decodificador consta de 28 capas con atencion GQA (16 cabezas Q, 8 cabezas KV, head_dim 128, hidden_size 2048) y M-RoPE 3D intercalado para posiciones espaciales y temporales. Todo el grafo, vision incluida, se ejecuta en Hexagon HTP v68 mediante ONNX Runtime QNN.
+El repositorio es una conversión de formato y cuantización, no un entrenamiento nuevo. El modelo base es Qwen/Qwen3-VL-2B-Instruct (commit `89644892e4d85e24eaac8bacfd4f463576704203`), un modelo visión-lenguaje de 2B parámetros de la familia Qwen3-VL. Xylolabs lo compila a binarios de contexto QNN para el Hexagon Tensor Processor de Qualcomm, con el codificador visual en precisión W8A16 y el decodificador de texto en W4A16, más una caché KV cuantizada a UINT8.
 
-No se dispone de informacion sobre el entrenamiento del modelo base en la documentacion proporcionada (numero de tokens, composicion del dataset, RLHF/DPO). La cuantizacion aplicada por Xylolabs emplea QuaRot para el decodificador de texto con pesos W4A16, manteniendo capas concretas (L2 y L21-L27) en W8, KV en UINT8 y cabeza en W8. El repositorio incluye un runner en Python puro (`run_qwen3_vl_qc.py`) y binarios de contexto QNN con footprints de 1.076,4 MB (AR=1 + lm_head) y 769,2 MB (AR=64).
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base empleó RLHF o DPO. Tampoco se documentan innovaciones técnicas del empaquetado más allá de la propia cuantización y del uso del modo `burst` del HTP en las mediciones. El decodificador se ejecuta con `AR=1` (un token autoregresivo por paso) en el benchmark reportado.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a instrucciones en modo conversacional.
-- Comprension de imagen y texto (image-text-to-text): VQA de escena, descripcion de imagenes.
-- OCR sobre imagenes (verificado con la cadena "Okanana" en silicio real).
-- Razonamiento matematico basico (paridad verificada en tareas EN/math/KO).
-- Capacidades multilingues en ingles, chino y coreano.
-- Ejecucion 100% en NPU Hexagon HTP v68 sin fallback a CPU.
-- Soporte de prefill por lotes (pp128) y decodificacion autoregresiva (AR=1 y AR=64).
-- No se documenta soporte de tool calling, function calling ni modo thinking en la informacion disponible.
+- Generación de texto e imagen-a-texto (pipeline `image-text-to-text`): descripción de imágenes, respuesta a preguntas visuales y conversación multimodal.
+- Conversación multi-turno dentro del límite de 1024 tokens de contexto.
+- Comprensión de imágenes a resolución 384x384.
+- Capacidades multilingües limitadas a inglés, chino y coreano según los metadatos del repositorio.
+- Ejecución en NPU Qualcomm Hexagon mediante `onnxruntime-qnn`, con un script de ejemplo (`run_qwen3_vl_qc.py`) que acepta imagen y prompt.
+- No se documentan en la información disponible soporte de tool calling, function calling, modo de razonamiento extendido, audio ni agentes multi-paso.
 
 ## Casos de uso
 
-- Asistente visual en dispositivos edge: el modelo responde preguntas sobre imagenes capturadas por camara en un SoC QCS6490, con latencia de 710,2 ms para la torre de vision y 139,16 ms por token generado, adecuado para aplicaciones de campo sin conexion a la nube.
-- OCR embebido en terminales industriales: lectura de etiquetas, matriculas o documentos en dispositivos con NPU Hexagon, aprovechando la paridad verificada en OCR frente a PyTorch BF16.
-- Descripcion de escenas para accesibilidad: generacion de descripciones en una frase de imagenes en tiempo real en hardware de bajo consumo (48,4 C de temperatura maxima, RSS de 245-265 MB).
-- Clasificacion y moderacion visual en el borde: analisis de imagenes en camaras IP o dispositivos IoT que requieren inferencia local por privacidad y latencia.
-- Demostraciones y prototipos de IA multimodal en Qualcomm: validacion de pipelines ONNX Runtime QNN sobre HTP v68 con el runner incluido (`run_qwen3_vl_qc.py --image ... --prompt ...`).
-- Benchmarking comparativo entre NPUs: el repositorio enlaza datos cruzados de NPU (`npu-benchmarks`) para comparar throughput de prefill (186,58 tok/s) y decode (7,19 tok/s) entre plataformas.
-- Aplicaciones multilingues en ingles, chino y coreano en entornos embebidos, como interfaces de voz con componente visual en mercados asiaticos.
+- Asistencia visual en dispositivos edge: el modelo puede describir o responder preguntas sobre imágenes capturadas por una cámara en un dispositivo con SoC Qualcomm (por ejemplo, QCS6490), ejecutándose íntegramente en la NPU Hexagon sin GPU dedicada.
+- Etiquetado automático de imágenes en campo: clasificación y generación de descripciones breves en aplicaciones de inspección o inventario donde el contexto de 1024 tokens es suficiente para prompts cortos.
+- Accesibilidad en dispositivos móviles o embebidos: descripción de escenas para usuarios con discapacidad visual en hardware de bajo consumo, aprovechando la latencia de 710,2 ms del codificador visual medida en QCS6490.
+- Prototipado de aplicaciones de visión-lenguaje en robótica o IoT industrial: integración de un VLM de 2B parámetros en un pipeline local con `onnxruntime-qnn` para consultas sobre imágenes de sensores.
+- Chat multimodal ligero en inglés, chino o coreano: atención al cliente o asistentes de producto en esos tres idiomas con respuestas de una sola imagen y contexto corto.
+- Evaluación y benchmarking de NPUs Qualcomm: el repositorio sirve como referencia reproducible para medir latencia y throughput de un VLM cuantizado en Hexagon HTP v68 en modo `burst`.
 
 ## Benchmarks y rendimiento
 
-Medidos en QCS6490 DragonWing (Radxa Dragon Q6A, Hexagon HTP v68, 12 GB RAM, Radxa OS R2, kernel 6.18.2-3-qcom), modo QNN `burst`, sin fallback a CPU, `ctx_len=1024`, 2026-12-14:
+Mediciones publicadas por el autor sobre QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, visión 384x384 y texto con `ctx_len=1024`):
 
-| Metrica | Valor |
-|---|---|
-| Torre de vision (384x384 -> 144 tokens + 3 mapas DeepStack) | 710,2 ms; 551,65 MB; coseno 0,9977 / 0,9905 / 0,9910 (DeepStack) y 0,9326 (pooler) vs FP32 |
-| Footprint binario de contexto de texto | 1.076,4 MB (AR=1 + lm_head) / 769,2 MB (AR=64) |
-| Prefill (pp128) | 186,58 tokens/s (686,0 ms) |
-| Decode (tg32) | 7,19 tokens/s (139,16 ms por token) |
-| RSS del host / temperatura pico | 245-265 MB / 48,4 C |
-| Paridad vs PyTorch BF16 | 3/3 coincidencia top-1 QDQ en CPU (EN/math/KO); texto exacto EN/math/KO, OCR ("Okanana") y VQA de escena en silicio real |
+| Componente | Hardware | Precision | Binario | Latencia / Throughput | RSS / Temp |
+|---|---|---|---|---|---|
+| Vision tower | QCS6490 DragonWing | W8A16 | 551,7 MB | 710,2 ms | 245 MB / 48,4 °C |
+| Text decoder | QCS6490 DragonWing | W4A16 + UINT8 KV | 1.076,4 MB (`AR=1`) | `pp128` 186,58 / `tg32` 7,19 tokens por segundo | 265 MB / 48,4 °C |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible; los únicos datos son de latencia, throughput y consumo de memoria en el hardware citado.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Qualcomm Hexagon HTP v68 (probado en QCS6490 DragonWing, Radxa Dragon Q6A, 12 GB RAM).
-- Memoria: footprint de contexto de 1.076,4 MB (AR=1) o 769,2 MB (AR=64) para texto, mas 551,65 MB para la torre de vision; RSS del host de 245-265 MB.
-- No esta disenado para GPU consumer (RTX 4090, A100, H100); los binarios son especificos de QNN/HTP v68.
-- Despliegue: ONNX Runtime 1.27.0 con `onnxruntime-qnn` 2.9.0; runner incluido `run_qwen3_vl_qc.py`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Throughput medido: 186,58 tok/s en prefill (pp128) y 7,19 tok/s en decode (tg32) en QCS6490.
-- Latencia de vision: 710,2 ms por imagen 384x384.
-- Temperatura pico: 48,4 C.
+- Hardware objetivo: NPU Qualcomm Hexagon (HTP). Las mediciones se realizaron en QCS6490 DragonWing con HTP v68 en modo `burst`.
+- Memoria: el repositorio ocupa 3,0 GB; en ejecución, el autor reporta RSS de 245 MB para el codificador visual y 265 MB para el decodificador de texto.
+- No está pensado para GPU consumer (RTX 4090, etc.) ni para A100/H100: los binarios son específicos de QNN/Hexagon y no se distribuyen pesos en safetensors ni GGUF.
+- Despliegue: `onnxruntime` + `onnxruntime-qnn`, con dependencias `numpy`, `tokenizers`, `pillow` y `huggingface-hub`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos: 710,2 ms por imagen en el codificador visual; 186,58 tokens/s en prefill de 128 tokens (`pp128`) y 7,19 tokens/s en generación (`tg32`) en el decodificador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-VL-2B-Instruct-QC (este) | 2B | 1024 (config. medida) | Hexagon HTP v68 (QNN) | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3-VL-2B-Instruct (base) | 2B | No disponible en la informacion | GPU/CPU generico | Apache 2.0 | Hugging Face |
-| Otros modelos VLM edge para NPU | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Xylolabs/Qwen3-VL-2B-Instruct-QC | 2B | 1024 tokens | Binarios QNN para Hexagon NPU | Apache-2.0 | Hugging Face (72 descargas) |
+| Qwen/Qwen3-VL-2B-Instruct (base) | 2B | No disponible en esta ficha | Pesos originales para GPU/CPU | Apache-2.0 | Hugging Face |
+| Otros VLM de ~2B (p. ej. familia PaliGemma, SmolVLM) | ~2B | No disponible | Safetensors/GGUF para GPU/CPU | Variable | Hugging Face |
 
-La comparativa se limita al modelo base, ya que no se dispone de datos de alternativas equivalentes para NPU Hexagon en la informacion proporcionada.
+La comparativa se limita al modelo base y a alternativas de tamaño similar; no se dispone en la información proporcionada de datos de rendimiento de esos modelos para comparar calidad. La diferencia clave de esta variante es el formato QNN para NPU Qualcomm, que la hace útil solo en ese ecosistema.
 
 ## Limitaciones y advertencias
 
-- Contexto limitado a 1024 tokens en la configuracion medida; no apto para conversaciones o documentos largos.
-- Solo tres idiomas soportados (en, zh, ko); el espanol no esta declarado.
-- Riesgo de alucinacion inherente a modelos de 2B parametros, especialmente en VQA y OCR con imagenes de baja calidad.
-- Cuantizacion agresiva (W4A16 en texto, W8A16 en vision) con perdida de fidelidad: coseno de 0,9326 en el pooler de vision frente a FP32.
-- Dependencia estricta de hardware Qualcomm Hexagon HTP v68 y versiones concretas de ONNX Runtime; no ejecutable en GPU consumer ni en CPU con rendimiento practico.
-- Throughput de decode bajo (7,19 tok/s), limitante para aplicaciones interactivas de texto largo.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario no verificables.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar el NOTICE del repositorio para atribuciones.
+- Contexto muy limitado: 1024 tokens, insuficiente para conversaciones largas, documentos extensos o prompts con muchas imágenes.
+- Resolución de visión fija en 384x384: se pierde detalle en imágenes de alta resolución o con texto pequeño.
+- Solo tres idiomas (en, zh, ko); no hay soporte declarado de español.
+- Formato específico de Qualcomm Hexagon: no ejecutable en GPU NVIDIA/AMD ni en CPU convencional sin conversión adicional.
+- Proyecto comunitario independiente, no afiliado ni respaldado por Qualcomm; las marcas Qualcomm, Dragonwing y Hexagon pertenecen a Qualcomm Incorporated.
+- Riesgo de alucinación inherente a un VLM de 2B parámetros; no se han publicado evaluaciones de calidad en la información disponible.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar el archivo NOTICE del repositorio por obligaciones de atribución.
+- El repositorio tiene muy poca tracción (72 descargas, 0 likes) y fue creado en diciembre de 2026; la madurez y el mantenimiento no están garantizados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-VL-2B-Instruct-QC
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Qwen3-VL-2B-Instruct-QC
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
-- Benchmarks del repositorio: BENCHMARKS.md (en el propio repo)
-- Manifest: MANIFEST (en el propio repo)
-- Datos cruzados de NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Commit del modelo base referenciado: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct/tree/89644892e4d85e24eaac8bacfd4f463576704203
+- Benchmarks detallados: BENCHMARKS.md (en el propio repositorio)
+- Repositorio de assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

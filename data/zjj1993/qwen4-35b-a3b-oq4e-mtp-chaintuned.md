@@ -2,94 +2,89 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-oQ4e-mtp-ChainTuned es un checkpoint derivado del modelo Qwen4-35B-A3B en formato oQ4e para MLX, publicado por el usuario zjj1993. No se trata de un modelo completo, sino de un reemplazo del cabezal MTP (multi-token prediction) de borrador utilizado en decodificacion especulativa. El modelo principal permanece intacto: solo cambian 26 tensores del cabezal MTP, mientras que los 256 expertos del MTP y todo lo que queda fuera del prefijo `mtp.*` son identicos bit a bit al checkpoint base.
+Qwen4-35B-A3B-oQ4e-mtp-ChainTuned es un checkpoint de ajuste fino parcial publicado por el usuario zjj1993 sobre el modelo base mlx-community/Qwen4-35B-A3B-oQ4e-mtp. No se trata de un modelo nuevo: el modelo principal Qwen4-35B-A3B (35.000 millones de parametros totales, 3.000 millones activos, arquitectura MoE segun su nomenclatura) permanece intacto y solo se reemplaza la cabeza MTP (Multi-Token Prediction) utilizada como modelo borrador en decodificacion especulativa. El repo contiene unicamente los dos shards safetensors que albergan esa cabeza, con 26 tensores MTP sustituidos y el resto de pesos identico bit a bit al checkpoint base.
 
-El objetivo es acelerar la decodificacion en Apple Silicon con oMLX. Segun la model card, el cabezal original es bueno en el primer borrador pero flojo en los borradores encadenados (segundo, tercero, etc.), de modo que la profundidad adaptativa de oMLX rara vez llega a borradores profundos. Este cabezal se entreno por autodestilacion precisamente sobre esos pasos encadenados, lo que eleva la tasa de aceptacion y el numero de tokens por verificacion.
-
-La relevancia es acotada pero concreta: para quien ya ejecuta Qwen4-35B-A3B en oMLX sobre hardware Apple, este checkpoint ofrece una mejora medida de velocidad de decodificacion sin alterar la distribucion de salida del modelo objetivo (decodificacion especulativa con aceptacion exacta). La licencia es Apache-2.0, heredada del modelo base.
+La relevancia del ajuste es de rendimiento en inferencia, no de capacidades: la cabeza original es buena en el primer borrador pero debil en los borradores encadenados (2.o, 3.o, etc.), lo que limita la profundidad adaptativa de oMLX. Esta cabeza se entrena por autodestilacion sobre esos pasos encadenados y mejora la tasa de aceptacion de 70,5 % a 73,9 % y los tokens por verificacion de 2,16 a 2,51, con ganancias medidas de +6 % en prompts de chat y +13 % en contextos de agente con herramientas en Apple Silicon. El formato es MLX (oQ4e, cuantizacion 4 bits) y la licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con cabezal MTP de decodificacion especulativa; checkpoint en formato MLX oQ4e |
-| Parametros totales | 35B (modelo base) |
-| Parametros activos | 3B (modelo base, MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ4e (proyecciones del MTP en 8-bit affine); checkpoint base en Q4e |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE (transformer con mezcla de expertos) segun nomenclatura del modelo base; cabeza MTP de decodificacion especulativa |
+| Parametros totales | 35.000 millones (modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3.000 millones (modelo base) |
+| Longitud de contexto | no disponible (contextos de agente de ~6.000 tokens usados en las pruebas) |
+| Tipos de cuantizacion | oQ4e (4 bits, proyecciones en 8 bits afines) |
+| Idiomas soportados | no disponibles oficialmente; la cabeza se entreno principalmente en ingles, chino y codigo |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), dos shards que contienen el cabezal MTP |
+| Formato de pesos | safetensors (MLX); 2 shards, 10,1 GB en total |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de 35B parametros totales y 3B activos. Sobre el se anade un cabezal MTP que actua como borrador en decodificacion especulativa: propone varios tokens que el modelo objetivo verifica despues. Este repositorio no reentrena el modelo principal ni toca sus pesos; unicamente sustituye el cabezal MTP por una version afinada.
+El modelo base es un MoE de 35B parametros totales y 3B activos, con una cabeza MTP integrada que actua como modelo borrador para decodificacion especulativa con aceptacion exacta: al ser el borrador una parte del propio modelo objetivo, las salidas mantienen la distribucion del modelo base. El repo ajustado no modifica el cuerpo del modelo, solo la cabeza MTP, con 26 tensores reemplazados mientras los 256 expertos MTP y todo lo que queda fuera de `mtp.*` son identicos bit a bit al checkpoint original.
 
-El entrenamiento del nuevo cabezal se hizo por autodestilacion sobre los pasos encadenados de borrador (segundo, tercero, etc.), que es donde el cabezal original fallaba. La conversion desde un GGUF MTP de llama.cpp a un checkpoint oQ4e se realizo con la herramienta `tools/gguf_mtp_to_omlx.py` del repositorio de codigo, con un mapeo verificado por valor frente al GGUF original y al cabezal oQ4e de serie: `nextn.eh_proj` columnas 0:2048 / 2048:4096 a `mtp.fc_embedding` / `mtp.fc_hidden`; `hc_{attn,ffn}_down_inject` filas 0:256 / 256:260 a `input_mix_weight_down` / `block_inject_weight`; `indexer.q_proj` + `indexer.k_proj` apilados a `indexer.index_qk_proj`. Un detalle tecnico relevante: MLX almacena cada peso RMSNorm como `w - 1` (aplica `1 + w`) mientras que llama.cpp almacena `w`; omitir esta conversion hacia el cabezal un 18 % mas lento que el de serie. Cada tensor reemplazado se recuantiza con el ajuste propio del checkpoint base (8-bit affine para estas proyecciones).
+El entrenamiento de la cabeza se realizo por autodistilacion sobre los pasos encadenados del borrador (segundo, tercero, etc.), que es donde la cabeza original flaquea. La conversion desde un GGUF MTP de llama.cpp a checkpoint oQ4e se documento en el script `tools/gguf_mtp_to_omlx.py`, incluyendo el mapeo de tensores (`nextn.eh_proj` a `mtp.fc_embedding`/`mtp.fc_hidden`, `hc_{attn,ffn}_down_inject` a `input_mix_weight_down`/`block_inject_weight`, `indexer.q_proj`+`indexer.k_proj` a `indexer.index_qk_proj`), la conversion de pesos RMSNorm de la convencion de llama.cpp (`w`) a la de MLX (`w - 1`) y la recuantizacion de cada tensor con el ajuste del checkpoint base. En Strata (proyecciones Q4_0) se recomienda la cabeza v5 (cuantizacion-aware), mientras que en oMLX (proyecciones 8 bits) la v3 es la que mejor mide.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento heredados del modelo base Qwen4-35B-A3B (no modificados por este checkpoint).
-- Decodificacion especulativa acelerada: el cabezal MTP afinado mejora la tasa de aceptacion de borradores encadenados.
-- Borradores mas profundos: 2,51 tokens por verificacion frente a 2,16 del cabezal de serie.
-- Tasa de aceptacion de borradores MTP del 73,9 % frente al 70,5 % del cabezal original.
-- Compatibilidad con contextos de agente con herramientas (probado con contextos de aproximadamente 6K tokens).
-- Distribucion de salida identica a la del modelo objetivo (aceptacion exacta en decodificacion especulativa).
-- Soporte de tool calling y flujos de agente en la medida en que lo soporte el modelo base (no detallado en la informacion disponible).
+- Decodificacion especulativa acelerada en Apple Silicon con oMLX, con aceptacion exacta respecto al modelo objetivo.
+- Generacion de texto, razonamiento y codigo heredados del modelo base Qwen4-35B-A3B (no modificados).
+- Contextos de agente con herramientas (pruebas con ~6.000 tokens y tool calling en el escenario de agente).
+- Mejora de borradores encadenados en profundidad 2, 3 y superiores, que es lo que habilita la profundidad adaptativa de oMLX.
+- Multilingue limitado por el entrenamiento de la cabeza: ingles, chino y codigo principalmente.
+- No anade capacidades nuevas al modelo base; solo cambia el comportamiento del borrador MTP.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: cargar el checkpoint en oMLX con MTP activado para obtener decodificacion mas rapida en Mac Studio y equipos equivalentes, sin cambiar el modelo objetivo.
-- Asistentes conversacionales de chat: la mejora del 6 % en velocidad de decodificacion (259,4 tok/s frente a 244,1 tok/s) reduce la latencia percibida en prompts conversacionales.
-- Agentes con herramientas: la mejora del 13 % en contextos de agente (261,1 tok/s frente a 230,7 tok/s) y el mayor numero de tokens por verificacion benefician flujos multi-paso con llamadas a herramientas.
-- Sustitucion de cabezal en pipelines existentes: si ya se ejecuta el checkpoint base en oMLX, basta con sobrescribir dos shards para adoptar el cabezal afinado, sin reinstalar el modelo completo.
-- Experimentacion con decodificacion especulativa: util para investigar el efecto de la profundidad adaptativa de oMLX y de la autodestilacion en cabezales MTP.
-- Despliegue de bajo coste en hardware de consumo: el formato oQ4e y el tamano del repo (10,1 GB) permiten ejecutar el modelo en equipos Apple con memoria unificada suficiente, aprovechando la aceleracion del cabezal.
+- Servicio de chat local en Mac con oMLX: activando MTP y Trust Remote Code, la cabeza mejora el throughput de decodificacion en ~6 % en prompts de chat (259,4 frente a 244,1 tok/s en Mac Studio M5 Ultra) sin cambiar la distribucion de salida.
+- Agentes con herramientas en local: en contextos de ~6.000 tokens con tool calling la ganancia medida es de ~13 % (261,1 frente a 230,7 tok/s), porque los borradores encadenados se aceptan mas a menudo (2,51 tokens por verificacion frente a 2,16).
+- Pipelines de inferencia en Apple Silicon donde la latencia de decodificacion es el cuello de botella: sustituir solo la cabeza MTP permite ganar velocidad sin reentrenar ni recuantizar el modelo principal.
+- Evaluacion de tecnicas de decodificacion especulativa: el repo y su codigo asociado sirven como caso reproducible de autodistilacion de cabezas MTP y de conversion GGUF a oQ4e.
+- Despliegue de modelos Qwen4-35B-A3B en entornos con memoria unificada de Apple (10,1 GB de checkpoint cuantizado a 4 bits) para asistencia de codigo y tareas de razonamiento.
+- Experimentacion con profundidad adaptativa de borrador: al mejorar la aceptacion en pasos encadenados, el modo adaptativo de oMLX puede profundizar mas sin degradar el rendimiento.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card, medidos en Mac Studio M5 Ultra con oMLX 0.8.5, muestreo (T=1.0, top-p 0.95, top-k 20), una peticion a la vez y dos rondas alternas por cabezal:
+Mediciones publicadas por el autor en Mac Studio M5 Ultra con oMLX 0.8.5, muestreo T=1,0, top-p 0,95, top-k 20, una peticion a la vez, dos rondas alternas por cabeza:
 
-| Cabezal MTP | Prompts de chat (24) | Contextos de agente con herramientas (8, ~6K tokens) | Borradores MTP aceptados | Tokens por verificacion |
+| Cabeza MTP | Chat (24 prompts) | Agente con herramientas (8, ~6K tokens) | Borradores aceptados | Tokens por verificacion |
 |---|---:|---:|---:|---:|
 | stock (oQ4e-mtp) | 244,1 tok/s | 230,7 tok/s | 70,5 % | 2,16 |
-| este cabezal | 259,4 tok/s (+6 %) | 261,1 tok/s (+13 %) | 73,9 % | 2,51 |
+| esta cabeza | 259,4 tok/s (+6 %) | 261,1 tok/s (+13 %) | 73,9 % | 2,51 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; el ajuste no altera el modelo principal.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repo ocupa 10,1 GB; el checkpoint base completo en oQ4e debe sumarse a esa cifra. No se detalla el consumo total de memoria en la informacion disponible.
-- GPU recomendadas: Apple Silicon con memoria unificada; las mediciones se hicieron en un Mac Studio M5 Ultra.
-- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada suficiente (no se especifica el minimo).
-- Opciones de despliegue: oMLX (con Trust Remote Code y MTP activados). El modelo base tambien se distribuye en formato MLX; existe una version GGUF/Strata del cabezal (v5) para llama.cpp.
-- Latencia y throughput: 259,4 tok/s en chat y 261,1 tok/s en contextos de agente con herramientas en el hardware de referencia.
+- VRAM/memoria unificada: el checkpoint completo ocupa 10,1 GB en oQ4e (4 bits), por lo que el modelo base cargado ronda ese tamano mas la sobrecarga de contexto y de la cabeza MTP.
+- GPU recomendadas: el autor mide en Mac Studio M5 Ultra; al ser un formato MLX/oMLX, el despliegue objetivo es Apple Silicon con memoria unificada.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente para ~10 GB de pesos mas contexto; no hay datos de despliegue en GPU NVIDIA.
+- Opciones de despliegue: oMLX (activando Trust Remote Code y MTP en los ajustes del modelo); existe una variante GGUF/Strata de la misma cabeza para llama.cpp.
+- Latencia y throughput: 259,4 tok/s en chat y 261,1 tok/s en agente con herramientas en Mac Studio M5 Ultra con oMLX 0.8.5; no hay datos para otros equipos.
+- Instalacion: descargar el base `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` en la revision `1818a053e7a73515b84be7661dd628c4db7e375f` y superponer los dos shards safetensors de este repo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-oQ4e-mtp (stock) | 35B totales / 3B activos | no disponible | 244,1 tok/s chat; 230,7 tok/s agente; 70,5 % aceptacion | Apache-2.0 | Hugging Face (mlx-community) |
-| Este checkpoint (ChainTuned) | 35B totales / 3B activos | no disponible | 259,4 tok/s chat; 261,1 tok/s agente; 73,9 % aceptacion | Apache-2.0 | Hugging Face (zjj1993) |
-| Cabezal v5 (GGUF/Strata) | 35B totales / 3B activos | no disponible | +5 % chat; +10 % agente en oMLX (mejor en Strata con Q4_0) | Apache-2.0 | Hugging Face (zjj1993) |
-
-No se dispone de comparativas con otros modelos de la misma categoria en la informacion proporcionada.
+| Qwen4-35B-A3B-oQ4e-mtp (stock) | 35B totales / 3B activos | no disponible | 244,1 tok/s chat, 230,7 tok/s agente; 70,5 % aceptacion | Apache-2.0 | Hugging Face (mlx-community) |
+| Qwen4-35B-A3B-oQ4e-mtp-ChainTuned (este) | 35B totales / 3B activos | no disponible | 259,4 tok/s chat, 261,1 tok/s agente; 73,9 % aceptacion | Apache-2.0 | Hugging Face (zjj1993) |
+| Qwen4-35B-A3B-MTP-ChainTuned (GGUF/Strata, v5) | 35B totales / 3B activos | no disponible | +5 % chat, +10 % agente (segun autor) | Apache-2.0 | Hugging Face (zjj1993) |
 
 ## Limitaciones y advertencias
 
-- No es un modelo completo: solo contiene dos shards con el cabezal MTP; requiere descargar el checkpoint base en la revision exacta (`1818a053e7a73515b84be7661dd628c4db7e375f`) y sobrescribir los shards.
-- Las mejoras de velocidad estan medidas en un unico hardware (Mac Studio M5 Ultra) y con una configuracion concreta de oMLX; pueden no reproducirse en otros equipos.
-- El cabezal v3 (este) es el mejor para oMLX con proyecciones en 8-bit; en Strata con Q4_0 el autor recomienda el cabezal v5.
-- No hay datos publicados sobre sesgos, alucinacion o calidad multilingue especificos de este checkpoint; hereda las caracteristicas del modelo base.
-- El modelo base requiere Trust Remote Code en oMLX, lo que implica ejecutar codigo del repositorio.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; es un artefacto reciente y poco validado por la comunidad.
+- La cabeza se entreno principalmente en ingles, chino y codigo; en otros idiomas la ganancia puede ser menor y el autor recomienda medir con prompts propios.
+- El repo no es autonomo: solo contiene dos shards con la cabeza MTP; hay que descargar el modelo base en la revision exacta y superponerlos.
+- Requiere Trust Remote Code y MTP activados en oMLX; sin ello no se usa la cabeza ajustada.
+- El formato oQ4e es especifico de MLX/oMLX; para llama.cpp o Strata existe la variante GGUF v5, que mide mejor en proyecciones Q4_0.
+- No cambia la calidad ni las capacidades del modelo base, solo la velocidad de decodificacion especulativa; los riesgos de sesgo y alucinacion son los del modelo Qwen4-35B-A3B original.
+- Repo con 0 descargas y 2 likes en el momento de la consulta; sin pipeline declarado ni idiomas listados en los metadatos.
+- Las cifras de rendimiento provienen de un unico equipo (Mac Studio M5 Ultra) y una unica configuracion de muestreo; no hay datos de otros hardware.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/zjj1993/Qwen4-35B-A3B-oQ4e-mtp-ChainTuned
+- Repo Hugging Face: https://huggingface.co/zjj1993/Qwen4-35B-A3B-oQ4e-mtp-ChainTuned
 - Modelo base: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp
-- Cabezal v3 (referencia): https://huggingface.co/zjj1993/Qwen4-35B-A3B-MTP-ChainTuned
-- Version GGUF/Strata: https://huggingface.co/zjj1993/Qwen4-35B-A3B-MTP-ChainTuned
-- Codigo de conversion y entrenamiento: https://github.com/zengjiajun0623/qwen4-mtp-chaintune
+- Variante GGUF/Strata (v5): https://huggingface.co/zjj1993/Qwen4-35B-A3B-MTP-ChainTuned
+- Codigo de entrenamiento y conversion: https://github.com/zengjiajun0623/qwen4-mtp-chaintune
 - oMLX: https://github.com/jundot/omlx

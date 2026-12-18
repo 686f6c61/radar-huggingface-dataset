@@ -2,83 +2,79 @@
 
 ## Resumen
 
-Prelude 9B es un modelo de lenguaje denso, solo texto, desarrollado por el consorcio OpenEuroLLM, cofinanciado por la Unión Europea. Se trata del primer modelo de una familia y sigue de cerca la arquitectura de Qwen 3, con 9.093.567.488 parámetros totales y entrenamiento de hasta 10 billones de tokens en el supercomputador Leonardo (CINECA). Su entrenamiento cubre 35 idiomas con un fuerte sesgo europeo, además de conjuntos básicos de código y matemáticas.
+Prelude 9B es un modelo de lenguaje denso de tipo texto desarrollado por el consorcio OpenEuroLLM, cofinanciado por la Unión Europea. Se trata del primer modelo de una familia en desarrollo y sigue de cerca la arquitectura de Qwen 3, con 9.093.567.488 parámetros según los metadatos del Hub. El modelo se ha entrenado en el supercomputador Leonardo (CINECA) con hasta 10 billones de tokens procedentes de una mezcla de 35 idiomas, dominada por el inglés, junto con datos básicos de código y matemáticas.
 
-El modelo destaca por su carácter completamente abierto: se publican el modelo base, las variantes intermedias (pre-anneal y post-anneal), los datos de entrenamiento, la configuración de entrenamiento y los resultados de evaluación. Utiliza un tokenizador propio SentencePiece BPE de 262.000 tokens diseñado para tokenizar de forma eficiente todas las lenguas oficiales de la UE y otras lenguas europeas. La licencia es Apache 2.0.
-
-La relevancia actual radica en que Prelude 9B es una pieza clave de la soberanía tecnológica europea en IA: un modelo de gran tamaño entrenado íntegramente en infraestructura europea, con datos y metodología transparentes, que busca ofrecer una alternativa abierta y multilingüe a los modelos dominantes. La versión instruct está en desarrollo (WIP).
+Su relevancia radica en que es un modelo completamente abierto: se publican el modelo base, las variantes de checkpoint, los datos de entrenamiento, la configuración de entrenamiento y los resultados de evaluación bajo licencia Apache 2.0. Además, incorpora un tokenizador propio de 262.000 tokens (SentencePiece BPE) diseñado para los idiomas oficiales de la UE y otras lenguas europeas. El modelo está preparado para extender el contexto de 4.000 a 256.000 tokens mediante entrenamiento adicional, lo que lo hace adecuado para tareas que requieren ventanas largas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, siguiendo de cerca la arquitectura Qwen 3 |
+| Arquitectura | Transformer denso, basado en Qwen 3 |
 | Parametros totales | 9.093.567.488 (9B) |
-| Parametros activos | No es MoE (modelo denso) |
-| Longitud de contexto | Entrenado para extensión de 4k a 256k tokens |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Entrenado para extender de 4k a 256k tokens |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | 35 idiomas (en, es, fr, de, pt, it, pl, el, nl, tr, ro, hu, uk, cs, sv, bg, fi, ca, hr, sk, da, lt, bs, sl, nb, sr, sq, lv, lvs, mk, is, mt, gl, eu, ekk, et, ga, als, nn, ltg) |
+| Idiomas soportados | 35 idiomas europeos: albanés, euskera, bosnio, búlgaro, catalán, croata, checo, danés, neerlandés, inglés, estonio, finés, francés, gallego, alemán, griego, húngaro, islandés, irlandés, italiano, letón, lituano, macedonio, maltés, noruego, polaco, portugués, rumano, serbio, eslovaco, esloveno, español, sueco, turco y ucraniano |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Prelude 9B es un transformer denso que sigue de cerca la arquitectura de Qwen 3. Se entrenó en el supercomputador Leonardo (CINECA) con hasta 10 billones de tokens, con una mezcla de datos dominada por inglés (80% del mix de entrenamiento, incluyendo matemáticas y código) y un 20% de textos en el resto de idiomas. La mezcla incluye datos web, PDFs extraídos, matemáticas, código, wiki, ciencia y datos traducidos automáticamente de la iniciativa MultiSynt.
+Prelude 9B es un transformer denso que sigue la arquitectura de Qwen 3. Se ha entrenado en el supercomputador Leonardo (CINECA) con hasta 10 billones de tokens. La mezcla de datos está dominada por inglés (aproximadamente el 80% del mix de nivel superior incluye textos en inglés, matemáticas y código), mientras que el 20% restante corresponde a textos en los otros idiomas europeos. Los conjuntos de datos que contribuyen al mix son: DCLM (3,5 billones de tokens), Nemotron-CC (2,5 billones), FinePDFs (1,3 billones), HPLT 3.0 (980.000 millones), Multysint/MT (811.000 millones), FinePDFs-edu (284.000 millones), Starcoder (277.000 millones), Olmo-mix (86.000 millones), MegaMath (37.000 millones) y FineMath (11.000 millones). El mix incluye datos web, PDFs extraídos, matemáticas, código, wiki, ciencia y datos traducidos automáticamente de la iniciativa MultiSynt.
 
-Los conjuntos de datos que contribuyen al mix son: DCLM (3,5 billones de tokens), Nemotron-CC (2,5 billones), FinePDFs (1,3 billones), HPLT 3.0 (980 mil millones), Multysint/MT (811 mil millones), FinePDFs-edu (284 mil millones), Starcoder (277 mil millones), Olmo-mix (86 mil millones), MegaMath (37 mil millones) y FineMath (11 mil millones). El modelo fue entrenado para habilitar la extensión de contexto de 4k a 256k tokens. El tokenizador es propio: un SentencePiece BPE de 262.000 tokens diseñado para eficiencia en todas las lenguas oficiales de la UE y otras europeas, con una variante adicional de 131.000 tokens para leyes de escalado. El entrenamiento se realizó de forma abierta, con registros de pérdida y rendimiento en Weights & Biases.
+El modelo utiliza un tokenizador propio de 262.000 tokens (SentencePiece BPE) diseñado para una tokenización eficiente en todos los idiomas oficiales de la UE y otras lenguas europeas; también existe una variante de 131.000 tokens para estudios de leyes de escala. El entrenamiento se ha realizado de forma abierta, con registro de curvas de pérdida y throughput en Weights & Biases. El modelo está diseñado para extender el contexto de 4.000 a 256.000 tokens mediante entrenamiento adicional. No se mencionan en la información disponible detalles sobre RLHF, DPO ni innovaciones técnicas específicas más allá de la extensión de contexto.
 
 ## Capacidades
 
-- Generación de texto en 35 idiomas, con especial cobertura de lenguas europeas.
-- Capacidades básicas de código y matemáticas (entrenado con Starcoder, MegaMath y FineMath).
-- Extensión de contexto entrenada de 4k a 256k tokens.
-- Modelo base: no incluye ajuste por instrucciones ni RLHF (la versión instruct está en desarrollo).
-- Capacidades de razonamiento limitadas al ser un modelo base sin post-entrenamiento de instrucciones.
-- No dispone de visión, audio ni otras modalidades (modelo solo texto).
-- Soporte de tool calling y agentes: no disponible en la versión base.
+- Generación de texto en 35 idiomas europeos, con especial énfasis en inglés y lenguas de la UE.
+- Capacidades básicas de código y matemáticas, según la composición del dataset de entrenamiento.
+- Modelo base (no instruido): no se ha publicado todavía la versión instruct (marcada como WIP).
+- No se dispone de información sobre soporte de tool calling, function calling, agentes o razonamiento multi-paso en la información proporcionada.
+- No se dispone de información sobre capacidades de visión, audio o modo de pensamiento.
+- Extensión de contexto planificada hasta 256.000 tokens.
 
 ## Casos de uso
 
-- Investigación en IA abierta: el modelo sirve como base reproducible para estudiar leyes de escalado, dinámicas de entrenamiento y composición de mezclas de datos, ya que se publican checkpoints intermedios y registros completos de entrenamiento.
-- Desarrollo de modelos ajustados para lenguas europeas de bajos recursos: al cubrir 35 idiomas con un tokenizador específico, se puede hacer fine-tuning para tareas concretas en lenguas como euskera, gaélico, maltés o letón.
-- Generación de texto multilingüe en aplicaciones de contenido: el modelo base puede completar y generar texto coherente en 35 idiomas, útil en pipelines de aumento de datos o generación de borradores.
-- Investigación en extensión de contexto: al estar entrenado para pasar de 4k a 256k tokens, sirve para estudiar técnicas de extensión de ventana y su impacto en tareas de contexto largo.
-- Base para ajuste de instrucciones: el consorcio planea una versión instruct; la versión base permite a equipos externos aplicar sus propios SFT y DPO para dominios específicos.
-- Evaluación comparativa de modelos europeos: con resultados de evaluación públicos (dashboards y scores), se puede usar como referencia en estudios comparativos de rendimiento entre modelos abiertos europeos.
-- Experimentación en matemáticas y código básico: la inclusión de MegaMath, FineMath y Starcoder permite evaluar capacidades incipientes en razonamiento numérico y programación antes de aplicar post-entrenamiento.
+- Investigación y desarrollo de modelos: al ser un modelo completamente abierto con datos, configuración y checkpoints intermedios publicados, es adecuado para estudios de leyes de escala, análisis de datos de entrenamiento y experimentos de fine-tuning reproducible.
+- Fine-tuning para idiomas europeos de bajos recursos: el modelo cubre 35 idiomas con un tokenizador específico de 262.000 tokens, lo que facilita adaptaciones para tareas en euskera, catalán, gallego, maltés, islandés y otras lenguas con menor representación en modelos comerciales.
+- Generación de texto multilingüe en producción: puede integrarse como modelo base para aplicaciones de redacción, resumen y traducción en entornos europeos donde se requiera cumplimiento de licencia Apache 2.0.
+- Procesamiento de documentos largos: con la extensión de contexto prevista hasta 256.000 tokens, es apto para tareas de análisis de PDFs extensos, informes legales o documentación técnica, dado que el mix de entrenamiento incluye FinePDFs.
+- Desarrollo de asistentes conversacionales mediante fine-tuning: aunque no hay versión instruct publicada, el modelo base puede adaptarse con SFT para atención al cliente o asistentes internos en múltiples idiomas europeos.
+- Investigación en tokenización: el tokenizador propio de 262.000 tokens y su variante de 131.000 permiten estudiar el impacto de la tokenización en el rendimiento multilingüe y en las leyes de escala.
+- Reproducibilidad y auditoría de modelos: al publicarse los datos de entrenamiento, los logs de W&B y las evaluaciones, es útil para proyectos que necesitan auditar la procedencia de datos y el comportamiento del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El consorcio mantiene dashboards de evaluación y un conjunto de datos de scores (enlaces en la sección de enlaces), pero los valores concretos no aparecen en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para un modelo denso de 9B en FP16 se requieren aproximadamente 18 GB de VRAM; en cuantización de 8 bits, unos 9-10 GB; en 4 bits, unos 5-6 GB (estimaciones estándar, no datos oficiales).
-- GPU recomendadas: A100 40GB/80GB, H100, L40S para despliegue en producción; RTX 4090 (24 GB) para FP16 en una sola GPU.
-- Cabe en GPU de consumo: sí, en RTX 4090 (FP16) y en GPUs con 8-12 GB si se cuantiza a 8 o 4 bits.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama, TGI y transformers (formato safetensors). No se especifican opciones oficiales en la información disponible.
+- VRAM estimada para inferencia: no se proporciona una estimación oficial. Con 9.093 millones de parámetros, en precisión FP16 se requerirían aproximadamente 18 GB de VRAM; en cuantizaciones de 8 bits, alrededor de 9-10 GB; en 4 bits, unos 5-6 GB (estimaciones orientativas no confirmadas por el autor).
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada oficialmente; por tamaño, cabría en GPUs de consumo de gama alta con cuantización, pero no hay datos del autor.
+- Opciones de despliegue: no disponible en la información proporcionada.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Prelude 9B | 9B (denso) | 256k (entrenado 4k→256k) | Apache 2.0 | Hugging Face (base, pre-anneal, post-anneal) |
-| Qwen 3 8B | ~8B (denso) | 128k | Apache 2.0 | Hugging Face |
-| Llama 3.1 8B | 8B (denso) | 128k | Llama 3.1 Community | Hugging Face |
-| Gemma 2 9B | 9B (denso) | 8k | Gemma Terms | Hugging Face |
+| Prelude 9B | 9,09B | 4k a 256k (extensión) | Apache 2.0 | Hugging Face, datos y checkpoints abiertos |
+| Qwen 3 (arquitectura de referencia) | No disponible | No disponible | No disponible | No disponible |
+| Alternativas de 9B | No disponible | No disponible | No disponible | No disponible |
 
-Nota: los datos de contexto y licencia de los modelos comparables son de conocimiento general; el rendimiento comparativo no está disponible en la información proporcionada. Prelude 9B se distingue por su cobertura de 35 idiomas europeos y su transparencia total (datos, checkpoints y logs abiertos), frente a modelos con menos idiomas o licencias más restrictivas.
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa rigurosa con modelos concretos de la misma categoría. La arquitectura sigue a Qwen 3, pero no se han facilitado parámetros, contexto ni licencia de esa familia en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable ni mantiene conversaciones multi-turno sin post-entrenamiento.
-- Riesgo de alucinación inherente a los modelos de lenguaje; mayor en un modelo base sin RLHF.
-- Sesgos conocidos: la mezcla de datos está dominada por inglés (80%), lo que puede infrarepresentar matices culturales y lingüísticos de las lenguas europeas minoritarias.
-- Limitaciones de idioma: aunque cubre 35 idiomas, el rendimiento en lenguas de bajos recursos (p. ej., euskera, gaélico, maltés) será previsiblemente inferior al inglés.
-- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones significativas, pero el modelo base no está optimizado para producción directa.
-- Caveat para producción: la versión instruct está en desarrollo (WIP); para aplicaciones reales se recomienda esperar a esa versión o aplicar un ajuste propio.
-- El tamaño del repositorio (9622,2 GB) indica que incluye múltiples checkpoints y artefactos; la descarga completa no es práctica para inferencia, hay que seleccionar los archivos necesarios.
+- Es un modelo base, no instruido: no está optimizado para seguir instrucciones ni para conversación directa; la versión instruct está marcada como trabajo en curso.
+- Sesgos conocidos: el mix de entrenamiento está dominado por inglés (aproximadamente 80% del mix de nivel superior), lo que puede infrarepresentar idiomas europeos minoritarios en el rendimiento efectivo.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de tasas de alucinación en la información disponible.
+- Limitaciones de contexto: la extensión a 256.000 tokens está planificada mediante entrenamiento adicional; no se confirma que esté completada en la versión publicada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin restricciones copyleft; no obstante, deben revisarse las licencias de los datasets de entrenamiento subyacentes (DCLM, Nemotron-CC, HPLT, etc.) para usos concretos.
+- Caveat para producción: al no existir versión instruct ni benchmarks publicados, no se recomienda su despliegue directo en producción sin fine-tuning y evaluación previa.
+- El tamaño del repositorio (9622,2 GB) indica que incluye múltiples checkpoints y artefactos, no solo los pesos finales.
 
 ## Enlaces
 
@@ -87,14 +83,14 @@ Nota: los datos de contexto y licencia de los modelos comparables son de conocim
 - Checkpoint pre-anneal: https://huggingface.co/openeurollm/prelude-base/tree/pre-anneal
 - Checkpoint post-anneal: https://huggingface.co/openeurollm/prelude-base/tree/post-anneal
 - Tokenizador: https://huggingface.co/openeurollm/tokenizer-256k
-- Seguimiento de progreso OpenEuroLLM: https://huggingface.co/spaces/openeurollm/oellm_progress
-- Código y logs de entrenamiento: https://github.com/OpenEuroLLM/oellm-autoexp/
-- Ejecución en Weights & Biases: https://wandb.ai/openeurollm-project/baby_9b_dense
-- Recolección de datos de entrenamiento: https://github.com/OpenEuroLLM/training-data-collection/tree/main/baby
+- Seguimiento de progreso: https://huggingface.co/spaces/openeurollm/oellm_progress
+- Código y logs: https://github.com/OpenEuroLLM/oellm-autoexp/
+- Run de W&B: https://wandb.ai/openeurollm-project/baby_9b_dense
+- Datos de entrenamiento: https://github.com/OpenEuroLLM/training-data-collection/tree/main/baby
 - Empaquetador de datos: https://github.com/OpenEuroLLM/training-data-packer/
 - Visualizaciones de datos: https://openeurollm.eu/prelude/data/collection
 - Dashboards de evaluación: https://huggingface.co/spaces/openeurollm/prelude-evaluations
-- Scores de evaluación: https://huggingface.co/datasets/openeurollm/prelude-base-eval-scores
+- Puntuaciones de evaluación: https://huggingface.co/datasets/openeurollm/prelude-base-eval-scores
 - Herramienta de evaluación: https://github.com/OpenEuroLLM/oellm-eval/
 - JudgeArena: https://github.com/OpenEuroLLM/JudgeArena
 - Visualización de evaluaciones: https://openeurollm.eu/prelude/evals/base

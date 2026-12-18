@@ -2,100 +2,98 @@
 
 ## Resumen
 
-Nemotron-3-Diarization-ONNX es una conversión a formato ONNX del modelo nvidia/Nemotron-3-Diarization, un sistema de diarización de hablantes (identificación de quién habla en cada momento de un audio) desarrollado originalmente por NVIDIA. El repositorio lo mantiene el usuario Younicorn y publica los grafos ONNX en múltiples precisiones (fp16, int16, int8, q4f16, q8 y q8f16) junto con sus pesos externos, de modo que cualquier programa compatible con ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlos directamente.
+Nemotron-3-Diarization-ONNX es la exportación a formato ONNX del modelo nvidia/Nemotron-3-Diarization, un sistema de diarización de hablantes y clasificación de tramas de audio basado en una arquitectura Streaming Sortformer. Lo publica el usuario Younicorn, no NVIDIA, y su aportación consiste en ofrecer todos los grafos ONNX en distintas precisiones (fp16, q8f16, int16, int8, q8 y q4f16) dentro de un único repositorio de 0,7 GB, con los pesos externos en ficheros `*.onnx_data`.
 
-El modelo base es propiedad de NVIDIA y la conversión no introduce cambios algorítmicos: se limita a exportar y cuantizar los grafos para su despliegue en distintos entornos (GPU con CUDA, CPU, WebGPU, WASM, NPU, WebNN o TensorRT). La relevancia de esta versión radica en que reduce el tamaño de los artefactos a entre 58 MB y 199 MB según la precisión, con una fidelidad respecto al grafo float32 de referencia entre 0,931 y 1,000, lo que facilita la integración en aplicaciones de transcripción y análisis de reuniones sin depender de PyTorch.
+El modelo resuelve dos tareas relacionadas: la detección de actividad de voz (VAD) y el etiquetado de hablantes (speaker tagging) en flujos de audio, con capacidad de procesamiento en streaming gracias al componente Sortformer. Al estar en ONNX, puede ejecutarse desde cualquier runtime compatible (Python, C++, C#, transformers.js) y también en navegador mediante onnxruntime-web 1.30 o superior con WebGPU o WASM.
 
-El repositorio ocupa 0,7 GB y no incluye los grafos float32 de referencia, que no se publican. La licencia es openmdw-1.1, heredada del modelo base de NVIDIA.
+Su relevancia actual radica en la disponibilidad de variantes cuantizadas muy ligeras (desde 58 MB en q4f16) que permiten desplegar diarización en CPU, NPU o incluso en el navegador, manteniendo una fidelidad alta respecto al grafo float32 de referencia (coseno de 0,991 a 1,000 en casi todas las precisiones).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (grafo ONNX derivado de nvidia/Nemotron-3-Diarization) |
+| Arquitectura | Streaming Sortformer (clasificacion de tramas de audio para diarizacion y VAD) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, int16 (A16W8), int8 (W8A8), q4f16, q8 (int8 dinamico), q8f16 |
-| Idiomas soportados | no disponible |
-| Licencia | openmdw-1.1 (licencia "other" con license_name openmdw-1.1) |
+| Tipos de cuantizacion | fp16, q8f16, int16 (A16W8), int8 (W8A8), q8 (int8 dinamico), q4f16 |
+| Idiomas soportados | no disponible (modelo de audio, independiente del idioma) |
+| Licencia | openmdw-1.1 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
-
-Tabla de precisiones publicada por el autor (medida en una RTX 4070 Ti de 12 GB e Intel i7-8700K con ONNX Runtime 1.29):
-
-| Precision | Tamano | Ejecuta en | Fidelidad a float32 | Velocidad | Memoria |
-|---|---|---|---|---|---|
-| fp16 | 199 MB | GPU, CPU, WebGPU, WASM | 1,000 | 84,7 runs/s (GPU) | 409 MB |
-| int16 | 105 MB | NPU, CPU, WebNN, WASM | 0,999 | no disponible | no disponible |
-| int8 | 105 MB | NPU, TensorRT, CPU, WebNN, WASM | 0,998 | 22,6 runs/s | 131 MB |
-| q4f16 | 58 MB | GPU, CPU, WebGPU, WASM | 0,931 | 75,8 runs/s (GPU) | 277 MB |
-| q8 | 101 MB | CPU, WASM | 0,991 | 21,8 runs/s | 120 MB |
-| q8f16 | 107 MB | GPU, CPU, WASM | 1,000 | 74,2 runs/s (GPU) | 323 MB |
 
 ## Arquitectura y entrenamiento
 
-La model card de esta conversión no describe la arquitectura interna del modelo base: solo indica que se trata de grafos ONNX exportados desde nvidia/Nemotron-3-Diarization, con pesos externos almacenados junto a cada archivo `.onnx`. No se proporcionan datos sobre el tipo de red (transformer, SSM, híbrida u otra), el número de parámetros, el volumen de datos de entrenamiento ni si hubo etapas de ajuste fino o alineación.
+El modelo base nvidia/Nemotron-3-Diarization emplea una arquitectura Streaming Sortformer orientada a la clasificacion de tramas de audio, con etiquetas que indican `audio-frame-classification`, `speaker-diarization`, `streaming-sortformer`, `speaker-tagging` y `voice-activity-detection`. El pipeline declarado en Hugging Face es `voice-activity-detection`. No se dispone de informacion sobre el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens de audio procesados ni si se aplicaron tecnicas de ajuste fino como RLHF o DPO.
 
-La innovación técnica destacable de este repositorio es la publicación sistemática de varias precisiones cuantizadas con métricas de fidelidad frente al grafo float32 de referencia (similitud coseno sobre entradas reales), junto con requisitos de memoria y velocidad medidos en hardware concreto. Las variantes que perdían calidad o no aportaban ventaja fueron eliminadas y no se listan. Los grafos float32 no se publican.
+La aportacion concreta de esta ficha (el repositorio de Younicorn) es la exportacion a ONNX de todos los componentes del modelo en seis precisiones, con pesos externos separados. Segun la model card, las variantes que perdian calidad o no aportaban nada fueron eliminadas, y los grafos float32 de referencia no se publican. La fidelidad se mide como similitud coseno frente a las salidas del grafo float32 sobre entradas reales.
 
 ## Capacidades
 
-- Diarización de hablantes: identificación de qué hablante interviene en cada segmento de un audio.
-- Ejecución multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, WASM, WebNN, NPU y TensorRT según la precisión elegida.
-- Despliegue en GPU con CUDA (precisiones fp16, q4f16, q8f16) y en CPU (int8, q8, int16, fp16).
-- Cuantización configurable con distintos compromisos entre tamaño, velocidad y fidelidad.
-- No se documentan capacidades de generación de texto, razonamiento, código, visión, tool calling, agentes ni modo de pensamiento, dado que el modelo es específicamente de diarización de audio.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Deteccion de actividad de voz (VAD) sobre flujos de audio.
+- Diarizacion de hablantes: identificacion de quien habla en cada segmento.
+- Etiquetado de hablantes (speaker tagging) en tiempo real o en streaming.
+- Clasificacion de tramas de audio mediante el componente Streaming Sortformer.
+- Ejecucion en multiples entornos: GPU (CUDA), CPU, NPU, WebGPU y WASM.
+- Compatibilidad con cualquier programa ONNX Runtime (Python, C++, C#, transformers.js).
+- Ejecucion en navegador con onnxruntime-web 1.30 o superior.
+- No se documentan capacidades de generacion de texto, codigo, vision ni tool calling, al tratarse de un modelo de audio.
 
 ## Casos de uso
 
-- Transcripción de reuniones con etiquetado de hablantes: el modelo asigna cada segmento de audio a un hablante, lo que permite generar actas o transcripciones diferenciadas por participante en herramientas de videoconferencia.
-- Análisis de llamadas de atención al cliente: al separar agente y cliente en grabaciones, se pueden calcular métricas como tiempos de habla, interrupciones o silencios por rol.
-- Subtitulado y postproducción de audio: la diarización permite etiquetar entrevistas, pódcasts o debates antes de aplicar correcciones o edición por voz.
-- Sistemas de búsqueda sobre archivos de audio: al asociar segmentos a hablantes, se habilita la búsqueda por persona dentro de un archivo histórico de grabaciones.
-- Despliegue en navegador o dispositivos sin GPU: las precisiones q8, int8 y fp16 con WASM o WebGPU permiten ejecutar la diarización en clientes ligeros o en el propio navegador.
-- Integración en pipelines de datos con ONNX Runtime: al cargar los grafos directamente desde Python, C++ o C#, se puede encadenar la diarización con modelos de reconocimiento automático del habla en un mismo proceso.
-- Procesamiento en NPU o TensorRT: la precisión int8 está orientada a aceleradores especializados y a TensorRT, útil en entornos de borde con requisitos de latencia estrictos.
+- Transcripcion de reuniones con separacion de interlocutores: el modelo etiqueta cada tramo de audio con el hablante correspondiente, lo que permite asociar cada frase transcrita a su interlocutor en actas y resumenes automaticos.
+- Subtitulado y analisis de llamadas de atencion al cliente: al detectar turnos de habla y pausas, se puede medir tiempos de respuesta del agente, solapamientos y silencios en grabaciones de call center.
+- Procesamiento en el navegador de grabaciones de voz: gracias a las variantes q8f16 y fp16 con WebGPU/WASM, una aplicacion web puede diarizar audio localmente sin enviar datos a servidores, util en entornos con requisitos de privacidad.
+- Sistemas de videoconferencia con indicacion de hablante activo: el streaming Sortformer permite marcar en tiempo real que participante esta hablando, con latencia baja en GPU (hasta 84,7 ejecuciones por segundo en fp16).
+- Indexacion y busqueda de archivos de audio: al etiquetar hablantes y segmentos de voz, se pueden construir indices que permitan buscar "quien dijo que" en grabaciones de podcasts, entrevistas o archivos historicos.
+- Despliegue en dispositivos con recursos limitados: las variantes int8 (105 MB, 22,6 ejecuciones por segundo en CPU) y q8 (101 MB) permiten ejecutar diarizacion en equipos sin GPU o en NPU, con un consumo de memoria de 120-131 MB.
+- Analisis forense o de compliance de grabaciones: la combinacion de VAD y etiquetado de hablantes facilita localizar intervenciones concretas y verificar la presencia de determinados hablantes en un audio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad de diarización (por ejemplo, tasas de error de diarización) en la información disponible. El autor solo publica métricas de fidelidad frente al grafo float32 y de rendimiento de ejecución:
+La model card proporciona metricas de fidelidad, velocidad y memoria medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. No se publican resultados de benchmarks academicos (MMLU, HumanEval, DER, etc.) en la informacion disponible.
 
-| Precision | Fidelidad (similitud coseno) | Velocidad | Memoria |
-|---|---|---|---|
-| fp16 | 1,000 | 84,7 runs/s (GPU) | 409 MB |
-| int16 | 0,999 | no disponible | no disponible |
-| int8 | 0,998 | 22,6 runs/s | 131 MB |
-| q4f16 | 0,931 | 75,8 runs/s (GPU) | 277 MB |
-| q8 | 0,991 | 21,8 runs/s | 120 MB |
-| q8f16 | 1,000 | 74,2 runs/s (GPU) | 323 MB |
+| Precision | Tamano | Ejecuta en | Fidelidad (coseno vs float32) | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 199 MB | GPU, CPU, WebGPU, WASM | 1.000 | 84,7 runs/s (GPU) | 409 MB |
+| q8f16 | 107 MB | GPU, CPU, WebGPU, WASM | 1.000 | 74,2 runs/s (GPU) | 323 MB |
+| int16 | 105 MB | NPU, CPU, WebNN, WASM | 0.999 | no disponible | no disponible |
+| int8 | 105 MB | NPU, TensorRT, CPU, WebNN, WASM | 0.998 | 22,6 runs/s (CPU) | 131 MB |
+| q8 | 101 MB | CPU, WASM | 0.991 | 21,8 runs/s | 120 MB |
+| q4f16 | 58 MB | GPU, CPU, WebGPU, WASM | 0.931 | 75,8 runs/s (GPU) | 277 MB |
 
-Las mediciones se realizaron en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. Una ejecución ("run") corresponde a una llamada de todos los componentes sobre entradas grabadas.
+Una ejecucion corresponde a una llamada de todos los componentes sobre entradas grabadas. La memoria indicada es la del proceso con carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: entre 120 MB (q8) y 409 MB (fp16) en carga ligera según las mediciones del autor; un lote mayor o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
-- GPU recomendadas: el autor midió con una RTX 4070 Ti de 12 GB; por el tamaño de los artefactos, cualquier GPU con CUDA y al menos 1 GB de VRAM libre debería poder ejecutar las precisiones para GPU (fp16, q4f16, q8f16).
-- Cabe en GPU de consumo: sí, con amplio margen, dado que el mayor artefacto pesa 199 MB y la memoria medida no supera 409 MB.
-- Opciones de despliegue: ONNX Runtime en Python, C++, C#, transformers.js, WebGPU, WASM, WebNN, NPU y TensorRT.
-- Latencia y throughput: 84,7 runs/s en GPU con fp16, 75,8 runs/s con q4f16, 74,2 runs/s con q8f16, 22,6 runs/s con int8 y 21,8 runs/s con q8 (medidos en el hardware indicado).
+- VRAM estimada para inferencia: entre 120 MB (q8 en CPU) y 409 MB (fp16 en GPU) de memoria de proceso en carga ligera, segun la tabla de la model card.
+- GPU recomendadas: la medicion de referencia se hizo en una NVIDIA RTX 4070 Ti (12 GB); cualquier GPU con soporte CUDA puede ejecutar las variantes fp16, q8f16 y q4f16. Las variantes int8 e int16 estan pensadas para NPU, TensorRT, CPU, WebNN y WASM.
+- Cabe en GPU de consumo: si, la RTX 4070 Ti es una GPU de consumo y ejecuta fp16 a 84,7 runs/s con 409 MB. Las variantes cuantizadas caben en cualquier GPU moderna.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), onnxruntime-web 1.30 o superior para navegador (WebGPU y WASM), TensorRT y WebNN para las variantes int8/int16, NPU para int8 e int16.
+- Latencia y throughput estimados: 84,7 runs/s en GPU con fp16, 74,2 runs/s con q8f16, 75,8 runs/s con q4f16, y 22,6 runs/s en CPU con int8, 21,8 runs/s con q8. No se midieron velocidades para int16.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia, el modelo base nvidia/Nemotron-3-Diarization es el origen de esta conversión, pero no se han incluido sus especificaciones ni las de alternativas de diarización en la información disponible.
+No se dispone en la informacion proporcionada de datos de modelos comparables (parametros, contexto, rendimiento, licencia y disponibilidad) para realizar una comparativa fiable. La model card no cita alternativas ni publica comparaciones frente a otros sistemas de diarizacion.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nemotron-3-Diarization-ONNX | no disponible | no disponible | fidelidad 0,931-1,000 vs float32; 84,7 runs/s en GPU (fp16) | openmdw-1.1 | Hugging Face (Younicorn) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, tasas de error de diarización ni comportamiento en condiciones acústicas adversas.
-- No se publican los grafos float32 de referencia, por lo que no es posible reproducir la comparación de fidelidad desde este repositorio.
-- La precisión q4f16 reduce la fidelidad a 0,931, un descenso notable frente al resto de precisiones; conviene evaluarla en el caso de uso concreto antes de adoptarla.
-- La licencia openmdw-1.1 es la del modelo base de NVIDIA; deben revisarse sus términos para uso comercial, ya que la model card solo enlaza a la licencia del modelo original.
-- No se indican idiomas soportados ni longitud de contexto, datos relevantes si se va a procesar audio en varios idiomas o segmentos muy largos.
-- El repositorio tiene muy pocas descargas (34) y ningún "like", por lo que no hay evidencia comunitaria de uso en producción.
-- El autor advierte que las mediciones de memoria corresponden a carga ligera y que un lote mayor o la configuración por defecto de ONNX Runtime consumen más recursos.
+- Se trata de un modelo de audio (diarizacion y VAD), no de un modelo de lenguaje: no genera texto, codigo ni razonamiento.
+- No se documentan sesgos conocidos, pero al ser un modelo de audio entrenado por NVIDIA, puede heredar sesgos del dataset de entrenamiento no descritos en la model card.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, aunque el etiquetado de hablantes puede producir errores de asignacion en audios con solapamiento de voces, ruido o hablantes con timbres similares; no se cuantifica la tasa de error de diarizacion (DER) en la informacion disponible.
+- Limitaciones de contexto o idioma: no se especifica la duracion maxima de audio procesable ni si el modelo es independiente del idioma; los idiomas soportados figuran como no disponibles.
+- Restricciones de licencia: la licencia openmdw-1.1 es la del modelo base nvidia/Nemotron-3-Diarization; el uso comercial y las condiciones concretas deben consultarse en el enlace de licencia del modelo base, ya que no se detallan en esta ficha.
+- En navegador, la implementacion WebGPU de onnxruntime-web 1.30 o superior es necesaria: la importacion antigua de onnxruntime-web no carga las capas de 8 bits (q8f16) y algunas variantes fp16 producen salidas incorrectas.
+- La variante q4f16 reduce la fidelidad a 0,931, por lo que puede no ser adecuada en aplicaciones sensibles a la precision del etiquetado.
+- El repositorio es una exportacion de terceros (Younicorn), no oficial de NVIDIA; conviene validar las salidas frente al modelo base antes de usarlo en produccion.
+- Los grafos float32 de referencia no se publican, por lo que la fidelidad solo puede comprobarse frente a las metricas declaradas por el autor.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/Nemotron-3-Diarization-ONNX
 - Modelo base: https://huggingface.co/nvidia/Nemotron-3-Diarization
-- Licencia (enlace indicado en la model card): https://huggingface.co/nvidia/Nemotron-3-Diarization
+- Licencia openmdw-1.1: https://huggingface.co/nvidia/Nemotron-3-Diarization

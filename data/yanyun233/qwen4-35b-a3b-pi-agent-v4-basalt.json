@@ -54,5 +54,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Compare Cheap Flights & Book Airline Tickets to Everywhere",
+      "url": "https://www.skyscanner.net/?msockid=258f542f237b617a1ebb4c1c22b76042",
+      "snippet": "Compare cheap flight prices from all major airlines and travel agents, and find the cheapest tickets to all your favourite destinations. …"
+    }
+  ]
 }

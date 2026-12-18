@@ -2,107 +2,97 @@
 
 ## Resumen
 
-`naiss-se/hemma-prelude-9b-v0.4` es un modelo de generacion de texto de 9.093.567.488 parametros (~9B) desarrollado por NAISS y Renaissance Labs como parte de la serie Hemma de post-entrenamiento en sueco. Se construye sobre el modelo base `openeurollm/prelude-long` (pre-entrenado en LUMI) y se especializa en redaccion en sueco natural e idiomatico, estilo *klarspråk* (lenguaje claro administrativo) y resumen, con soporte secundario de ingles.
+`naiss-se/hemma-prelude-9b-v0.4` es un modelo de lenguaje de 9.093.567.488 parámetros (aproximadamente 9B) especializado en escritura, *klarspråk* (lenguaje claro administrativo sueco) y resumen en sueco. Lo desarrollan NAISS y Renaissance Labs como parte de la serie Hemma de post-entrenamiento para modelos suecos, y se construye sobre el modelo base `openeurollm/prelude-long`, preentrenado en LUMI.
 
-El modelo resuelve un problema concreto: la falta de modelos soberanos europeos de tamano medio con alta calidad de prosa en sueco y sin contaminacion de otros idiomas (CJK, ingles) en generacion abierta. Su tokenizador es el mas eficiente de la serie Hemma sobre prosa sueca (1,675 tokens/palabra), lo que permite inferencia rapida y con poca memoria en una sola GPU de 24 GB o en un Apple Silicon de 32 GB.
+El modelo resuelve un problema concreto: la falta de modelos compactos con calidad idiomática alta en sueco para comunicación ciudadana, textos administrativos y prosa abierta, sin contaminación de otros idiomas (CJK o inglés). Con una eficiencia de tokenizador de 1,675 tokens por palabra en prosa sueca, permite inferencia local rápida en una sola GPU de 24 GB o en un equipo Apple Silicon de 32 GB.
 
-Es relevante ahora porque combina licencia Apache-2.0 sin restricciones, procedencia europea verificable (datos CC0/PSI y pre-entrenamiento en LUMI) y un pipeline de post-entrenamiento documentado con SFT, DPO, RLVR y GRPO, con mejoras medidas sobre el base en AstridEval (+1,60 pp) y StructProxy (+8,1 pp).
+Es relevante ahora porque combina procedencia europea completa, licencia Apache-2.0 sin restricciones y un pipeline de post-entrenamiento documentado (SFT, DPO, RLVR y GRPO) con ganancias medibles sobre el modelo base en evaluaciones internas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer (familia Qwen3, segun tags del Hub) |
-| Parametros totales | 9.093.567.488 (~9B) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros totales | 9.093.567.488 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo en safetensors BF16; 18,2 GB) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, BF16 en evaluacion) |
 | Idiomas soportados | sueco (sv), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de ~9B parametros de la familia Qwen3 (segun los tags del Hub), afinado sobre `openeurollm/prelude-long`, un modelo pre-entrenado en el superordenador LUMI. El post-entrenamiento se realizo en la serie Hemma con un pipeline escalonado que incluye SFT, DPO, RLVR y GRPO, segun los tags y la model card. Los datos de post-entrenamiento proceden exclusivamente de fuentes abiertamente licenciadas o de dominio publico sueco (CC0 / PSI).
+El modelo parte de `openeurollm/prelude-long`, un modelo preentrenado en el superordenador LUMI, y se post-entrena mediante una combinacion de SFT, DPO, RLVR (aprendizaje por refuerzo con recompensa verificable) y GRPO, segun los tags y la model card. La arquitectura corresponde a la familia Qwen3, con 9.093.567.488 parametros totales y un tamano de repositorio de 18,2 GB.
 
-La model card menciona un articulo tecnico titulado "Hemma: Direct Verifiable Reinforcement Learning and Sovereign Post-Training for Swedish Language Models" y un segundo documento "Kolla Snabbt" sobre evaluacion rapida. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni innovaciones de inferencia como decodificacion especulativa o atencion lineal. La evaluacion se realizo internamente en Berzelius en BF16 y no ha sido verificada de forma independiente en un leaderboard externo ni mediante evaluacion humana ciega.
+El post-entrenamiento se realizo exclusivamente sobre datos con licencia abierta o de dominio publico sueco (CC0 / PSI). La model card destaca una mejora de +1,60 puntos porcentuales en AstridEval (1.330 tareas) respecto al modelo base, y de +8,1 puntos porcentuales en StructProxy (de 41,3% a 49,4%). No se especifica el numero de tokens de entrenamiento ni la composicion detallada del dataset.
 
 ## Capacidades
 
-- Generacion de texto en sueco natural e idiomatico, con prosa abierta, ensayos y textos reflexivos.
-- Redaccion *klarspråk*: reescritura de textos administrativos y burocraticos a lenguaje claro.
-- Resumen, incluido resumen con restricciones exactas de longitud (por ejemplo, dos frases).
-- Comunicacion ciudadana e informacion para pacientes.
-- Generacion en ingles como idioma secundario.
-- Sin contaminacion observable de CJK o ingles en generacion abierta en sueco (segun la model card).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
+- Generacion de texto en sueco con prosa natural e idiomatica, sin contaminacion de CJK ni ingles en textos abiertos.
+- Escritura reflexiva y ensayistica en sueco (ensayos, reflexiones, comunicacion ciudadana, informacion a pacientes).
+- Reescritura a *klarspråk*: conversion de texto administrativo burocratico a lenguaje claro y amable.
+- Resumen con control de longitud (la model card muestra un ejemplo de resumen exacto en dos frases).
+- Conversacion multi-turno (tag `conversational`).
+- Capacidades en ingles (tag `en`), aunque el foco principal es el sueco.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Redaccion administrativa publica: reescritura de textos de organismos a *klarspråk* en dos o tres frases, como muestra el ejemplo de la model card con una carta de requerimiento de documentacion. Adecuado por su entrenamiento especifico en lenguaje claro sueco.
-- Comunicacion con ciudadanos: generacion de cartas, avisos y respuestas a ciudadanos con tono calido y claro, aprovechando la prosa idiomatica del modelo.
-- Informacion para pacientes: redaccion de folletos y explicaciones sanitarias en sueco comprensible, con control de longitud mediante prompts.
-- Resumen de documentos: sintesis de informes o actas con restricciones de numero de frases, util en flujos de tramitacion.
-- Generacion de contenido editorial en sueco: ensayos, reflexiones y articulos de 120-160 palabras con rango de longitud controlado, como demuestra el ejemplo de la model card.
-- Asistente de escritura local: despliegue en una estacion de trabajo con GPU de 24 GB o Apple Silicon de 32 GB para asistencia de redaccion sin salida de datos a la nube, gracias a su eficiencia de tokenizador (1,675 tokens/palabra) y licencia Apache-2.0.
-- Traduccion y adaptacion ingles-sueco: generacion en ambos idiomas soportados para borradores y adaptaciones, aunque sin garantias de calidad de traduccion documentadas.
+- Reescritura de textos administrativos a *klarspråk*: el modelo convierte comunicaciones de organismos publicos suecos a lenguaje claro y directo, como demuestra el ejemplo de la model card que reduce un parrafo burocratico a dos frases comprensibles.
+- Comunicacion ciudadana automatizada: generacion de cartas, avisos y respuestas a ciudadanos en sueco natural y calido, adecuado para ayuntamientos y agencias publicas que necesitan tono cercano sin perder precision.
+- Informacion a pacientes: redaccion de textos divulgativos sanitarios en sueco claro, aprovechando la capacidad de prosa natural y el control de longitud.
+- Resumen de documentos con longitud controlada: la model card muestra resumenes exactos en dos frases, util para resumir actas, informes o correspondencia administrativa.
+- Generacion de contenido editorial en sueco: ensayos, reflexiones y articulos de opinion con calidad idiomatica alta y sin mezcla de idiomas, gracias a la eficiencia del tokenizador (1,675 tokens/palabra).
+- Inferencia local soberana: despliegue en una sola GPU de 24 GB o Apple Silicon de 32 GB para organizaciones que requieren procesamiento de datos en local con licencia Apache-2.0 sin restricciones.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones internas en Berzelius (BF16), no verificadas externamente:
+La model card indica que todas las puntuaciones se midieron internamente en Berzelius (BF16) y no han sido verificadas de forma independiente en un leaderboard externo ni mediante evaluacion humana ciega.
 
-| Metrica | Resultado |
-|---|---|
-| AstridEval (1.330 tareas) | +1,60 pp sobre `openeurollm/prelude-long` (jueces cross-family) |
-| StructProxy | 41,3% -> 49,4% (+8,1 pp sobre el base) |
-| Eficiencia de tokenizador (prosa sueca) | 1,675 tokens/palabra |
-
-Comparacion de eficiencia de tokenizador citada en la model card:
-
-| Modelo | Tokens/palabra (sueco) |
-|---|---|
-| hemma-prelude-9b-v0.4 | 1,675 |
-| Inkling-2-Mini | 1,937 |
-| Gemma-4-12B | 1,962 |
-| Qwen4-35B-A3B | 2,005 |
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| AstridEval (1.330 tareas) | +1,60 pp sobre `openeurollm/prelude-long` | Mejora respecto al base, con jueces de distintas familias |
+| StructProxy | 49,4% (desde 41,3% del base) | +8,1 pp |
+| Eficiencia de tokenizador (sueco) | 1,675 tokens/palabra | Frente a Inkling-2-Mini (1,937), Gemma-4-12B (1,962), Qwen4-35B-A3B (2,005) |
 
 No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~18 GB en BF16 (repo de 18,2 GB); no se documentan pesos cuantizados en el repo, aunque al ser un transformer de ~9B cabria esperar ~5-6 GB en 4 bits y ~10 GB en 8 bits si se generan cuantizaciones (no confirmado en la informacion disponible).
-- GPU recomendadas: una sola GPU de 24 GB (por ejemplo, RTX 4090 o A10G) en BF16, segun la model card; tambien H100/A100 para mayor throughput.
-- Cabe en consumer GPU: si, en GPUs de 24 GB en BF16; en Apple Silicon de 32 GB.
-- Opciones de despliegue: vLLM (usado en los ejemplos de la model card), transformers, text-generation-inference (tag en el Hub) y endpoints compatibles. No se menciona llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles. La model card destaca inferencia rapida y bajo consumo de memoria derivados de la eficiencia del tokenizador, sin cifras.
+- VRAM estimada para inferencia en BF16: aproximadamente 18 GB para los pesos (9,09B parametros), mas overhead de activaciones y KV cache; encaja en una GPU de 24 GB.
+- En cuantizacion de 8 bits: aproximadamente 9-10 GB; en 4 bits: aproximadamente 5-6 GB (estimaciones segun el numero de parametros, no publicadas por el autor).
+- GPU recomendadas: una sola GPU de 24 GB (por ejemplo RTX 4090 o A10G) para BF16; GPUs de 16 GB o menos requieren cuantizacion.
+- Cabe en Apple Silicon de 32 GB segun la model card.
+- Opciones de despliegue: vLLM (usado por el autor en BF16 con `temperature=0.3`, `max_tokens=768`), transformers, text-generation-inference (tag `text-generation-inference`) y endpoints compatibles.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hemma-prelude-9b-v0.4 | ~9B | no disponible | +1,60 pp AstridEval sobre base; 1,675 tok/palabra | Apache-2.0 | Hugging Face (268 descargas) |
-| openeurollm/prelude-long (base) | no disponible | no disponible | referencia de comparacion | no disponible | Hugging Face |
-| Inkling-2-Mini | no disponible | no disponible | 1,937 tok/palabra en sueco | no disponible | no disponible |
-| Gemma-4-12B | ~12B | no disponible | 1,962 tok/palabra en sueco | no disponible | no disponible |
-| Qwen4-35B-A3B | ~35B (MoE, 3B activos segun nombre) | no disponible | 2,005 tok/palabra en sueco | no disponible | no disponible |
+| hemma-prelude-9b-v0.4 | 9,09B | no disponible | +1,60 pp AstridEval sobre base; 49,4% StructProxy | Apache-2.0 | Hugging Face |
+| openeurollm/prelude-long (base) | no disponible | no disponible | Referencia base | no disponible | Hugging Face |
+| Inkling-2-Mini | no disponible | no disponible | Tokenizador 1,937 tokens/palabra en sueco | no disponible | no disponible |
+| Gemma-4-12B | 12B (segun nombre) | no disponible | Tokenizador 1,962 tokens/palabra en sueco | no disponible | no disponible |
+| Qwen4-35B-A3B | 35B (MoE, segun nombre) | no disponible | Tokenizador 2,005 tokens/palabra en sueco | no disponible | no disponible |
 
-La comparativa se limita a la eficiencia de tokenizador publicada en la model card; no hay datos de benchmarks comparativos con estos modelos en la informacion disponible.
+La comparativa se limita a los datos de eficiencia de tokenizador citados en la model card; no hay datos de benchmarks comparativos entre estos modelos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Evaluacion no independiente: todas las puntuaciones son internas en Berzelius (BF16) y no han pasado por leaderboard externo ni evaluacion humana ciega.
-- Cobertura linguistica limitada a sueco e ingles; no se garantiza calidad en otros idiomas.
-- Longitud de contexto no documentada; no se debe asumir una ventana concreta sin verificarla.
-- Riesgo de alucinacion no cuantificado; como modelo de generacion abierta, puede producir afirmaciones incorrectas en tareas factuales.
-- Sesgos no documentados en la informacion disponible.
-- Sin soporte documentado de tool calling, agentes, vision ni modo de razonamiento; no es adecuado para tareas que requieran esas capacidades sin verificacion previa.
-- Licencia Apache-2.0 sin restricciones para uso comercial, pero la procedencia de datos de post-entrenamiento (CC0/PSI) es una afirmacion del autor no verificada de forma independiente.
-- El modelo esta orientado a redaccion y comunicacion en sueco; para derecho administrativo complejo o tool calling, la propia model card remite a modelos mayores de la familia Hemma.
+- Las puntuaciones de benchmark son internas y no han sido verificadas de forma independiente ni mediante evaluacion humana ciega.
+- El foco es el sueco; el soporte de ingles existe pero no esta cuantificado.
+- No se documentan sesgos conocidos, pero el entrenamiento con datos suecos de dominio publico puede reflejar sesgos de esas fuentes.
+- Riesgo de alucinacion no evaluado en la informacion disponible.
+- La longitud de contexto no esta especificada, lo que limita la planificacion de casos de uso con documentos largos.
+- Licencia Apache-2.0 sin restricciones para uso comercial, pero la procedencia de los datos de post-entrenamiento (CC0 / PSI) debe verificarse si se requiere cumplimiento normativo estricto.
+- El modelo no documenta soporte de tool calling ni modo de razonamiento, por lo que no es adecuado para pipelines de agentes complejos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/naiss-se/hemma-prelude-9b-v0.4
+- Modelo en Hugging Face: https://huggingface.co/naiss-se/hemma-prelude-9b-v0.4
 - Modelo base: https://huggingface.co/openeurollm/prelude-long
-- Articulo tecnico (PDF): ./paper/hemma_swedish_post_training.pdf (ruta relativa en el repo)
-- Articulo de evaluacion rapida (PDF): ./paper/kolla_snabbt.pdf (ruta relativa en el repo)
-- Seguimiento de entrenamiento: https://learn.renaissancelabs.eu/runs/prelude-long-9b-sv-hemma-v0.4-s3c-rl/
+- Paper tecnico (PDF): https://huggingface.co/naiss-se/hemma-prelude-9b-v0.4/blob/main/paper/hemma_swedish_post_training.pdf
+- Paper de evaluacion rapida "Kolla Snabbt" (PDF): https://huggingface.co/naiss-se/hemma-prelude-9b-v0.4/blob/main/paper/kolla_snabbt.pdf
+- Seguimiento del entrenamiento: https://learn.renaissancelabs.eu/runs/prelude-long-9b-sv-hemma-v0.4-s3c-rl/

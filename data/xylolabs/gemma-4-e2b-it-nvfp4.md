@@ -2,104 +2,113 @@
 
 ## Resumen
 
-`Xylolabs/gemma-4-E2B-it-NVFP4` es una cuantización en formato NVFP4 (FP4 E2M1 con grupos de 16) del modelo multimodal `google/gemma-4-E2B-it`, publicada por Xylolabs. El modelo original es un modelo de la familia Gemma 4 de Google, con arquitectura de decodificador de texto y torres de visión y audio, capaz de procesar entradas de imagen y texto (pipeline `image-text-to-text`). La cuantización reduce el checkpoint a 7,52 GB en tres ficheros safetensors.
+`Xylolabs/gemma-4-E2B-it-NVFP4` es una cuantizacion NVFP4 (formato FP4 E2M1 con grupos de 16) del modelo multimodal `google/gemma-4-E2B-it`, publicada por Xylolabs. El checkpoint original es un modelo image-text-to-text de la familia Gemma 4 con torres de vision y audio, y esta version reduce el peso del decodificador de texto a 4 bits mientras mantiene en BF16 bit-exacto las torres de vision, la torre de audio, los embeddings multimodales, los embeddings de tokens y la cabeza `lm_head`.
 
-La relevancia de esta versión radica en que mantiene en BF16 exacto las 1.411 tensores de las torres de visión y audio, los embeddings multimodales, los embeddings de tokens y el `lm_head`, mientras cuantiza a NVFP4 las 35 capas del decodificador de texto y la proyección por capa. Esto permite servir el modelo con menor huella de memoria en hardware compatible con FP4 (por ejemplo, GPUs Blackwell) mediante vLLM con el backend `modelopt_fp4`, a cambio de una pérdida de fidelidad medida frente al checkpoint BF16.
+La relevancia practica esta en el formato: NVFP4 es el formato de 4 bits nativo de las GPU Blackwell de NVIDIA, y el repo esta preparado para servirse con vLLM mediante `--quantization modelopt_fp4`. El autor publica ademas metricas de fidelidad frente al checkpoint BF16 (KL y top-1 agreement en WikiText-2, chat y textos held-out), lo que permite evaluar la perdida de calidad de la cuantizacion antes de desplegarla.
 
-La model card reporta métricas de divergencia (KL) y acuerdo top-1 frente al original en WikiText-2, un conjunto de chat y textos reservados, así como una comparación con cuantizaciones RTN del mismo tamaño.
+El repo ocupa 7,6 GB y se distribuye bajo licencia Apache 2.0. El conteo de parametros del modelo base no esta verificado en la informacion disponible y no debe usarse para inferir tamano de pesos ni VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (decodificador de texto de 35 capas + torre de visión + torre de audio), segun la model card del modelo base |
-| Parametros totales | no disponible (el recuento de parametros del repo figura sin verificar; no se infiere del tamano de pesos) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (decodificador de texto de 35 capas + torre de vision + torre de audio), segun la model card |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (FP4 E2M1, grupos de 16) en capas del decodificador de texto y `per_layer_model_projection`; BF16 exacto en torres de visión/audio, embeddings y `lm_head` |
-| Idiomas soportados | no disponible (la calibración se hizo con un corpus bilingüe, sin detallar idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (3 ficheros, 7,52 GB totales) |
+| Tipos de cuantizacion | NVFP4 (FP4 E2M1, group-16) en decodificador de texto y proyeccion por capa; BF16 bit-exacto en torres de vision y audio, embeddings y `lm_head` |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
+| Tamano del repo | 7,6 GB |
+| Metodo de cuantizacion | OBS/GPTQ con ModelOpt NVFP4 |
+| Revision upstream | `4adf15748de9` de `google/gemma-4-E2B-it` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/gemma-4-E2B-it` es un modelo multimodal de la familia Gemma 4 que combina un decodificador de texto de 35 capas con torres de visión y audio y embeddings multimodales. Esta versión de Xylolabs no reentrena el modelo: aplica cuantización OBS/GPTQ con ModelOpt sobre un corpus de calibración bilingüe. Las 35 capas del decodificador de texto y la `per_layer_model_projection` se almacenan en NVFP4 con escala por grupo de 16 y los tensores auxiliares (`weight_scale`, `weight_scale_2`, `input_scale`). Los 1.411 tensores restantes (torres de visión y audio, embeddings multimodales, embeddings de tokens y `lm_head`) permanecen en BF16 bit-exacto.
+El modelo base es `google/gemma-4-E2B-it`, un modelo multimodal de la familia Gemma 4 que procesa texto e imagen (pipeline `image-text-to-text`) y, segun la model card de esta cuantizacion, incorpora tambien una torre de audio. La model card de la cuantizacion indica que el decodificador de texto tiene 35 capas y que existe una proyeccion por capa; no se detallan en la informacion disponible el numero de parametros, la composicion del dataset de entrenamiento ni si hubo RLHF o DPO en el modelo original.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset del modelo base ni si hubo RLHF/DPO, más allá de lo que pueda figurar en la model card original de Google, que no se ha proporcionado. La innovación técnica destacable de esta versión es la cuantización selectiva: solo se cuantiza el decodificador de texto, preservando la fidelidad de las partes multimodales y de la cabeza de salida.
+La innovacion tecnica de esta publicacion es la cuantizacion: se aplica OBS/GPTQ con ModelOpt para producir pesos NVFP4 E2M1 con grupos de 16 en las 35 capas del decodificador de texto y en la proyeccion por capa, dejando sin tocar (BF16 bit-exacto) los 1.411 tensores de las torres de vision y audio, los embeddings multimodales, los embeddings de tokens y `lm_head`. El autor ofrece dos variantes de activacion: W4A16 (pesos 4 bits, activaciones 16 bits) y W4A4 (pesos y activaciones 4 bits), y compara ambas frente a cuantizaciones RTN NVFP4 del mismo tamano.
 
 ## Capacidades
 
-- Generación de texto conversacional (etiqueta `conversational`, variante `-it`).
-- Procesamiento de imagen y texto (`image-text-to-text`), con torre de visión en BF16 exacto.
-- Procesamiento de audio, con torre de audio en BF16 exacto.
-- Razonamiento y matemáticas: no disponible de forma explícita en la información proporcionada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas no listados).
-- Modo de razonamiento con etiquetas think: no disponible en la información proporcionada.
+- Generacion de texto conversacional (pipeline `image-text-to-text`, tags `conversational`).
+- Comprension de imagen: el modelo incluye torre de vision en BF16 bit-exacto.
+- Procesamiento de audio: la model card menciona torre de audio en BF16 bit-exacto.
+- Razonamiento multimodal texto-imagen-audio segun el pipeline declarado.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: no disponible en la informacion.
+- Modo thinking u otras capacidades especiales: no disponible en la informacion.
 
 ## Casos de uso
 
-- Atención al cliente multimodal: el modelo puede recibir texto e imágenes (por ejemplo, capturas de pantalla o fotos de productos) y responder en conversación; al mantener la torre de visión en BF16, la calidad de la percepción visual no se degrada por la cuantización.
-- Descripción y etiquetado de imágenes en pipelines de datos: servir el modelo en vLLM con `--quantization modelopt_fp4` para generar descripciones o metadatos a partir de imágenes, con menor consumo de memoria que el checkpoint BF16.
-- Asistentes de voz o transcripción con contexto visual: la torre de audio en BF16 permite integrar audio en flujos conversacionales junto con imagen y texto.
-- Despliegue en GPUs con soporte FP4 (por ejemplo, Blackwell): reducir la huella del decodificador de texto a FP4 permite servir el modelo con menos VRAM y mayor densidad de instancias por GPU.
-- Evaluación comparativa de cuantizaciones: usar las métricas KL y top-1 reportadas para decidir entre W4A16 y W4A4 según la tolerancia a pérdida de fidelidad en una aplicación concreta.
-- Integración en aplicaciones de transformers: al publicarse en safetensors con `library_name: transformers`, puede cargarse en pipelines estándar de Hugging Face para prototipado de aplicaciones imagen-texto.
+- Servicio multimodal en produccion con vLLM: el repo esta preparado para `vllm serve Xylolabs/gemma-4-E2B-it-NVFP4 --quantization modelopt_fp4`, de modo que se puede desplegar como endpoint compatible con la API de OpenAI para consultas de imagen y texto.
+- Descripcion y etiquetado de imagenes a escala: la torre de vision se mantiene en BF16 bit-exacto, por lo que la calidad de la percepcion visual no se degrada por la cuantizacion del decodificador; util para pipelines de moderacion o catalogacion.
+- Asistentes conversacionales con entrada de imagen: el tag `conversational` y el pipeline image-text-to-text permiten construir chatbots que reciben capturas o fotos y responden en texto.
+- Transcripcion y analisis de audio combinado con texto: la presencia de torre de audio en BF16 permite tareas de comprension de audio sin perdida por cuantizacion en esa parte del modelo.
+- Evaluacion de cuantizacion en Blackwell: el autor publica metricas KL y top-1 frente al BF16, lo que permite usar este checkpoint como referencia para medir el impacto de NVFP4 en tareas propias antes de adoptarlo.
+- Despliegue en entornos con restricciones de memoria: al reducir el decodificador a 4 bits, el checkpoint de 7,6 GB permite servir el modelo en GPU con menos VRAM que la version BF16, siempre que el hardware soporte NVFP4.
+- Integracion en pipelines de transformers: al usar la libreria `transformers` y pesos safetensors, se puede cargar en scripts de Python para inferencia por lotes.
 
 ## Benchmarks y rendimiento
 
-La model card reporta métricas de fidelidad frente al checkpoint BF16 (posiciones 256..510) para dos modos de cuantización y dos líneas base RTN del mismo tamaño:
+La model card publica metricas de fidelidad frente al checkpoint BF16 (posiciones `256..510`) en WikiText-2, Chat y textos held-out:
 
 | Build | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Mean KL | Answers |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Xylolabs NVFP4 (W4A16) | 7,52 GB | 0,236578 | 82,38% | 0,141511 | 88,95% | 0,186179 | 86,42% | 0,188089 | 6/7 |
 | Xylolabs NVFP4 (W4A4) | 7,52 GB | 0,644825 | 71,20% | 0,396943 | 81,13% | 0,526326 | 77,20% | 0,522698 | 6/7 |
-| RTN NVFP4 mismo tamano (W4A16) | 7,52 GB | 0,379788 | 76,71% | 0,271833 | 84,09% | 0,334541 | 81,60% | 0,328721 | - |
-| RTN NVFP4 mismo tamano (W4A4) | 7,52 GB | 0,743420 | 68,08% | 0,510675 | 78,76% | 0,615291 | 75,44% | 0,623128 | - |
+| RTN NVFP4 (W4A16), mismo tamano | 7,52 GB | 0,379788 | 76,71% | 0,271833 | 84,09% | 0,334541 | 81,60% | 0,328721 | - |
+| RTN NVFP4 (W4A4), mismo tamano | 7,52 GB | 0,743420 | 68,08% | 0,510675 | 78,76% | 0,615291 | 75,44% | 0,623128 | - |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa 7,52 GB en NVFP4; la VRAM real depende de la longitud de contexto, el tamaño de lote y los buffers de activación, no disponibles en la información proporcionada.
-- GPU recomendadas: hardware con soporte nativo FP4 para aprovechar NVFP4 (por ejemplo, GPUs Blackwell); la model card no detalla GPUs concretas.
-- Cabe en GPU de consumo: no disponible de forma explícita; el tamaño de pesos (7,52 GB) es compatible con GPUs de consumo de 12 GB o más, pero no se confirma en la información proporcionada.
-- Opciones de despliegue: vLLM con `vllm serve Xylolabs/gemma-4-E2B-it-NVFP4 --quantization modelopt_fp4`; también disponible en transformers (safetensors). Existen variantes GGUF, MLX (8/6/4/3 bits) y Tenstorrent-Tensix publicadas por el mismo autor.
+- VRAM estimada para inferencia: no disponible de forma exacta; el repo pesa 7,6 GB en disco y la model card indica 7,52 GB para los builds NVFP4. La VRAM real dependera del contexto, del lote y de si se usa W4A16 o W4A4.
+- GPU recomendadas: NVIDIA Blackwell (formato NVFP4 nativo). La model card no detalla modelos concretos.
+- Compatibilidad con GPU consumer: no disponible en la informacion; NVFP4 requiere hardware con soporte para ese formato.
+- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` (comando indicado por el autor) y carga via `transformers` con pesos safetensors.
+- Formatos alternativos publicados por el autor: GGUF, MLX-8bit, MLX-6bit, MLX-4bit, MLX-3bit y Tenstorrent-Tensix.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/gemma-4-E2B-it-NVFP4 | no disponible | no disponible | NVFP4 (W4A16/W4A4), safetensors | Apache 2.0 | Hugging Face |
-| google/gemma-4-E2B-it (base) | no disponible | no disponible | BF16, safetensors | Apache 2.0 | Hugging Face |
-| Xylolabs/gemma-4-E2B-it-GGUF | no disponible | no disponible | GGUF | Apache 2.0 | Hugging Face |
-| Xylolabs/gemma-4-E2B-it-MLX-8bit / 6bit / 4bit / 3bit | no disponible | no disponible | MLX | Apache 2.0 | Hugging Face |
-| Xylolabs/gemma-4-E2B-it-Tenstorrent-Tensix | no disponible | no disponible | Tenstorrent-Tensix | Apache 2.0 | Hugging Face |
+| Xylolabs/gemma-4-E2B-it-NVFP4 | no disponible | no disponible | NVFP4 (decodificador), BF16 (vision/audio/embeddings) | apache-2.0 | Hugging Face (127 descargas, 0 likes) |
+| google/gemma-4-E2B-it | no disponible | no disponible | BF16 (checkpoint original) | no disponible en la informacion | Hugging Face |
+| Xylolabs/gemma-4-E2B-it-GGUF | no disponible | no disponible | GGUF | apache-2.0 (segun el repo NVFP4) | Hugging Face |
+| Xylolabs/gemma-4-E2B-it-MLX-4bit | no disponible | no disponible | MLX 4 bits | apache-2.0 (segun el repo NVFP4) | Hugging Face |
 
-No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, salvo la comparación interna con RTN NVFP4 del mismo tamaño incluida en la tabla de benchmarks.
+Las alternativas de la misma familia publicadas por el autor (GGUF, MLX en 3/4/6/8 bits y Tenstorrent-Tensix) cubren distintos backends; la version NVFP4 esta orientada a GPU Blackwell con vLLM. No se dispone de datos de parametros ni de contexto para comparar en esos ejes.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce pérdida de fidelidad frente al checkpoint BF16: en modo W4A16 el acuerdo top-1 baja a 82,38% en WikiText-2 y 88,95% en chat; en W4A4 baja a 71,20% y 81,13% respectivamente.
-- El modo W4A4 presenta una divergencia KL notablemente mayor (Mean KL 0,522698 frente a 0,188089 en W4A16), por lo que conviene evaluar su idoneidad antes de usarlo en producción.
-- El recuento de parámetros del repositorio figura sin verificar; no se debe inferir el tamaño del modelo ni la VRAM a partir de él.
-- No se detallan los idiomas soportados ni la composición del corpus de calibración (solo se indica que es bilingüe).
-- Riesgo de alucinación: no se reportan evaluaciones específicas de alucinación en la información disponible.
-- Sesgos conocidos: no disponible.
-- Restricciones de licencia: Apache 2.0, con ficheros LICENSE y NOTICE en el repositorio; se recomienda revisar el NOTICE por las modificaciones de Xylolabs.
-- El uso de NVFP4 requiere hardware y software compatibles (vLLM con `modelopt_fp4`); en entornos sin soporte FP4 puede ser necesario recurrir a las variantes GGUF o MLX.
+- La cuantizacion introduce perdida de fidelidad medible: con W4A16 el top-1 agreement frente a BF16 es 82,38% en WikiText-2, 88,95% en chat y 86,42% en held-out; con W4A4 baja a 71,20%, 81,13% y 77,20% respectivamente.
+- La variante W4A4 degrada notablemente mas que W4A16 (Mean KL 0,522698 frente a 0,188089); para produccion conviene evaluar W4A16 primero.
+- El campo `Answers` del benchmark es 6/7 en ambos builds NVFP4, lo que indica que una de las siete respuestas evaluadas no coincide con la referencia BF16.
+- La cuantizacion solo afecta al decodificador de texto y a la proyeccion por capa; las torres de vision y audio y `lm_head` permanecen en BF16, por lo que el ahorro de memoria es parcial.
+- Requiere hardware con soporte NVFP4 (Blackwell) y vLLM con `--quantization modelopt_fp4`; no se garantiza funcionamiento en GPU anteriores.
+- No hay informacion disponible sobre sesgos, idiomas soportados, longitud de contexto ni riesgo de alucinacion especifico de esta cuantizacion.
+- La licencia declarada es Apache 2.0, pero el modelo base es de Google; conviene revisar `LICENSE` y `NOTICE` del repo y la licencia del modelo upstream antes de uso comercial.
+- El recuento de parametros del repo no esta verificado; no debe usarse para estimar VRAM ni rendimiento.
+- El modelo tiene muy poca traccion (127 descargas, 0 likes) y fue creado en diciembre de 2026; no hay evidencia de uso en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E2B-it-NVFP4
+- Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E2B-it-NVFP4
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Revisión upstream: https://huggingface.co/google/gemma-4-E2B-it/tree/4adf15748de9e1a0097b6274cee9c15836c41c37
-- Variante GGUF: https://huggingface.co/Xylolabs/gemma-4-E2B-it-GGUF
-- Variante MLX-8bit: https://huggingface.co/Xylolabs/gemma-4-E2B-it-MLX-8bit
-- Variante MLX-6bit: https://huggingface.co/Xylolabs/gemma-4-E2B-it-MLX-6bit
-- Variante MLX-4bit: https://huggingface.co/Xylolabs/gemma-4-E2B-it-MLX-4bit
-- Variante MLX-3bit: https://huggingface.co/Xylolabs/gemma-4-E2B-it-MLX-3bit
-- Variante Tenstorrent-Tensix: https://huggingface.co/Xylolabs/gemma-4-E2B-it-Tenstorrent-Tensix
-- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Revision upstream: https://huggingface.co/google/gemma-4-E2B-it/tree/4adf15748de9e1a0097b6274cee9c15836c41c37
+- GGUF: https://huggingface.co/Xylolabs/gemma-4-E2B-it-GGUF
+- MLX-8bit: https://huggingface.co/Xylolabs/gemma-4-E2B-it-MLX-8bit
+- MLX-6bit: https://huggingface.co/Xylolabs/gemma-4-E2B-it-MLX-6bit
+- MLX-4bit: https://huggingface.co/Xylolabs/gemma-4-E2B-it-MLX-4bit
+- MLX-3bit: https://huggingface.co/Xylolabs/gemma-4-E2B-it-MLX-3bit
+- Tenstorrent-Tensix: https://huggingface.co/Xylolabs/gemma-4-E2B-it-Tenstorrent-Tensix
+- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Detalles de benchmark (relativo al repo): BENCHMARKS.md
+- CSV de precision (relativo al repo): accuracy-by-size.csv
+- Manifiesto (relativo al repo): MANIFEST

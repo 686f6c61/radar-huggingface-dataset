@@ -2,97 +2,90 @@
 
 ## Resumen
 
-Glistening-Citrus-31B-exl3-3.50bpw es una cuantización EXL3 (exllamav3) a 3,50 bits por peso del modelo base Vortex5/Glistening-Citrus-31B, publicada por el usuario UnstableLlama. El repositorio contiene únicamente los pesos cuantizados en formato safetensors, generados de forma automática con la herramienta ezexl3, y no incluye documentación sobre el entrenamiento, la arquitectura interna ni las capacidades del modelo original.
+Glistening-Citrus-31B-exl3-3.50bpw es una cuantización en formato EXL3 (exllamav3) del modelo base Vortex5/Glistening-Citrus-31B, realizada por el usuario UnstableLlama mediante la herramienta ezexl3. Se trata de un checkpoint cuantizado a 3,50 bits por peso (bpw) pensado para reducir drásticamente el espacio en disco y la VRAM necesaria respecto al modelo original en bf16, que ocupa 58,25 GiB.
 
-El interés de esta ficha radica en que la cuantización reduce el peso en disco de 58,25 GiB (bf16) a 15,83 GiB, lo que permite ejecutar un modelo de 31B de nombre y 8.498.352.364 parámetros reales en el Hub en GPUs de consumo con VRAM limitada, a cambio de una degradación medible en perplejidad y divergencia KL. Según los datos del propio repositorio, la revisión de 3,50 bpw registra una perplejidad de 1,3082 frente a 1,3021 del bf16, y una divergencia KL de 0,005321.
+El repositorio tiene un tamaño de 17,0 GB y declara 8.498.352.364 parámetros en los metadatos del Hub, aunque la nomenclatura del modelo ("31B") y el tamaño del checkpoint bf16 (58,25 GiB) sugieren que el modelo base tiene del orden de 31.000 millones de parámetros; la discrepancia entre ambas cifras no está explicada en la información disponible. La arquitectura se etiqueta como "gemma4" en los tags del Hub, lo que apunta a una familia derivada de Gemma, pero no se detalla en la model card.
 
-La información disponible es escasa: la model card se limita a una tabla comparativa de revisiones y a metadatos de cuantización, sin detalles sobre idiomas, contexto o entrenamiento. Esta ficha refleja esa limitación y marca como "no disponible" todo dato no confirmado.
+Su relevancia práctica es acotada: es una cuantización de terceros, con 59 descargas y 1 like en el momento de la consulta, orientada a usuarios de exllamav3 que quieran ejecutar un modelo de ~31B en GPUs con menos memoria. No es un modelo de nueva generación ni incluye datos de entrenamiento propios; hereda todas las características del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta de modelo: gemma4) |
-| Parametros totales | 8.498.352.364 (metadatos del Hub); el nombre del modelo indica 31B |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (tag del Hub: gemma4) |
+| Parametros totales | 8.498.352.364 según metadatos del Hub; la nomenclatura del modelo indica 31B (dato no aclarado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 (exllamav3) a 3,50 bits por peso; el repositorio enlaza además revisiones a 2,50, 5,00 y 6,00 bpw |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | EXL3 a 3,50 bpw (existen revisiones a 2,50, 3,00, 5,00 y 6,00 bpw) |
+| Idiomas soportados | no disponibles |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (EXL3) |
+| Formato de pesos | safetensors (formato EXL3 de exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base Vortex5/Glistening-Citrus-31B en la información disponible. La etiqueta `gemma4` del repositorio sugiere una familia basada en Gemma, pero no hay confirmación en la model card. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+No se proporciona información sobre la arquitectura interna del modelo base más allá del tag "gemma4" en el Hub, que sugiere una arquitectura de tipo transformer perteneciente a la familia Gemma. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-Lo único documentado es el proceso de cuantización: los pesos bf16 del modelo base se han convertido a EXL3 mediante exllamav3, con un pipeline automatizado (ezexl3). El repositorio publica métricas de calidad de la cuantización por revisión: a 3,50 bpw se obtiene una perplejidad de 1,3082 y una divergencia KL de 0,005321, frente a 1,3021 de perplejidad en bf16. La revisión de 2,50 bpw empeora hasta 1,3452 de perplejidad y 0,028989 de KLD, mientras que 5,00 bpw y 6,00 bpw se acercan al bf16 con 1,3035 y 1,3016 respectivamente.
+Este repositorio no contiene entrenamiento: es una cuantización post-entrenamiento del modelo Vortex5/Glistening-Citrus-31B generada automáticamente con ezexl3 sobre el motor exllamav3. La model card incluye gráficas de divergencia KL media frente a bits por peso, perplejidad frente a bpw y distribuciones de divergencia KL por token, que permiten evaluar la pérdida de calidad introducida por la cuantización en distintos niveles de bpw.
 
 ## Capacidades
 
-- Generación de texto: capacidad presumible por tratarse de un modelo de lenguaje, aunque no está documentada.
-- Razonamiento, código y matemáticas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
+- Generación de texto: capacidades heredadas del modelo base, sin detalle en la información disponible.
+- Razonamiento, código y matemáticas: no se documentan capacidades específicas en la model card.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Capacidades multilingües: no disponibles (el Hub no lista idiomas).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Ejecución eficiente en memoria: al estar cuantizado a 3,50 bpw en EXL3, permite cargar un modelo de ~31B en GPUs con bastante menos VRAM que la versión bf16.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: la revisión de 3,50 bpw ocupa 15,83 GiB, por lo que puede cargarse en GPUs de 24 GB (RTX 3090, RTX 4090) con margen para la caché KV, algo inviable con el bf16 de 58,25 GiB. Es el caso de uso principal de esta cuantización.
-- Despliegue en servidores con VRAM ajustada: en una A100 de 40 GB o una L40S de 48 GB permite servir el modelo con contexto largo y lote moderado, reduciendo el coste frente a bf16.
-- Evaluación comparativa de cuantizaciones: las métricas de KLD y perplejidad publicadas permiten elegir el punto de equilibrio entre tamaño y fidelidad; 3,50 bpw ofrece un KLD de 0,005321, unas cinco veces menor que 2,50 bpw, con solo 3,41 GiB más de peso.
-- Experimentación con exllamav3: el repositorio sirve como referencia para reproducir el pipeline ezexl3 y validar la calidad de cuantizaciones EXL3 en modelos de ~31B.
-- Generación de texto offline en estaciones de trabajo: al ser un formato safetensors para exllamav3, encaja en entornos con GPU dedicada que necesiten un modelo grande sin conexión a servicios en la nube.
-- Investigación sobre degradación por cuantización: la tabla de revisiones (2,50 a 6,00 bpw frente a bf16) permite estudiar el impacto de la cuantización en perplejidad y divergencia KL en un modelo concreto.
+- Inferencia local en GPU de consumo: con 15,83 GiB de pesos en 3,50 bpw, el modelo puede cargarse en GPUs de 24 GB (por ejemplo, RTX 3090 o RTX 4090) dejando margen para la caché KV, algo inviable con el bf16 de 58,25 GiB.
+- Servidores de inferencia con exllamav3: integrable en despliegues que usen el motor exllamav3 (Turboderp), aprovechando su soporte nativo de pesos EXL3 para servir el modelo con menor huella de memoria.
+- Evaluación comparativa de cuantizaciones: las gráficas de KL y perplejidad incluidas permiten comparar 2,50, 3,00, 3,50, 5,00 y 6,00 bpw para elegir el punto de equilibrio calidad/memoria en un pipeline propio.
+- Prototipado de aplicaciones de texto: útil para desarrolladores que quieran probar un modelo de ~31B en una sola GPU antes de decidir si escalan a la versión bf16 o a 5,00/6,00 bpw.
+- Fine-tuning ligero o experimentación con adaptadores: al reducir el peso en disco a 17,0 GB, el checkpoint es más manejable para almacenamiento y transferencia en entornos de investigación.
+- Despliegue en estaciones de trabajo con una única GPU: escenarios de generación de texto por lotes o asistentes internos donde el presupuesto de VRAM es limitado y no se requiere la fidelidad completa del bf16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las únicas métricas publicadas son las de calidad de cuantización del repositorio:
-
-| Revision | Tamano (GiB) | KLD | PPL |
-|---|---|---|---|
-| 2.50bpw | 12,42 | 0,028989 | 1,3452 |
-| 3.50bpw (esta) | 15,83 | 0,005321 | 1,3082 |
-| 5.00bpw | 20,94 | 0,001063 | 1,3035 |
-| 6.00bpw | 24,52 | 0,000387 | 1,3016 |
-| bf16 (base) | 58,25 | — | 1,3021 |
+No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye gráficas de divergencia KL y perplejidad frente a bits por peso (qb_kld.png, qb_ppl.png, qb_kld_hist.png, qb_kld_hist_combined.png), sin valores numéricos de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 15,83 GiB solo para pesos en la revisión de 3,50 bpw; hay que sumar la caché KV, cuyo tamaño depende de la longitud de contexto (no disponible).
-- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) para contexto moderado; A100 40 GB, L40S 48 GB o H100 para contexto largo y mayor lote.
-- Cabe en GPU de consumo: sí, en GPUs de 24 GB o superiores; en GPUs de 16 GB no cabe con holgura.
-- Opciones de despliegue: exclusivamente exllamav3 (formato EXL3); no es compatible con llama.cpp, Ollama ni vLLM en su formato nativo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: los pesos en 3,50 bpw ocupan 15,83 GiB; hay que sumar la caché KV y el overhead del runtime de exllamav3, por lo que se recomienda al menos 20-24 GB de VRAM para contextos moderados.
+- GPU recomendadas: RTX 3090, RTX 4090 (24 GB) para uso en una sola tarjeta; A100 40/80 GB o H100 para despliegues con contextos largos o mayor concurrencia.
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB; en tarjetas de 16 GB sería muy ajustado o inviable con contexto útil.
+- Opciones de despliegue: exllamav3 (motor nativo para pesos EXL3); no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Glistening-Citrus-31B-exl3-3.50bpw | 8.498.352.364 (metadatos); nombre 31B | no disponible | PPL 1,3082; KLD 0,005321 | apache-2.0 | Hugging Face (0 descargas, 1 like) |
-| Glistening-Citrus-31B-exl3-2.50bpw | ídem | no disponible | PPL 1,3452; KLD 0,028989 | apache-2.0 | Hugging Face |
-| Glistening-Citrus-31B-exl3-5.00bpw | ídem | no disponible | PPL 1,3035; KLD 0,001063 | apache-2.0 | Hugging Face |
-| Vortex5/Glistening-Citrus-31B (bf16) | ídem | no disponible | PPL 1,3021 | no disponible | Hugging Face |
+| Glistening-Citrus-31B-exl3-3.50bpw | ~31B (8.498.352.364 según metadatos) | no disponible | EXL3 3,50 bpw (15,83 GiB) | apache-2.0 | Hugging Face, 59 descargas |
+| Glistening-Citrus-31B-exl3-5.00bpw | ~31B | no disponible | EXL3 5,00 bpw (20,94 GiB) | apache-2.0 | Hugging Face |
+| Glistening-Citrus-31B-exl3-6.00bpw | ~31B | no disponible | EXL3 6,00 bpw (24,52 GiB) | apache-2.0 | Hugging Face |
+| Vortex5/Glistening-Citrus-31B (bf16) | ~31B | no disponible | bf16 (58,25 GiB) | apache-2.0 | Hugging Face |
 
-No se dispone de datos de modelos externos comparables en la información proporcionada.
+No se dispone de datos de rendimiento ni de modelos comparables de otros autores en la información proporcionada; la comparativa se limita a las distintas revisiones de cuantización del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 3,50 bpw introduce una degradación medible: la perplejidad sube de 1,3021 (bf16) a 1,3082 y la divergencia KL es de 0,005321, no nula.
-- La model card no documenta sesgos, idiomas, contexto ni capacidades; cualquier uso en producción exige evaluar el modelo base por separado.
-- Existe una discrepancia entre el nombre del modelo (31B) y los parámetros reales en los metadatos del Hub (8.498.352.364); conviene verificar el modelo base antes de dimensionar el despliegue.
-- El formato EXL3 solo es ejecutable con exllamav3, lo que limita las opciones de despliegue y descarta ecosistemas como llama.cpp, Ollama o vLLM.
-- El repositorio tiene 0 descargas y 1 like, sin señales de validación comunitaria; la fiabilidad en producción no está contrastada.
-- La licencia apache-2.0 se declara en el repositorio de la cuantización, pero no se ha confirmado la licencia del modelo base Vortex5/Glistening-Citrus-31B.
-- Riesgo de alucinación: no disponible.
+- Al ser una cuantización a 3,50 bpw, existe pérdida de calidad respecto al bf16; la magnitud debe consultarse en las gráficas de KL y perplejidad de la model card, no en cifras publicadas.
+- La discrepancia entre el nombre "31B" y los 8.498.352.364 parámetros de los metadatos del Hub no está aclarada; conviene verificar la arquitectura real antes de dimensionar hardware.
+- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni longitud de contexto, por lo que no se pueden evaluar riesgos específicos más allá de los del modelo base.
+- Licencia apache-2.0 declarada en el Hub; no se detallan restricciones adicionales, pero conviene revisar la licencia del modelo base Vortex5/Glistening-Citrus-31B antes de uso comercial.
+- Es un repositorio de terceros con muy baja adopción (59 descargas, 1 like) y generado automáticamente; no hay garantías de mantenimiento ni de validación independiente.
+- Compatibilidad limitada al ecosistema exllamav3; no se documenta soporte en otros runtimes.
+- En producción, la cuantización EXL3 requiere hardware NVIDIA y el motor exllamav3, lo que restringe las opciones de despliegue.
 
 ## Enlaces
 
-- Repositorio de la cuantización: https://huggingface.co/UnstableLlama/Glistening-Citrus-31B-exl3-3.50bpw
+- Repositorio Hugging Face: https://huggingface.co/UnstableLlama/Glistening-Citrus-31B-exl3-3.50bpw
 - Modelo base: https://huggingface.co/Vortex5/Glistening-Citrus-31B
-- Perfil del autor del modelo base: https://huggingface.co/Vortex5
-- Revisión 2.50bpw: https://huggingface.co/UnstableLlama/Glistening-Citrus-31B-exl3-2.50bpw
-- Revisión 5.00bpw: https://huggingface.co/UnstableLlama/Glistening-Citrus-31B-exl3-5.00bpw
-- Revisión 6.00bpw: https://huggingface.co/UnstableLlama/Glistening-Citrus-31B-exl3-6.00bpw
-- exllamav3: https://github.com/turboderp-org/exllamav3
-- ezexl3: https://github.com/UnstableLlama/ezexl3
+- Motor exllamav3: https://github.com/turboderp-org/exllamav3
+- Herramienta ezexl3: https://github.com/UnstableLlama/ezexl3
+- Revisión 2,50 bpw: https://huggingface.co/UnstableLlama/Glistening-Citrus-31B-exl3-2.50bpw
+- Revisión 3,00 bpw: https://huggingface.co/UnstableLlama/Glistening-Citrus-31B-exl3-3.00bpw
+- Revisión 5,00 bpw: https://huggingface.co/UnstableLlama/Glistening-Citrus-31B-exl3-5.00bpw
+- Revisión 6,00 bpw: https://huggingface.co/UnstableLlama/Glistening-Citrus-31B-exl3-6.00bpw

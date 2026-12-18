@@ -2,105 +2,102 @@
 
 ## Resumen
 
-MapAnything VGGT es un modelo de reconstrucción 3D densa a partir de imágenes que forma parte del ecosistema `map-anything-ggml`, un runtime en C++ sobre ggml que reimplementa siete arquitecturas de estimación de geometría y pointmaps (vggt-omega, pi4, pi3x, mapanything, pi3, vggt-1b y dust3r). El checkpoint publicado en este repositorio corresponde a la variante `mapanything`, un modelo unificado de N vistas con soporte de escala métrica (AAT), distribuido en formato GGUF para su carga directa en el runtime C++.
+`Asher-1/map_anything_vggt` es un repositorio de Hugging Face que contiene pesos en formato GGUF del modelo MapAnything, un modelo de reconstruccion 3D multi-vista (pointmaps, profundidad, pose de camara) integrado en el proyecto MultiViewRecon de Asher-1. El modelo forma parte de un conjunto de nueve arquitecturas de reconstruccion multi-vista y monocular (vggt-omega, pi4, pi3x, pi3, vggt-1b, dust3r, MoGe-2, MoGe-3 y el propio MapAnything) que se distribuyen como ficheros GGUF para ser cargados por un runtime en C++ propio, basado en ggml 0.27.0 con parches especificos para CPU, CUDA y Vulkan.
 
-El modelo resuelve el problema de estimar mapas de puntos densos, profundidad y pose de cámara a partir de dos o más vistas de una escena, con capacidad de producir escala métrica absoluta. Su relevancia actual radica en que permite ejecutar inferencia geométrica 3D sin depender de PyTorch, con cuantizaciones q8_0 y q5_K que reducen el peso del fichero y con soporte para backends CPU, CUDA y Vulkan.
+MapAnything se presenta como un modelo "unificado (N-view, AAT)" orientado a reconstruccion geometrica a partir de varias imagenes, con capacidad de estimar pointmaps, profundidad, trayectoria de camara (ATE), rotacion y escala metrica. En la tabla comparativa publicada por el autor ocupa la cuarta posicion en precision de pointmaps (0.0552) y la primera en error de escala metrica (0.161), con una latencia CUDA q8_0 de 130,1 ms en una RTX 4090.
 
-El repositorio contiene 27 ficheros (25 GGUF más README y `.gitattributes`) y ocupa 80,7 GB, lo que incluye los distintos stems y niveles de cuantización del modelo. Los pesos en safetensors suman 571.170.440 parámetros.
+El repositorio tiene 6.306 descargas y un tamano de 86,7 GB, e incluye 32 ficheros GGUF (29 del proyecto MultiViewRecon y 3 del proyecto hermano `loopmap-ggml`). Los metadatos del Hub indican 571.170.440 parametros de pesos completos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer para reconstruccion 3D multi-vista (familia MapAnything, paradigma unificado N-view con AAT) |
-| Parametros totales | 571.170.440 |
+| Arquitectura | Red neuronal de reconstruccion multi-vista (familia MapAnything, paradigma "unified N-view, AAT"); no se detalla la arquitectura interna en la informacion disponible |
+| Parametros totales | 571.170.440 (segun metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica en el sentido de LLM; procesa 2 vistas en el protocolo de evaluacion) |
-| Tipos de cuantizacion | f16, q8_0, q5_K |
-| Idiomas soportados | no disponible (modelo de vision, no linguistico) |
+| Longitud de contexto | no disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | f16, q8_0, q5_K (los GGUF f32 fueron retirados el 2026-11-28) |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (pesos de runtime); checkpoints PyTorch en `pytorch/<model>/` solo para conversion |
+| Formato de pesos | GGUF (runtime C++ MultiViewRecon) y checkpoints PyTorch oficiales en `pytorch/<model>/` para conversion |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia MapAnything, descrita en la model card como una arquitectura unificada de N vistas con soporte de escala métrica mediante AAT. Se trata de un transformer de visión que toma un conjunto de vistas de una escena y produce pointmaps, mapas de profundidad y estimación de pose de cámara en un marco de referencia común. El checkpoint `mapanything` se distribuye en el runtime junto a otras seis arquitecturas del mismo ecosistema (vggt, pi3, pi4, pi3x, dust3r), todas ellas orientadas a reconstrucción geométrica.
+La informacion disponible no detalla la arquitectura interna de MapAnything mas alla de describirlo como un modelo "unificado (N-view, AAT)" dentro de la familia de reconstruccion multi-vista. El proyecto MultiViewRecon empaqueta nueve arquitecturas distintas (vggt-omega, pi4, pi3x, pi3, vggt-1b, dust3r, MoGe-2, MoGe-3 y MapAnything) y las distribuye en GGUF para su ejecucion con un runtime C++ sobre ggml 0.27.0, con cuatro parches por backend (generic, CUDA, Vulkan y CPU).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO, ya que la model card se centra en el runtime GGML, las cuantizaciones y los resultados de evaluación. La innovación técnica destacable del ecosistema es la reimplementación en C++/ggml con paridad numérica frente a PyTorch fp32, incluyendo una corrección del 2026-11-28 por la que el backend CPU escala los pesos cuantizados del encoder a F32 para evitar que ggml-cpu cuantice las activaciones bajo pesos cuantizados.
+No se dispone de informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF o DPO (poco habituales en modelos de reconstruccion geometrica). El runtime aplica una etapa de conversion de pesos F16 a F32 para el nivel de precision "accuracy tier", y en el backend CPU cuantiza las activaciones bajo pesos cuantizados, ademas de almacenar los pesos cuantizados del encoder como F32. El modelo MapAnything dispone de un nivel de cuantizacion q5_K anadido el 2026-11-28 como nivel de tamano.
 
 ## Capacidades
 
-- Reconstrucción 3D densa multi-vista: genera pointmaps y mapas de profundidad a partir de dos o más imágenes de una escena.
-- Estimación de pose de cámara: produce rotaciones y traslaciones, evaluadas con métricas ATE y error de rotación en grados.
-- Escala métrica absoluta: la variante mapanything obtiene el mejor error de escala métrica del conjunto (0,161), lo que permite reconstrucciones con unidades físicas reales.
-- Procesamiento de N vistas: el paradigma unificado admite más de dos vistas, aunque el protocolo de evaluación oficial use 2 vistas.
-- Inferencia sin PyTorch: ejecución mediante runtime C++ sobre ggml en CPU, CUDA y Vulkan.
-- Cuantización robusta: los niveles f16, q8_0 y q5_K mantienen la precisión dentro de los umbrales de la matriz de compuertas (gate matrix).
-- No dispone de tool calling, agentes, capacidades multilingües ni modo thinking, al no ser un modelo de lenguaje.
+- Reconstruccion 3D multi-vista a partir de varias imagenes (N-view).
+- Estimacion de pointmaps (mapas de puntos 3D por pixel).
+- Estimacion de profundidad (depth) por imagen.
+- Estimacion de trayectoria de camara (ATE, error absoluto de trayectoria).
+- Estimacion de rotacion relativa entre vistas.
+- Estimacion de escala metrica (metrica, con el mejor error de escala del conjunto: 0.161).
+- Evaluacion bajo el protocolo oficial MapAnything ETH3D (130 conjuntos, semilla 777, 2 vistas, Wx336).
+- Ejecucion en CPU, CUDA y Vulkan mediante el runtime C++ MultiViewRecon.
+- No dispone de capacidades de generacion de texto, codigo, tool calling, agentes ni multilingues: es un modelo puramente de vision y geometria.
 
 ## Casos de uso
 
-- Reconstrucción de escenas para fotogrametría: el modelo genera pointmaps densos a partir de pares de imágenes, adecuado para pipelines que necesitan geometría 3D sin depender de PyTorch y con escala métrica (error de 0,161, el mejor de la flota).
-- SLAM y odometría visual: la estimación de pose con ATE de 0,0124 y error de rotación de 0,92° permite alimentar sistemas de localización y mapeo en robótica móvil.
-- Digitalización de interiores y patrimonio: con escala métrica fiable, se puede usar para generar nubes de puntos de habitaciones o edificios a partir de fotografías, integrándolas en herramientas CAD o BIM.
-- Inspección industrial y medición: la combinación de profundidad (0,0469) y escala métrica permite medir distancias reales en la escena reconstruida, útil en control de calidad o mantenimiento.
-- Despliegue en entornos sin GPU: el soporte de backend CPU con cuantización q5_K y q8_0 permite ejecutar reconstrucción 3D en servidores sin acelerador, con latencias medidas en la matriz de compuertas.
-- Integración en aplicaciones de realidad aumentada: la estimación de pose y profundidad por par de vistas sirve para anclar objetos virtuales sobre geometría real en dispositivos con Vulkan.
-- Investigación en visión 3D: al ser una implementación C++ con paridad numérica frente a PyTorch, facilita experimentos reproducibles y comparaciones entre cuantizaciones sin el coste de un entorno Python completo.
+- Reconstruccion 3D de escenas a partir de fotografias: el modelo genera pointmaps y profundidad a partir de dos o mas vistas, adecuado para pipelines de fotogrametria donde se necesita una reconstruccion densa con escala metrica (error de escala 0.161, el mejor del conjunto).
+- Localizacion y mapeo visual (SLAM/VO offline): la estimacion de trayectoria de camara (ATE 0.0124) y rotacion (0.92 grados) permite alimentar pipelines de odometria visual o validar trayectorias estimadas por otros sistemas.
+- Escala metrica en realidad aumentada: al ser uno de los modelos con menor error de escala metrica del conjunto, puede usarse para anclar reconstrucciones a unidades reales en aplicaciones de AR o medicion.
+- Procesamiento en dispositivos sin GPU dedicada: al disponer de runtime CPU con cuantizacion q8_0 y q5_K, puede desplegarse en entornos de servidor sin CUDA para reconstruccion por lotes.
+- Integracion en pipelines C++ de produccion: el runtime MultiViewRecon en C++ con backend ggml permite incrustar la inferencia en aplicaciones nativas sin dependencia de PyTorch, con latencias CUDA q8_0 de 130,1 ms en RTX 4090.
+- Evaluacion comparativa de modelos de reconstruccion: el repositorio incluye el harness oficial y el protocolo ETH3D, util para comparar MapAnything frente a vggt-omega, pi3x, pi3, vggt-1b y dust3r en las mismas condiciones.
+- Investigacion en reconstruccion unificada N-view: el paradigma "unified (N-view, AAT)" permite estudiar el comportamiento de un modelo unico frente a enfoques por pares como dust3r.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden del protocolo oficial MapAnything ETH3D (130 conjuntos, semilla 777, 2 vistas, Wx336, comparación bilateral contra PyTorch oficial). Menor es mejor excepto AUC@5.
+Resultados del protocolo oficial MapAnything ETH3D (130 conjuntos, semilla 777, 2 vistas, Wx336, cpp f16 como nivel de precision), comparados con el resto de modelos del conjunto:
 
-| Modelo | pointmaps | depth | ATE | AUC@5 | rot° | escala métrica | CUDA q8_0 | vs torch | gate |
-|---|---|---|---|---|---|---|---|---|---|
-| vggt-omega | 0,0301 | 0,0209 | 0,0066 | 78,3 | 0,66 | 0,762 | 74,1 ms | 0,88x | 9/9 |
-| pi4 | 0,0481 | 0,0368 | 0,0118 | 63,7 | 1,35 | 0,208 | 171,0 ms | 1,07x | 6/6 |
-| pi3x | 0,0535 | 0,0369 | 0,0163 | 66,5 | 2,16 | 0,251 | 209,1 ms | 1,39x | 9/9 |
-| mapanything | 0,0552 | 0,0469 | 0,0124 | 57,5 | 0,92 | 0,161 | 130,1 ms | 1,91x | 9/9 |
-| pi3 | 0,0695 | 0,0507 | 0,0184 | 52,5 | 1,34 | 0,733 | 115,5 ms | 2,06x | 9/9 |
-| vggt-1b | 0,0716 | 0,0509 | 0,0234 | 63,7 | 2,24 | 0,788 | 179,6 ms | 1,63x | 6/6 |
-| dust3r | 0,1009 | 0,1033 | 0,0510 | 7,4 | 2,75 | 0,898 | 77,8 ms | 1,71x | 9/9 |
+| Modelo | pointmaps↓ | depth↓ | ATE↓ | AUC@5↑ | rot°↓ | escala metrica↓ | CUDA q8_0 | vs torch |
+|---|---|---|---|---|---|---|---|---|
+| vggt-omega | 0.0301 | 0.0209 | 0.0066 | 78.3 | 0.66 | 0.762 | 74.1 ms | 0.88x |
+| pi4 | 0.0481 | 0.0368 | 0.0118 | 63.7 | 1.35 | 0.208 | 171.0 ms | 1.07x |
+| pi3x | 0.0535 | 0.0369 | 0.0163 | 66.5 | 2.16 | 0.251 | 209.1 ms | 1.39x |
+| **mapanything** | **0.0552** | **0.0469** | **0.0124** | **57.5** | **0.92** | **0.161** | **130.1 ms** | **1.91x** |
+| pi3 | 0.0695 | 0.0507 | 0.0184 | 52.5 | 1.34 | 0.733 | 115.5 ms | 2.06x |
+| vggt-1b | 0.0716 | 0.0509 | 0.0234 | 63.7 | 2.24 | 0.788 | 179.6 ms | 1.63x |
+| dust3r | 0.1009 | 0.1033 | 0.0510 | 7.4 | 2.75 | 0.898 | 77.8 ms | 1.71x |
 
-Las cifras de precisión corresponden a cpp f16. La latencia CUDA de mapanything es de 130,1 ms P50 en estado estacionario sobre RTX 4090, con una aceleración de 1,91x frente al baseline oficial en PyTorch fp32. La matriz de compuertas del 2026-11-28 registró 57/57 PASS en todas las combinaciones de cuantización y backend, más 3/3 para el nivel q5_K de mapanything añadido ese mismo día (60 celdas en total).
+La matriz de gate del 2026-12-15 reporta 69/69 PASS en los binarios ggml 0.27.0 distribuidos. MapAnything supera el gate 9/9 en sus niveles f16, q8_0 y q5_K sobre CPU, CUDA y Vulkan.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 571 millones de parámetros, el peso en f16 ronda 1,1 GB y en q8_0 aproximadamente 0,6 GB, aunque el repositorio completo ocupa 80,7 GB por incluir todos los stems y cuantizaciones.
-- GPU de referencia en las mediciones: RTX 4090 para la latencia CUDA (130,1 ms P50 para mapanything).
-- Cabe en GPU de consumo: por el tamaño del modelo, sí; el runtime reporta latencias medidas en RTX 4090 y soporte Vulkan.
-- Backends de despliegue: runtime C++ propio `map-anything-ggml` sobre ggml, con soporte CPU, CUDA y Vulkan; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: CUDA q8_0 de 130,1 ms P50; la model card incluye gráficas de latencia CPU y comparativas de velocidad frente a torch fp32 (1,91x de aceleración en CUDA para mapanything).
-- Throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita en la informacion proporcionada; con 571 millones de parametros, los pesos en f16 ocupan aproximadamente 1,1 GB y en q8_0 unos 0,6 GB, mas el overhead de activaciones y buffers del runtime.
+- GPU recomendadas: RTX 4090 (medida de referencia del autor, 130,1 ms P50 en CUDA q8_0); no se proporcionan datos para A100, H100 u otras GPU.
+- GPU de consumo: por el tamano de parametros (571 M) y la latencia medida en RTX 4090, es plausible que quepa en GPU de consumo con al menos 4-8 GB de VRAM, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: runtime C++ MultiViewRecon sobre ggml 0.27.0 con backends CPU, CUDA y Vulkan. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (el modelo no es de texto).
+- Latencia y throughput: CUDA q8_0 P50 de 130,1 ms frente al baseline PyTorch fp32 (ratio 1,91x); latencias CPU y Vulkan medidas el 2026-11-28 y 2026-12-12 respectivamente, pero los valores concretos no aparecen en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Pointmaps | Depth | ATE | AUC@5 | Escala métrica | Licencia | CUDA q8_0 |
-|---|---|---|---|---|---|---|---|---|
-| mapanything | 571 M | 0,0552 | 0,0469 | 0,0124 | 57,5 | 0,161 | no disponible | 130,1 ms |
-| vggt-omega | no disponible | 0,0301 | 0,0209 | 0,0066 | 78,3 | 0,762 | no disponible | 74,1 ms |
-| pi3x | no disponible | 0,0535 | 0,0369 | 0,0163 | 66,5 | 0,251 | no disponible | 209,1 ms |
-| pi3 | no disponible | 0,0695 | 0,0507 | 0,0184 | 52,5 | 0,733 | no disponible | 115,5 ms |
+| Modelo | Parametros | Enfoque | pointmaps↓ | escala metrica↓ | ATE↓ | CUDA q8_0 | Licencia |
+|---|---|---|---|---|---|---|---|
+| mapanything | 571 M | unificado N-view (AAT) | 0.0552 | 0.161 | 0.0124 | 130.1 ms | no disponible |
+| pi3x | no disponible | pi3 + escala metrica | 0.0535 | 0.251 | 0.0163 | 209.1 ms | no disponible |
+| vggt-omega | no disponible | vggt N-view | 0.0301 | 0.762 | 0.0066 | 74.1 ms | no disponible |
+| dust3r | no disponible | por pares | 0.1009 | 0.898 | 0.0510 | 77.8 ms | no disponible |
 
-Frente a vggt-omega, mapanything es menos preciso en pointmaps, profundidad y ATE, pero obtiene mejor escala métrica (0,161 frente a 0,762) y una latencia CUDA mayor (130,1 ms frente a 74,1 ms). Frente a pi3x, mapanything es más preciso en pointmaps, profundidad y ATE, con mejor escala métrica y menor latencia, aunque peor AUC@5 (57,5 frente a 66,5). Frente a pi3, mapanything es más preciso en todas las métricas de error y escala, con latencia ligeramente superior.
+MapAnything destaca en error de escala metrica (0.161, el mejor del conjunto) y en rotacion (0.92 grados), mientras que vggt-omega obtiene mejores pointmaps, profundidad y ATE a mayor velocidad. Frente a dust3r, MapAnything mejora sustancialmente en todas las metricas geometricas.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribución.
-- La model card no documenta sesgos del modelo; al ser un modelo de visión geométrica, los sesgos relevantes serían los de los datasets de entrenamiento, no especificados.
-- Riesgo de alucinación geométrica: en escenas con poca textura, oclusiones o iluminación adversa, la reconstrucción puede generar geometría plausible pero incorrecta; no se documentan umbrales de confianza.
-- El protocolo de evaluación usa únicamente 2 vistas con resolución Wx336; el comportamiento con más vistas o resoluciones distintas no está cuantificado en la información disponible.
-- La escala métrica, aunque es la mejor de la flota, sigue siendo un error de 0,161; no es una medición de precisión absoluta garantizada.
-- El modelo no es un LLM: no soporta tool calling, agentes, multilingüismo ni generación de texto.
-- El repositorio de 80,7 GB incluye múltiples cuantizaciones y checkpoints de conversión; el despliegue real solo necesita el GGUF correspondiente.
-- Dependencia del runtime `map-anything-ggml` y de su pila de parches ggml (0001-0003); la paridad con PyTorch está verificada para esa versión concreta del binario.
-- El nivel q5_K de mapanything se añadió el 2026-11-28 y su matriz de compuertas se ejecutó por separado (3/3 PASS), no dentro de la matriz principal de 57 celdas.
+- La licencia no esta declarada en la informacion disponible, por lo que el uso comercial no puede confirmarse y debe verificarse en el repositorio de GitHub antes de desplegar.
+- El modelo es exclusivamente de vision y geometria: no genera texto, codigo ni responde a instrucciones, y no tiene capacidades de tool calling ni de agentes.
+- La evaluacion publicada se limita al protocolo ETH3D de 2 vistas (Wx336) y al harness oficial de MoGe para los modelos monoculares; no se reportan resultados en otros conjuntos o configuraciones de N vistas.
+- El runtime depende de una version concreta de ggml (0.27.0) con parches propios; actualizar ggml o usar otros runtimes puede romper la compatibilidad de los GGUF.
+- Los ficheros GGUF f32 fueron retirados el 2026-11-28 y el nivel q6_K de MapAnything tambien; solo se distribuyen f16, q8_0 y q5_K.
+- El repositorio pesa 86,7 GB e incluye pesos de nueve modelos distintos, no solo de MapAnything, lo que puede complicar la gestion de descargas.
+- El modelo no dispone de datos publicados sobre sesgos, alucinacion o comportamiento fuera de distribucion en escenas no representadas en el protocolo de evaluacion.
+- Las latencias medidas se tomaron con carga de escritorio presente en la maquina de referencia, no de forma exclusiva, por lo que los valores reales en produccion pueden variar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Asher-1/map_anything_vggt
-- Repositorio GitHub del runtime: https://github.com/Asher-1/map-anything-ggml
-- Matriz de compuertas: https://github.com/Asher-1/map-anything-ggml/blob/main/cpp_ggml/benchmarks/results/gate_matrix.md
-- Tabla resumen de la flota: https://github.com/Asher-1/map-anything-ggml/blob/main/cpp_ggml/benchmarks/charts/fleet/fleet_summary.md
-- Gráfica precisión vs latencia: https://github.com/Asher-1/map-anything-ggml/raw/main/cpp_ggml/benchmarks/charts/fleet/accuracy_vs_latency.png
-- Gráfica aceleración vs torch: https://github.com/Asher-1/map-anything-ggml/raw/main/cpp_ggml/benchmarks/charts/fleet/speedup_vs_torch.png
-- Gráfica tamaño vs precisión: https://github.com/Asher-1/map-anything-ggml/raw/main/cpp_ggml/benchmarks/charts/fleet/size_vs_accuracy.png
+- Repositorio de Hugging Face: https://huggingface.co/Asher-1/map_anything_vggt
+- Repositorio GitHub del proyecto MultiViewRecon: https://github.com/Asher-1/MultiViewRecon
+- Repositorio del proyecto hermano loopmap-ggml: https://github.com/Asher-1/loopmap-ggml
+- Repositorio de Hugging Face del conjunto MultiViewRecon (referenciado en la model card): https://huggingface.co/Asher-1/multi_view_recon

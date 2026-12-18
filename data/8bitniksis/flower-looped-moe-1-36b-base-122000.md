@@ -1,93 +1,78 @@
 # 8bitniksis/flower-looped-moe-1.36b-base-122000
 
 ## Resumen
+Flower-1.36B-A0.3B-Base es un modelo de lenguaje autorregresivo experimental, bilingüe ruso-inglés, entrenado desde cero por el autor 8bitniksis. Utiliza una arquitectura propia denominada Flower Looped MoE, con 1.359.258.624 parámetros únicos, de los cuales entre 302.294.016 y 340.042.752 se activan por token (la nomenclatura A0.3B redondea esta cifra incluyendo la proyección de salida). El checkpoint corresponde a la exportación tras 122.000 pasos de preentrenamiento y 499.712.000 posiciones de token procesadas.
 
-Flower Looped MoE 1.36B · Base 122000 es un modelo de lenguaje autorregresivo bilingüe (ruso e inglés) entrenado desde cero por el desarrollador independiente 8bitniksis. Se trata de un checkpoint intermedio de preentrenamiento exportado tras 122.000 pasos y aproximadamente 499,7 millones de posiciones de token procesadas, por lo que es un modelo base orientado a continuación de texto e investigación, no a instrucciones ni a diálogo.
+El modelo destaca por su diseño poco convencional: 16 bloques distintos pero 20 ejecuciones de bloque, ya que los cuatro bloques centrales se ejecutan dos veces. Cada bloque contiene 16 expertos enrutados con enrutamiento top-2 y un experto compartido, y los embeddings de entrada comparten pesos con la proyección de salida. La ventana de contexto es de 2.048 tokens y el vocabulario BPE de 32.776 tokens.
 
-La arquitectura es un transformer de mezcla de expertos (MoE) con una innovación estructural poco habitual: de los 16 bloques distintos, los cuatro bloques centrales se ejecutan dos veces (20 ejecuciones de bloque en total), lo que el autor denomina "looped" (en bucle). Cada bloque contiene 16 expertos enrutados con enrutamiento top-2 y un experto compartido. El modelo tiene 1.359.258.624 parámetros únicos, pero solo entre 302 y 340 millones de pesos se activan por token según la ruta de expertos elegida.
-
-El modelo es relevante como pieza de investigación por su diseño de reciclado de bloques y su runtime propietario `flower-lm`, aunque su utilidad práctica inmediata es limitada: el runtime está restringido, no hay licencia declarada, no hay benchmarks publicados y el volumen de entrenamiento es muy reducido para un modelo de este tamaño.
+Es relevante como objeto de investigación sobre arquitecturas MoE con bucles y reutilización de bloques, pero no está pensado para uso en producción: es un modelo base sin ajuste de instrucciones, con un runtime de inferencia (`flower-lm`) cuyo código fuente está restringido y sin benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bloques en bucle (looped MoE), 16 bloques distintos / 20 ejecuciones de bloque |
+| Arquitectura | Flower Looped MoE (transformer autorregresivo con bloques en bucle) |
 | Parametros totales | 1.359.258.624 |
-| Parametros activos | 302.294.016–340.042.752 por token (top-2 de 16 expertos + experto compartido, según ruta) |
+| Parametros activos | 302.294.016–340.042.752 por token (incluye proyección de salida) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | no disponible (el bundle nativo es FP16) |
-| Idiomas soportados | Ruso (ru), inglés (en) |
-| Licencia | no disponible |
-| Formato de pesos | Bundle nativo Flower FP16 con `manifest.json` y checksums SHA-256; no se indica safetensors ni GGUF |
-| Vocabulario | BPE de 32.776 tokens |
-| Enrutamiento | Top-2 sobre 16 expertos enrutados por bloque + 1 experto compartido |
-| Runtime | `flower-lm` (Python, CUDA), código fuente con acceso restringido |
-| Tamano del repositorio | 2,7 GB |
+| Tipos de cuantizacion | no disponible (bundle nativo en FP16) |
+| Idiomas soportados | ruso (ru), inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | bundle nativo Flower FP16 con `manifest.json` y checksums SHA-256 (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
+La arquitectura Flower Looped MoE se organiza en 16 bloques distintos con 20 ejecuciones de bloque: los cuatro bloques centrales se recorren dos veces, de modo que el número de pesos únicos usados por token depende de los expertos seleccionados en la segunda pasada. Cada bloque incorpora 16 expertos enrutados con enrutamiento top-2 más un experto compartido. Los embeddings de entrada y la proyección de salida comparten pesos, y el vocabulario BPE tiene 32.776 entradas. El contexto máximo es de 2.048 tokens.
 
-El modelo es un transformer autorregresivo de tipo MoE con una particularidad estructural: los cuatro bloques centrales se ejecutan dos veces, de modo que hay 16 bloques distintos pero 20 ejecuciones de bloque por token. El número de pesos únicos utilizados en una ruta de token depende de los expertos seleccionados en la segunda pasada. Los embeddings de entrada y la proyección de salida comparten pesos (weight tying), lo que reduce el recuento de parámetros. Cada bloque dispone de 16 expertos enrutados con enrutamiento top-2 y un experto compartido siempre activo.
-
-El preentrenamiento se realizó desde cero sobre un corpus bilingüe ruso-inglés que incluye Wikipedia de Wikimedia, durante 122.000 pasos y unos 499,7 millones de posiciones de token procesadas. No se documenta en la información disponible si hubo RLHF, DPO, SFT ni ninguna fase de alineación posterior; por las etiquetas y la descripción, se trata de un checkpoint puramente de preentrenamiento. Tampoco se detalla la composición exacta del dataset ni la innovación de decodificación especulativa o atención lineal.
+El preentrenamiento partió de cero y alcanzó 122.000 pasos con 499.712.000 posiciones de token procesadas, sobre un corpus bilingüe ruso-inglés que incluye Wikimedia Wikipedia. No se documentan en la información disponible detalles sobre fases de RLHF, DPO, SFT ni sobre la composición exacta del dataset más allá de la mención a Wikipedia. Tampoco se describen innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
-
-- Generación de texto por continuación autorregresiva en ruso e inglés.
-- Modelo base sin ajuste de instrucciones: no está diseñado para seguir órdenes ni para formato de chat.
-- Razonamiento y código: no se documentan capacidades específicas ni evaluación en estas áreas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües limitadas a ruso e inglés.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Uso previsto por el autor: continuación de texto e investigación sobre la arquitectura.
+- Generación de texto autorregresiva y continuación de texto (uso previsto del modelo base).
+- Capacidad multilingüe limitada a ruso e inglés.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo de razonamiento (thinking), visión, audio ni otras modalidades.
+- No es un modelo ajustado a instrucciones: no se garantiza seguimiento de órdenes ni formato de chat.
 
 ## Casos de uso
-
-- Investigación sobre arquitecturas MoE con bloques reciclados: el modelo sirve como banco de pruebas para estudiar el efecto del reciclado de bloques en la calidad de representación y el coste computacional, comparando rutas de expertos entre la primera y la segunda pasada.
-- Estudio de eficiencia de parámetros activos: con 1,36B de parámetros únicos y solo 302–340M activos por token, permite analizar el equilibrio entre capacidad total y coste de inferencia en un MoE de escala pequeña.
-- Experimentos de continuación de texto en ruso: dado su corpus de preentrenamiento con Wikipedia en ruso, puede emplearse para medir perplejidad y coherencia en textos rusos dentro de su ventana de 2.048 tokens.
-- Evaluación de tokenizadores BPE bilingües: su vocabulario de 32.776 tokens permite estudiar la eficiencia de compresión en pares ruso-inglés frente a tokenizadores multilingües más grandes.
-- Reproducción de pipelines de preentrenamiento desde cero: el bundle con checksums SHA-256 y manifiesto facilita auditorías de integridad y experimentos de reproducibilidad sobre el runtime `flower-lm`.
-- Análisis de sesgos y alucinación en modelos base pequeños: útil para estudiar cómo un modelo con solo ~500M posiciones de token procesadas genera hechos inventados y repeticiones, como advierte el propio autor.
+- Investigación sobre arquitecturas MoE con bucles: el modelo permite estudiar cómo el reutilizar bloques centrales y el enrutamiento top-2 con experto compartido afecta a la eficiencia y a la calidad de la generación, comparando 16 bloques distintos frente a 20 ejecuciones.
+- Experimentos de continuación de texto en ruso e inglés: uso directo como modelo base para evaluar perplejidad y coherencia en corpus de ambos idiomas dentro de la ventana de 2.048 tokens.
+- Estudio de compartición de pesos entre embeddings y proyección de salida: permite medir el impacto de esta decisión de diseño en el tamaño total del modelo y en la calidad de la salida.
+- Análisis de eficiencia de parámetros activos: con 302–340 millones de parámetros activos por token frente a 1.359 millones únicos, es útil para comparar coste computacional por token frente a modelos densos de tamaño equivalente.
+- Base para fine-tuning posterior en tareas específicas de ruso o inglés, siempre que se disponga del runtime `flower-lm` (actualmente de acceso restringido).
+- Reproducción de experimentos de preentrenamiento a pequeña escala: los datos de pasos (122.000) y posiciones de token (499.712.000) permiten situar el checkpoint dentro de una curva de entrenamiento para estudios de escalado.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en FP16: en torno a 2,7 GB solo para pesos, más overhead de activaciones y caché KV para 2.048 tokens; el bundle del repositorio ocupa 2,7 GB.
-- GPU recomendadas: no hay datos oficiales; por tamaño, cualquier GPU con al menos 6–8 GB de VRAM debería poder cargar el bundle FP16, incluidas RTX 3060, RTX 4060 y superiores.
-- Cabe en GPU de consumo: sí, previsiblemente en GPUs con 8 GB o más, aunque no está verificado por el autor.
-- Opciones de despliegue: únicamente el runtime propietario `flower-lm` con CUDA (`python -m flower.moe_bundle generate`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, y el código del runtime está restringido.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio ocupa 2,7 GB en FP16, por lo que se necesita aproximadamente esa cantidad de VRAM más overhead del runtime; no se dispone de cifras oficiales de consumo.
+- GPU recomendadas: no disponible. El runtime `flower-lm` requiere CUDA, pero no se especifican GPU mínimas ni recomendadas.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas con al menos ~4 GB de VRAM en FP16, aunque no está confirmado por el autor.
+- Opciones de despliegue: únicamente el runtime nativo `flower-lm` con CUDA (`python -m flower.moe_bundle generate ...`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, y el formato no es GGUF ni safetensors.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
 |---|---|---|---|---|
-| Flower Looped MoE 1.36B Base 122000 | 1,36B totales / 302–340M activos | 2.048 | no disponible | Runtime propietario restringido |
-| OLMoE-1B-7B | 6,9B totales / 1,3B activos | 4.096 | Apache 2.0 | Pesos abiertos, compatible con vLLM y llama.cpp |
-| Qwen1.5-MoE-A2.7B | 14,3B totales / 2,7B activos | 32.768 | Apache 2.0 | Pesos abiertos, amplio ecosistema |
-| TinyLlama-1.1B | 1,1B densos | 2.048 | Apache 2.0 | Pesos abiertos, muy extendido |
+| Flower-1.36B-A0.3B-Base | 1.359M únicos, ~302–340M activos | 2.048 | Apache 2.0 | Bundle FP16 nativo, runtime restringido |
+| no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación es orientativa: los tres alternativos tienen licencias permisivas, ecosistema de despliegue maduro y, en el caso de los MoE, contextos notablemente mayores. Flower Looped MoE destaca por su diseño de bloques reciclados, pero carece de licencia declarada y de soporte en herramientas estándar.
+No se dispone de información sobre modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
-
-- Modelo base sin alineación: no sigue instrucciones, no mantiene formato de chat y no debe usarse directamente en producción conversacional.
-- Riesgo elevado de alucinación: el autor advierte explícitamente de hechos inventados, repeticiones y respuestas incompletas.
-- Volumen de entrenamiento reducido: ~499,7 millones de posiciones de token es muy poco para un modelo de 1,36B, lo que limita la calidad y la cobertura del lenguaje.
-- Contexto corto: 2.048 tokens, insuficiente para tareas de documento largo o agentes con historial extenso.
-- Idiomas limitados a ruso e inglés; no se documenta comportamiento en castellano.
-- Licencia no disponible: no se puede asumir uso comercial permitido; conviene contactar con el autor antes de cualquier despliegue.
-- Runtime propietario: el código de `flower-lm` está restringido, lo que impide auditoría, portabilidad y despliegue en infraestructura estándar.
-- Sesgos desconocidos: no se documenta ninguna evaluación de sesgos ni de seguridad.
-- Checkpoint intermedio: 122.000 pasos no implican un modelo final; puede haber checkpoints posteriores con mejor calidad.
+- Es un modelo base sin ajuste de instrucciones: no debe esperarse seguimiento de órdenes ni respuestas en formato conversacional.
+- El propio autor advierte de que el texto generado puede contener hechos inventados, repeticiones y respuestas incompletas.
+- Ventana de contexto muy corta (2.048 tokens), lo que limita tareas que requieran contexto largo.
+- Cobertura lingüística restringida a ruso e inglés; no hay evidencia de buen rendimiento en castellano.
+- El runtime de inferencia (`flower-lm`) tiene el código fuente restringido, lo que dificulta la reproducibilidad y la integración en producción.
+- No hay benchmarks publicados, por lo que no es posible evaluar su calidad frente a alternativas.
+- El formato de pesos es propietario (bundle Flower FP16), sin conversión documentada a safetensors o GGUF.
+- La licencia Apache 2.0 permite uso comercial, pero la dependencia de un runtime cerrado puede condicionar el despliegue real.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema y soporte comunitario prácticamente inexistentes.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/8bitniksis/flower-looped-moe-1.36b-base-122000
-- Dataset de preentrenamiento citado: https://huggingface.co/datasets/wikimedia/wikipedia
-- Paper, blog, repositorio o demo del runtime `flower-lm`: no disponible
+- Dataset de preentrenamiento mencionado (Wikimedia Wikipedia): https://huggingface.co/datasets/wikimedia/wikipedia
+- Versión de pesos citada en la model card: `releases/v0.1.0-snapshot.1.json` (ruta relativa dentro del repositorio)
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

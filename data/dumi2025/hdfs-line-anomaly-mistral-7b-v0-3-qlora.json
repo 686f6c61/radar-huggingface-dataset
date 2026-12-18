@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Chess.com - Play Chess Online - Free Games",
-      "url": "https://www.chess.com/",
-      "snippet": "Play chess online for free on Chess.com with over 250 million members from around the world. Have fun playing with friends or …"
-    },
-    {
-      "title": "Chess.com - Play Chess Online",
-      "url": "https://link.chess.com/download/app",
-      "snippet": "Join millions of players on the world’s most popular chess site. Play online, learn chess, and improve your skills."
-    }
-  ]
+  "sources": []
 }

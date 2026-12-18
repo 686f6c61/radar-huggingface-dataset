@@ -184,6 +184,30 @@
       "dataset": "PodcastMix real with reference, 9 excerpts of 20 s. stems.cpp on Apple M4 Metal. Larger SI-SDR is better.",
       "metric": "Largest absolute instrumental SI-SDR change vs F16 across nine clips (dB)",
       "value": 0.024
+    },
+    {
+      "task": null,
+      "dataset": "DnR v3 test, four English and four Spanish excerpts, 12 s each, stems.cpp Q8_0 on Apple M4. Synthetic mixtures. Training overlap unknown.",
+      "metric": "12-second test excerpts",
+      "value": 8
+    },
+    {
+      "task": null,
+      "dataset": "DnR v3 test, four English and four Spanish excerpts, 12 s each, stems.cpp Q8_0 on Apple M4. Synthetic mixtures. Training overlap unknown.",
+      "metric": "Original mix vs dialogue plus effects, mean SI-SDR (dB)",
+      "value": 8.393
+    },
+    {
+      "task": null,
+      "dataset": "DnR v3 test, four English and four Spanish excerpts, 12 s each, stems.cpp Q8_0 on Apple M4. Synthetic mixtures. Training overlap unknown.",
+      "metric": "Vocal track vs dialogue plus effects, mean SI-SDR (dB)",
+      "value": -2.504
+    },
+    {
+      "task": null,
+      "dataset": "DnR v3 test, four English and four Spanish excerpts, 12 s each, stems.cpp Q8_0 on Apple M4. Synthetic mixtures. Training overlap unknown.",
+      "metric": "Vocal tracks closer than the original mix out of eight",
+      "value": 0
     }
   ],
   "sources": []

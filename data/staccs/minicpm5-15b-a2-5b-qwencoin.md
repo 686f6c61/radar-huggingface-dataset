@@ -2,95 +2,90 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-Qwencoin es un repositorio publicado por el usuario staccs sobre el checkpoint base openbmb/MiniCPM5-15B-A2.5B, un modelo de lenguaje de tipo Mixture of Experts (MoE) con 15.002.556.640 parametros totales y 2.500 millones de parametros activos por token, orientado a generacion de texto, contexto largo, tool calling y despliegue en dispositivos edge. El modelo base pertenece a la familia MiniCPM5 de OpenBMB y se distribuye bajo licencia Apache 2.0, con soporte declarado de ingles y chino.
+staccs/MiniCPM5-15B-A2.5B-Qwencoin es una revisión de la model card (sin cambios en los pesos) del checkpoint base openbmb/MiniCPM5-15B-A2.5B, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) de la familia MiniCPM5MoEForCausalLM (model_type: minicpm5_moe). El autor, staccs, lo publica como "open bake": un espacio de trabajo abierto para intentar incorporar circuitos ejecutables (SHA-256, QWork/1 y Leanify/1) dentro de los pesos del modelo, pero el propio autor declara explícitamente que esa integración no está probada ni completada en este commit.
 
-La particularidad de este repositorio es que no contiene un modelo afinado funcional, sino lo que su autor denomina un "open bake": un intento de incorporar en los pesos circuitos ejecutables (SHA-256, QWork/1 y Leanify/1) sobre el checkpoint base. Segun la propia model card, el estado del bake es "OPEN" y el repositorio no lleva ni el nombre Qwencoin ni Leanify porque el circuito no esta probado en los pesos de este commit. La tabla de compuertas (gate) del autor muestra varios fallos explicitos: el cargador estandar no existe en transformers, la construccion no ha producido tensores y no hay manifiesto de circuitos.
+El modelo base apunta a un perfil de 15B parámetros totales con 2,5B activos (según el nombre), orientado a contexto largo, tool calling y despliegue en dispositivo (on-device / edge-ai), con soporte declarado de inglés y chino. La relevancia de esta ficha es sobre todo documental: la model card detalla un sistema de compuertas ("gate") de verificación y una lista de trabajo abierta, y reconoce que el cargador estándar de transformers no reconoce todavía la clase MiniCPM5MoEForCausalLM, por lo que el checkpoint no es ejecutable de forma fiable tal como se publica.
 
-Por tanto, esta ficha describe un artefacto experimental de investigacion, no un modelo listo para produccion. Los unicos datos verificables son los del checkpoint base (arquitectura MoE, 15B totales, 2.5B activos, pesos en bfloat16 de 27.95 GiB en seis ficheros safetensors) y la licencia Apache 2.0 heredada del upstream. Cualquier capacidad adicional atribuida al bake debe considerarse no demostrada.
+En resumen, no debe tratarse como un modelo listo para producción: es un artefacto experimental de investigación con pesos en bfloat16 (27,95 GiB en 6 ficheros safetensors), sin cuantizaciones publicadas y con varias compuertas de conformidad en estado pendiente o fallido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), familia `MiniCPM5MoEForCausalLM` (`model_type: minicpm5_moe`) |
-| Parametros totales | 15.002.556.640 |
-| Parametros activos | 2.500 millones (aprox., segun el nombre del checkpoint) |
-| Longitud de contexto | no disponible (la model card solo etiqueta "long-context" sin cifra) |
-| Tipos de cuantizacion | ninguno incluido en el repositorio; solo bfloat16 |
-| Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 (terminos upstream preservados) |
-| Formato de pesos | safetensors (bfloat16), 27.95 GiB en 6 ficheros |
-| Tamano del repositorio | 33.0 GB |
-| Modelo base | openbmb/MiniCPM5-15B-A2.5B (commit `7fb38b9e63b56bf2bf9558a961bccca65fc2d2b6`) |
-| Commit del bake | `830f07695e4f5c0ebfe9e474dfbec2a3955b830dc238a95da675eda5a13aa465` |
-| Plantilla de chat | ninguna en upstream |
-| Estado del bake | abierto (gate no superado) |
+| Arquitectura | MoE (Mixture-of-Experts), familia MiniCPM5MoEForCausalLM (model_type: minicpm5_moe) |
+| Parametros totales | 15B (según el nombre del modelo; no verificado en la información disponible) |
+| Parametros activos | 2,5B (según el nombre del modelo; no verificado en la información disponible) |
+| Longitud de contexto | no disponible (la model card solo indica el tag "long-context") |
+| Tipos de cuantizacion | ninguno en este repositorio; solo safetensors en bfloat16 |
+| Idiomas soportados | inglés (en) y chino (zh) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bfloat16), 27,95 GiB en 6 ficheros; fichero adicional model-qwencoin-circuits.safetensors sin manifiesto asociado |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint base es un transformer con capas de mezcla de expertos: un router aprendido selecciona un subconjunto de expertos por token, de modo que el modelo activa aproximadamente 2.5B de los 15B parametros en cada paso. Esta configuracion busca reducir el coste computacional por token manteniendo la capacidad de un modelo denso de mayor tamano, lo que encaja con el objetivo declarado de despliegue en edge y dispositivos con memoria limitada.
+La arquitectura declarada es un transformer con mezcla de expertos (MoE) de la familia MiniCPM5MoEForCausalLM, con un router aprendido y rutas residuales/compartidas, según se desprende de las notas del autor sobre dónde colocar los circuitos ("un router aprendido no puede poseer el circuito; los tensores deben ir en una ruta residual/compartida no enrutada que el forward estándar ejecute para cada token"). No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF, DPO u otras etapas de alineamiento.
 
-Sobre el entrenamiento del modelo base no se proporciona informacion en la documentacion disponible: no se detallan el numero de tokens, la composicion del dataset, ni si hubo fases de RLHF, DPO o ajuste por preferencias. El repositorio de staccs no reentrena el modelo; segun su propia descripcion, el bake "anade el circuito" sin retargetizar, renombrar, ensanchar ni reescalar los tensores base, conservando nombre, dtype, forma y contenido de byte de cada tensor upstream. La innovacion tecnica propuesta (incrustar rutinas SHA-256, QWork/1 y Leanify/1 en rutas residuales no enrutadas del MoE) aparece como trabajo pendiente: la fila `circuit-site` del work list exige colocar los tensores en una ruta compartida que el forward estandar ejecute para cada token, y la fila `forward-reads-circuit` figura como fallida.
+El aspecto técnico más destacable de este repositorio no es el entrenamiento, sino el mecanismo de "bake": el autor intenta añadir tensores nuevos (sin renombrar, redimensionar ni modificar los tensores originales del base) que implementen funciones ejecutables de SHA-256, QWork/1 y Leanify/1, invocables mediante el slot nativo de tool calling del modelo (sintaxis detectada qwen_hermes/qwen_hermes_json con etiquetas tool_call). Sin embargo, la propia model card reconoce que la compuerta "forward-reads-circuit" falla porque el checkpoint preparado no tiene mapa de pesos, y que "stock-loader" falla porque la clase MiniCPM5MoEForCausalLM no existe en transformers. No hay evidencia de que los circuitos se ejecuten realmente en el forward pass.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento y respuesta multi-turno (capacidad heredada del checkpoint base, sin evaluacion publicada en este repositorio).
-- Tool calling: la model card menciona la sintaxis nativa `qwen_hermes`/`qwen_hermes_json` con formato `<tool_call>{"name":...,"arguments":...}</tool_call>`, aunque la fila `tool-slot` del work list indica que el cableado de las llamadas `sha256(hex)` y `leanify(fragment)` sigue pendiente.
-- Orientacion a contexto largo (etiqueta "long-context" sin cifra concreta).
-- Despliegue en edge y dispositivos on-device (etiqueta "edge-ai", "on-device").
-- Circuitos ejecutables SHA-256, QWork/1 y Leanify/1: declarados como objetivo del bake, no demostrados en este commit (las compuertas `sha256-trace`, `leanify-trace` y `node-invariant` estan en estado "pending" y `forward-reads-circuit` en "fail").
-- Capacidades multimodales, de vision o audio: no disponibles.
+- Generación de texto conversacional en inglés y chino, según los tags "conversational", "text-generation", "en", "zh".
+- Soporte declarado de tool calling / function calling (tag "tool-calling"), con sintaxis de tool_call tipo qwen_hermes/qwen_hermes_json según las notas del autor.
+- Contexto largo declarado mediante el tag "long-context" (longitud exacta no disponible).
+- Orientación a despliegue on-device y edge-ai (tags "on-device", "edge-ai").
+- Capacidad experimental (no probada) de emitir llamadas sha256(hex) y leanify(fragment) a través del slot de herramientas, con retorno de trazas (IV, padding, rondas, digest, pasos del kernel) según la lista de trabajo abierta.
+- No se documentan capacidades de visión, audio, razonamiento matemático ni modo de pensamiento (thinking) en la información disponible.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de incrustacion de circuitos en pesos: el repositorio sirve como banco de pruebas para investigar si es posible que un forward estandar de un MoE ejecute rutinas deterministas (hash, validacion de terminos) sin anadir un solver en el host. Apto para laboratorios de interpretabilidad y seguridad de modelos.
-- Reproduccion de compuertas de conformidad: un investigador puede partir del work list y de los commits indicados para intentar producir `SHA256-CONFORMANCE.json`, `LEANIFY-CONFORMANCE.json` y `NODE-CONFORMANCE.json`, que son los artefactos que el autor exige para cerrar el bake.
-- Estudio de la familia MiniCPM5 MoE en transformers: dado que `MiniCPM5MoEForCausalLM` no existe en la libreria segun la propia gate, el repositorio documenta el problema de integracion del cargador y sirve para desarrollar la clase o el `trust_remote_code` necesario.
-- Generacion de texto bilingue en escenarios de prototipado: si se carga el checkpoint base subyacente, puede usarse para conversacion en ingles y chino en entornos de prueba, siempre con la advertencia de que este repositorio concreto no ha superado verificacion.
-- Analisis de licencias y trazabilidad de artefactos: util para estudiar como se preservan los terminos Apache 2.0 del upstream y como se documenta la integridad de un checkpoint derivado (nombres de tensor, dtype, hashes de commit).
-- Formacion y auditoria de model cards: el documento es un ejemplo de divulgacion negativa (non-claims) y de trazabilidad de estado, util para equipos que disenan procesos de publicacion de modelos.
+- Evaluación de investigación sobre "baking" de circuitos en MoE: usar este repositorio como banco de pruebas para estudiar si es posible incrustar funciones ejecutables (SHA-256, Leanify) en rutas residuales no enrutadas de un MoE sin alterar los tensores base. Es adecuado porque la model card documenta explícitamente el protocolo de compuertas y la lista de trabajo pendiente.
+- Auditoría de reproducibilidad de checkpoints: el repositorio incluye commits de upstream y de bake, y un sistema de conformance JSON (SHA256-CONFORMANCE.json, LEANIFY-CONFORMANCE.json, NODE-CONFORMANCE.json) que sirve como caso de estudio de verificación de artefactos de IA.
+- Base para experimentos de tool calling estructurado: si se logra cargar la familia MiniCPM5MoEForCausalLM, el modelo está pensado para emitir llamadas a herramientas en sintaxis qwen_hermes, útil en pipelines de agentes que necesiten invocar funciones deterministas desde el propio modelo.
+- Despliegue en hardware de gran memoria (128 GB Strix Halo o GPUs de 36 GB o más): la tabla del autor indica que el checkpoint bfloat16 (28,16 GiB totales) cabe en 36 GB y en 128 GB Strix Halo, pero no en 24 GB, lo que lo hace apto para estaciones de trabajo con memoria unificada.
+- Estudio de modelos MoE de perfil 15B/2,5B activos: como referencia para comparar eficiencia de activación y requisitos de memoria frente a alternativas densas del mismo rango.
+- Integración en entornos transformers/vLLM solo en fase de pruebas: el autor indica que "runs on now: transformers / vLLM (safetensors)", aunque la compuerta stock-loader falla, por lo que cualquier uso en producción requeriría primero resolver la carga de la clase del modelo.
+- Análisis de sesgos y comportamiento multilingüe en inglés y chino: el modelo declara solo esos dos idiomas, lo que lo hace útil para estudios comparativos de rendimiento entre en y zh, no para otros idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, y las compuertas de conformidad del bake figuran como pendientes o fallidas, por lo que tampoco existen resultados de los circuitos SHA-256, QWork/1 o Leanify/1.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: 27.95 GiB de pesos mas overhead, aproximadamente 28.16 GiB totales segun la tabla del autor.
-- GPU de 24 GB (por ejemplo RTX 4090, A10G): no cabe en bfloat16 segun la propia tabla del repositorio.
-- GPU de 36 GB o superior: si cabe en bfloat16.
-- AMD Strix Halo con 128 GB de memoria unificada: si cabe en bfloat16.
-- Cuantizacion: no hay GGUF ni otros formatos cuantizados en el repositorio; para reducir memoria habria que generar cuantizaciones propias a partir del checkpoint base.
-- Despliegue: transformers y vLLM con safetensors. El soporte de TensorFold (ROCm, MLX, MPS) esta en PRs abiertos y, segun el autor, "no token has been generated from any checkpoint yet".
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 28,16 GiB totales en bfloat16 (27,95 GiB de pesos en 6 ficheros safetensors), según la tabla del autor.
+- GPU recomendadas: el autor indica que cabe en 36 GB y en 128 GB Strix Halo; no cabe en 24 GB. No se especifican modelos concretos como A100, H100 o RTX 4090.
+- ¿Cabe en consumer GPU? No en GPUs de 24 GB (RTX 4090, 3090) en bfloat16 sin cuantizar; sí en configuraciones de 36 GB o más y en Strix Halo de 128 GB.
+- Opciones de despliegue: transformers y vLLM con safetensors (según el autor), aunque la compuerta stock-loader falla porque MiniCPM5MoEForCausalLM no existe en transformers. No hay GGUF cuantizado en el repositorio. TensorFold (ROCm, MLX, MPS) está en PRs abiertos y, según el autor, "no se ha generado ningún token desde ningún checkpoint".
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Estado en este repositorio |
 |---|---|---|---|---|
-| staccs/MiniCPM5-15B-A2.5B-Qwencoin | 15B / 2.5B | no disponible | Apache 2.0 | Bake abierto, gate no superado |
-| openbmb/MiniCPM5-15B-A2.5B | 15B / 2.5B | no disponible | Apache 2.0 | Checkpoint base upstream |
-| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible |
+| staccs/MiniCPM5-15B-A2.5B-Qwencoin | 15B totales / 2,5B activos (según nombre) | no disponible (tag long-context) | apache-2.0 | Revisión de card sin cambios de pesos; compuertas fallidas o pendientes |
+| openbmb/MiniCPM5-15B-A2.5B | 15B totales / 2,5B activos (según nombre) | no disponible | no disponible en la información proporcionada | Modelo base upstream; el autor indica que su checkpoint es "remote metadata only" |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la información proporcionada |
 
-La unica comparacion documentada es con el checkpoint base del que deriva; no se dispone de datos de rendimiento de terceros para establecer una comparativa cuantitativa.
+No se dispone de información suficiente para comparar rendimiento (benchmarks) con alternativas; la comparativa se limita a los datos estructurales del propio repositorio y su base.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo funcional verificado: la gate `stock-loader` falla porque `MiniCPM5MoEForCausalLM` no existe en transformers, y `forward-reads-circuit` falla porque el checkpoint preparado no tiene mapa de pesos.
-- No hay manifiesto `qwencoin-circuits.json`; el fichero `model-qwencoin-circuits.safetensors` incluido no esta cubierto por ningun manifiesto.
-- Las afirmaciones de versiones anteriores de la model card sobre circuitos SHA-256, QWork/1 o Leanify/1 incrustados en los pesos han sido retiradas por el propio autor para este commit.
-- No hay resultados de conformidad (`SHA256-CONFORMANCE.json`, `LEANIFY-CONFORMANCE.json`, `NODE-CONFORMANCE.json`), por lo que ninguna capacidad de circuito puede darse por probada.
-- No hay plantilla de chat en upstream, lo que complica el uso conversacional directo sin definir un formato propio.
-- Solo se declaran ingles y chino; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; al ser un checkpoint base sin ajuste por preferencias documentado, deben asumirse los riesgos habituales de un modelo preentrenado.
-- Uso comercial: la licencia Apache 2.0 del upstream se preserva, pero la ausencia de verificacion tecnica hace desaconsejable su uso en produccion.
-- El autor declara explicitamente que el bake no es un demostrador de teoremas, no es un clasificador filosofico, no es Mathlib ni un elaborador compilado en pesos, y no constituye una cadena de bloques ni un sistema de custodia.
+- El propio autor retira las afirmaciones previas de que un circuito SHA-256, QWork/1 o Leanify/1 estuviera en los pesos; en este commit esas afirmaciones no están respaldadas.
+- La compuerta stock-loader falla: la clase MiniCPM5MoEForCausalLM no existe en transformers, por lo que el modelo no se carga de forma estándar.
+- La compuerta forward-reads-circuit falla: el checkpoint preparado no tiene mapa de pesos; una construcción que no produjo tensores no constituye un bake.
+- Las compuertas base-identity, sha256-trace, leanify-trace y node-invariant están pendientes; no hay ficheros de conformidad (SHA256-CONFORMANCE.json, LEANIFY-CONFORMANCE.json, NODE-CONFORMANCE.json).
+- No hay cuantizaciones publicadas (sin GGUF), lo que limita el despliegue en GPUs de consumo de 24 GB.
+- El fichero model-qwencoin-circuits.safetensors no está cubierto por ningún manifiesto, lo que impide verificar su contenido.
+- Solo se declaran inglés y chino; no hay evidencia de soporte para otros idiomas.
+- Licencia Apache 2.0: permite uso comercial, pero el estado experimental del repositorio y las compuertas fallidas desaconsejan su uso en producción sin verificación previa.
+- Riesgo de alucinación y sesgos: no se documentan análisis específicos; al tratarse de un base sin alineamiento declarado en esta card, no hay garantías de comportamiento seguro.
+- La model card incluye enlaces promocionales a un servicio de radio (fullstacc.fun) ajenos al modelo; no deben interpretarse como parte de la documentación técnica.
+- No se documenta plantilla de chat ("Chat template: none upstream"), lo que complica el uso conversacional consistente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/staccs/MiniCPM5-15B-A2.5B-Qwencoin
+- Repositorio en Hugging Face: https://huggingface.co/staccs/MiniCPM5-15B-A2.5B-Qwencoin
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- PR de TensorFold (ROCm, MLX, MPS) #4: https://github.com/staccDOTsol/TensorFold/pull/4
-- PR de TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
-- PR de TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- PRs de TensorFold mencionados por el autor: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
+- Enlaces promocionales incluidos en la model card (no técnicos): https://fullstacc.fun, https://fullstacc.fun/embed, https://fullstacc.fun/stream
+- Resultados de búsqueda web: los enlaces devueltos corresponden a un juego de cartas llamado STACCS (boardgamegeek.com, sticcy.cc, amazon.fr, amazon.com) y no guardan relación con este modelo; se descartan como fuentes.

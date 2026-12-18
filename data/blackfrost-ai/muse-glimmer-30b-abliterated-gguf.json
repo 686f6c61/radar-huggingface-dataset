@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 72,
-  "downloads_30d": 39750,
+  "downloads_30d": 41774,
   "trending_score": 8,
   "parameters": 27854794240,
   "parameters_human": "27.85B",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "The-freezer/Muse-Glimmer-30B-Abliterated-GGUF",
-  "renamed_at": "2026-11-11T02:25:59.825Z",
+  "renamed_to": "Zapdev-Labs/Muse-Glimmer-30B-Abliterated-GGUF",
+  "renamed_at": "2026-12-18T03:11:31.727Z",
   "benchmarks": [],
   "sources": [
     {

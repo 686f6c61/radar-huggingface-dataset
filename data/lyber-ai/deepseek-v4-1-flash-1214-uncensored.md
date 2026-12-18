@@ -1,84 +1,90 @@
 # lyber-ai/DeepSeek-V4.1-Flash-1214-UNCENSORED
 
 ## Resumen
-DeepSeek-V4.1-Flash-1214-UNCENSORED es un ajuste fino (finetune) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por el usuario lyber-ai en Hugging Face. Se trata de una variante "uncensored" (sin filtros de contenido) orientada a generacion de texto multimodal (image-text-to-text), con capacidades declaradas de razonamiento, vision, tool calling y uso agente. El modelo emplea una arquitectura MoE (mixture of experts) segun las etiquetas del repositorio, con un contexto declarado de 1M de tokens y cuantizacion en fp8 y mxfp4.
 
-El modelo es relevante para desarrolladores e investigadores que necesitan evaluar variantes sin restricciones de contenido de un modelo frontera de DeepSeek, especialmente en escenarios de investigacion sobre alineacion, red teaming y analisis de comportamiento de modelos. El repositorio tiene un tamano de 510,3 GB y acceso restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de la descarga. La licencia es dealignai-community-v0.3, una licencia comunitaria propia del autor del finetune.
+DeepSeek-V4.1-Flash-1214-UNCENSORED es un ajuste fino (finetune) del modelo base DeepSeek-V4.1-Flash-1214, publicado por el usuario lyber-ai en Hugging Face. Se trata de una variante "uncensored" orientada a eliminar o reducir los filtros de rechazo del modelo original, manteniendo las capacidades multimodales (image-text-to-text) y de razonamiento del modelo base. El modelo emplea una arquitectura MoE (Mixture of Experts) con soporte para contexto de hasta 1M de tokens, tool calling, uso agéntico y decodificación especulativa DSPARK, según las etiquetas declaradas en la model card.
 
-No se dispone de informacion detallada sobre el proceso de entrenamiento, el numero de tokens utilizados ni resultados de benchmarks publicados en la informacion proporcionada.
+El modelo está disponible en formatos safetensors con cuantización FP8 y MXFP4, y declara soporte para seis idiomas (inglés, chino, español, francés, ruso y tailandés). Su relevancia radica en ser una alternativa sin censura sobre un modelo frontera multimodal de contexto largo, aunque su acceso está restringido (gated) y su licencia es una licencia comunitaria propia (dealignai-community-v0.3) cuyos términos comerciales no están detallados en la información disponible.
+
+El repositorio ocupa 510,3 GB y registra 28 descargas y 6 likes en el momento de la consulta. El recuento de parámetros no está verificado y no debe inferirse el tamaño del modelo a partir del tamaño del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), segun etiquetas del repositorio; arquitectura base deepseek_v41 |
-| Parametros totales | no disponible (el recuento de parametros no esta verificado) |
+| Arquitectura | MoE (Mixture of Experts) sobre transformer, con decodificación especulativa DSPARK (según tags) |
+| Parametros totales | no disponible (recuento sin verificar) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1M tokens (segun etiqueta 1m-context) |
-| Tipos de cuantizacion | fp8, mxfp4, 8-bit |
+| Longitud de contexto | 1M tokens (según tag "1m-context") |
+| Tipos de cuantizacion | FP8, MXFP4, 8-bit |
 | Idiomas soportados | en, zh, es, fr, ru, th |
 | Licencia | dealignai-community-v0.3 (licencia "other") |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 510,3 GB |
+| Pipeline | image-text-to-text (multimodal) |
 | Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
-| Acceso | Restringido (gated) |
-| Pipeline | image-text-to-text |
-| Libreria | transformers |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Tamano del repo | 510,3 GB |
 
 ## Arquitectura y entrenamiento
-El modelo se basa en la arquitectura deepseek_v41 del modelo base DeepSeek-V4.1-Flash-1214, que segun las etiquetas del repositorio corresponde a un transformer con mezcla de expertos (MoE). Las etiquetas indican tambien el uso de "dspark", un componente tecnico no detallado en la informacion disponible. El contexto declarado alcanza 1M de tokens, lo que situa al modelo en la categoria de contexto largo.
 
-El ajuste fino ha sido realizado por lyber-ai sobre el modelo base de DeepSeek, con el objetivo declarado de eliminar restricciones de contenido ("uncensored"). No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otras. Tampoco se detallan innovaciones tecnicas especificas del finetune mas alla de las capacidades declaradas en las etiquetas (razonamiento, vision, tool calling, agentic).
+El modelo se basa en DeepSeek-V4.1-Flash-1214, un modelo de arquitectura MoE con capacidades multimodales (procesamiento de imagen y texto) y una ventana de contexto declarada de 1M de tokens. Las etiquetas indican el uso de decodificación especulativa DSPARK, una técnica que acelera la generación mediante un modelo borrador que propone tokens verificados por el modelo principal. El ajuste realizado por lyber-ai se presenta como "uncensored", es decir, orientado a reducir los mecanismos de rechazo del modelo base, aunque no se detalla la metodología de entrenamiento (datos, número de tokens, uso de RLHF/DPO o técnicas de ablación de rechazo).
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de ajuste ni los detalles del proceso de alineación del modelo base. Tampoco se especifican innovaciones técnicas adicionales más allá de las mencionadas en las etiquetas (MoE, DSPARK, contexto de 1M, multimodalidad).
 
 ## Capacidades
-- Generacion de texto y razonamiento multi-paso (etiqueta "reasoning").
-- Capacidades de vision-lenguaje (pipeline image-text-to-text, etiqueta "vision-language" y "multimodal").
-- Soporte de tool calling / function calling (etiqueta "tool-calling").
-- Uso agente y razonamiento multi-paso (etiqueta "agentic").
-- Capacidades multilingues en ingles, chino, espanol, frances, ruso y tailandes.
-- Contexto largo de hasta 1M de tokens (etiqueta "1m-context").
-- Variante "uncensored": sin filtros de contenido aplicados por el autor del finetune.
-- Compatible con endpoints (etiqueta "endpoints_compatible").
+
+- Generación de texto y razonamiento multi-paso (tag "reasoning").
+- Procesamiento multimodal imagen-texto (pipeline image-text-to-text, tag "vision-language").
+- Generación y asistencia de código (implícito en el modelo base DeepSeek, no verificado en la información proporcionada).
+- Soporte de tool calling / function calling (tag "tool-calling").
+- Uso agéntico y razonamiento multi-paso (tag "agentic").
+- Capacidades multilingües en inglés, chino, español, francés, ruso y tailandés.
+- Modo de razonamiento con etiquetas think (tag "reasoning"; la model card menciona etiquetas think).
+- Comportamiento "uncensored": reducción de rechazos ante solicitudes que el modelo base podría declinar.
 
 ## Casos de uso
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como se comporta una variante sin filtros de contenido frente al modelo base, util para red teaming y analisis de sesgos.
-- Analisis de documentos extensos: con 1M de tokens de contexto, puede procesar libros completos, expedientes legales o bases de codigo extensas en una sola pasada.
-- Generacion de codigo asistida: el soporte de tool calling permite integrarlo en pipelines de CI/CD para revision automatica, generacion de tests o refactorizacion.
-- Atencion al cliente multilingue: cubre seis idiomas (en, zh, es, fr, ru, th) y permite conversaciones multi-turno con contexto largo.
-- Analisis de imagenes y documentos escaneados: el pipeline image-text-to-text permite extraer informacion de capturas, diagramas o PDFs con imagenes.
-- Agentes autonomos: las etiquetas "agentic" y "tool-calling" lo hacen adecuado para flujos de automatizacion que requieren planificacion y ejecucion de herramientas.
-- Traduccion y localizacion: soporte de seis idiomas para tareas de traduccion tecnica y localizacion de contenido.
+
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 1M de tokens) gracias a su ventana extendida, lo que permite mantener el historial completo de una interacción prolongada sin truncamiento.
+- Generación de código en producción: el soporte de tool calling y su orientación agéntica permiten integrarlo en pipelines de CI/CD para generar, revisar o corregir código, invocando herramientas externas (linters, compiladores, APIs) durante el proceso.
+- Análisis de documentos extensos con imágenes: al ser multimodal y tener contexto de 1M, puede procesar informes, contratos o manuales técnicos que combinen texto e imágenes en una sola pasada, extrayendo información estructurada.
+- Investigación en seguridad y alineación: al ser una variante "uncensored", resulta útil para estudiar el comportamiento de modelos sin filtros de rechazo, comparar respuestas frente al modelo base y evaluar riesgos de uso indebido.
+- Asistentes agénticos multi-paso: su capacidad agentic y de tool calling lo hace adecuado para tareas que requieren planificación, invocación de herramientas y razonamiento iterativo, como automatización de flujos de trabajo o agentes de navegación.
+- Procesamiento multilingüe: con soporte para seis idiomas, puede emplearse en sistemas de traducción, resumen o atención al cliente en entornos multilingües (inglés, chino, español, francés, ruso, tailandés).
+- Generación de contenido creativo sin restricciones: para casos donde se requiere menor tasa de rechazo (por ejemplo, escritura creativa o guiones), aunque con las advertencias de seguridad correspondientes.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible. El tamano del repositorio es de 510,3 GB, lo que sugiere que la inferencia en precision completa requiere hardware de clase servidor (multi-GPU). No se debe inferir el tamano de pesos a partir del recuento de parametros, que no esta verificado.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del repositorio, se anticipa la necesidad de GPUs de centro de datos (A100, H100) o configuraciones multi-GPU.
-- Cabe en GPU consumer: no disponible; el tamano del repositorio (510,3 GB) hace improbable la inferencia en una unica GPU consumer sin cuantizacion agresiva.
-- Opciones de despliegue: compatible con transformers (libreria declarada) y endpoints (etiqueta "endpoints_compatible"). No se confirman vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponible.
+
+- VRAM estimada para inferencia: no disponible. El recuento de parámetros no está verificado y no debe inferirse del tamaño del repositorio (510,3 GB), que incluye pesos en múltiples formatos y cuantizaciones.
+- GPU recomendadas: no disponible. Dado el tamaño del repositorio y el contexto de 1M tokens, es previsible que requiera GPUs de centro de datos (A100, H100) o configuraciones multi-GPU, pero no hay datos confirmados.
+- Cabe en GPU de consumo: no disponible; no se puede confirmar.
+- Opciones de despliegue: compatible con transformers (librería declarada) y endpoints compatibles (tag "endpoints_compatible"). No se confirma soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| lyber-ai/DeepSeek-V4.1-Flash-1214-UNCENSORED | no disponible | 1M | dealignai-community-v0.3 | Gated en Hugging Face |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | no disponible |
-| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Acceso |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-UNCENSORED (lyber-ai) | no disponible | 1M | Si | dealignai-community-v0.3 | Restringido (gated) |
+| DeepSeek-V4.1-Flash-1214 (modelo base) | no disponible | 1M (según tags del finetune) | Si | no disponible | no disponible |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos suficientes para comparar con modelos alternativos concretos (parámetros, rendimiento o licencia de terceros no están en la información proporcionada).
 
 ## Limitaciones y advertencias
-- La variante "uncensored" elimina filtros de contenido, lo que incrementa el riesgo de generar material sensible, ofensivo o ilegal; no es adecuada para produccion sin moderacion adicional.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad en la informacion disponible.
-- Licencia dealignai-community-v0.3: es una licencia comunitaria con condiciones especificas; es necesario revisar los terminos antes de cualquier uso comercial.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la distribucion automatica en pipelines.
-- El recuento de parametros no esta verificado; no se deben inferir requisitos de VRAM a partir de el.
-- El contexto de 1M tokens es una etiqueta declarada; no se ha verificado su rendimiento efectivo en la informacion disponible.
-- Idiomas soportados limitados a seis (en, zh, es, fr, ru, th); no se garantiza cobertura de otros idiomas.
-- El modelo es un finetune de terceros sobre un modelo base de DeepSeek; la calidad y seguridad dependen del proceso de ajuste del autor, no documentado.
+
+- Sesgos conocidos: no disponible. Al ser un ajuste "uncensored", es previsible una mayor exposición a contenido sesgado o inapropiado, pero no hay documentación al respecto.
+- Riesgo de alucinación: no disponible; no se han publicado evaluaciones.
+- Limitaciones de contexto o idioma: el contexto declarado es de 1M tokens, pero no se ha verificado su rendimiento efectivo en esa longitud. Los idiomas soportados son seis; no se garantiza cobertura fuera de ellos.
+- Restricciones de licencia: la licencia dealignai-community-v0.3 es una licencia comunitaria propia ("other"); no se detallan los términos de uso comercial en la información disponible. El acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- Caveats para producción: al tratarse de una variante "uncensored", puede generar contenido que viole políticas de uso o normativas; se recomienda evaluar su idoneidad antes de desplegarlo en entornos productivos. El recuento de parámetros no está verificado, lo que dificulta planificar requisitos de hardware. No hay benchmarks publicados que respalden su rendimiento frente al modelo base.
+- El modelo base es deepseek-ai/DeepSeek-V4.1-Flash-1214; los términos de la licencia del modelo base podrían aplicar adicionalmente.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/lyber-ai/DeepSeek-V4.1-Flash-1214-UNCENSORED
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Modelo base (referenciado): https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214 (no verificado en la búsqueda)
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

@@ -2,96 +2,97 @@
 
 ## Resumen
 
-El modelo `Dumi2025/hdfs-line-anomaly-Mistral-7B-v0.3-qlora` es un adaptador QLoRA con cabeza de clasificación construido sobre `mistralai/Mistral-7B-v0.3`, orientado a la detección de anomalías a nivel de línea en logs del sistema de ficheros distribuido HDFS. No es un modelo generativo de propósito general, sino un clasificador binario (0 = normal, 1 = anomalía) que recibe un par de secuencias formado por una línea de log y un resumen del bloque al que pertenece.
+El modelo `Dumi2025/hdfs-line-anomaly-Mistral-7B-v0.3-qlora` es un adaptador LoRA con cabeza de clasificación entrenado sobre `mistralai/Mistral-7B-v0.3` para la detección de anomalías a nivel de línea en logs HDFS. Lo publica el usuario Dumi2025 y resuelve un problema clásico de operaciones y seguridad: identificar líneas de log anómalas en sistemas distribuidos HDFS, usando como entrada un par (línea de log, resumen del bloque) con normalización de identificadores (`BLK`, `IP`, `N`).
 
-El problema que aborda es concreto: la detección de líneas anómalas en logs HDFS resulta extremadamente difícil cuando cada línea se evalúa de forma aislada, ya que muchas líneas normales son idénticas en apariencia a líneas que forman parte de un bloque anómalo. El autor incorpora contexto agregado del bloque (resumen de mensajes con sus recuentos) para mejorar la señal. Los resultados reportados muestran una diferencia sustancial entre usar contexto de bloque y no usarlo.
+La propuesta técnica destaca por combinar un modelo de lenguaje de 7.000 millones de parámetros cargado en cuantización 4-bit NF4 con un adaptador QLoRA y una cabeza de clasificación binaria (0 = Normal, 1 = Anomalía). El dato más llamativo es la dependencia crítica del contexto de bloque: con contexto, el F1 de anomalía alcanza 0,5872 y el ROC-AUC 0,9825; sin contexto (línea aislada), el F1 cae a 0,0490 y el ROC-AUC a 0,5147, lo que demuestra que el modelo no es útil como clasificador de líneas sueltas.
 
-El modelo es relevante como ejemplo de aplicación de un LLM de 7B a una tarea de clasificación estructurada mediante PEFT, con cuantización 4-bit NF4 y entrenamiento en una única H100. El repositorio es de 0,7 GB, lo que corresponde al adaptador y la cabeza de clasificación, no a los pesos completos del modelo base. No hay descargas ni likes registrados, y la licencia no está declarada.
+El repositorio ocupa 0,7 GB y se distribuye en formato safetensors, con una configuración adicional (`anomaly_config.json`) que define el umbral de decisión (0,5) y el formato de entrada. Es relevante para equipos que quieran evaluar enfoques basados en LLM para análisis de logs, aunque su licencia no está declarada y su rendimiento en precisión es limitado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Mistral-7B-v0.3) con adaptador LoRA y cabeza de clasificación para sequence classification |
-| Parametros totales | 7B en el modelo base; el adaptador LoRA y la cabeza de clasificación se suman sobre esa base (tamaño exacto del adaptador no disponible) |
+| Arquitectura | Transformer decoder-only (Mistral-7B-v0.3) con adaptador LoRA y cabeza de clasificación de secuencias |
+| Parametros totales | 7.000 millones (modelo base Mistral-7B-v0.3); adaptador LoRA con r=64, alpha=128 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el modelo base Mistral-7B-v0.3 soporta 32 768 tokens, aunque el autor no lo declara) |
-| Tipos de cuantizacion | 4-bit NF4 (QLoRA) para los pesos del modelo base durante el entrenamiento e inferencia; el adaptador se distribuye en safetensors |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | 4-bit NF4 para los pesos del modelo base; adaptador LoRA y cabeza de clasificación en precisión de entrenamiento |
+| Idiomas soportados | No disponibles (el dominio es logs HDFS en inglés) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT + cabeza de clasificación); requiere el modelo base `mistralai/Mistral-7B-v0.3` |
+| Formato de pesos | safetensors (repositorio de 0,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `mistralai/Mistral-7B-v0.3`, un transformer decoder-only de 7B parámetros, y le añade un adaptador LoRA con r=64 y alpha=128, más una cabeza de clasificación para la tarea `text-classification`. El entrenamiento se realizó con QLoRA: pesos del modelo base en 4-bit NF4, cómputo en bf16, 2,0 épocas, batch efectivo de 16 y learning rate de 1e-4. El run se ejecutó en una NVIDIA H100 80GB HBM3 (RunPod) con identificador `mistral-qlora-hdfs-linectx-42`, fechado el 2026-11-13.
+El modelo se construye sobre `mistralai/Mistral-7B-v0.3`, un transformer decoder-only de 7.000 millones de parámetros, al que se le añade un adaptador LoRA (r=64, alpha=128) y una cabeza de clasificación de secuencias para clasificación binaria. El modelo base se carga en cuantización 4-bit NF4 con cómputo en bf16, lo que reduce el requisito de memoria respecto a la inferencia en precisión completa. La carga se realiza mediante `peft.AutoPeftModelForSequenceClassification.from_pretrained` con la configuración de cuantización correspondiente.
 
-Los datos provienen de LogHub HDFS_v1 (DOI 10.5281/zenodo.8196385), con 20 000 bloques muestreados. La entrada es un par de secuencias `(línea de log, resumen del bloque)`. Antes del entrenamiento se aplica una normalización que sustituye identificadores de bloque por `BLK`, direcciones IP por `IP` y números largos por `N`. El resumen de bloque enumera cada mensaje del bloque una vez con su recuento en el formato `3x mensaje ; ...`. Las etiquetas son las oficiales de bloque de HDFS_v1, heredadas por cada línea. La validación cruzada se hizo por bloque, usando los folds 1 a 4 de 5.
+El entrenamiento emplea QLoRA durante 2,0 épocas, con batch efectivo de 16 y tasa de aprendizaje de 0,0001, ejecutado en una NVIDIA H100 80GB HBM3 en RunPod (run `mistral-qlora-hdfs-linectx-42`, 2026-11-13T01:33:16). Los datos provienen de LogHub HDFS_v1 (DOI 10.5281/zenodo.8196385), con 20.000 bloques muestreados. La entrada es un par de frases (línea de log, resumen del bloque), donde los identificadores de bloque, IPs y números largos se sustituyen por `BLK`, `IP` y `N`, y el resumen del bloque lista cada mensaje una vez con su recuento (`3x mensaje ; ...`). Las etiquetas son las oficiales de bloque de HDFS_v1, heredadas por cada línea. No se menciona el uso de RLHF, DPO ni otras técnicas de alineación.
 
 ## Capacidades
 
-- Clasificación binaria línea a línea de logs HDFS: normal (0) frente a anomalía (1).
-- Uso de contexto de bloque agregado mediante un segundo segmento de entrada con recuentos de mensajes.
-- Normalización de entidades volátiles (IDs de bloque, IPs, números) para reducir ruido.
-- Carga mediante `peft.AutoPeftModelForSequenceClassification.from_pretrained` con `quantization_config` de 4-bit.
-- Umbral de decisión configurable a través de `anomaly_threshold` en `anomaly_config.json` (valor por defecto 0,5000).
-- No se declaran capacidades de generación de texto, tool calling, agentes, visión, audio ni multilingüismo; el modelo está especializado en la tarea de clasificación descrita.
+- Clasificación binaria de líneas de log HDFS en Normal (0) o Anomalía (1), heredando la etiqueta oficial del bloque.
+- Clasificación condicionada por contexto de bloque: la entrada combina la línea individual con un resumen agregado de los mensajes del bloque.
+- Normalización de entidades en logs: sustitución de IDs de bloque, direcciones IP y números largos por tokens genéricos.
+- Procesamiento de texto en inglés (dominio de los logs HDFS), aunque los idiomas soportados no están declarados formalmente.
+- No se documentan capacidades de generación de texto libre, razonamiento general, código, matemáticas, visión, tool calling ni agentes; el modelo está especializado exclusivamente en clasificación.
+- No se documenta modo de razonamiento explícito ni etiquetas think.
 
 ## Casos de uso
 
-- Monitorización de clústeres HDFS en producción: el modelo puede puntuar cada línea de log entrante junto con el resumen de su bloque para marcar posibles anomalías, aprovechando el ROC-AUC de 0,9753 reportado con contexto de bloque.
-- Triaje de incidentes: dado que el recall de anomalía con contexto es 0,9016, el clasificador sirve como primera etapa de filtrado que deriva bloques sospechosos a un análisis humano o a herramientas de correlación.
-- Análisis forense de logs históricos: procesamiento por lotes de bloques HDFS_v1 ya almacenados para reconstruir la etiqueta a nivel de línea y localizar la primera línea desviada dentro de un bloque anómalo.
-- Investigación en detección de anomalías en logs: el adaptador y su `anomaly_config.json` sirven como línea base reproducible para comparar técnicas de contexto de bloque frente a enfoques línea a línea.
-- Integración en pipelines de observabilidad: al ser un adaptador PEFT sobre Mistral-7B, puede servirse con las mismas pilas de inferencia que el modelo base, insertándose como etapa de clasificación en un sistema de alertas.
-- Detección de patrones de fallo recurrentes: el resumen de bloque con recuentos (`3x mensaje ; ...`) permite al modelo explotar repeticiones anómalas de mensajes, útil para identificar bucles de error o reintentos en el sistema de ficheros.
+- Monitorización de clústeres HDFS: el modelo clasifica cada línea de log como normal o anómala usando el resumen del bloque como contexto, lo que permite priorizar alertas en pipelines de observabilidad donde el contexto de bloque es accesible.
+- Detección de fallos en operaciones de escritura/lectura de bloques: al agregar los mensajes repetidos del bloque, el modelo puede señalar anomalías que solo se manifiestan al considerar la secuencia completa y no la línea aislada.
+- Análisis forense de incidentes: dado un conjunto de logs HDFS históricos, se pueden puntuar las líneas con el umbral de 0,5 para reducir el volumen de revisión manual, sabiendo que la precisión es baja y la recuperación alta.
+- Investigación en detección de anomalías basada en LLM: el modelo sirve como línea base reproducible para comparar enfoques de contexto de bloque frente a clasificadores clásicos (por ejemplo, DeepLog o LogAnomaly) sobre HDFS_v1.
+- Evaluación de la importancia del contexto: el contraste documentado entre contexto de bloque (F1 0,5872) y línea aislada (F1 0,0490) lo convierte en un caso de estudio útil para diseñar features de agregación en sistemas de log.
+- Filtrado preliminar en pipelines de seguridad: con recall de anomalía de 0,9193, puede usarse como primera etapa de cribado para no perder anomalías, dejando la validación fina a un segundo clasificador de mayor precisión.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en validación cruzada por bloque (folds 1 a 4 de 5), a nivel de línea de log:
+Resultados de validación cruzada 5-fold por bloque, a nivel de línea de log, con umbral de decisión 0,5 (pooled sobre los cinco folds de test):
 
 | Metrica | Con contexto de bloque | Linea aislada |
 |---|---|---|
-| f1_anomaly | 0,5344 | 0,0505 |
-| precision_anomaly | 0,3798 | 0,0260 |
-| recall_anomaly | 0,9016 | 0,9130 |
-| roc_auc | 0,9753 | 0,5142 |
-| F1 95 % CI (bootstrap por bloque) | [0,5026, 0,5643] | No disponible |
-| Umbral de decision | 0,5000 | No disponible |
+| F1 anomalia | 0,5872 | 0,0490 |
+| Precision anomalia | 0,4314 | 0,0251 |
+| Recall anomalia | 0,9193 | 0,9533 |
+| ROC-AUC | 0,9825 | 0,5147 |
+| IC 95 % F1 (bootstrap por bloque) | [0,5595, 0,6144] | No disponible |
+| Umbral de decision | 0,5000 (`anomaly_threshold` en `anomaly_config.json`) | 0,5000 |
 
-No se han publicado resultados comparativos con otros modelos en la información disponible.
+Notas del autor: los folds 0 y 1-4 provienen de dos ejecuciones con ajustes idénticos. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Mistral-7B en 4-bit NF4 ocupa aproximadamente 4-5 GB de pesos, más overhead de activaciones y del adaptador; en la práctica se recomienda al menos 8-10 GB de VRAM para inferencia en 4-bit. Para precisión completa (bf16) se necesitan en torno a 14-16 GB.
-- GPU recomendadas: el entrenamiento se realizó en una NVIDIA H100 80GB HBM3. Para inferencia bastan GPUs menores; una RTX 4090 (24 GB) o A100 40GB son holgadas para 4-bit.
-- Cabe en GPU de consumo: sí, en 4-bit NF4 cabe en tarjetas con 8 GB o más (RTX 3060 Ti, RTX 3070, RTX 4060 Ti 16GB, RTX 4070, RTX 4080, RTX 4090), siempre que se use cuantización.
-- Opciones de despliegue: la carga indicada por el autor es vía `peft.AutoPeftModelForSequenceClassification` con `quantization_config` (bitsandbytes 4-bit). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este adaptador de clasificación; al ser una cabeza de clasificación, no es directamente compatible con servidores de generación de texto sin adaptación.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el repositorio ocupa 0,7 GB en safetensors (adaptador LoRA y cabeza); el modelo base Mistral-7B-v0.3 en 4-bit NF4 requiere aproximadamente 4-5 GB de VRAM, más overhead de activaciones y contexto.
+- GPU recomendadas: el entrenamiento se realizó en NVIDIA H100 80GB HBM3 (RunPod); para inferencia son suficientes GPUs de gama alta consumer o profesional.
+- Cabe en GPU consumer: sí, en tarjetas con 8 GB o más (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) usando cuantización 4-bit NF4.
+- Opciones de despliegue: carga mediante `peft.AutoPeftModelForSequenceClassification.from_pretrained` con `quantization_config` (bitsandbytes 4-bit NF4); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y al ser un adaptador LoRA con cabeza de clasificación estas herramientas no son directamente aplicables sin conversión.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia estructural, el modelo se apoya en `mistralai/Mistral-7B-v0.3` (7B parámetros, licencia Apache 2.0 según el modelo base, aunque la licencia del adaptador no está declarada). No se han encontrado en la información disponible alternativas específicas de detección de anomalías en logs HDFS construidas sobre Mistral-7B con las que comparar parámetros, contexto o rendimiento.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dumi2025/hdfs-line-anomaly-Mistral-7B-v0.3-qlora | 7B + adaptador | No disponible | Clasificación de líneas HDFS | No disponible | Hugging Face (0 descargas) |
-| mistralai/Mistral-7B-v0.3 (base) | 7B | 32 768 (según modelo base) | Generación de texto | Apache 2.0 (modelo base) | Hugging Face |
-| Alternativas de detección de anomalías en logs | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Dumi2025/hdfs-line-anomaly-Mistral-7B-v0.3-qlora | 7.000 M (base) + LoRA | No disponible | Clasificación de líneas HDFS con contexto de bloque | No disponible | Hugging Face (0 descargas, 0 likes) |
+| Mistral-7B-v0.3 (base) | 7.000 M | 32.768 tokens (según documentación pública de Mistral) | LLM generalista | Apache 2.0 (según documentación pública de Mistral) | Hugging Face |
+| Clasificadores clásicos de anomalías en logs (DeepLog, LogAnomaly) | No disponible | Secuencias de log | Modelos específicos de secuencia | Varía según implementación | Repositorios académicos |
+
+No se dispone de datos de benchmarks comparativos directos entre este adaptador y los clasificadores clásicos en la información proporcionada; la comparativa se limita a características estructurales.
 
 ## Limitaciones y advertencias
 
-- El rendimiento reportado es modesto en precisión (0,3798) y F1 de anomalía (0,5344) con contexto de bloque, pese al alto recall (0,9016) y ROC-AUC (0,9753). En producción esto implica una tasa elevada de falsos positivos si se usa el umbral por defecto de 0,5.
-- Sin contexto de bloque, el modelo es prácticamente inútil para la tarea: F1 de 0,0505 y ROC-AUC de 0,5142, cercano al azar. El contexto de bloque es un requisito funcional, no opcional.
-- La licencia no está declarada, lo que impide confirmar si se permite uso comercial. Debe verificarse antes de cualquier despliegue en producción.
-- Los idiomas soportados no están declarados; el modelo está entrenado sobre logs HDFS, que son fundamentalmente en inglés técnico.
-- El modelo está especializado exclusivamente en logs HDFS_v1 y en el formato de entrada descrito (línea + resumen de bloque con normalización `BLK`/`IP`/`N`). No se espera generalización a otros sistemas de logs sin reentrenamiento.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de clasificaciones erróneas por sobreajuste al dominio y al esquema de etiquetado de bloque de HDFS_v1.
-- El repositorio no tiene descargas ni likes, y la validación se limita a 4 de 5 folds; no hay evidencia de validación externa ni de uso en producción.
-- El tamaño del repositorio (0,7 GB) corresponde al adaptador, no al modelo base; es necesario descargar `mistralai/Mistral-7B-v0.3` por separado.
+- Dependencia crítica del contexto de bloque: sin el resumen del bloque, el F1 de anomalía cae a 0,0490 y el ROC-AUC a 0,5147, por lo que el modelo es inutilizable para clasificar líneas aisladas.
+- Precisión baja: con contexto, la precisión de anomalía es 0,4314, lo que implica una tasa elevada de falsos positivos; el umbral de 0,5 puede requerir ajuste según el caso de uso.
+- El recall alto (0,9193) sugiere un sesgo hacia la clase anomalía; conviene calibrar el umbral si el coste de los falsos positivos es alto.
+- Licencia no declarada: no se especifican términos de uso comercial ni restricciones, lo que impide asumir su uso en producción sin consultar al autor.
+- Idiomas no declarados formalmente; el dominio es exclusivamente logs HDFS en inglés y el modelo no está diseñado para otros idiomas ni dominios.
+- Riesgo de sobreajuste al dataset HDFS_v1: el entrenamiento y la evaluación se realizan sobre 20.000 bloques del mismo corpus, sin validación en otros sistemas de logs.
+- Tamaño de muestra y reproducibilidad: los folds 0 y 1-4 provienen de dos ejecuciones con ajustes idénticos, lo que introduce una posible dependencia entre particiones.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni validación independiente.
+- No se documentan salvaguardas frente a entradas malformadas ni comportamiento fuera de distribución.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Dumi2025/hdfs-line-anomaly-Mistral-7B-v0.3-qlora
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-v0.3
 - Dataset LogHub HDFS_v1: https://doi.org/10.5281/zenodo.8196385
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Repositorio LogHub (referencia del dataset): https://github.com/logpai/loghub

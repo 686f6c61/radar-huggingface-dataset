@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Qwen3.5-2B-Base es un modelo de lenguaje causal multimodal (texto e imagen) de 2.274 millones de parametros, publicado por el equipo Qwen (Alibaba) y redistribuido en el Hub por el usuario Dr8g0nZ bajo licencia Apache 2.0. Se trata de la variante "base" preentrenada, sin ajuste fino conversacional, pensada para fine-tuning, experimentos de aprendizaje en contexto y desarrollo de investigacion, no para interaccion directa con el usuario final.
+Qwen3.5-2B-Base es un modelo base de vision-lenguaje (image-text-to-text) de la familia Qwen3.5, publicado originalmente por el equipo Qwen (Alibaba) y distribuido aqui a traves de un mirror de terceros gestionado por el usuario Dr8g0nZ. Se trata de la variante "Base", es decir, el checkpoint preentrenado sin post-entrenamiento conversacional, pensado como punto de partida para fine-tuning e investigacion y no como modelo de chat listo para usar.
 
-El modelo combina una arquitectura hibrida de atencion lineal (Gated DeltaNet) con atencion completa con compuertas (Gated Attention), repartida en 24 capas con dimension oculta de 2048 y un vocabulario de 248.320 tokens. Su rasgo diferencial es la fusion temprana de tokens multimodales, que le permite alcanzar paridad con Qwen3 en texto y superar a Qwen3-VL en tareas de razonamiento, codigo, agentes y comprension visual. Ademas, soporta una ventana de contexto nativa de 262.144 tokens, extensible hasta 1.010.000.
+El repositorio ocupa 4,57 GB en formato safetensors y declara 2.274.069.824 parametros totales (aproximadamente 2,3 mil millones), lo que lo situa en la gama compacta de modelos multimodales. La licencia es Apache 2.0, heredada del proyecto upstream, lo que facilita su uso comercial y su integracion en pipelines de investigacion.
 
-Su relevancia actual radica en que ofrece capacidades multimodales y de contexto largo en un tamano de 2B parametros, lo que lo hace desplegable en hardware de consumo, y en que incluye tokens de control (`<|im_start|>`, `<|im_end|>`) entrenados para permitir PEFT estilo LoRA sin necesidad de reentrenar los embeddings, una optimizacion importante dado su gran vocabulario.
+Su relevancia actual radica en que ofrece una base multimodal de ~2B parametros con licencia permisiva y pesos en formato estandar de Transformers, adecuada para equipos que necesitan un modelo ligero de vision-lenguaje sobre el que aplicar SFT, DPO o adaptadores LoRA sin partir de un modelo de decenas de miles de millones de parametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido causal con vision encoder: Gated DeltaNet (atencion lineal) + Gated Attention |
-| Parametros totales | 2.274.069.824 (2B) |
-| Parametros activos | No disponible (no se indica que sea MoE en la model card) |
-| Longitud de contexto | 262.144 tokens nativa, extensible hasta 1.010.000 |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | 201 idiomas y dialectos (segun la model card) |
+| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
+| Parametros totales | 2.274.069.824 (~2,3B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (solo safetensors en el repo; no se incluye GGUF) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato Hugging Face Transformers) |
+| Formato de pesos | safetensors (Transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo de lenguaje causal con encoder de vision y fusion temprana de tokens multimodales. El layout de capas es 6 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN)), es decir, 24 capas en total. La Gated DeltaNet emplea 16 cabezas de atencion lineal para V y 16 para QK, con dimension de cabeza 128. La Gated Attention usa 8 cabezas para Q y 2 para KV, con dimension de cabeza 256 y dimension de Rotary Position Embedding de 64. La red feed-forward tiene dimension intermedia 6144, la dimension oculta es 2048 y el vocabulario (padded) es de 248.320 tokens, con LM Output atado al token embedding. El modelo se entrena con MTP (multi-token prediction) en varios pasos.
+La informacion disponible describe el modelo como un modelo base de vision-lenguaje en formato Transformers safetensors, con pipeline `image-text-to-text` y arquitectura de tipo `qwen3_5`. No se proporcionan detalles sobre el numero de capas, dimensiones ocultas, mecanismo de atencion, codificador visual ni si emplea tecnicas como atencion lineal o decodificacion especulativa. Tampoco se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; al tratarse de un checkpoint "Base", lo esperable es que no incluya post-entrenamiento conversacional, pero esto no se confirma en la documentacion disponible.
 
-El entrenamiento consta de preentrenamiento y postentrenamiento. La model card menciona escalado de reinforcement learning en entornos de millones de agentes con distribuciones de tareas progresivamente complejas, e infraestructura de entrenamiento multimodal con eficiencia cercana al 100% respecto al entrenamiento solo de texto. No se detallan el numero de tokens de entrenamiento ni la composicion del dataset. Los tokens de control `<|im_start|>` y `<|im_end|>` fueron entrenados para permitir PEFT estilo LoRA con la plantilla de chat oficial.
+El mirror no anade entrenamiento ni modificaciones: el autor indica explicitamente que no ha entrenado ni creado el modelo y que la documentacion autoritativa corresponde al repositorio upstream Qwen/Qwen3.5-2B-Base. No se incluye plantilla de chat, adaptadores ni archivos GGUF en esta copia.
 
 ## Capacidades
 
-- Generacion de texto y comprension de imagenes (pipeline image-text-to-text).
-- Razonamiento, codigo y matematicas, con paridad respecto a Qwen3 y superioridad declarada frente a Qwen3-VL en benchmarks de razonamiento, codigo, agentes y comprension visual.
-- Capacidades de agentes y razonamiento multi-paso, respaldadas por el entrenamiento con RL en entornos multi-agente.
-- Soporte multilingue ampliado a 201 idiomas y dialectos.
-- Ventana de contexto larga (262.144 tokens nativos, hasta 1.010.000 extensible) para tareas de documento largo y contexto extenso.
-- Compatibilidad con Hugging Face Transformers, vLLM y SGLang.
-- Tokens de control entrenados para PEFT/LoRA eficiente.
-- No se documenta en la informacion disponible soporte explicito de tool calling/function calling, audio ni modo "thinking".
+- Generacion de texto condicionada por imagen (image-text-to-text) como tarea principal declarada.
+- Capacidad base de modelado de lenguaje, al ser un checkpoint preentrenado.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- No se documentan modos especiales (thinking mode, audio, etc.).
+- Al ser un modelo Base sin post-entrenamiento, no se garantiza comportamiento conversacional ni seguimiento de instrucciones.
 
 ## Casos de uso
 
-- Fine-tuning especifico de dominio: al ser un modelo base preentrenado, es adecuado como punto de partida para ajuste fino supervisado o LoRA en tareas como clasificacion, extraccion de informacion o generacion especializada, aprovechando los tokens de control entrenados para PEFT.
-- Investigacion en aprendizaje en contexto: su contexto nativo de 262.144 tokens permite experimentos de few-shot con muchos ejemplos y documentos largos sin necesidad de reentrenar.
-- Procesamiento de documentos largos con imagen: el pipeline image-text-to-text y la fusion temprana multimodal permiten extraer informacion de PDF escaneados, informes con graficos o capturas de pantalla junto con texto asociado.
-- Desarrollo de asistentes multimodales: partiendo del modelo base, un ajuste posterior con la plantilla de chat oficial habilita asistentes que responden a consultas sobre imagenes y texto.
-- Prototipado de agentes: el entrenamiento con RL en entornos multi-agente y el soporte de contexto largo lo hacen util para experimentar con flujos de razonamiento multi-paso en investigacion.
-- Despliegue en hardware de consumo: con 2B parametros y pesos safetensors de 4,6 GB en el repositorio, es viable ejecutarlo en GPU consumer para pruebas de concepto y evaluacion rapida.
-- Evaluacion comparativa de arquitecturas hibridas: sirve para estudiar el rendimiento de Gated DeltaNet frente a atencion completa en tareas de contexto largo.
+- Fine-tuning multimodal para dominio especifico: partir de este checkpoint base de ~2,3B parametros para aplicar SFT con pares imagen-texto propios (por ejemplo, informes medicos con radiografias o catalogacion de producto) y obtener un modelo especializado con coste de computo reducido.
+- Investigacion en vision-lenguaje: usar los pesos como linea base reproducible en experimentos de alineacion (DPO, RLHF) o de cuantizacion, dado que el formato safetensors y la licencia Apache 2.0 simplifican la comparacion con otros modelos.
+- Destilacion y adaptadores LoRA: entrenar adaptadores de bajo rango sobre la base para tareas concretas (subtitulado de imagenes, VQA de dominio cerrado) sin modificar los pesos originales, aprovechando el tamano compacto del modelo.
+- Prototipado de asistentes visuales en entornos con GPU limitada: el modelo cabe en GPUs de consumo en precision reducida, lo que permite iterar rapidamente en pipelines de descripcion de imagenes o extraccion de informacion de documentos escaneados.
+- Generacion de datos sinteticos: emplear el modelo base para producir descripciones o respuestas preliminares sobre imagenes que luego se filtran y se usan como datos de entrenamiento de modelos mayores.
+- Evaluacion comparativa de mirrors y reproducibilidad: este repositorio sirve como copia auditada (12 archivos, revision fijada) para verificar integridad de pesos frente al upstream en entornos con requisitos de trazabilidad.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 2.274 millones de parametros en precision completa (fp32) serian aproximadamente 9 GB, en fp16/bf16 unos 4,5 GB y en cuantizacion de 8 bits unos 2,3 GB (estimaciones derivadas del tamano, no confirmadas por la model card).
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cabria en GPU consumer de gama media-alta (por ejemplo, RTX 4090) y en aceleradores de datacenter (A100, H100) para mayor throughput.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano de 2B parametros, aunque no se confirma en la documentacion.
-- Opciones de despliegue: Hugging Face Transformers, vLLM y SGLang (mencionados en la model card). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 4,6 GB en fp16/bf16 (coincide con el tamano del repo de 4,57 GB); en cuantizacion de 8 bits rondaria 2,3-2,5 GB y en 4 bits alrededor de 1,2-1,5 GB, aunque el repositorio no incluye archivos cuantizados.
+- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM o mas para fp16; A100, H100 o L40S para entrenamiento y fine-tuning a mayor escala.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (por ejemplo RTX 3060 Ti, RTX 4060 Ti, RTX 4070) en precision reducida; en 4 bits podria caber en GPUs de 6 GB.
+- Opciones de despliegue: Transformers (libreria declarada); vLLM, TGI o llama.cpp requeririan conversion o soporte adicional no confirmado en la informacion disponible; no se incluye GGUF para Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-Base | 2,27B | 262.144 (extensible a 1,01M) | Si (image-text-to-text) | Apache 2.0 | Hugging Face |
-| Qwen3-VL | No disponible | No disponible | Si | No disponible | No disponible |
-| Qwen3 | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen3.5-2B-Base (este mirror) | ~2,3B | no disponible | imagen-texto | Apache 2.0 | Hugging Face (mirror de terceros) |
+| Qwen/Qwen3.5-2B-Base (upstream) | ~2,3B | no disponible | imagen-texto | Apache 2.0 | Hugging Face (oficial) |
+| Alternativas de ~2B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La model card declara paridad con Qwen3 y superioridad sobre Qwen3-VL en razonamiento, codigo, agentes y comprension visual, pero no aporta cifras de parametros, contexto ni benchmarks de esos modelos en la informacion disponible.
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a la relacion entre este mirror y su upstream.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base preentrenado: no esta disenado para interaccion directa con usuarios finales; su uso previsto es fine-tuning, aprendizaje en contexto e investigacion.
-- Riesgo de alucinacion: no se documenta en la informacion disponible, pero es inherente a un modelo de lenguaje preentrenado sin postentrenamiento conversacional.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: se declaran 201 idiomas y dialectos, pero no se detalla el rendimiento por idioma ni posibles degradaciones en contextos muy largos (hasta 1.010.000 tokens extensibles).
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar el enlace de licencia oficial del repositorio Qwen.
-- El repositorio en el Hub pertenece a un usuario tercero (Dr8g0nZ) con 0 descargas y 0 likes; no se garantiza que los pesos sean los oficiales del equipo Qwen.
-- No se documentan tipos de cuantizacion ni formatos GGUF, lo que puede limitar opciones de despliegue en entornos con llama.cpp u Ollama.
-- La fecha de creacion indicada (2026-12-14) y la referencia a Qwen3.5 como modelo de febrero de 2026 deben tratarse con cautela en cuanto a la verificacion de los artefactos.
+- Es un mirror no oficial: el autor no ha entrenado ni validado el modelo; la documentacion, ejemplos y limites autoritativos estan en el repositorio upstream.
+- Modelo Base sin post-entrenamiento: no sigue instrucciones de forma fiable ni mantiene conversaciones coherentes sin fine-tuning previo.
+- Riesgo de alucinacion inherente a un modelo preentrenado de 2,3B parametros; no se han publicado evaluaciones que lo cuantifiquen.
+- Sin plantilla de chat incluida, lo que complica el uso directo en frameworks conversacionales.
+- No se incluyen pesos cuantizados (GGUF, AWQ, GPTQ), por lo que el despliegue en entornos ligeros requiere conversion manual.
+- Longitud de contexto e idiomas soportados no documentados: no se puede asumir cobertura multilingue ni ventanas largas.
+- Licencia Apache 2.0 permisiva para uso comercial, pero sujeta a los terminos del upstream y a los archivos LICENSE/NOTICE del repositorio.
+- Repositorio con solo 40 descargas y 0 likes: baja adopcion y escasa validacion comunitaria de esta copia concreta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Dr8g0nZ/Qwen3.5-2B-Base
-- Enlace de licencia referenciado: https://huggingface.co/Qwen/Qwen3.5-2B-Base/blob/main/LICENSE
-- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Qwen Chat: https://chat.qwen.ai
+- Repositorio del mirror: https://huggingface.co/Dr8g0nZ/Qwen3.5-2B-Base
+- Repositorio upstream: https://huggingface.co/Qwen/Qwen3.5-2B-Base
+- Licencia upstream: https://huggingface.co/Qwen/Qwen3.5-2B-Base/blob/main/LICENSE

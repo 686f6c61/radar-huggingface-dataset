@@ -2,115 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-OBLITERATED-EXL3-8bpw es una cuantizacion EXL3 de 8 bits por peso (8,00 bpw, codebook `mul1`) del checkpoint OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, a su vez derivado del modelo base Qwen/Qwen4-35B-A3B. Lo publica el usuario BobClawblaw y esta orientado a inferencia en Apple Silicon mediante el stack TensorFold con Metal 4 NAX. El modelo conserva la arquitectura MoE del original (40 capas, 256 expertos enrutados por capa) y anade una torre de vision de 27 capas, por lo que su pipeline es `image-text-to-text`.
+Qwen4-35B-A3B-OBLITERATED-EXL3-8bpw es una cuantizacion EXL3 de 8 bits por peso (8,00 bpw, codebook `mul1`) del checkpoint OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, a su vez derivado del modelo base Qwen/Qwen4-35B-A3B. Lo publica el usuario BobClawblaw y esta orientado a inferencia en Apple Silicon mediante Metal 4 NAX y memoria unificada. El modelo conserva la arquitectura MoE del original (40 capas, 256 expertos enrutados por capa, 30.720 matrices de expertos) y anade vision, tool calling estructurado y decodificacion especulativa DFlash2.
 
-La relevancia de esta ficha radica en que el checkpoint reduce el peso en disco a 55,36 GiB (59,44 GB) manteniendo el backbone, la vision y las proyecciones densas en BF16/F32 sin perdida, cuantizando solo los expertos enrutados (30.720 matrices) y la tabla PLE N-Gram en FP8 E4M3. El autor reporta una divergencia KL media de 0,0224 frente al BF16 de referencia y un 94,72 % de coincidencia top-1, con un 98,63 % en codigo. Es un ejemplo de cuantizacion agresiva pero calibrada con estadisticas Hessian de 65.536 tokens.
+La relevancia practica es que reduce el peso en disco a 55,36 GiB (59,44 GB) frente a los aproximadamente 104 GiB del BF16 original, manteniendo la torre de vision, el backbone denso y la tabla PLE en precision alta o FP8, y cuantizando solo los expertos enrutados con EXL3. La calibracion Hessian se hizo con 65.536 tokens de activaciones reales del modelo BF16, y la evaluacion de fidelidad reporta una divergencia KL media de 0,0224 frente al BF16 de referencia.
 
-El modelo incorpora ademas la modificacion "abliterated" del checkpoint base, pensada para eliminar rechazos en la generacion, lo que condiciona su uso en produccion y debe evaluarse con cautela.
+El modelo es una variante "abliterated", es decir, con la direccion de rechazo eliminada del espacio de activaciones, lo que cambia el comportamiento de seguridad respecto al Qwen4 original. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), 40 capas, 256 expertos enrutados por capa, con torre de vision de 27 capas |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; el nombre sugiere 35B totales y 3B activos, dato no confirmado) |
-| Parametros activos | No disponible (el identificador sugiere A3B, es decir, ~3B activos, no confirmado) |
-| Longitud de contexto | 65.536 tokens (verificado en la evaluacion del autor con `--vision`) |
-| Tipos de cuantizacion | EXL3 8,00 bpw (`mul1` codebook) para expertos enrutados; FP8 E4M3 con escala por tensor para la tabla PLE N-Gram; BF16/F32 sin perdida para backbone, densas y vision |
-| Idiomas soportados | No disponible (la evaluacion 4-dominio incluye texto multilingue, pero no se lista el conjunto de idiomas) |
+| Arquitectura | Transformer MoE (qwen4_moe), 40 capas, 256 expertos enrutados por capa, con torre de vision de 27 capas y tabla PLE N-Gram |
+| Parametros totales | 35B (segun el nombre del checkpoint; recuento no verificado en la model card) |
+| Parametros activos | 3B (segun el nombre del checkpoint; no verificado) |
+| Longitud de contexto | No disponible (la model card menciona evaluacion con 8K y 16K tokens, pero no declara la ventana maxima) |
+| Tipos de cuantizacion | EXL3 8,00 bpw `mul1` en expertos enrutados; BF16/F32 sin perdida en backbone, denso y vision; FP8 E4M3 con escala por tensor en la tabla PLE; KV cache BF16 |
+| Idiomas soportados | No disponible (la evaluacion incluye un dominio multilingue sin especificar idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (shards `experts-L00..L39.safetensors`, `backbone-bf16.safetensors`, `ple-fp8-01..05.safetensors`); tokenizer y chat template en `tokenizer-compat/` y `tiktoken.model` |
+| Formato de pesos | safetensors (EXL3 para expertos, BF16/F32 y FP8 para el resto), mas tokenizer y chat template en la raiz |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, una arquitectura MoE con 40 capas y 256 expertos enrutados por capa, y hereda la modificacion "abliterated" de OBLITERATUS/Qwen4-35B-A3B-OBLITERATED. La cuantizacion EXL3 se aplica exclusivamente a las 30.720 matrices de expertos enrutados (40 capas x 256 expertos x 3 matrices), codificadas a 8,00 bpw con codebook `mul1` mediante QTIP lattice encoding, rotacion Hadamard, retroalimentacion de error LDLQ y decodificacion trellis Viterbi. La calibracion Hessian se realizo con 65.536 tokens (128 x 512) de activaciones MoE capa por capa extraidas del BF16 original.
+El modelo es una cuantizacion, no un entrenamiento nuevo. Parte de OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, que a su vez deriva de Qwen/Qwen4-35B-A3B. La arquitectura subyacente es un transformer MoE con 40 capas y 256 expertos enrutados por capa, lo que da 30.720 matrices de expertos (40 x 256 x 3). El checkpoint cuantizado mantiene el backbone denso, la torre de vision de 27 capas y la tabla PLE N-Gram (128 shards) en precision alta o FP8, y aplica EXL3 unicamente a los expertos enrutados.
 
-El backbone, las capas densas y la torre de vision (27 capas) se conservan en BF16/F32 sin cuantizar (6,09 GiB), y la tabla PLE N-Gram (128 shards) se almacena en FP8 E4M3 con escala por tensor (19,07 GiB). El autor reporta SQNR de reconstruccion por capa de 41,89 dB de media en `gate_up_proj` (rango 41,13-42,87 dB) y 37,13 dB en `down_proj` (rango 36,38-37,42 dB). El stack de inferencia asociado (TensorFold, rama `feat/qwen4-metal4-unified`) anade prefill de 2048 filas en Metal 4 NAX, MoE EXL3 con `p64` y `BK=32`, GDN-v3, FlashAttention QSA dispersa con GQA-8 y decodificacion especulativa DFlash2 con un drafter `RadixArk/Qwen4-35B-A3B-Dflash2` de bloque 8.
+La cuantizacion EXL3 se calibro con 65.536 tokens (128 x 512) de estadisticas Hessian de activaciones MoE recogidas capa a capa del BF16 original, seguida de codificacion QTIP con rotacion Hadamard, realimentacion de error LDLQ y Viterbi de trellis. El SQNR de reconstruccion por capa es de 41,89 dB de media en `gate_up_proj` (rango 41,13-42,87 dB) y 37,13 dB de media en `down_proj` (rango 36,38-37,42 dB). El autor menciona ademas decodificacion especulativa DFlash2, salidas estructuradas y tool calling, y un fork de TensorFold con prefill Metal 4 NAX de 2048 filas, MoE EXL3 `p64` con BK=32, GDN-v3 y FlashAttention QSA dispersa con GQA-8.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto de hasta 65.536 tokens.
-- Razonamiento y modo "thinking" conmutable mediante la plantilla de chat oficial de Qwen4.
-- Generacion y comprension de codigo (Python, Zig y otros lenguajes en la evaluacion del autor).
-- Capacidades multimodales de imagen a texto gracias a la torre de vision de 27 capas incluida en el backbone.
-- Salidas estructuradas y tool calling / function calling, con plantilla de chat y tokenizer oficiales incluidos en el repo.
-- Uso en agentes y razonamiento multi-paso, apoyado en el contexto largo y el soporte de herramientas.
-- Capacidades multilingues (el autor evalua un dominio multilingue, aunque no detalla los idiomas).
-- Decodificacion especulativa DFlash2 para acelerar la generacion en Apple Silicon.
+- Generacion de texto conversacional en formato multi-turno con chat template oficial de Qwen4.
+- Razonamiento con modo thinking conmutable (etiquetas think incluidas en el template).
+- Generacion y comprension de codigo (evaluado en dominios Python/Zig con PPL de 2,44 en el checkpoint cuantizado).
+- Vision: pipeline image-text-to-text con torre de vision de 27 capas heredada del checkpoint OBLITERATUS.
+- Tool calling y function calling con salidas estructuradas.
+- Capacidades de agente y razonamiento multi-paso, segun el autor.
+- Multilingue: la evaluacion incluye un dominio multilingue, aunque no se detallan los idiomas.
+- Decodificacion especulativa DFlash2 para acelerar la generacion.
 
 ## Casos de uso
 
-- Asistente de codigo en local sobre Apple Silicon: el modelo mantiene un 98,63 % de coincidencia top-1 con el BF16 en el dominio de codigo y puede ejecutarse con 65.536 tokens de contexto en memoria unificada, lo que permite indexar repositorios completos en un Mac de gama alta.
-- Atencion al cliente multimodal: al aceptar imagen y texto, puede gestionar conversaciones multi-turno con capturas de pantalla o documentos escaneados, manteniendo el hilo gracias a la ventana de 65.536 tokens.
-- Agentes con tool calling: la inclusion de la plantilla de chat oficial de Qwen4 y `tiktoken.model` en el repo permite integrar el modelo en pipelines de agentes que invocan funciones externas sin configuracion adicional.
-- Analisis de documentacion tecnica: el dominio "technical" de la evaluacion muestra una perplejidad de 9,59 frente a 9,57 del BF16, por lo que es adecuado para resumir y responder preguntas sobre manuales y especificaciones.
-- Generacion asistida en entornos con requisitos de privacidad: al ejecutarse en local con TensorFold sobre Metal, los datos no salen del equipo, lo que encaja en flujos con informacion sensible.
-- Prototipado rapido de aplicaciones de vision-lenguaje: la torre de vision sin cuantizar evita perdida adicional en tareas de descripcion de imagenes y respuesta visual a preguntas.
-- Evaluacion comparativa de cuantizaciones: el checkpoint sirve como referencia de 8 bpw frente al hermano de 4 bpw del mismo autor para medir el impacto de la cuantizacion en tareas concretas.
+- Asistente conversacional local en Apple Silicon: el checkpoint cabe en memoria unificada de equipos Mac de gama alta (55,36 GiB de pesos) y usa Metal 4 NAX, por lo que permite inferencia privada sin GPU dedicada.
+- Generacion de codigo asistida en IDE: el modelo mantiene PPL de 2,4382 en codigo con un 98,63% de coincidencia top-1 frente al BF16, lo que lo hace adecuado para autocompletado y refactorizacion con calidad casi identica al original.
+- Agentes con tool calling: el chat template y el soporte de salidas estructuradas permiten integrarlo en flujos de agentes que invocan APIs y funciones externas.
+- Analisis de imagenes y documentos: la torre de vision permite tareas image-text-to-text como descripcion de capturas, extraccion de datos de formularios o interpretacion de diagramas.
+- Razonamiento multi-paso en entornos de investigacion: el modo thinking y la ventana de contexto (evaluada hasta 16K tokens en las pruebas de rendimiento) permiten cadenas de razonamiento largas.
+- Despliegue en entornos con memoria limitada: al reducir el peso a 59,44 GB frente a los aproximadamente 104 GiB del BF16, permite servir el modelo en una sola maquina con memoria unificada en lugar de un cluster multi-GPU.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye recetas y recibos de evaluacion (recipe-harness) que sirven como referencia para medir el impacto de EXL3 8 bpw frente a 4 bpw y BF16.
 
 ## Benchmarks y rendimiento
 
-El autor no publica benchmarks estandar (MMLU, HumanEval, GSM8K). Los datos disponibles son metricas de fidelidad de cuantizacion y de rendimiento de inferencia.
-
-Fidelidad frente al BF16 de referencia (corpus retenido de 4 dominios, 2.048 tokens):
+La model card no publica benchmarks estandar (MMLU, HumanEval, GSM8K). Publica una evaluacion de fidelidad de cuantizacion sobre un corpus held-out de 4 dominios (2.048 tokens, 512 por dominio) frente al BF16 de referencia:
 
 | Checkpoint | PPL global | Delta PPL | KL media | KL mediana | KL p95 | Top-1 | Top-5 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| OBLITERATED BF16 (referencia) | 5,5513 | 0,0000 | 0,000000 | 0,000000 | 0,000000 | 100,00 % | 100,00 % |
-| EXL3 8,00 bpw (este repo) | 5,5100 | -0,0413 | 0,022393 | 0,004910 | 0,099206 | 94,72 % | 99,85 % |
-| EXL3 4,00 bpw (referencia) | 5,5918 | +0,0405 | 0,046543 | 0,009746 | 0,207061 | 91,88 % | 99,56 % |
-| Base BF16 vs OBLITERATED BF16 | 5,5057 | -0,0456 | 0,052857 | 0,013082 | 0,245279 | 91,10 % | 99,76 % |
+| OBLITERATED BF16 (referencia) | 5,5513 | 0,0000 | 0,000000 | 0,000000 | 0,000000 | 100,00% | 100,00% |
+| EXL3 8,00 bpw (este repo) | 5,5100 | -0,0413 | 0,022393 | 0,004910 | 0,099206 | 94,72% | 99,85% |
+| EXL3 4,00 bpw (referencia) | 5,5918 | +0,0405 | 0,046543 | 0,009746 | 0,207061 | 91,88% | 99,56% |
+| Base BF16 vs OBLITERATED BF16 | 5,5057 | -0,0456 | 0,052857 | 0,013082 | 0,245279 | 91,10% | 99,76% |
 
-Desglose por dominio del checkpoint de 8 bpw frente al BF16:
+Desglose por dominio del checkpoint EXL3 8,00 bpw frente al BF16:
 
-| Dominio (511 tokens puntuados) | PPL BF16 | PPL 8 bpw | KL media | KL mediana | Top-1 | Top-5 |
+| Dominio (511 tokens puntuados) | PPL BF16 | PPL 8bpw | KL media | KL mediana | Top-1 | Top-5 |
 |---|---:|---:|---:|---:|---:|---:|
-| Codigo | 2,4406 | 2,4382 | 0,004924 | 0,000504 | 98,63 % | 100,00 % |
-| Tecnico | 9,5661 | 9,5942 | 0,020570 | 0,013964 | 93,15 % | 100,00 % |
-| Wikipedia | 6,1493 | 6,0465 | 0,025467 | 0,006303 | 94,91 % | 99,41 % |
-| Multilingue | 6,6149 | 6,5166 | 0,038610 | 0,005499 | 92,17 % | 100,00 % |
+| Codigo | 2,4406 | 2,4382 | 0,004924 | 0,000504 | 98,63% | 100,00% |
+| Tecnico | 9,5661 | 9,5942 | 0,020570 | 0,013964 | 93,15% | 100,00% |
+| Wikipedia | 6,1493 | 6,0465 | 0,025467 | 0,006303 | 94,91% | 99,41% |
+| Multilingue | 6,6149 | 6,5166 | 0,038610 | 0,005499 | 92,17% | 100,00% |
 
-Rendimiento de inferencia (Apple M5 Ultra, Metal 4 NAX, contexto de 65.536 tokens, con `--vision` y drafter DFlash2): 5.304 tok/s a 8K, 5.611 tok/s a 16K y 5.955 tok/s en regimen estable, con 32/32 tokens greedy identicos y una aceleracion de 7,64x segun el autor.
+Rendimiento de inferencia reportado por el autor en Metal 4 NAX: 5.304 tok/s con contexto de 8K, 5.611 tok/s con 16K y 5.955 tok/s en regimen estable (7,64x de mejora) con 32/32 tokens greedy identicos.
 
 ## Requisitos de hardware
 
-- Peso en disco: 55,36 GiB (59,44 GB) en el repo; requiere memoria unificada o VRAM equivalente o superior, mas overhead de KV cache en BF16 sin perdida.
-- GPU recomendadas: Apple Silicon de gama alta con Metal 4 NAX (el autor verifica en Apple M5 Ultra); no se han publicado pruebas en A100, H100 ni RTX 4090.
-- Encaje en GPU de consumo: no cabe en GPUs consumer con 24 GB o menos; en Apple Silicon necesita equipos con al menos 64 GB de memoria unificada, y de forma comoda 96 GB o mas para contexto largo.
-- Opciones de despliegue: TensorFold con Metal 4 NAX (rama `feat/qwen4-metal4-unified`), con guia de servido en `BobClawblaw/qwen4-35b-obliterated-exl3-8bpw-metal`. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el formato EXL3 no es compatible con esos motores de forma estandar.
-- Latencia y throughput: 5.304 tok/s a 8K, 5.611 tok/s a 16K y 5.955 tok/s en regimen estable en Apple M5 Ultra con decodificacion especulativa DFlash2.
+- VRAM/memoria unificada: 55,36 GiB de pesos en disco y en memoria (mas KV cache BF16 y overhead de runtime), por lo que se recomienda al menos 64 GB de memoria unificada en Apple Silicon.
+- GPU recomendadas: Apple Silicon (M-series) con Metal 4 NAX y memoria unificada; no se documenta soporte para GPU NVIDIA o AMD en la model card.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con 64 GB o mas de memoria unificada; no hay datos de ejecucion en RTX 4090 (24 GB) ni en GPU de consumo con memoria discreta.
+- Opciones de despliegue: el autor publica un fork de TensorFold con soporte Metal 4 NAX y una receta de servicio para Apple Silicon; no se menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el autor reporta 5.304 tok/s (8K), 5.611 tok/s (16K) y 5.955 tok/s en regimen estable con Metal 4 NAX; no se detallan latencias por token ni condiciones de medicion.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-OBLITERATED-EXL3-8bpw (este repo) | No disponible (~35B totales / ~3B activos segun nombre) | 65.536 | EXL3 8 bpw | Apache 2.0 | Hugging Face, 157 descargas |
-| Qwen4-35B-A3B-OBLITERATED-EXL3-4bpw | No disponible | No disponible | EXL3 4 bpw | Apache 2.0 | Hugging Face (mismo autor) |
-| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | No disponible | No disponible | BF16 | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B | No disponible | No disponible | BF16 | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-OBLITERATED-EXL3-8bpw (este) | 35B totales / 3B activos (segun nombre) | No disponible | EXL3 8,00 bpw | Apache 2.0 | Hugging Face, 192 descargas |
+| Qwen4-35B-A3B-OBLITERATED-EXL3-4bpw | 35B totales / 3B activos (segun nombre) | No disponible | EXL3 4,00 bpw | Apache 2.0 | Hugging Face (checkpoint hermano) |
+| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | 35B totales / 3B activos (segun nombre) | No disponible | BF16 | Apache 2.0 | Hugging Face (modelo base) |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos (segun nombre) | No disponible | BF16 | Apache 2.0 | Hugging Face (modelo original) |
 
-El checkpoint de 8 bpw reduce la divergencia KL a la mitad respecto al de 4 bpw (0,0224 frente a 0,0465) a costa de duplicar el tamano en disco. Frente al BF16 de OBLITERATUS, la perdida de cuantizacion es menor que el desplazamiento introducido por la propia abliteracion (KL 0,0224 frente a 0,0529).
+La comparativa se limita a la propia familia Qwen4-35B-A3B porque la model card no referencia otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El checkpoint deriva de una version "abliterated", que elimina mecanismos de rechazo del modelo base; esto puede producir respuestas inapropiadas o inseguras y exige filtros adicionales en produccion.
-- No se han publicado evaluaciones de seguridad, sesgos ni alucinacion; el riesgo de alucinacion es el propio de un modelo de 35B sin datos especificos.
-- La cuantizacion EXL3 no es compatible con los motores de inferencia habituales (vLLM, llama.cpp, Ollama, TGI); el despliegue esta atado al stack TensorFold y a Apple Silicon con Metal 4 NAX.
-- El requisito de memoria (mas de 55 GiB de pesos) excluye GPUs consumer y obliga a equipos Apple de gama alta o GPUs de datacenter con soporte del stack.
-- Los idiomas soportados no estan documentados; la evaluacion multilingue es limitada (511 tokens) y no permite concluir cobertura amplia.
-- El recuento de parametros del repo no esta verificado y el tamano real de parametros totales y activos no se confirma en la model card.
-- El modelo incluye torre de vision, pero no se detallan resoluciones, tareas visuales evaluadas ni limites de imagenes por peticion.
-- La licencia Apache 2.0 permite uso comercial, pero la modificacion abliterated puede entrar en conflicto con politicas de uso aceptable del modelo base Qwen; conviene revisar los terminos de Qwen antes de desplegar.
+- El checkpoint es "abliterated": se ha eliminado la direccion de rechazo, por lo que el comportamiento de seguridad frente a contenido sensible difiere del Qwen4 original y requiere filtros externos en produccion.
+- La cuantizacion introduce una divergencia KL media de 0,0224 frente al BF16, con un 94,72% de coincidencia top-1; en dominios tecnicos y multilingues la coincidencia baja al 93,15% y 92,17%.
+- La evaluacion de fidelidad se hizo sobre solo 2.048 tokens, por lo que no sustituye a una evaluacion de benchmarks estandar, que no se han publicado.
+- No hay datos sobre sesgos, idiomas soportados ni ventana de contexto maxima declarada.
+- El soporte de despliegue documentado es exclusivamente Apple Silicon con Metal 4 NAX; no hay evidencia de funcionamiento en vLLM, llama.cpp, Ollama o TGI.
+- El recuento de parametros (35B totales, 3B activos) proviene del nombre del checkpoint y no esta verificado en la model card.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo deriva de una variante abliterated cuyas obligaciones de atribucion y avisos deben respetarse.
+- El repositorio pesa 59,4 GB y las descargas son bajas (192), por lo que el soporte de la comunidad es limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BobClawblaw/Qwen4-35B-A3B-OBLITERATED-EXL3-8bpw
 - Modelo base OBLITERATUS: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint hermano de 4 bpw: https://huggingface.co/BobClawblaw/Qwen4-35B-A3B-OBLITERATED-EXL3-4bpw
-- Rama TensorFold Metal 4: https://github.com/BobClawblaw/TensorFold/tree/feat/qwen4-metal4-unified
-- Guia de servido en Apple Silicon: https://github.com/BobClawblaw/qwen4-35b-obliterated-exl3-8bpw-metal
-- Receta de evaluacion: https://bobclawblaw.github.io/recipe-harness/target/qwen4-35b-obliterated-exl3-8bpw-m5/20261207-151337-logic/
-- Puerta de logica de 10 preguntas: https://bobclawblaw.github.io/recipe-harness/logic/qwen4-35b-obliterated-exl3-8bpw-m5/
-- Ledger de resultados: https://github.com/BobClawblaw/recipe-harness/blob/main/stats/qwen4-35b-obliterated-exl3-8bpw-m5.md
-- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Checkpoint hermano 4 bpw: https://huggingface.co/BobClawblaw/Qwen4-35B-A3B-OBLITERATED-EXL3-4bpw
+- Fork TensorFold (rama Metal 4 NAX): https://github.com/BobClawblaw/TensorFold/tree/feat/qwen4-metal4-unified
+- Receta Apple Silicon: https://github.com/BobClawblaw/qwen4-35b-obliterated-exl3-8bpw-metal
+- Recibos de evaluacion (recipe-harness): https://bobclawblaw.github.io/recipe-harness/target/qwen4-35b-obliterated-exl3-8bpw-m5/20261207-151337-logic/
+- Logic Gate de 10 preguntas: https://bobclawblaw.github.io/recipe-harness/logic/qwen4-35b-obliterated-exl3-8bpw-m5/
+- Ledger de estadisticas: https://github.com/BobClawblaw/recipe-harness/blob/main/stats/qwen4-35b-obliterated-exl3-8bpw-m5.md
+- Mirror de recetas: https://recipes.c21r.com/

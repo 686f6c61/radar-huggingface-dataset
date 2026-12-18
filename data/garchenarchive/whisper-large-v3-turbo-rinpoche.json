@@ -5,9 +5,9 @@
   "author": "GarchenArchive",
   "url": "https://huggingface.co/GarchenArchive/whisper-large-v3-turbo-rinpoche",
   "created_at": "2026-05-22T20:21:51.000Z",
-  "updated_at": "2026-10-22T16:19:58.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-12-17T17:28:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
   "library": "transformers",
   "languages": [
@@ -18,10 +18,19 @@
     "safetensors",
     "whisper",
     "automatic-speech-recognition",
+    "asr",
+    "speech",
     "tibetan",
+    "whisper-large-v3-turbo",
+    "buddhism",
+    "dharma-teachings",
+    "garchen-rinpoche",
     "bo",
-    "base_model:openai/whisper-large-v3-turbo",
-    "base_model:finetune:openai/whisper-large-v3-turbo",
+    "dataset:GarchenArchive/stt-rinpoche-202609",
+    "base_model:GarchenArchive/whisper-large-v3-turbo-tibetan-buddhist",
+    "base_model:finetune:GarchenArchive/whisper-large-v3-turbo-tibetan-buddhist",
+    "license:apache-2.0",
+    "model-index",
     "endpoints_compatible",
     "region:us"
   ],
@@ -33,7 +42,7 @@
   "storage_bytes": 11324635000,
   "storage_human": "11.3 GB",
   "context_length": null,
-  "base_model": "openai/whisper-large-v3-turbo",
+  "base_model": "GarchenArchive/whisper-large-v3-turbo-tibetan-buddhist",
   "formats": [
     "safetensors"
   ],
@@ -45,6 +54,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Speech Recognition",
+      "dataset": "stt-rinpoche-202609 (test, round-2 rows)",
+      "metric": "CER",
+      "value": 0.1837
+    }
+  ],
   "sources": []
 }

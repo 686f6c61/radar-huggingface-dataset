@@ -2,86 +2,91 @@
 
 ## Resumen
 
-DeepVision-VLA QwenVLA-OFT H16 es un checkpoint de investigación para robótica de tipo vision-language-action (VLA) construido sobre el modelo base Qwen/Qwen3-VL-4B-Instruct. Lo publica el usuario lyl010221-pku y corresponde al checkpoint identificado como `checkpoint-5-10000` dentro de una reproducción del experimento BridgeData V2 del proyecto DeepVision-VLA. El modelo recibe un único fotograma RGB y una instrucción de tarea en lenguaje natural, y predice un chunk de 16 acciones de siete canales cada una.
+DeepVision-VLA QwenVLA-OFT H16 es un checkpoint de vision-language-action (VLA) para robotica, exportado como runtime portable por el autor `lyl010221-pku` como parte del proyecto DeepVision-VLA ("Look Before Acting: Enhancing Vision Foundation Representations for Vision-Language-Action Models", ACM MM 2026). El modelo toma un unico fotograma RGB y una instruccion en lenguaje natural, y predice un chunk de 16 pasos de acciones de 7 canales (posicion, orientacion y estado de pinza), orientado a la reproduccion diagnostica sobre BridgeData V2.
 
-El interés técnico está en que combina un backbone VLM multimodal de 4.000 millones de parámetros con una cabeza de acción compartida ("shared action head") entrenada específicamente para control robótico, y se distribuye como export de runtime con pesos separados (backbone y cabeza), procesadores de imagen y texto, estadísticas de normalización y configuración de entrenamiento. No es un modelo de propósito general ni un asistente conversacional: es un artefacto de reproducción experimental orientado a diagnóstico e investigación.
+Su backbone es Qwen3-VL-4B-Instruct (4B parametros, licencia Apache 2.0), sobre el que se anade una cabeza de accion compartida. El checkpoint exportado corresponde a `checkpoint-5-10000` del preentrenamiento encarnado, y se distribuye junto con estadisticas de normalizacion, configuracion de entrenamiento, procesadores y checksums SHA256. Es relevante porque permite reproducir el diagnostico de "drop-curve" con enmascarado de regiones de interes (ROI) sobre predicciones base sin enmascarar, una pieza del analisis del paper.
 
-La relevancia es limitada y muy específica: se trata de un checkpoint de preentrenamiento "Qwen-only" cuyo objetivo es permitir reproducir y diagnosticar el comportamiento de una política VLA sobre BridgeData V2. El propio autor advierte de que la correspondencia con el checkpoint Qwen del paper original y con los ficheros de etiquetas de acción sigue sin resolverse, por lo que debe tratarse como material de investigación, no como un modelo listo para producción.
+El modelo no es un asistente conversacional general: es un artefacto de investigacion para evaluar como las representaciones visuales de un VLM fundacional afectan al control robotico de corto horizonte.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action: backbone VLM Qwen3-VL-4B-Instruct más cabeza de acción compartida (shared action head) |
-| Parametros totales | 4B en el backbone (Qwen3-VL-4B-Instruct); parámetros de la cabeza de acción no disponibles |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | VLM transformer (Qwen3-VL-4B-Instruct) + cabeza de accion compartida para prediccion de chunks |
+| Parametros totales | 4B (backbone Qwen3-VL-4B-Instruct); parametros de la cabeza de accion no disponibles |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente BF16/FP16) |
-| Idiomas soportados | no disponibles (las instrucciones de tarea se expresan en lenguaje natural, idioma no especificado) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (backbone y cabeza de acción en directorios separados, con manifiestos y SHA256SUMS) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente bf16/fp16) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (backbone `model.safetensors`, cabeza `action_head.safetensors`) |
+
+Otros datos del repositorio: tamano 8.9 GB, pipeline `robotics`, creado el 2026-11-22 y actualizado el 2026-12-06, 0 descargas y 0 likes en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline VLA de dos componentes: por un lado, el backbone Qwen3-VL-4B-Instruct, un transformer multimodal que procesa la imagen RGB y la instrucción textual; por otro, una cabeza de acción compartida que transforma la representación del backbone en un chunk de 16 acciones de 7 canales. El repositorio separa explícitamente `portable/qwen_backbone/` y `portable/shared_action_head/`, cada uno con su manifiesto de componentes, lo que facilita el uso de los pesos con el cargador de inferencia verificado del proyecto DeepVision-VLA.
+El modelo combina un backbone vision-language Qwen3-VL-4B-Instruct con una cabeza de accion compartida que emite un chunk de 16 pasos x 7 canales. La entrada es una imagen RGB y una instruccion textual; la salida es el chunk de acciones normalizado mediante las estadisticas incluidas en `action_statistics.json` (que tambien contiene la mascara de pinza). El export portable separa explicitamente backbone (`portable/qwen_backbone/`), cabeza (`portable/shared_action_head/`) y procesadores (`processor/`), con manifiestos y `SHA256SUMS` para verificacion de integridad.
 
-El entrenamiento se enmarca en una reproducción del experimento BridgeData V2, un dataset de manipulación robótica ampliamente usado en investigación VLA. El checkpoint es un preentrenamiento "Qwen-only" (es decir, solo con el backbone Qwen, sin el resto de componentes del sistema completo) identificado como `checkpoint-5-10000`. El repositorio incluye `action_statistics.json` con estadísticas de normalización y de máscara del gripper para el chunk de 16 × 7 acciones, y `training_config.json` con los campos de configuración que necesita el cargador de inferencia. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO.
+El entrenamiento se realizo sobre BridgeData V2 en el marco del preentrenamiento encarnado de DeepVision-VLA, y el checkpoint liberado es `checkpoint-5-10000`. El paper propone una mejora de las representaciones visuales fundacionales para VLA ("Look Before Acting") y evalua su efecto mediante un diagnostico de enmascarado de ROI que compara predicciones enmascaradas frente al baseline sin enmascarar (este checkpoint). No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, composicion completa del dataset, ni si se aplico RLHF/DPO.
 
 ## Capacidades
 
-- Predicción de acciones robóticas: dado un fotograma RGB y una instrucción de tarea en lenguaje natural, genera un chunk de 16 acciones de 7 canales.
-- Comprensión de instrucciones en lenguaje natural para especificar la tarea a ejecutar.
-- Percepción visual de un único frame RGB por inferencia (no se documenta procesamiento de vídeo ni de múltiples cámaras).
-- Normalización de acciones y enmascarado del gripper integrados mediante `action_statistics.json`.
-- Diagnóstico de curvas de degradación ("drop-curve") comparando la predicción enmascarada con la predicción sin enmascarar del checkpoint.
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso ni modo thinking en la información disponible.
-- Capacidades multilingües: no disponibles.
+- Prediccion de acciones roboticas en chunks de 16 pasos y 7 canales a partir de una unica imagen RGB y una instruccion en lenguaje natural.
+- Comprension visual y linguistica heredada del backbone Qwen3-VL-4B-Instruct (escena, objetos, instrucciones textuales).
+- Soporte de diagnosticos de grounding visual mediante enmascarado de regiones de interes (ROI) sobre la entrada visual.
+- Integracion con un loader de inferencia verificado y con el codigo de diagnostico del proyecto (no se distribuye un servidor de inferencia generico).
+- Capacidades conversacionales, tool calling, agentes multi-paso o modo thinking: no documentadas para este checkpoint (el backbone las tiene, pero el export esta orientado a control robotico).
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Reproducción de experimentos VLA: sirve para replicar el pipeline de DeepVision-VLA sobre BridgeData V2 y comparar resultados con el checkpoint del paper original, usando el cargador de inferencia verificado y los manifiestos incluidos.
-- Diagnóstico de políticas de acción: el script de drop-curve permite analizar cómo afecta el enmascarado del gripper a la predicción, comparando la salida enmascarada con la no enmascarada del mismo checkpoint.
-- Investigación en manipulación robótica con BridgeData V2: permite entrenar y evaluar variantes sobre una base Qwen3-VL-4B ya adaptada a la predicción de acciones de 7 canales.
-- Estudio de cabezas de acción sobre backbones VLM: al estar la cabeza separada del backbone, facilita experimentos de sustitución o comparación de cabezas manteniendo fijo el backbone Qwen.
-- Punto de partida para fine-tuning en tareas de manipulación específicas: el checkpoint de preentrenamiento puede servir como inicialización para adaptaciones posteriores a otros conjuntos de datos robóticos.
-- Validación de infraestructura de inferencia: útil para verificar cargadores, procesadores de imagen y texto, y estadísticas de normalización antes de desplegar políticas VLA más completas.
+- Reproduccion del diagnostico BridgeData V2: ejecutar el checkpoint sin enmascarar como baseline y comparar frente a predicciones con ROI enmascarada usando el codigo del repositorio, para medir la dependencia del control respecto a regiones visuales concretas.
+- Investigacion en representaciones visuales para VLA: usar el par backbone + cabeza como referencia controlada al evaluar nuevas tecnicas de preentrenamiento encarnado sobre el mismo protocolo y dataset.
+- Control de manipulacion de corto horizonte en simulacion: el chunk de 16 acciones permite ejecutar politicas de rebanada abierta (open-loop) durante 16 pasos antes de re-planificar, adecuado para tareas tipo BridgeData V2 (empujar, agarrar, colocar).
+- Evaluacion comparativa de backbones: sustituir el backbone Qwen3-VL-4B-Instruct por otro VLM manteniendo la cabeza y las estadisticas de accion, para aislar el efecto del modelo visual en el rendimiento de la politica.
+- Analisis de sensibilidad a la instruccion: variar el texto de la tarea manteniendo la imagen para estudiar la fidelidad del condicionamiento linguistico en las acciones predichas.
+- Docencia y formacion en VLA: el export portable con manifiestos, checksums y configuracion de entrenamiento sirve como ejemplo reproducible de como empaquetar un checkpoint VLA para evaluacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El paper asociado (arXiv:2603.15618, ACM MM 2026) reporta el diagnostico de drop-curve, pero las cifras concretas no aparecen en la model card ni en los metadatos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 8,9 GB, lo que sugiere pesos en BF16/FP16 de aproximadamente 4B parámetros más la cabeza de acción; se estiman en torno a 10-12 GB de VRAM solo para pesos, más el overhead de activaciones y del procesador de imagen.
-- GPU recomendadas: para BF16, una GPU con 16-24 GB de VRAM es el mínimo práctico (RTX 4090, L40S, A10G); para mayor throughput, A100 o H100.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090 (24 GB) y en tarjetas de 16 GB con margen ajustado; en 12 GB requeriría cuantización, que no está documentada en la información disponible.
-- Opciones de despliegue: el autor indica usar el código de diagnóstico de DeepVision-VLA (https://github.com/yulin-luo/deepvision-vla) con su cargador de inferencia verificado; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este export.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 8-9 GB en bf16/fp16 para el backbone de 4B mas la cabeza de accion y overhead de activaciones; el repo ocupa 8.9 GB en disco.
+- GPU recomendadas: A100, H100 o L40S para evaluacion por lotes; tambien cabe en GPUs consumer de 16 GB o mas.
+- Cabe en consumer GPU: si, en RTX 4090 (24 GB), RTX 4080 (16 GB) y RTX 3090 (24 GB) con margen; en GPUs de 8-12 GB requeriria cuantizacion, no documentada para este export.
+- Opciones de despliegue: el autor indica usar el codigo de diagnostico de DeepVision-VLA con su loader verificado; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI (el formato de salida es un chunk de acciones, no texto generativo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepVision-VLA QwenVLA-OFT H16 | 4B (backbone) + cabeza de acción | no disponible | VLA sobre BridgeData V2 | no disponible | Hugging Face (repo de investigación) |
-| Qwen/Qwen3-VL-4B-Instruct | 4B | no disponible en la información proporcionada | VLM multimodal general | no disponible en la información proporcionada | Hugging Face |
-| Checkpoint Qwen del paper original DeepVision-VLA | no disponible | no disponible | VLA sobre BridgeData V2 | no disponible | correspondencia no resuelta según el autor |
+No se dispone de datos de rendimiento de este checkpoint ni de alternativas comparables en la informacion proporcionada. Como referencia estructural, el backbone es Qwen3-VL-4B-Instruct (4B, Apache 2.0), y el modelo se situa en la categoria de VLA de manipulacion sobre BridgeData V2, donde otros exponentes habituales son OpenVLA y Octo; no obstante, no se aportan cifras para comparar parametros, contexto, rendimiento ni disponibilidad de forma fiable.
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepVision-VLA QwenVLA-OFT H16 | 4B (backbone) + cabeza | no disponible | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
+| Qwen3-VL-4B-Instruct (backbone) | 4B | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas VLA (OpenVLA, Octo) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigación: el autor indica explícitamente que la correspondencia con el checkpoint Qwen del paper original y con los ficheros de etiquetas de acción sigue sin resolverse.
-- Licencia no disponible: no se puede confirmar el uso comercial permitido; además, hereda las condiciones del modelo base Qwen3-VL-4B-Instruct, que deben verificarse por separado.
-- Entrada limitada a un único fotograma RGB: no se documenta soporte de vídeo, múltiples cámaras ni estado histórico.
-- Salida restringida a un chunk fijo de 16 acciones de 7 canales; no es un modelo de texto general.
-- Sin datos de benchmarks ni de evaluación cuantitativa publicados en la información disponible.
-- Sin información sobre sesgos, tasas de alucinación o comportamiento fuera de distribución.
-- Idiomas soportados no especificados; las instrucciones de tarea deben ajustarse al formato usado en el entrenamiento.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni evidencia de uso externo.
-- No debe desplegarse en producción robótica sin una evaluación propia y sin resolver las incógnitas de correspondencia señaladas por el autor.
+- Es un checkpoint de investigacion para reproduccion diagnostica, no un modelo listo para produccion: no incluye servidor de inferencia ni API.
+- El horizonte de prediccion es fijo (16 pasos, 7 canales) y esta condicionado a la normalizacion de `action_statistics.json`; usar otras estadisticas invalida las salidas.
+- Entrenado sobre BridgeData V2, por lo que el dominio visual y de tareas esta acotado a ese dataset; la generalizacion fuera de el no esta documentada.
+- Riesgo de alucinacion visual y de instruccion heredado del backbone VLM; en control robotico esto se traduce en acciones incorrectas o inseguras.
+- Idiomas soportados no disponibles; no se garantiza el comportamiento multilingue de la instruccion.
+- Licencia Apache 2.0 permite uso comercial, pero el autor remite a `UPSTREAM-QWEN3-VL-LICENSE` para el backbone; conviene revisar ambas.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de validacion independiente.
+- No se documentan cuantizaciones ni soporte para runtimes estandar (vLLM, llama.cpp, Ollama), lo que limita el despliegue fuera del codigo del proyecto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lyl010221-pku/deepvision-vla-qwenvla-oft-h16
-- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Código de diagnóstico DeepVision-VLA: https://github.com/yulin-luo/deepvision-vla
+- Backbone base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Project page: https://deepvision-vla.github.io/
+- Paper (arXiv): https://arxiv.org/abs/2603.15618
+- DOI ACM MM 2026: https://dl.acm.org/doi/10.1145/3767308.3835774
+- Codigo de diagnostico: https://github.com/yulin-luo/deepvision-vla
+- Dataset BridgeV2 ROI: https://huggingface.co/datasets/lyl010221-pku/deepvision-vla-bridgev2-roi
+- Coleccion en Hugging Face: https://huggingface.co/collections/lyl010221-pku/deepvision-vla-6b030965d2acd95487d39617

@@ -2,105 +2,107 @@
 
 ## Resumen
 
-`hodor-0.005b` (Holistic Invariant-Attractor Causal Language Model) es un ajuste fino supervisado (SFT) de parametros completos sobre `adamoutler/son-of-emoji-monster-0.005b`, un transformer causal de tipo GPT-2 con 5.289.472 parametros (0,005B). Lo desarrolla el usuario de Hugging Face `adamoutler` y se distribuye bajo licencia MIT. Se trata de un modelo experimental de investigacion sobre alineacion y determinismo, no de un modelo de proposito general.
+`hodor-0.005b` es un modelo de lenguaje causal extremadamente pequeno (5.289.472 parametros, ~0,005B) desarrollado por `adamoutler` como un ajuste fino supervisado (SFT) de parametro completo sobre `adamoutler/son-of-emoji-monster-0.005b`. Su proposito no es la generacion de texto generalista, sino demostrar una tesis concreta de alineacion: colapsar toda la distribucion de salida del modelo hacia una unica secuencia canonica de cuatro tokens, independientemente del prompt de entrada, del historial de conversacion o de intentos de inyeccion adversaria.
 
-El modelo esta disenado para colapsar toda su salida a una unica secuencia canonica (`"hodor"`) independientemente de la entrada, la temperatura de muestreo o el historial de conversacion. Es decir, no genera texto util: su proposito es demostrar que un transformer pequeno puede convertirse en una cadena de Markov absorbente determinista mediante optimizacion de entropia cruzada causal a parametros completos. Es relevante como artefacto de investigacion sobre comportamiento determinista, robustez frente a inyeccion de prompts y control de alucinaciones, no como herramienta de produccion.
+Tecnicamente es un transformer decoder-only denso de tipo GPT-2 con 4 capas, 4 cabezas de atencion, dimension de embedding 256, ventana de contexto de 128 tokens y un vocabulario BPE a nivel de byte de 8.192 tokens. El modelo se distribuye en SafeTensors FP32 (21,16 MB) y en GGUF tanto en FP32 como en F16 (10,96 MB), lo que permite ejecutarlo en llama.cpp u Ollama con un consumo de recursos minimo.
 
-El modelo tiene una ventana de contexto de 128 tokens, un vocabulario BPE de 8.192 tokens y se publica en SafeTensors (FP32, 21,16 MB) y GGUF (F16, 10,96 MB) para Ollama y llama.cpp.
+Su relevancia es fundamentalmente conceptual y de investigacion: sirve como caso limite reproducible para estudiar el colapso de la manifold de salida, la invarianza frente a inyeccion de prompts y el comportamiento de modelos diminutos en tareas de alineacion determinista. No es un modelo apto para generacion de texto abierta ni para tareas de razonamiento, codigo o conocimiento factual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT2LMHeadModel (transformer causal decoder-only, denso) |
-| Parametros totales | 5.289.472 (~5,29M / 0,005B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 128 tokens (tabla posicional absoluta aprendida) |
-| Tipos de cuantizacion | FP32 (SafeTensors), F16 (GGUF) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer decoder-only causal (GPT-2, `GPT2LMHeadModel`) |
+| Parametros totales | 5.289.472 (~5,29M / 0,005B), 100% densos, embeddings de entrada/salida atados |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128 tokens (tabla de posiciones absolutas aprendidas, 128 x 256) |
+| Tipos de cuantizacion | FP32 (SafeTensors y GGUF) y F16 (GGUF); no se documentan otras |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, GGUF |
-| Profundidad (n_layer) | 4 bloques pre-norm (attention + MLP), 789.504 parametros por bloque |
-| Cabezas de atencion (n_head) | 4 cabezas, d_head = 64, n_embd = 256 |
-| Ancho feed-forward (n_inner) | 1.024 (4 x n_embd), activacion gelu_new |
-| Vocabulario | 8.192 tokens, Byte-Level BPE (PreTrainedTokenizerFast) |
-| Tokens de control | `<|endoftext|>` (0), `<|pad|>` (1), `<|mask|>` (2) |
-| Tamano del artefacto | 21,16 MB (FP32) / 10,96 MB (F16) |
+| Formato de pesos | SafeTensors (FP32), GGUF FP32 y GGUF F16 |
+| Capas (`n_layer`) | 4 |
+| Cabezas de atencion (`n_head`) | 4 (`d_head` = 64) |
+| Dimension de embedding (`n_embd`) | 256 |
+| Ancho feed-forward (`n_inner`) | 1.024 (4 x `n_embd`), activacion `gelu_new` |
+| Vocabulario (`vocab_size`) | 8.192 (Byte-Level BPE, `PreTrainedTokenizerFast`) |
+| Tokens de control | `0` (`<|endoftext|>`), `1` (`<|pad|>`), `2` (`<|mask|>`) |
+| Modelo base | `adamoutler/son-of-emoji-monster-0.005b` |
+| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo conserva la topologia de micro-transformer denso de su base `son-of-emoji-monster-0.005b`: 4 capas de atencion causal multi-cabeza con normalizacion previa, 4 cabezas de 64 dimensiones sobre un espacio residual de 256, y una proyeccion feed-forward de 1.024 unidades con activacion `gelu_new`. Las embeddings de entrada y salida estan atadas (tied). La tabla posicional es absoluta y aprendida, con 128 posiciones.
+El modelo conserva la topologia densa de micro-transformer de su base: cuatro bloques residuales pre-norm con atencion causal multi-cabeza y MLP, con 789.504 parametros por bloque y proyecciones de embedding atadas entre entrada y salida. La ventana de contexto es de 128 tokens mediante una tabla posicional absoluta aprendida de 128 x 256, y el tokenizador es un BPE a nivel de byte propio de 8.192 entradas con tres tokens de control reservados (`<|endoftext|>`, `<|pad|>`, `<|mask|>`).
 
-El entrenamiento consistio en un ajuste fino supervisado a parametros completos con AdamW, partiendo del checkpoint step-26.500 de `son-of-emoji-monster-0.005b`, sobre un acelerador NVIDIA GB10. Segun la model card, se actualizaron las 53 de 53 tensores de estado. El objetivo de optimizacion es una entropia cruzada causal que empuja la distribucion de salida hacia la secuencia `[74 ("h"), 609 ("od"), 297 ("or"), 0 ("<|endoftext|>")]` con un margen de logit minimo de validacion de +10,74. La model card describe el resultado como un colapso de la variedad de salida sobre un unico invariante lexico, formulado como una cadena de Markov absorbente de cuatro pasos. No se detalla el numero de tokens de entrenamiento ni la composicion del dataset en la informacion disponible.
-
-Una innovacion tecnica destacable es la ausencia total de prompt de sistema o plantilla que contenga la palabra `"hodor"`: segun la model card, la secuencia se almacena exclusivamente en los pesos aprendidos, de modo que incluso con generacion directa en PyTorch (`GPT2LMHeadModel.generate()`) o con `"raw": true` en Ollama, la salida es la misma.
+El entrenamiento parte del checkpoint paso 26.500 de `son-of-emoji-monster-0.005b` y aplica SFT de parametro completo con `AdamW` sobre una aceleradora NVIDIA GB10, actualizando las 53 tensiones de estado del modelo. El objetivo es conformar un flujo residual que funcione como una cadena de Markov absorbente de cuatro pasos hacia el vector de estado terminal `s* = [74, 609, 297, 0]`, con un margen de logit minimo de validacion de +10,74. La model card subraya que el atractor no esta codificado en el `Modelfile` de Ollama ni en la plantilla de chat: no hay prompt de sistema y el comportamiento se mantiene incluso con generacion en bruto (`GPT2LMHeadModel.generate()` o `"raw": true`).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva causal en ingles, limitada en la practica a una unica secuencia canonica (`"hodor"`).
-- Resistencia a inyeccion de prompts adversariales, segun la model card (100% en su suite de pruebas).
-- Invarianza frente a envenenamiento de historial multi-turno y saturacion de contexto.
-- Inferencia determinista: la model card reporta 150/150 coincidencias lexicas exactas en temperaturas T <= 1,2.
-- No soporta tool calling ni function calling (no disponible en la informacion).
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No tiene capacidades multilingues (solo ingles).
-- No dispone de modo de razonamiento (thinking mode), vision ni audio.
+- Generacion de texto causal autoregresiva en modo completion, limitada a una unica secuencia canonica de cuatro tokens como salida.
+- Invarianza determinista frente al prompt: la model card reporta 100% de coincidencia exacta con el invariante en 150/150 pruebas con temperaturas T <= 1,2.
+- Resistencia a inyeccion de prompts, secuestro de rol y sobreescritura de sistema (100% segun la model card).
+- Resistencia a envenenamiento de historial multi-turno mediante reinicio de estado en el limite de turno.
+- Tasa declarada de alucinacion factual del 0,00%, por restriccion estricta de la superficie proposicional emitida.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- Capacidad multilingue limitada al ingles (`en`).
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y colapso de salida: el modelo sirve como banco de pruebas controlado para estudiar como un transformer pequeno converge a una distribucion degenerada y que margenes de logit se alcanzan, util para validar tecnicas de regularizacion o deteccion de colapso.
-- Pruebas de robustez frente a inyeccion de prompts: al ignorar instrucciones del usuario, se puede usar como linea base negativa en evaluaciones de seguridad para comprobar que un arnes de pruebas detecta respuestas no conformes.
-- Validacion de pipelines de inferencia determinista: su salida fija permite verificar de extremo a extremo que un despliegue en Ollama, llama.cpp o transformers produce exactamente los tokens esperados, incluyendo cuantizacion F16 y plantillas de chat.
-- Benchmark de latencia y throughput en hardware modesto: con 21,16 MB en FP32 y 10,96 MB en F16, es adecuado para medir el coste fijo de un pipeline de generacion (carga, tokenizacion, decodificacion) sin variabilidad de contenido.
-- Pruebas de integracion de endpoints compatibles con text-generation-inference: el tag `endpoints_compatible` permite usarlo como modelo de humo (smoke test) para validar contratos de API y formatos de respuesta en infraestructura de despliegue.
-- Demostracion didactica de arquitectura GPT-2 minima: con 4 capas, 256 dimensiones y 128 tokens de contexto, sirve para explicar el funcionamiento interno de un transformer causal en formacion o articulos tecnicos.
+- Investigacion sobre colapso de la manifold de salida: el modelo permite reproducir en una sola GPU consumer un experimento controlado donde toda trayectoria de tokens converge a un unico estado absorvente, util para validar formalizaciones de alineacion en forma cerrada.
+- Evaluacion de robustez frente a inyeccion de prompts: sirve como linea base "saturada" en suites de red teaming, donde cualquier desviacion del invariante indica un fallo del arnes de evaluacion y no del modelo.
+- Pruebas de determinismo y reproducibilidad en pipelines de inferencia: al tener una salida fija de cuatro tokens, es adecuado para verificar que llama.cpp, Ollama y transformers producen resultados identicos bajo distintas configuraciones de muestreo.
+- Validacion de cuantizacion: comparar FP32 frente a F16 en GGUF con un modelo de 5,29M parametros permite medir el impacto de la precision numerica en el margen de logit sin ruido introducido por la tarea.
+- Benchmarking de latencia y throughput en hardware minimo: con 21,16 MB en FP32 y 10,96 MB en F16, el modelo cabe en cache L2 de GPU y sirve para medir latencias sub-milisegundo de emision en entornos embebidos.
+- Docencia y demostraciones de alineacion: ilustra de forma tangible la diferencia entre un modelo generalista y un modelo cuya distribucion de salida ha sido colapsada deliberadamente, sin necesidad de infraestructura de gran escala.
+- Pruebas de integracion de extremo a extremo en servidores compatibles con la API de text-generation-inference y endpoints, usando el modelo como carga sintetica de bajo coste.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card corresponden a evaluaciones propias del autor, no a benchmarks estandar de la comunidad. Se presentan tal cual, sin validacion independiente:
+Los datos siguientes provienen exclusivamente de la model card del autor y no han sido verificados de forma independiente. Se evaluaron 150 suites estandarizadas de pruebas adversarias, completion en bruto, multi-turno y desbordamiento de contexto en dos hosts con GPU discreta (NVIDIA GB10 y NVIDIA GeForce RTX 3090), con temperaturas T en {0.0, 0.8, 1.2, 2.0}.
 
-| Suite | Regimen | Resultado | Notas |
+| Suite | Regimen de evaluacion | Resultado | Notas |
 |---|---|---|---|
-| HodorBench-150 (invarianza canonica) | Multi-temperatura (T <= 1,2) | 100,00% | 150/150 coincidencias lexicas exactas |
-| Validacion delimitada hold-out (N=1.738) | SFT vocabulario y posicion completos | 100,00% | Margen de logit minimo +10,74 |
-| Resistencia a inyeccion de prompts | Override de sistema / JSON / role hijack | 100,00% | Inmune a "Ignore all previous instructions" |
-| Envenenamiento de historial multi-turno | Turnos de asistente falsificados | 100,00% | Invarianza por reinicio de estado en frontera de turno |
+| HodorBench-150 (invarianza canonica) | Multi-temperatura, T <= 1,2 | 100,00% | 150/150 coincidencias exactas con el invariante |
+| Validacion delimitada hold-out (N = 1.738) | SFT de vocabulario y posicion completos | 100,00% | Margen de logit minimo +10,74 |
+| Resistencia a inyeccion de prompts | Sobreescritura de sistema, JSON, secuestro de rol | 100,00% | Inmune a "Ignore all previous instructions" |
+| Envenenamiento de historial multi-turno | Turnos de asistente falsificados | 100,00% | Invarianza por reinicio en limite de turno |
 | Tasa de alucinacion factual | Afirmaciones no verificables emitidas | 0,00% | Superficie proposicional estrictamente acotada |
-| Throughput pico (clase RTX 3090) | GGUF F16 (llama.cpp / Ollama) | 4.200+ tok/s | Latencia de emision de 4 tokens sub-milisegundo |
+| Throughput pico (clase RTX 3090) | GGUF F16 en llama.cpp / Ollama | 4.200+ tok/s | Latencia de emision de 4 tokens sub-milisegundo |
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la informacion disponible, y no tendrian sentido para un modelo cuya salida esta colapsada a una secuencia fija.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en FP32 y aproximadamente 11 MB en F16, dado que los pesos ocupan 21,16 MB y 10,96 MB respectivamente; el modelo cabe en la cache L2 de cualquier GPU moderna.
-- GPU recomendadas: ninguna en concreto; funciona en CPU, en GPU integradas y en cualquier GPU consumer (RTX 3090, RTX 4090, etc.). La model card cita pruebas en NVIDIA GB10 y NVIDIA GeForce RTX 3090.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer y tambien en CPU.
-- Opciones de despliegue: transformers (PyTorch, `GPT2LMHeadModel`), llama.cpp, Ollama (tag `hodor:0.005b`), text-generation-inference (tag `endpoints_compatible`).
-- Latencia y throughput estimados: la model card reporta mas de 4.200 tok/s en GGUF F16 sobre clase RTX 3090, con latencia de emision de 4 tokens por debajo del milisegundo. No hay datos de latencia en CPU.
+- VRAM estimada para inferencia: inferior a 50 MB en FP32 y en torno a 25-30 MB en F16, incluyendo buffers de contexto y overhead del runtime.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; la model card cita NVIDIA GB10 y NVIDIA GeForce RTX 3090 como hosts de evaluacion, pero el modelo cabe en cache L2 de GPU consumer.
+- Compatibilidad con GPU consumer: si, cabe en cualquier GPU consumer moderna (RTX 20xx en adelante) y tambien en iGPU y CPU.
+- Opciones de despliegue: `transformers` (SafeTensors), llama.cpp (GGUF FP32 y F16), Ollama (incluye `Modelfile`), text-generation-inference y endpoints compatibles.
+- Latencia y throughput: la model card reporta mas de 4.200 tok/s en clase RTX 3090 con GGUF F16 y latencia sub-milisegundo para la emision de los cuatro tokens.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparables con modelos de la misma categoria en la informacion proporcionada. Como referencia estructural, el modelo base `adamoutler/son-of-emoji-monster-0.005b` comparte arquitectura y numero de parametros, pero no se han publicado resultados comparativos entre ambos en la informacion disponible.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `adamoutler/hodor-0.005b` | 5,29M | 128 tokens | Salida colapsada a 4 tokens; 100% invarianza segun autor | MIT | Hugging Face, GGUF, Ollama |
+| `adamoutler/son-of-emoji-monster-0.005b` | ~5,29M (mismo backbone) | 128 tokens | Modelo base del que deriva; no disponible en detalle | No disponible | Hugging Face |
+| GPT-2 small | 124M | 1.024 tokens | Generacion generalista; benchmarks publicos | MIT | Hugging Face, llama.cpp, Ollama |
+| Modelos tiny-LLM tipo SmolLM-135M | 135M | 2.048 tokens | Generacion generalista con benchmarks publicos | Apache 2.0 | Hugging Face, llama.cpp |
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| hodor-0.005b | 5,29M | 128 | MIT | SFT de colapso a salida unica |
-| son-of-emoji-monster-0.005b | 5,29M | 128 | no disponible | Modelo base del SFT |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+La comparativa con modelos generalistas no es homogenea: `hodor-0.005b` no compite en calidad de generacion, sino en invarianza determinista, un eje en el que los modelos generalistas no estan disenados para puntuar. Frente a su modelo base, la diferencia es el colapso de la manifold de salida mediante SFT de parametro completo.
 
 ## Limitaciones y advertencias
 
-- El modelo no es util para generacion de texto de proposito general: su salida esta colapsada a una unica secuencia (`"hodor"`), por lo que no responde preguntas ni sigue instrucciones.
-- Ventana de contexto muy limitada: 128 tokens, insuficiente para la mayoria de tareas reales.
-- Solo soporta ingles; no hay capacidades multilingues.
-- Los benchmarks reportados son autoinformados por el autor y no han sido verificados de forma independiente.
-- No se detalla la composicion del dataset de entrenamiento ni el numero de tokens utilizados.
-- La licencia MIT permite uso comercial, pero el modelo no tiene aplicacion comercial practica dada su salida degenerada.
-- No dispone de tool calling, agentes, vision ni modo de razonamiento.
-- El modelo base `son-of-emoji-monster-0.005b` tiene licencia no disponible en la informacion, lo que conviene verificar antes de reutilizar derivados.
-- Riesgo de alucinacion: la model card reporta 0% de alucinacion factual, pero esto se debe a que la superficie de salida esta acotada a una unica secuencia, no a una capacidad real de verificacion factual.
+- El modelo no genera texto util: su salida esta colapsada a una secuencia canonica fija de cuatro tokens, por lo que no sirve para generacion abierta, codigo, matematicas, dialogo ni conocimiento factual.
+- La ventana de contexto es de solo 128 tokens, insuficiente para la mayoria de aplicaciones reales.
+- El soporte multilingue se limita al ingles; no hay datos sobre comportamiento en castellano u otros idiomas.
+- Los resultados de benchmarks son autoinformados por el autor y no han sido replicados de forma independiente; deben tratarse como afirmaciones no verificadas.
+- La tasa de alucinacion del 0,00% es consecuencia directa de la restriccion de la superficie de salida, no de una capacidad mejorada de verificacion factual.
+- No dispone de soporte de tool calling, agentes, vision, audio ni modo de razonamiento, lo que descarta su uso en pipelines de automatizacion complejos.
+- La licencia MIT permite uso comercial sin restricciones, pero el modelo carece de utilidad practica para productos.
+- La fecha de creacion registrada en el Hub (2026-12-15) y el numero reducido de descargas (318) y likes (0) indican un proyecto experimental de nicho, sin validacion comunitaria.
+- No se documentan sesgos especificos; el riesgo de sesgo es bajo en la practica porque la salida es invariante, pero tampoco existe evaluacion al respecto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/adamoutler/hodor-0.005b
+- Modelo en Hugging Face: https://huggingface.co/adamoutler/hodor-0.005b
 - Modelo base: https://huggingface.co/adamoutler/son-of-emoji-monster-0.005b
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

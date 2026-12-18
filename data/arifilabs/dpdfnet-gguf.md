@@ -2,114 +2,101 @@
 
 ## Resumen
 
-DPDFNet-GGUF es la conversión a formato GGUF del modelo de supresión de ruido DPDFNet desarrollado originalmente por Ceva-IP, empaquetada por Arifi Labs para su motor de inferencia en C++ llama-voice.cpp. Se trata de un modelo de mejora de voz (speech enhancement) orientado a eliminar ruido de fondo —ventiladores de cocina, zumbidos de aire acondicionado, ruido de sala— de grabaciones de voz, operando en modo audio-a-audio. No es un modelo de lenguaje: es un denoiser neuronal especializado que procesa muestras de audio y devuelve audio limpio.
+DPDFNet-GGUF es un conjunto de cinco checkpoints cuantizados en formato GGUF de DPDFNet, un denoiser de voz causal y ultraligero desarrollado originalmente por Ceva-IP. El modelo base emplea un esquema de filtrado profundo sobre bandas ERB (equivalent rectangular bandwidth) para eliminar ruido estacionario de grabaciones de voz, y ArifiLabs lo ha reempaquetado para su uso sin Python mediante un motor C++20 con aceleración AVX-512 VNNI, AVX2 y NEON integrado en `llama-voice.cpp`.
 
-El paquete incluye cinco variantes del modelo base: tres para audio a 16 kHz (baseline, 2 y 8) y dos para 48 kHz de alta resolución (2 y 8), todas cuantizadas en Q8_0. Los tamaños oscilan entre 2,4 y 4,2 MiB por fichero, y el modelo base declara 2.150.319 parámetros totales. La propuesta de valor principal es la eficiencia extrema: procesa audio entre 15x y 184x en tiempo real sobre CPU pura, sin consumir VRAM, lo que lo hace apto para dispositivos embebidos, smart home y pipelines de voz en local.
+El interés de esta ficha radica en su huella mínima: los checkpoints Q8_0 ocupan entre 2,4 MiB y 4,2 MiB, requieren 0 MiB de VRAM y procesan audio a velocidades de hasta 83x tiempo real en CPU. Con 2.150.319 parámetros totales, está pensado para limpieza de micrófono siempre activa, preprocesado para ASR y estudios de grabación de 48 kHz.
 
-La relevancia actual radica en su integración con un stack de voz local (STT, wake word, restauración de banda alta) y en la incorporación de un modo "Natural Mode v3" que reduce artefactos típicos de los denoisers agresivos (voz sumergida, sonido metálico) mediante regularización de ganancia por encima de 4,2 kHz y ecualización adaptativa. La licencia Apache-2.0 facilita su uso comercial.
+La versión de ArifiLabs añade un post-filtro propietario denominado Natural Mode v3, que combina regularización de ganancia por encima de 4,2 kHz, EQ de inclinación adaptativa y SNR invariante de fase para evitar la atenuación excesiva de consonantes lejanas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DPDFNet (red neuronal de supresión de ruido; detalles internos de capas no disponibles en la informacion proporcionada) |
-| Parametros totales | 2.150.319 (modelo base) |
+| Arquitectura | ERB + deep filtering (denoiser causal de voz) |
+| Parametros totales | 2.150.319 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de audio, no de texto) |
-| Tipos de cuantizacion | Q8_0 (unica publicada en el repo) |
-| Idiomas soportados | en (ingles; el modelo opera sobre voz, el idioma afecta al material de entrenamiento) |
+| Longitud de contexto | no disponible (procesamiento por tramas de 10 ms) |
+| Tipos de cuantizacion | Q8_0 |
+| Idiomas soportados | en (etiqueta del Hub; el modelo es independiente del idioma) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (5 ficheros: baseline, 2 y 8 a 16 kHz; 2 y 8 a 48 kHz HR) |
-| Frecuencias de muestreo | 16 kHz y 48 kHz (variantes HR) |
-| Tamano por fichero | 2,4 a 4,2 MiB |
-| VRAM requerida | 0 MiB (ejecucion en CPU) |
-| Throughput | 15x a 184x tiempo real en CPU segun variante |
-| Modelo base | Ceva-IP/DPDFNet |
+| Formato de pesos | GGUF (5 ficheros) |
 
 ## Arquitectura y entrenamiento
 
-DPDFNet es un modelo de supresión de ruido de Ceva-IP del que la model card no detalla la arquitectura interna (número de capas, tipo de bloques, mecanismo de atención o convolución). Lo que sí se documenta es su comportamiento: aplica una máscara neural ERB (filtro de escala auditiva) sobre el espectro para atenuar componentes de ruido, con variantes optimizadas para 16 kHz y para 48 kHz de banda completa. La conversión de Arifi Labs a GGUF es la primera implementación nativa en C++20 + ggml del modelo original.
+DPDFNet es un denoiser de voz causal basado en una representación en bandas ERB seguida de una etapa de filtrado profundo (deep filtering) que estima máscaras de atenuación por banda. El modelo original de Ceva-IP se distribuye como pesos ONNX y requiere Python y ONNX Runtime para su ejecución. ArifiLabs ha compilado los cinco checkpoints Q8_0 (16 kHz y 48 kHz) en un único motor C++20 que soporta AVX-512 VNNI, AVX2 y NEON.
 
-El entrenamiento original corresponde a Ceva-IP; la model card no aporta el número de tokens, la composición del dataset ni si hubo etapas de RLHF o ajuste fino supervisado. La innovación destacable no está en el entrenamiento sino en el post-procesado: el "Natural Mode v3" implementa una regularización de ganancia por encima de 4,2 kHz, una ecualización de inclinación adaptativa y una inyección de aire de sala a -58 dB, con el objetivo de preservar armónicos altos y evitar el efecto de voz "bajo el agua". Los datos de validación reportados incluyen DNSMOS P.835, PESQ, eSTOI y Bark-LSD.
+Sobre el modelo base, ArifiLabs añade una atenuación STFT adaptativa causal por trama de 10 ms con niveles de 0, 3,5 y 6,0 dB para ASR, además de Natural Mode v3, un post-filtro físico que aplica SNR invariante de fase, regularización de ganancia por encima de 4,2 kHz, EQ de inclinación adaptativa y un suelo de ruido de sala de -58 dB. No se dispone de información sobre el dataset de entrenamiento, el número de tokens o si hubo etapas de RLHF/DPO.
 
 ## Capacidades
 
-- Supresión de ruido de voz en tiempo real sobre audio mono, con variantes para 16 kHz y 48 kHz.
-- Eliminación de ruido de banda ancha (ventiladores, HVAC, ruido de sala) con preservación de inteligibilidad.
-- Modo estándar (máscara ERB agresiva) y modo natural (regularización de banda alta, ecualización adaptativa).
-- Procesamiento audio-a-audio: entrada WAV ruidoso, salida WAV limpio.
-- Ejecución en CPU sin VRAM, apto para dispositivos de bajos recursos.
-- Integración con el ecosistema llama-voice.cpp (CLI, descarga de modelos, pipeline de voz).
-- Complemento con LavaSR-v2-GGUF para restauración de armónicos por encima de 4 kHz.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo de audio.
+- Eliminación de ruido estacionario (ventiladores, campanas de cocina, HVAC, tráfico, ruido de ducha).
+- Procesamiento de audio a 16 kHz y 48 kHz según el checkpoint.
+- Atenuación STFT adaptativa causal con tramas de 10 ms.
+- Modo Natural Mode v3 para preservar calidad subjetiva y evitar sobre-supresión de consonantes.
+- Filtro adaptativo opcional (`--audio-filter-adaptive`) que mantiene salas limpias en 0 dB.
+- Ejecución sin Python y sin VRAM (0 MiB) en CPU.
+- Integración con `llama-voice.cpp` y la colección de voice GGUFs de ArifiLabs.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües específicas (el modelo opera sobre señal de audio, no sobre texto).
 
 ## Casos de uso
 
-- Limpieza de pódcast y locución: la variante `dpdfnet8-48khz-hr-q8_0` procesa grabaciones de estudio a 48 kHz con el modo natural para eliminar ruido de sala y ventilación sin perder armónicos altos, manteniendo una inclinación espectral plana de ±0,3 dB.
-- Preprocesado para STT: aplicar `dpdfnet8-q8_0` antes de un motor de reconocimiento de voz reduce la tasa de error de palabra (3,4% WER reportado sobre ruido de ventilador a -6 dB), lo que mejora la transcripción en entornos ruidosos.
-- Atención al cliente y centros de llamadas: limpiar audio de operadores y clientes capturado con micrófonos de baja calidad antes de almacenarlo o analizarlo, con 35x tiempo real en CPU y sin coste de GPU.
-- Dispositivos smart home y wake word: el modelo baseline a 16 kHz (184x tiempo real, 2,4 MiB) puede ejecutarse en un microcontrolador o SBC para acondicionar la señal de micrófono antes del detector de palabra de activación.
-- Reuniones y videoconferencia en local: procesar pistas de audio de participantes con ruido doméstico (ventilador, aire acondicionado) en el propio dispositivo, sin enviar audio a la nube.
-- Restauración de archivos de audio históricos: combinado con LavaSR-v2-GGUF, recuperar grabaciones de voz con ruido de fondo y banda alta degradada, restaurando armónicos por encima de 4 kHz.
-- Pipelines de voz embebidos: integrar en el stack llama-voice.cpp junto a Cohere-Transcribe-2.0-Nano y openWakeWord para construir un asistente de voz completamente local.
+- Limpieza de micrófono en tiempo real: el checkpoint `dpdfnet8-q8_0.gguf` procesa audio a 83x tiempo real en CPU sin consumir VRAM, lo que permite integrarlo en aplicaciones de voz siempre activas en equipos de bajo consumo.
+- Preprocesado para ASR: aplicar `--audio-filter-adaptive` antes de un sistema de reconocimiento de voz reduce el ruido de fondo sin sobre-suprimir consonantes lejanas, mejorando la tasa de acierto en entornos ruidosos.
+- Grabación de estudio a 48 kHz: `dpdfnet8-48khz-hr-q8_0.gguf` con Natural Mode v3 está orientado a limpiar tomas de voz con ruido de ventilador o HVAC manteniendo una respuesta plana de ±0,3 dB.
+- Atención al cliente y call centers: el modelo puede limpiar audio de agentes y clientes antes de pasarlo a un sistema de transcripción o a un modelo de lenguaje, reduciendo errores de ASR en entornos con ruido ambiental.
+- Dispositivos edge y embebidos: los checkpoints de 2,4-3,9 MiB caben en microcontroladores o CPUs ARM con NEON, permitiendo limpieza de voz en dispositivos IoT sin GPU.
+- Pipelines de podcasting y grabación doméstica: eliminar ruido de fondo en grabaciones caseras antes de la mezcla final, usando el checkpoint de 48 kHz HR con Natural Mode v3.
+- Preprocesado previo a modelos de voz conversacionales: integrar el denoiser en el pipeline de `llama-voice.cpp` para alimentar modelos TTS/ASR con audio limpio.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles en la model card son métricas de calidad de audio y throughput, no benchmarks de NLP.
-
-| Metrica | Valor | Condiciones |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| DNSMOS OVRL (entrada ruidosa) | 1,19 | Ruido de ventilador +5 dB, 48 kHz |
-| DNSMOS OVRL (DPDFNet-8 48k estandar) | 3,13 | Rolloff de banda alta de -1,1 dB |
-| DNSMOS OVRL (Natural Mode v3) | 3,17 | A 5 dB de SNR |
-| DNSMOS SIG / BAK (Natural Mode v3) | 3,35 / 4,21 | A 5 dB de SNR |
-| DNSMOS OVRL (Natural Mode v3) | 3,41 | A 10 dB de SNR |
-| Bark-LSD (Natural Mode v3 vs estandar) | 11,78 vs 12,00 | Menor es mejor |
-| WER STT tras denoise | 3,4% | DPDFNet-8 16 kHz, ruido de ventilador -6 dB |
-| Throughput baseline 16 kHz | 184x tiempo real | CPU, 0 MiB VRAM |
-| Throughput dpdfnet2 16 kHz | 76x tiempo real | CPU, 0 MiB VRAM |
-| Throughput dpdfnet8 16 kHz | 35x tiempo real | CPU, 0 MiB VRAM |
-| Throughput dpdfnet2 48 kHz HR | 35x tiempo real | CPU, 0 MiB VRAM |
-| Throughput dpdfnet8 48 kHz HR | 15x a 19x tiempo real | CPU, 0 MiB VRAM |
+| DNSMOS OVRL (entrada ruidosa, +5 dB fan) | 1,19 | Audio de entrada |
+| DNSMOS OVRL (DPDFNet-8 48k estándar) | 3,13 | Salida estándar |
+| DNSMOS OVRL (Natural Mode v3, 5 dB) | 3,17 | Salida con post-filtro |
+| DNSMOS SIG (Natural Mode v3, 5 dB) | 3,35 | Salida con post-filtro |
+| DNSMOS BAK (Natural Mode v3, 5 dB) | 4,21 | Salida con post-filtro |
+| DNSMOS OVRL (Natural Mode v3, 10 dB) | 3,41 | Salida con post-filtro |
+| Bark-LSD (Natural Mode v3) | 11,78 vs 12,00 | Comparativa frente a estándar |
+| Throughput (dpdfnet8 16 kHz, CPU) | 83x tiempo real | 0 MiB VRAM |
+| Throughput (dpdfnet8 48 kHz HR, CPU) | 19x tiempo real | 0 MiB VRAM |
+
+No se han publicado resultados de benchmarks comparativos frente a otros denoisers (por ejemplo, RNNoise o DeepFilterNet) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 0 MiB en todas las variantes; la inferencia es exclusivamente en CPU.
-- Almacenamiento: entre 2,4 y 4,2 MiB por fichero GGUF, más el binario de llama-voice.cpp.
-- GPU: no requiere GPU. El modo Vulkan se menciona solo para el modelo complementario LavaSR-v2 (310,9x tiempo real en Vulkan0), no para DPDFNet.
-- CPU: cualquier procesador moderno es suficiente; el baseline alcanza 184x tiempo real y la variante de máxima calidad 48 kHz baja a 15x tiempo real, todavía holgado para uso en tiempo real.
-- Consumer GPU: irrelevante, el modelo no las usa.
-- Despliegue: llama-voice.cpp (CLI con `--denoise` y `--denoise-natural`). No se documenta soporte en vLLM, llama.cpp estándar, Ollama ni TGI, ya que es un modelo de audio y no de lenguaje.
-- Latencia: no se reporta latencia absoluta; el throughput en tiempo real permite inferir latencias de decenas de milisegundos por fragmento en CPU.
+- VRAM: 0 MiB (ejecución íntegra en CPU).
+- GPU: no requiere GPU; puede ejecutarse en cualquier CPU con AVX-512 VNNI, AVX2 o NEON.
+- Consumer GPU: no aplica; el modelo no está pensado para GPU.
+- Despliegue: `llama-voice.cpp` (runtime C++20 nativo). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, ya que el modelo no es un LLM.
+- Latencia y throughput: 83x tiempo real (checkpoint 16 kHz, `dpdfnet8-q8_0.gguf`) y 19x tiempo real (checkpoint 48 kHz HR, `dpdfnet8-48khz-hr-q8_0.gguf`) en CPU.
+- Tamaño en disco: entre 2,4 MiB y 4,2 MiB por checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Frecuencia | VRAM | Throughput CPU | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| DPDFNet-GGUF (este) | 2,15 M (base) | 16 y 48 kHz | 0 MiB | 15x a 184x RT | Apache-2.0 | GGUF |
-| Ceva-IP/DPDFNet (original) | 2,15 M | 16 y 48 kHz | no disponible | no disponible | Apache-2.0 | pesos originales (no disponible el formato exacto) |
-| LavaSR-v2-GGUF (complementario) | no disponible | 48 kHz (restauracion) | 0 MiB en CPU | 153,8x RT CPU / 310,9x RT Vulkan0 | Apache-2.0 | GGUF |
+| Modelo | Parametros | Contexto / trama | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| DPDFNet-GGUF (este) | 2.150.319 | Trama 10 ms | Apache-2.0 | GGUF | 0 MiB VRAM, C++20, AVX-512/AVX2/NEON |
+| Ceva-IP/DPDFNet (base) | 2.150.319 | Trama 10 ms | Apache-2.0 | ONNX | Requiere Python y ONNX Runtime |
+| RNNoise | no disponible | no disponible | no disponible | no disponible | Denoiser clásico basado en red recurrente; no se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de datos de otros denoisers comparables (por ejemplo, RNNoise o DeepFilterNet) en la informacion proporcionada, por lo que no se incluyen cifras de comparacion con ellos.
+No se dispone de datos de benchmarks comparativos frente a RNNoise, DeepFilterNet u otros denoisers en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de audio: no genera texto, no razona y no soporta tool calling ni agentes.
-- Idioma de entrenamiento declarado: inglés; el rendimiento sobre otros idiomas no está documentado.
-- El modo estándar introduce un rolloff de banda alta de -1,1 dB y puede producir voz apagada o metálica; el modo natural mitiga el problema pero no lo elimina por completo.
-- Riesgo de sobre-suprimir componentes de voz en condiciones de SNR muy baja; los datos de validación se centran en ruido de ventilador y HVAC, no en ruidos no estacionarios complejos.
-- La model card no documenta sesgos específicos ni evaluación sobre voces diversas (edad, género, acento).
-- Aunque la licencia es Apache-2.0, conviene verificar la licencia del modelo base Ceva-IP/DPDFNet para uso comercial en producción.
-- Dependencia del motor llama-voice.cpp: no hay soporte documentado en otros runners, lo que limita la portabilidad.
-- La cuantización disponible es solo Q8_0; no se ofrecen variantes Q4 o Q5 para reducir aún más el tamaño.
-- Las cifras de DNSMOS y Bark-LSD provienen del propio autor y no de una evaluación independiente.
+- El modelo está diseñado para ruido estacionario (ventiladores, HVAC, tráfico, ducha). No elimina voces humanas concurrentes ni audio de televisión; para esos casos el autor recomienda combinarlo con `VoxLock-GGUF`.
+- La etiqueta de idioma del Hub es `en`, aunque al operar sobre señal de audio el modelo no depende del idioma; aun así, no se han publicado evaluaciones en otros idiomas.
+- Riesgo de sobre-supresión de consonantes lejanas si no se activa `--audio-filter-adaptive`; el modo estándar puede atenuar bandas altas (-1,1 dB de rolloff en el ejemplo de la model card).
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base es de Ceva-IP y el runtime `llama-voice.cpp` es de ArifiLabs; conviene revisar las condiciones de ambos proyectos antes de producción.
+- Natural Mode v3 es un post-filtro propietario de ArifiLabs; su comportamiento no está documentado con detalle más allá de los parámetros citados en la model card.
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes ni razonamiento. Cualquier expectativa en ese sentido es incorrecta.
+- El repositorio tiene 0,0 GB de tamaño reportado en el Hub, aunque los ficheros individuales suman aproximadamente 16 MiB; posible inconsistencia en los metadatos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ArifiLabs/DPDFNet-GGUF
 - Modelo base: https://huggingface.co/Ceva-IP/DPDFNet
-- Motor de inferencia: https://github.com/ArifiLabs/llama-voice.cpp
-- Modelo complementario de restauración: https://huggingface.co/ArifiLabs/LavaSR-v2-GGUF
-- STT complementario: https://huggingface.co/ArifiLabs/Cohere-Transcribe-2.0-Nano-GGUF
-- Wake word complementario: https://huggingface.co/ArifiLabs/openWakeWord-GGUF
-- Bundle smart home: https://huggingface.co/ArifiLabs/llama-voice-gguf
+- Runtime C++20: https://github.com/ArifiLabs/llama-voice.cpp
+- Colección de voice GGUFs: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Product hub: https://arifilabs.com/llama-voice-cpp/

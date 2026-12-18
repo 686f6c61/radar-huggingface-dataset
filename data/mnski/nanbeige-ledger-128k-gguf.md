@@ -2,106 +2,120 @@
 
 ## Resumen
 
-Nanbeige-Ledger-128K-GGUF es un adaptador de decodificacion (LoRA r8, F32) junto con un runtime de inferencia independiente en Python/PyTorch + Triton, publicado por el usuario mnski sobre el modelo base Nanbeige/Nanbeige4.3-3B. No es un modelo autonomo: requiere descargar los GGUF oficiales del modelo base (Q4_K_M o Q6_K) y aplicar una politica de cache KV denominada Ledger que comprime el estado de atencion para permitir contextos de hasta 131.072 tokens con un consumo de memoria muy reducido.
+Nanbeige-Ledger-128K-GGUF es un repositorio de adaptación para llama.cpp que permite ejecutar el modelo base Nanbeige4.3-3B con una ventana de contexto de 131.072 tokens en GPUs de consumo de 8 GB. No es un modelo nuevo ni un fine-tuning completo: es un parche del runtime de llama.cpp (rama `llama.cpp-nanbeige-ledger`) más un adaptador de decodificación en formato GGUF de 9 MB (`Nanbeige-Ledger-Decode-r8-F32.gguf`) que se carga como LoRA sobre el modelo base cuantizado.
 
-El problema que aborda es el coste de memoria del KV cache en contextos largos. Segun las mediciones del autor, el KV residente a 128K ocupa unos 6,03 GiB frente a los 22 GiB de un KV BF16 completo (calculado como 44 x 4096 bytes por token), lo que supone un ahorro aproximado del 72,6 %. El proyecto es experimental, esta etiquetado como "experimental" y "long-context", y se distribuye bajo licencia Apache 2.0.
+El problema que resuelve es el coste de memoria de la caché KV a contexto largo. Con 131.072 tokens, la caché KV completa en F16 requiere 22,00 GiB, lo que impide ejecutar el modelo en tarjetas de 24 GB o menos con margen. La solución propone un esquema de caché compacta: 12 de las 44 capas lógicas mantienen el contexto completo y las 32 restantes usan un pool reducido que conserva el inicio, la cola reciente y la última aparición de cada token, más 16 posiciones posteriores a tokens raros.
 
-Su relevancia radica en que demuestra una via practica para ejecutar ventanas de 128K en una GPU consumer de gama profesional (NVIDIA L4, 23.034 MiB) sin reentrenar pesos: reutiliza los GGUF oficiales del base y anade un adaptador de decodificacion que se desactiva durante el prefill. El soporte de idiomas declarado es chino (zh) e ingles (en).
+Es relevante porque demuestra que un modelo de 3B puede sostener recuperación de información en prompts de ~129.000 tokens sobre una RTX 4060 Laptop (8 GB), con un consumo de 5.776 MiB de VRAM al arrancar el servidor y velocidades de decodificación de ~14 tok/s.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion causal (Flash SDPA) y grouped-query attention; runtime Python/PyTorch + Triton con cache KV comprimida (Ledger) |
-| Parametros totales | No disponible (el modelo base se denomina Nanbeige4.3-3B, pero el recuento no esta verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 131.072 tokens (entrada: pregunta + plantilla + documento; generacion adicional de 1-512 tokens) |
-| Tipos de cuantizacion | Q4_K_M y Q6_K (GGUF oficiales del base); adaptador LoRA r8 en F32 |
-| Idiomas soportados | Chino (zh) e ingles (en) |
+| Arquitectura | Transformer (modelo base Nanbeige4.3-3B; 22 capas físicas ejecutadas dos veces, 44 capas lógicas) |
+| Parametros totales | 2.342.912 (según metadatos del Hub; corresponde al modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 131.072 tokens (128K) |
+| Tipos de cuantizacion | GGUF Q4_K_M (base oficial), Q4_0 para claves y valores de caché KV; caché F16, Q8_0 y Q4_0 soportadas por el parche |
+| Idiomas soportados | zh, en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (base) + adaptador LoRA separado (F32); runtime Python/PyTorch, no es un parche de llama.cpp estandar |
+| Formato de pesos | GGUF (adaptador LoRA de decodificación en GGUF F32, rango 8, 9 MB) |
 
 ## Arquitectura y entrenamiento
 
-El componente principal es un runtime de inferencia en Python/PyTorch con kernels Triton, no un modelo nuevo. Las 154 matrices lineales del transformer permanecen empaquetadas en CUDA entre usos; Triton reconstruye los operandos BF16 de la capa activa durante el prefill y por proyeccion en decodificacion. No se trata de un GEMM fusionado de bajo bit: embedding, output head y normas permanecen en BF16. Para ambos modelos, 17 filas muestreadas de cada proyeccion empaquetada coincidieron con la referencia independiente de gguf-py a precision BF16.
+El componente principal es el modelo base Nanbeige4.3-3B, un transformer de 3B parámetros con 22 capas físicas que se ejecutan dos veces para formar 44 capas lógicas. Sobre ese modelo, este repositorio no entrena pesos nuevos: aporta un adaptador LoRA de decodificación de rango 8 en F32 (9 MB) y un parche del runtime de llama.cpp que modifica la gestión de la caché KV.
 
-La politica de cache (Ledger) procesa bloques de 4096 tokens con atencion causal Flash SDPA, alineacion inferior derecha para bloques posteriores y grouped-query attention. Cada capa logica ve la atencion completa del prompt antes de compactar su cache. De las 32 capas logicas, 12 (definidas en `policy.json`) conservan todas las posiciones y 32 usan las primeras cuatro posiciones, la ultima aparicion de cada token ID y las 256 posiciones mas recientes. El adaptador r8 se desactiva durante el prefill. No hubo reentrenamiento ni fusion de pesos: se reutilizan los GGUF oficiales del base y el adaptador de decodificacion de la version v0.3. La inferencia es de una sola peticion a la vez y no reutiliza automaticamente el contexto de peticiones anteriores.
+La innovación técnica es el esquema de caché "Ledger". En lugar de asignar una caché KV de longitud completa a las 44 capas lógicas, el parche asigna el contexto completo a 12 capas y un pool compacto a las otras 32. Ese pool retiene el comienzo del contexto, la cola reciente y la última aparición de cada token; además, conserva 16 posiciones después de cada token raro, lo que permite recuperar identificadores numéricos o nombres poco frecuentes seguidos de dígitos comunes. El adaptador LoRA se desactiva durante el prefill multi-token y se activa durante la decodificación de un token. Con 131.072 tokens de contexto y un pool de 32.768 celdas, la caché KV pasa de 22,00 GiB (llama.cpp estándar, F16) a 10,00 GiB en F16, 5,31 GiB en Q8_0 y 2,81 GiB en Q4_0.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en chino e ingles con decodificacion codiciosa libre (sin restricciones numericas).
-- Recuperacion y respuesta sobre documentos largos de hasta 131.072 tokens (archivos UTF-8 de texto o Markdown; no parsea PDF, Word ni imagenes).
-- Modos de uso en el notebook: `demo` (prueba de recuperacion en chino a 131.072 tokens), `drive` (lectura desde Google Drive), `upload` (subida de archivo) y `chat` (sin documento adjunto).
-- Razonamiento multi-turno limitado: cada ronda es independiente, sin reutilizacion automatica de contexto previo.
-- Gestion de memoria: transferencia parcial de capas de KV a CPU cuando el presupuesto de VRAM es insuficiente (con ralentizacion significativa).
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito segun la informacion disponible.
+- Generación de texto en chino e inglés con el modelo base Nanbeige4.3-3B.
+- Recuperación de información en contextos muy largos (hasta 131.072 tokens) gracias al esquema de caché compacta.
+- Ejecución en llama.cpp con soporte de `llama-server` y API compatible con OpenAI.
+- Cuantización de caché KV a Q4_0 y Q8_0 para reducir el consumo de VRAM.
+- Carga de adaptador LoRA en formato GGUF durante la decodificación.
+- Soporte de plantillas de chat mediante `--jinja`.
+- No dispone de visión, audio, tool calling ni modo de razonamiento explícito documentados en la información disponible.
 
 ## Casos de uso
 
-- Recuperacion de informacion en documentos muy largos: el runtime permite cargar un libro o informe de hasta 131.072 tokens y responder preguntas concretas sobre el, con una ventana suficiente para incluir el documento completo sin troceado ni RAG.
-- Analisis de contratos o normativa extensa: al mantener el texto integro en contexto, el modelo puede localizar clausulas o referencias especificas sin depender de un sistema de recuperacion externo.
-- Procesamiento de registros o logs en texto plano: con 128K de contexto se pueden volcar lotes de eventos y pedir resumenes o extraccion de campos concretos en ingles o chino.
-- Demostracion de tecnicas de compresion de KV cache: el proyecto sirve como banco de pruebas reproducible para investigar politicas de retencion de posiciones en atencion de largo alcance.
-- Evaluacion de despliegue en GPU consumer: permite validar el consumo real de memoria (unos 11,72 GiB de pico con Q4 a 128K) en tarjetas como la L4 antes de escalar a produccion.
-- Traduccion o resumen bilingue zh-en de documentos largos: aprovecha el soporte declarado de ambos idiomas y la ventana extendida para mantener coherencia terminologica a lo largo del texto.
-- Notebook educativo en Colab: el flujo `Colab-128K.ipynb` facilita la reproduccion de experimentos de contexto largo en un entorno gratuito con L4, util para formacion y validacion de hipotesis.
+- Recuperación de identificadores en documentos largos: el caso documentado por el autor consiste en localizar un ID de museo de seis dígitos enterrado a un tercio de un prompt de 129.012 tokens de registros de catálogo sintéticos en chino. Con el parche y 16 posiciones de vecindad, el modelo devuelve exactamente `568378`; sin ellas, no lo encuentra.
+- Extracción de datos estructurados de corpus extensos: el segundo test del autor (club de lectura, 129.076 tokens) recupera organizador, hora y lugar de reunión, lo que muestra utilidad para extraer campos concretos de documentos largos y repetitivos.
+- Procesamiento local de documentos confidenciales en portátil: al caber en una GPU de 8 GB (RTX 4060 Laptop) con 5.776 MiB de VRAM al arrancar, permite analizar contratos, informes o registros sin enviar datos a la nube.
+- Servidor de inferencia local con API OpenAI: `llama-server` expone un endpoint HTTP en `127.0.0.1:8098` que se puede integrar en aplicaciones de escritorio o pipelines internos.
+- Análisis de logs o registros técnicos largos: la combinación de contexto de 128K y pool compacto es adecuada para buscar eventos poco frecuentes en secuencias repetitivas, siempre que el documento no sature el pool.
+- Prototipado de aplicaciones de contexto largo en entornos con VRAM limitada: sirve para validar ideas de RAG o análisis documental antes de escalar a hardware mayor, usando el notebook de Colab L4 incluido.
+- Investigación sobre compresión de caché KV: el repositorio incluye el código fuente etiquetado (`v0.5.0-ledger`) y comparativas de buffers, útil para estudiar políticas de retención de tokens en atención de largo alcance.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en Colab NVIDIA L4 (23.034 MiB, 52 GiB de RAM host, Python 3.13, PyTorch 2.14.1+cu130, Triton 3.8.0, Transformers 4.51.3, PEFT 0.15.2). Son resultados de una sola ejecucion con decodificacion codiciosa libre, no promedios.
+El autor publica resultados de recuperación y tiempos en una RTX 4060 Laptop con el GGUF Q4_K_M comunitario "Uncensored", todas las capas en GPU, claves y valores Q4_0, pool de 16.384 celdas, adaptador de decodificación, temperatura 0, semilla 42 y límite de 32 tokens de respuesta:
 
-| Entrada (tokens) | Configuracion | Prefill (s) | Pico PyTorch (GiB) | Resultado |
-|---:|---|---:|---:|---|
-| 16.384 | Q4 expandido, ingles | 7,3 | 9,15 | 508464 |
-| 32.768 | Q4 expandido, ingles | 19,9 | 10,06 | 980848 |
-| 65.536 | Q4 expandido, ingles | 61,3 | 11,87 | 103127 |
-| 131.072 | Q4 expandido, ingles | 203,6 | 15,50 | 962444 |
-| 16.384 | Q4 comprimido residente, ingles | 7,6 | 5,37 | 528277 |
-| 131.072 | Q4 comprimido residente, ingles | 204,4 | 11,72 | 631892 |
-| 131.072 | Q6 comprimido residente, ingles | 204,3 | 12,35 | 528277 |
-| 131.072 | Q4 comprimido residente, chino | 204,2 | 11,72 | 568378 |
-| 131.072 | Q4 comprimido residente, chino, tres consultas | 205,9 | 11,72 | 林雪, 每周三, 月湖图书馆 |
+| Entrada | Tokens tras token raro | Respuesta | Prefill | Decode |
+|---|---:|---|---:|---:|
+| ID de museo, 129.012 tokens | 0 | Sin ID en la respuesta | 190,2 s | 14,0 tok/s |
+| Mismo ID, mismo prompt | 16 | Exactamente `568378` | 190,7 s | 13,8 tok/s |
+| Club de lectura, 129.076 tokens | 16 | Organizador, hora y lugar presentes | 191,0 s | 14,1 tok/s |
 
-Notas del autor: el KV residente a 128K es de unos 6,03 GiB frente a 22 GiB de KV BF16 completo (ahorro aproximado del 72,6 %); el pico corresponde a `max_memory_allocated`, no al total del proceso. Las muestras son sinteticas y repetitivas, por lo que no garantizan precision en novelas arbitrarias, codigo, razonamiento complejo ni preguntas entre documentos. Las distintas cuantizaciones se probaron en posiciones diferentes, por lo que no deben compararse por calidad linguistica. La generacion de 59 tokens en la prueba de tres consultas tardo 12,52 s.
+Consumo de buffers KV a 131.072 tokens en Colab L4 con pool de 32.768 celdas:
+
+| Runtime | Tipo KV | Buffer KV |
+|---|---|---:|
+| llama.cpp estándar | F16 | 22,00 GiB (no cabe en la L4) |
+| Ledger | F16 | 10,00 GiB |
+| Ledger | Q8_0 | 5,31 GiB |
+| Ledger | Q4_0 | 2,81 GiB |
+
+A la misma precisión F16, el pool reducido ahorra un 54,5 %. El 87,2 % compara llama.cpp estándar en F16 con Ledger más cuantización Q4_0 de KV. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: pico de 5,37 GiB (Q4 comprimido a 16K) hasta 15,50 GiB (Q4 expandido a 128K); 11,72 GiB con Q4 comprimido a 128K y 12,35 GiB con Q6 comprimido a 128K.
-- GPU recomendada: NVIDIA L4 (23.034 MiB) validada por el autor; se sugiere L4 o superior. Requiere NVIDIA CUDA en Linux o WSL2.
-- GPU consumer: no hay datos de ejecucion en RTX 4090 u otras consumer; el requisito de CUDA y el runtime Triton limitan el despliegue a GPUs NVIDIA.
-- Opciones de despliegue: runtime propio Python/PyTorch + Triton (`long_chat.py`); llama.cpp estandar no aplica esta politica de cache. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: prefill de 203,6-205,9 s a 131.072 tokens en L4 (unos 3 min 25 s segun el autor); generacion de 59 tokens en 12,52 s en la prueba de tres consultas. El texto largo se prefija de nuevo en cada ronda.
-- Almacenamiento: los GGUF oficiales (Q4_K_M o Q6_K) y el adaptador r8 F32 se colocan en `weights/`; el tamano del repo publicado es 0,0 GB porque no incluye los pesos base.
+- VRAM estimada: 5.776 MiB usados de 8.188 MiB al arrancar el servidor con contexto de 131.072 tokens en una RTX 4060 Laptop (lectura tras el arranque, no pico durante el prompt).
+- GPU recomendadas: RTX 4060 Laptop (8 GB) validada por el autor; Colab L4 (24 GB) para el pool de 32.768 celdas y pruebas con caché F16/Q8_0.
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GB con Q4_K_M del modelo base, KV Q4_0, pool de 16.384 celdas y `-ngl 99`.
+- Opciones de despliegue: llama.cpp con el parche `llama.cpp-nanbeige-ledger` (build b13141 Windows x64 CUDA más el ZIP "Ledger core", o código fuente etiquetado `v0.5.0-ledger`); `llama-server` con `--lora`, `-fa on`, `-c 131072`, `-ctk q4_0 -ctv q4_0`; notebook de Colab L4.
+- Latencia y throughput: prefill de ~190 s para ~129.000 tokens y decodificación de ~14 tok/s en RTX 4060 Laptop con las condiciones descritas.
+- Variables de entorno del runtime: `LLAMA_LEDGER=1`, `LLAMA_LEDGER_KV_SIZE=16384`, `LLAMA_LEDGER_NEIGHBOR=16`, `LLAMA_LEDGER_LORA_DECODE_ONLY=1`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos en la informacion proporcionada. Como referencia estructural, el proyecto se apoya en el modelo base Nanbeige/Nanbeige4.3-3B (GGUF oficiales) y en el runtime Ledger (github.com/Mr-Skeleton-Max/Ledger), pero no se ofrecen cifras de rendimiento frente a alternativas de contexto largo.
+| Modelo | Parámetros | Contexto | Caché KV a 128K | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nanbeige4.3-3B + Ledger (este repo) | 3B | 131.072 | 2,81 GiB (Q4_0, pool 32K) | Apache 2.0 | GGUF + parche llama.cpp |
+| Nanbeige4.3-3B estándar en llama.cpp | 3B | 131.072 | 22,00 GiB (F16) | Apache 2.0 | GGUF oficial |
+| Nanbeige4.3-3B Uncensored GGUF | 3B | según runtime | según runtime | no disponible | GGUF comunitario |
+| Alternativas de 3B con contexto largo | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nanbeige-Ledger-128K (este) | Base 3B (no verificado) | 131.072 | Apache 2.0 | Hugging Face (adaptador + runtime) |
-| Nanbeige4.3-3B (base) | ~3B (segun nombre) | No disponible | No disponible en la informacion | GGUF oficial en Hugging Face |
-| Alternativas de contexto largo | No disponible | No disponible | No disponible | No disponible |
+La comparativa se limita al propio modelo base y a sus variantes porque no se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere descargar el base oficial con `fetch_base.py` y aplicar el adaptador; el runtime no es un parche de llama.cpp estandar.
-- Solo funciona con NVIDIA CUDA en Linux o WSL2; no hay soporte para CPU, macOS ni GPUs AMD.
-- Inferencia de una sola peticion a la vez, sin reutilizacion automatica de contexto entre peticiones y sin soporte de entrenamiento para las matrices empaquetadas.
-- Las pruebas de 128K se basan en muestras sinteticas y repetitivas; no garantizan precision en documentos reales, codigo, razonamiento complejo ni preguntas entre documentos.
-- La compresion de KV reduce el espacio de cache, no el coste cuadratico del prefill: a 128K el prefill ronda los 204 s en L4.
-- Alta diversidad lexica reduce la tasa de compresion; si falta VRAM, parte del KV se transfiere a CPU y la ejecucion puede ralentizarse de forma significativa.
-- Idiomas limitados a chino e ingles; no hay datos sobre otros idiomas.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; el autor no publica tasas de error.
-- El notebook requiere revisar el codigo fijado antes de ejecutarlo, especialmente con Google Drive montado; el repositorio publico no incluye pesos base ni adaptador duplicados.
-- Licencia Apache 2.0 en el adaptador y el runtime; el autor declara no contar con el respaldo de los proyectos upstream (Ledger, llama.cpp).
-- El recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
+- El mapa de capas del parche es específico de Nanbeige4.3-3B; no es portable a otros modelos sin reajuste.
+- El pool compacto puede saturarse con documentos menos repetitivos que los prompts sintéticos de prueba; el autor recomienda 32.768 celdas si hay VRAM suficiente.
+- Los resultados de recuperación publicados corresponden a respuestas cortas ante prompts deliberadamente repetitivos; no indican la tasa de acierto en documentos arbitrarios.
+- La decodificación especulativa DFlash2 debe desactivarse en modo Ledger.
+- El ZIP "Ledger core" no incluye `ggml-cuda.dll`; hay que superponerlo sobre un build oficial de llama.cpp con las DLL de CUDA correspondientes.
+- El adaptador LoRA está pensado solo para decodificación de un token; su comportamiento en prefill multi-token está desactivado por diseño.
+- Riesgo de alucinación inherente al modelo base de 3B, no evaluado en la información disponible.
+- Idiomas limitados a chino e inglés; no hay datos de rendimiento en castellano.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el runtime tienen sus propias condiciones que deben revisarse.
+- Proyecto independiente no oficial, sin soporte del equipo Nanbeige.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/mnski/Nanbeige-Ledger-128K-GGUF
-- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- GGUF oficiales del base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/tree/fe50591c889c2beeb957f0bc39a9bec23783846f
-- Codigo Python fijado del base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B/tree/2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12
-- Ledger: https://github.com/Mr-Skeleton-Max/Ledger
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio Hugging Face: https://huggingface.co/mnski/Nanbeige-Ledger-128K-GGUF
+- Modelo base Nanbeige4.3-3B: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
+- GGUF oficial Q4_K_M: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/blob/main/Nanbeige4.3-3B-Q4_K_M.gguf
+- Adaptador de decodificación: https://huggingface.co/mnski/Nanbeige-Ledger-128K-GGUF/resolve/main/weights/Nanbeige-Ledger-Decode-r8-F32.gguf
+- Resultados y tiempos en RTX 4060: https://huggingface.co/mnski/Nanbeige-Ledger-128K-GGUF/blob/main/llama-cpp/win_bench_4060_results.json
+- Desglose de buffers y switches: https://huggingface.co/mnski/Nanbeige-Ledger-128K-GGUF/blob/main/llama-cpp/README.md
+- Notebook Colab L4 (llama.cpp): https://huggingface.co/mnski/Nanbeige-Ledger-128K-GGUF/blob/main/llama-cpp/Colab-Ledger-LlamaCpp.ipynb
+- Notebook Python/Triton anterior: https://huggingface.co/mnski/Nanbeige-Ledger-128K-GGUF/blob/main/Colab-128K.ipynb
+- Parche llama.cpp-nanbeige-ledger (tag v0.5.0-ledger): https://github.com/fangzny1/llama.cpp-nanbeige-ledger/tree/v0.5.0-ledger
+- Release Ledger core: https://github.com/fangzny1/llama.cpp-nanbeige-ledger/releases/tag/v0.5.0-ledger
+- Build b13141 de llama.cpp: https://github.com/ggml-org/llama.cpp/releases/tag/b13141
+- Commit de llama.cpp referenciado: https://github.com/ggml-org/llama.cpp/commit/0da2b846c5ab3a009f8ee022e065c95a3c4f4ac4
+- Proyecto Ledger (regla de última aparición): https://github.com/Mr-Skeleton-Max/Ledger
+- GGUF Uncensored comunitario: https://huggingface.co/barozp/Nanbeige4.3-3B-Uncensored-GGUF
+- Licencia: https://huggingface.co/mnski/Nanbeige-Ledger-128K-GGUF/blob/main/LICENSE
+- Notice: https://huggingface.co/mnski/Nanbeige-Ledger-128K-GGUF/blob/main/NOTICE

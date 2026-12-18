@@ -2,97 +2,99 @@
 
 ## Resumen
 
-`Younicorn/mxbai-edge-colbert-v0-32m-ONNX` es una conversión a ONNX del modelo de recuperación y reranking `mixedbread-ai/mxbai-edge-colbert-v0-32m`, publicado por el usuario Younicorn. El modelo original es un ColBERT de tipo late-interaction basado en la arquitectura ModernBERT, con 32 millones de parámetros, diseñado para búsqueda semántica y reranking de documentos mediante representaciones multi-vector por token en lugar de un único embedding por pasaje.
+`Younicorn/mxbai-edge-colbert-v0-32m-ONNX` es un repositorio de grafos ONNX derivados de `mixedbread-ai/mxbai-edge-colbert-v0-32m`, un modelo de recuperación de información basado en ColBERT (multi-vector) y arquitectura ModernBERT, con 32 millones de parámetros. Lo publica el usuario Younicorn y su propósito es ofrecer el modelo base en múltiples precisiones (fp32, fp16, fp8, int16, q8, q4, yd-q4sf16 y mxfp4) dentro de un único repositorio, de modo que cualquier programa compatible con ONNX Runtime pueda cargar directamente la variante adecuada a su hardware.
 
-La relevancia de esta conversión radica en que empaqueta el modelo en múltiples precisiones ONNX (fp32, fp16, fp8, int16, mxfp4, q4, q8 y una cuantización propietaria `yd-q4sf16`) dentro de un único repositorio de 0,7 GB, de modo que cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js, WebGPU, WASM) puede cargar los grafos directamente sin depender de PyTorch. Se incluyen métricas de fidelidad (similitud coseno frente al grafo fp32) y de calidad (nDCG@10 en reranking sobre SQuAD en inglés) para cada precisión.
+El modelo resuelve el problema de la búsqueda semántica y el reranking en inglés con un coste computacional muy bajo: es un encoder ligero que produce representaciones multi-vector (estilo ColBERT) para calcular similitud entre consultas y documentos. Su relevancia actual radica en que permite ejecutar búsqueda neuronal de alta calidad en CPU, navegador (WebGPU/WASM) o GPU de gama media, con un tamaño por precisión que va desde 30 MB (q4) hasta 131 MB (fp32).
 
-El modelo está pensado para despliegues en el borde (edge) y entornos con recursos limitados, donde el tamaño reducido (entre 30 MB y 131 MB por variante) y el soporte de CPU, GPU y WebGPU permiten ejecutar reranking de baja latencia sin infraestructura de servidor dedicada.
+El repositorio ocupa 0,7 GB en total y está publicado bajo licencia Apache 2.0, heredada del modelo base. La model card documenta calidad (NDCG@10 en reranking SQuAD-en), velocidad y memoria para cada precisión, medidas en una RTX 4070 Ti de 12 GB y un Intel i7-8700K con ONNX Runtime 1.29.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (ColBERT, late interaction multi-vector) |
-| Parametros totales | 32 millones (modelo base) |
+| Arquitectura | ModernBERT (encoder transformer) con cabeza ColBERT multi-vector |
+| Parametros totales | 32 M (modelo base `mxbai-edge-colbert-v0-32m`) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | fp32, fp16, fp8 (E4M3, W8A8), int16 (A16W8), mxfp4 (bloques de 32), q4 (pesos 4-bit, computo fp32), q8 (int8 dinamico), yd-q4sf16 (Youni Dynamic, 4,5 bits de media, computo fp16) |
-| Idiomas soportados | no disponible (la evaluacion de calidad se realizo sobre SQuAD en ingles) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantizacion | fp32, fp16, fp8 (E4M3, W8A8), int16 (A16W8), q8 dinámico, q4, yd-q4sf16 (4,5 bits medios, cómputo fp16), mxfp4 (bloques de 32) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Formato de pesos | ONNX (`onnx/{componente}_{precision}.onnx` con pesos externos `*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `mixedbread-ai/mxbai-edge-colbert-v0-32m` emplea la arquitectura ModernBERT, una variante moderna del transformer encoder que incorpora rotatory position embeddings (RoPE), atención con ventana deslizante alternada y capas de normalización actualizadas. Sobre esa columna vertebral, el modelo implementa el esquema ColBERT de interacción tardía: en lugar de producir un único vector por documento, genera un embedding por cada token y calcula la relevancia mediante MaxSim entre los vectores de la consulta y los del pasaje. Este diseño permite un reranking más fino que los modelos bi-encoder clásicos a costa de un mayor coste de almacenamiento de índices.
+El modelo base es un encoder ModernBERT de 32 millones de parámetros con cabeza de tipo ColBERT, que genera embeddings multi-vector por token en lugar de un único vector por documento. Esta representación permite puntuar la relevancia consulta-documento mediante MaxSim, lo que mejora el reranking frente a modelos bi-encoder de un solo vector manteniendo un coste de inferencia reducido.
 
-La conversión a ONNX no ha implicado reentrenamiento: los grafos se derivan del modelo original y se publican en ocho precisiones distintas, midiendo la fidelidad de cada una como similitud coseno frente al grafo fp32 de referencia. El autor indica que las variantes que perdían calidad o no aportaban ganancia fueron descartadas. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni si se aplicaron técnicas de RLHF o DPO en el modelo original.
+El repositorio no entrena un modelo nuevo: exporta el modelo original a grafos ONNX en distintas precisiones. La model card indica que las variantes que perdían calidad o no aportaban ganancia fueron eliminadas, y que el grafo fp32 se publica como referencia del que se derivan las demás precisiones. No se proporcionan en la información disponible datos sobre el conjunto de entrenamiento, número de tokens, ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Recuperación semántica y reranking de documentos mediante representaciones multi-vector por token (late interaction).
-- Generación de embeddings por token compatibles con el esquema ColBERT para indexación y búsqueda.
-- Ejecución en múltiples backends de ONNX Runtime: CPU, GPU con CUDA, TensorRT (para fp8 y mxfp4), WebGPU, WASM y WebNN.
-- Soporte de cuantización agresiva (hasta 30 MB en `yd-q4sf16` y 33 MB en `fp8`/`q8`) con pérdida de calidad medida y acotada.
-- No es un modelo generativo: no produce texto, no soporta tool calling, ni agentes, ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles en la información proporcionada; la única evaluación publicada es en inglés.
+- Extracción de características y generación de embeddings multi-vector para similitud de frases y búsqueda semántica.
+- Reranking de documentos mediante puntuación ColBERT (MaxSim sobre embeddings por token).
+- Ejecución en múltiples backends: ONNX Runtime en Python, C++, C#, transformers.js, WebGPU y WASM.
+- Soporte de cuantización dinámica y de precisión mixta para despliegue en CPU, GPU, NPU y navegador.
+- Compatible con PyLate y con Text Embeddings Inference (etiquetas `PyLate` y `text-embeddings-inference`).
+- Capacidades multilingües: limitadas al inglés (`en`).
+- No dispone de generación de texto, tool calling, agentes ni modo de razonamiento: es un modelo de embeddings, no un LLM.
 
 ## Casos de uso
 
-- Reranking en pipelines de búsqueda web o empresarial: el modelo puede reordenar los resultados de un primer recuperador (BM25 o bi-encoder) usando MaxSim sobre representaciones por token, con la ventaja de que la variante `fp16` (66 MB) cabe en cualquier GPU consumer y ofrece 28,3 queries/s en una RTX 4070 Ti.
-- Búsqueda semántica en el navegador: las variantes `fp16`, `fp32`, `q4` y `q8` se ejecutan en WebGPU y WASM, lo que permite integrar reranking directamente en aplicaciones web sin backend, usando transformers.js u ONNX Runtime Web.
-- Despliegue en dispositivos de borde o sin GPU: las variantes `q4` (85 MB, 94 MB de memoria) y `q8` (33 MB, 46 MB de memoria) están pensadas para CPU y WASM, adecuadas para entornos con menos de 100 MB de RAM disponible.
-- Reranking de alta velocidad en servidor con TensorRT: la variante `fp8` (33 MB, 43,7 queries/s) y `mxfp4` (46 MB) aprovechan TensorRT para maximizar el throughput en GPUs NVIDIA, con una calidad de 95,33 % nDCG@10 frente al 95,66 % de `fp16`.
-- Sistemas de preguntas y respuestas sobre corpus documentales: el modelo base está evaluado en reranking sobre SQuAD en inglés, por lo que encaja en pipelines de QA extractivo donde se necesita reordenar pasajes candidatos antes de pasar a un modelo generador.
-- Clasificación y filtrado de documentos por relevancia en flujos de ingesta: al ser un modelo de 32 M de parámetros con variantes de 30-131 MB, puede ejecutarse en paralelo en pipelines de ETL para puntuar y priorizar documentos sin coste elevado de infraestructura.
-- Prototipado rápido de motores de búsqueda: la disponibilidad de todas las precisiones en un mismo repositorio permite comparar latencia, memoria y calidad sin cambiar de modelo ni de código de carga.
+- Búsqueda semántica en producción con presupuesto de CPU: usando la variante `q8` (33 MB, 46 MB de memoria) o `q4` (85 MB, 94 MB de memoria) se puede desplegar un índice de recuperación neuronal en servidores sin GPU, a costa de una velocidad de 0,54-0,58 consultas/s medida en el i7-8700K de referencia.
+- Reranking de resultados de un buscador léxico (BM25): la variante `fp16` (66 MB) alcanza 95,66 % de NDCG@10 en SQuAD-en a 28,3 consultas/s en GPU, adecuada como segunda etapa de un pipeline de búsqueda.
+- Búsqueda en el navegador sin servidor: los grafos `fp16`, `yd-q4sf16` y `fp32` funcionan con WebGPU y WASM (onnxruntime-web 1.30 o superior), permitiendo búsqueda semántica local en aplicaciones web.
+- Reranking de alta velocidad en GPU: `fp8` en TensorRT/CUDA ofrece 43,7 consultas/s con 95,33 % de NDCG@10 y 234 MB de memoria, para escenarios de alto QPS.
+- Despliegue en dispositivos con NPU o WebNN: la variante `int16` (A16W8, 91 MB) está pensada para NPU, CPU, WebNN y WASM.
+- Sistemas de recuperación aumentada (RAG) ligeros: al ser un encoder de 32 M de parámetros, puede integrarse en pipelines de RAG en inglés donde el coste de embedding debe ser mínimo.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye todas las precisiones con métricas de fidelidad (coseno frente a fp32), útil para seleccionar el compromiso calidad/velocidad/memoria.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son las métricas de calidad (nDCG@10 en reranking sobre SQuAD en inglés) y de rendimiento medidas por el autor en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
+La model card proporciona métricas de calidad (reranking SQuAD-en, NDCG@10, %) y de rendimiento por precisión, medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Tamano | Calidad (nDCG@10, %) | Velocidad | Memoria |
+| Precisión | Tamaño | Calidad (NDCG@10, %) | Velocidad | Memoria |
 |---|---|---|---|---|
-| fp16 | 66 MB | 95,66 | 28,3 queries/s (GPU) | 267 MB |
-| fp32 | 131 MB | 95,17 | 17,5 queries/s (GPU) | 335 MB |
-| fp8 | 33 MB | 95,33 | 43,7 queries/s | 234 MB |
+| fp32 | 131 MB | 95,17 | 17,5 consultas/s (GPU) | 335 MB |
+| fp16 | 66 MB | 95,66 | 28,3 consultas/s (GPU) | 267 MB |
+| fp8 | 33 MB | 95,33 | 43,7 consultas/s | 234 MB |
 | int16 | 91 MB | 95,47 | no disponible | no disponible |
+| q8 | 33 MB | 94,32 | 0,58 consultas/s (CPU) | 46 MB |
+| yd-q4sf16 | 30 MB | 95,59 | 25,9 consultas/s (GPU) | 235 MB |
+| q4 | 85 MB | 94,44 | 0,54 consultas/s (CPU) | 94 MB |
 | mxfp4 | 46 MB | 95,15 | no disponible | no disponible |
-| q4 | 85 MB | 94,44 | 0,54 queries/s | 94 MB |
-| q8 | 33 MB | 94,32 | 0,58 queries/s | 46 MB |
-| yd-q4sf16 | 30 MB | 95,59 | 25,9 queries/s (GPU) | 235 MB |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es generativo y no se evalúa en esas tareas.
+Notas de la model card: la velocidad y memoria de `fp8` son su ganancia sobre `fp16` en TensorRT aplicada a la fila de `fp16`; la calidad de `mxfp4` se midió decodificando los pesos a fp16 porque ONNX Runtime 1.29 no tiene kernel para FP4 en la máquina de pruebas. La fidelidad se define como la similitud coseno de las salidas frente al grafo fp32. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 46 MB y 335 MB según la precisión y el pool de memoria de ONNX Runtime (los valores de memoria de la tabla son el consumo del proceso en carga ligera; lotes mayores o el pool por defecto incrementan el uso).
-- GPU recomendadas: el autor midió en una NVIDIA RTX 4070 Ti (12 GB); por el tamaño reducido, cualquier GPU con soporte CUDA debería ser suficiente. Las variantes `fp8` y `mxfp4` requieren TensorRT o CUDA.
-- Cabe en GPU consumer: sí, con amplio margen; incluso las variantes más grandes (fp32, 131 MB) caben en GPUs con 2 GB o menos.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, ONNX Runtime Web (WebGPU, WASM), WebNN para NPU, TensorRT para `fp8` y `mxfp4`.
-- Latencia y throughput estimados: 28,3 queries/s en `fp16` sobre RTX 4070 Ti; 43,7 queries/s en `fp8`; 25,9 queries/s en `yd-q4sf16`; 0,54-0,58 queries/s en `q4`/`q8` sobre CPU (i7-8700K). No se proporcionan latencias en milisegundos ni datos de throughput para `int16` ni `mxfp4`.
+- VRAM estimada: entre 234 MB (`fp8`) y 335 MB (`fp32`) según la memoria de proceso medida en carga ligera; un batch mayor o el pool de memoria por defecto de ONNX Runtime consume más.
+- GPU recomendadas: cualquier GPU con CUDA para `fp16`/`fp8`/`yd-q4sf16`; TensorRT para `fp8` y `mxfp4`; la medición de referencia se hizo en una RTX 4070 Ti de 12 GB.
+- Cabe en GPU de consumo: sí, con amplio margen; también en CPU y en navegador.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), onnxruntime-web (WebGPU y WASM, versión 1.30 o superior), TensorRT, WebNN y Text Embeddings Inference.
+- Latencia y throughput: 17,5-43,7 consultas/s en GPU según precisión; 0,54-0,58 consultas/s en CPU para `q4`/`q8` sobre i7-8700K.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de rendimiento de modelos comparables (otros ColBERT, bi-encoders o rerankers de tamaño similar) que permitan una comparativa cuantitativa. La única referencia disponible es el propio modelo base `mixedbread-ai/mxbai-edge-colbert-v0-32m`, del que esta conversión deriva y del que se conserva la licencia Apache 2.0.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/mxbai-edge-colbert-v0-32m-ONNX | 32 M (base) | no disponible | Apache 2.0 | ONNX (8 precisiones) | Hugging Face |
-| mixedbread-ai/mxbai-edge-colbert-v0-32m | 32 M | no disponible | Apache 2.0 | PyTorch (safetensors) | Hugging Face |
+| Younicorn/mxbai-edge-colbert-v0-32m-ONNX | 32 M | no disponible | ColBERT multi-vector, ONNX | Apache 2.0 | Hugging Face |
+| mixedbread-ai/mxbai-edge-colbert-v0-32m | 32 M | no disponible | ColBERT multi-vector (modelo base) | Apache 2.0 | Hugging Face |
+| Otros modelos ColBERT de 30-110 M | no disponible | no disponible | ColBERT multi-vector | no disponible | no disponible |
+
+La comparativa con alternativas concretas no está disponible en la información proporcionada; el único comparable documentado es el modelo base del que se derivan estos grafos.
 
 ## Limitaciones y advertencias
 
-- El modelo no es generativo: no produce texto, no admite instrucciones en lenguaje natural ni tool calling; solo sirve para recuperación y reranking.
-- La evaluación de calidad publicada se limita a reranking sobre SQuAD en inglés; no hay datos sobre otros idiomas ni dominios.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe el riesgo de recuperar pasajes irrelevantes si el corpus o la consulta quedan fuera de la distribución de entrenamiento.
-- La cuantización introduce pérdida de calidad medible: `q8` y `q4` bajan a 94,32 % y 94,44 % de nDCG@10 frente al 95,66 % de `fp16`; `yd-q4sf16` mantiene 95,59 % con 30 MB.
-- Las variantes `fp8` y `mxfp4` dependen de TensorRT o CUDA, por lo que no son portables a CPU, WASM o WebGPU.
-- Los valores de memoria y velocidad corresponden a una carga ligera en hardware concreto (RTX 4070 Ti, i7-8700K); lotes mayores o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original antes de desplegarlo en producción.
-- El repositorio tiene un número muy bajo de descargas (35) y ningún "like", lo que sugiere que la conversión no ha sido ampliamente validada por la comunidad.
+- Solo soporta inglés (`en`); no es apto para búsqueda multilingüe.
+- Es un modelo de embeddings y reranking, no un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- La longitud de contexto no está documentada en la información disponible; conviene verificarla en la model card del modelo base antes de usarlo con documentos largos.
+- Riesgo de alucinación no aplica en el sentido generativo, pero la puntuación de relevancia puede degradarse fuera del dominio de entrenamiento del modelo base.
+- Las variantes `q4` y `q8` pierden aproximadamente 0,7-0,9 puntos de NDCG@10 frente a fp32 y su throughput en CPU es bajo (menos de 1 consulta/s en la máquina de referencia).
+- `mxfp4` requiere GPUs con cómputo FP4; en ONNX Runtime 1.29 no hay kernel y no se reportan velocidad ni memoria.
+- En navegador, la importación simple de `onnxruntime-web` usa el proveedor WebGPU antiguo: las capas de 8 bits (`yd-q4sf16`) no cargan y algunos grafos `fp16` dan salidas incorrectas; es necesario onnxruntime-web 1.30 o superior con `onnxruntime-web/webgpu`.
+- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y conviene revisar sus términos.
+- El repositorio tiene pocas descargas (88) y 0 likes en el momento de la consulta; es una conversión de terceros, no oficial de mixedbread-ai.
 
 ## Enlaces
 
-- Repositorio ONNX: https://huggingface.co/Younicorn/mxbai-edge-colbert-v0-32m-ONNX
+- Repositorio Hugging Face: https://huggingface.co/Younicorn/mxbai-edge-colbert-v0-32m-ONNX
 - Modelo base: https://huggingface.co/mixedbread-ai/mxbai-edge-colbert-v0-32m
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

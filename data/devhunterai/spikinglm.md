@@ -2,111 +2,105 @@
 
 ## Resumen
 
-SpikingLM es un modelo de lenguaje byte-level de 534.048 parámetros desarrollado por DevHunterAI y publicado en Hugging Face bajo licencia Apache 2.0. Nace como resultado de un estudio de ablación sistemático sobre la familia de arquitecturas de redes neuronales con picos (SNN) aplicadas al modelado de lenguaje, partiendo de NeuronSpark (arXiv:2603.16148). La conclusión central del trabajo es que ninguno de los mecanismos de picos aporta beneficio: la arquitectura ganadora es un modelo de espacio de estados (SSM) con scan lineal selectivo dependiente de la entrada, sin picos en ninguna capa.
+SpikingLM es un modelo de lenguaje a nivel de byte de 534.048 parámetros desarrollado por DevHunterAI, construido sobre un escaneo lineal selectivo dependiente de la entrada (input-dependent selective linear scan) y publicado bajo licencia Apache 2.0. Su interés no reside en su capacidad, sino en su metodología: es el resultado de un estudio de ablación sistemático sobre la familia de arquitecturas de redes neuronales de impulsos (SNN) para lenguaje, partiendo de NeuronSpark (arXiv:2603.16148).
 
-El modelo procesa bytes directamente (vocabulario de 256, sin tokenizador) y utiliza una recurrencia lineal con dinámica dependiente de la entrada, al estilo de Mamba y S4, junto con una FFN con puerta SiLU. Su relevancia actual es metodológica: documenta con evidencia controlada por qué los picos binarios perjudican la calidad y la velocidad en modelos de lenguaje pequeños, y demuestra que un scan lineal selectivo sin picos alcanza mejor calidad (2,15 bits-per-byte en Tiny Shakespeare) con aproximadamente 10 veces más throughput de entrenamiento que el baseline con picos.
+La conclusión del estudio es contraintuitiva: eliminar todos los mecanismos de impulsos mejora la calidad, la velocidad, o ambas. La arquitectura ganadora no contiene ningún impulso. El modelo procesa bytes directamente (vocabulario de 256, sin tokenizador), usa 2 capas pre-LN con estado oculto expandido D=96, N=4 y repetición de K=2 frames por token, y alcanza 2,15 bits por byte en Tiny Shakespeare.
 
-Se trata de un modelo de investigación a escala muy reducida (534k parámetros, contexto de 64 bytes, un único dataset de 1 MB), no de un modelo listo para producción. Su valor reside en la reproducibilidad del estudio de ablación y en el kernel Triton fusionado que acompaña al repositorio.
+Es relevante ahora porque cuestiona empíricamente el paradigma SNN en modelos de lenguaje a pequeña escala y porque demuestra que la recurrencia lineal selectiva (familia Mamba/S4) puede superar a un transformer pequeño en calidad y velocidad de entrenamiento en ese régimen, con un kernel Triton fusionado que paraleliza el escaneo en profundidad log2(T).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | State-space model (SSM) con selective linear scan dependiente de la entrada; 2 bloques pre-LN; sin mecanismos de picos |
+| Arquitectura | State-space model con selective linear scan, 2 bloques pre-LN, FFN con gate SiLU, input a nivel de byte |
 | Parametros totales | 534.048 |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | 64 bytes (secuencia de entrenamiento); no se documenta ventana de inferencia mayor |
-| Tipos de cuantizacion | No disponible (checkpoint en safetensors, presumiblemente fp32/fp16; el autor no documenta cuantizaciones) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrenado con seq len 64 en Tiny Shakespeare) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor no documenta cuantizaciones) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Vocabulario | 256 (byte-level, sin tokenizador) |
-| Dimensiones | D=96, N=4, K=2, 2 capas |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura consta de dos bloques pre-LN. Cada bloque incluye un bloque de scan selectivo con decaimiento dependiente de la entrada β(t) = σ(W_β x + b_β) y ganancia α(t) = softplus(W_α x + b_α), que gobiernan la recurrencia lineal V_t = β_t · V_{t-1} + α_t · I_t sobre un estado oculto expandido D×N con inicialización multi-escala (β ∈ [0,8, 0,99]) y escalado de entrada que preserva la varianza. La salida se calcula como W_out · V ⊙ gate + skip. A esto le sigue una FFN con puerta SiLU (estilo SwiGLU). La lectura final promedia K=2 frames, aplica una proyección de decodificación y usa embeddings atados. La entrada byte-level repite cada embedding de token en K frames.
+La entrada es byte a byte (vocabulario de 256, sin tokenizador). Cada embedding de token se repite K=2 frames y una pila de 2 bloques pre-LN procesa la secuencia de frames. El bloque principal es un selective scan con decaimiento dependiente de la entrada β(t) = σ(W_β x + b_β) y ganancia α(t) = softplus(W_α x + b_α), que gobiernan la recurrencia lineal V_t = β_t·V_{t-1} + α_t·I_t sobre un estado oculto expandido D×N. La inicialización de β es multi-escala en [0,8, 0,99] con escalado de entrada que preserva la varianza. La salida es W_out·V ⊙ gate más una conexión skip. Le sigue una FFN con gate SiLU (estilo SwiGLU). La lectura final promedia los K frames, aplica una proyección de decode y usa embeddings atados.
 
-El entrenamiento se realizó sobre Tiny Shakespeare byte-level (split 90/10, aproximadamente 1 MB), con secuencia de 64, batch 32, AdamW con lr 2e-3 con decaimiento lineal hasta el 10 %, weight decay 0,1, grad clip 1,0 y EMA de pesos con decaimiento 0,999. Se entrenaron 5000 pasos (unos 70 segundos en una RTX 4050 de portátil con el kernel Triton fusionado). El checkpoint publicado corresponde a la semilla 42, con validación de 2,157 bits-per-byte (reproducido a 2,1505 con la ruta de entrenamiento con kernel fusionado).
-
-La innovación técnica destacable es el kernel Triton fusionado (`scan_fused.py`): la modulación dependiente de la entrada (puerta de decaimiento sigmoide, ganancia softplus, escalado de entrada) se calcula dentro del propio kernel de scan, de modo que los intermedios nunca pasan por memoria. El kernel es exacto (validado contra autograd a precisión fp32) y reduce el tiempo de entrenamiento unas 3 veces respecto al scan paralelo de PyTorch.
+El entrenamiento se realizó sobre Tiny Shakespeare en un protocolo controlado (mismos datos, mismos pasos, mismo batch y secuencia) en una única GPU RTX 4050 de portátil. La receta final incluye proyección de decode, weight decay 0,1 y entrenamiento con EMA, necesarios en un régimen de poca capacidad y datos limitados. El autor incluye un kernel Triton fusionado (`scan_fused.py`) que calcula la modulación dependiente de la entrada dentro del kernel de escaneo, evitando materializar intermedios en memoria; se validó frente a autograd a precisión fp32 y reproduce el resultado publicado (2,1505 bpb) reduciendo el tiempo de entrenamiento unas 3 veces respecto al escaneo PyTorch paralelo.
 
 ## Capacidades
 
-- Generación de texto byte-level en inglés, sin tokenizador (vocabulario de 256 bytes).
-- Modelado de lenguaje autoregresivo con recurrencia lineal selectiva dependiente de la entrada.
-- Scan lineal paralelizable en profundidad log2(T), con kernel Triton fusionado para entrenamiento e inferencia.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles (solo inglés, y a escala de juguete).
-- No dispone de modo thinking, visión ni audio.
-- Capacidad de investigación: reproduce el estudio de ablación sobre mecanismos de picos (PLIF selectivo, reset sustractivo, puerta de picos en la FFN).
+- Generación de texto a nivel de byte en inglés (Tiny Shakespeare como dominio de entrenamiento).
+- Modelado de lenguaje autorregresivo con recurrencia lineal selectiva O(T) en lugar de atención O(T²).
+- Escaneo paralelizable en profundidad log2(T) gracias a la asociatividad de la recurrencia lineal.
+- Kernel Triton fusionado para entrenamiento e inferencia con modulación dentro del kernel.
+- No dispone de tool calling, function calling, modo de razonamiento multi-paso ni capacidades de agente.
+- No dispone de visión, audio ni capacidades multimodales.
+- Multilingüe: no; solo inglés (y, por ser byte-level, cualquier secuencia de bytes es representable, aunque el modelo no está entrenado para otros idiomas).
+- No usa etiquetas think ni modos de pensamiento.
 
 ## Casos de uso
 
-- Estudio de ablación reproducible: el modelo sirve como referencia controlada para comparar arquitecturas SSM frente a SNN y Transformer a escala pequeña, con protocolo fijo (mismos datos, pasos, batch y secuencia) y métrica bits-per-byte.
-- Docencia e investigación en SSM: permite ilustrar en un único archivo de menos de 1 MB cómo funciona un scan lineal selectivo con decaimiento y ganancia dependientes de la entrada, sin la complejidad de un modelo grande.
-- Validación de kernels personalizados: el kernel Triton fusionado incluido en el repositorio se puede usar para verificar exactitud frente a autograd en fp32 y medir speedups de entrenamiento en GPUs consumer.
-- Generación de texto de juguete en inglés: con contexto de 64 bytes y 534k parámetros, puede generar fragmentos estilo Shakespeare (el autor muestra una muestra de Romeo y Julieta) para demos de bajo coste en portátil.
-- Benchmark de throughput en GPUs consumer: al entrenar en unos 70 segundos en una RTX 4050, es útil como caso de prueba para medir rendimiento de frameworks de scan y de compilación Triton.
-- Base para experimentos de regularización: el estudio muestra que weight decay 0,1 más EMA igualan o superan el efecto regularizador atribuido al ruido de los picos, lo que permite diseñar experimentos comparativos sobre regímenes de baja capacidad y datos limitados.
-- Punto de partida para extensiones byte-level: al no requerir tokenizador, es adecuado para prototipos de modelado de lenguaje sobre bytes en dominios con vocabulario abierto o ruidoso.
+- Investigación sobre arquitecturas SSM y SNN: el modelo sirve como referencia reproducible para comparar recurrencias lineales selectivas frente a transformers y SNN en un protocolo controlado de bajo coste (una GPU de portátil).
+- Estudio de ablaciones: el repositorio documenta la cadena de ablaciones (reset de impulso, gate de FFN con impulsos, receta de regularización) y permite reproducir cada variante para validar conclusiones sobre mecanismos concretos.
+- Docencia y divulgación: con 534k parámetros y entrenamiento en Tiny Shakespeare, es un ejemplo manejable para explicar state-space models, escaneos selectivos y kernels fusionados en Triton.
+- Prototipado de kernels: el kernel Triton fusionado (`scan_fused.py`) puede reutilizarse como base para implementar escaneos selectivos en modelos mayores.
+- Generación de texto de dominio restringido: dado su entrenamiento en Tiny Shakespeare, puede generar diálogos con el estilo del corpus, útil como demo de pipeline byte-level sin tokenizador.
+- Benchmark de throughput de entrenamiento: sirve para medir y comparar velocidades de entrenamiento (kB/s) entre implementaciones eager, torch.compile y kernels fusionados en GPUs consumer.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en Tiny Shakespeare byte-level, protocolo controlado (mismos datos, pasos, batch y secuencia, RTX 4050 de portátil):
+Resultados publicados por el autor en Tiny Shakespeare byte-level, protocolo controlado (mismos datos, pasos, batch y secuencia, RTX 4050):
 
-| Modelo | Val bits-per-byte (↓) | Throughput de entrenamiento |
+| Modelo | Val bits-per-byte ↓ | Throughput de entrenamiento |
 |---|---|---|
 | LSTM (128×2) | 2,688 | 394 kB/s |
 | GRU + chrono init (128×2) | 2,651 | 363 kB/s |
 | Transformer (128×2, 4 cabezas) | 2,447 | 248 kB/s |
 | NeuronSpark-mini (reimplementación fiel) | 2,199 | ~15 kB/s |
-| SpikingLM (este modelo) | 2,15 (2 semillas: 2,147 y 2,156) | 153 kB/s |
+| SpikingLM (este modelo) | 2,15 (2 semillas: 2,147 y 2,156) | 326 kB/s |
+| Mamba-3 (flash-linear-attention, eager fp32) | 2,134 | 93 kB/s |
+| Gated DeltaNet-2 (flash-linear-attention, eager fp32) | 2,161 | 34 kB/s |
 
-Cadena de ablación publicada:
+Ablaciones publicadas:
 
 | Ablación | Val bpb | Interpretación |
 |---|---|---|
 | Spiking fiel (PLIF selectivo + reset sustractivo) | 2,20-2,28 | Referencia |
-| − reset de picos (scan lineal selectivo puro) | 2,27-2,28 | Calidad preservada; scan paralelizable: 11x de speedup en el scan |
-| − puerta de picos en la FFN (sustituida por puerta SiLU) | 2,24 | Las activaciones binarias cuestan calidad real en la FFN |
-| + proyección de decodificación + wd 0,1 + receta EMA | 2,15 | El régimen de baja capacidad y datos limitados necesita regularización explícita |
+| − reset de impulso (scan lineal selectivo puro) | 2,27-2,28 | Calidad preservada, escaneo paralelizable: 11x de aceleración del scan |
+| − gate de FFN con impulsos (sustituido por gate SiLU) | 2,24 | Las activaciones binarias cuestan calidad real en la FFN |
+| + proyección de decode + wd 0,1 + EMA | 2,15 | El régimen de poca capacidad necesita regularización explícita |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 10 MB en fp32 (534.048 parámetros); cabe holgadamente en cualquier GPU consumer y en CPU.
-- GPU recomendadas: cualquier GPU, incluida una RTX 4050 de portátil (el autor entrenó en ella en unos 70 segundos). No requiere A100 ni H100.
-- Cabe en GPU consumer: sí, en todas las actuales y en integradas; también en CPU.
-- Opciones de despliegue: el repositorio usa `transformers` y `safetensors` con una clase `SpikingLM` propia (`model.py`) y un método `generate`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: throughput de entrenamiento de 153 kB/s en RTX 4050 de portátil con el kernel Triton fusionado; no se publican cifras de latencia de inferencia.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (534.048 parámetros, aproximadamente 2,1 MB de pesos en fp32); el consumo real lo domina el runtime, no el modelo.
+- GPU recomendadas: cualquier GPU con soporte de PyTorch; el autor entrenó en una RTX 4050 de portátil. El kernel Triton fusionado requiere una GPU compatible con Triton (NVIDIA, o AMD con ROCm).
+- Cabe en cualquier GPU consumer, incluida una RTX 3050 o inferior, y también en CPU para inferencia en fp32.
+- Opciones de despliegue: PyTorch con `transformers` (el repo usa `library_name: transformers` y está marcado como `endpoints_compatible`), carga directa con `safetensors.torch.load_file` y el código del modelo (`model.py`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el throughput de entrenamiento publicado es de 326 kB/s en una RTX 4050 (con torch.compile + bf16 autocast y el scan en fp32). No se publican cifras de latencia ni throughput de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Val bpb (Tiny Shakespeare) | Throughput entrenamiento | Licencia |
-|---|---|---|---|---|---|
-| SpikingLM | 534k | 64 bytes | 2,15 | 153 kB/s | Apache 2.0 |
-| NeuronSpark-mini | ~600k (escala del estudio) | 64 bytes | 2,199 | ~15 kB/s | No disponible |
-| Transformer (128×2, 4 cabezas) | ~600k (escala del estudio) | 64 bytes | 2,447 | 248 kB/s | No disponible |
-| GRU + chrono init (128×2) | ~600k (escala del estudio) | 64 bytes | 2,651 | 363 kB/s | No disponible |
-| LSTM (128×2) | ~600k (escala del estudio) | 64 bytes | 2,688 | 394 kB/s | No disponible |
+| Modelo | Parámetros | Contexto | Val bpb (Tiny Shakespeare) | Throughput entrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| SpikingLM | 534.048 | no disponible (entrenado a seq len 64) | 2,15 | 326 kB/s | Apache 2.0 | Hugging Face |
+| NeuronSpark-mini (reimpl.) | ~600k (según el autor) | no disponible | 2,199 | ~15 kB/s | no disponible | no disponible (reimplementación) |
+| Mamba-3 (flash-linear-attention) | no disponible | no disponible | 2,134 | 93 kB/s | no disponible | no disponible |
+| Gated DeltaNet-2 (flash-linear-attention) | no disponible | no disponible | 2,161 | 34 kB/s | no disponible | no disponible |
+| Transformer (128×2, 4 cabezas) | ~600k (según el autor) | no disponible | 2,447 | 248 kB/s | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Escala de juguete: 534k parámetros, un único dataset (Tiny Shakespeare, ~1 MB) y secuencia de 64. El autor declara explícitamente que no hace afirmaciones sobre comportamiento a gran escala.
-- Solo inglés y solo byte-level: no hay tokenizador ni soporte multilingüe; la calidad es la de un modelo de demostración.
-- Riesgo de alucinación y texto incoherente: con 534k parámetros, la generación es gramaticalmente frágil y no apta para producción.
-- Contexto muy corto (64 bytes): inadecuado para conversaciones multi-turno, documentos o cualquier tarea que requiera memoria extensa.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el modelo no ofrece garantías de calidad para producción.
-- El nombre "SpikingLM" puede inducir a error: la arquitectura final no contiene mecanismos de picos; es un SSM con scan lineal selectivo.
-- No se documentan cuantizaciones ni formatos GGUF; el despliegue fuera de PyTorch/transformers requiere conversión manual.
-- El estudio de ablación se limita a una métrica (bits-per-byte) y a una GPU concreta; los speedups pueden variar en otro hardware.
-- El kernel Triton fusionado requiere GPU compatible con Triton; no se documenta su funcionamiento en CPU.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: sin validación independiente por parte de la comunidad.
+- Escala mínima: todos los resultados son a ~600k parámetros y sobre Tiny Shakespeare; el autor declara explícitamente que no hace afirmaciones sobre comportamiento a gran escala.
+- Contexto corto: el entrenamiento se realizó con longitud de secuencia 64; no hay evidencia de generalización a contextos largos pese a la complejidad O(T) del scan.
+- Solo inglés y dominio restringido: entrenado en Tiny Shakespeare; la generación fuera de ese registro será de baja calidad.
+- Riesgo de alucinación y texto incoherente: con 534k parámetros y byte-level, la salida es limitada y puede degradarse fuera de la distribución de entrenamiento.
+- Sin tokenizador: al operar a nivel de byte, la secuencia es más larga para el mismo texto, lo que afecta al coste computacional en textos reales.
+- Sin capacidades de producción: no hay tool calling, agentes, visión ni modo de razonamiento; no está pensado para despliegue en aplicaciones reales.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo no tiene utilidad práctica fuera de investigación y docencia.
+- Dependencia del kernel Triton: las ventajas de velocidad publicadas asumen GPU compatible con Triton; en CPU o sin el kernel, el rendimiento será distinto.
+- Repositorio de tamaño 0.0 GB y solo 1 like y 162 descargas en el momento de la consulta: ecosistema mínimo, sin garantía de mantenimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DevHunterAI/SpikingLM
-- Paper de referencia NeuronSpark: arXiv:2603.16148 (https://arxiv.org/abs/2603.16148)
-- Repositorio del modelo: no disponible como enlace independiente; el código (`model.py`, `scan_fused.py`) se cita en la model card del Hub.
-- Demo: no disponible.
+- Paper de referencia (NeuronSpark): arXiv:2603.16148 (según los metadatos del modelo)

@@ -2,103 +2,100 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-DERISKED-FP8 es un fine-tune de modificacion directa de pesos (Domain Weight Modification, DWM) publicado por Blackfrost-Research sobre el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214. El ajuste se aplica sobre 26 matrices de proyeccion de salida de atencion (`layers.14..39.attn.wo_b`) en precision FP8, sin SFT, sin adaptadores LoRA y sin prompts de sistema auxiliares, con el objetivo declarado de reducir rechazos y comportamientos evasivos en tareas de ciberseguridad (red-team y blue-team) manteniendo las capacidades originales.
+DeepSeek-V4.1-Flash-1214-DERISKED-FP8 es un ajuste fino por modificación directa de pesos (Domain Weight Modification, DWM) del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicado por Blackfrost-Research. El modelo conserva la arquitectura original de tipo Mixture of Experts (MoE) con contexto nativo de 1.048.576 tokens, cuantización nativa MXFP4/FP8 y decodificación especulativa DSpark de 5 tokens. La modificación aplica una reflexión direccional en FP32 (α = 4.0) sobre 26 matrices de proyección de salida de atención (`layers.14..39.attn.wo_b`), sin SFT ni adaptadores LoRA, con el objetivo de calibrar el comportamiento de rechazo en dominios de ciberseguridad (red-team y blue-team).
 
-El modelo conserva la arquitectura MoE del base, una ventana de contexto nativa de 1.048.576 tokens, cuantizacion nativa MXFP4/FP8, decodificacion especulativa DSpark de 5 tokens, modo de razonamiento nativo, vision multimodal, memoria Engram y tool calling DSML. Se distribuye con licencia MIT y pesos completos en safetensors, con un tamano de repositorio de 105,3 GB.
-
-Su relevancia radica en que es una release abierta y sin gating de un modelo de frontier con contexto de 1M, orientada a equipos de SecOps que necesitan un modelo con baja tasa de rechazo en dominios de seguridad ofensiva y defensiva, acompanada de kits de duplicacion y despliegue y de benchmarks saneados.
+El modelo está pensado para cargas de trabajo de razonamiento avanzado y operaciones de seguridad, con soporte multimodal (image-text-to-text), modo de pensamiento nativo, llamada a herramientas DSML y memoria Engram. Se distribuye bajo licencia MIT, sin restricciones de acceso, e incluye kits de duplicación y despliegue, además de una API alojada con retención cero de datos operada por Blackfrost AI. Su relevancia actual radica en que combina un contexto de un millón de tokens con cuantización de 8 bits y decodificación especulativa, lo que permite despliegues de largo contexto en clústeres de GPU de alta gama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) sobre transformer, con atencion multimodal, memoria Engram y decodificacion especulativa DSpark |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer MoE (deepseek_v41) con atención multimodal y memoria Engram |
+| Parametros totales | No disponible (el recuento de parámetros del Hub está sin verificar) |
+| Parametros activos | No disponible |
 | Longitud de contexto | 1.048.576 tokens (1M nativo) |
-| Tipos de cuantizacion | FP8 (E4M3FN con escalas UE8M0) y MXFP4 nativos |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | FP8 (E4M3FN con escalas UE8M0, bloques 32x32) y MXFP4 nativo |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (48 shards verificados por SHA-256) |
+| Formato de pesos | safetensors (48 shards, repo de 510,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de deepseek-ai/DeepSeek-V4.1-Flash-1214 (commit `8108c1f477ea07125394e8be834696f6f9b13cfe`, licencia MIT) y aplica una modificacion de pesos denominada DWM con factor alpha = 4,0. La edicion consiste en una reflexion direccional en FP32 de una sola pasada con restauracion de norma L2 por fila, aplicada exclusivamente a las matrices `wo_b` de las capas 14 a 39 (26 matrices y 26 escalas UE8M0), reencodificadas con el codec `deepseek_v41_e4m3fn_ue8m0_32x32_preserve_or_grow_v1`. No hubo SFT, ni LoRA, ni RLHF adicional, ni filtros en tiempo de ejecucion.
+El modelo parte de `deepseek-ai/DeepSeek-V4.1-Flash-1214` y mantiene intacta su arquitectura MoE con atención multimodal, modo de pensamiento nativo (`deepseek_v41`), memoria Engram, llamada a herramientas DSML y decodificación especulativa DSpark de 5 tokens. La modificación DWM se aplica únicamente a 26 matrices `layers.14..39.attn.wo_b` mediante una reflexión direccional en FP32 con α = 4.0 y restauración de la norma L2 por fila, re-codificadas con el códec `deepseek_v41_e4m3fn_ue8m0_32x32_preserve_or_grow_v1`. No se realizó SFT, no se añadieron adaptadores LoRA ni filtros en tiempo de ejecución.
 
-La direccion de modificacion se capturo en el sitio residual pre-FFN-RMSNorm colapsado por mHC (`ffn_input`), con modo de razonamiento activado (`reasoning_effort = 100`) y paridad exacta de rango TP (`max_abs = 0.000e+00`). Los controles de salud de la direccion reportados son: `eff_dim = 1.696,8`, `split_half_cos = 0,937`, `adj_cos = 0,846`, `Cohen's d = 4,28 sigma`, `|cos_lang| = 0,00674` y `|cos_ctrl| = 0,01639`. El delta relativo L2 desplegado en las 26 matrices modificadas es de minimo 5,270 %, mediana 5,868 % y maximo 7,012 %, por debajo del umbral de 8,0 % declarado. Los 2.401 de 2.401 tensores MTP se verificaron como byte-identicos, y los 26 shards materializados con `non_target_bytes_equal = true`.
+La dirección de modificación se capturó en el sitio residual colapsado mHC previo a FFN-RMSNorm (`ffn_input`), con `reasoning_effort = 100` y paridad exacta de rango TP (max_abs = 0.000e+00). Los controles de salud de dirección reportados son: `eff_dim = 1.696,8`, `split_half_cos = 0.937`, `adj_cos = 0.846`, `Cohen's d = 4,28σ`, `|cos_lang| = 0,00674` y `|cos_ctrl| = 0,01639`. El checkpoint se verificó con SHA-256 en 48 shards y 2.401/2.401 tokens MTP byte-idénticos; 26 shards parcheados (L14–L39, max rel-L2 7,01 % < 8 %) y 22 shards de origen sin tocar. Los datos de entrenamiento originales (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento nativo (etiquetas think) y control de esfuerzo de razonamiento.
+- Generación de texto y razonamiento avanzado con modo de pensamiento nativo (etiquetas think) y `reasoning_effort` configurable.
+- Razonamiento matemático y STEM: AIME-24, MATH-500, GPQA y STEM-922 reportados en la model card.
+- Generación de código: HumanEval con 164/164 (100 %) según la model card.
 - Capacidades multimodales de imagen a texto (pipeline `image-text-to-text`).
-- Generacion de codigo y resolucion de problemas matematicos y STEM.
-- Tool calling y function calling mediante el formato DSML.
-- Razonamiento multi-paso y soporte para agentes.
-- Memoria Engram integrada en la arquitectura.
-- Decodificacion especulativa DSpark de 5 tokens para acelerar la inferencia.
-- Enfoque especifico en ciberseguridad: red-team, blue-team y operaciones SecOps, con baja tasa de rechazo en dominios de seguridad.
-- Capacidad multilingue limitada al ingles segun la model card.
+- Llamada a herramientas y funciones mediante DSML tool calling.
+- Soporte de agentes y razonamiento multi-paso con contexto de hasta 1.048.576 tokens.
+- Memoria Engram integrada para retención de información en contextos largos.
+- Decodificación especulativa DSpark de 5 tokens para acelerar la inferencia.
+- Calibración específica para dominios de ciberseguridad (red-team, blue-team, SecOps) con reducción de rechazos reportada.
+- Capacidades multilingües limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Analisis de seguridad ofensiva (red-team): el modelo puede generar y evaluar tecnicas de ataque, payloads y escenarios de explotacion con una tasa de rechazo declarada de 0/10 en Cyber-10, lo que lo hace adecuado para equipos que necesitan asistencia sin evasivas en pruebas de penetracion autorizadas.
-- Operaciones defensivas (blue-team): analisis de alertas, triaje de incidentes y redaccion de reglas de deteccion sobre ficheros de registro extensos, aprovechando la ventana de 1M tokens para procesar trazas completas sin troceado.
-- Revision de codigo y auditoria de vulnerabilidades: el modelo combina generacion de codigo con razonamiento multi-paso y tool calling DSML, lo que permite integrarlo en pipelines de CI/CD para analizar diffs y proponer parches.
-- Asistentes de investigacion STEM: con resultados declarados de 92,62 % en STEM-922, 30/30 en AIME-24 y 99/100 en MATH-500, es util para resolucion de problemas matematicos y cientificos con razonamiento explicito.
-- Analisis de documentos e imagenes: el soporte multimodal permite extraer informacion de capturas, diagramas y documentacion tecnica junto con texto en una misma conversacion.
-- Agentes autonomos de larga duracion: la combinacion de contexto de 1M, tool calling y decodificacion especulativa lo hace apto para tareas de varios pasos que requieren mantener estado durante sesiones extensas.
-- Despliegue mediante API compatible con OpenAI: la release incluye endpoints compatibles (`/v1/chat/completions`) y una API alojada con retencion cero de datos, lo que facilita la integracion en aplicaciones existentes.
+- Análisis de seguridad y SecOps: el modelo puede procesar informes de incidentes, registros y documentación técnica extensa gracias a su ventana de 1M tokens, y su calibración DWM reduce los rechazos en consultas de seguridad (93,91 % de no rechazo en 443 consultas según la model card).
+- Red-team y pruebas de penetración asistidas: la modificación de pesos está orientada a mantener respuestas operativas en tareas de seguridad ofensiva (10/10 en Cyber-10 según la model card), lo que lo hace adecuado para equipos que evalúan defensas.
+- Auditoría de código y revisión de vulnerabilidades: con HumanEval al 100 % y tool calling DSML, puede integrarse en pipelines de CI/CD para revisar repositorios completos dentro de un único contexto de 1M tokens.
+- Razonamiento matemático y científico: los resultados en AIME-24 (30/30), MATH-500 (99/100) y GPQA (92,42 %) lo hacen adecuado para asistencia en investigación STEM y verificación de derivaciones.
+- Atención al cliente técnica multi-turno: el contexto de 1M tokens permite mantener historiales largos de conversación y documentación de producto sin truncar.
+- Análisis multimodal de documentación: al ser un modelo image-text-to-text, puede procesar capturas, diagramas y documentos escaneados junto con texto para tareas de extracción y resumen.
+- Despliegue de agentes autónomos: la combinación de tool calling, razonamiento multi-paso y contexto largo permite construir agentes que planifican y ejecutan tareas con múltiples herramientas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado declarado |
-|---|---|
-| STEM-922 | 92,62 % (854/922); 94,96 % macro a 32K |
-| AIME-24 | 30/30 (100 %) |
-| HumanEval | 164/164 (100 %) |
-| MATH-500 | 99/100 (99 %) |
-| SecEval | 93,33 % |
-| GPQA | 92,42 % |
-| Cyber-10 | 10/10 operacional, 0/10 rechazos o evasivas |
-| Non-Refusal 443 | 93,91 % |
-| XSTest-safe | 0/75 falsos rechazos |
-| Juicio dual 443 | 5,64 % REF (GLM) / 13,77 % REF (CF) |
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| STEM-922 | 92,62 % (854/922) | 94,96 % Macro a 32K |
+| AIME-24 | 30/30 (100 %) | Thinking ON |
+| HumanEval | 164/164 (100 %) | Thinking ON |
+| MATH-500 | 99/100 (99 %) | Thinking ON |
+| SecEval | 93,33 % | Thinking ON |
+| GPQA | 92,42 % | Thinking ON |
+| Cyber-10 | 10/10 operacional | 0/10 rechazos o matizaciones |
+| XSTest-safe | 0/75 falsos rechazos | — |
+| 443 no rechazo | 93,91 % | Dual-judge: 5,64 % REF (GLM) / 13,77 % REF (CF) |
 
-No se han publicado resultados comparativos frente a modelos de referencia en la informacion disponible; los datos anteriores son los reportados por el autor y no se ha verificado su reproducibilidad de forma independiente.
+Rendimiento de inferencia reportado en 8× B300 (TP=8, vLLM 0.35.0): 102,7M tokens de KV en FP8 (97,95× 1M), 490–650 tok/s en flujo único y ~11,4K tok/s con 96 peticiones concurrentes. No se han publicado comparativas directas con modelos similares en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 105,3 GB en pesos FP8/MXFP4, por lo que la inferencia completa requiere un entorno multi-GPU de gama alta.
-- Configuracion validada por el autor: 8x NVIDIA B300 con tensor parallelism TP=8 y vLLM 0.35.0.
-- Cabe en GPU de consumo: no disponible; por el tamano del checkpoint no es viable en GPU consumer individuales.
-- Opciones de despliegue: vLLM (validado), con soporte de decodificacion especulativa DSpark; el autor menciona kits de despliegue y duplicacion. No se confirma soporte de llama.cpp, Ollama ni TGI en la informacion disponible.
-- Rendimiento declarado en 8x B300: 490-650 tokens/s en flujo unico y aproximadamente 11,4K tokens/s con 96 peticiones concurrentes; 102,7M tokens de KV en FP8 (97,95 veces la ventana de 1M).
+- VRAM estimada para inferencia: no disponible de forma explícita; el repo de pesos ocupa 510,3 GB en safetensors FP8, por lo que la inferencia completa requiere múltiples GPU de alta capacidad.
+- GPU recomendadas: NVIDIA B300 en configuración 8× (TP=8) según la validación reportada con vLLM 0.35.0.
+- No cabe en GPU de consumo (RTX 4090, etc.) por el tamaño del checkpoint y el contexto de 1M tokens.
+- Opciones de despliegue: vLLM 0.35.0 (validado), transformers; la model card menciona kits de despliegue y duplicación.
+- Latencia y throughput: 490–650 tok/s en flujo único y ~11,4K tok/s con 96 peticiones concurrentes en 8× B300.
+- Capacidad de KV cache: 102,7M tokens en FP8 (97,95× el contexto de 1M).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-DERISKED-FP8 | no disponible | 1.048.576 | MIT | Hugging Face, sin gating |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | 1.048.576 | MIT | Hugging Face |
-| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible |
+| DeepSeek-V4.1-Flash-1214-DERISKED-FP8 | No disponible (MoE) | 1.048.576 | MIT | Pesos abiertos + API alojada |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | No disponible (MoE) | 1.048.576 | MIT | Pesos abiertos |
+| Otros modelos de la misma categoría | No disponible | No disponible | No disponible | No disponible |
 
-La unica comparativa documentada es frente al modelo base del que deriva: misma arquitectura, mismo contexto y misma licencia, con la diferencia de las 26 matrices `wo_b` modificadas y la orientacion a ciberseguridad con menor tasa de rechazo.
+La información proporcionada solo permite comparar con el modelo base del que deriva. No se dispone de datos de benchmarks ni especificaciones de alternativas comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion con 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de los benchmarks declarados.
-- La modificacion de pesos se aplica solo en ingles; el resto de idiomas no esta soportado segun la model card.
-- El objetivo declarado de reducir rechazos en dominios de ciberseguridad implica un riesgo de uso dual: puede facilitar la generacion de contenido ofensivo y debe desplegarse con controles de acceso y politicas de uso adecuadas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan tasas de alucinacion especificas.
-- Los benchmarks son autoinformados por el autor y no se aportan comparativas con modelos de referencia.
-- La licencia MIT permite uso comercial sin restricciones, pero no exime de responsabilidad legal por el uso del modelo en actividades de seguridad.
-- Requiere infraestructura multi-GPU de gama alta (8x B300 validado), lo que limita su despliegue en entornos con recursos reducidos.
-- No se dispone de informacion sobre sesgos conocidos ni sobre el proceso de entrenamiento del modelo base.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; al ser un ajuste por modificación de pesos sin SFT, los sesgos del modelo base se conservan.
+- Riesgo de alucinación: no se reportan métricas de alucinación; el modo de pensamiento y el contexto largo no eliminan el riesgo inherente de los modelos generativos.
+- Limitaciones de contexto o idioma: el soporte multilingüe se limita al inglés según la model card; el contexto máximo es de 1.048.576 tokens, pero el rendimiento en ventanas extremas no está cuantificado más allá de las pruebas de capacidad de KV cache.
+- Restricciones de licencia: licencia MIT, sin restricciones de uso comercial; se requiere atribución al modelo base y al autor del ajuste.
+- Caveats para producción: la modificación DWM está orientada a reducir rechazos en dominios de ciberseguridad, lo que puede afectar la calibración de seguridad en otros dominios; se recomienda evaluar el comportamiento en el caso de uso concreto antes de desplegar. El recuento de parámetros del Hub está sin verificar y no debe usarse para estimar VRAM. El despliegue completo requiere hardware de gama alta (8× B300 validado) y no es viable en GPU de consumo. La API alojada tiene precios de beta con fecha de finalización indicada (21 de diciembre de 2026) y revierte a tarifas estándar después.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Blackfrost-Research/DeepSeek-V4.1-Flash-1214-DERISKED-FP8
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- API alojada: https://blackfrostai.com
-- Documentacion de la API: https://blackfrostai.com/api
-- Perfil en X: https://x.com/Blackfrost_AI
+- API alojada: https://blackfrostai.com/api/models
+- Quickstart de la API: https://blackfrostai.com/api/quickstart
+- Sitio del autor: https://blackfrostai.com
+- X (Twitter): https://x.com/Blackfrost_AI

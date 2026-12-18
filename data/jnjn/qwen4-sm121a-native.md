@@ -2,88 +2,90 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo entrenado, sino un conjunto de parches y documentación técnica para habilitar la inferencia nativa de Qwen4-35B-A3B con caché KV en formato NVFP4 sobre una NVIDIA DGX Spark (GB10, compute capability 12.1 / SM121a). El autor, jnjn, publica en Hugging Face un espejo del repositorio canónico alojado en GitHub, que documenta paso a paso cómo cerrar dos brechas de compatibilidad: la ausencia de registro de SM121a en el módulo experimental `cake_qsa_nvfp4` de FlashInfer y el bloqueo explícito de las puertas de capacidad de vLLM para NVFP4 QSA en arquitecturas SM12x.
+`jnjn/qwen4-sm121a-native` es un repositorio de espejo en Hugging Face que documenta y distribuye una guía de habilitación nativa de vLLM para el modelo Qwen4-35B-A3B (variante MoE de 35.000 millones de parámetros totales, con aproximadamente 3.000 millones activos) en hardware NVIDIA DGX Spark con GPU GB10 (compute capability 12.1 / SM121a). El trabajo principal consiste en hacer funcionar una caché KV cuantizada en NVFP4 con atención QSA (sparse attention) sobre vLLM y FlashInfer instalados de forma nativa, sin Docker ni ruedas parcheadas.
 
-El modelo objeto de la habilitación es Qwen4-35B-A3B, una variante MoE con atención QSA (Qwen Sparse Attention) y decodificación especulativa MTP. El trabajo permite ejecutar el modelo con caché KV cuantizada en NVFP4 en una instalación nativa de vLLM + FlashInfer (sin Docker ni wheels parcheados), logrando unos 14,5 GiB de caché KV y encaje automático de la ventana completa de 1M de tokens en un único nodo GB10.
+El repositorio no contiene los pesos del modelo, sino la documentación del proceso de habilitación, el plugin `qwen4-dflash-plugin` para decodificación especulativa con el modelo borrador DFlash2, y los enlaces a los dos modelos derivados que sí contienen pesos: `jnjn/Qwen4-35B-A3B-Spark-UC-NVFP4` (modelo principal) y `jnjn/Qwen4-35B-A3B-Dflash2-NVFP4-vLLM-VocaTrim` (borrador para decodificación especulativa). Es relevante porque documenta cómo superar dos bloqueos técnicos concretos —el registro de SM121a en los kernels `cake_qsa_nvfp4` de FlashInfer y el filtrado por compute capability en vLLM— para ejecutar un modelo MoE grande con cuantización FP4 de 4 bits en un dispositivo de escritorio de NVIDIA.
 
-La relevancia es práctica: hasta la fecha, la configuración funcional para GB10 se distribuía solo como imagen Docker con dos parches, y este repositorio documenta la ruta nativa equivalente, incluyendo verificación SHA-256 de las fuentes CUDA restauradas y un procedimiento de reaplicación tras actualizaciones de paquetes.
+La licencia es Apache 2.0 y el foco está claramente en el despliegue en producción sobre GB10, no en el entrenamiento ni en la publicación de benchmarks.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención QSA (Qwen Sparse Attention) y decodificación especulativa MTP; el repositorio documenta la habilitación de inferencia, no la arquitectura completa |
-| Parámetros totales | 35B (según la nomenclatura Qwen4-35B-A3B) |
-| Parámetros activos | A3B (aproximadamente 3B activos, según nomenclatura) |
-| Longitud de contexto | 1M tokens (ventana completa con encaje automático en GB10) |
-| Tipos de cuantización | NVFP4 para caché KV; índice KV en FP8; pesos en el formato original del modelo (no especificado en el repositorio) |
+| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con atención QSA (sparse attention) |
+| Parametros totales | 35B (según nomenclatura del modelo Qwen4-35B-A3B) |
+| Parametros activos | ~3B (según nomenclatura del modelo Qwen4-35B-A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (pesos y caché KV); BF16 para capas GDN; salida `out_proj` en NVFP4 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (el repositorio contiene parches Python, fuentes CUDA y documentación, no pesos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (repositorio de documentación y plugin; los pesos están en los repos derivados) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe el entrenamiento de Qwen4-35B-A3B ni la composición de su dataset. Lo que documenta es la capa de inferencia: atención QSA con kernels NVFP4 experimentales (`cake_qsa_nvfp4`) en FlashInfer, decodificación especulativa MTP con 2 tokens e index sharing, y caché KV en NVFP4 con índice en FP8. La innovación técnica del repositorio consiste en registrar compute capability (12, 1) como `sm_121a` en el módulo CAKE, recompilar cuatro bibliotecas nativas (decode, decode_whole_tile, decode_coop, merge) con `-gencode=arch=compute_121a,code=sm_121a` y `min_cuda=12.9`, y redirigir la ruta de atención dispersa paginada al backend `cake` en SM12x en lugar del kernel por defecto, que rechaza major > 9.
+El modelo base es Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. La atención utiliza el mecanismo QSA (sparse attention) de Qwen4, y el repositorio menciona capas GDN (probablemente Gated DeltaNet o similar) que se mantienen en BF16 mientras el resto se cuantiza en NVFP4. La cuantización NVFP4 se aplica tanto a los pesos como a la caché KV, lo que reduce de forma significativa la huella de memoria durante la inferencia.
 
-Las dos ediciones en vLLM son mínimas y están marcadas con `[qwen4-spark-sm121a]`: ampliar la puerta de capacidad de `(8, 9, 10)` a `(8, 9, 10, 12)` en `vllm/models/qwen4_exp/nvidia/qsa.py` y enrutar `qsa_sparse_paged_attention` a `backend="cake"` en `vllm/models/qwen4_exp/nvidia/ops/qsa_nvfp4.py`. Las puertas `is_device_capability_family(100)` se dejan intactas deliberadamente porque los kernels PrimTS son exclusivos de la familia SM100 (tcgen05) y en GB10 deben saltarse.
+El repositorio documenta el proceso de habilitación técnica, no el entrenamiento del modelo. Los puntos clave son: (1) restaurar los 14 ficheros `.cu` y `cake_ffi_checks.h` que faltan en la rueda de FlashInfer (verificados por SHA-256 contra el `build.json` de la propia rueda); (2) aplicar el parche `patch_sm121.py` para registrar `(12, 1)` como `sm_121a` en `ARCH_BY_CAPABILITY`, `ARCHES`, `DECODE_THREADS`, `DECODE_CTAS_PER_SM` y las listas de arquitecturas, generando 4 bibliotecas nativas con `-gencode=arch=compute_121a,code=sm_121a` y `min_cuda=12.9`; (3) compilar en JIT los 4 módulos `sm_121a` con CUDA 13.5; y (4) instalar el plugin `qwen4-dflash-plugin`, que registra la arquitectura `DFlash2DraftModelVocaTrimJ` con remapeo de vocabulario (`d2t`), inyecta taps de estado oculto en las capas `[19, 23, 27, 31, 35]` y añade una entrada a la lista blanca de configuración de vLLM para el método especulativo `dflash`.
+
+La decodificación especulativa se realiza con el modelo borrador `Qwen4-35B-A3B-Dflash2-NVFP4-vLLM-VocaTrim`, que es una variante NVFP4 con vocabulario recortado del `RadixArk/Qwen4-35B-A3B-Dflash2`.
 
 ## Capacidades
 
-- Inferencia de Qwen4-35B-A3B con caché KV en NVFP4 sobre GB10 (SM121a) en vLLM nativo, sin Docker.
-- Decodificación especulativa MTP con 2 tokens e index sharing.
-- Atención dispersa QSA con kernels CAKE compilados de forma nativa para `sm_121a`.
-- Ventana de contexto completa de 1M tokens con encaje automático en un único nodo GB10.
-- Verificación criptográfica de fuentes CUDA restauradas mediante SHA-256 contra `build.json`.
-- Procedimiento idempotente y fail-closed de aplicación de parches (`patch_sm121.py` con `--check-only`).
-- Recuperación documentada tras actualizaciones de vLLM o FlashInfer.
-- No se documentan en el repositorio capacidades de tool calling, agentes, visión o audio del modelo subyacente.
+- Generación de texto y razonamiento en el modelo base Qwen4-35B-A3B (capacidades heredadas del modelo Qwen4 original).
+- Decodificación especulativa mediante el borrador DFlash2 con remapeo de vocabulario (`d2t`) y taps de estado oculto en cinco capas del modelo objetivo.
+- Caché KV cuantizada en NVFP4 para reducir memoria y aumentar el throughput en GB10.
+- Atención sparse QSA con kernels NVFP4 `cake_qsa_nvfp4` compilados para SM121a.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada (depende de las capacidades del modelo base Qwen4-35B-A3B, no documentadas aquí).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Despliegue de Qwen4-35B-A3B en DGX Spark con vLLM nativo: permite ejecutar el modelo con `--kv-cache-dtype nvfp4` en una venv local sin depender de la imagen Docker de MhaWay/Qwen4-Hybrid-Spark, manteniendo MTP y la ventana de 1M tokens.
-- Reproducción de configuraciones de inferencia en hardware GB10: el repositorio sirve como receta verificable (SHA-256, `--check-only`, smoke test JIT) para equipos que necesiten validar que su instalación coincide con la configuración de referencia.
-- Recuperación tras actualizaciones de paquetes: el procedimiento de reaplicación (refetch de `csrc/`, parche SM121a, ediciones de puertas vLLM, smoke test, reinicio con `daemon-reload`) está pensado para entornos de producción que actualizan vLLM o FlashInfer con frecuencia.
-- Investigación en cuantización de caché KV: el repositorio documenta el comportamiento de NVFP4 frente a FP8 en atención QSA sobre SM12x, útil para estudiar el impacto en memoria y latencia.
-- Servicio systemd persistente: la unidad `vllm-qwen4.service` con `--kv-cache-dtype nvfp4` sirve como plantilla para desplegar el modelo como servicio en un nodo GB10.
-- Base para portar la habilitación a otras arquitecturas SM12x: los parches y las ediciones de puertas son un punto de partida documentado para adaptar CAKE NVFP4 a otras GPUs de la familia.
+- Despliegue de Qwen4-35B-A3B en un DGX Spark (GB10) con vLLM nativo: el repositorio permite ejecutar el modelo con caché KV en NVFP4 sin Docker ni ruedas parcheadas, usando el servicio systemd `vllm-qwen4.service` con `--model` apuntando al modelo principal y `--speculative-config` al borrador DFlash2.
+- Inferencia de bajo consumo de memoria en hardware de escritorio NVIDIA: la combinación de pesos NVFP4, caché KV NVFP4 y capas GDN en BF16 reduce la huella de VRAM lo suficiente para caber en una GPU GB10, algo inviable con el modelo en BF16 completo.
+- Aceleración de la generación mediante decodificación especulativa: el borrador DFlash2 con vocabulario recortado y taps de estado oculto en las capas 19, 23, 27, 31 y 35 permite predecir varios tokens por paso y validarlos contra el modelo objetivo.
+- Reproducción de entornos de investigación: el repositorio documenta versiones exactas (vLLM `0.35.0rc1.dev438+g3b3ffc977`, FlashInfer `0.7.6.post1`, CUDA 13.5) y verificaciones SHA-256, lo que facilita reproducir el entorno en otras máquinas GB10.
+- Integración en pipelines de CI/CD para validar kernels SM121a: el script `patch_sm121.py` es Python plano, fail-closed, con comprobaciones de anclas y SHA-256, y admite `--check-only` con 8/8 comprobaciones, lo que permite usarlo como test de regresión en integración continua.
+- Base para portar la habilitación a otras GPUs SM12x: las ediciones de compuerta de capacidad en vLLM y el registro de `sm_121a` en FlashInfer sirven de referencia para habilitar NVFP4 QSA en futuras GPU con compute capability 12.x.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio únicamente reporta métricas operativas: ~14,5 GiB de caché KV, compilación de los 4 módulos `sm_121a` en ~50 s con CUDA 13.5, 8/8 comprobaciones de verificación superadas y encaje automático de la ventana de 1M tokens.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU: NVIDIA DGX Spark con GB10 (compute capability 12.1 / SM121a); el repositorio está específicamente orientado a esta plataforma.
-- VRAM: no se especifica el total consumido; se reportan ~14,5 GiB de caché KV con NVFP4 y contexto de 1M tokens.
-- Toolkit: CUDA 13.5 (compilación nativa de `sm_121a`, `min_cuda=12.9`).
-- Software: vLLM `0.35.0rc1.dev318+g281bfa5e3`, FlashInfer `0.7.6.post1`, servicio systemd `vllm-qwen4.service`.
-- Despliegue: instalación nativa en venv (`~/vllm`), sin Docker; alternativa documentada en la imagen Docker de MhaWay/Qwen4-Hybrid-Spark.
-- Otras GPUs: no se documenta compatibilidad con A100, H100 ni RTX 4090; las puertas PrimTS son exclusivas de SM100 y los kernels CAKE se compilan para `sm_121a`.
+- VRAM estimada: no disponible de forma explícita; el repositorio está orientado a NVIDIA DGX Spark con GPU GB10, que dispone de memoria unificada. La cuantización NVFP4 de pesos y caché KV reduce la huella frente a BF16, pero no se publican cifras concretas.
+- GPU recomendadas: NVIDIA DGX Spark / GB10 (compute capability 12.1, SM121a). El repositorio menciona explícitamente que las compuertas de vLLM cubren major 8/9/10 y que la ruta NVFP4 QSA se enruta a Triton para device capability >= 110.
+- GPU consumer: no disponible; el foco es GB10, no se documenta compatibilidad con RTX 4090 u otras.
+- Opciones de despliegue: vLLM nativo (versión nightly `0.35.0rc1.dev438+g3b3ffc977` o superior), FlashInfer `0.7.6.post1`, CUDA 13.5, plugin `qwen4-dflash-plugin` instalado con `pip install -e plugin/`, servicio systemd `vllm-qwen4.service`. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. Se menciona que la compilación JIT de los 4 módulos `sm_121a` tarda aproximadamente 50 segundos y que los artefactos se cachean en `~/.cache/flashinfer/0.7.6.post1/121a/cached_ops/`.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Este repositorio (jnjn/qwen4-sm121a-native) | MhaWay/Qwen4-Hybrid-Spark | vLLM upstream (sin parches) |
-|---|---|---|---|
-| Tipo de artefacto | Parches + documentación (espejo de GitHub) | Imagen Docker con dos parches | Framework de inferencia |
-| Soporte SM121a | Sí, nativo | Sí, vía Docker | No (falla al cargar NVFP4 QSA) |
-| Caché KV NVFP4 en GB10 | Sí | Sí | No (bloqueado por puertas de capacidad) |
-| Requiere Docker | No | Sí | No aplica |
-| Licencia | Apache-2.0 | Apache-2.0 (según el repositorio) | Apache-2.0 |
-| Verificación SHA-256 de fuentes | Sí (8/8) | No documentado | No aplica |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| jnjn/qwen4-sm121a-native (este repo) | 35B totales / ~3B activos (Qwen4-35B-A3B) | no disponible | Apache 2.0 | Hugging Face (espejo) y GitHub |
+| MhaWay/Qwen4-Hybrid-Spark | 35B totales / ~3B activos (Qwen4-35B-A3B) | no disponible | no disponible | GitHub (imagen Docker con dos parches) |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible (modelo borrador) | no disponible | no disponible | Hugging Face |
+
+La diferencia principal frente a `MhaWay/Qwen4-Hybrid-Spark` es el método de distribución: este último empaqueta la configuración NVFP4-KV + DFlash2 en una imagen Docker con dos parches, mientras que `jnjn/qwen4-sm121a-native` lo hace sobre un entorno virtual nativo (`~/vllm`) sin Docker ni ruedas parcheadas. Frente al borrador original `RadixArk/Qwen4-35B-A3B-Dflash2`, la variante de `jnjn` añade cuantización NVFP4, recorte de vocabulario y soporte para vLLM.
 
 ## Limitaciones y advertencias
 
-- El soporte SM121a es experimental según el propio repositorio; no está certificado por NVIDIA ni por FlashInfer.
-- El wheel de FlashInfer no incluye las fuentes CUDA de `cake_qsa_nvfp4`; es necesario restaurarlas manualmente desde el tag upstream y verificar sus SHA-256.
-- Los parches viven en `site-packages` y se pierden con cada actualización de vLLM o FlashInfer; es obligatorio reaplicarlos.
-- Las ediciones de las puertas de capacidad de vLLM son locales y no forman parte del proyecto upstream, por lo que pueden romperse con cambios futuros.
-- Los kernels PrimTS (tcgen05) no están disponibles en GB10 y se saltan; la ruta paginada depende del backend `cake`.
-- Tras editar la unidad systemd es imprescindible ejecutar `systemctl daemon-reload` antes de reiniciar; el repositorio advierte de que se ha tropezado dos veces con este problema.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas del modelo subyacente en la información disponible.
-- La licencia Apache-2.0 se aplica al repositorio de parches; la licencia de los pesos de Qwen4-35B-A3B no se especifica en la información disponible.
+- El repositorio es un espejo de documentación y plugin; no contiene los pesos del modelo. Para usarlo hay que descargar `jnjn/Qwen4-35B-A3B-Spark-UC-NVFP4` y `jnjn/Qwen4-35B-A3B-Dflash2-NVFP4-vLLM-VocaTrim` por separado.
+- Requiere versiones muy concretas y recientes: vLLM nightly `0.35.0rc1.dev438+g3b3ffc977` o superior, FlashInfer `0.7.6.post1`, CUDA 13.5. Las versiones anteriores (como `dev318`) necesitan aplicar las dos ediciones de compuerta de capacidad manualmente; las nightlies recientes ya las cubren de forma nativa.
+- La rueda de FlashInfer no incluye los ficheros `.cu` de `cake_qsa_nvfp4`; hay que restaurarlos desde el tag `v0.7.6.post1` de upstream y verificar sus SHA-256 contra el `build.json` de la rueda. Sin este paso, el JIT y el script de parche fallan.
+- El parche `patch_sm121.py` genera bibliotecas con `-gencode=arch=compute_121a,code=sm_121a` y `min_cuda=12.9`, por lo que no funciona en GPUs con compute capability inferior.
+- El modelo está orientado exclusivamente a GB10 / SM121a; no se documenta compatibilidad con otras GPU (A100, H100, RTX 4090, etc.).
+- No se publican benchmarks, longitud de contexto, idiomas soportados ni datos de entrenamiento del modelo base en la información disponible.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero las dependencias (vLLM nightly, FlashInfer, CUDA 13.5) tienen sus propias licencias y condiciones que deben revisarse por separado.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-12-08, por lo que no hay historial de uso comunitario ni validación externa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/jnjn/qwen4-sm121a-native
-- Repositorio canónico en GitHub: https://github.com/sunshinejnjn/qwen4-sm121a-native
-- Repositorio upstream de referencia (Docker + parches): https://github.com/MhaWay/Qwen4-Hybrid-Spark
+- Fuente canónica en GitHub: https://github.com/sunshinejnjn/qwen4-sm121a-native
+- Modelo principal derivado: https://huggingface.co/jnjn/Qwen4-35B-A3B-Spark-UC-NVFP4
+- Modelo borrador DFlash2: https://huggingface.co/jnjn/Qwen4-35B-A3B-Dflash2-NVFP4-vLLM-VocaTrim
+- Repositorio de referencia con Docker y parches: https://github.com/MhaWay/Qwen4-Hybrid-Spark
+- Modelo borrador original: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

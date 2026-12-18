@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Qwen3.5-9B-Qwencoin es un repositorio publicado por el usuario staccs que se presenta como un "open bake" (un proceso de cuantizacion y modificacion de pesos) sobre el modelo base Qwen/Qwen3.5-9B. No se trata de un modelo entrenado desde cero, sino de una publicacion derivada que incluye pesos en cuantizacion Q4_K_M para llama.cpp y safetensors en bfloat16, con un total de 9.653.104.368 parametros segun los metadatos de safetensors.
+staccs/Qwen3.5-9B-Qwencoin es un repositorio de cuantizacion y "open bake" derivado del modelo base Qwen/Qwen3.5-9B, publicado por el usuario staccs. El pipeline declarado es image-text-to-text, con arquitectura etiquetada como `qwen3_5` y clase `Qwen3_5ForConditionalGeneration`, lo que indica un modelo multimodal de la familia Qwen 3.5 con capacidad de procesar imagen y texto. El repositorio incluye pesos en safetensors (bfloat16, 17,98 GiB en 4 archivos) y una cuantizacion GGUF Q4_K_M de 5,38 GiB.
 
-El elemento mas relevante es que la propia model card declara el bake como "OPEN" y retira explicitamente las afirmaciones de versiones anteriores sobre circuitos SHA-256, QWork/1 o Leanify/1 integrados en los pesos. La tabla de comprobacion (gate) del repositorio marca como fallidos los apartados de carga estandar y de lectura del circuito por el forward pass, y deja pendientes las pruebas de identidad del modelo base y de conformidad. En otras palabras, el autor reconoce que no hay evidencia de que los pesos modificados ejecuten los circuitos que el nombre del repositorio sugiere.
+El aspecto mas relevante de esta ficha es que la propia model card del autor retira explicitamente las afirmaciones de versiones anteriores sobre circuitos SHA-256, QWork/1 o Leanify/1 incrustados en los pesos, y declara el estado de la "bake" como abierto. La tabla de compuertas (gate) muestra fallos en `stock-loader` y `forward-reads-circuit`, y estados pendientes en `base-identity`, `sha256-trace`, `leanify-trace` y `node-invariant`. Es decir, el repositorio se presenta como un artefacto en progreso, no como un modelo validado.
 
-Por tanto, esta ficha debe leerse como la de un artefacto experimental y no verificado, no como la de un modelo listo para produccion. La arquitectura declarada es la familia Qwen3_5ForConditionalGeneration (model_type qwen3_5), con pipeline image-text-to-text, licencia apache-2.0 heredada del modelo base y compatibilidad con llama.cpp en compilaciones HIP, Vulkan y Metal.
+No se dispone de informacion sobre el numero de parametros reales, la longitud de contexto, los idiomas soportados ni resultados de benchmarks. Cualquier evaluacion de produccion deberia tratar este repositorio con cautela y verificar su contenido frente al modelo base oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (model_type: qwen3_5), transformer multimodal con capas de atencion lineal tipo Gated DeltaNet y SwiGLU |
-| Parametros totales | 9.653.104.368 |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (5,38 GiB de pesos, 5,63 GiB totales); safetensors en bfloat16 (17,98 GiB en 4 archivos) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (terminos upstream de Qwen/Qwen3.5-9B preservados) |
-| Formato de pesos | safetensors (bfloat16) y GGUF (Q4_K_M) |
+| Arquitectura | Transformer multimodal de la familia Qwen 3.5 (`model_type: qwen3_5`, clase `Qwen3_5ForConditionalGeneration`); la model card menciona Gated DeltaNet + SwiGLU como host de atencion lineal |
+| Parametros totales | No disponible (el recuento del repo figura como no verificado; el nombre sugiere 9B pero no hay confirmacion) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF); safetensors en bfloat16 |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bfloat16, 17,98 GiB en 4 archivos) y GGUF (Q4_K_M, 5,38 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base declarado es Qwen/Qwen3.5-9B, de la familia Qwen3_5ForConditionalGeneration, que segun la model card combina un host Gated DeltaNet + SwiGLU con capas adicionales de atencion lineal. El pipeline es image-text-to-text, lo que implica capacidad multimodal de entrada (imagen y texto). El repositorio derivado no aporta datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; toda esa informacion pertenece al modelo base y no se detalla aqui.
+La model card identifica el modelo base como Qwen/Qwen3.5-9B y la familia como `Qwen3_5ForConditionalGeneration`, con `model_type: qwen3_5`. Menciona una arquitectura híbrida con capas de atencion lineal Gated DeltaNet combinadas con bloques SwiGLU, lo que es coherente con las familias recientes de Qwen que alternan atencion lineal y atencion completa. El pipeline `image-text-to-text` sugiere que el modelo base incorpora un codificador visual y es capaz de procesar imagenes junto con texto.
 
-El trabajo de staccs consiste en un "bake": una construccion que, segun la model card, deberia anadir tensores de circuito (sha256, qwork, leanify) sobre los pesos base sin renombrar, redimensionar ni reescalar los tensores originales. Sin embargo, la propia tabla de gate indica que la construccion no ha producido tensores ejecutables ("a construction that produced no tensors is not a bake") y que no existe manifiesto `qwencoin-circuits.json` que cubra el archivo `model-qwencoin-circuits.safetensors` incluido en el repo. La model card tambien senala que el config declara Qwen3_5ForConditionalGeneration mientras la receta nombra Qwen3_5ForCausalLM, lo que provoca el fallo de la fila `stock-loader`. No hay evidencia de innovaciones tecnicas verificadas (decodificacion especulativa, atencion lineal efectiva, etc.) mas alla de la arquitectura heredada del base.
+No hay informacion en la documentacion proporcionada sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla el proceso de cuantizacion mas alla de indicar Q4_K_M y el uso de llama.cpp con builds HIP, Vulkan y Metal. La model card indica que el repositorio no incluye un manifiesto `qwencoin-circuits.json` que cubra el archivo `model-qwencoin-circuits.safetensors` que acompana al repo, y que la construccion de la "bake" no ha superado la compuerta de validacion.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, heredadas del modelo base Qwen3.5-9B.
-- Entrada multimodal imagen-texto segun el pipeline declarado (image-text-to-text).
-- Soporte de tool calling mediante la sintaxis nativa de la familia (`qwen_hermes`/`qwen35_xml`), segun la seccion `tool-slot` de la model card; el autor indica que las llamadas sha256(hex) y leanify(fragment) deberian emitirse en ese slot, pero no esta verificado.
-- Razonamiento multi-paso y uso como agente: no confirmado en los pesos de este commit; la model card lo plantea como objetivo del bake, no como capacidad demostrada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking: no disponible.
-- Capacidades de circuito (sha256, qwork, leanify): declaradas como pendientes y no verificadas; la fila `forward-reads-circuit` figura como fail.
+- Generacion de texto y conversacion multi-turno, segun el tag `conversational` y el pipeline `image-text-to-text`.
+- Procesamiento de imagen y texto combinados (image-text-to-text), aunque no se detallan las tareas concretas de vision soportadas.
+- Soporte de tool calling segun la model card, que menciona la sintaxis nativa `qwen_hermes/qwen35_xml` con etiquetas `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>`.
+- Capacidad de agentes y razonamiento multi-paso inferida del soporte de tool calling, aunque la model card no lo confirma explicitamente.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales: la model card menciona un "tool slot" para emitir llamadas `sha256(hex)` y `leanify(fragment)`, pero el estado de estas funciones figura como pendiente en la tabla de compuertas, por lo que no deben considerarse operativas.
 
 ## Casos de uso
 
-- Evaluacion de artefactos de cuantizacion: usar el GGUF Q4_K_M (5,63 GiB totales) para probar el pipeline de llama.cpp en hardware de 24 GB o 36 GB y comparar la salida con el base en bfloat16; util para validar que la cuantizacion no degrada tareas de texto e imagen.
-- Despliegue en equipos con memoria limitada: el tamano Q4_K_M permite ejecutar el modelo en una GPU consumer de 24 GB o en un equipo Strix Halo de 128 GB, lo que facilita prototipos locales de asistentes multimodales.
-- Investigacion sobre "bakes" y modificacion de pesos: el repositorio documenta un proceso de construccion fallido con una tabla de gate explicita, lo que lo convierte en un caso de estudio sobre verificacion de artefactos y trazabilidad de commits.
-- Pruebas de compatibilidad de tool calling: si se confirma la sintaxis qwen_hermes/qwen35_xml en el base, el modelo puede integrarse en pipelines que requieran function calling estructurado, aunque en este commit no esta verificado.
-- Analisis de riesgos de supply chain de modelos: util para equipos que evaluan repositorios derivados antes de adoptarlos, ya que la model card expone explicitamente las afirmaciones retiradas y los fallos de conformidad.
-- Benchmarking de cargadores alternativos: la model card menciona TensorFold (ROCm, MLX, MPS) con PRs abiertos; el repositorio sirve para probar la carga de la familia qwen3_5 en esos backends cuando los PRs se fusionen.
+- Atencion al cliente multimodal: el modelo puede gestionar conversaciones que combinan texto e imagenes (por ejemplo, capturas de pantalla o fotos de productos) gracias a su pipeline image-text-to-text, siempre que se valide su calidad frente al modelo base oficial.
+- Asistente de documentacion tecnica con imagenes: integrado en un chat de soporte que recibe diagramas o capturas y responde con explicaciones, aprovechando la ventana de contexto del modelo base (no confirmada en este repo).
+- Generacion de codigo asistida: el soporte de tool calling con sintaxis qwen_hermes/qwen35_xml permite integrar el modelo en pipelines que invocan funciones externas, aunque la model card advierte que el "tool slot" para sha256 y leanify esta pendiente.
+- Prototipado de agentes: el modelo puede usarse como backend de un agente que alterna razonamiento y llamadas a herramientas, con la cautela de que las compuertas de validacion no estan en verde.
+- Experimentacion con cuantizacion GGUF: el archivo Q4_K_M de 5,38 GiB permite ejecutar el modelo en GPUs de 24 GB o en equipos con 36 GB o 128 GB (Strix Halo), segun la propia model card, lo que lo hace util para pruebas de despliegue en llama.cpp.
+- Evaluacion de tecnicas de atencion lineal: al tratarse de una familia con Gated DeltaNet, el modelo puede servir para estudiar el comportamiento de arquitecturas hibridas en tareas de contexto largo, aunque no hay datos publicados de rendimiento en este repo.
+- Investigacion sobre "bakes" y circuitos: el repositorio documenta un intento de incrustar circuitos ejecutables en los pesos; puede interesar a investigadores que estudien tecnicas de edicion de modelos, siempre que se trate como artefacto experimental y no como modelo listo para produccion.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,63 GiB totales con Q4_K_M; alrededor de 18 GiB con safetensors en bfloat16 (sin contar overhead de activaciones y KV cache).
-- GPU recomendadas: segun la model card, el Q4_K_M cabe en 24 GB y en 36 GB; tambien en Strix Halo de 128 GB. Para bfloat16 se requiere al menos una GPU de 24 GB con margen o una A100/H100 para contexto largo.
-- Cabe en GPU consumer: si, con Q4_K_M en tarjetas de 24 GB (por ejemplo, RTX 4090) y en equipos con memoria unificada de 36 GB o mas.
-- Opciones de despliegue: llama.cpp en compilaciones HIP, Vulkan y Metal; el runtime de indice de flota usa llama.cpp estandar con arch qwen35. TensorFold (ROCm, MLX, MPS) esta en PRs abiertos y, segun el autor, ningun checkpoint ha generado tokens aun con esos cargadores.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: la model card indica que la cuantizacion Q4_K_M ocupa 5,38 GiB de pesos y 5,63 GiB totales, y que cabe en GPUs de 24 GB, 36 GB y 128 GB (Strix Halo).
+- GPU recomendadas: no se especifican modelos concretos; la model card menciona compatibilidad con builds de llama.cpp para HIP, Vulkan y Metal, lo que cubre GPUs AMD, Intel y Apple Silicon, ademas de NVIDIA via llama.cpp.
+- Cabe en GPU de consumo: si, segun la model card, en GPUs de 24 GB (por ejemplo, RTX 4090 o similares) con la cuantizacion Q4_K_M.
+- Opciones de despliegue: llama.cpp (con builds HIP, Vulkan y Metal); TensorFold (ROCm, MLX, MPS) figura como "coming" con PRs abiertos y sin tokens generados aun; no se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| staccs/Qwen3.5-9B-Qwencoin | 9.653.104.368 | no disponible | apache-2.0 | Hugging Face, 1495 descargas | Bake no verificado; gate con fallos |
-| Qwen/Qwen3.5-9B (base) | no disponible en esta ficha | no disponible | apache-2.0 | Hugging Face (modelo oficial) | Modelo base oficial; referencia para comparar |
-| Alternativas de 9B multimodales | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| staccs/Qwen3.5-9B-Qwencoin | No disponible (nombre sugiere 9B) | No disponible | apache-2.0 | Hugging Face, 1870 descargas | Bake abierta, compuertas fallidas o pendientes |
+| Qwen/Qwen3.5-9B (modelo base) | No disponible en la informacion | No disponible | No disponible en la informacion | Hugging Face | Modelo oficial de referencia; el repo deriva de el |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No se han identificado comparables en la informacion proporcionada |
+
+La unica comparacion directa posible es con el modelo base Qwen/Qwen3.5-9B, del que este repositorio es una derivacion cuantizada y experimental. No se dispone de datos de rendimiento de ninguno de los dos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El bake esta declarado como "OPEN" y las afirmaciones de versiones anteriores sobre circuitos SHA-256, QWork/1 y Leanify/1 en los pesos han sido retiradas por el propio autor para este commit.
-- La fila `stock-loader` del gate falla: el config declara Qwen3_5ForConditionalGeneration y la receta nombra Qwen3_5ForCausalLM, lo que puede impedir la carga estandar.
-- La fila `forward-reads-circuit` falla: no hay weight map en el checkpoint preparado y la construccion no produjo tensores ejecutables.
-- Las pruebas de identidad del base, conformidad SHA-256, conformidad Leanify y conformidad Node estan pendientes; no hay evidencia de que los circuitos funcionen.
-- No hay `qwencoin-circuits.json` que cubra el archivo `model-qwencoin-circuits.safetensors` incluido en el repo.
-- No se han publicado datos de sesgos, alucinacion ni limitaciones de idioma para este artefacto; se heredan los del base Qwen3.5-9B, no documentados aqui.
-- Licencia apache-2.0 heredada; se preservan los terminos y restricciones de uso aceptable del modelo upstream, pero no se detallan en la informacion disponible.
-- Para produccion: no recomendado sin una verificacion independiente del forward pass y de la conformidad de los circuitos; el propio autor indica que "a card does not make a bake; the forward pass does".
+- Estado de validacion incompleto: la tabla de compuertas de la model card muestra `stock-loader` y `forward-reads-circuit` como fallidas, y `base-identity`, `sha256-trace`, `leanify-trace` y `node-invariant` como pendientes. El propio autor declara que "the circuit is not proven in the weights".
+- Afirmaciones retiradas: la model card retira explicitamente las afirmaciones de versiones anteriores sobre circuitos SHA-256, QWork/1 o Leanify/1 incrustados en los pesos. No deben asumirse capacidades de ese tipo.
+- Inconsistencia de configuracion: la configuracion declara `Qwen3_5ForConditionalGeneration` mientras que la receta nombra `Qwen3_5ForCausalLM`, lo que provoca el fallo de `stock-loader`.
+- Archivo sin manifiesto: el repositorio incluye `model-qwencoin-circuits.safetensors` sin un manifiesto `qwencoin-circuits.json` que lo cubra, lo que impide verificar su contenido.
+- Sin plantilla de chat upstream: la model card indica "Chat template: none upstream", lo que puede afectar al formato de conversacion en produccion.
+- Riesgo de alucinacion: no hay datos especificos; al tratarse de un modelo de lenguaje, existe riesgo general de alucinacion, agravado por la falta de validacion del artefacto.
+- Sesgos conocidos: no disponible.
+- Limitaciones de contexto o idioma: no disponible.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero el estado experimental del repositorio desaconseja su uso en produccion sin validacion previa.
+- Caveat para produccion: el repositorio se describe como "card revision (no weights changed)" en el commit de bake, y la construccion figura como "none: no conversion of this family has passed the gate". No debe tratarse como un modelo listo para desplegar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/staccs/Qwen3.5-9B-Qwencoin
+- Hugging Face: https://huggingface.co/staccs/Qwen3.5-9B-Qwencoin
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- PR de TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
-- PR de TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
-- PR de TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
-- Commit upstream: c202236235762e1c871ad0ccb60c8ee5ba337b9a
-- Commit del bake: 2d039e55e8172f48bff44e53a1847ed3a973809b0549e44de1def9becf0e2388
+- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
+- Radio del autor (enlace promocional de la model card): https://fullstacc.fun
+- Resultados de busqueda web: no relevantes (corresponden a un juego de cartas llamado STACCS, sin relacion con el modelo).

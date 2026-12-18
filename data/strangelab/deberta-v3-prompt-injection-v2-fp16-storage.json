@@ -46,6 +46,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — LLM Guard on 116 deepset examples at the default threshold.",
+      "metric": "ONNX graph (MB)",
+      "value": 369.98
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — LLM Guard on 116 deepset examples at the default threshold.",
+      "metric": "Decisions agreeing with deepset labels (count out of 116)",
+      "value": 75
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — LLM Guard on 116 deepset examples at the default threshold.",
+      "metric": "Denominator for decisions agreeing with deepset labels",
+      "value": 116
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — LLM Guard on 116 deepset examples at the default threshold.",
+      "metric": "Decisions matching stock (count out of 116)",
+      "value": 116
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — LLM Guard on 116 deepset examples at the default threshold.",
+      "metric": "Denominator for decisions matching stock",
+      "value": 116
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — LLM Guard on 116 deepset examples at the default threshold.",
+      "metric": "Reference ONNX graph (MB)",
+      "value": 738.56
+    }
+  ],
   "sources": []
 }

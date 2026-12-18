@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "arlenecc/blink-multilingual-64M-onnx-int8",
+  "slug": "arlenecc-blink-multilingual-64m-onnx-int8",
+  "author": "arlenecc",
+  "url": "https://huggingface.co/arlenecc/blink-multilingual-64M-onnx-int8",
+  "created_at": "2026-12-18T01:22:40.000Z",
+  "updated_at": "2026-12-18T01:30:04.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "blink_static_int8",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 75662936,
+  "storage_human": "76 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

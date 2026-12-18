@@ -1,90 +1,101 @@
 # Aitherium/AitherZeal-35B-v2-LB2-v2
 
 ## Resumen
-AitherZeal-35B-v2-LB2-v2 es una cuantización sub-1-bit del modelo MoE Qwen/Qwen4-35B-A3B, publicada por Aitherium bajo licencia Apache-2.0. El checkpoint se distribuye como GGUF de 5,207 GiB (5.591.492.480 bytes) con un tipo de cuantización propio denominado `TYPE_LB2_BIN` (tipo GGUF 150) a 0,787 bpp, diseñado para ejecutar un MoE de 35B parámetros dentro de una pestaña de navegador Chromium con WebGPU sobre una GPU de portátil de 12 GB.
 
-La propuesta técnica combina cuantización ponderada por importancia de rango mixto con streaming de la capa de embeddings por token (`PLE`, aproximadamente 1.408 B/token) servida desde `ple.a30.services` mediante streaming por rangos de bytes sobre Cloudflare R2. El autor reporta 20,88 tok/s en decodificación con PLE en caché y 3,31–4,03 tok/s con PLE en vivo por WAN, con paridad exacta de tokens greedy (44/44) frente a la implementación nativa CUDA `awzeal-core`.
+AitherZeal-35B-v2-LB2-v2 es una cuantización sub-1-bit de tipo GGUF del modelo MoE Qwen/Qwen4-35B-A3B, publicada por Aitherium dentro de su familia de modelos Aither. El checkpoint comprime el tronco AitherZeal-35B v2 con la técnica LB2 v2 (cuantización mixta ponderada por importancia, tipo GGUF 150, 0,787 bits por parámetro) hasta un peso total de 5,207 GiB (5.591.492.480 bytes), de los cuales 2,950 GiB corresponden a los pesos de expertos enrutados (32,21B parámetros en 40 capas × 256 expertos). El objetivo declarado es ejecutar un MoE de 35B íntegramente dentro de una pestaña de Chromium con WebGPU en un portátil con GPU de 12 GB.
 
-Es relevante porque demuestra una vía de despliegue de un MoE grande sin instalación local, a coste cero y con requisitos de VRAM muy reducidos, a cambio de una degradación de calidad sustancial frente a las variantes de mayor precisión de la misma familia.
+El modelo está pensado para despliegue en navegador y en el borde: combina el GGUF con streaming por rangos de bytes desde Cloudflare R2 y un esquema de embeddings por capa (PLE) servidos desde ple.a30.services a razón de 1.408 B/token. El autor reporta 20,88 tok/s con PLE en caché (3,31–4,03 tok/s con PLE por WAN) y una paridad exacta de 44/44 tokens en decodificación greedy frente a CUDA nativo (awzeal-core v1.5.0+).
 
-## Especificaciones tecnicas
+Su relevancia radica en que demuestra una vía práctica para servir un MoE de 35B en entornos sin instalación y con VRAM muy limitada, a costa de una pérdida de calidad apreciable: el propio autor lo sitúa en 53,1 % en AitherBench, frente al 66,7 % de la variante de 128E a 1,75 bpw y el 73,8 % del flagship PTQ1_0-MoTE de 8,81 GiB.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Qwen/Qwen4-35B-A3B) |
-| Parametros totales | 35B (modelo base); pesos completos en metadatos del Hub: 5.992.756.352 |
-| Parametros activos | No disponible (el modelo base es A3B, pero el dato exacto no se detalla en la información proporcionada) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Sub-1-bit `TYPE_LB2_BIN` (tipo GGUF 150), 0,787 bpp (0,7866 bpp en expertos enrutados), ponderada por importancia y de rango mixto |
+| Arquitectura | Transformer MoE (Mezcla de Expertos), derivado de Qwen/Qwen4-35B-A3B: 40 capas × 256 expertos enrutados |
+| Parámetros totales | 35B nominales (modelo base); 32,21B en pesos de expertos enrutados; 5.992.756.352 parámetros de pesos completos según metadatos del Hub |
+| Parámetros activos | no disponible (el modelo base es A3B, pero la model card no detalla el número de activos tras la cuantización) |
+| Longitud de contexto | no disponible (el flagship de la familia declara 1M de contexto, pero esta variante no lo especifica) |
+| Tipos de cuantización | Sub-1-bit LB2 v2 (TYPE_LB2_BIN, tipo GGUF 150), 0,787 bpp (0,7866 bpp en expertos enrutados); cuantización mixta ponderada por importancia |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (5,207 GiB / 5.591.492.480 bytes) |
+| Formato de pesos | GGUF (librería gguf) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer de mezcla de expertos (MoE) de Qwen, con 40 capas y 256 expertos por capa según los datos de la model card. La cuantización cubre 32,21B parámetros de expertos enrutados en 2,950 GiB, lo que da el ratio de 0,787 bpp. El método empleado, `LB2 v2`, es una cuantización sub-1-bit de rango mixto ponderada por importancia, con un tipo GGUF propio (150) y uso de matriz de importancia (`imatrix`).
 
-El despliegue en navegador se apoya en dos piezas adicionales: streaming por rangos de bytes desde Cloudflare R2 y streaming de la capa de embeddings por token (PLE) desde `ple.a30.services`, con un coste de aproximadamente 1.408 B/token. El autor indica paridad exacta de tokens greedy (44/44) con la implementación CUDA `awzeal-core` v1.5.0+. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+La arquitectura subyacente es la de Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos: 40 capas y 256 expertos por capa, con 32,21B parámetros concentrados en los pesos de expertos enrutados. Sobre ese tronco, Aitherium aplica una cuantización post-entrenamiento propia denominada LB2 v2, descrita como "importance-weighted mixed-rank sub-1-bit": asigna distinto rango y precisión según la importancia de cada peso, logrando 0,7866 bits por parámetro en los expertos y un total de 5,207 GiB. El autor menciona además que la familia emplea QAT (quantization-aware training) y matrices de importancia (imatrix), aunque la model card no detalla el procedimiento completo para esta variante concreta.
+
+Una innovación destacable es la separación entre el cuerpo del modelo y los embeddings por capa (PLE, Per-Layer Embedding), que se sirven por streaming a 1.408 bytes por token desde un servicio externo (ple.a30.services) y se combinan con streaming por rangos de bytes desde Cloudflare R2. Esto permite que el cuerpo del modelo quepa en 5,21 GiB de WebGPU mientras los embeddings se resuelven bajo demanda. La decodificación se implementa en el runtime awzeal-core (CUDA) y en una versión WebGPU para navegador, con paridad exacta de tokens greedy entre ambos.
 
 ## Capacidades
-- Generación de texto conversacional en inglés (pipeline `text-generation`, etiqueta `conversational`).
-- Ejecución íntegra en navegador de escritorio con WebGPU (Chromium), sin instalación local.
-- Streaming de pesos y de embeddings por token, con modo de PLE en caché y modo de PLE en vivo por WAN.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Paridad de decodificación greedy con la implementación CUDA de referencia del mismo autor.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+
+- Generación de texto conversacional en inglés (pipeline text-generation, tag conversational).
+- Razonamiento y conocimiento general, con rendimiento medido de 53,1 % en AitherBench (345 tareas) según el autor.
+- Ejecución local en navegador mediante WebGPU, sin instalación de software adicional.
+- Streaming de pesos y embeddings desde la nube (Cloudflare R2 y ple.a30.services), lo que permite ejecutar el modelo con una huella local mínima.
+- Compatibilidad con endpoints (tag endpoints_compatible), pensada para integrarse en infraestructuras de inferencia existentes.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido para esta variante concreta.
+- Capacidad multilingüe limitada al inglés según el campo language de la model card.
 
 ## Casos de uso
-- Demostraciones de IA local en navegador: el modelo se carga en una pestaña de Chromium con WebGPU y 5,21 GiB de huella, lo que permite enseñar un MoE de 35B sin instalación ni backend.
-- Pruebas de concepto de cuantización sub-1-bit: sirve para evaluar el impacto de 0,787 bpp frente a variantes de mayor precisión de la misma familia (por ejemplo, la variante de 128E con 1,75 bpw y 66,7% en AitherBench, frente al 53,1% de esta).
-- Aplicaciones de chat en inglés con requisitos de VRAM mínimos: cabría en GPU de portátil de 12 GB, útil para prototipos conversacionales sin servidor.
-- Validación de pipelines de streaming de pesos: el formato y el esquema de streaming por rangos permiten probar arquitecturas de servicio edge con presupuesto de ancho de banda muy bajo (1,4 KB/token de PLE).
-- Evaluación comparativa de implementaciones: la paridad 44/44 con `awzeal-core` lo convierte en una referencia para verificar kernels WebGPU frente a CUDA.
-- Investigación sobre degradación de calidad en MoE: permite medir la caída de rendimiento (53,1% frente a 66,7% y 73,8% en las variantes superiores) en función del ratio de bits por parámetro.
+
+- Demostraciones de IA en navegador sin instalación: el modelo se carga en una pestaña de Chromium con WebGPU y streaming desde R2, lo que permite ofrecer un MoE de 35B a usuarios finales sin que instalen nada ni descarguen varios gigabytes de pesos.
+- Prototipado rápido de asistentes conversacionales en portátiles con GPU de 12 GB: con 5,21 GiB de huella en WebGPU y 20,88 tok/s con PLE en caché, es viable iterar sobre prompts y flujos conversacionales en máquinas de gama media.
+- Educación y divulgación técnica: sirve para explicar en vivo cómo funciona un MoE, la cuantización sub-1-bit y el streaming de pesos, ejecutando el modelo real en el navegador del aula.
+- Evaluación de técnicas de cuantización extrema: investigadores pueden comparar la calidad de LB2 v2 (0,787 bpp) frente a variantes de mayor precisión de la misma familia (PTQ1_0 a 1,75 bpw, PTQ1_0-MoTE a 8,81 GiB) usando los mismos benchmarks AitherBench.
+- Despliegue en entornos con VRAM muy restringida: cuando no hay GPU dedicada y solo se dispone de un portátil con 12 GB, esta variante es la única de la familia que cabe íntegramente en WebGPU con streaming de PLE.
+- Integración en pipelines de inferencia compatibles con endpoints: el tag endpoints_compatible sugiere que puede servirse a través de APIs estándar para aplicaciones que necesiten un modelo local de bajo consumo de memoria.
+- Pruebas de paridad numérica entre backends: la paridad 44/44 en decodificación greedy frente a CUDA lo convierte en una referencia útil para validar implementaciones WebGPU de kernels de atención y MoE.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| AitherBench (345 tareas) | 53,1% |
-| Ratio de cuantizacion | 0,787 bpp (0,7866 bpp en expertos enrutados) |
-| Decodificacion con PLE en cache | 20,88 tok/s (Chromium WebGPU, GPU de portatil de 12 GB) |
-| Decodificacion con PLE en vivo por WAN | 3,31–4,03 tok/s |
-| Paridad greedy frente a CUDA `awzeal-core` | 44/44 (100,0%) |
+| Benchmark / métrica | Resultado | Notas |
+|---|---|---|
+| AitherBench (345 tareas) | 53,1 % | Según el autor; la variante 128E obtiene 66,7 % y el flagship PTQ1_0-MoTE 73,8 % |
+| Decodificación en Chromium WebGPU | 20,88 tok/s | Con PLE en caché, GPU de portátil de 12 GB |
+| Decodificación con PLE por WAN | 3,31–4,03 tok/s | Streaming remoto de embeddings |
+| Paridad greedy frente a CUDA (awzeal-core v1.5.0+) | 44/44 (100 %) | Coincidencia exacta de tokens |
+| Bits por parámetro | 0,787 bpp (0,7866 en expertos) | Tipo GGUF 150 (TYPE_LB2_BIN) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos de AitherBench proceden de la model card del autor y no son comparables con benchmarks públicos de terceros.
+No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K para esta variante.
 
 ## Requisitos de hardware
-- VRAM: 5,207 GiB para el cuerpo del modelo en WebGPU, más el streaming de PLE (aproximadamente 1,408 B/token). El autor indica que la variante completa con PLE ocupa del orden de 21,93 GiB en las variantes de la familia, aunque para esta versión concreta no se detalla el total.
-- GPU objetivo: GPU de portátil de 12 GB con WebGPU en Chromium de escritorio; el autor cita 20,88 tok/s en ese escenario.
-- Cabe en GPU de consumo: sí, en el rango de 12 GB, siempre que el navegador exponga WebGPU.
-- Opciones de despliegue: navegador Chromium con WebGPU y streaming desde Cloudflare R2; el ecosistema asociado es `awzeal-core` (CUDA) y `aitherkvcache`. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI para el tipo GGUF 150.
-- Latencia y throughput: 20,88 tok/s con PLE en caché; 3,31–4,03 tok/s con PLE en vivo por WAN. No se proporcionan datos de TTFT.
+
+- VRAM estimada para inferencia: 5,21 GiB para el cuerpo del modelo en WebGPU; el esquema completo con PLE en memoria requiere aproximadamente 18,61 GiB según la tabla de la familia (dato correspondiente a la variante 128E, no confirmado para LB2 v2).
+- GPU recomendadas: el autor valida el funcionamiento en una GPU de portátil de 12 GB con Chromium WebGPU; no se especifican modelos concretos de GPU para esta variante.
+- Cabe en GPU de consumo: sí, en GPU de portátil de 12 GB mediante WebGPU; el flagship de la familia reporta 148–179 tok/s en RTX 5090, pero para LB2 v2 no hay datos de GPU de escritorio.
+- Opciones de despliegue: navegador Chromium con WebGPU, runtime awzeal-core (CUDA, v1.5.0+), streaming desde Cloudflare R2 y ple.a30.services; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para el tipo GGUF 150.
+- Latencia y throughput: 20,88 tok/s con PLE en caché; 3,31–4,03 tok/s con PLE por WAN. No se reporta TTFT para esta variante.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Huella | Contexto | Rendimiento | Licencia |
 |---|---|---|---|---|---|
-| AitherZeal-35B-v2-LB2-v2 (este) | 35B MoE (base) | No disponible | 53,1% AitherBench; 20,88 tok/s WebGPU | Apache-2.0 | Hugging Face (GGUF) |
-| AitherZeal-35B-v2-128E | 35B MoE (base) | No disponible | 66,7% AitherBench; 55–73 tok/s en RTX 5070 Laptop | Apache-2.0 | Release de `aitherkvcache` |
-| AitherZeal-35B-v2-PTQ1_0-MoTE | 35B MoE (base) | 1M | 73,8% AitherBench; 148–179 tok/s en RTX 5090 | Apache-2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | 35B MoE | No disponible | No disponible | Apache-2.0 | Hugging Face |
+| AitherZeal-35B-v2-LB2-v2 (esta ficha) | 35B MoE (base) | 5,21 GiB WebGPU + 1,4 KB/tok PLE | no disponible | 53,1 % AitherBench; 20,88 tok/s WebGPU | Apache-2.0 |
+| AitherZeal-35B-v2-128E | 35B MoE (base) | 5,49 GiB GPU (18,61 GiB con PLE) | no disponible | 66,7 % AitherBench; 55–73 tok/s RTX 5070 Laptop | Apache-2.0 |
+| AitherZeal-35B-v2-PTQ1_0-MoTE | 35B MoE (base) | 8,81 GiB GPU (21,93 GiB con PLE) | 1M | 73,8 % AitherBench; 148–179 tok/s RTX 5090 | Apache-2.0 |
+| Qwen/Qwen4-35B-A3B (base) | 35B MoE | no disponible | no disponible | no disponible en la información | Apache-2.0 |
 
-La comparativa se limita a variantes de la misma familia y al modelo base, porque no se dispone de datos de modelos de terceros en la información proporcionada.
+La comparativa muestra el compromiso de la familia: LB2 v2 reduce la huella a 5,21 GiB y habilita el navegador, pero pierde 13,6 puntos de AitherBench frente a la variante 128E a prácticamente la misma VRAM, y 20,7 puntos frente al flagship PTQ1_0-MoTE.
 
 ## Limitaciones y advertencias
-- Calidad degradada: 53,1% en AitherBench frente al 66,7% de la variante 128E y el 73,8% de la variante PTQ1_0-MoTE; el propio autor recomienda esas alternativas para GPU de 12 GB y estaciones de trabajo.
-- Solo inglés: la model card declara únicamente `en`, sin cobertura multilingüe documentada.
-- Dependencia de servicios externos: el streaming de PLE desde `ple.a30.services` y de pesos desde Cloudflare R2 implica que el modelo no es completamente autónomo en modo en vivo; el throughput cae de 20,88 a 3,31–4,03 tok/s por WAN.
-- Formato propietario: el tipo GGUF 150 (`TYPE_LB2_BIN`) no está soportado por las herramientas estándar de inferencia documentadas, lo que limita la portabilidad.
-- Riesgo de alucinación: no se documentan evaluaciones de fidelidad ni de tasas de alucinación; una cuantización sub-1-bit agrava este riesgo.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de los servicios de streaming externos.
-- Sesgos: no se publica información sobre sesgos ni sobre composición del dataset de entrenamiento.
-- Contexto: no se especifica la longitud de contexto soportada en la información disponible.
+
+- Pérdida de calidad significativa: 53,1 % en AitherBench frente al 66,7 % de la variante 128E; el propio autor recomienda la 128E para GPU de 12 GB y el flagship para estaciones de trabajo.
+- La cuantización sub-1-bit (0,787 bpp) es agresiva y puede degradar el razonamiento y la fidelidad factual en tareas fuera del benchmark del autor.
+- Riesgo de alucinación: no hay datos publicados de evaluación de fidelidad ni de tasas de alucinación para esta variante.
+- Idiomas: solo inglés según la model card; no se garantiza un rendimiento aceptable en castellano u otros idiomas.
+- Dependencia de servicios externos: el streaming de pesos desde Cloudflare R2 y de embeddings PLE desde ple.a30.services implica que la inferencia depende de la red; sin conexión, el modelo no puede ejecutarse completo.
+- Compatibilidad de formato: el tipo GGUF 150 (TYPE_LB2_BIN) es una extensión propietaria; no se documenta soporte en llama.cpp, vLLM, Ollama ni TGI, por lo que el despliegue queda ligado a los runtimes de Aitherium.
+- Longitud de contexto no especificada para esta variante; no debe asumirse el 1M del flagship.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base y las dependencias de runtime deben verificarse por separado.
+- Los datos de rendimiento proceden del autor y no se han contrastado con evaluaciones independientes.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Aitherium/AitherZeal-35B-v2-LB2-v2
+
+- Modelo en Hugging Face: https://huggingface.co/Aitherium/AitherZeal-35B-v2-LB2-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante 128E: https://github.com/Aitherium/aitherkvcache/releases/tag/aitherzeal-35b-v2-128e-ptq1-mote
-- Variante PTQ1_0-MoTE: https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE
-- Repositorio `awzeal-core`: https://github.com/Aitherium/awzeal-core
+- Flagship de la familia: https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE
+- Variante 128E (release en GitHub): https://github.com/Aitherium/aitherkvcache/releases/tag/aitherzeal-35b-v2-128e-ptq1-mote
+- Runtime CUDA awzeal-core: https://github.com/Aitherium/awzeal-core
 - Servicio de streaming PLE: https://ple.a30.services
+- Variante 4B para navegador y borde: https://huggingface.co/Aitherium/AitherBits-4B-v2-PTQ1_0

@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Canary 180M Flash ONNX es la exportación a formato ONNX del modelo NVIDIA Canary 180M Flash, realizada por el desarrollador istupakov para su uso con la librería onnx-asr. Se trata de un modelo de reconocimiento automático del habla (ASR) y traducción automática del habla (AST) basado en la arquitectura NeMo Conformer con decodificación AED (Attention Encoder-Decoder). Con 180 millones de parámetros, está diseñado para ser ligero y ejecutable en CPU, lo que lo hace adecuado para entornos con recursos limitados.
+Canary 180M Flash ONNX es la exportación a formato ONNX del modelo NVIDIA Canary 180M Flash, realizada por el autor istupakov para su uso con la librería onnx-asr. Se trata de un modelo de reconocimiento automático del habla (ASR) y traducción automática del habla, basado en la arquitectura NeMo Conformer-AED, que transcribe audio en inglés, francés, alemán y español, y traduce entre el inglés y cada uno de esos tres idiomas.
 
-El modelo transcribe audio en inglés, francés, alemán y español, y además traduce voz entre el inglés y cada uno de los otros tres idiomas. Su relevancia actual radica en que ofrece una alternativa de código abierto (licencia CC-BY-4.0) para pipelines de ASR multilingüe que pueden desplegarse sin GPU dedicada, con soporte para aceleración por hardware opcional (CUDA, TensorRT, WebGPU, MLX) y cuantización INT8 pre-calculada.
+Con aproximadamente 180 millones de parámetros, el modelo está orientado a inferencia eficiente en CPU y GPU, con variantes de cuantización FP32, INT8 y FP16 mixta. La exportación a ONNX permite desplegarlo sin depender del stack de NeMo, integrándolo en pipelines ligeros mediante onnx-asr, con soporte para detección de actividad de voz (VAD) y marcas de tiempo a nivel de token en pasos de 80 ms.
 
-La exportación ONNX facilita la integración en aplicaciones de producción mediante la librería onnx-asr, con soporte para detección de actividad de voz (VAD) y procesamiento de grabaciones largas de hasta casi 400 segundos por segmento a 16 kHz.
+Su relevancia actual radica en que ofrece capacidades de transcripción y traducción multilingüe con un modelo compacto (180M de parámetros, repo de 2,4 GB) y licencia CC-BY-4.0, lo que facilita su uso en entornos de producción con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NeMo Conformer AED (Attention Encoder-Decoder) |
-| Parametros totales | 180 millones (modelo base NVIDIA Canary 180M Flash) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 6.399.999 muestras a 16 kHz por segmento (aproximadamente 400 segundos) |
-| Tipos de cuantizacion | FP32 (por defecto) e INT8 (pre-cuantizado) |
-| Idiomas soportados | Ingles, frances, aleman, espanol |
+| Arquitectura | NeMo Conformer-AED (attention encoder-decoder) |
+| Parametros totales | ~180M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | segmentos de hasta 399 segundos de audio |
+| Tipos de cuantizacion | FP32 (por defecto), INT8, FP16 mixta |
+| Idiomas soportados | inglés, alemán, español, francés |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura NeMo Conformer AED de NVIDIA, un modelo encoder-decoder con mecanismos de atención que combina capas convolucionales y de auto-atención. La exportación a ONNX conserva la arquitectura del checkpoint original de NVIDIA Canary 180M Flash, pero convierte los pesos a formato ONNX para su ejecución con onnx-asr. El modelo incluye un encoder que procesa la señal de audio y un decoder autorregresivo que genera la transcripción o traducción.
+El modelo es un export ONNX del NVIDIA Canary 180M Flash, un modelo NeMo Conformer-AED (Attention Encoder-Decoder). La arquitectura combina un encoder Conformer con un decoder autorregresivo de tipo attention, lo que permite tareas conjuntas de transcripción y traducción del habla. La exportación realizada por istupakov mantiene el modelo base de NVIDIA sin reentrenamiento adicional; los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) corresponden al modelo original `nvidia/canary-180m-flash` y no están disponibles en la información proporcionada.
 
-No se dispone de información detallada sobre el proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) en la documentación proporcionada. El modelo base es NVIDIA Canary 180M Flash, cuyo entrenamiento fue realizado por NVIDIA, pero los detalles específicos no están disponibles en la información consultada. La exportación ONNX incluye una variante cuantizada a INT8 que reduce el tamaño y acelera la inferencia en CPU.
+La versión actual (actualizada el 16 de diciembre de 2026) incorpora una cuantización INT8 mejorada, soporte de FP16 mixta (FP16 para los embeddings del encoder y la caché KV del decoder) y caché KV en el decoder. El modelo base "Flash" predice fronteras de palabra en pasos de 80 ms, lo que permite obtener marcas de tiempo a nivel de token. La exportación admite decodificación con VAD (por ejemplo, silero-vad) para grabaciones largas.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en inglés, francés, alemán y español.
-- Traducción automática del habla (AST) entre inglés y cada uno de los otros tres idiomas (inglés a francés/alemán/español y viceversa).
-- Control de puntuación y mayúsculas mediante el parámetro `pnc` (se puede desactivar con `pnc=False`).
-- Procesamiento de grabaciones largas mediante segmentación con VAD (Voice Activity Detection) usando Silero VAD, con marcas de tiempo de inicio y fin por segmento.
-- Ejecución en CPU por defecto, con soporte opcional para aceleración por hardware (CUDA, TensorRT, WebGPU, MLX) según la variante de exportación.
-- Soporte de cuantización INT8 para reducir requisitos de memoria y latencia.
-- Integración con la librería onnx-asr mediante una API sencilla (`load_model`, `recognize`, `with_vad`).
+- Transcripción automática del habla (ASR) en inglés, alemán, español y francés.
+- Traducción automática del habla entre inglés y cada uno de los otros tres idiomas (en→de/es/fr y de/es/fr→en).
+- Marcas de tiempo a nivel de token en pasos de 80 ms (requiere onnx-asr >= 0.14.0); los tokens de una misma palabra comparten intervalo.
+- Control de puntuación y mayúsculas mediante el parámetro `pnc=False`.
+- Segmentación de audio largo mediante integración con VAD (silero-vad), con inicio y fin de segmento en segundos.
+- Procesamiento de segmentos de audio de hasta 399 segundos.
+- Inferencia en CPU por defecto, con aceleración opcional en CUDA, TensorRT, WebGPU y MLX según la variante de exportación.
+- No dispone de tool calling, modo de razonamiento ni capacidades de visión o audio generativo; es un modelo especializado en ASR y traducción del habla.
 
 ## Casos de uso
 
-- Transcripción de reuniones y conferencias multilingües: el modelo puede transcribir audio en inglés, francés, alemán o español y, con VAD, segmentar grabaciones largas en intervalos con marcas de tiempo, lo que facilita la generación de actas o subtítulos.
-- Subtitulado automático de vídeo: con una ventana de hasta casi 400 segundos por segmento y soporte para VAD, se puede procesar audio de vídeo y generar subtítulos en el idioma original o traducidos al inglés (o viceversa).
-- Atención al cliente por voz: integrado en un pipeline de telefonía o chat de voz, el modelo transcribe las consultas del usuario en cualquiera de los cuatro idiomas y permite enrutar o responder en el idioma adecuado.
-- Traducción de contenido audiovisual: para podcasts o vídeos en francés, alemán o español que necesiten versión en inglés (o al revés), el modelo realiza traducción directa del habla sin necesidad de un pipeline ASR + MT separado.
-- Procesamiento en dispositivos con recursos limitados: al ejecutarse en CPU con cuantización INT8 y un tamaño de repositorio de 1,0 GB, es adecuado para entornos edge, servidores sin GPU o aplicaciones de escritorio.
-- Generación de transcripciones para accesibilidad: en aplicaciones de documentación clínica, legal o educativa donde se requiera transcripción precisa con puntuación y mayúsculas (o sin ellas según configuración), el modelo ofrece una solución ligera y de código abierto.
-- Análisis de llamadas y grabaciones de centros de contacto: con soporte multilingüe y VAD, se pueden procesar lotes de grabaciones para extraer texto y metadatos temporales sin infraestructura GPU.
+- Transcripción de reuniones y videollamadas: el modelo procesa segmentos de hasta 399 segundos y, combinado con VAD, divide grabaciones largas en intervenciones con marcas de inicio y fin en segundos, lo que facilita la generación de actas con hablantes separados por turnos.
+- Subtitulado multilingüe: gracias a las marcas de tiempo en pasos de 80 ms y a la traducción integrada, se pueden generar subtítulos en inglés a partir de audio en español, francés o alemán (o viceversa) sin un pipeline separado de traducción.
+- Atención al cliente con grabaciones telefónicas: la variante INT8 reduce el tamaño y está recomendada para CPU, lo que permite desplegar la transcripción en servidores sin GPU para analizar llamadas en inglés, español, francés o alemán.
+- Traducción de contenido audiovisual: el modelo traduce directamente el habla entre inglés y los otros tres idiomas, útil para doblaje o localización de pódcasts y vídeos sin pasar por transcripción y traducción de texto por separado.
+- Integración en aplicaciones web y edge: la exportación ONNX con soporte de WebGPU y MLX permite ejecutar ASR en navegador o en dispositivos Apple, útil para dictado y notas de voz en aplicaciones cliente.
+- Análisis de archivos de audio en pipelines de datos: la API de onnx-asr (`load_model`, `recognize`, `with_vad`) se integra en scripts de Python para procesar lotes de audio y extraer texto y timestamps de forma reproducible.
+- Accesibilidad: generación de transcripciones en tiempo casi real en CPU para vídeos y presentaciones, con control de puntuación mediante `pnc=False` cuando se necesita texto plano para indexación.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +54,42 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al ser un modelo de 180M de parámetros, en FP32 ocuparía aproximadamente 720 MB de pesos, y en INT8 alrededor de 180 MB, más overhead de activaciones y buffers.
-- GPU recomendadas: no se especifican modelos concretos; el modelo está diseñado para ejecutarse en CPU por defecto, con aceleración opcional mediante CUDA, TensorRT, WebGPU o MLX según la variante de exportación.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 1-2 GB de VRAM, aunque no se proporcionan datos concretos de compatibilidad con modelos como RTX 4090.
-- Opciones de despliegue: onnx-asr (librería principal), con soporte para ejecución en CPU y aceleración por hardware (CUDA, TensorRT, WebGPU, MLX). No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que no son aplicables a un modelo ASR ONNX.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo tiene ~180M de parámetros y el repo ocupa 2,4 GB, por lo que la variante FP32 requiere del orden de 1 GB o menos de memoria en inferencia y la INT8 aproximadamente la mitad.
+- GPU recomendadas: no se especifican modelos concretos; la model card menciona aceleración mediante CUDA, TensorRT, WebGPU y MLX según la variante de exportación.
+- Cabe en GPU de consumo: sí, por el tamaño del modelo (180M de parámetros), aunque no se detallan modelos concretos como RTX 4090.
+- Opciones de despliegue: onnx-asr (CPU por defecto; CUDA, TensorRT, WebGPU y MLX como proveedores de ejecución opcionales). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Canary 180M Flash ONNX (este) | 180M | Hasta ~400 s por segmento (16 kHz) | en, de, es, fr | CC-BY-4.0 | ONNX |
-| NVIDIA Canary 180M Flash (original) | 180M | No disponible | en, de, es, fr | CC-BY-4.0 | NeMo checkpoint |
-| Whisper (small) | 244M | 30 s por ventana | Multilingüe (99 idiomas) | MIT | Varios (incl. ONNX) |
-| Whisper (base) | 74M | 30 s por ventana | Multilingüe (99 idiomas) | MIT | Varios (incl. ONNX) |
+| Canary 180M Flash ONNX (este) | ~180M | hasta 399 s por segmento | en, de, es, fr (ASR y traducción) | CC-BY-4.0 | ONNX |
+| NVIDIA Canary 180M Flash | ~180M | hasta 399 s por segmento | en, de, es, fr (ASR y traducción) | CC-BY-4.0 | NeMo |
+| Whisper small | ~244M | 30 s por ventana | multilingüe | MIT | múltiples (incl. ONNX) |
 
-Nota: los datos de Whisper se incluyen como referencia general de modelos comparables en la categoría ASR; no se dispone de benchmarks comparativos directos en la información proporcionada. La principal ventaja de Canary 180M Flash ONNX frente a Whisper es su capacidad de traducción directa del habla (AST) y su ventana de contexto mucho mayor por segmento (hasta ~400 s frente a 30 s). Su limitación es el menor número de idiomas soportados (4 frente a 99).
+La comparación con Whisper small se ofrece a título orientativo por tamaño similar; no se dispone de datos de benchmarks en la información proporcionada para comparar rendimiento. El modelo base de NVIDIA y esta exportación comparten arquitectura y capacidades; la diferencia principal es el formato y el ecosistema de ejecución (NeMo frente a onnx-asr).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se dispone de información sobre sesgos específicos en la documentación proporcionada.
-- Riesgo de alucinación: como todo modelo generativo de ASR, puede producir transcripciones incorrectas o inventar texto en segmentos con ruido o silencio; se recomienda usar VAD para filtrar segmentos sin habla.
-- Limitaciones de contexto o idioma: solo soporta cuatro idiomas (inglés, francés, alemán, español); no cubre otros idiomas. La ventana máxima por segmento es de aproximadamente 400 segundos a 16 kHz, y la memoria disponible puede requerir segmentos más cortos. El decoder puede alcanzar su límite de tokens antes de que termine el segmento.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución; es necesario citar al autor y mantener la licencia en redistribuciones.
-- Caveats para producción: la exportación ONNX está pensada para onnx-asr; otras librerías pueden requerir conversiones adicionales. La cuantización INT8 puede degradar ligeramente la precisión frente a FP32. El rendimiento en hardware acelerado depende de la variante de exportación disponible (no todas las aceleraciones están garantizadas para todas las variantes).
+- Solo cubre cuatro idiomas (inglés, alemán, español, francés); no hay soporte para otros idiomas.
+- La traducción solo funciona entre inglés y los otros tres idiomas; no se ofrece traducción directa entre, por ejemplo, español y francés.
+- La traducción no devuelve marcas de tiempo de token.
+- Solicitar marcas de tiempo modifica el prompt del decoder y puede afectar al texto y la puntuación generados.
+- Cada segmento puede tener como máximo 399 segundos; la memoria disponible puede obligar a segmentos más cortos, y el decoder puede alcanzar su límite de tokens antes de terminar el segmento.
+- Riesgo de alucinación y errores de transcripción inherente a los modelos ASR; no se documentan sesgos específicos en la información disponible.
+- La licencia CC-BY-4.0 permite uso comercial con atribución; es necesario cumplir con los términos de atribución.
+- La variante FP16 requiere onnx-asr >= 0.14.0 y un proveedor de ejecución compatible; la disponibilidad de aceleración depende del modelo y de la variante de exportación.
+- No se han publicado benchmarks en la información disponible, por lo que no se puede evaluar su precisión frente a alternativas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/istupakov/canary-180m-flash-onnx
-- Modelo base NVIDIA Canary 180M Flash: https://huggingface.co/nvidia/canary-180m-flash
-- Librería onnx-asr (GitHub): https://github.com/istupakov/onnx-asr
-- Documentación de onnx-asr (instalación y aceleración): https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration
-- Guía de uso de onnx-asr: https://istupakov.github.io/onnx-asr/usage/
+- Modelo base: https://huggingface.co/nvidia/canary-180m-flash
+- Repositorio onnx-asr: https://github.com/istupakov/onnx-asr
+- Documentación de onnx-asr: https://istupakov.github.io/onnx-asr/
+- Guía de uso: https://istupakov.github.io/onnx-asr/usage/
 - Opciones de VAD: https://istupakov.github.io/onnx-asr/usage/#vad-voice-activity-detection
-- Guía de conversión de Canary a ONNX: https://istupakov.github.io/onnx-asr/conversion/#nvidia-nemo-canary
+- Aceleración por hardware: https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration
+- Guía de conversión de Canary: https://istupakov.github.io/onnx-asr/conversion/#nvidia-nemo-canary
+- Versión anterior: https://huggingface.co/istupakov/canary-180m-flash-onnx/tree/onnx-asr-v0.13

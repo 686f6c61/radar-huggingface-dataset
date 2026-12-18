@@ -2,49 +2,49 @@
 
 ## Resumen
 
-`staccs/Qwen4-35B-A3B-Uncensored-Qwencoin` es un repositorio de Hugging Face derivado de `OpenUncensored/Qwen4-35B-A3B-Uncensored`, un modelo de lenguaje de tipo mixture-of-experts (MoE) con capacidades de vision-lenguaje (pipeline `image-text-to-text`) y familia de arquitectura `Qwen4MoeForConditionalGeneration` (`model_type: qwen4_moe`). El autor, `staccs`, lo publica como "open bake", un estado intermedio de un proceso de modificacion de pesos que pretende incrustar circuitos ejecutables (SHA-256, QWork/1, Leanify/1) en el modelo base.
+staccs/Qwen4-35B-A3B-Uncensored-Qwencoin es un checkpoint experimental publicado en Hugging Face por el usuario staccs, derivado de OpenUncensored/Qwen4-35B-A3B-Uncensored, un modelo de mezcla de expertos (MoE) multimodal de la familia Qwen4 con vision-language y etiqueta `abliterated`. El repositorio se presenta explicitamente como un "open bake" en estado abierto: segun la propia model card, no hay ninguna construccion que haya superado la puerta de validacion (gate) y no se ha generado ningun token desde ningun checkpoint.
 
-El modelo base tiene 56.823.261.843 parametros totales segun los safetensors reales del repositorio, con un esquema MoE que en el nombre se declara como 35B-A3B (aproximadamente 35.000 millones de parametros totales y 3.000 millones activos por token, aunque la cifra real del checkpoint difiere). El repositorio ocupa 116,7 GB y solo distribuye pesos en bfloat16 (105,8 GiB en 34 archivos safetensors), sin cuantizaciones GGUF ni otros formatos.
+Aunque el nombre sugiere un modelo de 35B con 3B activos, los metadatos del Hub reportan 56.823.261.843 parametros totales en pesos y un tamano de repositorio de 116,7 GB, con safetensors en bfloat16 de 105,8 GiB repartidos en 34 ficheros. El pipeline declarado es `image-text-to-text`, la licencia es Apache 2.0 y el unico idioma listado es ingles.
 
-La relevancia de este repositorio es limitada y fundamentalmente experimental: la propia model card declara que el "bake" esta abierto, que ninguna conversion ha pasado la puerta de validacion y que no se ha generado ni un token desde los checkpoints publicados. No es un modelo listo para produccion, sino un artefacto de investigacion sobre modificacion de pesos en modelos MoE con vision.
+Su relevancia actual es limitada y de caracter mas bien documental: la model card retira explicitamente las afirmaciones de versiones anteriores sobre circuitos SHA-256, QWork/1 o Leanify/1 incrustados en los pesos, y reconoce que la fila `forward-reads-circuit` del gate esta en estado `fail`. Se trata, por tanto, de un artefacto en construccion mas que de un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capacidades de vision-lenguaje (`Qwen4MoeForConditionalGeneration`, `model_type: qwen4_moe`) |
-| Parametros totales | 56.823.261.843 (segun safetensors del repo) |
-| Parametros activos | no disponible (el nombre indica esquema A3B, sin confirmacion en la model card) |
+| Arquitectura | Qwen4MoeForConditionalGeneration (`model_type: qwen4_moe`), transformer MoE multimodal |
+| Parametros totales | 56.823.261.843 (metadatos del Hub) |
+| Parametros activos | no disponible (el nombre indica A3B, ~3B activos, no confirmado en metadatos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ninguno en este repositorio; solo bfloat16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (bfloat16), 34 archivos, 105,8 GiB |
+| Tipos de cuantizacion | ninguno en este repositorio; solo bfloat16 a precision completa |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (bfloat16, 105,8 GiB en 34 ficheros) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de mezcla de expertos (MoE) con modulo de vision, identificado por la familia `Qwen4MoeForConditionalGeneration` y el `model_type: qwen4_moe`. El modelo deriva de `OpenUncensored/Qwen4-35B-A3B-Uncensored`, que a su vez es una version "abliterated" (modificacion de pesos para eliminar el comportamiento de rechazo) del modelo Qwen4 original. La model card no aporta datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+La arquitectura corresponde a la clase `Qwen4MoeForConditionalGeneration`, un modelo de mezcla de expertos con capacidad de vision (pipeline `image-text-to-text`). El checkpoint se apoya en OpenUncensored/Qwen4-35B-A3B-Uncensored, que segun la model card fue "abliterated" por OpenUncensored, es decir, sometido a una tecnica de ablacion de direcciones de rechazo para reducir los filtros de seguridad aprendidos durante el ajuste.
 
-El repositorio en si no entrena nada: es un "bake" que intenta anadir tensores nuevos (un manifiesto de circuitos `model-qwencoin-circuits.safetensors`) sin modificar los tensores del modelo base. Segun la model card, la construccion no ha superado la puerta de validacion: la fila `forward-reads-circuit` figura como `fail`, y las filas de conformidad SHA-256, Leanify y Node estan `pending` por falta de los ficheros de conformidad correspondientes. La card tambien indica que no existe plantilla de chat upstream ni slot nativo de herramientas.
+No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica activa: la model card indica que la construccion del "bake" (la supuesta insercion de circuitos ejecutables de SHA-256, QWork/1 y Leanify/1 en los pesos) no ha superado el gate, que no existe manifiesto `qwencoin-circuits.json` y que el fichero `model-qwencoin-circuits.safetensors` que acompana al repositorio no esta cubierto por ningun manifiesto. La fila `forward-reads-circuit` figura como `fail` y la propia card afirma que "una tarjeta no hace un bake; el forward pass si".
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: capacidades heredadas del modelo base Qwen4, sin datos especificos en la model card.
-- Vision-lenguaje: el pipeline declarado es `image-text-to-text`, por lo que el modelo acepta imagenes y texto como entrada.
-- Modo "uncensored/abliterated": el modelo base ha sido modificado para reducir los rechazos de contenido.
-- Tool calling: no disponible; la model card indica que no se detecta slot nativo de herramientas upstream.
-- Agentes y razonamiento multi-paso: no disponible como capacidad verificada.
-- Multilingue: solo se declara ingles (`en`).
-- Capacidades especiales (circuitos SHA-256, Leanify, Node): declaradas como objetivo del bake, pero no verificadas; la puerta de validacion no ha pasado.
+- Generacion de texto y conversacion multimodal (entrada de imagen y texto, salida de texto) segun el pipeline declarado.
+- Razonamiento y generacion de codigo: capacidades heredadas de la familia Qwen4, no verificadas en este commit.
+- Soporte de tool calling: la model card indica que no se ha detectado plantilla de chat ni slot nativo de herramientas en el upstream (`no chat template / no native tool slot detected upstream`), por lo que no puede confirmarse.
+- Capacidades de agente y razonamiento multi-paso: no disponibles ni verificadas.
+- Multilingue: limitado a ingles segun los metadatos.
+- Modo "uncensored": el checkpoint base fue abliterated, lo que reduce los rechazos del modelo, aunque no hay evaluaciones publicadas que lo cuantifiquen.
+- Circuitos SHA-256, QWork/1 y Leanify/1: anunciados en el nombre del repositorio pero explicitamente no operativos en este commit.
 
 ## Casos de uso
 
-- Investigacion sobre modificacion de pesos en MoE: el repositorio sirve como artefacto para estudiar como anadir tensores a un modelo MoE sin alterar los existentes, util para quienes investigan tecnicas de edicion de pesos.
-- Estudio de modelos "abliterated": permite analizar el efecto de la eliminacion de rechazos en un modelo con vision, comparando con el base `OpenUncensored/Qwen4-35B-A3B-Uncensored`.
-- Experimentacion con vision-lenguaje en ingles: el pipeline `image-text-to-text` permite probar tareas de descripcion de imagenes o VQA en ingles, siempre que se cargue con transformers o vLLM en hardware con al menos 106 GiB de memoria.
-- Reproduccion de la puerta de validacion: investigadores pueden intentar completar las filas pendientes (`stock-loader`, `sha256-trace`, etc.) y generar los ficheros de conformidad que faltan.
-- Analisis de licencias y trazabilidad: util para estudiar como se documentan los linajes de modelos derivados y las obligaciones de la licencia Apache 2.0.
-- No recomendado para produccion: al no haberse generado ningun token desde los checkpoints y fallar la validacion del circuito, no es adecuado para atencion al cliente, generacion de codigo ni pipelines reales.
+- Evaluacion de tecnicas de abliteration: investigadores que estudian como la ablacion de direcciones de rechazo afecta a la utilidad y la seguridad pueden comparar este checkpoint con el base original, siempre que asuman que el commit actual no ha pasado el gate de validacion.
+- Investigacion sobre modelos MoE multimodales: el checkpoint permite inspeccionar la estructura `Qwen4MoeForConditionalGeneration` y el reparto de pesos en 34 ficheros safetensors, util para analizar el enrutado de expertos en un modelo de ~56,8B parametros totales.
+- Pruebas de carga en hardware de gran memoria: con 105,8 GiB en bfloat16, solo es viable en nodos con 128 GB o mas (por ejemplo, Strix Halo de 128 GB o GPUs de centro de datos con memoria suficiente), lo que lo convierte en un caso de prueba para pipelines de carga con transformers o vLLM.
+- Reproduccion de pipelines de "bake" de circuitos: el repositorio documenta una lista de trabajo abierta (host-forward, circuit-site, circuit-coverage, tool-slot, trace-return, conformance-sha256, conformance-leanify, conformance-node) que sirve como especificacion para quien quiera intentar completar la construccion.
+- Analisis de riesgos de modelos sin filtros: equipos de seguridad que necesiten medir el comportamiento de un modelo abliterated en tareas sensibles, con la advertencia de que no hay benchmarks publicados.
+- Docencia y auditoria de model cards: es un ejemplo claro de card que retira afirmaciones previas y documenta explicitamente que un artefacto no esta listo, util para ensenar buenas practicas de trazabilidad.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +52,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 106 GiB (105,8 GiB de pesos mas overhead).
-- No cabe en GPU de consumo: la model card indica explicitamente que no entra en 24 GB ni en 36 GB.
-- Cabe en sistemas con 128 GB de memoria unificada, como Strix Halo (segun la tabla de la model card).
-- GPU recomendadas: no disponible; por tamano, requeriria configuraciones multi-GPU de clase A100/H100 con suficiente memoria agregada.
-- Opciones de despliegue: transformers y vLLM con safetensors; no hay GGUF ni cuantizaciones en el repositorio.
-- TensorFold (ROCm, MLX, MPS): anunciado como "coming", con PRs abiertos pero sin checkpoint funcional.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: 106,0 GiB en bfloat16 (105,8 GiB de pesos mas overhead), segun la tabla de la model card.
+- GPU de 24 GB: no viable.
+- GPU de 36 GB: no viable.
+- 128 GB Strix Halo: viable segun la model card.
+- GPU recomendadas: no se especifican modelos concretos; por memoria, se requiere un nodo con al menos 128 GB de memoria unificada o VRAM.
+- Opciones de despliegue: transformers y vLLM con safetensors. No hay GGUF cuantizado en el repositorio. Los loaders para TensorFold (ROCm, MLX, MPS) estan en PRs abiertos y, segun la card, todavia no se ha generado ningun token desde ningun checkpoint.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Estado |
 |---|---|---|---|---|
-| staccs/Qwen4-35B-A3B-Uncensored-Qwencoin | 56,8B (MoE, vision) | no disponible | apache-2.0 | bake abierto, sin validar |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | no disponible | no disponible | no disponible | modelo base, abliterated |
-| Qwen4-35B-A3B (original) | ~35B (MoE) | no disponible | no disponible | modelo upstream de referencia |
+| staccs/Qwen4-35B-A3B-Uncensored-Qwencoin | 56,8B totales (activos no disponibles) | no disponible | Apache 2.0 | Bake abierto, gate no superado |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | no disponible | no disponible | no disponible | Modelo base del anterior |
+| Qwen4-35B-A3B (familia Qwen4) | ~35B segun nomenclatura | no disponible | no disponible | Referencia de familia |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
+No se dispone de datos suficientes para comparar rendimiento, contexto o disponibilidad con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- El bake no ha superado la puerta de validacion: la fila `forward-reads-circuit` falla y varias filas de conformidad estan pendientes.
-- No se ha generado ningun token desde los checkpoints publicados; el modelo no esta probado en inferencia real.
-- No hay plantilla de chat ni slot nativo de herramientas, lo que limita el uso conversacional y el tool calling.
-- Solo soporta ingles, lo que excluye uso multilingue.
-- El modelo base es "abliterated", lo que implica riesgos de contenido inapropiado y menor fiabilidad en filtros de seguridad.
-- Riesgo de alucinacion: no cuantificado, pero inherente a modelos de lenguaje sin validacion especifica.
-- La licencia Apache 2.0 permite uso comercial, pero el estado experimental del repositorio desaconseja cualquier despliegue en produccion.
-- La model card retira afirmaciones previas sobre circuitos SHA-256 y Leanify incrustados en los pesos; no deben asumirse como funcionales.
+- El checkpoint no ha superado el gate de validacion: la fila `forward-reads-circuit` esta en `fail` y no hay evidencias de conformidad SHA-256, Leanify o Node.
+- La model card retira afirmaciones de versiones anteriores sobre circuitos incrustados en los pesos; no debe asumirse que el modelo ejecute SHA-256, QWork/1 ni Leanify/1.
+- No se ha generado ningun token desde ningun checkpoint segun la propia documentacion.
+- No hay plantilla de chat ni slot nativo de herramientas en el upstream, lo que dificulta el uso conversacional directo.
+- El modelo base es abliterated: reduce los rechazos de seguridad y puede producir contenido inapropiado; no hay evaluaciones de sesgo ni de seguridad publicadas.
+- Solo soporta ingles.
+- Riesgo de alucinacion no evaluado.
+- Licencia Apache 2.0: permite uso comercial, pero el estado experimental del artefacto desaconseja su despliegue en produccion.
+- El repositorio incluye un fichero `model-qwencoin-circuits.safetensors` sin manifiesto que lo cubra, lo que anade opacidad sobre su contenido.
+- El nombre del repositorio ("Qwencoin") no debe interpretarse como una capacidad verificada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/staccs/Qwen4-35B-A3B-Uncensored-Qwencoin
+- Hugging Face: https://huggingface.co/staccs/Qwen4-35B-A3B-Uncensored-Qwencoin
 - Modelo base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4
-- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/5
-- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/6
+- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
+- Radio del autor (enlace promocional de la card): https://fullstacc.fun
+- Los resultados de busqueda web sobre "STACCS" corresponden a un juego de cartas homonimo y no guardan relacion con el modelo.

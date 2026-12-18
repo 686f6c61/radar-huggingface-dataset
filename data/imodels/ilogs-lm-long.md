@@ -2,50 +2,51 @@
 
 ## Resumen
 
-`ilogs-lm-long` es un modelo de lenguaje de 470 millones de parámetros desarrollado por imodels, derivado de Qwen3-0.6B-Base, diseñado específicamente para compresión sin pérdida de logs y texto mediante codificación aritmética. No es un modelo de generación de texto convencional: su función es estimar distribuciones de probabilidad sobre tokens para que el motor `ilogs` codifique la información con aritmética entera y garantice descompresión bit-exacta en cualquier máquina.
+ilogs-lm-long es un modelo de lenguaje de 470 millones de parametros derivado de Qwen3-0.6B-Base, desarrollado por imodels (Voyage AI) como componente central de ilogs, un compresor sin perdidas para logs y texto que combina un modelo de lenguaje pequeno con codificacion aritmetica. No es un modelo generativo al uso: su proposito es estimar distribuciones de probabilidad sobre tokens para comprimir datos, alcanzando ratios de compresion de 14,6x en su configuracion por defecto (segmentos de 16K tokens) sobre una mezcla de logs de agentes de codigo y Wikipedia.
 
-El modelo conserva 20 de las 28 capas originales de Qwen3-0.6B-Base, con hidden size de 1024, 16 cabezas de consulta y 8 de clave-valor, MLP de 3072 y embeddings atados. Se ha entrenado con quantización consciente (QAT) para operar en un formato entero propio (`ilogs-int-v3`), con pesos y activaciones int8 sobre escalas estáticas de potencias de dos y un flujo residual Q16.
+El modelo se distribuye en un formato entero propietario (ilogs-int-v3) con pesos int8 y escalas de punto fijo, disenado para que la descompresion sea bit-exacta en cualquier maquina independientemente de la GPU, el tamano de lote o el kernel utilizado. No carga en `transformers` y no esta pensado para generacion de texto. Su relevancia radica en que supera a compresores clasicos como xz o zstd por un factor de casi 3x en ratio, y a compresores basados en modelos como llama-zip en velocidad (27 minutos por GB frente a 19 dias), con licencia Apache-2.0 y solo 0,5 GB de pesos.
 
-Su relevancia actual radica en que logra ratios de compresión de 14,6x por defecto (hasta 15,0x con segmentos de 32K tokens) sobre una mezcla de logs de agentes de código y Wikipedia, superando ampliamente a compresores clásicos como xz -9e (5,3x) o zstd -19 (5,2x), aunque con tiempos de compresión y descompresión mucho mayores. El archivo de pesos ocupa 508 MB y no se carga en `transformers`.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3-0.6B-Base (20 de 28 capas) |
-| Parámetros totales | 487.399.856 (aproximadamente 470M según la model card) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 32.768 tokens (segmentos configurables de 8K, 16K o 32K) |
-| Tipos de cuantización | int8 con escalas fijas de potencias de dos (formato `ilogs-int-v3`) |
-| Idiomas soportados | multilingüe (15 idiomas en el corpus de entrenamiento) |
+| Arquitectura | Transformer derivado de Qwen3-0.6B-Base (20 de 28 capas, atencion hibrida con ventanas deslizantes) |
+| Parametros totales | 470M (487.399.856 segun metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 32.768 tokens (segmentos configurables de 8K, 16K o 32K) |
+| Tipos de cuantizacion | int8 con escalas de punto fijo (formato ilogs-int-v3); no soporta otras cuantizaciones |
+| Idiomas soportados | Multilingue (15 idiomas en el conjunto de entrenamiento) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en formato entero `ilogs-int-v3` (no compatible con transformers) |
+| Formato de pesos | Formato entero propietario ilogs-int-v3 (safetensors en el repo, 508 MB, sha256 `cd1a215bdb54b344139565221c614de83f1c803f386b36b39199604510b86a09`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-0.6B-Base y conserva 20 capas concretas (0-6, 10, 11, 16-22, 24-27). Dos capas atienden al contexto completo y el resto emplea ventanas deslizantes de 256, 1.024 o 2.048 tokens más 4 tokens de anclaje (sink tokens). Incluye un token extra de entrada (id 151669) que marca repeticiones largas, las cuales el motor copia en lugar de codificarlas. La inferencia es completamente entera: pesos y activaciones int8 con escalas estáticas, claves y valores int8, y flujo residual Q16. Esto garantiza que los bits codificados no dependan de la GPU, el tamaño de lote ni el particionado de kernels, de modo que un archivo comprimido en una máquina se descomprime en cualquier otra.
+El modelo conserva 20 de las 28 capas de Qwen3-0.6B-Base (capas 0-6, 10, 11, 16-22, 24-27), con tamano oculto de 1024, 16 cabezas de consulta y 8 de clave-valor, MLP de 3072 y embeddings atados. Dos capas atienden al contexto completo mientras el resto usa ventanas deslizantes de 256, 1.024 o 2.048 tokens mas 4 tokens sink. Incluye un token extra solo de entrada (id 151669) que marca repeticiones largas, las cuales el motor copia en lugar de codificar. Toda la inferencia, incluido softmax y la distribucion de codificacion, se ejecuta en aritmetica entera: pesos y activaciones int8 con escalas estaticas potencia de dos, claves y valores int8, y flujo residual Q16.
 
-El entrenamiento consistió en un ajuste completo de 15.000 pasos (11,9B tokens) sobre 16 H100, con 50 H100-horas totales. Se usó AdamW con learning rate 6e-5, 100 pasos de calentamiento y decaimiento coseno hasta el 10%, filas de 16.512 tokens divididas en unidades de 512 a 32.768 tokens. Se aplicó destilación de conocimiento desde un modelo `ilogs` anterior con peso 0,5 y QAT coincidente con el formato entero a lo largo de todo el proceso. El mix de datos v7 comprende 11,7B tokens de 131 fuentes públicas: 50% logs de agentes de código, 20% logs de sistema, 11% prosa (FineWeb-Edu), 8% código (Stack v2 con licencias permisivas), 6% datos estructurados y 6% prosa multilingüe (FineWeb-2). Todas las fuentes tienen licencias permisivas y se excluyeron fuentes copyleft, no comerciales y con marcas canary.
+El entrenamiento consistio en un ajuste fino completo de 15.000 pasos (11,9B tokens) en 16 H100 durante 50 H100-horas, con AdamW, tasa de aprendizaje 6e-5 con 100 pasos de calentamiento y decaimiento coseno hasta el 10%, filas de 16.512 tokens cortadas en unidades de 512 hasta 32.768 tokens, destilacion de conocimiento de un modelo ilogs anterior (peso 0,5) y entrenamiento con cuantizacion consciente (QAT) coincidente con el formato entero final. Los datos (Mix v7, 11,7B tokens de 131 fuentes publicas) se reparten en 50% logs de agentes de codigo, 20% logs de sistema, 11% prosa (FineWeb-Edu), 8% codigo (Stack v2 con licencias permisivas), 6% datos estructurados y 6% prosa multilingue en 15 idiomas (FineWeb-2).
 
 ## Capacidades
 
-- Compresión sin pérdida de logs y texto mediante codificación aritmética con estimación de probabilidades por token.
-- Modelado de secuencias largas con ventanas deslizantes y tokens de anclaje, hasta 32.768 tokens por segmento.
-- Manejo de repeticiones largas mediante un token especial que el motor copia sin codificar.
-- Inferencia entera determinista y bit-exacta entre máquinas.
-- Soporte multilingüe (15 idiomas en el corpus de entrenamiento).
-- No está diseñado para generación de texto, tool calling, razonamiento ni agentes.
+- Estimacion de distribuciones de probabilidad sobre tokens para compresion aritmetica sin perdidas.
+- Compresion y descompresion bit-exacta de logs de agentes de codigo, logs de sistema, codigo, JSON, CSV, transcripciones de chat, documentacion y prosa multilingue.
+- Manejo de repeticiones largas mediante un token especial de entrada que el motor copia sin codificar.
+- Contexto efectivo de hasta 32.768 tokens por segmento, configurable en 8K, 16K o 32K.
+- Inferencia en aritmetica entera con resultados identicos en GPU NVIDIA, GPU de Apple Silicon y CPU.
+- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo de compresion.
 
 ## Casos de uso
 
-- Compresión de logs de agentes de código en producción: el modelo está entrenado con un 50% de su corpus en trazas de agentes (OpenCode, Claude Code, Codex), lo que permite ratios de 22,4x en logs reales, muy por encima de compresores genéricos.
-- Archivado de logs de sistema (aplicación, cloud, CI, seguridad): con un 20% del entrenamiento dedicado a estas fuentes, es adecuado para reducir el almacenamiento de telemetría operativa manteniendo descompresión exacta.
-- Compresión de código fuente y datos estructurados (JSON, YAML, XML, CSV): ratios medidos de 18,1x en código, 15,9x en JSON y 11,2x en CSV sobre archivos de evaluación.
-- Almacenamiento de transcripciones de chat y documentación: ratios de 15,1x en transcripciones y 13,3x en documentación, útil para archivar conversaciones o manuales.
-- Compresión de prosa multilingüe: 8,8x en prosa multilingüe, ventajoso frente a compresores generalistas cuando se necesita preservar texto en varios idiomas.
-- Verificación de integridad y reproducibilidad: al ser la descompresión bit-exacta independiente de la máquina, sirve para archivos que deben recuperarse idénticos en entornos heterogéneos.
+- Archivado de logs de agentes de codigo en produccion: el modelo comprime trazas de OpenCode, Claude Code o Codex con ratios superiores a 22x en ficheros de logs, reduciendo el coste de almacenamiento de telemetria de agentes.
+- Compresion de logs de sistema y CI/CD: con un 20% del entrenamiento dedicado a logs de aplicacion, cloud, CI y seguridad, es adecuado para pipelines que archivan logs de infraestructura con requisitos de integridad bit-exacta.
+- Almacenamiento de codigo fuente y JSON: ratios de 18,1x en codigo y 15,9x en JSON permiten reducir repositorios de artefactos y respuestas de API archivadas.
+- Archivado de transcripciones de chat: con 15,1x en transcripciones, sirve para retener conversaciones de soporte o de agentes conversacionales con verificacion de integridad al descomprimir.
+- Repositorios de documentacion tecnica: 13,3x en documentacion, util para archivar wikis y manuales con descompresion verificable.
+- Compresion de corpus multilingues: 8,8x en prosa multilingue (15 idiomas) para datasets de investigacion que deben conservarse sin perdidas.
+- Verificacion de integridad en entornos regulados: al ser la descompresion bit-exacta en cualquier maquina, el archivo generado en un H100 se puede verificar en CPU o Apple Silicon sin diferencias.
 
 ## Benchmarks y rendimiento
+
+Resultados de compresion en un H100 con 8 nucleos de CPU sobre la mezcla de benchmark del informe de ilogs (logs de agentes de codigo ponderados 3/4, enwik8 1/4):
 
 | Compresor | Ratio | Zip por GB | Unzip por GB |
 |---|---:|---:|---:|
@@ -53,52 +54,53 @@ El entrenamiento consistió en un ajuste completo de 15.000 pasos (11,9B tokens)
 | ilogs-lm-long, segmentos de 16K (por defecto) | 14,6 | 27 min | 1,7 h |
 | ilogs-lm-long, segmentos de 8K | 14,1 | 25 min | 1,3 h |
 | ilogs-lm (modelo por defecto, 16K) | 12,7 | 8 min | 12 min |
-| llama-zip (Llama-3.1-8B) | 15,0 | 19 días | no disponible |
+| llama-zip (Llama-3.1-8B) | 15,0 | 19 dias | no disponible |
 | cmix v21 | 9,4 | 18,6 h | 17,6 h |
 | paq8px -8 | 8,7 | 4,1 h | 3,9 h |
 | xz -9e | 5,3 | 33 s | no disponible |
 | zstd -19 --long | 5,2 | 23 s | no disponible |
 
-Ratios adicionales sobre archivos fuera de entrenamiento: logs 22,4; código 18,1; JSON 15,9; transcripciones de chat 15,1; documentación 13,3; código minificado 12,1; CSV 11,2; prosa multilingüe 8,8. Tiempos medidos en una H100 con 8 núcleos de CPU.
+Ratios en ficheros retenidos de otros tipos: logs 22,4; codigo 18,1; JSON 15,9; transcripciones de chat 15,1; documentacion 13,3; codigo minificado 12,1; CSV 11,2; prosa multilingue 8,8. Todos los archivos se decodificaron exactamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 12 GB libres en GPU NVIDIA para ejecutar el motor `ilogs`.
-- GPU recomendadas: H100 (referencia de los benchmarks); no se han publicado mediciones en otras GPU.
-- GPU de consumo: no disponible; el requisito de 12 GB libres es compatible con GPUs de gama alta como RTX 4090, pero no hay datos publicados.
-- Despliegue: motor `ilogs` (paquete `pip install --pre ilogs`), con CLI `ilogs --long` y API Python `ilogs.compress`/`ilogs.decompress`. No se carga en `transformers`.
-- Requisitos del sistema: Linux, compilador de C y GPU NVIDIA.
-- Latencia y throughput: 27 min por GB para comprimir y 1,7 h por GB para descomprimir con segmentos de 16K en una H100.
+- VRAM estimada: aproximadamente 12 GB libres en GPU NVIDIA para ejecutar el motor ilogs.
+- GPU recomendadas: NVIDIA H100 (referencia de los benchmarks), cualquier GPU NVIDIA con ~12 GB libres; tambien GPU de Apple Silicon y CPU (exacta pero muy lenta).
+- Cabe en GPU de consumo: si, en tarjetas NVIDIA con al menos 12 GB de VRAM (por ejemplo RTX 3060 12GB, RTX 4070, RTX 4090).
+- Opciones de despliegue: paquete `ilogs` (pip install ilogs), CLI `ilogs --long` e interfaz Python `ilogs.compress`/`ilogs.decompress`. No usa vLLM, llama.cpp, Ollama ni TGI.
+- Requisitos de entorno: Python 3.11+ y compilador de C en Linux o macOS.
+- Latencia y throughput: 27 min por GB para comprimir y 1,7 h por GB para descomprimir con segmentos de 16K en un H100; 32 min y 2,4 h con segmentos de 32K; 25 min y 1,3 h con 8K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Ratio de compresión | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Ratio en benchmark | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ilogs-lm-long | 470M | hasta 32K tokens | 14,6x (16K) / 15,0x (32K) | Apache-2.0 | Hugging Face y pip |
-| ilogs-lm | no disponible | 16K tokens | 12,7x | Apache-2.0 | Hugging Face |
-| llama-zip (Llama-3.1-8B) | 8B | no disponible | 15,0x | licencia de Llama 3.1 | no disponible |
-| cmix v21 | no aplica (compresor clásico) | no aplica | 9,4x | no disponible | no disponible |
-| xz -9e | no aplica | no aplica | 5,3x | dominio público | disponible |
+| ilogs-lm-long | 470M | 32K tokens | 14,6 (16K) | Apache-2.0 | Hugging Face, paquete ilogs |
+| ilogs-lm | No disponible | 16K tokens | 12,7 | Apache-2.0 (segun repo) | Hugging Face (imodels/ilogs-lm) |
+| llama-zip (Llama-3.1-8B) | 8B | No disponible | 15,0 | Licencia de Llama 3.1 | No disponible como paquete |
+| cmix v21 | No es un LM | No aplica | 9,4 | No disponible | Software libre |
+| paq8px -8 | No es un LM | No aplica | 8,7 | No disponible | Software libre |
+| xz -9e | No es un LM | No aplica | 5,3 | Dominio publico | Estandar del sistema |
+| zstd -19 --long | No es un LM | No aplica | 5,2 | BSD | Estandar del sistema |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de generación de texto: no debe usarse para chat, razonamiento ni tool calling.
-- No se carga en `transformers`; requiere el motor `ilogs` y su formato entero propietario.
-- Los tiempos de compresión y descompresión son elevados (27 min y 1,7 h por GB en una H100), lo que lo hace inadecuado para compresión en línea o de baja latencia.
-- Requiere Linux, GPU NVIDIA con unos 12 GB libres y compilador de C.
-- El ratio de compresión varía notablemente según el tipo de archivo (de 22,4x en logs a 8,8x en prosa multilingüe).
-- El corpus de entrenamiento excluyó fuentes copyleft, no comerciales y con marcas canary; el comportamiento sobre ese tipo de contenido no está caracterizado.
-- Riesgo de sesgos heredados de Qwen3-0.6B-Base y de los datasets públicos empleados (FineWeb-Edu, FineWeb-2, Stack v2).
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3-0.6B-Base tiene su propia licencia que conviene revisar.
-- Solo hay 12 descargas y 1 like en el Hub; el ecosistema y la validación comunitaria son muy limitados.
+- No es un modelo generativo: no debe usarse para generacion de texto, razonamiento, codigo ni tool calling, y no carga en `transformers`.
+- El formato de pesos es propietario (ilogs-int-v3) y solo lo ejecuta el motor ilogs; no hay conversion a GGUF ni a safetensors estandar.
+- La descompresion en CPU es exacta pero muy lenta; en produccion conviene GPU NVIDIA o Apple Silicon.
+- El ratio de compresion depende del tipo de fichero: cae a 8,8x en prosa multilingue frente a 22,4x en logs.
+- La evaluacion se realizo sobre una mezcla concreta (3/4 logs de agentes, 1/4 enwik8); el rendimiento en otros dominios puede diferir.
+- El modelo se entreno con datos de licencias permisivas (Apache-2.0, MIT, CC-BY-4.0, CC0, ODC-By) y excluyo fuentes copyleft, no comerciales y con marcas canary, pero no se detallan sesgos especificos.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero errores en la estimacion de probabilidades degradarian el ratio, no la integridad (la descompresion es bit-exacta por diseno).
+- Requiere Python 3.11+ y compilador de C; no hay soporte Windows mencionado.
+- La licencia Apache-2.0 permite uso comercial, pero el motor ilogs y su soporte dependen del proyecto voyage-ai/ilogs.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/imodels/ilogs-lm-long
-- Modelo por defecto: https://huggingface.co/imodels/ilogs-lm
+- Modelo por defecto ilogs-lm: https://huggingface.co/imodels/ilogs-lm
 - Repositorio ilogs: https://github.com/voyage-ai/ilogs
-- Datos de evaluación: https://github.com/voyage-ai/ilogs/blob/main/research/compress_v1/data/benchmarks/eval_data/README.md
+- Datos de evaluacion: https://github.com/voyage-ai/ilogs/blob/main/research/compress_v1/data/benchmarks/eval_data/README.md
 - Dataset PairLogs: https://huggingface.co/datasets/zanwenfu/PairLogs
-- enwik8: https://mattmahoney.net/dc/textdata.html
-- enwik9: https://mattmahoney.net/dc/textdata.html
-- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
+- enwik8/enwik9: https://mattmahoney.net/dc/textdata.html
+- Modelo base Qwen3-0.6B-Base: https://huggingface.co/Qwen/Qwen3-0.6B-Base

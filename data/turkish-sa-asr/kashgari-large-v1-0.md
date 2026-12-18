@@ -2,11 +2,11 @@
 
 ## Resumen
 
-kashgari-large-v1.0 es un modelo de reconocimiento automatico del habla (ASR) especializado en turco, desarrollado por el colectivo turkish-sa-asr. Se trata de un ajuste fino de openai/whisper-large-v3 sobre un corpus que combina FLEURS, Common Voice 17.0 y WorldSpeech, con el objetivo de reducir la tasa de error de palabra (WER) en turco respecto al modelo base multilingue. Con 1.543 millones de parametros, hereda la arquitectura encoder-decoder transformer de Whisper y su ventana de contexto de audio de 30 segundos.
+kashgari-large-v1.0 es un modelo de reconocimiento automatico del habla (ASR) para turco, desarrollado por el usuario turkish-sa-asr. Se trata de un ajuste fino (fine-tuning) del modelo openai/whisper-large-v3, la arquitectura encoder-decoder transformer de OpenAI para transcripcion de audio, especializada exclusivamente en el idioma turco. El modelo cuenta con 1.543.490.560 parametros (aproximadamente 1.54 mil millones) y un tamano de repositorio de 7.3 GB.
 
-El modelo resulta relevante porque el turco es una lengua aglutinante con morfologia compleja, lo que penaliza los sistemas ASR multilingues genericos. Los resultados declarados por el autor sitúan el WER en el rango del 4,5 al 5,7 por ciento en los conjuntos de evaluacion, una mejora sustancial frente a lo que suele obtenerse con Whisper large-v3 sin ajuste especifico. Ademas, se distribuye con soporte para ctranslate2 y faster-whisper, lo que facilita su despliegue en produccion con inferencia acelerada.
+El modelo resuelve la tarea de transcripcion de voz a texto en turco con alta precision, segun los datos declarados por el autor: valores de WER (Word Error Rate) de 4.53 en el split test de FLEURS y 4.56 en el split validation de Common Voice 17.0. Su relevancia radica en que ofrece una alternativa especializada y afinada para turco frente al modelo base multilingue de Whisper, con soporte para despliegue mediante ctranslate2 y faster-whisper, lo que facilita su integracion en pipelines de produccion.
 
-La principal advertencia es su licencia: se publica bajo terminos de "research-evaluation" y el acceso es restringido (gated), por lo que requiere aceptar condiciones en Hugging Face y no esta pensado para uso comercial sin autorizacion explicita. El repositorio ocupa 7,3 GB y acumula 18 descargas y 5 likes en el momento de la consulta.
+Es importante destacar que el modelo tiene acceso restringido (gated) en Hugging Face y una licencia de tipo research-evaluation, lo que condiciona su uso a propositos de investigacion y evaluacion.
 
 ## Especificaciones tecnicas
 
@@ -14,88 +14,85 @@ La principal advertencia es su licencia: se publica bajo terminos de "research-e
 |---|---|
 | Arquitectura | Whisper (encoder-decoder transformer) |
 | Parametros totales | 1.543.490.560 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventana de audio de 30 segundos (heredada de Whisper) |
-| Tipos de cuantizacion | no disponible (compatible con ctranslate2/faster-whisper, que admiten int8 y float16) |
-| Idiomas soportados | turco (tr) |
-| Licencia | research-evaluation (acceso restringido) |
-| Formato de pesos | safetensors; compatible con ctranslate2 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 segundos propia de Whisper) |
+| Tipos de cuantizacion | no disponible (soporte via ctranslate2/faster-whisper) |
+| Idiomas soportados | tr (turco) |
+| Licencia | research-evaluation (research-only) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de openai/whisper-large-v3, un transformer encoder-decoder con atencion multitarea que procesa espectrogramas de mel de 30 segundos y genera transcripciones autorregresivamente. El ajuste fino se realizo sobre un dataset compuesto por google/fleurs (tr_tr), mozilla-foundation/common_voice_17_0 (tr) y disco-eth/WorldSpeech, segun declara la model card. No se especifica en la informacion disponible el numero exacto de tokens de audio, la composicion porcentual del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo se basa en la arquitectura Whisper large-v3 de OpenAI, un transformer encoder-decoder disenado para reconocimiento automatico del habla. El encoder procesa la representacion mel-espectrograma del audio y el decoder genera la transcripcion token a token. El modelo base openai/whisper-large-v3 fue entrenado por OpenAI con datos multilingues a gran escala; kashgari-large-v1.0 es un ajuste fino de ese modelo base orientado exclusivamente al turco.
 
-La innovacion practica del modelo reside en su empaquetado para CTranslate2 y faster-whisper, lo que permite decodificacion con cuantizacion int8 y un throughput notablemente superior al de transformers puro. La model card menciona una normalizacion de texto propia para el calculo del WER, denominada "tr-norm-v1", que probablemente unifica variantes ortograficas y puntuacion del turco para hacer comparable la metrica. No se detallan tecnicas de decodificacion especulativa ni attention linear.
+Los datos de entrenamiento declarados en los metadatos incluyen los conjuntos google/fleurs (configuracion tr_tr), mozilla-foundation/common_voice_17_0 (configuracion tr) y disco-eth/WorldSpeech. No se dispone de informacion detallada sobre el numero total de tokens, la composicion exacta del dataset de ajuste fino, ni sobre el uso de tecnicas de RLHF o DPO. El modelo esta preparado para su conversion a ctranslate2 y su uso con faster-whisper, lo que indica compatibilidad con flujos de inferencia optimizados.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en turco, incluyendo habla espontanea y lectura de textos.
-- Reconocimiento robusto en dominios formales (sesiones parlamentarias de WorldSpeech) y en corpus de lectura (FLEURS, Common Voice).
+- Transcripcion de voz a texto (ASR) en turco.
+- Reconocimiento de audio con la ventana estandar de Whisper (segmentos de hasta 30 segundos).
 - Compatibilidad con el pipeline automatic-speech-recognition de transformers.
-- Exportacion a CTranslate2 para inferencia con faster-whisper.
-- Manejo de audio de hasta 30 segundos por segmento, con posibilidad de chunking para audios mas largos.
-- No dispone de capacidades de vision, audio generativo, tool calling ni razonamiento multi-paso: es un modelo puramente ASR.
-- Capacidad multilingue limitada exclusivamente al turco; no se declaran otros idiomas.
+- Soporte de despliegue mediante ctranslate2 y faster-whisper para inferencia acelerada.
+- Compatibilidad con endpoints de Hugging Face (endpoints_compatible).
+- No se declaran capacidades de vision, audio generativo, tool calling, agentes ni modo de razonamiento (thinking mode).
 
 ## Casos de uso
 
-- Transcripcion de reuniones y actas corporativas en turco: el modelo puede procesar segmentos de 30 segundos y concatenarse para reuniones completas, con WER declarado por debajo del 6 por ciento en habla formal.
-- Subtitulado automatico de contenido audiovisual turco: la exportacion a faster-whisper permite generar subtitulos en tiempo casi real con cuantizacion int8 en GPU de gama media.
-- Atencion al cliente basada en voz: integrado en un pipeline de ASR previo a un LLM, transcribe llamadas en turco para su analisis y enrutamiento posterior.
-- Investigacion linguistica y sociolinguistica: la disponibilidad sobre Common Voice y FLEURS facilita la comparacion de variedades del turco y la evaluacion de sesgos dialectales.
-- Accesibilidad: generacion de transcripciones para personas con discapacidad auditiva en entornos de habla turca.
-- Analisis de sesiones parlamentarias y debates publicos: el modelo se evaluo especificamente sobre WorldSpeech, lo que lo hace adecuado para transcripcion de discurso politico formal.
-- Preprocesamiento para datasets de voz: puede usarse para transcribir grandes volumenes de audio turco antes de entrenar otros modelos.
+- Transcripcion de reuniones y actas en turco: el modelo puede convertir grabaciones de reuniones en texto para generar actas automaticas, aprovechando su WER de 4.53 en FLEURS test y su integracion con faster-whisper para procesar lotes de audio de forma eficiente.
+- Subtitulado y transcripcion de contenido audiovisual turco: util para generar subtitulos en plataformas de video o archivos de medios, con la ventaja de un ajuste especifico al turco que reduce errores frente al modelo multilingue base.
+- Sistemas de atencion al cliente por voz: integracion en IVR o call centers para transcribir llamadas en turco y alimentar sistemas de analisis de calidad o busqueda de texto en grabaciones.
+- Documentacion clinica o legal dictada: transcripcion de notas dictadas por profesionales turcohablantes, donde el bajo WER en dominios formales (Common Voice y sesiones parlamentarias de WorldSpeech) resulta relevante.
+- Accesibilidad y dictado por voz: implementacion en aplicaciones de escritorio o moviles que permitan dictar texto en turco, usando la API de transformers o faster-whisper en local.
+- Analisis de discurso parlamentario y medios: el modelo fue evaluado en sesiones parlamentarias de WorldSpeech (WER 5.67), lo que lo hace adecuado para investigacion en ciencias sociales y analisis de discurso politico en turco.
+- Pipeline de datos para entrenamiento de modelos de lenguaje en turco: transcripcion masiva de audio para construir corpus de texto turco, aprovechando el soporte de ctranslate2 para procesamiento por lotes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente), metrica WER con normalizacion "tr-norm-v1":
+Resultados declarados por el autor del modelo (no verificados):
 
-| Dataset | Config | Split | WER (%) |
-|---|---|---|---|
-| FLEURS | tr_tr | validation | 5,27 |
-| FLEURS | tr_tr | test | 4,53 |
-| Common Voice 17.0 | tr | validation | 4,56 |
-| WorldSpeech (5 sesiones parlamentarias reservadas) | tr_tr | dev | 5,67 |
+| Dataset | Config | Split | Metrica | Valor |
+|---|---|---|---|---|
+| google/fleurs | tr_tr | validation | WER (tr-norm-v1) | 5.27 |
+| google/fleurs | tr_tr | test | WER (tr-norm-v1) | 4.53 |
+| mozilla-foundation/common_voice_17_0 | tr | validation | WER (tr-norm-v1) | 4.56 |
+| disco-eth/WorldSpeech (5 sesiones parlamentarias held-out) | tr_tr | dev | WER (tr-norm-v1) | 5.67 |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos ni metricas adicionales (CER, RTF, latencia).
+No se han publicado en la informacion disponible resultados comparativos frente a otros modelos en estos mismos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float16: aproximadamente 3-4 GB para los pesos del modelo (1,54 mil millones de parametros a 2 bytes por parametro), mas overhead de activaciones y buffers de audio.
-- VRAM estimada en int8 (ctranslate2): en torno a 1,6-2,5 GB, lo que permite ejecucion en GPU consumer de gama media.
-- GPU recomendadas: NVIDIA RTX 3060/4060 o superiores para uso en tiempo real; A100/H100 para procesamiento por lotes a gran escala.
-- Cabe en GPU consumer: si, en modelos con 6 GB o mas de VRAM, e incluso en CPU con ctranslate2 int8 a velocidades moderadas.
-- Opciones de despliegue: transformers, CTranslate2, faster-whisper; no se declara soporte explicito para vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 1.54 mil millones de parametros, en precision completa (fp32) se requeririan aproximadamente 6.2 GB solo para pesos, y en fp16 alrededor de 3.1 GB, mas memoria para activaciones y buffers de audio.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, el modelo es compatible con GPU de consumo como RTX 3090 o RTX 4090 en fp16, y con GPU de datacenter como A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: si, previsiblemente en GPU con 8 GB o mas de VRAM en fp16, aunque no se declara un requisito minimo oficial.
+- Opciones de despliegue: transformers (pipeline automatic-speech-recognition), ctranslate2, faster-whisper, y endpoints de Hugging Face (endpoints_compatible).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto audio | Rendimiento (turco) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kashgari-large-v1.0 | 1.543 M | 30 s | turco | research-evaluation (gated) | Hugging Face, restringido |
-| openai/whisper-large-v3 | 1.550 M | 30 s | multilingue (99 idiomas) | MIT (open source) | Abierto |
-| whisper-large-v3-turbo | 809 M | 30 s | multilingue | MIT | Abierto |
+| kashgari-large-v1.0 | 1.543.490.560 | 30 s (Whisper) | WER 4.53 FLEURS test; 4.56 CV17 val | research-evaluation | Gated en Hugging Face |
+| openai/whisper-large-v3 | ~1.55 mil millones | 30 s | no disponible en la informacion | MIT (modelo base) | Publico en Hugging Face |
+| Otros modelos ASR en turco | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Frente a whisper-large-v3, kashgari-large-v1.0 ofrece presumiblemente mejor WER en turco a costa de perder cobertura multilingue y quedar restringido a investigacion. whisper-large-v3-turbo es mas ligero y rapido, pero no esta especializado en turco. No se dispone de datos de WER comparables de estos modelos en la informacion proporcionada.
+El modelo base openai/whisper-large-v3 sirve como referencia arquitectonica directa, pero no se dispone de sus cifras de WER en turco en la informacion proporcionada para una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia "research-evaluation": no se autoriza el uso comercial sin permiso explicito del autor; el acceso es gated y requiere aceptar condiciones.
-- Sesgos potenciales derivados de los corpus de entrenamiento (Common Voice, FLEURS y WorldSpeech), que pueden sobrerrepresentar determinados registros y acentos.
-- Riesgo de alucinacion en audio con ruido, silencios largos o musica, comportamiento comun en la familia Whisper.
-- Limitacion a un unico idioma: no transcribe correctamente otras lenguas y puede forzar salidas en turco ante audio extranjero.
-- Ventana de audio fija de 30 segundos; audios mas largos requieren segmentacion manual o mediante pipeline.
-- Los resultados de WER son declarados por el autor y no han sido verificados de forma independiente.
-- No se documentan en la informacion disponible el volumen de datos de entrenamiento ni posibles tecnicas de mitigacion de sesgos.
+- Licencia research-evaluation: el uso comercial no esta permitido sin autorizacion; el modelo esta etiquetado como research-only.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar los pesos.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: como todo modelo ASR basado en Whisper, puede generar transcripciones plausibles pero incorrectas en audio ruidoso o con acentos no representados en el entrenamiento; no se aportan datos especificos.
+- Limitaciones de contexto: la ventana de audio estandar de Whisper es de 30 segundos por segmento; audios mas largos requieren segmentacion.
+- Limitaciones de idioma: el modelo esta afinado exclusivamente para turco (codigo tr); no se declara soporte para otros idiomas.
+- Caveat para produccion: los resultados de benchmarks son declarados por el autor y no estan verificados (verified: false); deben validarse en el dominio de despliegue antes de usar en produccion.
+- No se dispone de informacion sobre cuantizaciones oficiales ni requisitos minimos de hardware declarados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/turkish-sa-asr/kashgari-large-v1.0
+- Hugging Face: https://huggingface.co/turkish-sa-asr/kashgari-large-v1.0
 - Modelo base: https://huggingface.co/openai/whisper-large-v3
-- Paper de referencia (arxiv:2605.09167): https://arxiv.org/abs/2605.09167
+- Paper referenciado (arxiv:2605.09167): https://arxiv.org/abs/2605.09167
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
 - Dataset Common Voice 17.0: https://huggingface.co/datasets/mozilla-foundation/common_voice_17_0
 - Dataset WorldSpeech: https://huggingface.co/datasets/disco-eth/WorldSpeech
-- CTranslate2: https://github.com/OpenNMT/CTranslate2
-- faster-whisper: https://github.com/SYSTRAN/faster-whisper

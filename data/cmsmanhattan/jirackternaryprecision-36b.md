@@ -2,49 +2,56 @@
 
 ## Resumen
 
-JiRackTernaryPrecision-36B es un modelo de lenguaje de tipo transformer derivado de CMSManhattan/JiRackUltra_32b, publicado por el usuario CMSManhattan en Hugging Face. Su rasgo definitorio es el uso de cuantizacion ternaria (pesos de 1,58 bits, en la linea de BitNet), una tecnica que reduce drasticamente el espacio de almacenamiento y el coste computacional de la inferencia a cambio de una perdida de precision controlada. El modelo declara 35.783.775.232 parametros totales en sus pesos safetensors, lo que justifica la denominacion comercial de 36B.
+JiRackTernaryPrecision-36B es un modelo de generacion de texto de 35.783.775.232 parametros (aproximadamente 35,8B) publicado por el usuario CMSManhattan en Hugging Face. Se presenta como una variante cuantizada en precision ternaria (1,58 bits) del modelo base CMSManhattan/JiRackUltra_32b, con pesos distribuidos en formato GGUF y safetensors y etiquetado para su uso con llama.cpp. La model card lo orienta a generacion de texto, conversacion, codigo, function calling, uso de herramientas, agentes y robotica.
 
-El modelo se distribuye en dos formatos: safetensors (pesos completos) y GGUF (orientado a llama.cpp), y esta etiquetado para casos de uso de generacion de texto, function calling, uso de herramientas, agentes, programacion y robotica. La ficha de Hugging Face no incluye informacion sobre la longitud de contexto, los idiomas soportados ni los datos de entrenamiento, por lo que buena parte de las especificaciones tecnicas queda como no disponible.
+El modelo resulta relevante por su enfoque de cuantizacion extrema (ternaria, 1,58 bits), una linea de trabajo inspirada en BitNet que busca reducir de forma drastica el coste de memoria y computo en inferencia manteniendo un numero elevado de parametros. El repositorio ocupa 158,4 GB y el acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es "jirack-proprietary" (etiqueta `license:other`), lo que condiciona su uso comercial.
 
-Es relevante ahora porque combina dos tendencias activas en el ecosistema open source: la cuantizacion extrema tipo BitNet para abaratar el despliegue y el enfasis en capacidades agenticas (tool use, function calling). No obstante, su licencia propietaria (jirack-proprietary) y el acceso restringido condicionan seriamente su adopcion en produccion.
+La informacion publica disponible es escasa: no se detallan idiomas soportados, datos de entrenamiento ni resultados de benchmarks, por lo que esta ficha marca explicitamente como "no disponible" todo aquello que no consta en los metadatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen2, segun tags) con cuantizacion ternaria |
-| Parametros totales | 35.783.775.232 |
-| Parametros activos | no disponible (no se declara como MoE) |
+| Arquitectura | no disponible (etiqueta `qwen2`, lo que sugiere una arquitectura de tipo transformer basada en Qwen2; no confirmado en la informacion) |
+| Parametros totales | 35.783.775.232 (aproximadamente 35,8B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Ternaria (1,58 bits); pesos safetensors y GGUF |
-| Idiomas soportados | no disponible (tag de idioma: en) |
-| Licencia | jirack-proprietary (licencia propietaria, acceso restringido) |
-| Formato de pesos | safetensors y GGUF |
+| Tipos de cuantizacion | Ternaria (1,58 bits) segun las etiquetas; pesos en GGUF y safetensors |
+| Idiomas soportados | no disponible (la etiqueta `en` aparece en los tags del Hub) |
+| Licencia | jirack-proprietary (`license:other`) |
+| Formato de pesos | GGUF y safetensors |
+| Modelo base | CMSManhattan/JiRackUltra_32b |
+| Tamano del repositorio | 158,4 GB |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Libreria | gguf |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la familia Qwen2, segun las etiquetas del repositorio, y aplica una cuantizacion ternaria de 1,58 bits, en la estela de BitNet. Esta aproximacion representa los pesos con tres valores posibles, lo que reduce el tamano del modelo y permite operaciones de multiplicacion-acumulacion mas baratas en hardware compatible. El repositorio incluye tanto los pesos safetensors como una version GGUF para su uso con llama.cpp.
+Los metadatos del Hub incluyen la etiqueta `qwen2`, lo que apunta a una arquitectura transformer de la familia Qwen2 como base estructural, aunque la model card no proporciona una descripcion tecnica detallada. El modelo se deriva de CMSManhattan/JiRackUltra_32b mediante un proceso de cuantizacion a precision ternaria (1,58 bits), una tecnica asociada a la familia BitNet que representa los pesos con valores ternarios y reduce el ancho de bit efectivo por parametro.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla si la cuantizacion ternaria se aplico mediante entrenamiento desde cero (como en BitNet) o mediante cuantizacion post-entrenamiento sobre el modelo base JiRackUltra_32b; esta distincion es critica para el rendimiento real y no aparece documentada. El modelo base declarado, CMSManhattan/JiRackUltra_32b, sugiere una adaptacion o destilacion sobre una variante previa del mismo autor.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones concretas de inferencia (decodificacion especulativa, atencion lineal, kernels especificos). Tampoco se documenta si la cuantizacion ternaria se aplico mediante entrenamiento cuantizacion-consciente (QAT) o como post-entrenamiento. Todos estos puntos deben considerarse "no disponibles" a partir de la informacion publicada.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de proposito general.
-- Razonamiento y respuesta a instrucciones (pipeline text-generation).
-- Programacion y generacion de codigo (tag coding).
-- Function calling y uso de herramientas (tags function-calling, tool-use).
-- Soporte para flujos agenticos y razonamiento multi-paso (tag agents).
-- Aplicaciones de robotica (tag robotics), aunque sin detalles tecnicos.
-- Capacidades multilingues: no disponible; el unico idioma declarado es ingles (en).
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
+- Generacion y asistencia en codigo (tag `coding`).
+- Function calling y tool use (tags `function-calling`, `tool-use`).
+- Soporte para flujos de agentes (tag `agents`).
+- Aplicaciones orientadas a robotica (tag `robotics`).
+- Compatibilidad declarada con llama.cpp (tag `llama.cpp`) y con endpoints compatibles (`endpoints_compatible`).
+- Capacidades multilingues: no disponible; la unica referencia a idioma es la etiqueta `en`.
+- Modo de razonamiento extendido (etiquetas think), vision o audio: no disponible.
 
 ## Casos de uso
 
-- Agentes autonomos con tool calling: el modelo esta etiquetado explicitamente para function calling y agents, por lo que puede integrarse en orquestadores que requieran invocar APIs externas y encadenar pasos.
-- Asistentes de programacion: su tag coding permite usarlo en entornos de autocompletado o generacion de fragmentos de codigo, aunque la falta de datos de benchmark impide garantizar calidad en produccion.
-- Despliegue en hardware limitado: la cuantizacion ternaria de 1,58 bits y el formato GGUF permiten ejecutar el modelo con llama.cpp en equipos donde un modelo de 36B en FP16 no cabria, reduciendo el coste de memoria.
-- Prototipado de pipelines agenticos: util para equipos que quieran experimentar con modelos cuantizados extremos en flujos de razonamiento multi-paso antes de comprometerse con una solucion comercial.
-- Robotica e integracion con sistemas fisicos: el tag robotics sugiere su uso en capas de planificacion o interpretacion de instrucciones, aunque no hay documentacion que lo respalde.
-- Investigacion sobre cuantizacion ternaria: sirve como objeto de estudio para comparar el impacto de la cuantizacion de 1,58 bits frente a alternativas de 4 u 8 bits en tareas de codigo y agentes.
+- Asistente conversacional autoalojado: el modelo puede gestionar dialogos multi-turno en despliegues locales con llama.cpp, aprovechando la cuantizacion ternaria para reducir el consumo de memoria frente a un modelo de 35,8B en precision completa.
+- Agente con uso de herramientas: gracias a las etiquetas de function calling y tool use, puede integrarse en pipelines donde el modelo decide que funcion invocar y con que argumentos, por ejemplo en automatizacion de tareas internas.
+- Asistencia en programacion: puede emplearse como copiloto de codigo en entornos de desarrollo, generando fragmentos y explicaciones, siempre que la licencia propietaria lo permita en el contexto de uso previsto.
+- Automatizacion de flujos multi-paso: el tag `agents` sugiere su uso en cadenas de razonamiento con varias llamadas a herramientas, adecuado para orquestacion de tareas administrativas o de extraccion de datos.
+- Robotica y control de alto nivel: el tag `robotics` indica un posible uso en generacion de instrucciones o planes para sistemas roboticos, aunque no se documentan interfaces ni resultados concretos.
+- Evaluacion de tecnicas de cuantizacion ternaria: investigadores interesados en BitNet y precision 1,58 bits pueden usar el modelo como caso de estudio para medir el impacto de la cuantizacion extrema en tareas de codigo y tool calling.
+- Despliegue en entornos con memoria limitada: la combinacion de GGUF y cuantizacion ternaria facilita probar un modelo de ~35,8B en hardware donde un modelo equivalente en FP16 no cabria, sujeto a las restricciones de acceso y licencia.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +59,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Con 35.783.775.232 parametros y pesos ternarios de 1,58 bits, el peso teorico seria de aproximadamente 7 GB, pero el repo ocupa 158,4 GB, lo que sugiere que incluye pesos en otros formatos o precisiones; no se puede confirmar el consumo real de inferencia.
-- GPU recomendadas: no disponible. La cuantizacion ternaria apunta a despliegues economicos, pero no hay datos de compatibilidad con A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: no confirmado; el formato GGUF sugiere que podria ejecutarse via llama.cpp en CPU o GPU de consumo, pero sin cifras verificables.
-- Opciones de despliegue: llama.cpp (por el formato GGUF) y potencialmente otros runners compatibles con GGUF; vLLM o TGI no estan confirmados.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia teorica, un modelo de 35,8B en precision ternaria (1,58 bits) requeriria del orden de 7-8 GB solo para pesos, mas overhead de KV cache y runtime; esta cifra es una estimacion orientativa y no un dato publicado.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; la etiqueta `llama.cpp` sugiere que podria ejecutarse en equipos de consumo con suficiente memoria, pero no hay datos verificados.
+- Opciones de despliegue: llama.cpp (tag explicito), GGUF como formato de pesos y `endpoints_compatible` para endpoints compatibles. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JiRackTernaryPrecision-36B | 35,78B | no disponible | Ternaria 1,58 bits | jirack-proprietary | Restringida (gated) |
-| BitNet b1.58 (Microsoft) | ~3B (variantes publicadas) | no disponible | Ternaria 1,58 bits | MIT (investigacion) | Publica |
-| Qwen2.5-32B | 32,5B | 128K (segun version) | FP16, GPTQ, AWQ, GGUF | Apache 2.0 | Publica |
+| JiRackTernaryPrecision-36B | ~35,8B | no disponible | Ternaria (1,58 bits), GGUF y safetensors | jirack-proprietary (gated) | Hugging Face, acceso restringido |
+| CMSManhattan/JiRackUltra_32b (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| BitNet b1.58 (familia de referencia) | variable | no disponible | Ternaria (1,58 bits) | no disponible en esta ficha | Publicaciones y repositorios asociados |
 
-La comparacion es orientativa: no hay datos de rendimiento del modelo JiRack que permitan una confrontacion cuantitativa con BitNet o con la familia Qwen2.5, de la que deriva arquitectonicamente.
+No se dispone de datos suficientes para comparar rendimiento, contexto o calidad frente a alternativas concretas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que limita su uso y su reproducibilidad.
-- Licencia propietaria (jirack-proprietary): no se garantiza el uso comercial; es imprescindible revisar los terminos antes de cualquier despliegue en produccion.
-- Ausencia total de benchmarks: no hay evidencia publica de calidad en MMLU, HumanEval, GSM8K ni tareas agenticas.
-- Falta de documentacion sobre el entrenamiento: se desconoce si la cuantizacion ternaria se entreno desde cero o se aplico post-entrenamiento, lo que afecta a la fiabilidad esperada.
-- Riesgo de alucinacion: inherente a los modelos generativos y agravado por la falta de evaluaciones publicadas.
-- Idiomas: solo se declara ingles; el rendimiento en castellano no esta documentado.
-- Contexto desconocido: sin ventana de contexto declarada, no se puede planificar su uso en tareas de contexto largo.
-- Comunidad muy reducida (29 descargas, 0 likes): escasa validacion externa y soporte limitado.
+- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face antes de la descarga.
+- Licencia propietaria ("jirack-proprietary", `license:other`): el uso comercial y la redistribucion estan sujetos a los terminos del autor, que no se detallan en la informacion disponible.
+- Repositorio de gran tamano (158,4 GB): el almacenamiento y la descarga requieren recursos considerables.
+- Ausencia de benchmarks: no hay evidencia publicada de calidad en MMLU, HumanEval, GSM8K ni en tareas de tool calling, por lo que el rendimiento real es desconocido.
+- Riesgo de alucinacion: no evaluado ni documentado.
+- Idiomas: solo se referencia `en` en las etiquetas; el soporte multilingue no esta confirmado.
+- Longitud de contexto desconocida: limita la planificacion de casos de uso con contexto largo.
+- La cuantizacion ternaria puede degradar tareas sensibles a la precision numerica (matematicas, codigo complejo); no hay datos que lo confirmen ni lo descarten.
+- No se especifican sesgos conocidos ni limitaciones de seguridad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CMSManhattan/JiRackTernaryPrecision-36B
 - Modelo base: https://huggingface.co/CMSManhattan/JiRackUltra_32b
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

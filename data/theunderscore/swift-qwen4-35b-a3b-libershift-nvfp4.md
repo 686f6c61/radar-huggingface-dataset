@@ -2,88 +2,82 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-LiberShift-NVFP4 es una cuantización NVFP4 del modelo akumaburn/Swift-Qwen4-35B-A3B-LiberShift, un fine-tune de la familia Qwen4-35B-A3B con arquitectura MoE (Mezcla de Expertos) y capacidad multimodal de imagen-texto a texto. El modelo original parte de una arquitectura qwen4_moe con aproximadamente 42.730 millones de parámetros totales y 3.000 millones de parámetros activos por token, según los metadatos del Hub y la nomenclatura A3B del identificador.
+Swift-Qwen4-35B-A3B-LiberShift-NVFP4 es una cuantizacion en precision mixta NVFP4/FP8 del modelo akumaburn/Swift-Qwen4-35B-A3B-LiberShift, un finetune de tipo MoE de la familia Qwen4 con 35B de parametros totales y 3B activos por token (segun la nomenclatura A3B del identificador). El autor de la cuantizacion es TheUnderscore y el modelo base es un finetune "abliterated" y "uncensored" con arquitectura MoE multimodal (pipeline image-text-to-text). La cuantizacion reduce el checkpoint BF16 original de 114,1 GB a 47,4 GB manteniendo en BF16 las capas de atencion, embeddings, normas, lm_head, MTP y hyper-connections.
 
-La relevancia de esta versión radica en la cuantización NVFP4 realizada con nvidia-modelopt 0.48.0, que reduce el checkpoint original de 114,1 GB en BF16 a 47,4 GB en NVFP4 (el repositorio ocupa 46,9 GB). El esquema de cuantización es byte a byte equivalente al utilizado por RadixArk/Venus en sus releases de Qwen4-35B-A3B, lo que garantiza interoperabilidad numérica. Además, el modelo incorpora características de la variante LiberShift: está abliterado (sin rechazos) y sin censura, con soporte de MTP (multi-token prediction) y una tabla n-gram (PLE/Engram) de aproximadamente 20 GB.
-
-Está orientado a despliegue en GPUs Volta (SM70) mediante 1Cat-vLLM, lo que lo convierte en una opción específica para hardware profesional más antiguo que no dispone de las rutas de cuantización nativas de las arquitecturas más recientes.
+El interes practico de esta version es que hace viable ejecutar un MoE de 35B en hardware SM70 (V100) mediante 2x V100-16GB con tensor parallelism 2, usando el runtime ReVolta, que soporta la configuracion `modelopt_mixed` que vLLM estandar no puede cargar en SM70. La tabla n-gram (PLE/Engram), de aproximadamente 20 GB, se fija en RAM del host y el KV cache largo se gestiona con offloading a host. Es una ficha orientada a despliegues de inferencia en GPU de generacion anterior con requisitos de memoria muy ajustados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (qwen4_moe), transformer con MTP y tabla n-gram (PLE/Engram) |
-| Parametros totales | 42.730.400.403 (~42,7 mil millones) |
-| Parametros activos | ~3.000 millones (según nomenclatura A3B) |
-| Longitud de contexto | no disponible (el ejemplo de uso emplea max_model_len=8192) |
-| Tipos de cuantizacion | NVFP4 (expertos MoE, grupo 16), FP8 E4M3 per-tensor (tabla n-gram), BF16 (atención, embeddings, normas, lm_head, MTP) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (cuantización NVFP4/FP8/BF16 mixta) |
+| Arquitectura | MoE transformer (qwen4_moe) multimodal image-text-to-text, con MTP y hyper-connections |
+| Parametros totales | 35B (segun nomenclatura del identificador; recuento sin verificar) |
+| Parametros activos | 3B (segun nomenclatura A3B) |
+| Longitud de contexto | Hasta 131072 tokens en la configuracion de ejemplo (`--max-model-len 131072`) |
+| Tipos de cuantizacion | NVFP4 (float4, grupo 16) en expertos MoE; FP8 E4M3 per-tensor en tabla n-gram; BF16 en atencion, embeddings, normas, lm_head, MTP y hyper-connections |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repo transformers, 46,9 GB) con `hf_quant_config.json` y `quantization_config` en `config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de mezcla de expertos (MoE) de la familia Qwen4, con 42.730 millones de parámetros totales y aproximadamente 3.000 millones activos por token. Incluye componentes específicos como MTP (multi-token prediction) con sus propios expertos, hyper-connections y una tabla n-gram (PLE/Engram) que representa unos 20 GB del payload total. La cuantización NVFP4 se aplicó con nvidia-modelopt 0.48.0 usando cuantizadores de tensor (NVFP4QTensor.quantize y FP8QTensor.quantize), con escalado basado en amax y sin datos (data-free), en streaming por CPU y procesando un experto cada vez.
+El modelo base es un finetune de Qwen4-35B-A3B, una arquitectura MoE con 35B parametros totales y 3B activos. Incluye mecanismos adicionales como MTP (multi-token prediction, usado aqui para decodificacion especulativa con 3 tokens), hyper-connections y una tabla n-gram (PLE/Engram) de aproximadamente 20 GB que actua como memoria de n-gramas. El finetune de origen esta marcado como "abliterated" y "uncensored", lo que implica que se han eliminado o reducido los mecanismos de rechazo del modelo original.
 
-El esquema de cuantización aplica NVFP4 con grupo de tamaño 16 a los expertos MoE (gate_proj y up_proj fusionados, y down_proj), FP8 E4M3 por tensor a la tabla n-gram, y mantiene en BF16 la atención, embeddings, normas, lm_head, MTP (incluidos sus expertos) y hyper-connections. El factor de escala de pesos se deriva de amax / (6 * 448) y el input_scale se fija en 1.0. No fue necesario fusionar LoRA porque la fuente ya era un checkpoint BF16 de Hugging Face. El modelo base es un fine-tune de Qwen4-35B-A3B con la variante LiberShift, que añade abliteración (eliminación de mecanismos de rechazo) y ausencia de censura.
+La cuantizacion se realizo con `nvidia-modelopt` 0.48.0 mediante cuantizadores de tensor (`NVFP4QTensor.quantize` y `FP8QTensor.quantize`), con metodo amax-based y data-free, en streaming por CPU y un experto cada vez. Los expertos MoE se cuantizan en NVFP4 con grupo 16; las proyecciones gate_proj y up_proj de cada experto se fusionan en un unico tensor para compartir una escala global (`amax / (6 * 448)`), requisito del camino skinny MoE de ReVolta en SM70. Los expertos de MTP permanecen en BF16, igual que la lista de exclusion de 248 modulos. El esquema es numericamente equivalente al usado por RadixArk/Venus en sus releases de Qwen4-35B-A3B. No se realizo merge de LoRA porque la fuente ya era un checkpoint BF16 de Hugging Face.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso.
-- Procesamiento multimodal de imagen-texto a texto (pipeline image-text-to-text).
-- Capacidad de predicción multi-token (MTP) para acelerar la decodificación.
-- Modelo abliterado y sin censura (uncensored): no aplica rechazos por defecto en contenido sensible.
-- Soporte de tabla n-gram (PLE/Engram) para memoria asociativa de secuencias.
-- Compatible con endpoints de Hugging Face (tag endpoints_compatible).
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento multimodal (entrada de imagen y texto, pipeline image-text-to-text).
+- Generacion de codigo y matematicas (capacidades heredadas de la familia Qwen4; no se detallan en la model card).
+- Decodificacion especulativa mediante MTP con 3 tokens especulativos.
+- Contexto largo de hasta 131072 tokens con gestion de KV cache en host.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Comportamiento "uncensored"/"abliterated": el finetune de origen reduce los rechazos del modelo base.
 
 ## Casos de uso
 
-- Despliegue en GPUs Volta (SM70): el modelo está específicamente optimizado para rutas MoE fusionadas en SM70 mediante 1Cat-vLLM, lo que permite ejecutar un MoE de 42,7 mil millones de parámetros en hardware profesional más antiguo (por ejemplo, V100) con cuantización NVFP4.
-- Inferencia multimodal en producción: al ser un modelo image-text-to-text, puede procesar imágenes junto con texto para tareas de descripción, extracción de información o respuesta a preguntas visuales.
-- Generación de contenido sin restricciones: la variante LiberShift abliterada y uncensored es adecuada para aplicaciones de investigación que requieren respuestas sin filtros de rechazo, como estudios de seguridad o generación creativa sin restricciones.
-- Aceleración mediante MTP: la predicción multi-token permite reducir la latencia en generación autoregresiva, útil en aplicaciones interactivas donde el tiempo de respuesta es crítico.
-- Despliegue con memoria limitada: la tabla n-gram de ~20 GB puede descargarse a CPU con -lzm on (lazy mmap) o -ot per_layer_token_embd=CPU, permitiendo ejecutar el modelo en configuraciones de 2x16 GB con tensor_parallel_size=2.
-- Investigación sobre cuantización NVFP4: el repositorio incluye el script quantize-nvfp4-qwen4.py, que sirve como referencia reproducible para cuantizar modelos Qwen4 MoE con nvidia-modelopt en esquemas compatibles con RadixArk/Venus.
+- Inferencia en GPU V100: el caso principal documentado es ejecutar el modelo en 2x V100-16GB con ReVolta, TP=2 y offloading de PLE y KV a RAM del host, aprovechando la cuantizacion NVFP4 para caber en 32 GB de VRAM total.
+- Procesamiento de documentos largos con imagenes: el pipeline image-text-to-text y la ventana de 131072 tokens permiten analizar documentos extensos con figuras, tablas o capturas en una sola pasada.
+- Generacion de codigo asistida: el modelo puede usarse como backend de autocompletado o generacion de codigo en entornos con hardware limitado (V100), donde un 35B BF16 no cabria.
+- Analisis de imagenes en produccion: clasificacion, descripcion o extraccion de informacion de imagenes combinadas con instrucciones de texto.
+- Despliegue con contexto largo y KV en host: escenarios de chat multi-turno extenso o resumen de corpus largos donde el KV cache se almacena en RAM del host mediante `TieringOffloadingSpec` y politica LRU.
+- Investigacion sobre cuantizacion NVFP4 en SM70: el pack sirve como referencia reproducible del esquema de cuantizacion de RadixArk/Venus y del script `quantize-nvfp4-qwen4.py`.
+- Experimentacion con modelos sin censura: casos donde se requiere un modelo con rechazos reducidos para tareas de red teaming o evaluacion de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa 47,4 GB en NVFP4 (repositorio de 46,9 GB). La tabla n-gram (PLE) representa ~20 GB del payload y puede descargarse a CPU.
-- GPU recomendadas: GPUs Volta (SM70), como V100, con la build de 1Cat-vLLM para rutas MoE fusionadas.
-- Configuración mínima documentada: 2x16 GB con tensor_parallel_size=2, descargando la tabla n-gram a CPU.
-- Opciones de despliegue: 1Cat-vLLM (build Volta/SM70) es el runtime probado; el modelo usa la librería transformers y es compatible con vLLM.
-- Estrategias de memoria: -lzm on (lazy mmap) o -ot per_layer_token_embd=CPU para la tabla n-gram; nunca combinar ambas.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada: configuracion probada en 2x V100-16GB (32 GB totales) con `tensor_parallel_size=2`, `gpu-memory-utilization 0.93`, `max-num-seqs 4`, `max-model-len 131072` y `cpu-offload-gb 1` con `cpu-offload-params embed_tokens`. La tabla n-gram (PLE) de ~20 GB se fija en RAM del host; el KV cache largo usa 28 GiB en host (`host_store_gib: 28`).
+- GPU recomendadas: V100-16GB (SM70, configuracion probada). No se documentan otras GPU en la informacion disponible.
+- Cabe en consumer GPU: no disponible; la configuracion documentada es de datacenter V100.
+- Opciones de despliegue: ReVolta 0.3.0 (runtime vLLM modificado) es el unico runtime documentado; vLLM estandar no puede cargar `modelopt_mixed` en SM70 (capacidad minima 89). Se usa `--speculative-config` con metodo `mtp`, `num_speculative_tokens 3` y backend `FLASH_ATTN_V100`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-LiberShift-NVFP4 | 42,7B totales / ~3B activos | no disponible | NVFP4 + FP8 + BF16 | Apache 2.0 | Hugging Face, vía 1Cat-vLLM |
-| akumaburn/Swift-Qwen4-35B-A3B-LiberShift (base) | 42,7B totales / ~3B activos | no disponible | BF16 (114,1 GB) | Apache 2.0 | Hugging Face |
-| RadixArk/Venus Qwen4-35B-A3B (referencia de esquema) | ~35B clase A3B | no disponible | NVFP4 equivalente | no disponible | Hugging Face |
-
-La diferencia principal frente al modelo base es el tamaño (47,4 GB frente a 114,1 GB) y la compatibilidad con SM70. Frente a los packs de RadixArk/Venus, el esquema de cuantización es numéricamente intercambiable, diferenciándose solo en los pesos de partida.
+| Swift-Qwen4-35B-A3B-LiberShift-NVFP4 | 35B totales / 3B activos | 131072 | NVFP4 + FP8 + BF16 mixta | Apache-2.0 | Hugging Face, runtime ReVolta |
+| akumaburn/Swift-Qwen4-35B-A3B-LiberShift (base) | 35B totales / 3B activos | No disponible | BF16 (114,1 GB) | Apache-2.0 | Hugging Face |
+| RadixArk/Venus Qwen4-35B-A3B (referencia de esquema) | 35B totales / 3B activos | No disponible | NVFP4 equivalente | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado y uncensored: no aplica rechazos por defecto, lo que puede producir contenido sensible o inapropiado sin filtros; requiere moderación externa en producción.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; como todo modelo de lenguaje, puede generar información incorrecta.
-- Dependencia de runtime específico: requiere 1Cat-vLLM (build Volta/SM70) para las rutas MoE fusionadas; no se garantiza funcionamiento en otros runtimes sin validación.
-- Restricción de memoria: la tabla n-gram de ~20 GB exige estrategias de descarga a CPU; no deben combinarse -lzm on y -ot per_layer_token_embd=CPU.
-- Idiomas soportados no documentados: no hay información sobre cobertura multilingüe.
-- Contexto máximo no documentado: el ejemplo usa max_model_len=8192, pero no se confirma el límite real.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales no detalladas.
-- Sin benchmarks publicados: no hay datos de rendimiento que permitan comparar objetivamente con alternativas.
+- El modelo base es un finetune "abliterated" y "uncensored": puede producir contenido que el modelo original rechazaria; requiere filtros y politicas de uso en produccion.
+- Riesgo de alucionacion no cuantificado; no hay benchmarks publicados.
+- Idiomas soportados no documentados.
+- Restriccion de runtime: solo ReVolta 0.3.0 (o compatible) puede cargar `modelopt_mixed` en SM70; vLLM estandar falla por capacidad minima 89.
+- La cuantizacion NVFP4 de expertos y FP8 de la tabla n-gram introduce perdida de precision frente al BF16 original; no se documenta evaluacion de degradacion.
+- La tabla n-gram (~20 GB) debe residir en RAM del host, lo que exige al menos ~48 GB de RAM del sistema ademas de la VRAM.
+- El recuento de parametros del identificador no esta verificado; no se debe inferir tamano de pesos ni VRAM a partir de el.
+- Licencia Apache-2.0 heredada del finetune; revisar obligaciones de atribucion antes de uso comercial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TheUnderscore/Swift-Qwen4-35B-A3B-LiberShift-NVFP4
 - Modelo base: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift
-- Runtime 1Cat-vLLM: https://github.com/1CatAI/1Cat-vLLM
+- Runtime ReVolta: https://github.com/Leonccaa/ReVolta

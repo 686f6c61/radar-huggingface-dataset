@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "hyunlp-evateam3/20261026_healthbench_static_qwen3-4b_impl-ruscarl_s1_whole_rubric",
-  "renamed_at": "2026-11-11T02:50:36.665Z",
+  "renamed_to": "hyunlp-evateam3/20261026_static-grpo_lr1e-6_healthbench4500_qwen3-4b_s1_0to560",
+  "renamed_at": "2026-12-18T04:49:08.814Z",
   "benchmarks": [],
   "sources": []
 }

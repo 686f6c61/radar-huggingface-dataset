@@ -2,99 +2,94 @@
 
 ## Resumen
 
-staccs/Qwen3-32B-lecore-GGUF es una redistribución en formato GGUF del modelo Qwen/Qwen3-32B, publicada por el usuario staccs bajo el paraguas de un proyecto experimental denominado "open bake". No se trata de un modelo nuevo entrenado desde cero, sino de una cuantización del checkpoint oficial de Qwen3-32B (32.762.123.264 parámetros) con licencia Apache 2.0. El repositorio incluye dos variantes de cuantización: `lecore-mix` (12,22 GiB de pesos, 14,22 GiB totales) y `Q4_K_M` (18,40 GiB de pesos, 20,40 GiB totales).
+`staccs/Qwen3-32B-lecore-GGUF` es una cuantizacion GGUF experimental publicada por el usuario staccs a partir del modelo base `Qwen/Qwen3-32B` de Alibaba Qwen. El repositorio se presenta explicitamente como un "open bake" en estado abierto: la model card indica que la construccion de la "circuit" (un conjunto de tensores propietarios que el autor afirma incorporar) no ha superado ninguna de las pruebas de verificacion definidas por el propio autor, y que la revision actual es una revision de tarjeta sin cambios en los pesos. Se distribuye bajo licencia Apache 2.0 y esta etiquetado unicamente para ingles.
 
-La relevancia de esta ficha es doble. Por un lado, ofrece una vía práctica para ejecutar Qwen3-32B en hardware de consumo (tarjetas de 24 GB, equipos Apple de 36 GB y dispositivos con memoria unificada como Strix Halo de 128 GB). Por otro, la model card del autor es explícitamente crítica con sus propias afirmaciones: la "bake" se declara en estado abierto, el circuito anunciado no está demostrado en los pesos y varias filas de la puerta de verificación aparecen como pendientes o fallidas. Cualquier evaluación debe tratar el artefacto como una cuantización de Qwen3-32B, no como un modelo con capacidades adicionales verificadas.
-
-El modelo base Qwen3-32B es un transformer denso de la familia Qwen3, orientado a generación de texto, razonamiento y código, con etiquetas think para modo de razonamiento. Esta redistribución conserva la arquitectura y los pesos del base, pero no incluye plantilla de chat propia ("none upstream" según el autor).
+El modelo hereda la arquitectura de Qwen3-32B, un transformer denso de 32.762.123.264 parametros (unos 32,8 mil millones) con familia `Qwen3ForCausalLM` y `model_type: qwen3`. El repositorio ocupa 35,9 GB e incluye dos variantes cuantizadas: `lecore-mix` (12,22 GiB de pesos, 14,22 GiB totales) y `Q4_K_M` (18,40 GiB de pesos, 20,40 GiB totales). Su relevancia practica es limitada: las mediciones publicadas por el autor muestran un deterioro severo en GSM8K respecto a una cuantizacion de 3 bits simulada, y las afirmaciones sobre circuitos SHA-256/QWork/Leanify estan retiradas para este commit.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, familia Qwen3ForCausalLM (model_type: qwen3) |
-| Parametros totales | 32.762.123.264 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | lecore-mix (12,22 GiB pesos), Q4_K_M (18,40 GiB pesos) |
-| Idiomas soportados | en (segun la model card y los tags del repo) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repo de 35,9 GB); el base se distribuye en safetensors |
-| Modelo base | Qwen/Qwen3-32B |
-| Commit upstream | 9216db5781bf21249d130ec9da846c4624c16137 |
-| Plantilla de chat | ninguna upstream (segun el autor) |
-| Estado de la "bake" | abierta; circuito no probado en los pesos de este commit |
+| Arquitectura | Transformer denso, familia `Qwen3ForCausalLM` (`model_type: qwen3`) |
+| Parametros totales | 32.762.123.264 (32,8 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | `lecore-mix` (12,22 GiB), `Q4_K_M` (18,40 GiB) |
+| Idiomas soportados | Ingles (`en`) segun metadatos del Hub |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (libreria `gguf`); el repo incluye ademas un archivo `model-qwencoin-circuits.safetensors` sin manifiesto asociado |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una cuantización del checkpoint Qwen3-32B, un transformer denso de 32,76 mil millones de parámetros. No hay entrenamiento adicional documentado: el autor indica que la construcción es "none" y que ningún proceso de conversión de esta familia ha superado su puerta de verificación. La model card describe un proyecto de "circuito" (SHA-256, QWork/1, Leanify/1) que supuestamente se incorporaría a los pesos, pero el propio autor retira esas afirmaciones para este commit: la fila `forward-reads-circuit` figura como fallida y no existe un mapa de pesos que respalde la construcción.
+El modelo base es Qwen3-32B, un transformer causal denso de 32,8 mil millones de parametros. El autor no documenta datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO; toda esa informacion corresponde al modelo upstream `Qwen/Qwen3-32B` y no se reproduce en el repositorio. La model card indica que el modelo no esta "abliterated" (es el base sin modificaciones de ese tipo) y que la plantilla de chat no existe upstream.
 
-En consecuencia, desde el punto de vista técnico, lo que se distribuye es Qwen3-32B cuantizado a GGUF con dos esquemas: un `Q4_K_M` estándar y un `lecore-mix` propietario del autor, cuyo cargador en llama.cpp se declara "no verificado". El autor menciona soporte para llama.cpp en builds HIP, Vulkan y Metal, y trabajo en curso para TensorFold (ROCm, MLX, MPS) mediante pull requests abiertos, sin que se haya generado ningún token desde esos checkpoints según su propia declaración.
+La innovacion declarada por el autor es la incorporacion de una "circuit" con componentes SHA-256, QWork/1 y Leanify/1, supuestamente ejecutada por el forward pass mediante un slot de tool calling nativo de la familia (`<tool_call>{"name":...,"arguments":...}</tool_call>`). Sin embargo, la propia tabla de estado ("Gate") del repositorio marca `forward-reads-circuit` como **fail**, `stock-loader` como pendiente, `base-identity` como pendiente y las pruebas `sha256-trace`, `leanify-trace` y `node-invariant` como pendientes. El autor indica que la construccion no produjo tensores verificables y que las afirmaciones previas sobre circuitos en los pesos quedan retiradas para este commit. No hay evidencia publicada de que la circuit funcione.
 
 ## Capacidades
 
-- Generación de texto conversacional y de formato largo, heredada de Qwen3-32B.
-- Razonamiento y matemáticas, con etiquetas think para modo de razonamiento del modelo base.
-- Generación de código, al ser Qwen3-32B un modelo orientado también a programación.
-- Soporte de tool calling en el base Qwen3, aunque la model card de esta redistribución no documenta una plantilla de chat propia ("none upstream").
-- Capacidades multilingües del base Qwen3, aunque el repo solo declara `en` como idioma.
-- No se documentan capacidades de visión ni audio en esta ficha.
-- No se verifican capacidades de agente multi-paso específicas de esta cuantización.
+- Generacion de texto conversacional en ingles, heredada del modelo base Qwen3-32B.
+- Razonamiento y matematicas: el modelo base soporta razonamiento; la cuantizacion `lecore-mix` muestra un rendimiento muy degradado en GSM8K segun las mediciones del autor (25,0% strict, 44,0% flexible).
+- Codigo: capacidad heredada del base Qwen3-32B, no verificada en este repositorio.
+- Tool calling / function calling: la model card describe un slot de tool nativo con sintaxis `qwen_hermes` / `qwen_hermes_json`, pero el item `tool-slot` de la work list esta abierto y no hay evidencia de que el modelo emita llamadas correctas.
+- Agentes y razonamiento multi-paso: no verificado en este repositorio.
+- Multilingue: los metadatos declaran unicamente ingles.
+- Capacidades especiales declaradas (SHA-256, QWork/1, Leanify/1): no verificadas; el gate las marca como fallidas o pendientes.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: el archivo `Q4_K_M` (20,40 GiB totales) cabe en tarjetas de 24 GB, lo que permite ejecutar un modelo de 32B en un único dispositivo sin infraestructura de servidor.
-- Despliegue en equipos Apple Silicon: según la model card, en un Mac de 36 GB la variante `lecore-mix` (14,22 GiB totales) es la que encaja, útil para prototipado y desarrollo offline.
-- Estaciones con memoria unificada grande: en un dispositivo Strix Halo de 128 GB ambas variantes caben con margen amplio, lo que permite mantener contexto largo y varios procesos simultáneos.
-- Evaluación comparativa de cuantizaciones: el repo publica mediciones propias de MMLU y GSM8K sobre subconjuntos, lo que permite contrastar el efecto de `lecore-mix` frente a `Q4_K_M` en tareas de razonamiento.
-- Integración en pipelines con llama.cpp: la CLI `llama-cli -hf staccs/Qwen3-32B-lecore-GGUF` permite incorporar el modelo a scripts de generación por lotes sin servidor dedicado.
-- Uso con Ollama o LM Studio: la model card documenta ambos flujos (Modelfile y búsqueda en el navegador de modelos), adecuados para entornos de desarrollo y demos internas.
-- Experimentación con tool calling: si se usa el base Qwen3-32B con su plantilla nativa, el modelo puede integrarse en flujos de function calling; esta redistribución no añade plantilla propia.
+- Evaluacion de cuantizaciones GGUF: el repositorio sirve como caso de estudio de una cuantizacion experimental (`lecore-mix`) frente a `Q4_K_M`, util para investigadores que comparan esquemas de cuantizacion en modelos de 32B.
+- Despliegue local en GPUs de 24 GB: la variante `lecore-mix` (14,22 GiB totales) cabe en una RTX 3090/4090 de 24 GB y permite ejecutar un modelo de 32B en hardware de consumo mediante llama.cpp.
+- Despliegue en Apple Silicon de 36 GB: la model card indica que en un Mac de 36 GB la variante `lecore-mix` es la que cabe, util para inferencia local en equipos con memoria unificada.
+- Pruebas de tool calling en llama.cpp: el autor describe un slot de tool con sintaxis `qwen_hermes`, aunque no hay evidencia de que funcione; solo seria adecuado para experimentacion, no para produccion.
+- Integracion via Ollama o LM Studio: el repositorio proporciona instrucciones de `Modelfile` para Ollama y busqueda directa en LM Studio, lo que facilita pruebas rapidas de la cuantizacion.
+- Referencia negativa en benchmarks: los resultados publicados (MMLU 80,0%, GSM8K 25,0% strict) documentan el coste de la cuantizacion `lecore-mix` frente a una cuantizacion de 3 bits simulada (83,0% strict), util para calibrar expectativas sobre cuantizaciones agresivas.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados propios con lm-eval-harness 0.4.9, ejecutados sobre los pesos enviados desquantizados a bf16 en GPU, con subconjuntos reducidos (MMLU 5-shot sobre las 10 primeras preguntas de cada una de las 57 materias; GSM8K 5-shot sobre los 100 primeros problemas de test, greedy, 320 tokens nuevos, sin plantilla de chat). El propio autor advierte de un ruido de muestreo de ±2–4 puntos.
+Datos publicados por el autor con `lm-eval-harness 0.4.9`, sobre los pesos enviados dequantizados a bf16 en GPU. MMLU 5-shot sobre las primeras 10 preguntas de cada una de las 57 materias; GSM8K 5-shot sobre los primeros 100 problemas de test (greedy, 320 tokens nuevos, sin plantilla de chat). El autor advierte de un ruido de muestreo de ±2-4 puntos por usar subconjuntos.
 
 | Modelo | MMLU (5-shot) | GSM8K strict | GSM8K flexible |
 |---|---|---|---|
-| leCore mix (este repo) | 80,0 % | 25,0 % | 44,0 % |
-| stock 3-bit affine, group 64 (simulado) | 80,9 % | 83,0 % | 78,0 % |
+| `leCore mix` (este repo) | 80,0% | 25,0% | 44,0% |
+| 3-bit affine stock, grupo 64 (simulado) | 80,9% | 83,0% | 78,0% |
 
-La diferencia en GSM8K entre ambas filas es muy grande y el autor no la explica; además, la fila de comparación es una simulación, no una ejecución real. No se han publicado resultados de benchmarks del base Qwen3-32B en la información proporcionada.
+La caida en GSM8K (de 83,0% a 25,0% strict) es el dato mas relevante: la cuantizacion `lecore-mix` degrada gravemente el razonamiento matematico respecto a una cuantizacion de 3 bits convencional simulada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: `lecore-mix` requiere unos 14,22 GiB totales; `Q4_K_M`, unos 20,40 GiB totales.
-- GPU de 24 GB: ambas variantes caben según la tabla del autor.
-- GPU de 36 GB: ambas variantes caben.
-- Strix Halo de 128 GB: ambas variantes caben con holgura.
-- Consumer GPU: sí, en tarjetas de 24 GB o más; en 16 GB no cabría ninguna de las dos variantes publicadas.
-- Opciones de despliegue: llama.cpp (builds HIP, Vulkan y Metal), Ollama y LM Studio. TensorFold (ROCm, MLX, MPS) está en desarrollo y sin tokens generados según el autor.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: `lecore-mix` requiere 14,22 GiB totales; `Q4_K_M` requiere 20,40 GiB totales (segun la tabla del autor).
+- GPU recomendadas: cualquier GPU con 24 GB o mas (RTX 3090, RTX 4090, A5000) para `lecore-mix`; 36 GB o mas (A6000, A100 40GB) para `Q4_K_M` con margen.
+- Consumer GPU: si, `lecore-mix` cabe en una RTX 4090 de 24 GB; `Q4_K_M` cabe ajustado en 24 GB y con holgura en 36 GB.
+- Apple Silicon: la model card indica que en un Mac de 36 GB cabe `lecore-mix`; el autor menciona soporte para Metal y Vulkan.
+- Opciones de despliegue: llama.cpp (builds HIP, Vulkan y Metal), Ollama (`ollama run hf.co/staccs/Qwen3-32B-lecore-GGUF:Q4_K_M`), LM Studio. El autor menciona TensorFold (ROCm, MLX, MPS) como "coming", con PRs abiertos y sin tokens generados aun desde ningun checkpoint.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| staccs/Qwen3-32B-lecore-GGUF | 32,76 B | no disponible | Apache 2.0 | GGUF | Cuantización de Qwen3-32B; circuito no verificado |
-| Qwen/Qwen3-32B (base) | 32,76 B | no disponible en esta ficha | Apache 2.0 | safetensors | Checkpoint oficial; referencia de calidad |
-| Otras cuantizaciones GGUF de Qwen3-32B | 32,76 B | no disponible | Apache 2.0 | GGUF | Alternativas comunitarias con Q4_K_M estándar |
+| Modelo | Parametros | Contexto | MMLU | GSM8K | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `staccs/Qwen3-32B-lecore-GGUF` | 32,8 B (denso) | No disponible | 80,0% (subconjunto) | 25,0% strict | Apache 2.0 | GGUF en Hub |
+| `Qwen/Qwen3-32B` (base upstream) | 32,8 B (denso) | No disponible en la informacion | No disponible | No disponible | Apache 2.0 | Safetensors en Hub |
+| Cuantizacion 3-bit affine stock, grupo 64 (simulada) | 32,8 B | No disponible | 80,9% (subconjunto) | 83,0% strict | No aplica (simulacion) | No distribuida |
 
-La comparación con alternativas de la misma categoría se limita al base oficial y a otras cuantizaciones GGUF del mismo checkpoint; no se dispone de datos de benchmarks del base en la información proporcionada para establecer una comparación cuantitativa fiable.
+No se dispone de datos de benchmarks del modelo base Qwen3-32B en la informacion proporcionada, por lo que no es posible comparar directamente la degradacion introducida por la cuantizacion frente al original.
 
 ## Limitaciones y advertencias
 
-- El autor retira explícitamente las afirmaciones de commits anteriores sobre circuitos SHA-256, QWork/1 y Leanify/1 incrustados en los pesos; la fila `forward-reads-circuit` de su puerta figura como fallida.
-- El cargador de la variante `lecore-mix` en llama.cpp se declara "no verificado"; solo `Q4_K_M` cuenta con un camino estándar.
-- La model card no incluye plantilla de chat propia ("none upstream"), lo que puede degradar el comportamiento conversacional si se usa sin la plantilla del base.
-- Los benchmarks publicados usan subconjuntos reducidos y una fila de comparación simulada; no deben tomarse como evaluación rigurosa del modelo.
-- El repo solo declara el idioma inglés; el multilingüismo del base no está verificado en esta cuantización.
-- Riesgo de alucinación inherente a los modelos de 32B, no cuantificado en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de verificación del circuito y del cargador `lecore-mix` desaconseja su uso en producción sin pruebas propias.
-- El estado "bake open" y la puerta con filas pendientes indican que el artefacto no ha superado las comprobaciones de integridad que el propio autor define.
+- Estado de verificacion: la tabla "Gate" del propio autor marca `forward-reads-circuit` como fail y cinco pruebas como pendientes; las afirmaciones sobre circuitos SHA-256, QWork/1 y Leanify/1 en los pesos estan retiradas para este commit.
+- Degradacion en razonamiento matematico: GSM8K strict cae al 25,0% frente al 83,0% de una cuantizacion de 3 bits simulada, lo que desaconseja su uso en tareas de matematicas o razonamiento numerico.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada; el estado experimental de la cuantizacion aumenta la incertidumbre.
+- Idioma: los metadatos declaran solo ingles; no hay evidencia de capacidades multilingues.
+- Tool calling: el slot de tool descrito por el autor no esta verificado; no debe asumirse que el modelo emita llamadas validas.
+- Licencia: Apache 2.0 permite uso comercial, pero el estado experimental y las afirmaciones no verificadas hacen desaconsejable su uso en produccion.
+- Archivo huerfano: el repositorio incluye `model-qwencoin-circuits.safetensors` sin manifiesto que lo cubra, lo que anade incertidumbre sobre el contenido real de los pesos.
+- Ruido de benchmarks: los resultados se obtuvieron sobre subconjuntos (10 preguntas por materia en MMLU, 100 problemas en GSM8K), con ±2-4 puntos de ruido de muestreo segun el autor.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/Qwen3-32B-lecore-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-32B
-- Pull requests de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
+- TensorFold PR #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- TensorFold PR #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- TensorFold PR #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- Radio del autor (enlace promocional de la model card): https://fullstacc.fun

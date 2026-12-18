@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "DataForGood/cetolog-dorsalmatch",
+  "slug": "dataforgood-cetolog-dorsalmatch",
+  "author": "DataForGood",
+  "url": "https://huggingface.co/DataForGood/cetolog-dorsalmatch",
+  "created_at": "2026-12-17T21:30:49.000Z",
+  "updated_at": "2026-12-17T21:30:49.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Data For Good - Bâtir un contre-pouvoir tech citoyen",
+      "url": "https://dataforgood.fr/",
+      "snippet": "La Gazette de Data for Good Une newsletter mensuelle pour suivre les actualités de l’association : articles, projets et événements en …Read more"
+    },
+    {
+      "title": "Nous connaitre - Data For Good",
+      "url": "https://website.services.dataforgood.fr/nous-connaitre",
+      "snippet": "Data for Good c'est avant tout une communauté de plus de 7000 bénévoles qui se rassemblent autour de deux modes d'action : …Read more"
+    },
+    {
+      "title": "Ressources - Data For Good",
+      "url": "https://website.services.dataforgood.fr/ressources",
+      "snippet": "Nov 7, 2026 · La course à l'IA vaut-elle la peine d'être gagnée en Europe ? Podcast December 2, 2026 Data For Good"
+    },
+    {
+      "title": "About | Data for Good",
+      "url": "https://dataforgood.com/",
+      "snippet": "Data for Good builds software for churches and nonprofits that want their numbers to be worth something."
+    }
+  ]
+}

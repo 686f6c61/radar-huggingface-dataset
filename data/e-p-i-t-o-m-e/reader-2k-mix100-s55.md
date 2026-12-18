@@ -2,89 +2,87 @@
 
 ## Resumen
 
-reader-2k-mix100-s55 es un adaptador LoRA publicado por el usuario e-p-i-t-o-m-e sobre el modelo base Qwen3-4B-Instruct-2507, en su variante cuantizada en 4 bits de Unsloth (unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit). Se distribuye como repositorio PEFT de aproximadamente 0,1 GB, lo que confirma que contiene únicamente los pesos del adaptador y no el modelo completo. La model card no aporta descripción funcional, datos de entrenamiento ni evaluación, por lo que la ficha se apoya en los metadatos del repositorio y en las características conocidas del modelo base.
+`reader-2k-mix100-s55` es un adaptador LoRA entrenado sobre el modelo base `unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit` (una version cuantizada en 4 bits de Qwen3-4B-Instruct-2507) para actuar como "lector" en un pipeline de RAG multi-salto. Dado una pregunta y cinco parrafos numerados, el adaptador devuelve una respuesta en JSON junto con las evidencias que la sustentan, en el formato `{"answer": "...", "supporting_facts": [[paragraph, sentence], ...]}`.
 
-El interés practico de este tipo de publicacion es limitado pero identificable: se trata de un ajuste supervisado (SFT) mediante LoRA y TRL sobre un modelo de 4.000 millones de parametros, orientado a generacion de texto conversacional. El nombre del repositorio sugiere un experimento de lectura o comprension con ventanas de 2.000 tokens y una mezcla de datos al 100 %, aunque no hay documentacion que lo confirme.
+El entrenamiento se realizo con SFT sobre 1.999 preguntas del conjunto de entrenamiento de HotpotQA (configuracion distractor, semilla 55), con una mezcla de evidencias en la que el 100% de los ejemplos contenia ambos parrafos oro y el resto eran distractores. El adaptador emplea LoRA con r=16 y alpha=16 sobre el modelo base en 4 bits, con 1 epoca, 130 pasos y un entrenamiento de 46 minutos en una unica GPU T4 de Kaggle.
 
-Al no existir licencia declarada, idiomas documentados ni resultados de evaluacion, el modelo debe considerarse un artefacto experimental de investigacion, no un componente listo para produccion.
+Su relevancia radica en que demuestra un caso de uso muy concreto y reproducible: especializar un modelo pequeno (4B) mediante LoRA para una tarea estructurada de lectura y extraccion de evidencias en QA multi-salto, con mejoras medibles frente al modelo base en zero-shot tanto en exact match como en F1 de respuesta y de supporting facts.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen3-4B-Instruct-2507; arquitectura del base no detallada en la model card |
-| Parametros totales | No disponible para el adaptador; el modelo base Qwen3-4B tiene aproximadamente 4.000 millones |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la model card; el nombre del repositorio sugiere 2.000 tokens, sin confirmar |
-| Tipos de cuantizacion | El base referenciado es bnb-4bit (cuantizacion en 4 bits de BitsAndBytes); el adaptador se distribuye en safetensors |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Libreria | peft 0.21.2, transformers, trl, unsloth |
-| Tamano del repositorio | 0,1 GB |
-| Pipeline | text-generation |
-| Modelo base | unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit |
+| Arquitectura | Transformer (adaptador LoRA sobre Qwen3-4B-Instruct-2507) |
+| Parametros totales | no disponible (el adaptador LoRA usa r=16, alpha=16; el modelo base tiene 4B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (en el ejemplo de uso se configura `max_seq_length=2048`) |
+| Tipos de cuantizacion | base en 4 bits (bnb-4bit); el adaptador se distribuye en safetensors |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de bajo rango entrenado mediante SFT con TRL sobre una instancia cuantizada en 4 bits del modelo Qwen3-4B-Instruct-2507, gestionada con Unsloth. Los tags del repositorio confirman el flujo: peft, lora, sft, trl, unsloth y transformers. No se documenta el rango del adaptador, los modulos objetivo, la tasa de aprendizaje, el numero de pasos ni el esquema de precision (fp16, bf16 o fp8).
+El adaptador se construye sobre `unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit`, una version en 4 bits del modelo Qwen3-4B-Instruct-2507. El adaptador LoRA tiene rango 16 y alpha 16, y se entrena con la libreria Unsloth. El entrenamiento se realizo con SFT sobre 1.999 preguntas del split de entrenamiento de HotpotQA (semilla 55), con cinco parrafos por ejemplo y una mezcla de evidencias del 100% con ambos parrafos oro (0% con uno solo, 0% sin ninguno; el resto de parrafos son distractores).
 
-Tampoco se especifica el dataset de entrenamiento, su composicion, el numero de tokens procesados ni si hubo etapas de alineacion adicionales como RLHF o DPO. El nombre del repositorio (reader-2k-mix100-s55) apunta a una ventana de lectura de 2.000 tokens y a una mezcla de datos al 100 %, pero es una inferencia a partir del identificador y no un dato documentado. No se declara ninguna innovacion tecnica propia del adaptador.
+Hiperparametros: 1 epoca, learning rate 2e-4 con decaimiento lineal, batch de 2 con acumulacion de gradientes de 8, packing activado y calculo de la perdida solo sobre la respuesta. El entrenamiento completo consta de 130 pasos, 46 minutos en una GPU T4 de Kaggle, con una perdida final de entrenamiento de 0,144. No se menciona el uso de RLHF ni DPO; el procedimiento es SFT puro.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base Qwen3-4B-Instruct-2507.
-- Razonamiento y matematicas basicas segun las capacidades del base; no verificadas en este adaptador.
-- Generacion de codigo segun el base; no verificada en este adaptador.
-- Soporte de tool calling y function calling: no disponible en la documentacion del adaptador.
-- Razonamiento multi-paso y uso como agente: no disponible.
-- Capacidades multilingues: no disponibles; los idiomas del adaptador no estan declarados.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto con formato JSON estructurado para devolver respuesta y evidencias.
+- Extraccion de supporting facts a nivel de parrafo y frase (`[[paragraph, sentence], ...]`).
+- Razonamiento multi-salto sobre un contexto de cinco parrafos numerados (configuracion distractor de HotpotQA).
+- Respuesta a preguntas de tipo QA sobre documentos proporcionados en el prompt.
+- Integracion en pipelines de RAG como modulo lector.
+- Capacidades de tool calling, agentes, vision o audio: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Experimentacion academica con LoRA: el adaptador permite reproducir un ajuste SFT de bajo coste sobre Qwen3-4B-Instruct-2507 en una unica GPU consumer, cargando el base cuantizado en 4 bits y aplicando el adaptador con PEFT.
-- Evaluacion comparativa de tecnicas de ajuste: sirve como punto de partida para medir el efecto de distintos rangos LoRA o mezclas de datos frente al modelo base sin ajustar.
-- Prototipado de asistentes conversacionales de dominio acotado: al estar orientado a text-generation conversacional, puede probarse en dialogos de lectura o resumen de documentos cortos, siempre que se valide el comportamiento antes de cualquier uso real.
-- Investigacion sobre cuantizacion y adaptadores: permite estudiar la interaccion entre un base en bnb-4bit y un adaptador LoRA en safetensors, un escenario relevante para despliegues con memoria limitada.
-- Generacion de datos sinteticos en pipelines internos: el modelo puede emplearse para producir borradores de texto que luego se filtran, aprovechando su tamano reducido y su ejecucion en hardware modesto.
-- Docencia y formacion en fine-tuning: el repositorio ilustra el flujo completo Unsloth + TRL + PEFT con un ejemplo reproducible de 0,1 GB, adecuado para talleres practicos.
+- Pipeline de RAG multi-salto: el adaptador se usa como lector final que recibe los cinco parrafos recuperados y devuelve la respuesta y las evidencias; su formato JSON facilita el parseo y la trazabilidad de las fuentes.
+- Sistemas de QA con trazabilidad de fuentes: la salida incluye supporting facts, lo que permite mostrar al usuario exactamente que parrafo y frase sustentan la respuesta, util en entornos de auditoria o soporte interno.
+- Evaluacion de recuperadores: al comparar las evidencias devueltas por el adaptador con las esperadas se puede medir la calidad del retriever en un pipeline RAG.
+- Prototipado rapido en GPU consumer: el adaptador pesa 0,1 GB y se carga sobre un modelo base en 4 bits, por lo que puede ejecutarse en una T4 o GPUs de gama media para experimentos de investigacion.
+- Fine-tuning de bajo coste como referencia: sirve como plantilla reproducible para especializar modelos Qwen3-4B con LoRA en tareas de lectura y extraccion estructurada.
+- Generacion de conjuntos de datos de entrenamiento para otros modelos: las respuestas y supporting facts producidos pueden usarse como pseudoetiquetas para destilar la tarea en modelos mas grandes o distintos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados sobre 500 preguntas retenidas del split de entrenamiento de HotpotQA:
+
+| Modelo | Evidencia | EM | F1 | SP EM | SP F1 |
+|---|---|---|---|---|---|
+| base, zero-shot | ambos oro | 0,562 | 0,697 | 0,250 | 0,603 |
+| este adaptador | ambos oro | 0,614 | 0,747 | 0,532 | 0,829 |
+| base, zero-shot | uno oro | 0,332 | 0,403 | 0,002 | 0,275 |
+| este adaptador | uno oro | 0,418 | 0,527 | 0,002 | 0,411 |
+
+La mejora es notable en SP EM (de 0,250 a 0,532) y SP F1 (de 0,603 a 0,829) cuando ambos parrafos oro estan presentes, y mas modesta en EM y F1 de respuesta. En el escenario con un solo parrafo oro, SP EM se mantiene en 0,002 en ambos casos, aunque F1 de respuesta y SP F1 mejoran.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; el base Qwen3-4B en bnb-4bit requiere del orden de 3 a 4 GB de VRAM para los pesos, mas memoria para el contexto y las activaciones.
-- GPU recomendadas: no disponibles en la documentacion; por tamano del base, cabria en GPUs consumer con 8 GB o mas, como RTX 3060, RTX 4060 o RTX 4070, y en GPUs de datacenter como A100 o H100.
-- Cabe en GPU consumer: si, segun el tamano del modelo base cuantizado en 4 bits; no confirmado por el autor.
-- Opciones de despliegue: PEFT con transformers para cargar el adaptador; llama.cpp, Ollama o vLLM no estan documentados para este adaptador y requeririan conversion previa.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explicita; el modelo base en 4 bits (Qwen3-4B) suele requerir entre 3 y 4 GB de VRAM para inferencia, mas overhead del adaptador y del contexto.
+- GPU recomendadas: el autor entreno en una T4 de Kaggle; el ejemplo de uso emplea `load_in_4bit=True` con `max_seq_length=2048`.
+- GPU consumer: cabe en GPUs consumer con al menos 6-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4070), aunque no se proporcionan mediciones concretas.
+- Opciones de despliegue: el ejemplo oficial usa Unsloth (`FastLanguageModel.from_pretrained`). No se documentan despliegues con vLLM, llama.cpp, Ollama o TGI; el adaptador es PEFT/LoRA y requiere cargarse junto al modelo base.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| reader-2k-mix100-s55 (este adaptador) | Adaptador sobre base de ~4B | No disponible | No disponible | Hugging Face, 0 descargas |
-| Qwen3-4B-Instruct-2507 (base) | ~4B | No disponible en esta ficha | No disponible | Hugging Face |
-| Adaptadores LoRA comunitarios sobre Qwen3-4B | Variable | Variable | Variable | Hugging Face |
-
-No se dispone de datos de rendimiento del adaptador ni de comparativas publicadas, por lo que la comparacion se limita a parametros y disponibilidad.
+No se han publicado comparativas con otros adaptadores o modelos en la informacion disponible. Como referencia contextual, el propio autor compara el adaptador frente a su modelo base (`unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit`) en zero-shot sobre HotpotQA, con los resultados mostrados en la seccion de benchmarks. No hay datos sobre alternativas como otros adaptadores LoRA para HotpotQA, modelos de QA extractivo (por ejemplo, basados en BERT) o modelos generativos mas grandes.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no hay descripcion, datos de entrenamiento, evaluacion ni instrucciones de uso.
-- No se declara licencia, lo que impide determinar si el uso comercial esta permitido; debe consultarse la licencia del modelo base Qwen3-4B-Instruct-2507 antes de cualquier despliegue.
-- No se documentan los idiomas soportados; el comportamiento multilingue es incierto.
-- Riesgo de alucinacion no evaluado; al ser un ajuste SFT sin datos de evaluacion, no hay garantias de fidelidad factual.
-- El contexto efectivo no esta confirmado; el nombre del repositorio sugiere 2.000 tokens, muy por debajo de lo habitual en modelos de su clase.
-- El repositorio tiene 0 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
-- El adaptador depende de un base cuantizado en 4 bits de Unsloth; cargarlo sobre otra variante del base puede degradar el rendimiento.
-- No hay informacion sobre sesgos, ni sobre el impacto ambiental del entrenamiento.
+- El adaptador solo funciona con el prompt exacto con el que fue entrenado; cualquier variacion en el formato de entrada puede degradar gravemente el rendimiento.
+- Entrenado exclusivamente con ejemplos donde ambos parrafos oro estan presentes (100% both gold); su comportamiento con uno o ningun parrafo oro es peor (SP EM 0,002 con un solo parrafo oro).
+- Entrenado sobre HotpotQA en configuracion distractor con cinco parrafos; no hay evidencia de generalizacion a otros dominios, idiomas o longitudes de contexto.
+- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor y a la licencia del modelo base.
+- Riesgo de alucinacion inherente a modelos generativos de 4B; el formato JSON puede fallar si el prompt no coincide exactamente.
+- El adaptador se distribuye como PEFT/LoRA y depende del modelo base en 4 bits de Unsloth; no es un modelo autonomo.
+- No se documentan sesgos conocidos ni evaluaciones multilingues.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/e-p-i-t-o-m-e/reader-2k-mix100-s55
+- Hugging Face: https://huggingface.co/e-p-i-t-o-m-e/reader-2k-mix100-s55
 - Modelo base: https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit
-- Referencia citada en los tags (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Dataset HotpotQA: https://huggingface.co/datasets/hotpotqa/hotpot_qa

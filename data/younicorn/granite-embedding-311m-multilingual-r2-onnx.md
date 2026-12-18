@@ -2,89 +2,95 @@
 
 ## Resumen
 
-Repositorio de grafos ONNX del modelo de embeddings `ibm-granite/granite-embedding-311m-multilingual-r2` de IBM, publicado por el usuario Younicorn. El modelo base es un encoder de arquitectura ModernBERT con 311 millones de parametros, orientado a generacion de embeddings de texto para tareas de recuperacion (retrieval) y similitud semantica en multiples idiomas. Esta variante ONNX empaqueta el modelo en nueve precisiones distintas (fp16, fp8, int16, int8, mxfp4, q4, q4f16, q8 y yd-q4sf16) dentro de un unico repositorio, con pesos externos en archivos `*.onnx_data`.
+`Younicorn/granite-embedding-311m-multilingual-r2-ONNX` es la conversion a ONNX del modelo de embeddings `ibm-granite/granite-embedding-311m-multilingual-r2` de IBM Granite, publicada por el usuario Younicorn. Se trata de un modelo de extraccion de caracteristicas (pipeline `feature-extraction`) orientado a similitud semantica y recuperacion de informacion, con arquitectura ModernBERT y 311 millones de parametros, que soporta 52 idiomas y tecnicas de representacion Matryoshka.
 
-La relevancia de esta publicacion radica en la portabilidad: al estar en formato ONNX, los grafos pueden cargarse directamente desde cualquier runtime compatible (Python, C++, C#, transformers.js, WebGPU, WASM, TensorRT, NPU), sin depender de PyTorch. El autor incluye mediciones de fidelidad (similitud coseno frente al grafo float32 de referencia), velocidad y memoria en una RTX 4070 Ti de 12 GB y un Intel i7-8700K, lo que permite elegir la precision adecuada segun el hardware objetivo. El repositorio ocupa 5.4 GB e incluye todas las variantes.
+Su relevancia radica en que empaqueta en un unico repositorio nueve precisiones ONNX distintas (fp16, fp8, int16, int8, q8, yd-q4sf16, q4f16, q4 y mxfp4), lo que permite ejecutar el mismo modelo en GPU, CPU, NPU, WebGPU y WASM con ONNX Runtime, transformers.js o TensorRT. El repositorio ocupa 5,4 GB y esta licenciado bajo Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder) |
-| Parametros totales | 311 millones (modelo base) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | fp16, fp8 (E4M3 W8A8), int16 (A16W8), int8 (W8A8 estatico), mxfp4 (bloques de 32), q4, q4f16, q8 (int8 dinamico), yd-q4sf16 (Youni Dynamic, 4.5 bits de media) |
-| Idiomas soportados | multilingue (lista concreta no disponible) |
+| Arquitectura | ModernBERT (encoder transformer) |
+| Parametros totales | 311 millones (segun el nombre del modelo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp16, fp8 (W8A8, E4M3), int16 (A16W8), int8 (W8A8 estatico), q8 (int8 dinamico), yd-q4sf16 (4,5 bits de media, computo fp16), q4f16 (pesos 4 bits, computo fp16), q4 (pesos 4 bits, computo fp32), mxfp4 (floats de 4 bits en bloques de 32) |
+| Idiomas soportados | 52: ar, az, bg, bn, ca, cs, da, de, el, en, es, et, fa, fi, fr, he, hi, hr, hu, id, is, it, ja, ka, kk, km, ko, lt, lv, mr, ms, nl, no, pl, pt, ro, ru, sk, sl, sq, sr, sv, sw, te, th, tl, tr, uk, ur, uz, vi, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`), multiples precisiones en `onnx/{component}_{precision}.onnx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `granite-embedding-311m-multilingual-r2`, un encoder basado en ModernBERT con 311 millones de parametros, disenado para producir representaciones vectoriales de texto. Esta variante no reentrena el modelo: exporta los grafos a ONNX y genera versiones cuantizadas en distintas precisiones. Los grafos float32 de referencia se usan para construir el resto pero no se publican.
+El modelo base es `ibm-granite/granite-embedding-311m-multilingual-r2`, un encoder de la familia ModernBERT con 311 millones de parametros, disenado para extraccion de embeddings de texto. La model card de la conversion ONNX no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos corresponden a la model card del modelo base de IBM y no estan disponibles en la informacion proporcionada.
 
-El autor indica que las variantes que perdian calidad o no aportaban ganancias fueron eliminadas. La fidelidad se mide como similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = identico). No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni si hubo tecnicas de alineacion como RLHF o DPO, ya que la model card se centra exclusivamente en el proceso de exportacion y cuantizacion.
+La innovacion tecnica destacable de esta publicacion es la generacion de grafos ONNX en nueve precisiones distintas a partir de un grafo de referencia en float32 (no publicado), con metricas de fidelidad medidas como similitud coseno frente a la salida float32. Ademas, el modelo base utiliza embeddings Matryoshka, lo que permite truncar las representaciones a dimensiones menores manteniendo calidad razonable en tareas de similitud y recuperacion.
 
 ## Capacidades
 
-- Generacion de embeddings de texto para recuperacion (retrieval) y similitud semantica.
-- Soporte multilingue segun el modelo base (idiomas concretos no disponibles).
-- Ejecucion en multiples backends via ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, WASM, TensorRT y NPU.
-- Precisiones optimizadas para distintos entornos: GPU (fp16, fp8, q4f16, yd-q4sf16), CPU (int8, q8, q4, mxfp4) y NPU/WebNN (int16, int8).
-- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso.
+- Generacion de embeddings de texto para similitud semantica y recuperacion de informacion (pipeline `feature-extraction`).
+- Soporte multilingue en 52 idiomas, incluyendo espanol, ingles, frances, aleman, arabe, chino, japones, coreano, hindi y turco, entre otros.
+- Embeddings Matryoshka: representaciones truncables a dimensiones reducidas.
+- Evaluacion en MTEB (Multilingual Text Embeddings Benchmark) segun los tags del repositorio.
+- Ejecucion en multiples backends mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU y WASM (con onnxruntime-web 1.30 o superior).
+- Compatible con TensorRT (precisiones fp8 y mxfp4) y con NPU/WebNN (int16, int8).
+- No es un modelo generativo: no soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto.
 
 ## Casos de uso
 
-- Busqueda semantica en aplicaciones web: el grafo `fp16` (624 MB) o `q4f16` (465 MB) se ejecuta en WebGPU o WASM dentro del navegador via transformers.js, permitiendo busqueda local sin servidor.
-- Recuperacion aumentada (RAG) en produccion: la variante `fp8` alcanza 1917.1 queries/s en GPU con CUDA/TensorRT, adecuada para indexar y consultar grandes corpus documentales.
-- Sistemas de recomendacion por similitud: la variante `int8` (917 MB) corre en CPU a 43.2 queries/s con ndcg10 de 99.88 % en bitext-fr-en, suficiente para filtrado de candidatos en entornos sin GPU.
-- Despliegue en dispositivos edge o NPU: `int16` e `int8` estan pensados para NPU, CPU, WebNN y WASM, con fidelidad practicamente identica al float32 (ndcg10 99.88 % en bitext-fr-en).
-- Clasificacion y deduplicacion de documentos multilingues: el modelo base es multilingue y los embeddings permiten agrupar textos por similitud semantica.
-- Pipelines de bajo consumo de memoria: `yd-q4sf16` ocupa 195 MB y consume 405 MB de memoria en GPU, con 1129.8 queries/s, adecuado para entornos con VRAM limitada.
+- Busqueda semantica multilingue: indexar documentos en 52 idiomas y recuperar por similitud coseno sin depender de coincidencia de palabras clave; el modelo es adecuado por su cobertura idiomatica y su evaluacion en MTEB.
+- RAG (retrieval-augmented generation): generar embeddings de chunks de documentacion para alimentar sistemas de preguntas y respuestas; la precision `fp16` ofrece 1157,2 queries/s en GPU con 853 MB de memoria.
+- Deduplicacion y clustering de textos: agrupar articulos, tickets o resenas por similitud semantica usando los embeddings Matryoshka truncados para reducir coste de almacenamiento.
+- Clasificacion zero-shot por similitud: comparar embeddings de consultas contra descripciones de categorias para enrutar tickets o correos sin entrenamiento supervisado.
+- Ejecucion en navegador: desplegar busqueda semantica client-side con la precision `yd-q4sf16` (195 MB) via onnxruntime-web con WebGPU o WASM, sin enviar datos a un servidor.
+- Despliegue en CPU para entornos sin GPU: usar `q8` (312 MB, 50,3 queries/s en CPU) o `int8` (43,2 queries/s) en servidores commodity o dispositivos edge.
+- Sistemas de recomendacion basados en contenido: calcular similitud entre descripciones de productos o articulos para sugerencias relacionadas.
 
 ## Benchmarks y rendimiento
 
-Datos de fidelidad y rendimiento publicados por el autor (ONNX Runtime 1.29, RTX 4070 Ti 12 GB e Intel i7-8700K):
+Metricas de calidad y rendimiento publicadas en la model card de la conversion ONNX (medidas en una NVIDIA RTX 4070 Ti de 12 GB y un Intel i7-8700K con ONNX Runtime 1.29):
 
-| Precision | Tamano | Calidad (ndcg10 bitext-fr-en) | Calidad (ndcg10 squad-en) | Velocidad | Memoria |
+| Precision | Tamano | Calidad (bitext-fr-en, ndcg10) | Calidad (squad-en, ndcg10) | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 624 MB | 99.88 % | 82.07 % | 1157.2 queries/s (GPU) | 853 MB |
-| fp8 | 313 MB | 99.75 % | 81.55 % | 1917.1 queries/s | 720 MB |
-| int16 | 917 MB | 99.88 % | 82.10 % | no disponible | no disponible |
-| int8 | 917 MB | 99.88 % | 80.75 % | 43.2 queries/s | 925 MB |
-| mxfp4 | 462 MB | 99.75 % | 81.85 % | no disponible | no disponible |
-| q4 | 865 MB | 99.88 % | 82.23 % | 39.8 queries/s | 864 MB |
-| q4f16 | 465 MB | 99.63 % | 82.33 % | 1206.9 queries/s (GPU) | 659 MB |
-| q8 | 312 MB | 99.75 % | 80.72 % | 50.3 queries/s | 348 MB |
-| yd-q4sf16 | 195 MB | 99.75 % | 81.78 % | 1129.8 queries/s (GPU) | 405 MB |
+| fp16 | 624 MB | 99,88 % | 82,07 % | 1157,2 q/s (GPU) | 853 MB |
+| fp8 | 313 MB | 99,75 % | 81,55 % | 1917,1 q/s | 720 MB |
+| int16 | 917 MB | 99,88 % | 82,10 % | no disponible | no disponible |
+| int8 | 917 MB | 99,88 % | 80,75 % | 43,2 q/s (CPU) | 925 MB |
+| q8 | 312 MB | 99,75 % | 80,72 % | 50,3 q/s | 348 MB |
+| yd-q4sf16 | 195 MB | 99,75 % | 81,78 % | 1129,8 q/s (GPU) | 405 MB |
+| q4f16 | 465 MB | 99,63 % | 82,33 % | 1206,9 q/s (GPU) | 659 MB |
+| q4 | 865 MB | 99,88 % | 82,23 % | 39,8 q/s | 864 MB |
+| mxfp4 | 462 MB | 99,75 % | 81,85 % | no disponible | no disponible |
 
-Nota del autor: la velocidad y memoria de `fp8` corresponden a su ganancia sobre `fp16` en TensorRT aplicada a la fila de `fp16`. Las celdas vacias no se midieron en las condiciones de esa precision.
+La calidad se mide como similitud coseno frente a la salida del grafo float32 de referencia (1 = identico). La velocidad y memoria de `fp8` corresponden a su ganancia sobre `fp16` en TensorRT. Para `mxfp4`, la calidad se midio decodificando los pesos a float16 porque ONNX Runtime 1.29 no dispone de kernel para computar floats de 4 bits en la maquina de pruebas; no se publican velocidad ni memoria.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 348 MB (`q8`) y 925 MB (`int8`) de memoria de proceso en carga ligera; el grafo `fp16` requiere 853 MB.
-- GPU recomendadas: el autor midio en una NVIDIA RTX 4070 Ti (12 GB) con CUDA; `fp8` requiere TensorRT o CUDA.
-- Cabe en GPU consumer: si, practicamente cualquier GPU con 1 GB o mas de VRAM puede ejecutar las variantes cuantizadas.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, WebGPU, WASM, WebNN), TensorRT y NPU.
-- Latencia y throughput: 1917.1 queries/s con `fp8` en GPU, 1206.9 queries/s con `q4f16`, 1157.2 queries/s con `fp16`, 1129.8 queries/s con `yd-q4sf16`; en CPU, 50.3 queries/s con `q8` y 39.8 queries/s con `q4`.
+- VRAM estimada: desde 195 MB (`yd-q4sf16`) hasta 917 MB (`int16`/`int8`) de tamano de pesos; el proceso completo consume entre 348 MB (`q8`) y 925 MB (`int8`) en carga ligera.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; las pruebas se realizaron en una RTX 4070 Ti de 12 GB. Para `fp8` y `mxfp4` se recomienda TensorRT en GPUs con soporte de FP8 o FP4.
+- Cabe en GPU consumer: si, con margen amplio; incluso en GPUs de gama baja con 4 GB de VRAM.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, C), transformers.js, onnxruntime-web (WebGPU con version 1.30 o superior; WASM desde cualquier importacion), TensorRT, WebNN y text-embeddings-inference segun los tags del repositorio.
+- Latencia y throughput: hasta 1917,1 queries/s con `fp8` en GPU (RTX 4070 Ti), 1157,2 q/s con `fp16`, 1129,8 q/s con `yd-q4sf16` y 1206,9 q/s con `q4f16`; en CPU, 50,3 q/s con `q8` y 43,2 q/s con `int8`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Younicorn/granite-embedding-311m-multilingual-r2-ONNX | 311 M | no disponible | Apache 2.0 | ONNX (9 precisiones) | Exportacion cuantizada del modelo de IBM |
-| ibm-granite/granite-embedding-311m-multilingual-r2 | 311 M | no disponible | Apache 2.0 | safetensors (PyTorch) | Modelo base original |
-| Otros modelos de embeddings multilingues | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Younicorn/granite-embedding-311m-multilingual-r2-ONNX | 311 M | no disponible | 52 | Apache 2.0 | ONNX (9 precisiones) |
+| ibm-granite/granite-embedding-311m-multilingual-r2 | 311 M | no disponible | 52 | Apache 2.0 | safetensors (modelo base) |
+| Otros modelos de embeddings multilingues (p. ej. familia BGE-M3, E5) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa con alternativas concretas no esta disponible en la informacion proporcionada; el unico comparable directo documentado es el modelo base de IBM, del que esta publicacion es una conversion cuantizada a ONNX.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de embeddings, no generativo: no produce texto, no soporta tool calling ni razonamiento.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion (no aplica a un encoder) ni limitaciones de contexto o idioma concretas.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base de IBM; conviene verificar los terminos del modelo original.
-- Los grafos float32 de referencia no se publican; las metricas de fidelidad son relativas a ese grafo no disponible.
-- Repositorio con 35 descargas y 0 likes: no hay evidencia de validacion por parte de la comunidad.
-- El repositorio ocupa 5.4 GB al incluir las nueve precisiones; en produccion conviene descargar solo la variante necesaria.
-- Las mediciones de velocidad y memoria se hicieron en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas recursos.
+- No es un modelo generativo: solo produce embeddings; no puede responder preguntas ni generar texto.
+- La model card no documenta sesgos conocidos, tasas de alucinacion ni limitaciones especificas de idioma; al ser un encoder de similitud, el riesgo principal es la recuperacion de resultados semantica pero no factualmente correctos.
+- La longitud de contexto no esta especificada en la informacion disponible; conviene consultar la model card del modelo base de IBM antes de usarlo con documentos largos.
+- `mxfp4` esta pensado para GPUs que computan FP4; en ONNX Runtime 1.29 no hay kernel nativo y su calidad se midio decodificando a float16, sin datos de velocidad ni memoria.
+- En navegador, el import `onnxruntime-web` clasico mantiene el proveedor WebGPU antiguo: las capas de 8 bits (`yd-q4sf16`) no cargan y algunos grafos `fp16` dan salidas incorrectas; es necesario usar `onnxruntime-web/webgpu` 1.30 o superior para WebGPU.
+- El grafo float32 de referencia no se publica; las metricas de calidad son relativas a el, no absolutas.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base de IBM.
+- El repositorio tiene 97 descargas y 0 likes en el momento de la consulta; es una publicacion reciente (creada el 12 de diciembre de 2026) sin validacion comunitaria extensa.
 
 ## Enlaces
 

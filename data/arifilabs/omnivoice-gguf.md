@@ -2,102 +2,109 @@
 
 ## Resumen
 
-OmniVoice-GGUF es la conversión a formato GGUF del modelo de síntesis de voz k2-fsa/OmniVoice, publicada por ArifiLabs para su motor de inferencia nativo en C++ denominado llama-voice.cpp (versión 0.6.0 o superior). El modelo original lo desarrolla el equipo k2-fsa y se distribuye bajo licencia Apache-2.0. Esta conversión permite ejecutar síntesis de voz, clonación de voz zero-shot y diseño de voz sin referencia en local, sin dependencia de Python y sobre backend ggml-Vulkan.
+OmniVoice-GGUF es la version cuantizada en formato GGUF de OmniVoice, un modelo de sintesis de voz (text-to-speech) de 613 millones de parametros desarrollado originalmente por k2-fsa (Next-Gen Kaldi) y empaquetado por ArifiLabs para su uso con el runtime nativo en C++20 `llama-voice.cpp`. El modelo emplea una arquitectura no autorregresiva de difusion enmascarada (masked-diffusion) y cubre mas de 600 idiomas, con soporte de clonacion de voz, diseno de voz sin referencia (Voice Design) y eventos vocales en linea como `[sigh]`.
 
-El modelo cuenta con 612.577.280 parámetros (aproximadamente 613M) y está orientado a text-to-speech multilingüe. Su propuesta principal es la clonación de voz cross-lingual zero-shot en más de 600 idiomas, además de una funcionalidad de diseño de voz sin audio de referencia que permite controlar género, edad, tono, acento y modo susurro mediante instrucciones textuales. Incorpora también etiquetas nativas en línea para efectos como suspiros y un modo de voz automática por idioma.
+La relevancia de esta ficha radica en que permite ejecutar sintesis de voz multilingue de calidad cercana a FP16 en hardware de consumo, sin dependencias de Python y con aceleracion Vulkan. Los GGUFs publicados alcanzan 4,52 veces tiempo real con una latencia de primer audio de 436 ms y unos 308 MiB de VRAM activa, lo que lo convierte en una opcion practica para aplicaciones locales de TTS en escritorio, movil o entornos con GPU integrada.
 
-La relevancia actual de esta ficha reside en que empaqueta un modelo TTS de tamaño medio en cuantizaciones Q5_0 y Q8_0 que caben en tarjetas gráficas de consumo e incluso en iGPU integradas, con un coste de VRAM activa de aproximadamente 308 MiB en la variante Q5_0. El repositorio ocupa 1,1 GB e incluye dos ficheros GGUF. Está pensado para despliegues de voz offline en hardware modesto.
+El repositorio incluye dos cuantizaciones (Q5_0 y Q8_0) y requiere un vocoder complementario (HiggsDAC) distribuido por separado en el mismo ecosistema ArifiLabs. La licencia Apache-2.0 del modelo base facilita su uso comercial, aunque el vocoder asociado tiene una licencia distinta que conviene revisar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo TTS neuronal (arquitectura interna del modelo base k2-fsa/OmniVoice, no detallada en la información disponible); vocoder HiggsDAC compartido |
-| Parametros totales | 612.577.280 (613M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q5_0 y Q8_0 |
-| Idiomas soportados | en, ar, ro, bs, hr, sr, fr, de, es, it, pl, pt, zh, ja, ko (la model card menciona cobertura de 600+ idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (ficheros omnivoice-q5_0.gguf y omnivoice-q8_0.gguf) |
+| Arquitectura | TTS no autorregresivo de difusion enmascarada (masked-diffusion) |
+| Parametros totales | 612.577.280 (~613M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q5_0 (413,5 MiB), Q8_0 (626,6 MiB) |
+| Idiomas soportados | 600+ idiomas, con soporte explicito para en, ar, ro, bs, hr, sr, fr, de, es, it, pl, pt, zh, ja, ko |
+| Licencia | Apache-2.0 (vocoder HiggsDAC bajo Boson Higgs Audio 2 Community License) |
+| Formato de pesos | GGUF |
+| Libreria / runtime | gguf; llama-voice.cpp (C++20, ggml-vulkan) |
+| Modelo base | k2-fsa/OmniVoice |
+| Tamano del repo | 1,1 GB |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna del modelo base k2-fsa/OmniVoice en la información proporcionada. La model card de esta conversión describe únicamente el proceso de cuantización a GGUF y las optimizaciones de inferencia implementadas en llama-voice.cpp: caché KV de prefijo diferido (dKV-Cache), atención FlashAttn empaquetada para los estados condicional e incondicional, operaciones fusionadas como MUL_MAT_GATE_UP_SWIGLU con INT8-CM1 y RMS_NORM_MUL_ROPE_VIEW_SET_ROWS, y un ARGMAX en GPU sin LogSoftmax. Estas optimizaciones se orientan a reducir latencia y memoria en el backend Vulkan.
+OmniVoice emplea una arquitectura no autorregresiva basada en difusion enmascarada (masked-diffusion), una familia distinta de los TTS autorregresivos tipo decoder-only. En lugar de predecir tokens acusticos uno a uno, el modelo genera el audio refinando iterativamente una representacion enmascarada, lo que permite sintesis paralela y reduce la latencia. El modelo base tiene 613 millones de parametros y esta disenado para cubrir mas de 600 idiomas, incluyendo lenguas de bajos recursos como bosnio, serbio o croata.
 
-El modelo utiliza un vocoder HiggsDAC compartido con otros modelos del mismo motor, de modo que no añade VRAM adicional para el vocoder (0 MiB extra). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La conversión a GGUF la realiza ArifiLabs; el modelo original procede de k2-fsa.
+La cuantizacion la realiza ArifiLabs mediante un script de conversion (`tools/convert_omnivoice_to_gguf.py`) y la implementacion del modelo en `src/models/reverb_tts.cpp` dentro de `llama-voice.cpp`. El paquete requiere un vocoder externo, HiggsDAC (`higgs-dac-decoder-f16.gguf`, 42,7 MiB), que convierte la representacion latente en forma de onda. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) multilingüe con salida de audio.
-- Clonación de voz cross-lingual zero-shot en más de 600 idiomas según la model card.
-- Diseño de voz sin referencia (Voice Design) controlable mediante instrucciones textuales: género, edad, tono, acento y modo susurro.
-- Inserción de efectos vocales nativos en línea, como la etiqueta de suspiro.
-- Modo de voz automática (--voice auto) que selecciona un hablante nativo del idioma indicado.
-- Soporte de idiomas verificados en la ficha: inglés, árabe, rumano, bosnio, croata, serbio (cirílico y latino), francés, alemán, español, italiano, polaco, portugués, chino, japonés y coreano.
-- Ejecución local sin Python mediante la CLI y el servidor de llama-voice.cpp.
-- Servidor con enrutado automático y modo lazy (0 MiB en reposo, despertar en 178 ms).
+- Sintesis de voz multilingue con cobertura de mas de 600 idiomas, con enfasis en lenguas europeas y de Oriente Medio (frances, arabe, bosnio, serbio, croata, rumano, aleman, espanol, italiano, polaco, portugues, chino, japones, coreano).
+- Clonacion de voz a partir de referencias (archivos `.voice`).
+- Diseno de voz sin referencia (Voice Design): permite especificar atributos como genero, edad, tono y acento sin audio de referencia.
+- Modo Auto-Voice nativo para sintesis sin referencia en varios idiomas.
+- Eventos vocales en linea, como `[sigh]` (suspiro) incrustados en el texto.
+- Ejecucion nativa sin Python mediante `llama-voice-cli`.
+- Aceleracion por GPU via `ggml-vulkan`.
 
 ## Casos de uso
 
-- Generación de audiolibros y narración: el modelo permite narrar texto largo con una voz consistente y controlar tono y edad del hablante mediante Voice Design, sin necesidad de grabar referencia.
-- Doblaje y localización multilingüe: con clonación cross-lingual zero-shot se puede mantener la identidad vocal de un hablante entre idiomas, útil para doblar contenido a árabe, rumano, bosnio o serbio.
-- Asistentes de voz offline en dispositivos: el consumo de aproximadamente 308 MiB de VRAM activa en Q5_0 y el despertar en 178 ms permiten integrar TTS en equipos con iGPU o sin conexión a internet.
-- Accesibilidad y lectores de pantalla: la síntesis local con latencia de primer fragmento de 436 a 490 ms facilita la lectura en tiempo real de texto en pantalla con voces nativas por idioma.
-- Atención al cliente automatizada con voz: el servidor HTTP con enrutado automático y modo lazy permite servir respuestas habladas en varios idiomas desde un único proceso.
-- Creación de contenido y podcasts: el modo susurro y los efectos nativos como el suspiro permiten generar locuciones expresivas para piezas de audio sin estudio de grabación.
-- Pruebas de voz en desarrollo de videojuegos: la generación de voces sintéticas variadas por edad, género y acento agiliza la producción de diálogos provisionales.
+- **Locucion multilingue para contenido editorial**: el modelo puede generar narraciones en decenas de idiomas con una sola instalacion, usando Voice Design para fijar estilo y tono sin necesidad de locutores reales, lo que simplifica la produccion de audiolibros o podcasts en varios mercados.
+- **Atencion al cliente con voz sintetica en tiempo real**: gracias a sus 4,52x tiempo real y 436 ms de latencia de primer audio, es adecuado para respuestas habladas en agentes conversacionales desplegados en local, sin depender de APIs en la nube.
+- **Accesibilidad y lectura de pantalla**: integracion en sistemas operativos o aplicaciones de escritorio para leer contenido en voz alta en multiples idiomas, con la ventaja de que el modelo cabe en unos 308 MiB de VRAM activa.
+- **Prototipado de asistentes de voz sin Python**: el runtime `llama-voice-cli` permite generar audio desde linea de comandos en entornos C++ o embebidos, util para demos y validaciones rapidas en dispositivos con Vulkan.
+- **Doblaje y localizacion de videos cortos**: la clonacion de voz permite mantener una voz consistente entre idiomas, util para canales de video que publican en varias lenguas.
+- **Generacion de avisos y notificaciones habladas en dispositivos IoT**: el bajo consumo de VRAM y la licencia Apache-2.0 facilitan su integracion en firmware o dispositivos de consumo con GPU integrada.
+- **Investigacion en TTS multilingue**: al ser una cuantizacion GGUF reproducible con checksums SHA-256 publicados, sirve como base para experimentos de evaluacion de calidad (DNSMOS) y comparativas entre cuantizaciones.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en una iGPU de consumo AMD Radeon 780M (SER7) con cuantización Q5_0:
+Los datos de rendimiento publicados en la model card se centran en metricas de inferencia y calidad subjetiva (DNSMOS), no en benchmarks academicos estandar:
 
-| Metrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| Throughput Vulkan0 | 4,52x tiempo real (787,9 ms para 3,56 s de audio) |
-| TTFA primer fragmento (streaming) | 436 ms (árabe) / 490 ms (rumano) |
-| VRAM en reposo / despertar | 0 MiB en reposo / 178 ms de despertar |
+| Velocidad (Q5_0, Vulkan) | 4,52x tiempo real |
+| TTFA (clausula 1) | 436 ms |
 | VRAM activa | ~308 MiB |
-| WER round-trip | 0,0% en árabe y rumano |
-| DNSMOS | 3,15 a 3,46 |
-| Mejora por dKV-Cache | 1,62x más rápido |
+| DNSMOS OVRL (femenino, US) | 3,39 |
+| DNSMOS OVRL (masculino, elderly, con `[sigh]`) | 3,52 |
+| DNSMOS OVRL (frances) | 3,46 |
+| DNSMOS OVRL (bosnio) | 3,40 |
+| DNSMOS OVRL (serbio, cirilico) | 3,15 |
+| DNSMOS OVRL (arabe) | 3,41 |
+| DNSMOS OVRL (rumano) | 3,45 |
 
-Los valores de WER se verificaron con Cohere Transcribe 2.0 y Whisper Large-v3-Turbo, y los de DNSMOS con Microsoft DNSMOS P.835. No se han publicado otros resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que se trata de un modelo de sintesis de voz y no de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM activa estimada: ~308 MiB con Q5_0; la variante Q8_0 ocupa 626,56 MiB en disco y requiere algo más de memoria.
-- VRAM en reposo: 0 MiB con el modo lazy del servidor; despertar en 178 ms.
-- GPU recomendadas: funciona en iGPU de consumo como la AMD Radeon 780M; cabe en tarjetas de consumo con pocos gigabytes de VRAM. No se especifican requisitos para A100 o H100.
-- Cabe en GPU de consumo: sí, incluso en gráficas integradas, según las mediciones del autor.
-- Opciones de despliegue: llama-voice.cpp (CLI llama-voice-cli y servidor llama-voice-server) con backend ggml-Vulkan. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 4,52x tiempo real en Vulkan0 con Q5_0; TTFA de 436 a 490 ms en el primer fragmento.
+- **VRAM estimada**: ~308 MiB activos en inferencia con Q5_0 segun la model card; el Q8_0 (626,6 MiB) requiere algo mas de memoria pero sigue siendo muy reducido.
+- **GPU recomendadas**: el runtime usa `ggml-vulkan`, por lo que funciona en GPUs con soporte Vulkan (AMD, Intel, NVIDIA). En la model card se menciona una generacion nativa en un SER7 con Vulkan0, lo que indica que es viable en iGPU.
+- **Cabe en GPU de consumo**: si, con margen amplio; cualquier GPU con al menos 1 GB de VRAM disponible y soporte Vulkan deberia poder ejecutarlo.
+- **Opciones de despliegue**: `llama-voice-cli` con `llama-voice.cpp` (C++20, ggml-vulkan); no se mencionan vLLM, llama.cpp estandar, Ollama ni TGI en la informacion disponible.
+- **Latencia y throughput**: 436 ms de TTFA y 4,52x tiempo real en Q5_0 con Vulkan.
+- **Vocoder companion**: requiere `higgs-dac-decoder-f16.gguf` (42,7 MiB) del repositorio ArifiLabs/Higgs-Audio-V2-Codec-GGUF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OmniVoice-GGUF (esta ficha) | 613M | No disponible | 4,52x RT en Radeon 780M; DNSMOS 3,15-3,46 | Apache-2.0 | GGUF en Hugging Face |
-| k2-fsa/OmniVoice (base) | 613M | No disponible | No disponible | Apache-2.0 | Pesos originales en Hugging Face |
-| Reverb-TTS 297M (mencionado en la model card) | 297M | No disponible | TTFA comparable en primer fragmento | No disponible | No disponible |
+| OmniVoice-GGUF (este) | ~613M | no disponible | TTS multilingue, 600+ idiomas, Voice Design | Apache-2.0 (modelo); vocoder con licencia propia | GGUF en HF, runtime C++ |
+| Breeze-TTS-2-GGUF | no disponible | no disponible | TTS en ingles con cues teatrales `(laugh)`/`(sigh)` | personal/research segun model card | GGUF en HF, mismo ecosistema ArifiLabs |
+| k2-fsa/OmniVoice (upstream) | ~613M | no disponible | TTS multilingue original en formato nativo | Apache-2.0 | HF, requiere Python |
+| Higgs-Audio-V2-Codec-GGUF | no disponible | no disponible | Vocoder complementario (no es TTS) | Boson Higgs Audio 2 Community License | GGUF en HF |
 
-La model card únicamente compara la latencia del primer fragmento con Reverb-TTS 297M. No se dispone de datos de otros modelos TTS comparables en la información proporcionada.
+La comparativa con otros TTS multilingues de codigo abierto (por ejemplo, XTTS, Bark o F5-TTS) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se dispone de información sobre sesgos de género, acento o idioma del modelo base.
-- Riesgo de alucinación en la pronunciación o en la prosodia no cuantificado en la información disponible.
-- La cobertura de 600+ idiomas procede de la model card; solo se han verificado muestras de audio en un subconjunto (árabe, rumano, bosnio, serbio, francés).
-- El uso comercial está permitido por la licencia Apache-2.0, pero conviene revisar las condiciones del modelo base k2-fsa/OmniVoice.
-- La clonación de voz plantea riesgos de suplantación de identidad; se recomienda obtener consentimiento y aplicar medidas de verificación en producción.
-- El motor llama-voice.cpp requiere la versión 0.6.0 o superior y el vocoder HiggsDAC en formato GGUF aparte.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria adicional.
+- **Dependencia del vocoder**: el modelo no genera audio por si solo; requiere `higgs-dac-decoder-f16.gguf`, cuya licencia (Boson Higgs Audio 2 Community License) es distinta de Apache-2.0 y debe revisarse antes de uso comercial.
+- **Calidad variable por idioma**: los DNSMOS publicados oscilan entre 3,15 (serbio en cirilico) y 3,52, lo que indica diferencias notables entre lenguas; conviene validar en el idioma objetivo.
+- **Riesgo de alucinacion acustica**: como todo TTS, puede producir artefactos, prosodia incorrecta o pronunciaciones erroneas en textos atipicos, nombres propios o idiomas de bajos recursos.
+- **Sesgos**: no se dispone de informacion sobre sesgos de genero, edad o acento en la model card; el Voice Design permite controlar atributos, pero no hay auditoria publicada.
+- **Contexto**: no se especifica la longitud maxima de texto por inferencia; el ejemplo de la model card menciona "clausula 1" como unidad de TTFA, pero no un limite duro.
+- **Madurez del runtime**: `llama-voice.cpp` es un proyecto de ArifiLabs con pocas descargas (351) y sin likes, lo que sugiere un ecosistema joven y con menor validacion comunitaria que llama.cpp.
+- **Formato GGUF y cuantizacion**: Q5_0 se presenta como "sin perdida de calidad", pero no se aportan metricas objetivas que lo respalden mas alla de DNSMOS subjetivos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ArifiLabs/OmniVoice-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ArifiLabs/OmniVoice-GGUF
 - Modelo base: https://huggingface.co/k2-fsa/OmniVoice
-- Motor llama-voice.cpp: https://github.com/ArifiLabs/llama-voice.cpp
-- Colección de GGUF: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
-- Demo interactiva: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
+- Vocoder companion: https://huggingface.co/ArifiLabs/Higgs-Audio-V2-Codec-GGUF
+- Runtime C++: https://github.com/ArifiLabs/llama-voice.cpp
+- Coleccion de voces GGUF: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
 - Product hub: https://arifilabs.com/llama-voice-cpp/

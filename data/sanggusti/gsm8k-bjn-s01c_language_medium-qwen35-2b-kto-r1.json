@@ -52,11 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Microsoft Translator - Bing",
-      "url": "https://www.bing.com/translator/",
-      "snippet": "Translate text for free with accurate results in over 100 languages. Millions use Bing Translator daily—try it now!"
-    }
-  ]
+  "sources": []
 }

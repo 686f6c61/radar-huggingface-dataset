@@ -2,98 +2,101 @@
 
 ## Resumen
 
-SPEXT es un modelo fundacional de visión por computador para observación de la Tierra, desarrollado por Sannara Ek y colaboradores (Universidad de Southampton, IBM Research y University of Auckland, según la autoría del paper), y presentado en NeurIPS 2026. Se trata de un ViT-B/8 diseñado específicamente para imágenes multiespectrales de Sentinel-2 de 10 bandas, un caso de uso que los modelos de visión RGB convencionales no cubren bien porque no explotan la información espectral fuera del visible.
+SPEXT es un modelo fundacional de vision por computador para observacion de la Tierra, desarrollado por Sannara Ek y colaboradores (Universidad de Southampton, segun la afiliacion del proyecto EPSRC) y presentado en NeurIPS 2026. Se trata de un ViT-B/8 disenado especificamente para imagenes multiespectrales de Sentinel-2 de 10 bandas, con una innovacion clave: una unica pasada forward produce dos salidas desacopladas, tokens de parche (256 x 768) para prediccion densa y un token de alineamiento proyectado al espacio de texto del modelo congelado Qwen3-Embedding-0.6B para recuperacion texto-imagen zero-shot.
 
-El modelo resuelve dos problemas a la vez mediante un diseño desacoplado: por un lado, extrae características densas de alta calidad para tareas de segmentación y clasificación por píxel; por otro, produce un embedding alineado con el espacio de texto de Qwen3-Embedding-0.6B, lo que habilita recuperación texto-imagen sin entrenamiento adicional. La innovación clave es que la pérdida de alineación imagen-texto actúa solo sobre un token de alineación dedicado, de modo que no comprime las características espectrales densas que necesita la predicción por píxel.
+El modelo resuelve un problema concreto en teledeteccion: los modelos de vision-lenguaje existentes o bien sacrifican fidelidad espectral al comprimir las caracteristicas densas para alinearlas con texto, o bien trabajan solo con RGB. SPEXT separa ambas tareas mediante perdidas independientes (reconstruccion de pixeles y prediccion latente de texto enmascarado sobre los tokens de parche; alineamiento imagen-texto solo sobre el token de alineamiento). El resultado es un encoder de 87,5 M de parametros con 10 bandas de entrada, 128 x 128 px, entrenado sobre aproximadamente 1,7 millones de teselas Sentinel-2.
 
-Con 87,5 M de parámetros en el encoder, un contexto de 256 tokens de parche (imágenes de 128x128 px a 10 m) y licencia MIT, SPEXT es relevante ahora porque demuestra que un modelo fundacional multiespectral de tamaño moderado puede superar a encoders mucho mayores en benchmarks de segmentación remota y en recuperación cero-disparo, y porque su integración como torre visual de un VLM (Qwen3-VL-8B) abre la puerta a grounding geoespacial con lenguaje natural.
+Es relevante ahora porque demuestra que un modelo de tamano moderado (ViT-B) puede superar a alternativas mas grandes en tareas de segmentacion y recuperacion multiespectral, y porque su token de alineamiento permite integrarlo como torre visual en VLMs existentes sin reentrenar el modelo de lenguaje.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-B/8 (Vision Transformer, parche 8x8), con token de alineación desacoplado y decodificadores MAE y MTP |
-| Parámetros totales | 87,5 M (encoder); el checkpoint de preentrenamiento incluye además decodificadores MAE y MTP |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens de parche (entrada 10 bandas x 128 x 128 px) |
-| Tipos de cuantización | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
-| Idiomas soportados | no disponible (el modelo no genera texto; el espacio de texto asociado es Qwen3-Embedding-0.6B) |
+| Arquitectura | ViT-B/8 (Vision Transformer, patch size 8) con token de alineamiento desacoplado |
+| Parametros totales | 87,5 M (encoder y proyeccion de alineamiento) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada fija de 128 x 128 px, 10 bandas) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de vision; el espacio de texto asociado es Qwen3-Embedding-0.6B) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (pytorch) |
+| Formato de pesos | safetensors (`spext_vitb8_s2.safetensors`, 353 MB; checkpoint de preentrenamiento `spext_vitb8_s2_pretrain.safetensors`, 565 MB) |
 
 ## Arquitectura y entrenamiento
 
-SPEXT es un transformer de visión con parches de 8x8 sobre entradas de 10 bandas de Sentinel-2 L2A. El patch embedding está parametrizado por las longitudes de onda físicas de cada banda, lo que permite adaptar el modelo a otros sensores ópticos aportando sus longitudes de onda y haciendo fine-tuning (el paper lo demuestra con Landsat). Una pasada hacia delante devuelve dos salidas: 256 tokens de parche de dimensión 768 para predicción densa y un token de alineación proyectado a 1024 dimensiones en el espacio de Qwen3-Embedding-0.6B para recuperación texto-imagen.
+SPEXT es un Vision Transformer ViT-B/8 cuya embedding de parche esta parametrizada por las longitudes de onda fisicas de las bandas, lo que permite adaptar el modelo a otros sensores opticos (el paper lo demuestra con Landsat). En una sola pasada forward genera tokens de parche (256 x 768) y un token de alineamiento de 1024 dimensiones proyectado al espacio de Qwen3-Embedding-0.6B congelado. Las perdidas de reconstruccion de pixeles (MAE) y prediccion latente de texto enmascarado (MTP) actuan sobre los tokens de parche, mientras que la perdida de alineamiento imagen-texto actua solo sobre el token de alineamiento, evitando comprimir las caracteristicas espectrales densas.
 
-El entrenamiento es auto-supervisado en dos etapas. La etapa I usa fMoW-Sentinel; la etapa II usa SSL4EO-S12 v1.1 con las captions Llama3-SSL4EO-S12, en total unos 1,7 M de teselas Sentinel-2, entrenadas en 4 GPUs NVIDIA GH200. Las pérdidas son reconstrucción de píxel (MAE) y predicción de texto enmascarado latente (MTP) sobre los tokens de parche, más una pérdida de alineación imagen-texto que actúa solo sobre el token de alineación. Este desacoplamiento evita que la alineación con texto degrade las características espectrales finas necesarias para segmentación.
+El entrenamiento se realizo en dos etapas: Etapa I sobre fMoW-Sentinel y Etapa II sobre SSL4EO-S12 v1.1 (Sentinel-2 L2A) con las captiones de Llama3-SSL4EO-S12-v1.1, sumando aproximadamente 1,7 millones de teselas Sentinel-2. El entrenamiento se ejecuto en 4 GPU NVIDIA GH200. El repositorio incluye metadatos de anclaje geografico (`ssl4eos12_anchor_metadata.tar.gz`, 40 MB) para reproducir los datos de preentrenamiento.
 
 ## Capacidades
 
-- Extracción de características densas multiespectrales: 256 tokens de 768 dimensiones por imagen de 128x128 px y 10 bandas.
-- Segmentación semántica y predicción por píxel (uso principal en PANGAEA).
-- Recuperación texto-imagen cero-disparo mediante el embedding de alineación de 1024 dimensiones.
-- Integración como torre visual de un VLM: se conecta a Qwen3-VL-8B-Instruct congelado mediante un adaptador pequeño para grounding visual y respuesta a preguntas.
-- Adaptación a otros sensores ópticos (p. ej., Landsat) mediante longitudes de onda y fine-tuning.
-- Evaluación de fidelidad espectral y preentrenamiento continuado mediante el checkpoint con decodificadores MAE y MTP.
-- No soporta tool calling ni razonamiento multi-paso: es un encoder de visión, no un modelo generativo de lenguaje.
-- Capacidades multilingües: no disponibles (el modelo no procesa ni genera texto directamente).
+- Extraccion de caracteristicas densas multiespectrales (10 bandas Sentinel-2 L2A: B2, B3, B4, B5, B6, B7, B8, B8A, B11, B12) a resolucion de 10 m.
+- Recuperacion texto-imagen zero-shot mediante el token de alineamiento en el espacio de Qwen3-Embedding-0.6B.
+- Prediccion densa (segmentacion semantica) usando los tokens de parche como entrada a cabezales de segmentacion.
+- Integracion como torre visual en modelos vision-lenguaje (demostrado con Qwen3-VL-8B-Instruct congelado y un adaptador pequeno).
+- Grounding vision-lenguaje sobre imagenes de satelite (evaluado en RSVQAxBEN).
+- Evaluacion de fidelidad espectral mediante el decoder MAE incluido en el checkpoint de preentrenamiento.
+- No soporta tool calling, agentes ni razonamiento multi-paso (es un encoder de vision, no un modelo generativo de texto).
+- Capacidades multilingues: no disponibles (dependen del modelo de texto asociado, Qwen3-Embedding-0.6B).
 
 ## Casos de uso
 
-- Segmentación de cultivos y tipos de cobertura terrestre: el modelo produce tokens densos que, con una cabeza de segmentación, permiten mapear parcelas agrícolas en imágenes Sentinel-2 de 10 m; es adecuado porque su preentrenamiento incluye escenas de CropTypeMapping y AI4SmallFarms.
-- Detección de cicatrices de incendios: con los tokens de parche se puede entrenar un decodificador para delimitar áreas quemadas (benchmark HLS Burn Scars), aprovechando las bandas SWIR (B11, B12) que el modelo procesa de forma nativa.
-- Monitorización de inundaciones: segmentación de agua y superficies inundadas (Sen1Floods11) a partir de una sola fecha Sentinel-2, con la ventaja de que el modelo distingue agua de suelo húmedo usando bandas fuera del visible.
-- Evaluación de daños por desastres: clasificación de edificios dañados (xView2) mediante fine-tuning de la cabeza de segmentación sobre los tokens de parche.
-- Búsqueda de imágenes por texto en catálogos de satélite: el embedding de alineación permite consultas como "campo de trigo junto a un río" y recuperar teselas por similitud, sin entrenamiento adicional, con mAP@100 de 48,38 en la media de EuroSAT, BigEarthNet y METER-ML.
-- Grounding visual con lenguaje natural: conectando los tokens de parche a Qwen3-VL-8B-Instruct con un adaptador, se pueden responder preguntas sobre una imagen satelital (RSVQAxBEN) con una precisión global del 81,09 %.
-- Preentrenamiento de modelos propios: el checkpoint con decodificadores MAE y MTP permite continuar el preentrenamiento con datos propios de otro sensor o región.
+- Segmentacion de cubierta terrestre y cultivos: los tokens de parche (256 x 768) alimentan cabezales de segmentacion para tareas como CropTypeMapping o PASTIS, con un mIoU medio de 60,11 en el benchmark PANGAEA, el mejor entre 15 encoders comparados.
+- Deteccion de cicatrices de incendio y zonas quemadas: el modelo procesa bandas infrarrojas (B8A, B11, B12) criticas para HLS Burn Scars, donde la fidelidad espectral del token de parche marca la diferencia frente a encoders RGB.
+- Cartografia de inundaciones: con Sen1Floods11 como caso de evaluacion, el modelo permite clasificar pixel a pixel areas inundadas a partir de una unica fecha Sentinel-2.
+- Evaluacion de danos tras desastres: xView2 se beneficia de la capacidad de prediccion densa sobre imagenes de 128 x 128 px a 10 m de resolucion.
+- Recuperacion de imagenes por texto en catalogos de satelite: el token de alineamiento permite consultas zero-shot tipo "campo de maiz en junio" sobre EuroSAT, BigEarthNet o METER-ML, con un mAP@100 medio de 48,38 frente a 42,79 de Llama3-MS-CLIP.
+- Respuesta visual a preguntas sobre imagenes de satelite: integrado como torre visual en Qwen3-VL-8B-Instruct con un adaptador pequeno, alcanza 81,09 de accuracy en RSVQAxBEN, superando a la torre visual nativa RGB (75,81).
+- Monitorizacion agricola a pequena escala: AI4SmallFarms y SpaceNet7 son casos de evaluacion directos para parcelas pequenas con datos Sentinel-2.
+- Fine-tuning para otros sensores opticos: la parametrizacion por longitudes de onda permite adaptar el encoder a Landsat u otros sensores con un ajuste supervisado.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | SPEXT | Llama3-MS-CLIP | OpenCLIP L/14 | Llama3-RGB-CLIP | RemoteCLIP | Qwen3-VL (torre propia) |
-|---|---|---|---|---|---|---|---|
-| PANGAEA (media de 8 tareas) | mIoU test | 60,11 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Recuperación texto-imagen cero-disparo | mAP@100 | 48,38 | 42,79 | 38,16 | 35,72 | 27,01 | no disponible |
-| RSVQAxBEN (VLM congelado + adaptador) | accuracy global | 81,09 | 77,03 | no disponible | no disponible | no disponible | 75,81 |
+| Benchmark | Metrica | SPEXT | Mejor alternativa citada |
+|---|---|---|---|
+| PANGAEA (media de 8 tareas) | test mIoU | 60,11 | mejor de 15 encoders comparados |
+| Recuperacion texto-imagen zero-shot (media EuroSAT, BigEarthNet, METER-ML) | mAP@100 | 48,38 | Llama3-MS-CLIP 42,79; OpenCLIP L/14 38,16; Llama3-RGB-CLIP 35,72; RemoteCLIP 27,01 |
+| RSVQAxBEN (VLM grounding, Qwen3-VL-8B-Instruct congelado + adaptador) | accuracy global | 81,09 | Llama3-MS-CLIP 77,03; torre visual RGB de Qwen3-VL 75,81 |
 
-SPEXT obtiene la mejor media de 60,11 mIoU entre los 15 encoders comparados en PANGAEA (HLS Burn Scars, MADOS, PASTIS, Sen1Floods11, xView2, CropTypeMapping, SpaceNet7 y AI4SmallFarms). En recuperación cero-disparo supera en 5,59 puntos de mAP@100 al siguiente mejor (Llama3-MS-CLIP). No se han publicado en la información disponible resultados desagregados por tarea ni cifras de MMLU, HumanEval o GSM8K (no aplicables a un encoder de visión).
+Las tareas que componen PANGAEA son HLS Burn Scars, MADOS, PASTIS, Sen1Floods11, xView2, CropTypeMapping, SpaceNet7 y AI4SmallFarms. No se han publicado resultados individuales por tarea en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el encoder de 87,5 M de parámetros en fp32 ocupa unos 350 MB de pesos; en fp16 unos 175 MB. Con activaciones para un lote pequeño, cabe holgadamente en 2-4 GB de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 4 GB; el paper usó NVIDIA GH200 para entrenamiento. Para producción, una L4, A10G o RTX 4090 es más que suficiente.
-- Cabe en GPU de consumo: sí, en RTX 3060 (12 GB), RTX 4060, RTX 4090 y similares; incluso en GPUs de 4-6 GB.
-- Opciones de despliegue: PyTorch nativo mediante el paquete `spext` (`pip install "spext[hub] @ git+https://github.com/Sannaraek/SPEXT"`); al ser un encoder pequeño, también es viable exportarlo a ONNX o TorchScript. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un encoder de visión).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el encoder tiene 87,5 M de parametros (353 MB en safetensors en precision de entrenamiento). En fp32 ocupa aproximadamente 350 MB de pesos; en fp16/bf16 unos 175 MB. Con activaciones para lotes pequenos de 128 x 128 px, la inferencia cabe holgadamente en cualquier GPU consumer con 4 GB o mas.
+- GPU recomendadas: el modelo se entreno en 4 NVIDIA GH200, pero para inferencia basta una RTX 3060, RTX 4090, A100 o H100. No requiere GPU de datacenter.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4090, etc.).
+- Opciones de despliegue: el modelo se distribuye como modulo PyTorch (`pip install "spext[hub] @ git+https://github.com/Sannaraek/SPEXT"`) con funcion `load_spext`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo de texto.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Recuperación cero-disparo (mAP@100) | Grounding VLM (RSVQAxBEN) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| SPEXT (ViT-B/8) | 87,5 M | 10 bandas S2, 128x128 px | 48,38 | 81,09 | MIT | Hugging Face + GitHub |
-| Llama3-MS-CLIP | no disponible | multiespectral | 42,79 | 77,03 | no disponible | Hugging Face |
-| OpenCLIP L/14 | no disponible | RGB | 38,16 | no disponible | no disponible | Hugging Face |
-| RemoteCLIP | no disponible | RGB | 27,01 | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto / entrada | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SPEXT (ViT-B/8) | 87,5 M | 128 x 128 px, 10 bandas Sentinel-2 | PANGAEA 60,11 mIoU; retrieval 48,38 mAP@100; RSVQAxBEN 81,09 | MIT | Hugging Face (sannara/SPEXT) |
+| Llama3-MS-CLIP | no disponible | multiespectral (Sentinel-2) | retrieval 42,79 mAP@100; RSVQAxBEN 77,03 | no disponible | citado en el paper |
+| OpenCLIP L/14 | no disponible (ViT-L) | RGB | retrieval 38,16 mAP@100 | no disponible | disponible publicamente |
+| RemoteCLIP | no disponible | RGB | retrieval 27,01 mAP@100 | no disponible | disponible publicamente |
+| Llama3-RGB-CLIP | no disponible | RGB | retrieval 35,72 mAP@100 | no disponible | citado en el paper |
 
-SPEXT es el único de la comparativa con licencia MIT confirmada y el que mejor combina recuperación cero-disparo y grounding con VLM. Los datos de parámetros y contexto de los modelos alternativos no están disponibles en la información proporcionada.
+SPEXT supera a todas las alternativas citadas en recuperacion zero-shot y en grounding VLM, con un encoder de solo 87,5 M de parametros y licencia MIT permisiva.
 
 ## Limitaciones y advertencias
 
-- Entrada restringida: espera exactamente 10 bandas Sentinel-2 L2A a 10 m de resolución y 128x128 px; otras resoluciones o bandas requieren adaptación.
-- Otros sensores ópticos (p. ej., Landsat) necesitan aportar sus longitudes de onda y hacer fine-tuning; no funciona cero-disparo fuera de Sentinel-2.
-- Procesa fechas individuales, no series temporales; no captura cambios estacionales ni dinámicas multi-fecha.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso; el grounding con lenguaje requiere un VLM externo (Qwen3-VL-8B-Instruct) y un adaptador entrenado.
-- Riesgo de alucinación: no aplica directamente al encoder, pero el pipeline VLM asociado puede generar respuestas incorrectas sobre la imagen; la precisión reportada en RSVQAxBEN es del 81,09 %, no del 100 %.
-- Sesgos: el preentrenamiento se basa en fMoW-Sentinel y SSL4EO-S12, con cobertura geográfica y estacional limitada a las regiones incluidas en esos datasets; el rendimiento puede degradarse en latitudes, biomas o épocas poco representadas.
-- Licencia MIT: permite uso comercial, pero conviene revisar las licencias de los datasets de preentrenamiento (fMoW-Sentinel, SSL4EO-S12) si se redistribuyen pesos derivados.
-- El repo pesa 1,0 GB e incluye checkpoints de preentrenamiento y metadatos de anclas geográficas; verificar los checksums SHA256 antes de usar.
+- Entrada rigida: espera exactamente 10 bandas Sentinel-2 L2A a 10 m de resolucion y 128 x 128 px. Otros sensores opticos requieren adaptar las longitudes de onda de banda y hacer fine-tuning (el paper lo demuestra con Landsat).
+- Sesgo de dominio: entrenado exclusivamente con datos Sentinel-2 y fMoW-Sentinel; el rendimiento fuera de esos dominios geograficos o temporales no esta caracterizado en la informacion disponible.
+- Sin series temporales: el modelo ve fechas individuales, no secuencias temporales, lo que limita tareas de cambio multitemporal.
+- Riesgo de alucinacion en grounding: al integrarse en VLMs (Qwen3-VL-8B-Instruct), las respuestas generadas pueden contener errores aunque el encoder sea preciso; la evaluacion reportada es sobre RSVQAxBEN con un adaptador entrenado.
+- Dependencia de Qwen3-Embedding-0.6B: el token de alineamiento vive en el espacio de ese modelo concreto; cambiar el modelo de texto invalida la recuperacion zero-shot.
+- Licencia MIT: permisiva para uso comercial, pero sin garantias explicitas de idoneidad para aplicaciones criticas.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de terceros limitado; la documentacion de cuantizacion y despliegue en produccion es escasa.
+- Preprocesado sensible: los datos de entrada deben incluir el offset +1000 de L2A antes de normalizar con `S2_MEAN` y `S2_STD`; omitirlo degrada la salida sin aviso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sannara/SPEXT
-- Código en GitHub: https://github.com/Sannaraek/SPEXT
-- Quickstart y convenciones de entrada: https://github.com/Sannaraek/SPEXT#quickstart
-- Qwen3-Embedding-0.6B: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+- Hugging Face: https://huggingface.co/sannara/SPEXT
+- Paper (NeurIPS 2026, PDF): https://openreview.net/pdf/ac94f147431c0e361ee357576e8cb17d9d0b69f3.pdf
+- Codigo: https://github.com/Sannaraek/SPEXT
+- Quickstart: https://github.com/Sannaraek/SPEXT#quickstart
+- Modelo de texto asociado (Qwen3-Embedding-0.6B): https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
 - Dataset SSL4EO-S12 v1.1: https://huggingface.co/datasets/embed2scale/SSL4EO-S12-v1.1
-- Dataset Llama3-SSL4EO-S12 captions: https://huggingface.co/datasets/ibm-esa-geospatial/Llama3-SSL4EO-S12-v1.1-captions
+- Dataset de captiones Llama3-SSL4EO-S12-v1.1: https://huggingface.co/datasets/ibm-esa-geospatial/Llama3-SSL4EO-S12-v1.1-captions
 - Dataset fMoW-Sentinel: https://purl.stanford.edu/vg497cb6002

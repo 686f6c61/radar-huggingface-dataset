@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "suren60/MedGemma-Formula-Vidhi-Adapter",
+  "slug": "suren60-medgemma-formula-vidhi-adapter",
+  "author": "suren60",
+  "url": "https://huggingface.co/suren60/MedGemma-Formula-Vidhi-Adapter",
+  "created_at": "2026-12-17T20:47:58.000Z",
+  "updated_at": "2026-12-17T20:48:05.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "arxiv:1910.09700",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 164634751,
+  "storage_human": "165 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

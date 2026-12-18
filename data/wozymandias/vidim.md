@@ -2,50 +2,50 @@
 
 ## Resumen
 
-VIdim (ВИдим) 1.0 es una aplicación Android de asistencia visual para personas ciegas y con discapacidad visual parcial, desarrollada por Mladen Milić bajo el identificador wozymandias. La aplicación describe el entorno mediante voz: el usuario apunta con la cámara del teléfono, toca la pantalla y escucha una descripción de lo que tiene delante. Funciona sin conexión tras la configuración inicial, no requiere cuenta de usuario y no envía datos fuera del dispositivo.
+VIdim (ВИдим) 1.0.1 es una aplicacion Android de accesibilidad para personas ciegas y con baja vision que describe en voz alta el entorno que tiene delante el usuario. El autor es wozymandias (Mladen Milic) y la distribuye como espejo de descarga de su release oficial en GitHub, con codigo fuente, documentacion y SBOM publicados alli. El repositorio de Hugging Face tiene un tamano de 0,7 GB y contiene el APK `VIdim.apk`, no pesos de un modelo de lenguaje en el sentido habitual.
 
-Es importante señalar que este repositorio de Hugging Face no contiene pesos de un modelo de IA, sino un espejo de descarga del APK oficial publicado en GitHub. El artefacto principal es VIdim.apk, una aplicación para Android 8.0 o superior, con un tamaño de repositorio de 0,4 GB. El proyecto está etiquetado como accesibilidad, Android, offline y dirigido a personas ciegas o con visión reducida, y declara soporte para serbio (cirílico y latino) e inglés.
+El proyecto resuelve un problema concreto de asistencia visual: apuntar el movil, tocar la pantalla y escuchar una descripcion del entorno. Funciona en modo offline tras la configuracion inicial, no requiere cuenta y no envia datos fuera del dispositivo. Soporta serbio (cirilico y latino) e ingles, y esta etiquetado en Hugging Face con las categorias accessibility, android, blind, visually-impaired, offline y speech recognition.
 
-La relevancia del proyecto radica en su enfoque de privacidad y funcionamiento offline en un dominio, la asistencia visual, donde tradicionalmente se depende de servicios en la nube. La licencia es GPL-3.0-or-later y el autor lo distribuye de forma gratuita y "tal cual", sin garantía. No se dispone de información sobre la arquitectura interna del modelo de visión-lenguaje que emplea la aplicación.
+La relevancia de esta ficha es limitada para el publico de un blog de modelos de IA: no se trata de un modelo con pesos publicados, arquitectura documentada ni benchmarks, sino de un paquete de aplicacion con una licencia copyleft (GPL-3.0-or-later). La informacion disponible no permite caracterizar el modelo de vision o reconocimiento que usa internamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (es una aplicacion Android, no se documenta el modelo interno) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | serbio (cirilico y latino) e ingles |
 | Licencia | GPL-3.0-or-later |
-| Formato de pesos | no aplica; el artefacto distribuido es un APK de Android (VIdim.apk) |
+| Formato de pesos | no disponible; el artefacto publicado es un APK de Android (`VIdim.apk`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo de IA subyacente en la documentación disponible. El repositorio de Hugging Face es un espejo de descarga del APK oficial alojado en GitHub, no un repositorio de pesos. La model card no detalla el tipo de red (transformer, MoE, SSM, híbrida), el número de parámetros, el volumen de datos de entrenamiento ni si se aplicaron técnicas de RLHF o DPO.
+No se ha publicado informacion sobre la arquitectura del modelo de vision, el motor de reconocimiento de voz ni los datos de entrenamiento en la documentacion disponible. La model card describe unicamente el producto: una aplicacion Android que funciona offline tras la primera configuracion, sin cuentas ni envio de datos al exterior. El repositorio tiene 0,7 GB, lo que sugiere que el APK empaqueta los modelos necesarios para la inferencia local, pero no se detalla su naturaleza, tamano en parametros ni cuantizacion.
 
-La única información técnica disponible se refiere a la aplicación: funciona en Android 8.0 o superior, opera de forma offline tras la primera configuración, no requiere cuenta y no transmite datos fuera del teléfono. El código fuente, la documentación y el SBOM (inventario de componentes de software) se encuentran en el repositorio de GitHub del autor, que es donde debería consultarse cualquier detalle de implementación.
+Tampoco se documenta el proceso de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda la documentacion tecnica adicional (fuente, SBOM) se remite al repositorio de GitHub del autor.
 
 ## Capacidades
 
-- Descripción del entorno por voz: el usuario apunta con la cámara del teléfono y la aplicación describe lo que hay delante mediante síntesis de voz.
-- Funcionamiento offline tras la configuración inicial: no requiere conexión a internet para operar.
-- Privacidad por diseño: no hay cuenta de usuario y nada sale del dispositivo.
-- Soporte bilingüe: serbio en escritura cirílica y latina, e inglés.
-- Guía por voz durante la instalación y el uso: la aplicación saluda por voz y guía al usuario por todos los pasos.
-- Compatibilidad amplia: funciona en cualquier teléfono Android desde la versión 8.0.
-- No se dispone de información sobre soporte de tool calling, razonamiento multi-paso, visión detallada, audio u otras capacidades del modelo subyacente.
+- Descripcion por voz del entorno en tiempo real: el usuario apunta el movil, toca la pantalla y escucha una descripcion de lo que tiene delante.
+- Funcionamiento offline tras la configuracion inicial, sin cuenta y sin salida de datos del dispositivo.
+- Soporte de dos idiomas: serbio en alfabeto cirilico y latino, e ingles.
+- Guia por voz durante la instalacion y la configuracion inicial de la aplicacion.
+- Compatibilidad con Android 8.0 y versiones posteriores.
+- Verificacion de integridad de la descarga mediante `SHA256SUMS` y certificado de firma SHA-256 publicado.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades de audio bidireccional mas alla de la salida por voz descrita.
 
 ## Casos de uso
 
-- Asistencia a personas ciegas en la identificación de objetos cotidianos: el usuario apunta con la cámara a un objeto y escucha su descripción, lo que ayuda a reconocer envases, prendas o utensilios en el hogar.
-- Orientación en interiores: la aplicación puede describir el entorno inmediato en habitaciones, pasillos o comercios, sirviendo de apoyo en la navegación por espacios conocidos.
-- Lectura de información visual del entorno: identificación de carteles, etiquetas o documentos a corta distancia mediante la cámara del teléfono.
-- Uso en entornos sin conectividad: al funcionar offline tras la configuración inicial, es adecuada para sótanos, zonas rurales o situaciones con cobertura limitada.
-- Privacidad en el uso diario: al no enviar datos fuera del dispositivo ni requerir cuenta, es apropiada para usuarios que no desean que sus imágenes se procesen en la nube.
-- Distribución gratuita y auditable: al estar bajo GPL-3.0-or-later con código fuente en GitHub, permite a organizaciones de accesibilidad verificar, adaptar y redistribuir la aplicación.
-- Apoyo complementario en tareas de la vida diaria: como ayuda adicional (no sustitutiva) para localizar objetos o entender escenas, siempre junto a bastón, perro guía o acompañante.
+- Asistencia a personas ciegas o con baja vision en tareas cotidianas de identificacion del entorno: el usuario apunta el movil y obtiene una descripcion hablada, con inferencia local que evita depender de conectividad.
+- Uso en entornos sin cobertura o con conectividad intermitente: al funcionar offline tras el primer arranque, la aplicacion sigue operativa en transporte publico, zonas rurales o interiores sin red.
+- Privacidad en espacios sensibles: al no requerir cuenta ni enviar datos fuera del telefono, es adecuada para uso en el hogar o en entornos donde el usuario no quiere que las imagenes salgan del dispositivo.
+- Instalacion asistida por voz para usuarios con discapacidad visual: la aplicacion guia por voz el proceso de instalacion desde el APK, incluida la habilitacion de fuentes desconocidas y la confirmacion de Play Protect.
+- Despliegue en dispositivos de gama media o antiguos: al soportar Android 8.0 en adelante, puede instalarse en telefonos que ya no reciben actualizaciones del fabricante.
+- Verificacion de integridad en distribucion fuera de tienda: el autor publica sumas SHA-256 y el certificado de firma, lo que permite a organizaciones o usuarios avanzados comprobar que el APK descargado coincide con el release oficial de GitHub.
+- Integracion en programas de accesibilidad de ONG o administraciones: al ser software libre bajo GPL-3.0-or-later, se puede auditar, redistribuir y adaptar a otros idiomas o contextos.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +53,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Dispositivo: cualquier teléfono Android 8.0 o superior.
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible; la inferencia se ejecuta en el propio teléfono (CPU, GPU o NPU del dispositivo, sin especificar).
-- Cabe en GPU de consumo: no aplica; es una aplicación móvil, no un modelo para servidor.
-- Opciones de despliegue: instalación del APK VIdim.apk directamente en el teléfono; el código fuente está en GitHub para compilación propia.
-- Latencia y throughput estimados: no disponible.
+- Dispositivo Android con version 8.0 o superior; no se especifican requisitos minimos de RAM, CPU ni GPU.
+- El repositorio ocupa 0,7 GB, por lo que se necesita al menos ese espacio libre para descargar el APK y algo mas para la instalacion y los datos de la aplicacion.
+- No se documenta el uso de aceleracion por GPU, NPU ni DSP, ni el consumo de memoria en ejecucion.
+- No se documentan opciones de despliegue en servidor (vLLM, llama.cpp, Ollama, TGI): el artefacto es una aplicacion movil, no un modelo servible.
+- No se publican datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Idiomas | Licencia | Distribución | Offline |
-|---|---|---|---|---|---|
-| VIdim 1.0 | Aplicación Android de asistencia visual | serbio, inglés | GPL-3.0-or-later | APK en HF y GitHub | Sí, tras configuración inicial |
-| Be My Eyes | Aplicación de asistencia visual con voluntarios y IA | múltiples | propietaria | App stores | Parcial (funciones con IA en nube) |
-| Seeing AI (Microsoft) | Aplicación de asistencia visual | múltiples | propietaria, gratuita | App stores | Parcial |
-| Lookout (Google) | Aplicación de asistencia visual | múltiples | propietaria, gratuita | Play Store | Parcial |
-
-No se dispone de datos de benchmarks ni de arquitectura del modelo subyacente de VIdim que permitan una comparación técnica cuantitativa con estas alternativas.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (aplicaciones Android de asistencia visual offline) ni datos que permitan establecer una comparacion tecnica con alternativas.
 
 ## Limitaciones y advertencias
 
-- La propia model card advierte de que VIdim es una ayuda, no un sustituto del bastón blanco, el perro guía, un acompañante vidente o el propio juicio del usuario.
-- No debe usarse como única referencia de seguridad en el tráfico, escaleras o bordes, ni para dosis de medicamentos ni para manejar dinero.
-- Se distribuye "tal cual", sin garantía de ningún tipo, de forma gratuita.
-- Solo cubre serbio (cirílico y latino) e inglés; otros idiomas no están soportados según la información disponible.
-- No se dispone de información sobre sesgos, tasa de alucinación o limitaciones del modelo de visión subyacente.
-- La licencia GPL-3.0-or-later permite uso comercial, pero impone obligaciones de copyleft sobre el código derivado.
-- El repositorio de Hugging Face es solo un espejo del APK; la fuente autoritativa, el código y el SBOM están en GitHub.
-- Verificación de integridad: el autor publica SHA256SUMS y el certificado de firma SHA-256 `80d37133d0d36a7455a260460cd8edadd94698f12f6350398a00317985f76abc`; conviene comprobarlos antes de instalar.
+- La propia model card advierte de que VIdim es una ayuda y no sustituye al baston blanco, al perro guia, a un acompanante vidente ni al propio juicio del usuario.
+- No debe usarse como unica fuente de seguridad en trafico, escaleras o bordes, ni para dosis de medicamentos ni para manejar dinero.
+- La aplicacion se distribuye fuera de Google Play, por lo que Android mostrara el aviso de fuente desconocida y Play Protect puede pedir confirmacion adicional; esto es esperable pero incrementa el riesgo de instalar APKs manipulados si no se verifica la firma.
+- La licencia GPL-3.0-or-later es copyleft: cualquier redistribucion o modificacion debe mantenerse bajo la misma licencia y publicar el codigo fuente, lo que puede ser una restriccion para integraciones propietarias.
+- El software se ofrece "tal cual", sin garantia, y de forma gratuita.
+- Solo se soportan serbio (cirilico y latino) e ingles; no hay informacion sobre el comportamiento con otros idiomas.
+- No se documenta el modelo interno, por lo que no es posible evaluar sesgos, tasa de alucinacion, precision de la descripcion ni limites de contexto o de escena.
+- El repositorio de Hugging Face tiene 0 descargas y 0 likes en el momento de la consulta, y el autor remite a GitHub como fuente canonica; conviene verificar que el espejo este sincronizado con el release oficial.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/wozymandias/VIdim
 - Descarga directa del APK: https://huggingface.co/wozymandias/VIdim/resolve/main/VIdim.apk
 - Release oficial en GitHub: https://github.com/Wozymandias/VIdim/releases/latest
-- Repositorio de código fuente: https://github.com/Wozymandias/VIdim
+- Repositorio de codigo fuente en GitHub: https://github.com/Wozymandias/VIdim

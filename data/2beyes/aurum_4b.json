@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 8,
-  "downloads_30d": 10686,
+  "downloads_30d": 11790,
   "trending_score": 0,
   "parameters": 4326350848,
   "parameters_human": "4.33B",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "2Beyes/Aurum-4B-Uncensored-GGUF",
-  "renamed_at": "2026-11-18T02:02:56.904Z",
+  "renamed_to": "2Beyes/Aurum-4B-v1-Uncensored-GGUF",
+  "renamed_at": "2026-12-18T02:12:52.742Z",
   "benchmarks": [],
   "sources": []
 }

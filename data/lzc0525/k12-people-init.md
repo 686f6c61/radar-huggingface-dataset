@@ -2,96 +2,98 @@
 
 ## Resumen
 
-k12-people-init es un repositorio de inicializaciones de modulos para el sistema k12 (rama `k12` del proyecto `zichuan-liu/languageWM`, commit `7ec843280`), aplicado a la tarea People sobre el backbone Qwen/Qwen3-1.7B en su revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`, con inyeccion en la capa 8. No es un modelo de lenguaje entrenado de forma convencional, sino un conjunto de pesos parciales (componentes Ground y Graph/Selector) que se acoplan a un backbone congelado para resolver una tarea de recuperacion de entidades mediante un grafo de slots.
+`lzc0525/k12-people-init` es un repositorio de inicializaciones de módulos (checkpoints intermedios) para la rama `k12` del proyecto `zichuan-liu/languageWM`, un trabajo de investigación sobre memoria de trabajo en modelos de lenguaje. No es un modelo de chat ni un asistente instruido: contiene los pesos de dos componentes —Ground y Graph— entrenados sobre la tarea sintética "People" tomando como backbone `Qwen/Qwen3-1.7B` (revisión `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`), con inyección en la capa 8.
 
-El autor, lzc0525, publica un fichero por vocabulario de entidades: `names` (96 slots, los 96 nombres de People), `name_tokens` (30 slots, tokens del backbone dentro de los nombres), `people_tokens` (105 slots, tokens del backbone del texto People) y `full_tokens` (32.000 slots, los 32.000 tokens mas frecuentes de un corpus general). El repositorio ocupa 0,5 GB y esta bajo licencia Apache 2.0.
+El repositorio publica cuatro ficheros por vocabulario de entidades (`names`, `name_tokens`, `people_tokens` y `full_tokens`), con slots S de 96, 30, 105 y 32.000 respectivamente. El componente Ground se entrena para predecir la respuesta a partir de las representaciones del backbone y el componente Graph aprende una estructura de selección sobre ese Ground congelado. El interés actual es metodológico: documenta cómo se comporta un mecanismo de memoria externa sobre un transformer de 1.700 millones de parámetros y con qué métricas de validación (top-1 de token, F1/EM en el fin de pregunta) se degrada al crecer el vocabulario.
 
-Su relevancia es acotada pero tecnica: documenta con metricas de validacion el proceso de entrenamiento de una arquitectura de memoria/grafo sobre un transformer pequeno, lo que interesa a quien investigue inyeccion de conocimiento estructurado, memorizacion de entidades o arquitecturas de working memory sobre LLMs. No es un modelo listo para produccion ni para uso generativo general.
+La relevancia es limitada fuera del ámbito de la investigación: no hay pipeline declarado, no hay idiomas declarados, cero descargas y cero likes, y el propio autor indica que las inicializaciones de lectura (Read) aún estaban en entrenamiento. El tamaño del repositorio (4,0 GB) se explica por los ficheros de `full_tokens` con 32.000 slots.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modulos Ground y Graph/Selector inyectados en la capa 8 de un backbone transformer Qwen3-1.7B congelado |
-| Parametros totales | No disponible (el backbone Qwen3-1.7B tiene 1.700 millones; los modulos anadidos no se cuantifican en la model card) |
+| Arquitectura | Módulos Ground y Graph sobre backbone transformer `Qwen/Qwen3-1.7B` (inyección en capa 8) |
+| Parametros totales | No disponible (el repo pesa 4,0 GB; el backbone base tiene 1,7 B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en formato PyTorch `.pt`) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pt`), un fichero por vocabulario |
+| Licencia | apache-2.0 |
+| Formato de pesos | Ficheros PyTorch `.pt` (`ground/<vocabulary>_c1.pt`, `graph/<vocabulary>/graph.pt`) y logs `log.jsonl` |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de dos etapas. La primera, Ground (`run_k12_ground`), entrena conjuntamente los parametros E_G, W_q, b, W_mq y W_mk partiendo de las embeddings y de la identidad, con los terminos de token y de fin de pregunta, usando Adam con learning rate 1e-3, 32 filas por paso, 10 epocas, recorte de gradiente 1 y conservando la ultima epoca. La segunda, Graph (`run_k12_graph`), calienta el grafo y el selector sobre el Ground final congelado durante 128 epocas, con profesor Ground en cada token, sin normalizacion de grafo, recorte 5, learning rate de Graph 3e-3 y de Selector 1e-4, sparsity 0,001, edge 0,004 y semilla 7310.
+El backbone es `Qwen/Qwen3-1.7B` en la revisión `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`, con inyección de los módulos en la capa 8. Sobre él se entrenan dos piezas. El Ground (`run_k12_ground` con sus valores por defecto) entrena conjuntamente `E_G`, `W_q`, `b`, `W_mq` y `W_mk` partiendo de la inicialización de embeddings/identidad, con los términos de token y de fin de pregunta, optimizador Adam a 1e-3, 32 filas por paso, 10 épocas, recorte de gradiente 1 y conservando la última época. El Graph (`run_k12_graph` con sus valores por defecto) se calienta sobre el Ground final congelado durante 128 épocas, con profesor Ground en cada token, sin normalización de grafo, recorte 5, learning rate 3e-3 para el Graph y 1e-4 para el Selector, sparsity 0,001, edge 0,004 y semilla 7310.
 
-Las metricas de validacion publicadas son: en Ground (epoca 10), top-1 de token de 1,0 para `names` y `name_tokens`, 0,988 para `people_tokens` y 0,976 para `full_tokens`; top-1 de pregunta de 1,0 en `names` y `people_tokens`, 0,41 en `name_tokens` y 0,89 en `full_tokens`; y F1/EM del profesor F al final de la pregunta de 99,9/96,8, 100/100, 100/99,9 y 99,3/94,2 respectivamente. En Graph (epoca 128), el F1/EM de la p del grafo al final de la pregunta es 92,0/83,0 para `names` frente a los nombres de respuesta gold, 41,2/12,7 para `name_tokens` y 46,0/15,2 para `people_tokens` frente a los slots de los tokens posteriores del nombre (22,2/0,0 frente a cualquier token posterior). El autor advierte que las cifras de vocabularios de tokens no son comparables con las de `names` por tratarse de otro conjunto objetivo, y que el Graph de `full_tokens` no esta terminado.
+La configuración de `full_tokens` (S = 32.000) requirió ajustes dispersos: top-k de q igual a 32, 64 objetivos candidatos por fuente más 32 negativos aleatorios, 4.194.304 aristas muestreadas para el término de sparsity y profesor F con top 64 y mínimo 1e-3, ejecutado en 3 GPU L40S. El entrenamiento se detuvo en la época 58 de 128 porque el MSE de validación subía (4,02, 4,34 y 4,50 en las épocas 16, 32 y 48) mientras el F1 apenas mejoraba; el `graph.pt` publicado corresponde al estado de la época 57 y la última evaluación disponible es la de la época 48. Las inicializaciones de lectura (Read, 32 épocas) sobre estos Grounds seguían en entrenamiento en el momento de publicar la model card.
 
 ## Capacidades
 
-- Recuperacion de entidades tipo People mediante un grafo de slots sobre el backbone Qwen3-1.7B.
-- Representacion de vocabularios de entidades en cuatro granularidades: nombres completos, tokens de nombres, tokens del texto People y tokens frecuentes de corpus general.
-- Prediccion de token y de final de pregunta en la etapa Ground con precision cercana a 1,0 en varios vocabularios.
-- Seleccion de slots relevantes mediante el Selector del grafo con sparsity configurada.
-- No incluye generacion de texto autonoma, razonamiento general, codigo, matematicas, vision, tool calling, agentes ni capacidades multilingues declaradas.
-- No incorpora modo thinking ni etiquetas think.
+- Generación de texto o conversación: no es la finalidad del repositorio; son pesos de módulos de memoria, no un modelo instruido.
+- Razonamiento y matemáticas: no disponible.
+- Generación de código: no disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no declaradas.
+- Capacidad específica: recuperación de la respuesta en la tarea sintética "People" mediante los módulos Ground y Graph, con métricas de top-1 de token, top-1/masa de q y F1/EM en el fin de pregunta.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion en memorizacion de entidades: usar los pesos Ground y Graph como referencia reproducible para estudiar como un backbone de 1.700 millones codifica nombres de personas en una capa intermedia concreta (capa 8).
-- Experimentos de inyeccion de conocimiento estructurado: acoplar los modulos al Qwen3-1.7B congelado para evaluar tecnicas de adaptacion sin reentrenar el modelo base.
-- Reproduccion de resultados: el repositorio permite replicar las cifras de validacion de Ground y Graph con la semilla, hiperparametros y commit documentados.
-- Analisis de granularidad de vocabulario: comparar el comportamiento del mismo esquema sobre `names`, `name_tokens`, `people_tokens` y `full_tokens` para estudiar el efecto del tamano y la naturaleza del vocabulario (de 30 a 32.000 slots).
-- Base para arquitecturas de working memory: servir de punto de partida para quien investigue grafos de slots y selectores sobre transformers pequenos en tareas de recuperacion.
-- Docencia y formacion: material didactico para explicar etapas de entrenamiento con profesor congelado, calentamiento de grafos y metricas F1/EM en tareas de entidades.
+- Investigación en memoria de trabajo en LLM: el repositorio sirve para reproducir los experimentos de la rama `k12` de `zichuan-liu/languageWM` sobre el backbone Qwen3-1.7B, comparando el comportamiento del Ground y el Graph en la tarea People.
+- Estudio de escalado del vocabulario de slots: los cuatro vocabularios (96, 30, 105 y 32.000 slots) permiten analizar cómo degrada el rendimiento al pasar de nombres discretos a tokens del backbone y a un vocabulario general de 32.000 tokens.
+- Análisis de la curva de entrenamiento del Graph: el `log.jsonl` y el `graph.pt` de la época 57 permiten estudiar el sobreajuste observado en `full_tokens` (MSE de validación al alza desde la época 16) y calibrar estrategias de parada temprana.
+- Reproducción de métricas de referencia: los valores de validación publicados (por ejemplo, token top-1 de 1,0 en `names` y 0,976 en `full_tokens`; F1/EM de 99,9/96,8 en `names` para el Ground) sirven como línea base para comparar variantes de inicialización.
+- Desarrollo de mecanismos de selección dispersa: la configuración de sparsity, edge y negativos aleatorios de `full_tokens` puede reutilizarse como receta para entrenar selectores sobre grafos de gran tamaño en 3 GPU L40S.
+- Integración en pipelines de evaluación de memoria externa: los módulos pueden cargarse sobre el backbone Qwen3-1.7B para medir la contribución de la capa 8 a la recuperación de entidades en tareas controladas.
 
 ## Benchmarks y rendimiento
 
-Resultados de validacion publicados en la model card (no son benchmarks estandar como MMLU o HumanEval):
+Resultados de validación del Ground en la época 10:
 
-| Etapa | Vocabulario | Token top-1 | Pregunta top-1 / masa | F1 / EM |
-|---|---|---|---|---|
-| Ground (ep. 10) | names | 1,0 | 1,0 / 1,0 | 99,9 / 96,8 |
-| Ground (ep. 10) | name_tokens | 1,0 | 0,41 / 0,75 | 100 / 100 |
-| Ground (ep. 10) | people_tokens | 0,988 | 1,0 / 1,0 | 100 / 99,9 |
-| Ground (ep. 10) | full_tokens | 0,976 | 0,89 / 0,65 | 99,3 / 94,2 |
-| Graph (ep. 128) | names | No aplica | No aplica | 92,0 / 83,0 |
-| Graph (ep. 128) | name_tokens | No aplica | No aplica | 41,2 / 12,7 |
-| Graph (ep. 128) | people_tokens | No aplica | No aplica | 46,0 / 15,2 |
+| Vocabulario | token top-1 | q top-1 / masa | Profesor F en fin de pregunta, F1 / EM |
+|---|---|---|---|
+| `names` | 1.0 | 1.0 / 1.0 | 99.9 / 96.8 |
+| `name_tokens` | 1.0 | 0.41 / 0.75 | 100 / 100 |
+| `people_tokens` | 0.988 | 1.0 / 1.0 | 100 / 99.9 |
+| `full_tokens` | 0.976 | 0.89 / 0.65 | 99.3 / 94.2 |
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+Resultados de validación del Graph en la época 128 (época 57 para `full_tokens`, última evaluación en la época 48):
+
+| Vocabulario | F1 / EM | Contra |
+|---|---|---|
+| `names` | 92.0 / 83.0 | los nombres de respuesta gold |
+| `name_tokens` | 41.2 / 12.7 | los slots de los tokens posteriores del nombre |
+| `people_tokens` | 46.0 / 15.2 | los slots de los tokens posteriores del nombre (22.2 / 0.0 contra todos los tokens posteriores) |
+| `full_tokens` | 43.4 / 4.8 | los slots de los tokens posteriores del nombre (27.7 / 0.0 contra todos los tokens posteriores) |
+
+El autor advierte que las cifras de los vocabularios de tokens no son comparables con las de `names`, porque el conjunto objetivo es distinto. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 0,5 GB; sumado al backbone Qwen3-1.7B en precision completa (unos 3,4 GB en fp16), la inferencia requeriria aproximadamente 4 GB de VRAM, aunque la model card no detalla el consumo exacto de los modulos.
-- GPU recomendadas: no disponible en la model card; por tamano, una RTX 4090 (24 GB) o una A100/H100 serian suficientes, pero no hay datos oficiales.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del backbone y del repositorio, aunque no se confirma en la documentacion.
-- Opciones de despliegue: no disponible; los pesos estan en formato PyTorch (`.pt`) y no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 4,0 GB en disco y debe cargarse junto con el backbone Qwen3-1.7B.
+- GPU recomendadas: el entrenamiento de `full_tokens` se ejecutó en 3 GPU L40S según la model card; no se especifican requisitos de inferencia.
+- Cabe en GPU de consumo: no confirmado; el backbone de 1,7 B en precisión completa ronda los 3,4 GB de pesos, pero no hay datos publicados de consumo de los módulos Ground y Graph.
+- Opciones de despliegue: no disponible (no hay pipeline declarado ni formatos GGUF, safetensors ni cuantizaciones publicadas; solo ficheros `.pt` de PyTorch).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| k12-people-init | Backbone 1.700 M + modulos no cuantificados | No disponible | Inicializaciones Ground/Graph sobre Qwen3-1.7B | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-1.7B | 1.700 M | No disponible en esta ficha | LLM generativo base | Apache 2.0 | Hugging Face |
-| Modelos comparables de memoria/grafos sobre LLM | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de informacion sobre modelos directamente comparables en la misma categoria (inicializaciones de modulos de memoria sobre un backbone concreto).
+No disponible. El repositorio no es un modelo generativo comparable con otros LLM de su tamaño, sino un conjunto de inicializaciones de módulos de memoria sobre Qwen3-1.7B, y no se han publicado comparativas frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: solo contiene inicializaciones de modulos para una tarea especifica (People) sobre un backbone concreto y una capa concreta (8).
-- El Graph de `full_tokens` no esta terminado y no se incluye en el repositorio.
-- Las inicializaciones Read sobre estos Grounds (32 epocas) aun estaban en entrenamiento en el momento de publicar la model card.
-- Las cifras de `name_tokens` y `people_tokens` no son comparables con las de `names` porque el conjunto objetivo es distinto.
-- Dependencia estricta de la revision del backbone (`70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`) y del commit del proyecto (`7ec843280`); cambios en cualquiera de los dos pueden invalidar los pesos.
-- Sin datos sobre sesgos, alucinacion, idiomas o contexto; no apto para uso en produccion sin validacion propia.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-1.7B tiene sus propias condiciones que deben verificarse.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso o validacion externa.
+- No es un modelo utilizable directamente para generación, chat ni agentes: son pesos de módulos intermedios que requieren el backbone Qwen3-1.7B y el código de la rama `k12` de `zichuan-liu/languageWM`.
+- Las inicializaciones Read no estaban terminadas en el momento de publicar la model card (32 épocas en entrenamiento), por lo que el repositorio está incompleto.
+- El Graph de `full_tokens` se detuvo en la época 58 de 128 por sobreajuste (MSE de validación creciente desde la época 16); el `graph.pt` publicado es el estado de la época 57 y no tiene evaluación propia, solo la de la época 48.
+- Las métricas de los vocabularios de tokens no son comparables entre sí ni con `names`, porque cambia el conjunto objetivo.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; la tarea es sintética y controlada.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3-1.7B tiene sus propios términos que deben respetarse.
+- No hay datos de idiomas soportados, contexto, cuantizaciones ni pipeline; no debe asumirse ninguna capacidad conversacional.
+- Repositorio con 0 descargas y 0 likes: sin validación externa ni mantenimiento conocido.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lzc0525/k12-people-init
-- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Repositorio del proyecto (referenciado en la model card): rama `k12` de `zichuan-liu/languageWM`, commit `7ec843280` (no se proporciona URL directa en la informacion disponible)
+- Repositorio del proyecto base: https://github.com/zichuan-liu/languageWM (rama `k12`, commit `7ec843280`)
+- Modelo backbone: https://huggingface.co/Qwen/Qwen3-1.7B (revisión `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`)

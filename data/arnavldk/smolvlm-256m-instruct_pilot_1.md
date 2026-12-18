@@ -2,90 +2,86 @@
 
 ## Resumen
 
-SmolVLM-256M-Instruct_Pilot_1 es un ajuste fino completo de SmolVLM-256M-Instruct (HuggingFaceTB) publicado por el usuario Arnavldk. El modelo actúa como política de piloto automático para aterrizar un Cessna 172 SP simulado en X-Plane 12: recibe una imagen de cabina, lecturas públicas de instrumentos y el historial reciente de controles, y propone una llamada a herramienta del Model Context Protocol (MCP) por paso.
+SmolVLM-256M-Instruct_Pilot_1 es un ajuste fino completo del modelo vision-lenguaje SmolVLM-256M-Instruct de Hugging Face, desarrollado por el usuario Arnavldk. Su proposito no es la generacion de texto general, sino actuar como politica de control para aterrizar un Cessna 172 SP simulado en X-Plane 12: recibe una imagen de cabina, lecturas publicas de instrumentos y el historial reciente de controles, y propone una llamada a herramienta del Model Context Protocol (MCP) en cada paso.
 
-Con 256.779.644 parámetros, el checkpoint conserva el backbone Idefics3 original y añade un codificador numérico de historial y cabezas de control personalizadas. Se entrenó mediante imitación de demostraciones más intervenciones tipo DAgger, con 18.994 ejemplos de entrenamiento y 7.132 de validación, seleccionando la época 3 de 4.
+El modelo conserva el backbone Idefics3 del SmolVLM original (256,8 millones de parametros) y anade capas especificas de simulador: un codificador numerico de historial y cabezales de control personalizados. Se entreno mediante imitation learning y DAgger sobre datos de vuelo simulados. Su relevancia es acotada pero interesante como ejemplo de aplicacion de un VLM pequeno a un dominio de control secuencial con tool calling, no como modelo de proposito general.
 
-Su relevancia es acotada: es un experimento de investigación en simulación, no un modelo de propósito general. Solo se ha validado en aproximaciones finales centradas de dos millas náuticas con tiempo calmado, y no tiene capacidad demostrada en aeronaves reales, despegues, posiciones arbitrarias ni aproximaciones con turbulencia.
+El autor lo restringe explicitamente a investigacion en simulacion: solo se ha probado en aproximaciones finales centradas de dos millas nauticas y con tiempo calmado, sin capacidad demostrada para aviones reales, despegues, posiciones de inicio arbitrarias ni aproximaciones con turbulencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (backbone Idefics3) con codificador numérico de historial y cabezas de control añadidas |
+| Arquitectura | Idefics3 (vision-lenguaje transformer) con codificador numerico de historial y cabezales de control anadidos |
 | Parametros totales | 256.779.644 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (historial de hasta 20 pasos previos en la interfaz de inferencia) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | MIT para las contribuciones originales; el modelo base es Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone Idefics3 de SmolVLM-256M-Instruct, cuya configuración original se conserva en `config.json`. Sobre ese backbone se añaden un codificador numérico de historial y cabezas de control específicas del simulador, que un pipeline estándar de generación de texto omitiría. El cargador `pilot.py` prepara una imagen RGB de 128 × 128 píxeles y un tensor de características de 21 × 48, y verifica los hashes del modelo y la configuración contra `identity.json`.
+El backbone es Idefics3, la arquitectura del SmolVLM-256M-Instruct original, cuya configuracion se preserva en `config.json`. Sobre esa base el autor anadio un codificador numerico de historial y cabezales de control propios que un pipeline estandar de generacion de texto omitiria. La entrada visual se prepara como imagen RGB de 128 x 128 y el historial se codifica como tensor de 21 x 48 caracteristicas. La salida no es texto libre, sino una llamada a herramienta MCP con los campos `tool` y `arguments`.
 
-El ajuste fino incluyó los 256.779.534 parámetros. El proceso comenzó con demostraciones y continuó con intervenciones de profesor tipo DAgger recogidas en situaciones alcanzadas por el propio estudiante. En seis aproximaciones en Wichita, Omaha y St. Louis, el profesor de aterrizaje automático tomó el control a 35 m o 15 m sobre el terreno según lo programado; las acciones previas del estudiante alimentaron el historial y los 1.917 comandos aplicados por el profesor se convirtieron en nuevos objetivos de entrenamiento. El conjunto final tuvo 18.994 ejemplos de entrenamiento y 7.132 de validación, y se eligió la época 3 de 4 según el error de validación.
+El entrenamiento se realizo mediante imitation learning y DAgger (Dataset Aggregation), tecnicas de aprendizaje por imitacion iterativo en las que un experto etiqueta los estados visitados por la politica. El checkpoint corresponde a la epoca 3 del entrenamiento, segun el smoke test incluido. No se dispone de datos sobre el numero de tokens, la composicion del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de una llamada a herramienta MCP (`tool` y `arguments`) a partir de una observación pública y una imagen de cabina.
-- Procesamiento de imágenes de cabina (RGB 128 × 128) junto con lecturas numéricas de instrumentos y navegación.
-- Uso de historial de hasta 20 entradas previas de observación y comando aplicado.
-- Control de vuelo simulado limitado a aproximaciones finales centradas de dos millas náuticas en tiempo calmado.
-- Perfil de instrumentos `stock_c172_sp_shared_flight_data_v1` para X-Plane 12.
-- No dispone de capacidades demostradas de generación de texto libre, razonamiento general, código, matemáticas ni multilingüismo.
+- Decision de control secuencial: propone una llamada `set_flight_controls` por paso a partir de la observacion actual y el historial.
+- Comprension de imagen de cabina: procesa imagenes RGB de 128 x 128 del simulador.
+- Integracion con instrumentos: consume los objetos `instruments` y `navigation` del perfil `stock_c172_sp_shared_flight_data_v1` de X-Plane.
+- Tool calling via Model Context Protocol (MCP): la salida es una propuesta de llamada con nombre de herramienta y argumentos.
+- Memoria de corto plazo: utiliza hasta 20 pares previos de observacion y accion aplicada como contexto.
+- No dispone de generacion de texto libre, razonamiento general, codigo, matematicas ni capacidades multilingues documentadas.
+- No se documentan capacidades de vision mas alla de la imagen de cabina ni modos especiales como thinking.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación y DAgger: el checkpoint sirve como caso reproducible de política visual-lenguaje entrenada con intervenciones de profesor en un simulador.
-- Aterrizaje automático en X-Plane 12 bajo condiciones controladas: se integra con un cliente MCP que obtiene observaciones, valida llamadas y aplica comandos de `set_flight_controls`.
-- Evaluación de agentes con tool calling en entornos simulados: el modelo emite una llamada MCP por paso, lo que permite estudiar bucles de decisión con historial acotado a 20 entradas.
-- Banco de pruebas para verificación de hashes y carga offline: el script `pilot.py` y `identity.json` permiten comprobar integridad y reproducibilidad en pipelines de investigación.
-- Estudio de políticas visuales de bajo coste: con 256M parámetros, es viable ejecutar inferencia en CPU para experimentos de bajo presupuesto.
-- Comparación de estrategias de recogida de datos (demostraciones frente a DAgger) en tareas de control con observaciones multimodales.
+- Investigacion en aprendizaje por imitacion aplicado a control: el modelo sirve como politica de referencia para estudiar tecnicas de DAgger en un dominio de simulacion acotado, con observaciones multimodales y acciones discretas.
+- Evaluacion de tool calling en agentes pequenos: permite analizar como un VLM de 256 millones de parametros puede emitir llamadas MCP coherentes en un bucle de control, sirviendo de linea base para modelos mayores.
+- Aterrizaje automatizado en X-Plane 12: en aproximaciones finales centradas de dos millas nauticas y con tiempo calmado, el modelo propone los controles de vuelo, siempre con un cliente separado que valida y aplica las comandos.
+- Banco de pruebas de agentes de simulacion: puede integrarse en pipelines de investigacion que generan vuelos sinteticos para estudiar estabilidad de politicas entrenadas con imitation learning.
+- Docencia sobre vision-lenguaje y control: ejemplo didactico de como anadir cabezales de control y un codificador de historial a un VLM preentrenado sin reentrenar el backbone desde cero.
+- Prototipado de interfaces MCP: sirve para validar el diseno de esquemas de herramientas y observaciones en un entorno simulado antes de escalar a modelos mas capaces.
 
 ## Benchmarks y rendimiento
 
-Resultados del simulador publicados en la model card (vuelos en aeropuertos excluidos del entrenamiento y de la selección de checkpoint):
-
-| Pista reservada | Aprobaciones estrictas | Vuelos admitidos |
-|---|---:|---:|
-| Indianapolis, KIND 05L | 5 | 5 |
-| Columbus, KCMH 28L | 1 | 1 |
-| Denver, KDEN 34L | 2 | 4 |
-
-En total, el modelo aprobó 9 de 10 vuelos de desarrollo y 8 de 10 vuelos admitidos. Las comprobaciones estrictas incluyeron parada sostenida en pista, holgura respecto a los bordes, toma de contacto por debajo de 1,8 g, ausencia de rebote, tasa de descenso aceptable y evidencia válida de tiempos y controles del simulador. No se publicaron resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; con 256M parámetros en safetensors y un repo de 1,0 GB, la inferencia en fp32 rondaría aproximadamente 1 GB de pesos, aunque no se especifica en la documentación.
-- GPU recomendadas: no disponibles; el ejemplo de la model card usa `device="cpu"`.
-- Cabe en GPU de consumo: previsiblemente sí por tamaño, pero no se documenta ningún modelo concreto.
-- Opciones de despliegue: el cargador propio `pilot.py` con Python 3.12 y la CLI de Hugging Face; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y un pipeline estándar de generación de texto omitiría las cabezas personalizadas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el checkpoint completo ocupa aproximadamente 1,0 GB en safetensors, por lo que cabe holgadamente en cualquier GPU con 2 GB o mas; el autor ejecuta el smoke test en CPU.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer moderna (RTX 3060 o superior) es suficiente, y tambien funciona en CPU.
+- Cabe en GPU consumer: si, incluida la mayoria de tarjetas de gama baja y media.
+- Opciones de despliegue: el autor proporciona un cargador propio (`pilot.py`) con `load_pilot()` y `warm()`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el autor advierte de que un pipeline estandar de generacion de texto omitiria los cabezales personalizados.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Arnavldk/SmolVLM-256M-Instruct_Pilot_1 | 256.779.644 | no disponible | Política de aterrizaje en X-Plane 12 (MCP) | MIT (contribuciones) / Apache 2.0 (base) | Hugging Face |
-| HuggingFaceTB/SmolVLM-256M-Instruct | ~256M | no disponible en la información | VLM instructivo de propósito general | Apache 2.0 | Hugging Face |
-| Otros modelos de pilotaje simulado | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SmolVLM-256M-Instruct_Pilot_1 | 256,8 M | no disponible | sin benchmarks publicados | MIT (contribuciones) / Apache 2.0 (base) | Hugging Face, 30 descargas |
+| HuggingFaceTB/SmolVLM-256M-Instruct | 256 M | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face, modelo base |
+| SmolVLM-500M-Instruct | 500 M | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| SmolVLM2-256M-Video-Instruct | 256 M | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+
+La comparativa es limitada: el modelo solo es comparable al SmolVLM original en backbone, pero su tarea (control de simulador via MCP) no tiene equivalentes directos documentados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Solo para investigación en simulación: no hay capacidad demostrada en aeronaves reales, despegues, posiciones iniciales arbitrarias ni aproximaciones con turbulencia.
-- Validado únicamente en aproximaciones finales centradas de dos millas náuticas con tiempo calmado.
-- Las muestras de evaluación son pequeñas (10 vuelos de desarrollo, 10 admitidos) y describen solo las condiciones probadas.
-- Riesgo de alucinación en la llamada a herramienta: el modelo propone comandos que un cliente separado debe validar antes de aplicarlos; el cargador no se conecta a X-Plane.
-- El pipeline estándar de generación de texto no es suficiente: requiere `pilot.py` para incluir el codificador de historial y las cabezas de control.
-- Licencia: la designación MIT cubre las contribuciones originales, pero el modelo base SmolVLM-256M-Instruct se distribuye bajo Apache 2.0; conviene revisar ambas condiciones antes de uso comercial.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles; el modelo no está orientado a generación de texto multilingüe.
+- Restriccion de uso: el autor lo declara explicitamente para investigacion en simulacion; no hay capacidad demostrada para aviones reales.
+- Alcance reducido: solo probado en aproximaciones finales centradas de dos millas nauticas y en tiempo calmado; no se ha demostrado en despegues, posiciones de inicio arbitrarias ni turbulencia.
+- Dependencia de un cliente externo: el cargador no se conecta a X-Plane; se necesita un cliente de simulador separado para obtener observaciones, validar llamadas y aplicar comandos.
+- Integracion no estandar: requiere `pilot.py` y las dependencias de `requirements.txt`; un pipeline de generacion de texto convencional no carga los cabezales de control.
+- Verificacion de integridad: el cargador comprueba hashes de modelo y configuracion contra `identity.json`, lo que anade friccion si se modifica el checkpoint.
+- Sin datos de sesgos, alucinacion ni rendimiento multilingue: no disponibles en la model card.
+- Licencia: la designacion MIT cubre solo las contribuciones originales; el backbone deriva de SmolVLM-256M-Instruct bajo Apache 2.0, por lo que conviene revisar ambas condiciones para uso comercial.
+- Repositorio con muy poca traccion (30 descargas, 0 likes) y sin pipeline declarado en el Hub, lo que limita la evidencia externa de calidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Arnavldk/SmolVLM-256M-Instruct_Pilot_1
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolVLM-256M-Instruct/tree/d039ab0d4b9311b617e8ffec1d06c8464364aeb3
-- Resultado de búsqueda web no relacionado (actualización de SQL Server 2022): https://www.microsoft.com/en-us/download/details.aspx?id=108324
+- Licencia Apache 2.0 del modelo base: ./LICENSE-APACHE-2.0.txt (en el repositorio del modelo)

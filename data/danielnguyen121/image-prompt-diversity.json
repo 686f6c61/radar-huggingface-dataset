@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "DanielNguyen121/Image-Prompt-Diversity",
+  "slug": "danielnguyen121-image-prompt-diversity",
+  "author": "DanielNguyen121",
+  "url": "https://huggingface.co/DanielNguyen121/Image-Prompt-Diversity",
+  "created_at": "2026-12-18T03:28:12.000Z",
+  "updated_at": "2026-12-18T04:08:09.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-classification",
+  "library": null,
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "research",
+    "image-classification",
+    "vi",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 137126880,
+  "storage_human": "137 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

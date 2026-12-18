@@ -1,89 +1,85 @@
 # staccs/Qwen4-35B-A3B-FP8-Qwencoin
 
 ## Resumen
+`staccs/Qwen4-35B-A3B-FP8-Qwencoin` es una revision experimental publicada por el usuario `staccs` sobre el modelo base `Qwen/Qwen4-35B-A3B-FP8`, un modelo MoE multimodal de la familia Qwen4 con 56.823.261.843 parametros totales en pesos (metadatos del Hub) y una arquitectura identificada como `qwen4_moe` (`Qwen4MoeForConditionalGeneration`). La model card describe el repositorio como un "open bake" en estado abierto: un intento de incorporar tensores adicionales (denominados circuitos sha256, QWork/1 y Leanify/1) sobre el checkpoint cuantizado en FP8 del modelo base.
 
-Qwen4-35B-A3B-FP8-Qwencoin es un repositorio derivado del modelo base Qwen/Qwen4-35B-A3B-FP8, publicado por el usuario staccs bajo licencia Apache 2.0. Se trata de un "open bake": un intento de incorporar circuitos ejecutables (SHA-256, QWork/1 y Leanify/1) dentro de los pesos del modelo, no un modelo nuevo entrenado desde cero. El repositorio declara explícitamente que el circuito no está probado en los pesos que se ejecutan en este commit, por lo que no recibe el nombre de Qwencoin ni de Leanify.
+El propio autor retira explicitamente las afirmaciones de versiones anteriores (supuestos circuitos ya presentes en los pesos) y declara que la construccion no ha superado ninguna de las puertas de validacion: no existe manifiesto `qwencoin-circuits.json`, no hay mapa de pesos que cubra el archivo `model-qwencoin-circuits.safetensors`, y la fila `forward-reads-circuit` figura como fallida. En la practica, el repositorio es una instantanea cuantizada en FP8 (E4M3) del modelo base, sin chat template propio, sin GGUF y sin evidencia de que los tensores de circuito se ejecuten en el forward pass.
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 56.823.261.843 parámetros totales (según safetensors) y una arquitectura identificada como `qwen4_moe`, clase `Qwen4MoeForConditionalGeneration`. El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada (imagen y texto). El repositorio ocupa 63,2 GB y distribuye los pesos en formato safetensors cuantizados a FP8 (E4M3), en 33 archivos.
-
-La relevancia de este repositorio es más metodológica que funcional: documenta un proceso de "bake" con una puerta de validación (gate) explícita en la que la mayoría de filas están pendientes o fallidas. En particular, la fila `forward-reads-circuit` está en estado `fail` porque el checkpoint preparado no tiene mapa de pesos. Es, por tanto, un artefacto de investigación abierto, no un modelo listo para producción.
+Su relevancia es limitada como modelo de produccion, pero resulta ilustrativa como caso de estudio sobre trazabilidad, verificacion de artefactos y buenas practicas de publicacion en el Hub: el autor documenta de forma inusualmente explicita que un README no constituye una bake valida y que solo el forward pass puede acreditarla.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`qwen4_moe`, clase `Qwen4MoeForConditionalGeneration`) |
-| Parametros totales | 56.823.261.843 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | MoE transformer multimodal (`qwen4_moe`, clase `Qwen4MoeForConditionalGeneration`) |
+| Parametros totales | 56.823.261.843 (metadatos del Hub); la denominacion "35B-A3B" sugiere ~35B activos de un total mayor, dato no confirmado en la informacion disponible |
+| Parametros activos | No disponible (la nomenclatura A3B apunta a ~3B activos, sin confirmar) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | FP8 (E4M3) |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8), 56,03 GiB en 33 archivos |
+| Formato de pesos | Safetensors (FP8), 56,03 GiB en 33 archivos; tamano total del repo 63,2 GB |
+| Pipeline | `image-text-to-text` |
+| Modelo base | `Qwen/Qwen4-35B-A3B-FP8` (commit upstream `96ea0a8503cae69ab63ba4710bce595e50d2998e`) |
+| Chat template | Ninguna (no detectada upstream) |
+| Descargas / likes | 119 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
+La arquitectura declarada es `Qwen4MoeForConditionalGeneration` con `model_type: qwen4_moe`, es decir, un transformer con capas de mezcla de expertos (MoE) y capacidad multimodal de entrada imagen-texto, coherente con el pipeline `image-text-to-text`. El repositorio no aporta detalles sobre numero de capas, dimension de atencion, numero de expertos, funcion de enrutamiento ni longitud de contexto; todos esos datos figuran como no disponibles.
 
-El modelo base pertenece a la familia `Qwen4MoeForConditionalGeneration`, una arquitectura de mezcla de expertos con enrutador aprendido. El repositorio derivado no entrena ni afina el modelo: según la model card, la construcción es "none" y el modo es "card revision (no weights changed)". Es decir, este commit no modifica los pesos del modelo base; solo documenta el estado de un intento de bake y adjunta un archivo separado `model-qwencoin-circuits.safetensors` que ningún manifiesto cubre.
-
-El objetivo técnico declarado es insertar circuitos ejecutables (SHA-256, QWork/1 y Leanify/1) en una ruta residual o compartida no enrutada, de modo que el forward estándar de la familia los ejecute para cada token. La model card reconoce que esto no se ha conseguido: no hay mapa de pesos, no hay `qwencoin-circuits.json`, y las pruebas de conformidad (`SHA256-CONFORMANCE.json`, `LEANIFY-CONFORMANCE.json`, `NODE-CONFORMANCE.json`) no están presentes. Tampoco se ha ejecutado una carga completa con `from_pretrained`. No se dispone de datos sobre tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO.
+No se ha realizado ningun entrenamiento adicional verificable en este repositorio. La model card indica que la revision es de tipo "card revision (no weights changed)" y que la construccion de circuitos no ha superado la puerta de validacion ("Construction: none: no conversion of this family has passed the gate"). El autor enumera como trabajo pendiente la ubicacion de los tensores de circuito en una ruta residual compartida no enrutada (dado que un router aprendido de MoE no puede alojar el circuito), la cobertura de los tres componentes (sha256, QWork/1 y Leanify/1), el cableado en el slot nativo de herramientas del modelo y la preservacion de la exactitud bit a bit frente a la cuantizacion. No hay informacion sobre datos de entrenamiento, RLHF, DPO ni innovaciones tecnicas del modelo base.
 
 ## Capacidades
-
-- Generación de texto y razonamiento heredados del modelo base Qwen4-35B-A3B-FP8 (no verificados en este commit).
-- Procesamiento image-text-to-text según el pipeline declarado.
-- Soporte potencial de tool calling, condicionado a que exista una ranura nativa de herramientas; la model card indica que no se detectó plantilla de chat ni ranura de herramientas nativa en el upstream.
-- Los circuitos SHA-256, QWork/1 y Leanify/1 no están operativos: la fila `forward-reads-circuit` del gate está en `fail`.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible más allá del pipeline image-text-to-text.
+- Generacion de texto e inferencia multimodal imagen-texto, segun el pipeline declarado (`image-text-to-text`).
+- Razonamiento y generacion de codigo: capacidades esperables de la familia Qwen4, aunque no documentadas en este repositorio.
+- Tool calling / function calling: la model card menciona un "tool slot" nativo de la familia, pero senala que no se ha detectado chat template ni slot de herramientas upstream; no hay evidencia de que funcione en esta revision.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Soporte multilingue: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): vision inferida por el pipeline; el resto no disponible.
+- Circuitos sha256 y Leanify/1: declarados como objetivo del bake, no operativos (fila `forward-reads-circuit` en estado fail).
 
 ## Casos de uso
-
-- Investigación sobre inserción de circuitos ejecutables en pesos de modelos MoE: el repositorio sirve como registro reproducible de un intento de bake con puerta de validación explícita, útil para estudiar metodologías de verificación.
-- Auditoría de artefactos derivados en Hugging Face: permite practicar la comprobación de integridad (nombres de tensores, dtypes, formas y contenido de bytes) frente al modelo base.
-- Estudio de cuantización FP8 en modelos MoE: el repositorio documenta el tamaño resultante (56,03 GiB) y las limitaciones de bit-exactitud al cuantizar tensores de circuitos.
-- Evaluación de pipelines image-text-to-text en transformers y vLLM: el modelo base puede cargarse con esos runtimes, aunque este commit no haya superado la carga completa.
-- Docencia sobre buenas prácticas de model cards: el documento separa claramente afirmaciones retiradas, estado del gate y lista de trabajo abierta.
-- Pruebas de despliegue en hardware de gran memoria (128 GB Strix Halo): la tabla de cuantización indica que solo ese perfil soporta los 56,19 GiB totales.
+- Evaluacion de artefactos de cuantizacion FP8: el repositorio sirve para inspeccionar como se distribuye un checkpoint MoE multimodal de ~56 GiB en 33 shards safetensors y que implicaciones tiene para el despliegue en nodos de 128 GB.
+- Auditoria de trazabilidad en el Hub: util como ejemplo de model card con puertas de conformidad explicitas (STOCK-LOAD.json, SHA256-CONFORMANCE.json, LEANIFY-CONFORMANCE.json) y de por que un README no acredita un forward pass.
+- Pruebas de carga con transformers o vLLM: el autor indica que el checkpoint safetensors esta pensado para cargarse con transformers/vLLM, por lo que puede emplearse para validar el loader de la familia `qwen4_moe` en entornos de laboratorio.
+- Experimentos de verificacion criptografica integrada en modelos: el diseno propuesto (emitir sha256(hex) y leanify(fragment) en el slot de herramientas y devolver la traza en el mismo `generate()`) es un caso de estudio para investigacion sobre modelos con kernels deterministas.
+- Docencia y formacion en ingenieria de modelos: la lista de trabajo abierta (cuantizacion de tensores enteros, preservacion de nombres y dtypes upstream, conformidad por vectores fijos) es material didactico sobre verificacion de checkpoints.
+- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni pipelines de agentes: no hay chat template, no hay evidencia de conformidad y el propio autor desaconseja tratar el modelo como utilizable hasta que la puerta este en verde.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica; unicamente documenta el estado de las puertas de conformidad internas (`stock-loader` pending, `base-identity` pending, `forward-reads-circuit` fail, `sha256-trace` pending, `leanify-trace` pending, `node-invariant` pending, `card` pass).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: 56,19 GiB totales en FP8 (56,03 GiB de pesos más overhead).
-- No cabe en GPU de 24 GB ni de 36 GB según la tabla de la model card.
-- Sí cabe en un perfil de 128 GB (Strix Halo) según la misma tabla.
-- GPU recomendadas: no disponible de forma explícita; por tamaño, requiere aceleradores con al menos 64-80 GB de memoria (A100 80 GB, H100 80 GB) o configuraciones multi-GPU.
-- Opciones de despliegue: transformers y vLLM con safetensors. No hay GGUF cuantizado en este repositorio.
-- TensorFold (ROCm, MLX, MPS): anunciado como "coming", con PR abiertos (#4, #5, #6) y sin token generado desde ningún checkpoint.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: los pesos FP8 ocupan 56,03 GiB (56,19 GiB totales con metadatos), por lo que se necesita al menos ~64 GB de memoria de GPU para cargar el checkpoint completo sin offload.
+- GPU recomendadas: GPU de 80 GB (A100 80GB, H100 80GB) o nodos con 128 GB de memoria unificada como AMD Strix Halo, unico perfil que la model card marca como compatible ("128 GB Strix Halo: yes").
+- GPU de consumo: no cabe en 24 GB ni en 36 GB segun la tabla del autor; no hay GGUF cuantizado en el repositorio que permita reducir el requisito.
+- Opciones de despliegue: transformers y vLLM con safetensors. No hay GGUF en el repo, por lo que llama.cpp y Ollama no son aplicables sin conversion previa. Los loaders para ROCm, MLX y MPS (TensorFold) estan en PRs abiertos y, segun el autor, no se ha generado ningun token desde ningun checkpoint.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Estado |
 |---|---|---|---|---|---|
-| staccs/Qwen4-35B-A3B-FP8-Qwencoin | 56,82 B totales | no disponible | Apache 2.0 | Hugging Face, 98 descargas | Bake abierto, gate pendiente/fallido |
-| Qwen/Qwen4-35B-A3B-FP8 | no disponible | no disponible | Apache 2.0 (según base) | Hugging Face (upstream) | Modelo base de referencia |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados |
+| `staccs/Qwen4-35B-A3B-FP8-Qwencoin` | 56,82B (metadatos) | No disponible | Safetensors FP8, 56,03 GiB | Apache 2.0 | Bake abierta, sin conformidad |
+| `Qwen/Qwen4-35B-A3B-FP8` (base) | No disponible en la informacion | No disponible | Safetensors FP8 | Apache 2.0 | Checkpoint upstream de referencia |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La unica comparacion documentada es frente al modelo base, del que este repositorio es una revision de model card sin cambios de pesos verificados. No se dispone de datos de otros modelos MoE multimodales de tamano comparable en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- El circuito no está probado en los pesos de este commit: la fila `forward-reads-circuit` del gate está en `fail` y el checkpoint preparado no tiene mapa de pesos.
-- No se ha ejecutado una carga completa con `from_pretrained` (no existe `STOCK-LOAD.json`).
-- No hay pruebas de conformidad de SHA-256, Leanify ni nodo; las filas 4-6 del gate fallan en cerrado sin ellas.
-- El archivo `model-qwencoin-circuits.safetensors` no está cubierto por ningún manifiesto.
-- No hay plantilla de chat ni ranura de herramientas nativa detectada en el upstream, lo que bloquea el uso previsto de tool calling para los circuitos.
-- La cuantización FP8 puede romper la exactitud de bits de tensores de circuitos con potencias de dos e enteros; la model card lo señala como problema abierto.
-- Riesgo de alucinación y sesgos del modelo base: no documentados en la información disponible.
-- Idiomas soportados: no disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el estado técnico del repositorio no garantiza un comportamiento fiable en producción.
-- El repositorio retira afirmaciones previas sobre circuitos SHA-256, QWork/1 y Leanify/1 en los pesos; no deben asumirse como válidas.
+- Estado de validacion incompleto: la fila `forward-reads-circuit` figura como fail y las demas puertas estan pendientes; el autor retira explicitamente las afirmaciones de versiones anteriores sobre circuitos presentes en los pesos.
+- Artefacto huerfano: el repositorio incluye `model-qwencoin-circuits.safetensors` sin manifiesto `qwencoin-circuits.json` que lo cubra, por lo que su contenido no esta verificado.
+- Sin chat template: no se ha detectado plantilla de conversacion upstream, lo que complica el uso conversacional y el tool calling.
+- Riesgo de alucinacion: no evaluado; no hay benchmarks ni pruebas de conformidad publicadas.
+- Sesgos e idiomas: no documentados; el campo de idiomas del Hub esta vacio.
+- Cuantizacion y exactitud: el propio autor advierte de que cuantizar tensores de circuito (potencias de dos y enteros) en formatos de baja precision rompe la exactitud bit a bit, lo que afecta a cualquier uso que dependa de sha256 o Leanify.
+- Licencia: Apache 2.0 permite uso comercial, pero la ausencia de conformidad y de chat template desaconseja su despliegue en produccion.
+- Contenido ajeno al modelo: la model card incluye promocion de una radio online (fullstacc.fun) y referencias a un juego de cartas homonimo en los resultados de busqueda; nada de ello tiene relacion tecnica con el checkpoint.
+- No es un modelo de proposito general validado: el autor lo describe como una bake en curso, no como un modelo listo para uso.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/staccs/Qwen4-35B-A3B-FP8-Qwencoin
+- Repositorio en Hugging Face: https://huggingface.co/staccs/Qwen4-35B-A3B-FP8-Qwencoin
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- PR TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
-- PR TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
-- PR TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- PRs de TensorFold (ROCm, MLX, MPS): https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
+- Enlace promocional incluido en la model card (sin relacion tecnica con el modelo): https://fullstacc.fun
+- Resultados de busqueda sin relacion con el modelo (juego de cartas homonimo): https://boardgamegeek.com/boardgame/449465/staccs, https://sticcy.cc/products/staccs-card-game-3d-energy

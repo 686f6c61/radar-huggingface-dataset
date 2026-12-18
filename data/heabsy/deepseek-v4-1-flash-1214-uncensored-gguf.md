@@ -2,78 +2,77 @@
 
 ## Resumen
 
-`heabsy/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF` es una cuantizacion en formato GGUF, publicada por el usuario `heabsy`, del modelo `heabsy/DeepSeek-V4.1-Flash-1214-Uncensored`. Por los identificadores del repositorio, se trata de una variante derivada de la familia DeepSeek V4.1 Flash con ajuste orientado a eliminar o relajar los filtros de rechazo del modelo original, distribuida para su uso con llama.cpp y otros runtimes compatibles con GGUF.
+DeepSeek-V4.1-Flash-1214-Uncensored-GGUF es una cuantización en formato GGUF de un modelo derivado de DeepSeek-V4.1-Flash-1214, publicada por el usuario heabsy. El modelo base pertenece a la familia DeepSeek-V4.1 de DeepSeek, y esta variante se presenta como "uncensored" y "abliterated", es decir, con la mayoría de rechazos integrados eliminados según indica la propia model card. El pipeline declarado es image-text-to-text, por lo que el modelo admite entradas de imagen y texto, y los metadatos del Hub indican una arquitectura MoE con 748.494.643.824 parámetros totales.
 
-El repositorio no incluye model card descriptiva ni ficha tecnica: la informacion disponible se limita a metadatos de Hugging Face (etiquetas, relacion con el modelo base y fecha de creacion). No hay datos publicados sobre arquitectura, numero de parametros, longitud de contexto, datos de entrenamiento, benchmarks ni licencia, por lo que esta ficha debe leerse como un inventario de lo que se sabe y de lo que falta por confirmar antes de cualquier uso en produccion.
-
-Su relevancia practica es limitada pero concreta: permite ejecutar una variante "uncensored" de un modelo de la familia DeepSeek en hardware de consumo mediante cuantizacion GGUF. Dado que el autor no documenta el proceso de cuantizacion ni los ficheros incluidos, cualquier evaluacion seria requiere inspeccionar el repositorio directamente.
+Su relevancia radica en que ofrece una versión sin filtros de seguridad del modelo base en formato GGUF, lista para ejecutarse con llama.cpp en hardware local, con soporte declarado de razonamiento, tool calling y contexto largo. El repositorio ocupa 1551,8 GB, lo que refleja múltiples cuantizaciones del modelo completo. La licencia es propietaria (heabsy-model-license) y requiere aceptar un acuerdo de acceso antes de descargar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | MoE (mixture of experts), transformer; detalles internos no disponibles |
+| Parametros totales | 748.494.643.824 (~748,5 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Longitud de contexto | no disponible (etiquetado como long-context) |
+| Tipos de cuantizacion | GGUF (múltiples niveles; niveles concretos no disponibles) |
+| Idiomas soportados | inglés y multilingüe (según la model card) |
+| Licencia | heabsy-model-license (propietaria, con acceso restringido) |
 | Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base ni sobre el proceso de cuantizacion. El identificador sugiere que deriva de DeepSeek V4.1 Flash, pero no hay datos verificables en la informacion proporcionada sobre tipo de transformer, atencion, numero de capas, dimensiones, regimen de entrenamiento (pretraining, SFT, RLHF/DPO) ni volumen de tokens utilizados.
+El modelo es una cuantización GGUF de heabsy/DeepSeek-V4.1-Flash-1214-Uncensored, que a su vez deriva de deepseek-ai/DeepSeek-V4.1-Flash-1214. Los metadatos confirman una arquitectura MoE con aproximadamente 748,5 mil millones de parámetros totales, y las etiquetas indican capacidades de razonamiento, tool calling y contexto largo. No se dispone de información sobre el número de parámetros activos por token, la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron técnicas de RLHF o DPO.
 
-Tampoco se documenta el procedimiento de "uncensoring" aplicado al modelo base `heabsy/DeepSeek-V4.1-Flash-1214-Uncensored`: se desconoce si se realizo mediante fine-tuning con datasets especificos, ablacion de capas de refusal, merging de pesos u otra tecnica. Sin esa informacion no es posible evaluar el impacto en calidad, coherencia ni seguridad del resultado.
+La característica diferencial de esta variante es el proceso de "abliteration", que según la model card elimina la mayoría de rechazos integrados del modelo base. No se documenta la metodología concreta de ese proceso ni el impacto medido sobre capacidades o alineación. Tampoco hay datos sobre innovaciones técnicas específicas como decodificación especulativa o mecanismos de atención lineal en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto en formato conversacional, segun el uso tipico de modelos GGUF con llama.cpp.
-- Compatibilidad con llama.cpp y runtimes derivados (Ollama, LM Studio, entre otros) por el formato de pesos.
-- Presunta capacidad de seguir instrucciones y mantener conversaciones multi-turno, aunque no hay documentacion que lo verifique.
-- Capacidades de razonamiento, codigo, matematicas o tool calling: no confirmadas en la informacion disponible.
-- Capacidades multilingues: no disponibles.
-- Modo "thinking" o etiquetas think: no disponible.
-- Vision, audio u otras modalidades: no disponibles.
+- Generación de texto y razonamiento, según las etiquetas del repositorio.
+- Procesamiento de imagen y texto (pipeline image-text-to-text).
+- Tool calling y function calling.
+- Razonamiento multi-paso y uso en agentes.
+- Contexto largo (etiquetado como long-context, sin cifra concreta).
+- Capacidades multilingües, con inglés declarado explícitamente.
+- Modo "uncensored": rechazos integrados mayoritariamente eliminados.
 
 ## Casos de uso
 
-- Ejecucion local en estaciones de trabajo: al estar en GGUF, el modelo puede cargarse con llama.cpp u Ollama en equipos sin GPU de datacenter, siempre que el usuario determine primero el tamano real del fichero y el nivel de cuantizacion.
-- Experimentacion con modelos sin filtros de rechazo: util para investigacion sobre comportamiento de modelos alineados frente a no alineados, comparando respuestas del modelo base frente a esta variante.
-- Prototipado de asistentes conversacionales offline: permite probar flujos de chat sin depender de APIs externas, aunque la ausencia de documentacion sobre contexto y calidad exige validacion previa.
-- Evaluacion de cuantizaciones: el repositorio sirve como caso de estudio de cuantizacion comunitaria (autor individual, sin model card) para analizar perdida de calidad frente al modelo original.
-- Generacion de texto creativo sin restricciones tematicas: escenario habitual de las variantes "uncensored", con la advertencia de que no hay benchmarks que respalden su calidad.
-- Integracion en pipelines de inferencia locales para pruebas de concepto: mediante la API compatible con OpenAI de llama.cpp o servidores locales, siempre que se asuma la falta de garantias de licencia y soporte.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un modelo abliterated frente al base, comparando tasas de rechazo y calidad de respuesta en tareas controladas.
+- Generación de código asistida en local: al soportar tool calling y ejecutarse en llama.cpp, puede integrarse en entornos de desarrollo sin conexión a APIs externas.
+- Procesamiento de documentos con imágenes: el pipeline image-text-to-text permite extraer información de capturas, diagramas o documentos escaneados combinados con texto.
+- Agentes autónomos multi-paso: el soporte declarado de razonamiento y tool calling lo hace apto para pipelines donde el modelo decide y ejecuta llamadas a herramientas.
+- Análisis de conversaciones largas: la ventana de contexto larga permite resumir o consultar hilos extensos, aunque no se publica la cifra exacta.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye múltiples niveles GGUF, útil para medir el compromiso entre calidad y tamaño en hardware consumer.
+- Escenarios creativos sin restricciones de contenido: la eliminación de rechazos facilita usos creativos o de ficción que el modelo base bloquearía, siempre dentro de los límites legales de la licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, porque se desconocen los parametros totales y los niveles de cuantizacion incluidos en el repositorio.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el formato GGUF, pero no se puede confirmar sin conocer el tamano de los ficheros.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runtimes compatibles con GGUF; vLLM y TGI no estan confirmados para este repositorio.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma exacta; con ~748,5 B de parámetros totales, incluso cuantizaciones agresivas (4 bits) requieren del orden de 400 GB o más de memoria, lo que descarta su ejecución completa en GPUs consumer.
+- GPU recomendadas: no disponibles en la información; por tamaño, el despliegue completo requeriría clústeres multi-GPU (A100/H100 en configuraciones múltiples) o memoria del sistema muy elevada.
+- GPU consumer: no cabe en tarjetas consumer individuales (RTX 4090, etc.) por el tamaño del modelo.
+- Despliegue: llama.cpp es el runtime objetivo (formato GGUF); el repositorio declara `inference: false` en el Hub, por lo que no hay inferencia gestionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible: no hay datos de parametros, contexto, rendimiento ni licencia de este modelo que permitan una comparacion rigurosa con alternativas de la misma categoria.
+No disponible: la información proporcionada no incluye datos de rendimiento ni especificaciones comparables de otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan arquitectura, entrenamiento, idiomas, contexto ni proceso de cuantizacion.
-- Licencia no disponible: no se puede asumir uso comercial permitido; la licencia del modelo base de DeepSeek debe verificarse antes de cualquier despliegue.
-- El ajuste "uncensored" implica, por definicion, una reduccion de los mecanismos de rechazo; el modelo puede generar contenido inapropiado, danino o ilegal segun el contexto de uso.
-- Riesgo elevado de alucinacion y de perdida de calidad por cuantizacion no documentada.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: sin validacion comunitaria ni evidencia de funcionamiento.
-- Fecha de creacion en diciembre de 2026 y ausencia de actualizaciones posteriores: sin mantenimiento conocido.
-- No se recomienda su uso en produccion sin evaluacion propia de calidad, seguridad y aspectos legales.
+- Sesgos conocidos: no documentados; la abliteración puede alterar el comportamiento del modelo de formas no medidas.
+- Riesgo de alucinación: no evaluado en la información disponible.
+- Limitaciones de contexto o idioma: el contexto largo se anuncia sin cifra; los idiomas se declaran como inglés y multilingüe sin lista detallada.
+- Licencia: heabsy-model-license es propietaria y exige aceptar un acuerdo; prohíbe contenido sexual con menores, contenido íntimo de personas reales sin consentimiento, actividades ilegales y ataques a sistemas sin autorización, y no permite ofrecerlo como API alojada de pago ni listarlo en un router sin licencia separada de Heabsy.
+- La model card advierte explícitamente de que el modelo tiene la mayoría de rechazos eliminados, lo que incrementa el riesgo de usos indebidos y exige controles adicionales en producción.
+- El repositorio ocupa 1551,8 GB, lo que implica requisitos de almacenamiento y descarga muy elevados.
+- No hay información sobre parámetros activos, contexto exacto ni calidad tras la cuantización.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/heabsy/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF
-- Modelo base: https://huggingface.co/heabsy/DeepSeek-V4.1-Flash-1214-Uncensored
-- Perfil del autor: https://huggingface.co/heabsy
+- Hugging Face: https://huggingface.co/heabsy/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF
+- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214 (referenciado en los metadatos del Hub)
+- Variante previa: heabsy/DeepSeek-V4.1-Flash-1214-Uncensored (referenciada en los metadatos del Hub)

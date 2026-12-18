@@ -2,94 +2,102 @@
 
 ## Resumen
 
-`Younicorn/ms-marco-MiniLM-L-6-v2-ONNX` es una conversion a formato ONNX del cross-encoder `cross-encoder/ms-marco-MiniLM-L6-v2`, un modelo BERT de tipo MiniLM entrenado para reranking de pasajes en busqueda de informacion. El autor (Younicorn) publica en un unico repositorio los grafos ONNX en varias precisiones (fp32, fp16, fp8, mxfp4, q4f16 y q8), junto con sus pesos externos (`*.onnx_data`), de modo que cualquier programa con ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlos directamente sin depender de PyTorch.
+`Younicorn/ms-marco-MiniLM-L-6-v2-ONNX` es una conversión a ONNX del cross-encoder `cross-encoder/ms-marco-MiniLM-L6-v2`, un modelo BERT de tipo MiniLM-L6 (6 capas) entrenado para reranking de pasajes en busqueda documental. El autor, Younicorn, publica en un unico repositorio los grafos ONNX en seis precisiones distintas (`fp32`, `fp16`, `fp8`, `q8`, `q4f16` y `mxfp4`), con pesos externos en ficheros `*.onnx_data` adjuntos, de modo que cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlos directamente.
 
-El modelo resuelve la tarea de reordenar candidatos recuperados por un sistema de busqueda (por ejemplo, tras una etapa de retrieval con BM25 o un bi-encoder) puntuando pares consulta-documento. Su relevancia practica esta en que empaqueta todas las precisiones en un solo repositorio con mediciones de calidad, velocidad y memoria sobre hardware concreto, lo que facilita elegir el compromiso adecuado para despliegue en GPU, CPU o navegador.
+El modelo resuelve la segunda etapa de un pipeline de recuperacion de informacion: dado un par consulta-documento, devuelve una puntuacion de relevancia que permite reordenar los candidatos recuperados por un retriever de primera etapa (por ejemplo, un modelo bi-encoder o BM25). Al estar disponible en 4 y 8 bits, cabe en entornos con recursos muy limitados, incluidos navegador (WebGPU/WASM) y CPU, con una perdida de calidad medida inferior al 0,5 % en NDCG@10 frente al grafo en float32.
 
-El repositorio ocupa 0,3 GB, se distribuye bajo licencia Apache 2.0 (heredada del modelo base) y no incluye informacion sobre idiomas soportados ni pipeline declarado en la ficha de Hugging Face.
+La relevancia actual del repositorio radica en que empaqueta todas las precisiones en un solo lugar con metricas de fidelidad, velocidad y memoria medidas sobre hardware concreto (RTX 4070 Ti de 12 GB e Intel i7-8700K), lo que facilita la eleccion de variante sin necesidad de recompilar ni reconvertir el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT MiniLM (transformer encoder, cross-encoder para reranking) |
-| Parametros totales | no disponible (modelo base MiniLM-L-6-v2, tamano no indicado en la informacion) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32, fp16, fp8 (E4M3, W8A8), mxfp4 (4-bit float, bloques de 32), q4f16 (pesos 4-bit, computo fp16), q8 (int8 dinamico) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Arquitectura | BERT (MiniLM-L6, 6 capas), cross-encoder para reranking |
+| Parametros totales | no disponible (el grafo `fp32` ocupa 91 MB, lo que corresponde a ~22,7 M parametros en float32) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | fp32, fp16, fp8 (E4M3, W8A8), q8 (int8 dinamico), q4f16 (pesos 4 bits, computo fp16), mxfp4 (4-bit float en bloques de 32) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | apache-2.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Tamano del repositorio | 0,3 GB |
+| Pipeline | text-ranking |
+| Libreria | onnx |
+| Modelo base | cross-encoder/ms-marco-MiniLM-L-6-v2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en la arquitectura MiniLM-L-6-v2 de BERT, con 6 capas y dimension oculta reducida, disenado para recibir un par (consulta, pasaje) y producir una puntuacion de relevancia. Al ser un cross-encoder, la atencion se aplica conjuntamente sobre consulta y documento, lo que lo hace mas preciso que un bi-encoder para reranking, a costa de no poder precomputar embeddings de documentos.
+El modelo es un cross-encoder basado en BERT MiniLM-L6: recibe conjuntamente la consulta y el pasaje como una sola secuencia y produce una puntuacion escalar de relevancia. Al ser un cross-encoder, la atencion se calcula de forma conjunta sobre ambos textos, lo que lo hace mas preciso que un bi-encoder para reranking, a costa de no poder precalcular representaciones de los documentos.
 
-La informacion proporcionada no detalla el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO u otras tecnicas). El trabajo especifico de este repositorio es la exportacion a ONNX en multiples precisiones, con la grafica fp32 como referencia y el resto derivadas de ella. Las variantes que perdian calidad o no aportaban mejora fueron descartadas y no se listan. Las mediciones se realizaron con ONNX Runtime 1.29 sobre una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K.
+El repositorio no documenta el entrenamiento original; se limita a la conversion a ONNX del checkpoint `cross-encoder/ms-marco-MiniLM-L6-v2` publicado por la organizacion cross-encoder. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset (mas alla del nombre MS MARCO), ni si hubo tecnicas de ajuste como RLHF o DPO. La innovacion tecnica destacable del repositorio es la publicacion conjunta de seis precisiones con metricas de fidelidad (similitud coseno frente al grafo float32) y de rendimiento, incluyendo una variante `mxfp4` con formato OCP Microscaling.
 
 ## Capacidades
 
-- Reranking de pasajes para busqueda de informacion: puntua pares consulta-documento y permite reordenar resultados de una etapa previa de retrieval.
-- Ejecucion en multiples backends mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU y WASM.
-- Despliegue en GPU, CPU y navegador segun la precision elegida.
-- Seleccion de precision con calidad medida: todas las variantes mantienen un ndcg10 en reranking squad-en entre 95,22 % y 95,77 %.
-- No se documentan capacidades de generacion de texto, tool calling, agentes, vision, audio ni modo de razonamiento, coherente con su naturaleza de cross-encoder de reranking.
+- Reranking de pasajes en busqueda documental: puntua pares consulta-documento para reordenar resultados de un retriever de primera etapa.
+- Clasificacion de texto en ingles (etiqueta `text-classification` en los tags del modelo).
+- Inferencia en multiplataforma via ONNX Runtime: Python, C++, C#, transformers.js.
+- Ejecucion en navegador mediante `onnxruntime-web` con proveedor WebGPU (requiere version 1.30 o superior) y WASM.
+- Compatible con Text Embeddings Inference (tag `text-embeddings-inference`) y endpoints compatibles.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento extendido (etiquetas think); es un modelo discriminativo de ranking, no generativo.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG: tras recuperar los N candidatos con un bi-encoder o BM25, el modelo puntua cada par consulta-pasaje y reordena los resultados antes de pasarlos al LLM generador. Su calidad de reranking (ndcg10 ~95,7 % en squad-en) lo hace adecuado para esta segunda etapa.
-- Busqueda empresarial en CPU: con la variante `q8` (23 MB, 37 MB de memoria, 1,6 queries/s en CPU) se puede desplegar reranking en servidores sin GPU o en entornos con recursos limitados.
-- Reranking en navegador con transformers.js: las variantes `fp16`, `fp32` y `q4f16` corren en WebGPU/WASM, permitiendo busqueda local en aplicaciones web sin backend.
-- Servicio de reranking de baja latencia en GPU: con `fp16` o `fp8` se alcanzan 49-57 queries/s en una RTX 4070 Ti, adecuado para APIs de busqueda con trafico moderado.
-- Despliegue en TensorRT: las variantes `fp8` y `mxfp4` estan pensadas para TensorRT, utiles cuando se integra el reranker en un pipeline de inferencia ya basado en TensorRT.
-- Evaluacion offline de sistemas de recuperacion: el grafo `fp32` actua como referencia de fidelidad para comparar el impacto de cuantizar el reranker en un sistema completo.
-- Integracion en aplicaciones C++ o C#: al ser ONNX con pesos externos, se carga directamente desde aplicaciones nativas sin dependencia de Python.
+- Reranking en motores de busqueda: tras recuperar 100-1000 candidatos con BM25 o un bi-encoder, el modelo puntua cada par consulta-pasaje y reordena los resultados; su reducido tamano permite procesar cientos de pares por segundo en una GPU consumer.
+- Busqueda semantica en aplicaciones web del lado del cliente: la variante `q8` (23 MB, 37 MB de memoria en ejecucion) o `q4f16` (30 MB) puede cargarse en el navegador con WASM o WebGPU para reranking local sin enviar datos a un servidor.
+- Sistemas RAG (generacion aumentada por recuperacion): reordenar los fragmentos recuperados antes de pasarlos al modelo generador, mejorando la precision de las citas y reduciendo el contexto irrelevante enviado al LLM.
+- Busqueda dentro de documentacion tecnica o bases de conocimiento internas: el modelo puntua fragmentos de manuales o articulos en ingles y permite construir un buscador sobre corpus propios con un coste de inferencia minimo.
+- Filtrado de candidatos en pipelines de anotacion o moderacion: ordenar respuestas o comentarios por relevancia frente a una consulta o criterio textual antes de una revision humana.
+- Despliegue en entornos sin GPU: la variante `q8` corre en CPU a 1,6 consultas por segundo con solo 37 MB de memoria, adecuada para servicios de bajo trafico o dispositivos embebidos.
+- Evaluacion offline de sistemas de recuperacion: usar el modelo como juez de relevancia para calcular metricas NDCG@10 sobre conjuntos de prueba en ingles (el propio autor reporta 95,69 % en reranking squad-en).
 
 ## Benchmarks y rendimiento
 
-Datos de la model card, medidos con ONNX Runtime 1.29 sobre RTX 4070 Ti (12 GB) e Intel i7-8700K. La calidad es ndcg10 en reranking squad-en (%); la fidelidad es la similitud coseno de las salidas frente al grafo fp32.
+El autor publica metricas de calidad (NDCG@10 en reranking squad-en), velocidad y memoria por precision, medidas sobre una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Tamano | Ejecuta en | Calidad (ndcg10, %) | Velocidad | Memoria |
+| Precision | Tamano | Ejecucion | Calidad NDCG@10 (%) | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 46 MB | GPU, CPU, WebGPU, WASM | 95,69 | 49,1 queries/s (GPU) | 253 MB |
 | fp32 | 91 MB | GPU, CPU, WebGPU, WASM | 95,69 | 49,3 queries/s (GPU) | 257 MB |
+| fp16 | 46 MB | GPU, CPU, WebGPU, WASM | 95,69 | 49,1 queries/s (GPU) | 253 MB |
 | fp8 | 23 MB | TensorRT, CUDA | 95,77 | 57,2 queries/s | 225 MB |
-| mxfp4 | 30 MB | TensorRT, CPU | 95,64 | no disponible | no disponible |
-| q4f16 | 30 MB | GPU, CPU, WebGPU, WASM | 95,22 | 48,9 queries/s (GPU) | 181 MB |
 | q8 | 23 MB | CPU, WASM | 95,77 | 1,6 queries/s | 37 MB |
+| q4f16 | 30 MB | GPU, CPU, WebGPU, WASM | 95,22 | 48,9 queries/s (GPU) | 181 MB |
+| mxfp4 | 30 MB | TensorRT, CPU | 95,64 | no disponible | no disponible |
 
-Notas de la model card: la velocidad y memoria de `fp8` corresponden a su ganancia sobre `fp16` en TensorRT aplicada a la fila `fp16`; una celda vacia indica que no se midio en las condiciones de esa precision; la memoria es la del proceso en carga ligera y aumenta con lotes mayores o con el pool de memoria por defecto de ONNX Runtime.
+Notas del autor: la fidelidad se mide como similitud coseno de las salidas frente al grafo float32 (1 = identico); la velocidad y memoria de `fp8` son su ganancia sobre `fp16` en TensorRT aplicada a la fila `fp16`; la calidad de `mxfp4` se midio decodificando los pesos a float16 porque ONNX Runtime 1.29 no dispone de kernel para computar 4-bit floats en la maquina de pruebas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 181 MB (`q4f16`) y 257 MB (`fp32`) de memoria de proceso en carga ligera segun la model card; el consumo real crece con el tamano de lote y el pool de memoria de ONNX Runtime.
-- GPU recomendadas: las mediciones se hicieron en una RTX 4070 Ti (12 GB); `fp8` y `mxfp4` requieren TensorRT/CUDA (mxfp4 tambien CPU).
-- Cabe en GPU consumer: si, con margen amplio en cualquier GPU con CUDA y al menos ~300 MB de VRAM libre; las variantes `fp16`, `fp32` y `q4f16` tambien corren en WebGPU/WASM.
-- Opciones de despliegue: ONNX Runtime en Python, C++, C# y transformers.js; TensorRT para `fp8` y `mxfp4`; CPU/WASM para `q8` y `mxfp4`.
-- Latencia y throughput: 48,9-57,2 queries/s en GPU segun precision; 1,6 queries/s en CPU con `q8` (i7-8700K).
+- VRAM estimada para inferencia: entre 181 MB (`q4f16`) y 257 MB (`fp32`) de memoria de proceso en carga ligera; un lote mayor o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- GPU recomendadas: cualquier GPU con CUDA para `fp32`/`fp16`/`q4f16`; TensorRT para `fp8` y `mxfp4`; el autor midio sobre una RTX 4070 Ti de 12 GB.
+- Cabe en cualquier GPU consumer: el grafo `fp16` ocupa 46 MB y el `q4f16` 30 MB, por lo que funciona en GPUs integradas y en navegador con WebGPU.
+- En CPU: la variante `q8` ocupa 37 MB y rinde 1,6 queries/s en un i7-8700K.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), `onnxruntime-web` 1.30+ con WebGPU o WASM, TensorRT para `fp8`/`mxfp4`, y Text Embeddings Inference (tag `text-embeddings-inference`).
+- Latencia y throughput: 49,3 queries/s en GPU con `fp32`; 57,2 queries/s con `fp8` en TensorRT; 1,6 queries/s en CPU con `q8`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (ndcg10 squad-en) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Calidad (NDCG@10 squad-en) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/ms-marco-MiniLM-L-6-v2-ONNX | no disponible | no disponible | 95,22-95,77 % segun precision | Apache 2.0 | ONNX (multiples precisiones) |
-| cross-encoder/ms-marco-MiniLM-L6-v2 | no disponible | no disponible | no disponible en esta ficha | Apache 2.0 | PyTorch/safetensors (formato no confirmado en la informacion) |
-| Otras variantes ONNX del mismo base | no disponible | no disponible | no disponible | Apache 2.0 | ONNX |
+| ms-marco-MiniLM-L-6-v2-ONNX (este) | ~22,7 M | no disponible | 95,69 (fp32) / 95,22 (q4f16) | apache-2.0 | ONNX en 6 precisiones |
+| cross-encoder/ms-marco-MiniLM-L-6-v2 (original) | ~22,7 M | no disponible | no disponible en la informacion | apache-2.0 | PyTorch/HF |
+| Otros cross-encoders MiniLM (L-12, L-4) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La informacion proporcionada no incluye datos de benchmarks de modelos alternativos, por lo que la comparativa se limita al modelo base del que deriva.
+No se dispone de datos comparativos de otros modelos en la informacion proporcionada; la unica comparacion documentada es frente al propio grafo float32 del mismo modelo, que sirve de referencia de fidelidad.
 
 ## Limitaciones y advertencias
 
-- Es un cross-encoder de reranking, no un modelo generativo: no produce texto ni responde preguntas directamente.
-- La calidad reportada (ndcg10 squad-en) corresponde a un conjunto en ingles; no hay datos sobre rendimiento en castellano ni en otros idiomas.
-- Las variantes cuantizadas (`q4f16`, `mxfp4`) muestran ligeras perdidas de calidad frente a `fp32` (95,22 % y 95,64 % frente a 95,69 %).
-- La variante `q8` en CPU es lenta (1,6 queries/s), lo que puede ser insuficiente para servicios con trafico alto.
-- La memoria indicada es en carga ligera; con lotes grandes o pools de memoria por defecto de ONNX Runtime el consumo aumenta.
-- No se documentan sesgos conocidos del modelo base en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base original.
-- El repositorio tiene muy pocas descargas (42) y ningun like, lo que sugiere que es una publicacion reciente y poco validada por la comunidad.
+- Solo soporta ingles: el tag de idioma es `en` y el entrenamiento MS MARCO es en ingles; el rendimiento en castellano no esta garantizado.
+- Es un modelo discriminativo de ranking, no un generador: no produce texto ni respuestas, solo puntuaciones de relevancia.
+- La longitud maxima de secuencia no se documenta en la informacion disponible; los pasajes muy largos pueden truncarse.
+- La variante `mxfp4` no tiene velocidad ni memoria medidas y requiere GPUs con soporte de computo FP4; en ONNX Runtime 1.29 no hay kernel nativo.
+- En navegador, la importacion plana de `onnxruntime-web` usa un proveedor WebGPU antiguo que produce salidas incorrectas con algunos grafos `fp16`; es obligatorio importar `onnxruntime-web/webgpu` (1.30 o superior).
+- Las metricas de memoria corresponden a carga ligera; lotes grandes o el pool de memoria por defecto de ONNX Runtime consumen mas.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero el modelo puede asignar puntuaciones altas a pasajes superficialmente relevantes; se recomienda validar con conjuntos propios.
+- La licencia apache-2.0 permite uso comercial sin restricciones adicionales conocidas, heredada del modelo base.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/ms-marco-MiniLM-L-6-v2-ONNX
 - Modelo base: https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2
+- ONNX Runtime: https://onnxruntime.ai/
+- ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/

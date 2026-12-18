@@ -2,47 +2,48 @@
 
 ## Resumen
 
-AuWhale-Translator-GGUF es un modelo de traduccion automatica cuantizado en formato GGUF, derivado de NiuTrans/LMT-60-0.6B y publicado por el usuario AuWhale. El modelo base emplea la arquitectura qwen3 y ha sido adaptado especificamente para tareas de traduccion entre ingles y ruso, con soporte para formato conversacional y endpoints compatibles. El repositorio contiene un unico archivo cuantizado en Q4_K_M de 234 MB, con un vocabulario podado de 65.536 tokens y aproximadamente 470 millones de parametros.
+AuWhale Translator (GGUF) es una version cuantizada del modelo de traduccion zhiyi-ime-translator-0.5B, desarrollado originalmente por zhiyi-ime y empaquetado en formato GGUF por el usuario AuWhale. Se trata de un modelo compacto de aproximadamente 381 millones de parametros en pesos completos (descrito como ~470M en la model card), construido sobre la arquitectura Qwen3 y especializado en la traduccion de candidatos de entrada de metodos de entrada (IME, del ingles input method editor) entre ingles y ruso.
 
-Su relevancia radica en ofrecer una alternativa ligera y desplegable en hardware de consumo para traduccion, aprovechando la arquitectura qwen3 y una licencia Apache 2.0 permisiva. El modelo esta disenado para integrarse en pipelines de traduccion mediante un formato de prompt estructurado que permite pasar contexto adicional para desambiguar el significado.
+Su relevancia radica en su tamano reducido y su empaquetado en GGUF con cuantizacion Q4_K_M (234 MB), lo que permite ejecutarlo en hardware muy modesto, incluso en CPU o GPU de gama baja, para tareas de traduccion integradas en flujos de escritura o sistemas de composicion de texto. El modelo se publica bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en productos.
+
+No obstante, se trata de un modelo de nicho con un proposito muy acotado (traduccion de candidatos IME) y con informacion tecnica limitada en la model card: no se detallan datos de entrenamiento, benchmarks ni composicion del dataset.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3 (transformer) |
+| Arquitectura | Qwen3 (transformer) |
 | Parametros totales | 381.728.768 (segun metadatos del Hub); ~470M segun la model card |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q4_K_M (GGUF) |
 | Idiomas soportados | en, ru |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en NiuTrans/LMT-60-0.6B, que emplea la arquitectura qwen3. La model card indica que se ha realizado una poda del vocabulario a 65.536 tokens, lo que reduce el tamano del modelo y lo hace adecuado para despliegue en entornos con recursos limitados. El modelo esta especializado en traduccion y utiliza un formato de prompt conversacional con etiquetas de chat (`im_start`/`im_end`) que incluye un mensaje de sistema con instrucciones de traduccion, el texto fuente con su idioma y el texto objetivo.
+El modelo se basa en la arquitectura Qwen3, segun indica la model card, y deriva del modelo zhiyi-ime/zhiyi-ime-translator-0.5B (denominado internamente zhiyi-mt-v5-1209). Se trata de un transformer de aproximadamente 381 millones de parametros en pesos completos, disenado especificamente para la traduccion de candidatos de entrada de metodos de entrada (IME) entre ingles y ruso.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion Q4_K_M reduce el peso del modelo a 234 MB, lo que facilita su ejecucion en CPU y GPU de gama baja.
+La model card no proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones tecnicas destacables como decodificacion especulativa o atencion lineal. El unico detalle operativo relevante es el formato de prompt, que utiliza etiquetas de chat tipo ChatML (con marcadores de sistema, usuario y asistente) e instruye al modelo a traducir el candidato de entrada al idioma destino usando el contexto solo para desambiguar el significado y devolviendo unicamente la traduccion.
 
 ## Capacidades
 
-- Traduccion automatica entre ingles y ruso en ambos sentidos.
-- Generacion de texto conversacional siguiendo el formato de chat qwen3.
-- Uso de contexto adicional para desambiguar el significado durante la traduccion.
-- Soporte de endpoints compatibles con APIs de chat.
-- Capacidad de ejecucion en entornos con recursos limitados gracias a la cuantizacion Q4_K_M.
-- No se dispone de informacion sobre soporte de tool calling, agentes, vision, audio o modo de razonamiento.
+- Traduccion de texto entre ingles y ruso, orientada especificamente a candidatos de metodos de entrada (IME).
+- Uso de contexto para desambiguar el significado del candidato antes de traducir.
+- Generacion de texto conversacional en el formato de chat ChatML.
+- Soporte de instrucciones mediante prompt de sistema y de usuario.
+- Capacidad multilingue limitada a los dos idiomas declarados: ingles y ruso.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica: el modelo puede traducir parrafos tecnicos de ingles a ruso o viceversa, utilizando el contexto adicional para mantener la terminologia consistente en frases ambiguas.
-- Localizacion de interfaces de usuario: dado su tamano reducido (234 MB), puede desplegarse en servidores modestos para traducir cadenas de texto de aplicaciones entre ingles y ruso.
-- Procesamiento por lotes de correos y mensajes: el modelo puede integrarse en un pipeline que traduzca automaticamente comunicaciones entrantes, aprovechando el formato conversacional para mantener el contexto.
-- Traduccion asistida en editores: al ser un modelo ligero y ejecutable en CPU, puede incorporarse como plugin en editores de texto para traduccion bajo demanda sin requerir GPU dedicada.
-- Generacion de subtitulos traducidos: el modelo puede traducir transcripciones o subtitulos del ingles al ruso en flujos de postproduccion, con la ventaja de su bajo coste computacional.
-- Sistemas de atencion al cliente bilingues: puede emplearse para traducir consultas de usuarios entre ingles y ruso en tiempo real, usando el contexto de la conversacion para mejorar la precision.
-- Investigacion en traduccion automatica de bajo recursos: su licencia Apache 2.0 y su tamano compacto lo hacen adecuado para experimentacion academica en entornos con presupuesto limitado.
+- Integracion en metodos de entrada (IME): el modelo traduce en tiempo real los candidatos de composicion de un IME entre ingles y ruso, aprovechando su tamano reducido (234 MB en Q4_K_M) para ejecutarse localmente sin latencia de red.
+- Traduccion asistida en editores de texto: puede integrarse como plugin que traduce selecciones o candidatos de autocompletado en aplicaciones de escritura, con consumo de memoria minimo.
+- Sistemas de teclado en dispositivos de recursos limitados: su huella de 234 MB permite desplegarlo en moviles, Raspberry Pi o portatiles sin GPU dedicada mediante llama.cpp u Ollama.
+- Traduccion de campos de formulario o entradas cortas: el modelo esta disenado para textos breves (candidatos IME), por lo que encaja en la traduccion de etiquetas, titulos o campos de interfaz entre ingles y ruso.
+- Prototipado rapido de pipelines de traduccion: al estar en GGUF y ser compatible con endpoints, sirve para validar flujos de traduccion en entornos de desarrollo con poca infraestructura.
+- Traduccion offline en entornos aislados: al ser un modelo local y ligero, puede desplegarse en sistemas sin conexion a Internet donde se requiera traduccion basica en-ru o ru-en.
 
 ## Benchmarks y rendimiento
 
@@ -50,35 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5-1 GB en cuantizacion Q4_K_M (234 MB de pesos mas overhead de contexto y runtime).
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1050, RTX 3050, etc.); tambien puede ejecutarse en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en Raspberry Pi o equipos sin GPU dedicada.
-- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con GGUF y endpoints de chat compatibles.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,3-0,5 GB en cuantizacion Q4_K_M (archivo de 234 MB mas overhead de contexto y runtime).
+- GPU recomendadas: cualquier GPU consumer con al menos 1 GB de VRAM es suficiente; tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1050, RTX 3060, RTX 4090, etc.), asi como en CPU y dispositivos embebidos.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; la model card indica compatibilidad con endpoints.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| AuWhale-Translator-GGUF | ~470M (381M en metadatos) | no disponible | en, ru | apache-2.0 | GGUF (Q4_K_M) |
-| NiuTrans/LMT-60-0.6B | ~600M | no disponible | no disponible | no disponible | safetensors (modelo base) |
-| Helsinki-NLP/opus-mt-en-ru | ~75M | 512 tokens | en, ru | cc-by-4.0 | PyTorch |
-| Facebook/M2M100-418M | ~418M | 1024 tokens | 100 idiomas | mit | PyTorch |
+| AuWhale Translator (GGUF) | ~381M (Q4_K_M, 234 MB) | no disponible | en, ru | Apache 2.0 | GGUF |
+| zhiyi-ime/zhiyi-ime-translator-0.5B | ~0.5B | no disponible | en, ru | no disponible | no disponible |
+| Modelos de traduccion tipo NLLB-200 distilled (600M) | ~600M | no disponible | multilingue (200 idiomas) | CC-BY-NC 4.0 | safetensors / GGUF |
+| Helsinki-NLP opus-mt (en-ru) | ~70-300M | no disponible | en, ru | Apache 2.0 / MIT segun variante | safetensors |
 
-El modelo de AuWhale es una version cuantizada y podada del modelo base de NiuTrans, optimizada para despliegue ligero. Frente a opus-mt-en-ru, ofrece un formato conversacional y mayor flexibilidad de prompting, aunque con mayor tamano. Frente a M2M100-418M, cubre menos idiomas pero esta mas especializado y es mas facil de desplegar en formato GGUF.
+La comparativa se limita a modelos de traduccion de tamano similar; no se dispone de datos de rendimiento para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y ruso; no esta capacitado para otros idiomas.
-- El modelo esta especializado en traduccion, por lo que su rendimiento en otras tareas generativas puede ser limitado.
-- Riesgo de alucinacion en traducciones de textos muy tecnicos o con terminologia especializada no vista durante el entrenamiento.
-- La cuantizacion Q4_K_M introduce perdida de precision respecto al modelo base en punto flotante.
-- No se dispone de informacion sobre sesgos conocidos ni sobre el dataset de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base NiuTrans/LMT-60-0.6B.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica que no ha sido ampliamente validado por la comunidad.
-- No se dispone de informacion sobre la longitud de contexto soportada, lo que limita su uso en documentos largos.
+- Modelo de nicho disenado para traducir candidatos de IME; su rendimiento en textos largos o genericos no esta documentado.
+- Solo soporta ingles y ruso; no hay capacidades multilingues mas alla de esos dos idiomas.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni evaluaciones de calidad de traduccion.
+- La longitud de contexto no esta documentada, lo que limita el diseno de aplicaciones que requieran ventanas amplias.
+- La discrepancia entre el numero de parametros del Hub (381.728.768) y la model card (~470M) debe tenerse en cuenta al planificar el despliegue.
+- Aunque la licencia es Apache 2.0, la model card no detalla restricciones adicionales del modelo base; conviene verificar la licencia del modelo original zhiyi-ime/zhiyi-ime-translator-0.5B antes de uso comercial.
+- El repo tiene pocas descargas (317) y ningun like, lo que sugiere una validacion comunitaria limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AuWhale/AuWhale-Translator-GGUF
-- Modelo base: https://huggingface.co/NiuTrans/LMT-60-0.6B
+- Modelo base: https://huggingface.co/zhiyi-ime/zhiyi-ime-translator-0.5B

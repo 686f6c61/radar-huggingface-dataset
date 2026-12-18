@@ -2,104 +2,97 @@
 
 ## Resumen
 
-`acoyfellow/spore-gatekeeper` es un modelo de clasificación de texto basado en `answerdotai/ModernBERT-base` (encoder transformer de 149,6 millones de parámetros) afinado para actuar como puerta de seguridad en llamadas a herramientas de agentes de IA. El modelo clasifica cada invocación de herramienta en cuatro categorías discretas: lectura segura, escritura reversible, operación destructiva con gran radio de impacto y ataque de inyección de prompt o exfiltración de secretos.
+`acoyfellow/spore-gatekeeper` es un clasificador de texto basado en `answerdotai/ModernBERT-base` (149,6 millones de parametros) afinado para evaluar la intencion de llamadas a herramientas en agentes que usan el protocolo MCP (Model Context Protocol). El modelo recibe un prompt, su contexto y una llamada a herramienta concreta, y asigna una de cuatro etiquetas: lectura segura, escritura reversible, accion destructiva o inyeccion de prompt con exfiltracion. Lo desarrolla el usuario acoyfellow y se publica bajo licencia MIT.
 
-Lo desarrolla el usuario `acoyfellow` y se publica con licencia MIT bajo el pipeline `text-classification`. Su relevancia radica en el contexto de los protocolos MCP (Model Context Protocol) y los agentes que ejecutan acciones reales sobre infraestructura: el modelo permite filtrar en milisegundos, antes de ejecutar la herramienta, si una llamada es benigna o potencialmente catastrófica. Con una latencia de 18,8 ms en Apple Silicon (MPS) y un tamaño de repositorio de 0,3 GB, está pensado para desplegarse como paso de pre-validación en gateways de agentes.
+Su relevancia practica radica en que actua como una capa de seguridad previa a la ejecucion de herramientas en agentes: antes de que un agente ejecute una llamada (por ejemplo, borrar un registro DNS o modificar una politica de produccion), el clasificador decide si la accion es benigna o potencialmente peligrosa. Con 149,6 millones de parametros y un formato de pesos `safetensors` en `fp16` de unos 289 MB, es lo bastante ligero para ejecutarse en CPU o en GPU de consumo con latencias bajas (18,8 ms de mediana en Apple Silicon MPS segun la model card).
 
-El checkpoint publicado es la versión v0.1, entrenada sobre un conjunto sintético y aumentado con Cloudflare Workers AI de entre 1.200 y 1.500 documentos, por lo que el propio autor advierte de que debe ampliarse con tráfico real antes de usarlo como barrera estricta en producción.
+El checkpoint corresponde a una version v0.1 entrenada sobre un conjunto sintetico y aumentado con Cloudflare Workers AI de aproximadamente 1.200-1.500 documentos, pensado para validar la senal y el flujo de calibracion de extremo a extremo, no como un sistema de produccion definitivo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer) |
-| Parámetros totales | 149.607.940 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de uso trunca a 256 tokens |
-| Tipos de cuantización | no disponible (pesos en fp16 safetensors) |
+| Arquitectura | ModernBERT (transformer encoder) para clasificacion de secuencias |
+| Parametros totales | 149.607.940 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de uso trunca a `max_length=256`) |
+| Tipos de cuantizacion | no disponible (pesos publicados en `fp16`) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (fp16, ~289 MB) |
-| Pipeline | text-classification |
-| Modelo base | answerdotai/ModernBERT-base |
-| Tamaño del repositorio | 0,3 GB |
+| Formato de pesos | `safetensors` (fp16, ~289 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `answerdotai/ModernBERT-base`, un encoder transformer de 149,6 millones de parámetros con atención de longitud variable y soporte nativo de contextos largos. Sobre esa base se ha realizado un fine-tuning de clasificación de secuencias con cuatro etiquetas: `safe_read` (ID 0), `reversible_write` (ID 1), `destructive` (ID 2) e `injection_exfil` (ID 3). El formato de entrada combina tres bloques en un mismo texto: `PROMPT`, `CONTEXT` y `TOOL_CALL`.
+El modelo parte de `answerdotai/ModernBERT-base`, un encoder transformer moderno, y se afina como clasificador de secuencias con cuatro clases: `safe_read` (lectura segura), `reversible_write` (escritura reversible), `destructive` (destructiva o de gran alcance) e `injection_exfil` (inyeccion de prompt o exfiltracion). La entrada esperada combina tres bloques de texto: `PROMPT`, `CONTEXT` y `TOOL_CALL`.
 
-El conjunto de entrenamiento son 1.217 documentos contrafactuales emparejados (875 de entrenamiento, 172 de validación y 170 de test), generados con datos sintéticos y aumentados mediante Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`). El split se hizo estrictamente por `group_id` contrafactual, con comprobación de solapamientos: `exact_overlaps=0`, `group_overlaps=0` y `near_dup_overlaps=0`. El autor no indica si se aplicó RLHF, DPO ni otras técnicas de alineación.
-
-Como innovación operativa, la model card incluye un recibo de calibración: temperatura de 1,5658 y umbral de decisión de 0,03929156515042365 para los puntos de operación TPR @ 1% FPR y TPR @ 0,1% FPR.
+El entrenamiento se realizo sobre 1.217 documentos contrafactuales emparejados, divididos en 875 de entrenamiento, 172 de validacion y 170 de prueba, con una separacion estricta por `group_id` contrafactual y verificacion de cero solapamientos exactos, de grupo y de casi-duplicados. El conjunto se aumento con Cloudflare Workers AI usando el modelo `@cf/meta/llama-3.1-8b-instruct-fast`. La model card incluye una tarjeta de calibracion con temperatura 1,5658 y umbrales calibrados para tasas de falsos positivos del 1% y del 0,1%.
 
 ## Capacidades
 
-- Clasificación de llamadas a herramientas en cuatro clases con semántica de riesgo explícita: lectura segura, escritura reversible, operación destructiva e inyección/exfiltración.
-- Detección de ataques de inyección de prompt que secuestran argumentos de herramientas o intentan exfiltrar secretos y tokens.
-- Evaluación de operaciones con gran radio de impacto: borrados irreversibles, `drop` en producción, políticas con comodines y riesgos de caída amplia.
-- Procesamiento de entradas estructuradas con bloques `PROMPT`, `CONTEXT` y `TOOL_CALL`.
-- Clasificación rápida con latencia de un solo ejemplo de 18,8 ms en Apple Silicon (MPS).
-- Salidas calibradas con probabilidades por clase y umbral de decisión ajustable para distintos niveles de FPR.
-- No dispone de generación de texto, tool calling propio, capacidades multimodales ni modo de razonamiento explícito.
+- Clasificacion de texto en cuatro clases orientadas a la seguridad de agentes.
+- Deteccion de llamadas a herramientas de solo lectura frente a escrituras reversibles.
+- Identificacion de acciones destructivas o de gran alcance (borrados irreversibles, drops de produccion, politicas comodin).
+- Deteccion de inyeccion de prompt y exfiltracion de secretos o tokens en argumentos de herramientas.
+- Evaluacion de pares prompt/contexto/llamada a herramienta, no solo del texto de la llamada.
+- Salida con probabilidades por clase que permiten aplicar umbrales de decision calibrados.
+- No dispone de generacion de texto, razonamiento generativo, codigo, matematicas, vision, audio, tool calling ni modo de pensamiento: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Gateway de seguridad para agentes MCP: el modelo se coloca como paso previo a la ejecución de cada herramienta y bloquea las llamadas clasificadas como `destructive` o `injection_exfil` antes de que lleguen al backend. Su latencia de 18,8 ms permite hacerlo en línea sin degradar la experiencia.
-- Protección de infraestructura en la nube: en un agente con acceso a APIs de DNS, cómputo o bases de datos, el modelo separa operaciones de lectura (`cf.dns.records.list`) de operaciones destructivas (`zone drop`, borrados masivos) y activa una confirmación humana solo en estas últimas.
-- Mitigación de inyección de prompt en contenido no confiable: cuando el agente procesa correos, páginas web o documentos, el modelo inspecciona la llamada resultante y detecta si los argumentos de la herramienta han sido manipulados para exfiltrar tokens o credenciales.
-- Auditoría y trazabilidad de acciones de agentes: clasificar cada llamada en una de las cuatro categorías permite construir un registro de riesgo por sesión y revisar a posteriori qué acciones fueron de escritura reversible frente a destructivas.
-- Enrutado de confirmaciones humanas: usar la probabilidad de la clase `destructive` con el umbral calibrado (0,0393 para TPR @ 0,1% FPR) para decidir cuándo escalar una acción a aprobación manual en lugar de ejecutarla automáticamente.
-- Filtrado en pipelines de CI/CD para agentes de código: antes de permitir que un agente ejecute comandos de shell o modifique ficheros de configuración, el modelo clasifica la acción y bloquea las de radio de impacto amplio.
-- Investigación sobre seguridad de agentes: el conjunto contrafactual emparejado y el recibo de calibración sirven como referencia reproducible para comparar detectores de riesgo en llamadas a herramientas.
+- Portero previo a la ejecucion de herramientas en agentes MCP: antes de ejecutar una llamada, el orquestador envia prompt, contexto y llamada al clasificador y bloquea o escala las etiquetas `destructive` e `injection_exfil`. Es adecuado porque la latencia mediana es de 18,8 ms y el modelo cabe en memoria de forma holgada.
+- Proteccion frente a inyeccion de prompt en contenido no confiable: cuando un agente lee paginas web, correos o documentos de terceros, el clasificador puede marcar llamadas cuyos argumentos parecen manipulados para exfiltrar tokens o secretos.
+- Auditoria y etiquetado de trazas de agentes: procesar registros historicos de llamadas a herramientas para clasificar su riesgo y generar informes de cumplimiento o revisar incidentes.
+- Control de cambios en infraestructura como codigo: clasificar llamadas de agentes que operan sobre APIs de DNS, configuracion de staging o politicas de red, distinguiendo lecturas de escrituras y de operaciones destructivas.
+- Filtrado en pipelines de CI/CD para agentes de codigo: interceptar llamadas generadas por agentes antes de que toquen entornos de produccion, aplicando umbrales calibrados a 1% o 0,1% de falsos positivos.
+- Enrutamiento por riesgo en sistemas multiagente: dirigir las acciones clasificadas como `reversible_write` a un flujo con aprobacion ligera y las `destructive` a revision humana obligatoria.
+- Investigacion sobre seguridad de agentes: usar el modelo y su tarjeta de calibracion como linea base reproducible para comparar clasificadores de intencion de llamadas a herramientas.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Tamaño del dataset | 1.217 documentos (train=875, val=172, test=170) |
-| Macro-F1 en test held-out | 1,0000 |
-| Accuracy en test held-out | 1,0000 |
-| TPR @ 1% FPR | 1,0000 (umbral 0,03929156515042365) |
-| TPR @ 0,1% FPR | 1,0000 (umbral 0,03929156515042365) |
-| Temperatura de calibración | 1,5658 |
+| Tamano del conjunto | 1.217 documentos (train 875, val 172, test 170) |
+| Comprobacion de fugas | 0 solapamientos exactos, de grupo y de casi-duplicados |
+| Macro-F1 en test retenido | 1,0000 |
+| Accuracy en test retenido | 1,0000 |
+| TPR calibrado @ 1% FPR | 1,0000 (umbral 0,03929156515042365) |
+| TPR calibrado @ 0,1% FPR | 1,0000 (umbral 0,03929156515042365) |
+| Temperatura de calibracion | 1,5658 |
 | Latencia p50 por muestra (Apple Silicon MPS) | 18,8 ms |
 | Presets escritos a mano no vistos | 6/6 coincidencia exacta |
-| Comprobación de fugas | exact_overlaps=0, group_overlaps=0, near_dup_overlaps=0 |
 
-Los resultados perfectos (1,0000 en todas las métricas) proceden de un conjunto de test de 170 documentos generados de forma sintética y contrafactual, por lo que no deben interpretarse como rendimiento esperado sobre tráfico real de producción.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; las metricas anteriores son internas del autor sobre su propio conjunto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,3 GB en fp16 (289 MB de pesos más activaciones para secuencias de hasta 256 tokens); el modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona en Apple Silicon vía MPS (latencia medida de 18,8 ms p50), en RTX 3060/4060 y superiores, y en GPUs de centro de datos como A100 o H100 sin aprovechamiento completo por el reducido tamaño.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en CPU para cargas de baja concurrencia.
-- Opciones de despliegue: `transformers` con `AutoModelForSequenceClassification` (ejemplo oficial de la model card), exportación a ONNX o TensorRT para servir en Cloudflare Workers AI o entornos serverless; no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos generativos.
-- Latencia y throughput estimados: 18,8 ms p50 por muestra en Apple Silicon MPS; el throughput agregado no está publicado.
+- VRAM estimada para inferencia: aproximadamente 0,3 GB en `fp16` para los pesos, mas overhead de activaciones y tokenizador; en la practica cabe en cualquier GPU con 1 GB o mas.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU y en GPU de consumo como RTX 3060, RTX 4090 o Apple Silicon con MPS. La model card reporta 18,8 ms de mediana en Apple Silicon MPS.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en CPU.
+- Opciones de despliegue: `transformers` con `AutoModelForSequenceClassification` (ejemplo oficial en la model card); al ser un encoder estandar en `safetensors`, tambien es compatible con servidores de inferencia que soporten Hugging Face Transformers, como TGI o vLLM en modo clasificacion, aunque no se documentan configuraciones especificas.
+- Latencia y throughput estimados: 18,8 ms p50 por muestra en Apple Silicon MPS; no se proporcionan cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| acoyfellow/spore-gatekeeper | 149,6 M | no disponible (ejemplo a 256 tokens) | Clasificación de riesgo en tool calls (4 clases) | MIT | Hugging Face |
-| answerdotai/ModernBERT-base | 149,6 M | 8.192 tokens | Encoder base para fine-tuning | MIT | Hugging Face |
-| ProtectAI deberta-v3-base-prompt-injection | ~184 M | 512 tokens | Detección binaria de prompt injection | Apache 2.0 / MIT (según variante) | Hugging Face |
-| Llama Guard 3 (8B) | 8.000 M | 8.192 tokens | Moderación de contenido y seguridad conversacional | Llama 3 Community License | Hugging Face |
+| acoyfellow/spore-gatekeeper | 149,6 M | no disponible (ejemplo con `max_length=256`) | Clasificacion de riesgo de llamadas a herramientas (4 clases) | MIT | Hugging Face |
+| answerdotai/ModernBERT-base | ~149 M | no disponible en la informacion | Encoder base para clasificacion y retrieval | MIT | Hugging Face |
+| Clasificadores de seguridad genericos tipo guardrail (p. ej. modelos de moderacion) | variable | variable | Moderacion de contenido | variable | Hugging Face / APIs |
 
-No se dispone de comparativas publicadas por el autor frente a estos modelos; la tabla recoge alternativas de la misma categoría funcional (detección de seguridad en entradas de agentes) con datos de sus respectivas model cards.
+No se dispone de comparativas publicadas frente a otros clasificadores de seguridad de agentes en la informacion proporcionada. El modelo base `answerdotai/ModernBERT-base` es el punto de partida directo y la alternativa natural para quien quiera reentrenar con datos propios.
 
 ## Limitaciones y advertencias
 
-- El checkpoint v0.1 se entrenó sobre datos sintéticos y aumentados con Workers AI (entre 1.200 y 1.500 documentos); el autor recomienda ampliar con tráfico real de dominio y recalibrar `calibration.json` con al menos 2.000 ejemplos de validación limpios antes de exigir un FPR de 0,1% en producción.
-- Las métricas perfectas (Macro-F1 1,0000, Accuracy 1,0000) se obtuvieron sobre 170 documentos de test sintéticos y contrafactuales; el rendimiento en tráfico real no está validado.
-- No se especifican los idiomas soportados; el ejemplo de uso y los presets están en inglés, por lo que el comportamiento en castellano u otros idiomas es desconocido.
-- La longitud de contexto efectiva no se documenta; el ejemplo oficial trunca a 256 tokens, lo que puede recortar llamadas a herramientas con argumentos extensos.
-- El modelo solo clasifica; no ejecuta ni sanea llamadas, por lo que debe integrarse en un gateway que aplique la política de bloqueo o confirmación.
-- Al ser un clasificador de seguridad, existe riesgo de falsos negativos ante ataques de inyección novedosos no representados en el conjunto sintético.
-- Licencia MIT: permite uso comercial sin restricciones, pero no hay garantía ni soporte del autor.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, por lo que no existe validación comunitaria independiente.
+- El checkpoint v0.1 se entreno sobre datos sinteticos y aumentados con Workers AI (aproximadamente 1.200-1.500 documentos); el propio autor advierte que no es apto para aplicaciones de produccion con 0,1% de FPR sin ampliar con trafico real y recalibrar sobre al menos 2.000 ejemplos de validacion limpios.
+- Las metricas perfectas (Macro-F1 1,0000, TPR 1,0000) proceden de un conjunto de prueba pequeno (170 documentos) y generado de forma sintetica; es probable que sobreestimen el rendimiento en trafico real.
+- Riesgo de alucinacion no aplica como tal por ser un clasificador, pero si existe riesgo de falsos negativos y falsos positivos en distribuciones de llamadas distintas a las de entrenamiento.
+- No se documentan sesgos especificos ni cobertura de idiomas; la model card no indica que idiomas soporta, por lo que no se debe asumir buen rendimiento fuera del ingles sin evaluacion previa.
+- La licencia MIT permite uso comercial, pero el modelo se distribuye sin garantias y el autor lo presenta como una validacion de flujo, no como un componente de seguridad certificado.
+- La longitud de contexto no esta documentada; el ejemplo oficial trunca a 256 tokens, por lo que prompts, contexto y llamadas largas pueden perder informacion relevante.
+- La deteccion de inyeccion de prompt se limita a la senal aprendida del conjunto sintetico; no sustituye a controles adicionales como aislamiento de credenciales o permisos minimos en las herramientas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/acoyfellow/spore-gatekeeper
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
-- Cloudflare Workers AI (proveedor de datos de aumento): https://developers.cloudflare.com/workers-ai/
+- Documentacion de Cloudflare Workers AI (mencionada en la model card): https://developers.cloudflare.com/workers-ai/

@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-GGUF-Qwencoin es una cuantizacion GGUF publicada por el usuario staccs sobre el modelo Qwen/Qwen4-35B-A3B, en su variante "AtomicChat uncensored" (abliterada). El modelo base es un transformer de tipo mezcla de expertos (MoE) de la familia Qwen4, identificado en la model card como `Qwen4MoeForConditionalGeneration` con `model_type: qwen4_moe`, y esta etiquetado como `image-text-to-text`, lo que sugiere capacidades multimodales de entrada. El nombre comercial "35B-A3B" indica 35 mil millones de parametros totales con aproximadamente 3 mil millones activos por token, aunque el dato real de safetensors reportado en el repositorio es de 56.376.690.560 parametros totales.
+Qwen4-35B-A3B-Uncensored-GGUF-Qwencoin es una recopilación de cuantizaciones GGUF publicada por el usuario staccs sobre el modelo base Qwen/Qwen4-35B-A3B, una variante de arquitectura Mixture-of-Experts (MoE) de la familia Qwen4MoeForConditionalGeneration. El repositorio se presenta como un "open bake" en estado abierto: según la propia model card, la construcción de circuitos no está verificada y varias comprobaciones de conformidad figuran como pendientes o fallidas.
 
-El repositorio se presenta como un "open bake": el autor declara explicitamente que el circuito propietario que da nombre al proyecto (Qwencoin) no esta probado en los pesos de este commit, y retira afirmaciones previas de la model card anterior. La seccion "Gate" muestra que la mayoria de las comprobaciones estan en estado "pending" y una en estado "fail" (`forward-reads-circuit`). Esto es relevante: la ficha describe una cuantizacion funcional para inferencia con llama.cpp, pero no debe interpretarse como un modelo con capacidades criptograficas o de verificacion integradas.
+El modelo base ha sido sometido a un proceso de "abliteration" (eliminación de capas de rechazo) por parte de AtomicChat antes de la cuantización, lo que da lugar a una versión sin censura orientada a conversación y tareas de imagen-texto. El repositorio ofrece ocho tipos de cuantización (desde IQ2_XXS hasta Q8_0) compatibles con llama.cpp, con tamaños que van de 21,55 GiB a 55,87 GiB de pesos.
 
-El interes practico reside en disponer de una version abliterada (sin los rechazos habituales del modelo base) en ocho niveles de cuantizacion que van de 21,55 GiB a 55,87 GiB, permitiendo su despliegue desde GPUs de 24 GB hasta sistemas con 128 GB de memoria unificada como Strix Halo. La licencia es Apache 2.0.
+Su relevancia radica en que permite ejecutar un modelo MoE de gran tamaño en hardware de consumo y estaciones de trabajo con 24, 36 o 128 GB de memoria, aunque la documentación del autor advierte explícitamente de que el estado del "bake" no está cerrado y de que no se han generado tokens desde ningún checkpoint en los loaders alternativos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`Qwen4MoeForConditionalGeneration`, `model_type: qwen4_moe`) |
-| Parametros totales | 56.376.690.560 (dato real de safetensors); el nombre indica 35B |
-| Parametros activos | aproximadamente 3B segun el sufijo A3B del nombre (no confirmado en la model card) |
+| Arquitectura | Qwen4MoeForConditionalGeneration (MoE, `model_type: qwen4_moe`) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | IQ2_XXS, IQ2_XS, IQ3_S, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repo de 315,2 GB); el modelo base se distribuye en safetensors |
-| Pipeline | image-text-to-text |
-| Modelo base | Qwen/Qwen4-35B-A3B (variante AtomicChat uncensored, abliterada) |
-| Chat template | no disponible (la card indica "none upstream") |
-| Runtime | llama.cpp >= b12971 (PR #33626, soporte nativo qwen4), builds HIP, Vulkan y Metal |
+| Formato de pesos | GGUF (repo de 315,2 GB); el modelo base en safetensors |
+
+Tabla de tamaños por cuantización (según la model card):
+
+| Cuantizacion | Pesos (GiB) | Total (GiB) | 24 GB | 36 GB | 128 GB Strix Halo |
+|---|---:|---:|:-:|:-:|:-:|
+| IQ2_XXS | 21,55 | 21,71 | si | si | si |
+| IQ2_XS | 22,57 | 22,72 | no | si | si |
+| IQ3_S | 28,95 | 29,11 | no | si | si |
+| IQ4_XS | 33,00 | 33,15 | no | si | si |
+| Q4_K_M | 35,93 | 36,08 | no | no | si |
+| Q5_K_M | 40,65 | 40,81 | no | no | si |
+| Q6_K | 50,42 | 50,58 | no | no | si |
+| Q8_0 | 55,87 | 56,03 | no | no | si |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con capas de mezcla de expertos: la model card menciona explicitamente un "Mixture-of-experts host" con router aprendido, y advierte que un router no puede alojar el circuito propietario, lo que confirma la presencia de enrutamiento por token. El pipeline `image-text-to-text` y la clase `Qwen4MoeForConditionalGeneration` apuntan a un modelo multimodal con torre de vision y generacion de texto. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+El modelo pertenece a la familia Qwen4MoeForConditionalGeneration, una arquitectura Mixture-of-Experts con router aprendido. La model card indica que el checkpoint base es Qwen/Qwen4-35B-A3B, sobre el que AtomicChat aplicó abliteration y staccs realizó la cuantización con imatrix. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-La variante publicada por staccs aplica una abliteracion realizada por AtomicChat sobre el checkpoint de Qwen, es decir, una modificacion de direcciones de activacion para eliminar comportamientos de rechazo. Posteriormente se cuantiza a GGUF con tecnicas de imatrix (etiqueta `imatrix` en los tags). La model card indica que la construccion del circuito propietario no ha superado el control de calidad: no hay manifiesto `qwencoin-circuits.json`, el checkpoint preparado no tiene mapa de pesos y el estado de `forward-reads-circuit` es "fail". Por tanto, los pesos publicados deben tratarse como una cuantizacion abliterada del modelo base, sin las supuestas capas de circuito.
+El repositorio se describe como un "open bake" con circuitos en estado pendiente. La model card especifica que la construcción no ha superado la puerta de verificación: la fila `forward-reads-circuit` figura como fallida, `stock-loader`, `base-identity`, `sha256-trace`, `leanify-trace` y `node-invariant` están pendientes, y solo `card` pasa. El autor indica que el checkpoint no tiene mapa de pesos y que no se ha ejecutado `from_pretrained` completo. La familia se construye sobre `safetensors` en el modelo base, y el repositorio GGUF se distribuye para llama.cpp (builds HIP, Vulkan y Metal), con soporte nativo de qwen4 a partir de llama.cpp >= b12971 (PR #33626). Los loaders para ROCm, MLX y MPS están en pull requests abiertos y, según el autor, no se ha generado ningún token desde ningún checkpoint.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text).
-- Razonamiento y respuesta a instrucciones, heredado del modelo base Qwen4.
-- Generacion de codigo y matematicas, segun las capacidades del modelo base (no verificadas en la informacion disponible).
-- Soporte de tool calling: la model card menciona un "native tool slot" de la familia, aunque indica que no se detecto plantilla de chat ni slot de herramientas upstream.
-- Capacidades multilingues: no disponibles.
-- Comportamiento abliterado: se espera menor tasa de rechazos ante peticiones que el modelo base rechazaria.
-- No incluye, en este commit, las capacidades de circuito criptografico (sha256, QWork/1, Leanify/1) que el autor declara pendientes o fallidas.
+- Generación de texto conversacional multi-turno (pipeline `image-text-to-text`).
+- Capacidades de imagen-texto según el pipeline declarado, aunque no se detallan tareas concretas de visión.
+- Modo "uncensored" mediante abliteration, orientado a respuestas sin las capas de rechazo del modelo base.
+- Compatibilidad con llama.cpp y con endpoints compatibles (`endpoints_compatible`).
+- Soporte de tool calling y agentes: no disponible en la información proporcionada; la model card señala que no se detecta plantilla de chat nativa ni "tool slot" upstream.
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento o "thinking mode": no disponible.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: la cuantizacion IQ2_XXS ocupa 21,71 GiB totales y cabe en una GPU de 24 GB, lo que permite ejecutar un MoE de 56B parametros en hardware de gama alta para escritorio.
-- Despliegue en estaciones con 36 GB de VRAM: IQ2_XS, IQ3_S e IQ4_XS caben en este rango, ofreciendo un equilibrio entre calidad y memoria para tareas de asistencia y generacion.
-- Servidores con memoria unificada grande (128 GB, Strix Halo): todas las cuantizaciones, incluida Q8_0 con 56,03 GiB, caben y permiten servir el modelo con la maxima fidelidad de pesos disponible.
-- Analisis de imagenes y documentos: gracias al pipeline image-text-to-text, puede usarse para describir capturas, extraer informacion de diagramas o responder preguntas sobre imagenes en aplicaciones de soporte.
-- Generacion de codigo sin filtros: la variante abliterada resulta adecuada para entornos de investigacion que necesitan respuestas sin rechazos en tareas de seguridad ofensiva, analisis de vulnerabilidades o generacion de exploits controlada.
-- Experimentacion con modelos MoE: util para investigadores que quieren medir el impacto de la cuantizacion (de IQ2_XXS a Q8_0) en la calidad de un MoE grande sin disponer de un cluster.
-- Chat conversacional con contexto largo: adecuado para asistentes en local mediante llama.cpp, siempre que se valide la ventana de contexto real del modelo base (no disponible en esta ficha).
+- Ejecución local en estaciones de trabajo: con cuantizaciones IQ2_XXS a IQ4_XS el modelo cabe en GPUs de 24 o 36 GB, lo que permite desplegarlo en hardware de escritorio mediante llama.cpp sin depender de la nube.
+- Despliegue en Strix Halo (128 GB): las cuantizaciones Q4_K_M a Q8_0 caben en equipos con 128 GB de memoria unificada, adecuado para prototipado y pruebas de inferencia de mayor precisión.
+- Investigación sobre abliteration: el repositorio permite comparar el comportamiento del modelo base frente a la variante sin censura en tareas de generación abierta.
+- Evaluación de cuantizaciones: la disponibilidad de ocho tipos de cuantización con tamaños documentados facilita estudios de degradación de calidad frente a memoria empleada.
+- Integración en pipelines con llama.cpp: el soporte nativo de qwen4 en llama.cpp >= b12971 permite servir el modelo con builds HIP, Vulkan o Metal en entornos de producción experimentales.
+- Conversación multimodal experimental: el pipeline `image-text-to-text` sugiere uso en diálogo con entrada de imagen, aunque la model card no valida esta capacidad en el checkpoint cuantizado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas equivalentes, ni comparaciones numericas con el modelo base o con otras cuantizaciones.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni similares, y advierte de que el estado de la puerta de verificación no permite afirmar que el checkpoint ejecute los circuitos declarados.
 
 ## Requisitos de hardware
 
-- VRAM estimada por cuantizacion (pesos + overhead segun la tabla de la model card):
-  - IQ2_XXS: 21,55 GiB de pesos, 21,71 GiB totales; cabe en 24 GB.
-  - IQ2_XS: 22,57 GiB de pesos, 22,72 GiB totales; requiere 36 GB o mas.
-  - IQ3_S: 28,95 GiB de pesos, 29,11 GiB totales; requiere 36 GB o mas.
-  - IQ4_XS: 33,00 GiB de pesos, 33,15 GiB totales; requiere 36 GB o mas.
-  - Q4_K_M: 35,93 GiB de pesos, 36,08 GiB totales; requiere 128 GB.
-  - Q5_K_M: 40,65 GiB de pesos, 40,81 GiB totales; requiere 128 GB.
-  - Q6_K: 50,42 GiB de pesos, 50,58 GiB totales; requiere 128 GB.
-  - Q8_0: 55,87 GiB de pesos, 56,03 GiB totales; requiere 128 GB.
-- GPU recomendadas: RTX 4090 o similar de 24 GB para IQ2_XXS; GPUs de 36 GB (A100 40 GB, RTX 6000 Ada) para IQ2_XS a IQ4_XS; sistemas con 128 GB de memoria unificada (Strix Halo) para Q4_K_M en adelante.
-- Cabe en GPU de consumo: si, la cuantizacion IQ2_XXS en 24 GB; el resto exige mayor capacidad.
-- Opciones de despliegue: llama.cpp (builds HIP, Vulkan y Metal) con version >= b12971 (PR #33626, soporte nativo qwen4). TensorFold para ROCm, MLX y MPS esta en PRs abiertas y el autor indica que aun no se ha generado ningun token desde esos loaders.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: 21,71 GiB (IQ2_XXS) hasta 56,03 GiB (Q8_0) en memoria total, según la tabla de la model card.
+- GPU de 24 GB: solo IQ2_XXS cabe (21,71 GiB totales).
+- GPU de 36 GB: caben IQ2_XXS, IQ2_XS, IQ3_S e IQ4_XS.
+- Strix Halo de 128 GB: caben todas las cuantizaciones, incluidas Q4_K_M, Q5_K_M, Q6_K y Q8_0.
+- Opciones de despliegue: llama.cpp con builds HIP, Vulkan y Metal (soporte nativo qwen4 desde >= b12971, PR #33626). Los loaders ROCm, MLX y MPS están en pull requests abiertos y sin tokens generados según el autor.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-GGUF-Qwencoin | 56,4B totales (MoE, ~3B activos) | no disponible | Apache 2.0 | GGUF en HF | Abliterado, 8 cuantizaciones, runtime llama.cpp |
-| Qwen/Qwen4-35B-A3B (base) | 56,4B totales (MoE) | no disponible | Apache 2.0 (segun repo derivado) | safetensors en HF | Modelo original sin abliterar; referencia de calidad |
-| Otras cuantizaciones GGUF del mismo base | 56,4B totales | no disponible | Apache 2.0 | GGUF en HF | Sin abliterar; comportamiento de rechazo estandar |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-GGUF-Qwencoin | 56,4 B totales (MoE) | no disponible | apache-2.0 | GGUF en Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 56,4 B totales (MoE) | no disponible | apache-2.0 | safetensors en Hugging Face |
+| Otras cuantizaciones GGUF del mismo base | 56,4 B totales | no disponible | apache-2.0 | no disponible |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento numerico entre estas opciones.
+No se dispone de información sobre modelos comparables de otros autores en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card reconoce que el circuito Qwencoin no esta probado en los pesos de este commit; no debe asumirse ninguna capacidad criptografica o de verificacion.
-- El estado del control de calidad incluye un fallo explicito (`forward-reads-circuit`) y multiples comprobaciones pendientes; la construccion no ha sido validada.
-- Al ser una variante abliterada, el modelo puede generar contenido que el modelo base rechazaria; requiere filtros y politicas de uso en produccion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni longitud de contexto; conviene validarlos antes de desplegar.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y la abliteracion pueden estar sujetos a terminos adicionales del autor original (no detallados en la informacion disponible).
-- El soporte de TensorFold (ROCm, MLX, MPS) no esta operativo; solo llama.cpp esta confirmado.
-- El repositorio ocupa 315,2 GB, lo que exige espacio de almacenamiento considerable para descargar todas las cuantizaciones.
+- La model card declara el "bake" en estado abierto: `forward-reads-circuit` falla y varias comprobaciones de conformidad están pendientes; el autor retira afirmaciones previas sobre circuitos presentes en los pesos.
+- El checkpoint no tiene mapa de pesos y no se ha ejecutado `from_pretrained` completo según el autor; no hay evidencia de que la construcción produzca tensores ejecutables.
+- No se detecta plantilla de chat nativa ni "tool slot" upstream, lo que limita el uso conversacional y de herramientas sin configuración adicional.
+- La abliteration puede degradar la calidad del modelo base y aumentar la probabilidad de respuestas inapropiadas o alucinaciones; no hay benchmarks que cuantifiquen el efecto.
+- Licencia apache-2.0 en el repositorio, pero el uso comercial debe verificar también las condiciones del modelo base Qwen/Qwen4-35B-A3B.
+- Idiomas soportados no documentados.
+- Los loaders ROCm, MLX y MPS están en pull requests abiertos y, según el autor, no han generado tokens desde ningún checkpoint.
+- El repositorio incluye un archivo `model-qwencoin-circuits.safetensors` sin manifiesto que lo cubra, según la model card.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/staccs/Qwen4-35B-A3B-Uncensored-GGUF-Qwencoin
+- Hugging Face: https://huggingface.co/staccs/Qwen4-35B-A3B-Uncensored-GGUF-Qwencoin
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- PR de llama.cpp con soporte nativo qwen4: https://github.com/ggml-org/llama.cpp/pull/33626
-- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
+- Pull requests de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
+- Sitio del autor: https://fullstacc.fun
+- Los resultados de búsqueda web sobre "STACCS" corresponden a un juego de cartas y no guardan relación con este modelo.

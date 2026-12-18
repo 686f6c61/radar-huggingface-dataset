@@ -2,89 +2,94 @@
 
 ## Resumen
 
-whisper-base-ONNX es una conversión a formato ONNX del modelo de reconocimiento automático de voz openai/whisper-base, publicada por el usuario Younicorn. El repositorio empaqueta el grafo del modelo en varias precisiones numéricas (fp16, fp8, int16 y q8f16), con los pesos externos en ficheros `*.onnx_data` adyacentes, de modo que cualquier programa basado en ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlos directamente sin necesidad de convertir el modelo original.
+whisper-base-ONNX es una colección de grafos ONNX del modelo de reconocimiento automático de voz openai/whisper-base, publicada por el usuario Younicorn. El repositorio reúne en un mismo lugar varias precisiones del modelo (fp16, q8f16, fp8 e int16) para que cualquier programa compatible con ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlas directamente, tanto en servidor como en navegador mediante WebGPU o WASM.
 
-El modelo subyacente es Whisper base de OpenAI, un transformer encoder-decoder de 74 millones de parámetros orientado a transcripción de audio y traducción de voz. La aportación de esta publicación no es arquitectónica sino de despliegue: ofrece variantes cuantizadas con distintos compromisos de tamaño, calidad y plataforma objetivo (GPU con CUDA, CPU, NPU, WebGPU, WASM, TensorRT), lo que facilita la inferencia en entornos donde el stack de PyTorch no está disponible o resulta demasiado pesado.
+El modelo base es Whisper base, un transformer encoder-decoder de OpenAI entrenado para transcripción y traducción de voz a texto. Esta versión no altera la arquitectura ni reentrena: su valor está en la distribución de pesos cuantizados y optimizados para inferencia en distintos entornos de ejecución. La licencia Apache 2.0 heredada del modelo original permite uso comercial.
 
-Es relevante para desarrolladores que necesitan integrar transcripción de voz en aplicaciones de escritorio, web o embebidas con un footprint reducido (la variante fp8 ocupa 78 MB) y sin dependencias de frameworks de deep learning completos. La licencia Apache 2.0 del modelo original se mantiene.
+Es relevante ahora porque la inferencia de ASR en el borde (navegador, CPU, NPU) exige formatos portables y cuantizados; este repositorio ofrece variantes medidas con métricas concretas de WER, velocidad y memoria, lo que facilita elegir la precisión adecuada sin reexportar el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder-decoder (Whisper base) |
-| Parametros totales | 74 millones (modelo base openai/whisper-base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (Whisper base procesa ventanas de audio de 30 segundos) |
-| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q8f16 (pesos 8 bits, computo fp16) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
+| Parametros totales | no disponible (modelo base Whisper base, ~74 M segun la documentacion publica de OpenAI) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (Whisper base usa ventanas de audio de 30 s) |
+| Tipos de cuantizacion | fp16, q8f16 (pesos 8 bits, computo fp16), fp8 E4M3 (W8A8), int16 (activaciones int16, pesos int8, A16W8) |
+| Idiomas soportados | 99 idiomas listados en la model card (en, zh, de, es, ru, ko, fr, ja, pt, tr, pl, ca, nl, ar, sv, it, id, hi, fi, vi, he, uk, el, ms, cs, ro, da, hu, ta, no, th, ur, hr, bg, lt, la, mi, ml, cy, sk, te, fa, lv, bn, sr, az, sl, kn, et, mk, br, eu, is, hy, ne, mn, bs, kk, sq, sw, gl, mr, pa, si, km, sn, yo, so, af, oc, ka, be, tg, sd, gu, am, yi, lo, uz, fo, ht, ps, tk, nn, mt, sa, lb, my, bo, tl, mg, as, tt, haw, ln, ha, ba, jw, su) |
 | Licencia | apache-2.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión del checkpoint openai/whisper-base, un transformer encoder-decoder de 74 millones de parámetros diseñado para tareas de reconocimiento automático de voz. El repositorio publica grafos ONNX separados por componente y precisión (`onnx/{component}_{precision}.onnx`), con los pesos externos almacenados en ficheros adyacentes `*.onnx_data`. No se proporcionan detalles sobre el entrenamiento del modelo original en la información disponible, más allá de que deriva de openai/whisper-base.
+La arquitectura corresponde a Whisper base de OpenAI: un transformer encoder-decoder diseñado para procesar espectrogramas de audio de 30 segundos y generar transcripciones o traducciones. El repositorio no incluye información sobre el entrenamiento original (número de tokens, composición del dataset, uso de RLHF o DPO); esos datos pertenecen al modelo base openai/whisper-base y no se detallan en la model card.
 
-La innovación técnica de esta publicación reside en el empaquetado multiformato: se ofrecen cuatro precisiones con distintos compromisos. Las variantes fp16 (146 MB) y q8f16 (105 MB) están orientadas a GPU, CPU, WASM y WebGPU; fp8 (78 MB) requiere TensorRT o CUDA; int16 (289 MB) está pensada para NPU, CPU, WebNN y WASM. Las variantes que perdían calidad o no aportaban ganancia fueron eliminadas, y los grafos float32 de referencia no se publican. La variante fp8 no incluye `decoder_with_past_model`, por lo que debe combinarse con el de fp16.
+La innovación técnica de esta publicación es la exportación a ONNX en múltiples precisiones, con pesos externos al lado de cada grafo (`onnx/{componente}_{precision}.onnx`). Se documentan cuatro variantes: `fp16` (pesos y cómputo float16), `q8f16` (pesos de 8 bits con cómputo float16), `fp8` (FP8 E4M3 en pesos y activaciones, W8A8) e `int16` (activaciones int16 con pesos int8, A16W8). Las variantes que perdían calidad o no aportaban ganancia fueron eliminadas. Los grafos float32 de referencia no se publican. En `fp8` no existe `decoder_with_past_model`, por lo que debe tomarse el de `fp16`.
 
 ## Capacidades
 
-- Transcripción automática de voz (ASR) en inglés y francés, según las métricas reportadas (WER sobre fleurs-en, fleurs-fr y audio largo en francés).
-- Traducción de voz a texto (capacidad inherente de la familia Whisper; no verificada en la información proporcionada para esta conversión).
-- Inferencia multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, WASM, WebNN, NPU y TensorRT.
-- Ejecución con pesos externos, apta para entornos con memoria limitada.
-- No se documentan capacidades de tool calling, agentes, visión ni audio generativo.
+- Reconocimiento automático de voz (transcripción) en 99 idiomas.
+- Traducción de voz a texto al inglés (capacidad heredada de Whisper).
+- Ejecución con ONNX Runtime en Python, C++, C#, transformers.js y entornos web.
+- Soporte de WebGPU y WASM en navegador con onnxruntime-web 1.30 o posterior (importando `onnxruntime-web/webgpu` y creando la sesión con `executionProviders: ["webgpu"]`).
+- Ejecución en GPU (CUDA, TensorRT), CPU, NPU y WebNN según la precisión elegida.
+- No se documentan capacidades de tool calling, agentes, visión, audio de salida ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripción en aplicaciones web del navegador: la variante fp16 o q8f16 puede cargarse con ONNX Runtime Web (WebGPU o WASM) para transcribir audio sin backend, gracias a su tamaño reducido (105-146 MB).
-- Subtitulado automático en aplicaciones de escritorio: integración en C++ o C# mediante ONNX Runtime, con la variante fp16 en GPU CUDA para transcripción en tiempo real (38,7x tiempo real en RTX 4070 Ti).
-- Procesamiento por lotes en servidor con TensorRT: la variante fp8 (78 MB, W8A8) ofrece 39,1x tiempo real y 663 MB de memoria, adecuada para pipelines de transcripción de alto volumen en GPU NVIDIA.
-- Inferencia en dispositivos embebidos o NPU: la variante int16 (A16W8, 289 MB) está pensada para NPU, CPU y WebNN, útil en dispositivos con aceleradores dedicados sin soporte CUDA.
-- Aplicaciones de bajo consumo en CPU: la variante q8f16 (105 MB) mantiene calidad cercana a fp16 (WER 11,34 % en fleurs-en frente a 11,15 %) con menor tamaño, apta para equipos sin GPU.
-- Integración en pipelines de transcripción de audio largo: el modelo reporta WER de 30,54 % en audio largo en francés con fp16, lo que permite segmentar y transcribir grabaciones extensas en entornos controlados.
+- Transcripción en navegador sin servidor: cargando el grafo `q8f16` o `fp16` con onnxruntime-web y WebGPU, una aplicación web puede transcribir audio del usuario localmente, sin enviar datos a la nube, con 105 MB o 146 MB de pesos respectivamente.
+- Subtitulado de vídeo en tiempo real: con una velocidad de 38,7 a 44,8 veces tiempo real en GPU (RTX 4070 Ti), el modelo puede generar subtítulos para directos o grabaciones con margen amplio sobre el tiempo de reproducción.
+- Aplicaciones de escritorio multiplataforma: al estar en ONNX con pesos externos, puede integrarse en clientes C++, C# o Python que ya usen ONNX Runtime, sin dependencias de PyTorch.
+- Dictado por voz en dispositivos con NPU: la variante `int16` (A16W8, 289 MB) está pensada para NPU, CPU, WebNN y WASM, lo que permite dictado local en portátiles y móviles compatibles.
+- Procesamiento por lotes en servidor con TensorRT: la variante `fp8` (78 MB, 663 MB de memoria de proceso) ofrece la mayor reducción de memoria y velocidad sobre `fp16` en TensorRT, adecuada para pipelines de transcripción masiva.
+- Transcripción multilingüe de contenido diverso: con 99 idiomas soportados, puede emplearse en plataformas de atención al cliente o archivos de audio que mezclan idiomas (español, inglés, catalán, etc.).
+- Integración en pipelines de accesibilidad: generación de transcripciones para contenido educativo o institucional ejecutándose en CPU con `q8f16` o `int16`, sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-| Precision | Tamano | Calidad | Velocidad | Memoria |
-|---|---|---|---|---|
-| fp16 | 146 MB | fleurs-en WER 11,15 %; fleurs-fr WER 25,10 %; long-fr WER 30,54 % | 38,7x tiempo real (GPU) | 755 MB |
-| fp8 | 78 MB | fidelidad a float32: 0,996 | 39,1x tiempo real (TensorRT) | 663 MB |
-| int16 | 289 MB | fidelidad a float32: 0,999 | No medida | No medida |
-| q8f16 | 105 MB | fleurs-en WER 11,34 %; fleurs-fr WER 25,63 %; long-fr WER 30,63 % | 44,8x tiempo real (GPU) | 721 MB |
+Datos medidos por el autor en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-Mediciones realizadas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La fidelidad es la similitud coseno frente al grafo float32. La velocidad y memoria de fp8 corresponden a la ganancia sobre fp16 en TensorRT aplicada a la fila fp16.
+| Precision | Tamano | Ejecucion | Calidad | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| `fp16` | 146 MB | GPU, CPU, WebGPU, WASM | fleurs-en WER 11,15 %; fleurs-fr WER 25,10 %; long-fr WER 30,54 % | 38,7x tiempo real (GPU) | 755 MB |
+| `q8f16` | 105 MB | GPU, CPU, WebGPU, WASM | fleurs-en WER 11,34 %; fleurs-fr WER 25,63 %; long-fr WER 30,63 % | 44,8x tiempo real (GPU) | 721 MB |
+| `fp8` | 78 MB | TensorRT, CUDA | fidelidad a float32: 0,996 (coseno) | 39,1x tiempo real | 663 MB |
+| `int16` | 289 MB | NPU, CPU, WebNN, WASM | fidelidad a float32: 0,999 | no medido | no medido |
+
+Notas del autor: la memoria corresponde al proceso en carga ligera (lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más); el tamaño es lo que carga un programa (decoder fusionado o su par dividido, no ambos). La velocidad y memoria de `fp8` son su ganancia sobre `fp16` en TensorRT aplicada a la fila `fp16`. No hay resultados de benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 663 MB (fp8 en TensorRT) y 755 MB (fp16) en carga ligera; un batch mayor o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
-- GPU recomendadas: NVIDIA RTX 4070 Ti (medida), cualquier GPU con CUDA para fp16/q8f16, TensorRT para fp8.
-- Cabe en GPU consumer: sí, con menos de 1 GB de memoria en carga ligera.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), TensorRT, WebGPU, WASM, WebNN, NPU.
-- Latencia y throughput: 38,7x tiempo real (fp16, GPU), 39,1x (fp8, TensorRT), 44,8x (q8f16, GPU).
+- VRAM estimada: entre 663 MB y 755 MB de memoria de proceso en carga ligera según la precisión (`fp8` 663 MB, `q8f16` 721 MB, `fp16` 755 MB); `int16` no medido.
+- GPU recomendadas: RTX 4070 Ti (12 GB) es la referencia medida; cualquier GPU NVIDIA con CUDA o TensorRT es apta para `fp16`, `q8f16` y `fp8`.
+- Cabe en GPU de consumo: sí, con menos de 1 GB de memoria de proceso; también en CPU (i7-8700K medido) y en NPU/WebNN con `int16`.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), onnxruntime-web con WebGPU o WASM (versión 1.30 o posterior para WebGPU), TensorRT y CUDA para `fp8`.
+- Latencia y throughput: 38,7x tiempo real (`fp16`), 44,8x tiempo real (`q8f16`) y 39,1x tiempo real (`fp8`) en GPU RTX 4070 Ti; `int16` sin datos de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| whisper-base-ONNX (esta ficha) | 74 M | No disponible | apache-2.0 | ONNX (fp16, fp8, int16, q8f16) | Conversion cuantizada de openai/whisper-base |
-| openai/whisper-base | 74 M | No disponible | apache-2.0 | PyTorch/safetensors | Modelo original sin cuantizar |
-| whisper-small | 244 M | No disponible | apache-2.0 | PyTorch | Mayor tamano y calidad, no disponible en este repo |
+| whisper-base-ONNX (este) | Whisper base (~74 M, no confirmado en la ficha) | ventanas de 30 s (no disponible) | fleurs-en WER 11,15 % (`fp16`) | apache-2.0 | Hugging Face, formatos ONNX cuantizados |
+| openai/whisper-base | ~74 M | ventanas de 30 s | no disponible en esta ficha | apache-2.0 | Hugging Face, pesos PyTorch/safetensors |
+| Otras variantes ONNX de Whisper base | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento frente a whisper-small ni whisper-large en la información proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación se limita a formato y licencia.
 
 ## Limitaciones y advertencias
 
-- La variante fp8 no incluye `decoder_with_past_model`; es obligatorio usar el de fp16 para decodificación con caché.
-- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir las métricas de fidelidad sin el modelo original.
-- Las métricas de WER solo cubren inglés y francés; el rendimiento en otros idiomas no está documentado.
-- El WER en audio largo en francés (30,54 %) es notablemente alto, lo que limita su uso en grabaciones extensas sin segmentación.
-- Riesgo de alucinación inherente a los modelos Whisper en audio con ruido o silencios.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo original y conviene verificar obligaciones de atribución.
-- El repositorio tiene 35 descargas y 0 likes, lo que indica poca validación comunitaria de esta conversión concreta.
-- No se documentan sesgos específicos de esta conversión.
+- El modelo hereda los sesgos y errores de Whisper base; no se documentan evaluaciones de sesgo en esta ficha.
+- Riesgo de alucinación en audio con ruido, silencios largos o idiomas poco representados, comportamiento conocido en la familia Whisper.
+- El WER en francés (25,10 % en fleurs-fr y 30,54 % en long-fr con `fp16`) indica que el rendimiento varía mucho según el idioma; no hay métricas publicadas para español.
+- `fp8` no incluye `decoder_with_past_model`; hay que usar el de `fp16`, lo que complica el despliegue si se busca un único grafo.
+- En navegador, el import `onnxruntime-web` antiguo no carga las capas de 8 bits (`q8f16`) y algunos grafos `fp16` dan salidas incorrectas; es obligatorio onnxruntime-web 1.30 o posterior con `onnxruntime-web/webgpu`.
+- Los grafos float32 de referencia no se publican, lo que limita la reproducibilidad de las métricas de fidelidad.
+- La memoria medida es en carga ligera; lotes mayores o el pool por defecto de ONNX Runtime incrementan el consumo.
+- Licencia Apache 2.0: permite uso comercial, pero conviene conservar los avisos de atribución del modelo base.
 
 ## Enlaces
 
-- https://huggingface.co/Younicorn/whisper-base-ONNX
-- https://huggingface.co/openai/whisper-base
+- Repositorio Hugging Face: https://huggingface.co/Younicorn/whisper-base-ONNX
+- Modelo base: https://huggingface.co/openai/whisper-base
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

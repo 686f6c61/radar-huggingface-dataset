@@ -2,87 +2,88 @@
 
 ## Resumen
 
-cellgemma-e4b-Qwencoin es un checkpoint derivado de google/cellgemma-e4b publicado por el usuario staccs en Hugging Face. Se presenta como un "open bake" (un proceso de construccion de pesos sobre el modelo base) orientado a tareas de biologia computacional: celula unica, transcriptomica, prediccion de perturbaciones y expresion genica. La arquitectura subyacente es Gemma4ForCausalLM con model_type gemma4_text, con 7.730.531.370 parametros totales y pesos en bfloat16 (14,40 GiB repartidos en 16 ficheros safetensors).
+`staccs/cellgemma-e4b-Qwencoin` es un repositorio derivado de `google/cellgemma-e4b`, un modelo de lenguaje de la familia Gemma 4 orientado a biologia computacional (celulas unicas, transcriptomica, prediccion de perturbaciones y expresion genica). El autor del repositorio, `staccs`, lo publica como "open bake", es decir, una revision de la model card sin cambios en los pesos: segun la propia documentacion, el modo es `card revision (no weights changed)` y no se ha ejecutado ninguna conversion ni validacion de pesos.
 
-El punto critico es que el propio autor declara en la model card que el "bake" esta en estado OPEN: el circuito que da nombre al repositorio no esta probado en los pesos de este commit. La card retira explicitamente afirmaciones anteriores sobre circuitos SHA-256, QWork/1 o Leanify/1 embebidos en los pesos, y presenta una tabla de compuertas (gate) en la que la mayoria de filas figuran como pendientes y la fila forward-reads-circuit figura como fail. En la practica, el repositorio contiene los pesos del modelo base en precision completa y un fichero adicional model-qwencoin-circuits.safetensors sin manifiesto que lo respalde.
+El modelo base tiene 7.730.531.370 parametros (aproximadamente 7,7 mil millones) en formato safetensors bfloat16, con un tamano de repositorio de 18,6 GB (14,40 GiB de pesos en 16 ficheros). La arquitectura declarada es `Gemma4ForCausalLM` con `model_type: gemma4_text`. La licencia es Apache 2.0.
 
-Por tanto, esta ficha debe leerse como la de un checkpoint experimental de investigacion, no como la de un modelo listo para produccion. La relevancia actual es limitada: el interes esta en el dominio biologico del modelo base (CellGemma) y en la documentacion transparente del proceso de bake, no en capacidades verificadas del derivado. No hay datos de benchmarks publicados en la informacion disponible.
+Su relevancia practica es limitada: el propio repositorio reconoce que la "bake" no esta probada (la fila `forward-reads-circuit` del gate figura como `fail`), que no hay manifiesto de circuitos, que no existe plantilla de chat ni slot de herramientas nativo, y que las afirmaciones de la version anterior de la card se han retirado. Es, por tanto, un artefacto experimental de investigacion mas que un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, familia Gemma4ForCausalLM (model_type: gemma4_text) |
-| Parametros totales | 7.730.531.370 |
+| Arquitectura | Gemma4ForCausalLM (`model_type: gemma4_text`), transformer decoder-only |
+| Parametros totales | 7.730.531.370 (aprox. 7,7 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ninguno en este repositorio (solo bfloat16); no hay GGUF |
+| Tipos de cuantizacion | ninguno en este repositorio; solo safetensors en bfloat16 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (terminos upstream preservados de google/cellgemma-e4b) |
-| Formato de pesos | safetensors (bfloat16), 14,40 GiB en 16 ficheros; fichero adicional model-qwencoin-circuits.safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (bfloat16), 14,40 GiB en 16 ficheros |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es google/cellgemma-e4b, un Gemma 4 con adaptacion al dominio de biologia de celula unica. La familia declarada es Gemma4ForCausalLM; la card menciona modulos de atencion completa y atencion deslizante (full_attention, sliding_attention) en el decoder, aunque no detalla el numero de capas, dimensiones ocultas ni cabezas de atencion. El checkpoint de este repositorio se distribuye en bfloat16 sin conversion ni cuantizacion.
+La familia declarada es `Gemma4ForCausalLM`, un transformer decoder-only de la serie Gemma 4 con atencion completa y atencion deslizante (la card menciona modulos `full_attention` y `sliding_attention`). El repositorio no aporta detalles sobre el numero de capas, dimensiones de atencion, vocabulario ni datos de entrenamiento del modelo base; toda esa informacion depende de `google/cellgemma-e4b`, que aparece unicamente como metadato remoto.
 
-Sobre el entrenamiento del derivado no hay informacion verificable: la card indica que la construccion es "none: no conversion of this family has passed the gate" y que el modo del commit es "card revision (no weights changed)". Es decir, segun la propia documentacion, este commit no modifica los pesos del modelo base; el trabajo pendiente (host-forward, circuit-site, circuit-coverage, tool-slot, trace-return, base-integrity y las tres pruebas de conformidad) queda listado como work list abierta. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+No se ha realizado ningun entrenamiento ni ajuste en este repositorio: la construccion indicada es "none: no conversion of this family has passed the gate" y el modo es una revision de la model card sin modificacion de pesos. La card menciona componentes denominados SHA-256, QWork/1 y Leanify/1 que supuestamente deberian residir en los pesos, pero el gate marca `forward-reads-circuit` como `fail` porque el checkpoint preparado no contiene mapa de pesos, y las conformidades `SHA256-CONFORMANCE.json`, `LEANIFY-CONFORMANCE.json` y `NODE-CONFORMANCE.json` no existen. No hay informacion sobre RLHF, DPO ni composicion del dataset.
 
 ## Capacidades
 
-- Generacion de texto condicionada al dominio biologico del modelo base (celula unica, transcriptomica, expresion genica, prediccion de perturbaciones), segun las etiquetas del repositorio.
-- Razonamiento y generacion de texto genericos heredados de la familia Gemma 4, sin verificacion especifica en este commit.
-- Soporte de tool calling: la card lo plantea como objetivo pendiente (fila tool-slot), no como capacidad demostrada; indica que no se detecto plantilla de chat ni slot nativo de herramientas en el upstream.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad verificada.
-- Capacidades multilingues: no disponibles.
-- Modo thinking, vision o audio: no disponible.
-- Ejecucion de circuitos SHA-256, QWork/1 o Leanify/1 dentro del forward: explicitamente no probada; la fila forward-reads-circuit figura como fail.
+- Generacion de texto en el dominio biologico declarado en las etiquetas: biologia, celulas unicas, transcriptomica, prediccion de perturbaciones y expresion genica.
+- Modelo base de tipo causal LM; las capacidades concretas de razonamiento, codigo o matematicas no estan documentadas en la informacion disponible.
+- Soporte de tool calling: no disponible. La card indica explicitamente que no se ha detectado slot de herramientas nativo ni plantilla de chat upstream.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (el campo de idiomas no esta informado).
+- Modo de razonamiento o vision: no disponible.
+- Los supuestos circuitos SHA-256, QWork/1 y Leanify/1 no estan operativos: el gate los marca como pendientes o fallidos.
 
 ## Casos de uso
 
-- Investigacion sobre tecnicas de "baking" de circuitos en pesos: el repositorio sirve como artefacto documental de un proceso de construccion con compuertas de conformidad, util para estudiar metodologias de verificacion de pesos.
-- Analisis de transcriptomica de celula unica: el modelo base esta orientado a este dominio; se usaria para tareas de representacion y generacion sobre datos de expresion genica, siempre que se valide el comportamiento real del checkpoint.
-- Prediccion de perturbaciones genicas en entornos de laboratorio seco: adecuado como punto de partida experimental, con validacion contra datos held-out antes de cualquier conclusion.
-- Reproducibilidad de checkpoints: util para equipos que auditan la trazabilidad entre modelo base, commits y ficheros de pesos, dado el detalle de la card sobre commits upstream y de bake.
-- Docencia y formacion en IA open source: ejemplo realista de model card que documenta estados pendientes y no afirmaciones no verificadas.
-- Evaluacion de riesgos de supply chain de modelos: permite practicar la deteccion de ficheros sin manifiesto (model-qwencoin-circuits.safetensors) y de afirmaciones retiradas.
-- No se recomienda su uso en produccion, atencion al cliente, generacion de codigo ni pipelines automatizados: no hay evidencia de capacidades verificadas ni de conformidad.
+- Exploracion de modelos biologicos en investigacion: el modelo puede usarse como base para experimentos de generacion de texto sobre expresion genica y transcriptomica, siempre que se valide primero la carga con el loader estandar de `transformers` (la fila `stock-loader` del gate esta pendiente).
+- Prototipado de prediccion de perturbaciones: las etiquetas del repositorio apuntan a perturbation-prediction; un equipo de bioinformatica podria evaluar el modelo base en tareas de prediccion de respuestas celulares antes de considerar un ajuste fino propio.
+- Analisis de datos de celula unica: generacion de resumenes o anotaciones textuales sobre conjuntos de datos de scRNA-seq, aprovechando el dominio declarado del modelo base.
+- Banco de pruebas de carga de modelos Gemma 4: util para desarrolladores que quieran verificar la compatibilidad de `Gemma4ForCausalLM` con transformers y vLLM antes de adoptar el checkpoint oficial de Google.
+- Investigacion sobre "bakes" y circuitos en pesos: el repositorio documenta un protocolo de gate (stock-loader, base-identity, sha256-trace, leanify-trace, node-invariant) que puede servir como referencia metodologica para validar modificaciones de pesos en otros modelos.
+- Evaluacion comparativa de cuantizacion: al ser un checkpoint bfloat16 de 14,40 GiB, permite medir requisitos de memoria y latencia en GPU de 24 GB o 36 GB antes de decidir una estrategia de cuantizacion.
+- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni agentes autonomos: no hay plantilla de chat, no hay tool calling nativo y el gate de validacion no esta superado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, y el gate de conformidad del propio repositorio no esta superado (`forward-reads-circuit: fail`, resto de filas `pending`).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 14,5 GiB de pesos mas overhead de activaciones y cache KV; la card cifra el total en 14,51 GiB para los pesos.
-- Cabe en GPU de 24 GB (por ejemplo, RTX 4090) segun la tabla de la card, en 36 GB y en 128 GB (Strix Halo).
-- GPU recomendadas: no se especifican modelos concretos; por tamano, encaja en A100 40 GB, H100, L40S y RTX 4090 con margen para contexto moderado.
-- Opciones de despliegue: transformers y vLLM con safetensors; no hay GGUF en el repositorio, por lo que llama.cpp u Ollama requeririan conversion propia no validada.
-- Soporte ROCm, MLX y MPS: anunciado como "coming" mediante PRs abiertos del proyecto TensorFold; la card indica que aun no se ha generado ningun token desde ningun checkpoint con esos loaders.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 14,40 GiB de pesos mas overhead de activaciones y KV cache; la card indica que cabe en GPU de 24 GB, 36 GB y 128 GB (Strix Halo).
+- GPU recomendadas: la card confirma compatibilidad con configuraciones de 24 GB (por ejemplo RTX 4090), 36 GB y 128 GB Strix Halo. No se especifican A100 ni H100, aunque por tamano de pesos deberian ser suficientes.
+- Cabe en GPU consumer: si, en tarjetas de 24 GB o superiores en bfloat16.
+- Opciones de despliegue: transformers y vLLM con safetensors. No hay GGUF cuantizado en el repositorio, por lo que llama.cpp y Ollama no son utilizables directamente con estos pesos. La card menciona TensorFold (ROCm, MLX, MPS) como "coming", con PRs abiertos y sin ningun token generado aun desde ningun checkpoint.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Estado |
 |---|---|---|---|---|
-| staccs/cellgemma-e4b-Qwencoin | 7,73 mil millones | no disponible | apache-2.0 | Bake abierto, sin conformidad verificada |
-| google/cellgemma-e4b | no disponible en la informacion | no disponible | apache-2.0 (upstream) | Modelo base de referencia |
-| Gemma 4 de 7-8 mil millones (familia general) | orden de 7-8 mil millones | no disponible | terminos Gemma | Modelos generalistas; no especializados en biologia de celula unica |
+| staccs/cellgemma-e4b-Qwencoin | 7,7 B | no disponible | Apache 2.0 | Revision de card, gate no superado |
+| google/cellgemma-e4b | no disponible | no disponible | no disponible | Modelo base oficial |
+| Otros modelos de biologia de ~7-8 B | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion con alternativas especializadas en transcriptomica (por ejemplo, modelos tipo scGPT o Geneformer) no puede completarse con los datos disponibles; se indica como no disponible.
+No se dispone de datos suficientes para comparar rendimiento con alternativas de la misma categoria; la informacion disponible solo identifica `google/cellgemma-e4b` como modelo base.
 
 ## Limitaciones y advertencias
 
-- El circuito que da nombre al repositorio no esta probado en los pesos de este commit; la propia card retira afirmaciones previas y marca la compuerta forward-reads-circuit como fail.
-- El commit es una revision de card sin cambios de pesos: el contenido efectivo equivale al modelo base en bfloat16.
-- Existe un fichero model-qwencoin-circuits.safetensors sin manifiesto que lo cubra, lo que complica la auditoria y la reproducibilidad.
-- No hay plantilla de chat ni slot nativo de herramientas detectado en el upstream, lo que limita el uso conversacional directo.
-- No hay datos publicados de benchmarks, sesgos, tasas de alucinacion ni cobertura idiomatica; cualquier uso en produccion carece de base empirica.
-- Licencia apache-2.0 con terminos upstream preservados de google/cellgemma-e4b; conviene revisar las politicas de uso aceptable del modelo base antes de un uso comercial.
-- El dominio biologico exige validacion cientifica independiente: las salidas no deben interpretarse como evidencia experimental.
-- El soporte en ROCm, MLX y MPS esta en PRs abiertos y sin validacion de generacion.
+- El repositorio no ha superado su propio gate de validacion: `forward-reads-circuit` figura como `fail` y el resto de filas como `pending`.
+- No se ha ejecutado una carga completa con `from_pretrained` (`stock-loader: pending`); no hay evidencia de que el checkpoint cargue correctamente.
+- No existe plantilla de chat ni slot de herramientas nativo upstream, lo que impide usar el modelo como asistente conversacional o agente.
+- Los supuestos circuitos SHA-256, QWork/1 y Leanify/1 no estan demostrados en los pesos; la card retira explicitamente las afirmaciones de la version anterior sobre circuitos y hashes.
+- No hay cuantizaciones disponibles en el repositorio; el despliegue se limita a bfloat16 en hardware con al menos 24 GB de VRAM.
+- La model card incluye secciones de "Non-Claims" que aclaran que el modelo no es un demostrador de teoremas, no verifica ingles, no decide axiomas y no implementa Mathlib, tacticas ni elaborador en los pesos.
+- Riesgo de alucinacion y sesgos: no evaluados ni documentados en la informacion disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la falta de validacion tecnica desaconseja su uso en produccion.
+- Los resultados de busqueda web sobre "STACCS" corresponden a un juego de cartas y no guardan relacion con este modelo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/cellgemma-e4b-Qwencoin
 - Modelo base: https://huggingface.co/google/cellgemma-e4b
-- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
+- PRs de TensorFold mencionados en la card: https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
+- Sitio enlazado en la card (sin relacion tecnica con el modelo): https://fullstacc.fun

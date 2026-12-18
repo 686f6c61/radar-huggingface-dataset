@@ -2,92 +2,89 @@
 
 ## Resumen
 
-Ergo-dspark-Qwencoin es un modelo de borrador (draft model) para decodificación especulativa, publicado por el usuario staccs en Hugging Face. Se construye como un fine-tune del modelo base Amazon-FMR/Ergo-dspark y declara el tipo de modelo `qwen3` bajo la clase `DSparkDraftModel`, con 3.238.110.721 parámetros totales en pesos bfloat16 (6,03 GiB en un único archivo safetensors). Su función prevista es servir como modelo borrador acoplado a un modelo "flagship" (staccs/Ergo-mxfp8-Qwencoin) en despliegues con SGLang o vLLM mediante el algoritmo de decodificación especulativa DSPARK.
+`staccs/Ergo-dspark-Qwencoin` es un checkpoint de tipo draft model para decodificacion especulativa, publicado por el usuario `staccs` sobre el modelo base `Amazon-FMR/Ergo-dspark`. El repositorio se presenta como una "open bake", es decir, un estado intermedio de trabajo que no ha superado las pruebas internas de validacion del autor, y su model card indica explicitamente que el checkpoint no debe considerarse ni "Qwencoin" ni "Leanify" hasta que dichas pruebas se completen.
 
-El repositorio se presenta explícitamente como un "open bake", es decir, un artefacto de trabajo en estado abierto y no validado. La propia model card retira las afirmaciones de versiones anteriores sobre circuitos SHA-256, QWork/1 o Leanify/1 embebidos en los pesos y declara que la compuerta de validación no está superada: la fila `stock-loader` falla porque la clase `DSparkDraftModel` no existe en transformers, y la fila `forward-reads-circuit` falla porque el checkpoint no incluye mapa de pesos. El modelo no debe considerarse un artefacto listo para producción.
+El modelo usa la arquitectura `qwen3` con la clase `DSparkDraftModel` (familia de drafter para decodificacion especulativa) y contiene aproximadamente 3.238 millones de parametros en pesos bfloat16 (un unico fichero safetensors de 6,03 GiB). Su proposito es servir como modelo borrador junto a un modelo principal en despliegues con SGLang o vLLM usando el algoritmo especulativo DSPARK.
 
-La relevancia actual es, por tanto, la de un caso de estudio sobre empaquetado de modelos y decodificación especulativa: documenta el emparejamiento borrador/objetivo con DSPARK, incluye instrucciones de servicio para SGLang y vLLM, y expone de forma transparente un listado de trabajo pendiente. No hay datos publicados de benchmarks ni de rendimiento de decodificación para este commit.
+Es relevante ahora sobre todo como referencia tecnica sobre el estado de un proyecto experimental en curso: la propia model card documenta que el cargador estandar de transformers no reconoce la clase `DSparkDraftModel`, que no hay manifiesto de circuitos y que varias comprobaciones de conformidad estan pendientes o fallan. No es un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen3 (familia `DSparkDraftModel`, `model_type: qwen3`); uso previsto como modelo borrador de decodificación especulativa |
-| Parametros totales | 3.238.110.721 |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
+| Arquitectura | Transformer tipo Qwen3 (clase `DSparkDraftModel`, `model_type: qwen3`) |
+| Parametros totales | 3.238.110.721 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ninguno en este repositorio (solo precisión completa bfloat16) |
+| Tipos de cuantizacion | ninguno incluido en el repositorio (solo bfloat16); no hay GGUF |
 | Idiomas soportados | no disponible |
 | Licencia | other |
-| Formato de pesos | safetensors (bfloat16, 6,03 GiB en 1 archivo); repo de 12,0 GB |
-| Modelo base | Amazon-FMR/Ergo-dspark (commit upstream `dd6ea892381880c614a3b6167efb37ebd6dc781f`) |
-| Pipeline declarado | feature-extraction |
-| Libreria | transformers |
-| Plantilla de chat | ninguna en upstream (segun la model card) |
-| Estado de validacion | "open bake": compuerta no superada (`stock-loader` fail, `forward-reads-circuit` fail) |
+| Formato de pesos | safetensors (bfloat16, 6,03 GiB en un fichero) |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica la familia como `DSparkDraftModel` con `model_type: qwen3`, lo que sugiere una arquitectura transformer derivada de Qwen3 reutilizada como cabezal borrador para decodificación especulativa. El checkpoint se distribuye en bfloat16 y contiene, además de los pesos principales, un archivo separado `model-qwencoin-circuits.safetensors` que, según el autor, ningún manifiesto cubre. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento.
+El modelo pertenece a la familia `DSparkDraftModel` con `model_type: qwen3`, orientada a decodificacion especulativa como modelo borrador (drafter) emparejado con un modelo principal. La model card no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-La innovación declarada es el emparejamiento con DSPARK: el modelo se usa como borrador que propone hasta 8 tokens especulativos (`num_speculative_tokens: 8`) que el modelo objetivo verifica. El autor retira las afirmaciones previas sobre circuitos SHA-256, QWork/1 y Leanify/1 embebidos en los pesos y sostiene que la construcción no produjo tensores: "a construction that produced no tensors is not a bake". El commit de bake es `337f007bc0e26714bf590db71349eb1f91a0ce83de7c922b10ce6ada38a72f94`. No se documenta ninguna innovación adicional verificada (atención lineal, decodificación especulativa propia, etc.).
+La informacion tecnica disponible se centra en el proceso de construccion del checkpoint (la "bake"): se indica que el modelo base es `Amazon-FMR/Ergo-dspark`, que el estado es "full-precision only" y que no se ha modificado ningun tensor del modelo base (los tensores nuevos, si los hubiera, se anadirian sin renombrar ni reescalar los existentes). La model card documenta que el cargador estandar de transformers falla porque `DSparkDraftModel` no existe en la libreria, que no hay plantilla de chat ni slot nativo de herramientas en el modelo base, y que la construccion de circuitos (SHA-256, QWork/1, Leanify/1) esta pendiente. Tambien se mencionan cargadores en desarrollo para ROCm, MLX y MPS bajo el nombre TensorFold, aun sin ningun token generado desde esos checkpoints.
 
 ## Capacidades
 
-- Generación de tokens especulativos como modelo borrador en pipelines de decodificación especulativa (DSPARK) acoplados a un modelo objetivo.
-- Integración declarada con SGLang mediante `--speculative-algorithm DSPARK` y `--speculative-draft-model-path`.
-- Integración declarada con vLLM mediante `--speculative-config` con `"method":"dspark"`.
-- Carga con transformers en precisión completa (bfloat16); no hay GGUF ni otras cuantizaciones en el repositorio.
-- Pipeline declarado `feature-extraction`, aunque no se documenta el uso previsto de extracción de características.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidades multilingües: no disponibles (no se declara ningún idioma).
+- Generacion de texto como modelo borrador en decodificacion especulativa (DSPARK) junto a un modelo principal.
+- Integracion prevista con SGLang (`--speculative-algorithm DSPARK`) y vLLM (`--speculative-config '{"method":"dspark",...}'`).
+- Uso como `feature-extraction` segun el pipeline declarado en el Hub.
+- Soporte de tool calling: no disponible (la model card indica que no hay plantilla de chat ni slot nativo de herramientas detectado en el modelo base).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible; la model card menciona circuitos SHA-256/Leanify como trabajo pendiente, no como funcionalidad operativa.
 
 ## Casos de uso
 
-- Aceleración de inferencia en producción con decodificación especulativa: emparejar este borrador con staccs/Ergo-mxfp8-Qwencoin en vLLM para reducir la latencia por token, siempre que se valide previamente la compuerta de carga.
-- Evaluación de SGLang con DSPARK: usar la configuración de ejemplo (`--speculative-algorithm DSPARK`, puerto 30000) para medir la tasa de aceptación del borrador en un entorno controlado.
-- Investigación sobre decodificación especulativa: estudiar el comportamiento de un borrador de 3.238 millones de parámetros frente a un objetivo mayor y documentar la tasa de aceptación por longitud de propuesta (hasta 8 tokens).
-- Auditoría de artefactos de modelos: el repositorio sirve como caso de estudio de un "open bake" con compuerta fallida, útil para diseñar procesos de validación de checkpoints (verificación de mapas de pesos, sumas SHA-256 y conformidad).
-- Pruebas de integración de transformers: verificar el comportamiento del cargador estándar ante una familia `DSparkDraftModel` no soportada y documentar el fallo controlado.
-- Despliegue en hardware de gama alta para pruebas internas: los 6,03 GiB en bfloat16 caben en GPU de 24 GB, 36 GB y en un Strix Halo de 128 GB, lo que permite montar entornos de laboratorio sin cuantización.
+- Aceleracion de inferencia con decodificacion especulativa: el modelo se usaria como drafter en vLLM o SGLang junto a un modelo principal, generando propuestas de tokens que el modelo grande verifica. Es adecuado por su tamano reducido (3,2 mil millones de parametros) y su diseno especifico como draft model.
+- Evaluacion de pipelines de decodificacion especulativa: util para investigadores que quieran probar la integracion DSPARK en vLLM/SGLang y medir tasas de aceptacion de tokens, siempre que se resuelvan antes los problemas de carga documentados.
+- Extraccion de caracteristicas: el pipeline declarado es `feature-extraction`, por lo que podria emplearse para obtener representaciones vectoriales en tareas de analisis, aunque no hay documentacion sobre su calidad en esta tarea.
+- Referencia para desarrollo de cargadores personalizados: la model card detalla los fallos del cargador estandar y los requisitos de la familia `DSparkDraftModel`, lo que lo convierte en un caso de estudio para quienes implementen soporte de esta arquitectura en transformers o en TensorFold.
+- Pruebas de conformidad y verificacion de integridad: el repositorio incluye `SHA256SUMS` y describe un sistema de pruebas (gate) con filas como `stock-loader`, `forward-reads-circuit` o `sha256-trace`, util para validar procesos de empaquetado de checkpoints.
+- Investigacion sobre tecnicas de "baking" de circuitos en pesos: el proyecto describe la intencion de incorporar circuitos ejecutables (SHA-256, QWork/1, Leanify/1) en el forward pass, lo que puede interesar a quien estudie modificaciones de pesos a nivel de tensor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni tasas de aceptación de decodificación especulativa para este commit.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 6,03 GiB de pesos en bfloat16 más overhead de activaciones y KV cache; el autor indica compatibilidad con GPU de 24 GB, 36 GB y 128 GB (Strix Halo).
-- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU con al menos 24 GB de VRAM (A100, H100, RTX 4090, L40S) puede alojar los pesos en precisión completa.
-- Cabe en GPU de consumo: sí, en modelos con 24 GB o más (RTX 3090, RTX 4090) según la tabla del autor.
-- Opciones de despliegue: transformers y vLLM (safetensors); SGLang para el emparejamiento DSPARK con el modelo objetivo. No hay GGUF ni soporte de llama.cpp u Ollama en este repositorio.
-- TensorFold (ROCm, MLX, MPS): anunciado como "coming", con loaders en PRs abiertos; el autor afirma que todavía no se ha generado ningún token desde ningún checkpoint.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 6,03 GiB en bfloat16 (pesos completos); no hay versiones cuantizadas en el repositorio.
+- GPU recomendadas: la model card indica compatibilidad con entornos de 24 GB, 36 GB y 128 GB (Strix Halo) para el checkpoint en bfloat16.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 24 GB de VRAM (por ejemplo, RTX 3090/4090) segun la tabla de la model card.
+- Opciones de despliegue: transformers y vLLM con safetensors; SGLang como servidor con algoritmo DSPARK. No hay GGUF en el repositorio, por lo que llama.cpp/Ollama no estan soportados directamente con estos pesos. Los cargadores para ROCm, MLX y MPS (TensorFold) estan en PRs abiertos y sin validar.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rol | Licencia | Estado |
-|---|---|---|---|---|---|
-| staccs/Ergo-dspark-Qwencoin | 3.238 M | no disponible | Borrador de decodificación especulativa | other | Open bake, compuerta no superada |
-| Amazon-FMR/Ergo-dspark | no disponible | no disponible | Modelo base del que deriva | no disponible | Upstream referenciado |
-| staccs/Ergo-mxfp8-Qwencoin | no disponible | no disponible | Modelo objetivo (flagship MXFP8) | no disponible | Referenciado como objetivo de DSPARK |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el propio modelo base `Amazon-FMR/Ergo-dspark` es el unico punto de comparacion documentado, y la model card no incluye metricas comparativas.
 
-No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| staccs/Ergo-dspark-Qwencoin | 3.238.110.721 | no disponible | other | experimental, gate incompleto |
+| Amazon-FMR/Ergo-dspark (base) | no disponible | no disponible | no disponible | modelo base referenciado |
 
 ## Limitaciones y advertencias
 
-- Artefacto no validado: la compuerta del autor marca `stock-loader` como fail (la clase `DSparkDraftModel` no existe en transformers) y `forward-reads-circuit` como fail (el checkpoint no incluye mapa de pesos).
-- Afirmaciones retiradas: el autor retira las afirmaciones previas sobre circuitos SHA-256, QWork/1 y Leanify/1 embebidos en los pesos; no deben asumirse capacidades criptográficas o de verificación.
-- Sin plantilla de chat ni slot nativo de herramientas en upstream, según la model card; el ítem `tool-slot` del listado de trabajo está abierto.
-- Solo precisión completa: no hay cuantizaciones GGUF ni otras en el repositorio, lo que limita el despliegue en hardware de menor VRAM.
-- Sin datos de benchmarks, contexto, idiomas ni sesgos conocidos; no es posible evaluar calidad ni riesgo de alucinación.
-- Licencia "other": deben revisarse los términos exactos antes de cualquier uso comercial; no se detallan restricciones en la información disponible.
-- Archivo `model-qwencoin-circuits.safetensors` sin manifiesto que lo cubra: riesgo de confusión sobre qué tensores son efectivamente cargados por el forward.
-- No apto para producción en su estado actual: el propio autor indica que "a card does not make a bake; the forward pass does".
+- El checkpoint no ha superado las pruebas de validacion del autor: la fila `stock-loader` del gate falla porque `DSparkDraftModel` no existe en transformers, y `forward-reads-circuit` tambien falla.
+- La model card retira afirmaciones previas sobre circuitos SHA-256, QWork/1 y Leanify/1 en los pesos; no deben asumirse como funcionalidades presentes.
+- No hay plantilla de chat ni slot nativo de herramientas, lo que limita su uso conversacional directo.
+- Licencia "other": no se detallan los terminos, por lo que el uso comercial requiere revision previa del texto completo de la licencia.
+- No hay versiones cuantizadas (GGUF, AWQ, GPTQ) en el repositorio, lo que restringe el despliegue en hardware con menos de 24 GB de VRAM.
+- Los cargadores para ROCm, MLX y MPS estan en desarrollo y no se ha generado ningun token desde esos checkpoints.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion; al tratarse de un drafter, su salida depende del modelo principal que lo acompania.
+- El repositorio incluye un fichero `model-qwencoin-circuits.safetensors` sin manifiesto que lo cubra, lo que anade incertidumbre sobre el contenido efectivo del checkpoint.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/staccs/Ergo-dspark-Qwencoin
+- Hugging Face: https://huggingface.co/staccs/Ergo-dspark-Qwencoin
 - Modelo base: https://huggingface.co/Amazon-FMR/Ergo-dspark
-- Modelo objetivo referenciado: https://huggingface.co/staccs/Ergo-mxfp8-Qwencoin
-- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
+- Repositorio TensorFold (PRs de cargadores): https://github.com/staccDOTsol/TensorFold/pull/4
+- Repositorio TensorFold (PR): https://github.com/staccDOTsol/TensorFold/pull/5
+- Repositorio TensorFold (PR): https://github.com/staccDOTsol/TensorFold/pull/6
+- Sitio del autor (FullStacc Radio): https://fullstacc.fun
+- Reproductor embebido: https://fullstacc.fun/embed
+- Stream: https://fullstacc.fun/stream

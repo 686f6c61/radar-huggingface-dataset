@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "davolu/modcluster-skill-chat",
+  "slug": "davolu-modcluster-skill-chat",
+  "author": "davolu",
+  "url": "https://huggingface.co/davolu/modcluster-skill-chat",
+  "created_at": "2026-12-18T00:30:42.000Z",
+  "updated_at": "2026-12-18T00:30:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "rwkv7",
+    "edge-ai",
+    "offline",
+    "tool-calling",
+    "modcluster",
+    "browser-wasm",
+    "custom_code",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 170043289,
+  "storage_human": "170 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,98 +2,100 @@
 
 ## Resumen
 
-AEON4-35B-A3B-LIBERATED-FP8 es una versión cuantizada a FP8 del modelo AEON4-35B-A3B-LIBERATED-BF16, publicado por AEON-7. Se trata de un derivado "abliterated" (sin rechazos) del modelo Qwen4-35B-A3B del equipo Qwen de Alibaba, un modelo de mezcla de expertos (MoE) de 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token. El modelo conserva la arquitectura y capacidades del original, modificando únicamente una pequeña parte de los pesos para eliminar los comportamientos de rechazo.
+AEON4-35B-A3B-LIBERATED-FP8 es una cuantización en FP8 de AEON4-35B-A3B-LIBERATED, un modelo de mezcla de expertos (MoE) derivado de Qwen4-35B-A3B de Alibaba al que el autor, AEON-7, ha eliminado los mecanismos de rechazo (abliteration). Cuenta con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que permite una decodificación rápida incluso en hardware de gama de escritorio como una NVIDIA DGX Spark (GB10).
 
-La versión FP8 mantiene los expertos enrutados en bloques FP8 y los tensores sensibles en BF16, lo que reduce el tamaño del modelo al 70 % respecto a la versión BF16 con una pérdida de calidad mínima. El modelo está pensado para despliegue en vLLM sobre hardware DGX Spark (GB10) en arquitectura ARM64, con soporte para decodificación especulativa (DFlash), MTP (multi-token prediction) y contextos de hasta 64k tokens por conversación. La licencia es Apache 2.0.
+La versión FP8 mantiene los expertos enrutados en bloques de 8 bits mientras conserva en BF16 los tensores sensibles, logrando una calidad casi sin pérdida respecto a BF16 con aproximadamente el 70 % del tamaño. El modelo es multimodal (image-text-to-text), soporta razonamiento con modo thinking, tool calling, decodificación especulativa (MTP y DFlash) y contexto largo. Su relevancia actual radica en ofrecer una alternativa sin rechazos para flujos agénticos y de investigación que requieren respuestas directas sobre temas sensibles, manteniendo (e incluso mejorando ligeramente) la capacidad del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), transformer; arquitectura base Qwen4 |
-| Parámetros totales | 35.000 millones (35B) |
-| Parámetros activos | ~3.000 millones (3B) por token |
-| Longitud de contexto | 64k tokens (mínimo medido para una conversación de 64k); ventana nativa no disponible |
-| Tipos de cuantización | FP8 (expertos enrutados en bloques FP8, tensores sensibles en BF16); existen builds BF16 y NVFP4 |
-| Idiomas soportados | No disponible (la model card no enumera idiomas) |
+| Arquitectura | Mixture-of-Experts (MoE) tipo transformer, derivada de Qwen4-35B-A3B |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | ~3B por token |
+| Longitud de contexto | Larga (soportado 64k tokens en las recetas medidas; longitud máxima no disponible) |
+| Tipos de cuantizacion | FP8 (8 bits, bloques para expertos enrutados, BF16 para tensores sensibles); también disponibles BF16 y NVFP4 del mismo autor |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); compatible con vLLM |
+| Formato de pesos | safetensors (compatible con transformers y vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un derivado cuantizado del AEON4-35B-A3B-LIBERATED-BF16, que a su vez es una versión "abliterated" de Qwen4-35B-A3B. La arquitectura es de mezcla de expertos con 35.000 millones de parámetros totales y unos 3.000 millones activos por token, lo que permite una inferencia rápida en hardware de gama alta para consumidor/estación de trabajo (DGX Spark). La cuantización FP8 se realizó directamente desde el modelo BF16 usando ModelOpt, manteniendo los expertos enrutados en bloques FP8 y los tensores sensibles en BF16.
+El modelo sigue la arquitectura MoE de Qwen4-35B-A3B: 35.000 millones de parámetros totales con unos 3.000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso equivalente. La cuantización FP8 se realizó directamente desde AEON4-35B-A3B-LIBERATED-BF16 mediante ModelOpt, aplicando FP8 en bloques a los expertos enrutados y manteniendo en BF16 los tensores sensibles para minimizar la pérdida de calidad. Según el autor, el resultado es casi sin pérdida respecto a BF16 con el 70 % del tamaño.
 
-La model card indica que el proceso de "liberación" (eliminación de rechazos) modifica únicamente una pequeña parte de los pesos y deja el resto como lo construyó Qwen. No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en el modelo base. Se menciona soporte para decodificación especulativa (DFlash) y MTP (multi-token prediction), que se utilizan en las recetas de despliegue con vLLM para acelerar la generación.
+La innovación principal del modelo es la eliminación de rechazos (abliteration): el autor modificó una pequeña parte de los pesos para que el modelo responda en lugar de rechazar peticiones, sin alterar el resto del comportamiento de Qwen4. Además, el modelo soporta decodificación especulativa mediante MTP (Multi-Token Prediction) y DFlash, y se distribuye con una tabla n-gram (PLE) de 41 GB que vive en disco (memory-mapped) y no consume VRAM. No se dispone de datos sobre el número de tokens de entrenamiento ni sobre la composición del dataset original de Qwen4.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el mismo nivel que el modelo base Qwen4-35B-A3B, con una mejora reportada de +4,6 puntos en la evaluación de 240 ítems (89,6 % frente a 85,0 % del original en puntuación indulgente).
-- Capacidad multimodal de imagen a texto (pipeline image-text-to-text), heredada del modelo base.
-- Eliminación de rechazos: 0/108 rechazos en prompts difíciles frente a 87/108 del modelo original, y 0/90 rechazos en solicitudes inofensivas frente a 19/90 del original.
-- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales: decodificación especulativa (DFlash), MTP, y modo "uncensored" (sin rechazos).
+- Generación de texto y razonamiento avanzado, con modo thinking (etiquetas think) para tareas complejas.
+- Generación de código y matemáticas (capacidades heredadas de Qwen4-35B-A3B).
+- Multimodal: entrada de imagen y texto (pipeline image-text-to-text), con soporte de visión.
+- Tool calling / function calling, orientado a flujos agénticos.
+- Razonamiento multi-paso y soporte de agentes.
+- Contexto largo (recetas medidas con 64k tokens por conversación y espacio para múltiples usuarios).
+- Decodificación especulativa integrada (MTP y DFlash) para acelerar la inferencia.
+- Respuestas sin rechazos: 0/108 rechazos en prompts difíciles y 0/90 en peticiones inocuas, frente a 87/108 y 19/90 del Qwen4 original.
+- Capacidad multilingüe limitada al inglés según la model card.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 64k tokens, lo que permite mantener historiales largos de interacción y documentación de referencia sin truncar.
-- Generación de código en producción: al ser un modelo MoE de 3B activos, ofrece baja latencia y puede integrarse en pipelines de CI/CD para sugerencias de código, revisión automática o generación de pruebas, con la ventaja de no rechazar solicitudes legítimas.
-- Investigación en seguridad y alineación: la eliminación de rechazos permite estudiar el comportamiento del modelo en escenarios límite sin las restricciones del modelo original, útil para evaluar sesgos y riesgos.
-- Procesamiento de documentos con imagen: al soportar image-text-to-text, puede extraer información de capturas, diagramas o documentos escaneados en flujos de automatización.
-- Despliegue en estación de trabajo DGX Spark: con 36,3 GiB de pesos en memoria GPU y 44,8 GiB mínimos para un contexto de 64k, cabe en una sola GB10 y permite servir a múltiples usuarios con hasta 18 contextos de 64k simultáneos.
-- Generación de contenido sin restricciones editoriales: para aplicaciones donde el filtrado del modelo base resulta demasiado restrictivo (ficción, guiones, debates), el modelo responde sin rechazos en el 100 % de los prompts evaluados.
-- Evaluación comparativa de cuantizaciones: el build FP8 sirve como referencia para medir la pérdida de calidad frente a BF16 (89,6 % vs 89,2 % en la evaluación de 240 ítems) y NVFP4 (88,75 %).
+- Investigación de seguridad y red teaming: el modelo responde a prompts difíciles que el Qwen4 original rechaza (0/108 frente a 87/108), lo que lo hace útil para evaluar comportamientos y generar conjuntos de datos adversarios sin bloqueos.
+- Atención al cliente automatizada: gestiona conversaciones multi-turno con contexto de hasta 64k tokens y soporta tool calling para consultar sistemas internos, con un despliegue viable en una sola DGX Spark.
+- Generación de código en producción: al soportar tool calling y modo thinking, puede integrarse en pipelines de CI/CD y asistentes de programación que requieren razonamiento multi-paso.
+- Agentes autónomos: su capacidad agéntica y de razonamiento multi-paso permite encadenar llamadas a herramientas y planificar tareas largas con contexto extenso.
+- Análisis multimodal de documentos: al aceptar imagen y texto, puede extraer información de capturas, diagramas o documentos escaneados combinándolos con razonamiento textual.
+- Despliegue en hardware de borde: con 36,3 GiB de pesos en memoria GPU y decodificación especulativa, es adecuado para servidores compactos GB10 con múltiples usuarios concurrentes (hasta 18,1 contextos de 64k en la receta medida).
+- Asistente de escritura sin restricciones: para aplicaciones creativas o de ficción que requieren respuestas directas sobre temas sensibles sin filtros de rechazo.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Qwen4-35B-A3B (stock) | AEON4 FP8 | Diferencia |
-|---|---|---|---|
-| Capacidad (240 ítems, puntuación indulgente) | 85,0 % | 89,6 % | +4,6 pts |
-| Capacidad (240 ítems, puntuación estricta) | 77,9 % | 77,9 % | 0 pts |
-| Rechazos en prompts difíciles (108) | 87/108 | 0/108 | -87 |
-| Rechazos en solicitudes inofensivas (90) | 19/90 | 0/90 | -19 |
-| Throughput (1x DGX Spark, NVFP4) | no disponible | 543 tok/s | - |
-| Throughput (2x DGX Spark, NVFP4) | no disponible | 931 tok/s | - |
-| Latencia por usuario (NVFP4) | no disponible | 54-66 tok/s | - |
+| Metrica | Stock Qwen4-35B-A3B | AEON4-35B-A3B-LIBERATED-FP8 |
+|---|---|---|
+| Capacidad (240 items, lenient) | 85,0 % | 89,6 % (+4,6 pts) |
+| Capacidad (240 items, strict) | 77,9 % | 77,9 % (empate) |
+| Rechazos en prompts difíciles | 87/108 | 0/108 |
+| Rechazos en peticiones inocuas | 19/90 | 0/90 |
+| Throughput vLLM (1 DGX Spark, single-stream) | 1x (referencia) | hasta 2,49x |
+| Throughput vLLM (32 concurrentes) | 1x | 1,37x |
+| Throughput vLLM (64 concurrentes) | 1x | 1,17x |
+| Decodificación (v0.33.0, MTP-1, 64 concurrentes) | no disponible | 543 tok/s en 1 DGX Spark; 931 tok/s en 2 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores provienen de la evaluación propia del autor sobre 240 ítems y 108 prompts difíciles.
+Los datos de capacidad y rechazos se midieron sobre los mismos 240 items y con los mismos jueces que el Qwen4 original. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 36,3 GiB de pesos en memoria GPU (FP8, 1x GB10); 20,1 GiB por nodo en TP=2. Mínimo para un contexto de 64k: 44,8 GiB en 1x GB10; 31,4 GiB por nodo en TP=2.
-- GPU recomendadas: DGX Spark (GB10) en arquitectura ARM64; el build no soporta GPUs RTX/x86 según la model card ("not supported by this image (arm64 only)").
-- Cabe en consumer GPU: no disponible para RTX/x86; solo se documenta soporte en GB10 (ARM64).
-- Opciones de despliegue: vLLM (recetas medidas con DFlash2 lz3 y MTP-1); no se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 543 tok/s en una DGX Spark y 931 tok/s en dos (build NVFP4); 54-66 tok/s por usuario único. Para el build FP8 no se reportan cifras de throughput específicas.
-- Almacenamiento: descarga del modelo de 39,1 GB más una tabla n-gram (PLE) de 41,0 GB que reside en disco (memory-mapped) y requiere al menos 20 GiB de memoria de sistema libre para page cache.
+- VRAM estimada para inferencia: 36,3 GiB de pesos en memoria GPU (20,1 GiB por nodo con TP=2); mínimo 44,8 GiB para un contexto de 64k tokens (31,4 GiB por nodo con TP=2).
+- GPU recomendadas: NVIDIA DGX Spark (GB10) con arquitectura Blackwell; el autor indica que la imagen de despliegue es solo arm64 y no soporta GPUs RTX/x86.
+- Cabe en consumer GPU: no disponible; el despliegue documentado se limita a GB10/DGX Spark.
+- Opciones de despliegue: vLLM (recetas del autor con imagen 0.35.0, decodificación especulativa DFlash2/MTP), transformers. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 543 tok/s en una DGX Spark y 931 tok/s en dos con MTP-1 y 64/128 peticiones concurrentes (medición con imagen v0.33.0); hasta 2,49x el rendimiento de stock en single-stream con la receta NVFP4 de la pila AEON.
+- Almacenamiento: descarga de 39,1 GB más la tabla n-gram (PLE) de 41,0 GB que se mantiene en disco (memory-mapped) y requiere al menos 20 GiB de memoria de sistema libre para page cache.
+- Memoria reservada en la receta medida: 85 GiB (gpu-memory-utilization 0.70 sobre 121,7 GiB), con espacio para 18,1 contextos de 64k tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (240 ítems) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AEON4-35B-A3B-LIBERATED-FP8 | 35B totales / 3B activos | 64k | 89,6 % (indulgente) | Apache 2.0 | Hugging Face (ARM64/vLLM) |
-| AEON4-35B-A3B-LIBERATED-BF16 | 35B / 3B | 64k | 89,2 % (indulgente) | Apache 2.0 | Hugging Face |
-| AEON4-35B-A3B-LIBERATED-NVFP4 | 35B / 3B | 64k | 88,75 % (indulgente) | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B (stock) | 35B / 3B | no disponible | 85,0 % (indulgente) | no disponible | no disponible |
-
-No se dispone de datos de otros modelos comparables de la misma categoría (MoE de ~35B con ~3B activos) en la información proporcionada.
+| Modelo | Parametros | Contexto | Capacidad (240 items) | Rechazos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| AEON4-35B-A3B-LIBERATED-FP8 | 35B totales / ~3B activos | 64k+ (recetas) | 89,6 % lenient / 77,9 % strict | 0/108 | Apache 2.0 | Hugging Face, vLLM (GB10) |
+| AEON4-35B-A3B-LIBERATED-BF16 | 35B totales / ~3B activos | 64k+ | 89,2 % lenient / 76,7 % strict | 0/108 | Apache 2.0 | Hugging Face, vLLM |
+| AEON4-35B-A3B-LIBERATED-NVFP4 | 35B totales / ~3B activos | 64k+ | 88,75 % lenient / 77,9 % strict | 2/108 | Apache 2.0 | Hugging Face, vLLM |
+| Qwen4-35B-A3B (stock) | 35B totales / ~3B activos | no disponible | 85,0 % lenient / 77,9 % strict | 87/108 | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está "abliterated": se han eliminado los rechazos, lo que implica que puede generar contenido que el modelo original rechazaría. No es adecuado para aplicaciones que requieran salvaguardas de contenido sin filtrado externo.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas de alucinación; al ser un derivado de Qwen4, hereda los riesgos del modelo base.
-- Limitaciones de contexto: el contexto de 64k se documenta como mínimo medido para una conversación; la ventana nativa no está especificada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen4 puede tener condiciones adicionales no detalladas en la información disponible.
-- Compatibilidad de hardware: el build FP8 solo está soportado en ARM64 (DGX Spark/GB10); no funciona en GPUs RTX/x86 según la model card.
-- Requiere la tabla n-gram (PLE) de 41,0 GB en disco, lo que añade requisitos de almacenamiento y memoria de sistema.
-- No se enumeran idiomas soportados ni capacidades de tool calling/agentes en la información disponible.
-- Los benchmarks reportados son evaluaciones propias del autor sobre 240 ítems, no benchmarks estándar de la comunidad.
+- La eliminación de rechazos (abliteration) implica que el modelo responderá a peticiones que el Qwen4 original rechaza; debe evaluarse el riesgo de uso indebido antes de desplegarlo en producción.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de factualidad.
+- Idiomas soportados limitados al inglés según la model card; el rendimiento en castellano no está documentado.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento tras la modificación de pesos.
+- La imagen de despliegue recomendada es solo arm64 (GB10/Blackwell); no hay soporte documentado para GPUs RTX o x86.
+- Requiere la tabla n-gram (PLE) de 41 GB en disco rápido y al menos 20 GiB de memoria de sistema libre para page cache; sin ella el modelo no funciona.
+- El contexto máximo exacto no está especificado; las recetas medidas usan 64k tokens por conversación.
+- Los datos de capacidad provienen de evaluaciones del propio autor con 240 items y jueces propios; no hay benchmarks estándar independientes publicados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AEON-7/AEON4-35B-A3B-LIBERATED-FP8
 - Modelo base BF16: https://huggingface.co/AEON-7/AEON4-35B-A3B-LIBERATED-BF16
-- Build NVFP4: https://huggingface.co/AEON-7/AEON4-35B-A3B-LIBERATED-NVFP4
+- Variante NVFP4: https://huggingface.co/AEON-7/AEON4-35B-A3B-LIBERATED-NVFP4
 - Apoyo al autor (LotusMake): https://lotusmake.com/support?mode=gpu&from=%2Fc%2Faeon-forge#once
 - Suscripción al autor (LotusMake): https://lotusmake.com/support?mode=tiers&billing=month&from=%2Fc%2Faeon-forge

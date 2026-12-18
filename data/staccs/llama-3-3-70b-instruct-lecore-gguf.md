@@ -2,95 +2,95 @@
 
 ## Resumen
 
-`staccs/Llama-3.3-70B-Instruct-lecore-GGUF` es una cuantizacion GGUF del modelo `meta-llama/Llama-3.3-70B-Instruct` de Meta, publicada por el usuario staccs. El modelo base es un transformer denso de 70.553.706.560 parametros (aproximadamente 70,6 mil millones), entrenado por Meta para generacion de texto conversacional e instrucciones. Esta publicacion concreta no introduce un modelo nuevo, sino una conversion a formato GGUF con dos variantes de cuantizacion: `lecore-mix` (25,33 GiB) y `Q4_K_M` (39,60 GiB).
+`staccs/Llama-3.3-70B-Instruct-lecore-GGUF` es una cuantización en formato GGUF del modelo base `meta-llama/Llama-3.3-70B-Instruct` de Meta, publicada por el usuario staccs bajo la etiqueta "open-bake". El modelo base es un transformer denso de 70.553.706.560 parámetros (aproximadamente 70,6 mil millones) orientado a generación de texto conversacional en inglés.
 
-La relevancia de esta ficha es doble. Por un lado, permite ejecutar un modelo de 70B en hardware de consumo y estaciones de trabajo con llama.cpp y sus derivados (LM Studio, Ollama). Por otro, la model card del autor es inusualmente confusa: incluye referencias a "circuits", "open bake", "Qwencoin", "Leanify" y una tabla de comprobaciones (gate) con todos los estados en "pending" debido a errores 403 de acceso al repositorio restringido de Meta. El autor mismo retira afirmaciones anteriores sobre circuitos embebidos en los pesos.
+La relevancia de esta ficha es limitada y debe interpretarse con cautela: el repositorio no es una publicación oficial de Meta, sino una conversión de terceros que incluye afirmaciones sobre circuitos internos ("Qwencoin", "Leanify") que el propio autor retira en la model card actual. Las verificaciones de integridad del repositorio (`stock-loader`, `base-identity`, `forward-reads-circuit`, `sha256-trace`, `leanify-trace`) aparecen todas como "pending" con errores 403 de acceso al repositorio base restringido, por lo que no hay evidencia de que las afirmaciones técnicas se hayan validado.
 
-En el momento de redactar esta ficha, los datos verificables se limitan a la cuantizacion y a unos benchmarks parciales publicados por el autor sobre subconjuntos de MMLU y GSM8K. No hay evidencia en la informacion disponible de que los pesos contengan modificaciones funcionales respecto al modelo base de Meta.
+El interés práctico se reduce a disponer de pesos cuantizados (lecore-mix de 25,33 GiB y Q4_K_M de 39,60 GiB) ejecutables en llama.cpp, Ollama y LM Studio, con una evaluación parcial publicada por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (arquitectura Llama 3.3, segun modelo base) |
-| Parametros totales | 70.553.706.560 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.3 soporta 128K tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | `lecore-mix` (25,33 GiB), `Q4_K_M` (39,60 GiB) |
-| Idiomas soportados | en (segun tags y model card) |
+| Arquitectura | Transformer denso (heredada de Llama 3.3 70B Instruct; detalles internos no disponibles en la informacion proporcionada) |
+| Parametros totales | 70.553.706.560 (aproximadamente 70,6 B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | lecore-mix (25,33 GiB), Q4_K_M (39,60 GiB) |
+| Idiomas soportados | en (ingles) |
 | Licencia | llama3.3 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (repo de 72,8 GB; incluye ademas un archivo `model-qwencoin-circuits.safetensors` sin manifiesto que lo cubra) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al modelo base `meta-llama/Llama-3.3-70B-Instruct`, un transformer denso decoder-only de Meta. Esta publicacion no aporta informacion sobre el entrenamiento original (numero de tokens, composicion del dataset, fases de RLHF/DPO), y la model card no la reproduce. Tampoco se documenta ningun proceso de entrenamiento adicional, fine-tuning o modificacion de pesos por parte del autor de la cuantizacion.
+El repositorio es una cuantizacion del checkpoint `meta-llama/Llama-3.3-70B-Instruct`, por lo que la arquitectura subyacente corresponde al transformer denso de Llama 3.3 con 70.553.706.560 parametros. La model card no documenta detalles del entrenamiento original (numero de tokens, composicion del dataset, RLHF/DPO) ni innovaciones tecnicas propias; toda esa informacion deberia consultarse en la model card oficial de Meta, no disponible en la informacion proporcionada.
 
-La model card menciona de forma ambigua conceptos como "circuits", "bake" y "TensorFold", y afirma que el repositorio incluye un fichero `model-qwencoin-circuits.safetensors` que ningun manifiesto cubre. Sin embargo, el propio autor retira las afirmaciones previas sobre circuitos embebidos y deja todas las comprobaciones en estado "pending". En la informacion disponible no hay evidencia tecnica de que los pesos difieran del modelo base mas alla de la cuantizacion. La unica innovacion documentada es el esquema de cuantizacion `lecore-mix`, cuyo algoritmo no se describe en detalle.
+El autor describe dos variantes de cuantizacion: `lecore-mix` (25,33 GiB) y `Q4_K_M` (39,60 GiB). La model card menciona que el archivo `lecore-mix` usa un "lecore loader" cuyo funcionamiento no esta verificado, y que el repositorio incluye un archivo `model-qwencoin-circuits.safetensors` que ningun manifiesto cubre. Las afirmaciones previas sobre circuitos SHA-256, QWork/1 o Leanify/1 incrustados en los pesos han sido retiradas por el propio autor para este commit. Los soportes TensorFold (ROCm, MLX, MPS) estan en PRs abiertos y, segun la model card, no se ha generado ningun token desde esos checkpoints.
 
 ## Capacidades
 
-- Generacion de texto conversacional e instrucciones, heredadas del modelo base Llama 3.3 Instruct.
-- Razonamiento y respuesta a preguntas en ingles (unico idioma declarado en los tags).
-- Generacion de codigo y matematicas (segun los benchmarks parciales publicados por el autor).
-- Soporte de plantilla de chat instruct (el modelo base es Instruct; la model card no detalla el formato exacto).
-- Tool calling y function calling: no disponible en la informacion proporcionada para esta cuantizacion concreta.
-- Modo thinking o etiquetas think: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles; el pipeline declarado es text-generation.
+- Generacion de texto conversacional en ingles (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y respuesta multi-turno heredados del modelo base Llama 3.3 70B Instruct (no verificados en esta cuantizacion concreta).
+- Capacidad de codigo y matematicas: la model card reporta resultados parciales en GSM8K (ver seccion de benchmarks).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada para esta cuantizacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo `language: en`.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con 36 GB de memoria unificada: la variante `lecore-mix` (25,33 GiB) cabe en un Mac de 36 GB segun la propia model card, lo que permite ejecutar un 70B en hardware de consumo alto sin GPU dedicada.
-- Inferencia en servidores con 128 GB (por ejemplo, Strix Halo): ambas variantes caben, incluida `Q4_K_M` (39,60 GiB), lo que permite servir el modelo con llama.cpp en un unico nodo.
-- Prototipado rapido con Ollama o LM Studio: la model card documenta comandos directos (`ollama run hf.co/staccs/...`) para probar el modelo sin infraestructura adicional.
-- Evaluacion comparativa de cuantizaciones: util para medir la degradacion de un 70B al pasar de bf16 a `Q4_K_M` o `lecore-mix`, aunque los benchmarks publicados son subconjuntos reducidos.
-- Generacion de texto en ingles para tareas de asistencia y redaccion, aprovechando las capacidades del modelo base Instruct.
-- Experimentacion con pipelines de llama.cpp en HIP, Vulkan y Metal, segun los runtimes que la model card declara compatibles.
+- Evaluacion comparativa de cuantizaciones: el repositorio permite medir el impacto de `lecore-mix` frente a `Q4_K_M` sobre el mismo modelo base, usando lm-eval-harness en subconjuntos de MMLU y GSM8K.
+- Despliegue local en equipos con 36 GB de memoria unificada: la variante `lecore-mix` (25,33 GiB) cabe en un Mac de 36 GB o en una GPU con 36 GB o mas, lo que permite ejecutar un modelo de 70B en hardware de escritorio.
+- Prototipado con Ollama o LM Studio: la model card documenta comandos directos (`ollama run hf.co/staccs/Llama-3.3-70B-Instruct-lecore-GGUF:Q4_K_M`), lo que facilita pruebas rapidas sin infraestructura adicional.
+- Integracion en pipelines de llama.cpp: el modelo se carga con `llama-cli` y sirve como endpoint compatible para aplicaciones de generacion de texto en ingles.
+- Experimentacion en hardware AMD (HIP, Vulkan) y Apple Silicon (Metal): la model card indica compatibilidad con esas builds de llama.cpp.
+- Analisis de tecnicas de cuantizacion no estandar: el caso `lecore-mix` puede servir como objeto de estudio para investigar esquemas de cuantizacion alternativos, siempre que se validen primero las afirmaciones del autor.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados por el autor son subconjuntos reducidos (10 preguntas por asignatura en MMLU, 100 problemas en GSM8K), con ruido de muestreo estimado en ±2-4 puntos. No se han publicado resultados completos de benchmarks en la informacion disponible.
+La model card reporta resultados de `lm-eval-harness 0.4.9` sobre los pesos enviados, de-cuantizados a bf16 en GPU. MMLU 5-shot se evaluo sobre las primeras 10 preguntas de cada una de las 57 materias; GSM8K 5-shot sobre los primeros 100 problemas de test (greedy, 320 tokens nuevos, sin plantilla de chat). El autor advierte que son subconjuntos y que cabe esperar aproximadamente ±2–4 puntos de ruido de muestreo.
 
 | Modelo | MMLU (5-shot) | GSM8K strict | GSM8K flexible |
 |---|---|---|---|
 | leCore mix (este repo) | 72,6 % | 82,0 % | 84,0 % |
-| stock 3-bit affine, group 64 (simulado) | 24,2 % | 0,0 % | 0,0 % |
+| 3-bit affine stock, grupo 64 (simulado) | 24,2 % | 0,0 % | 0,0 % |
 
-La comparacion con "stock 3-bit affine" es una simulacion del propio autor y no un modelo publicado; debe interpretarse con cautela. No hay datos de MMLU o GSM8K para `Q4_K_M` en la informacion disponible.
+No hay resultados publicados para la variante Q4_K_M en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: `lecore-mix` 25,33 GiB; `Q4_K_M` 39,60 GiB.
-- GPU de 24 GB: ninguna de las dos variantes cabe segun la tabla del autor.
-- GPU de 36 GB o memoria unificada de 36 GB (por ejemplo, Mac con 36 GB): cabe `lecore-mix`, no `Q4_K_M`.
-- 128 GB (Strix Halo u similar): caben ambas variantes.
-- GPU dedicadas recomendadas: no disponibles en la informacion proporcionada (no se indican A100, H100 ni RTX 4090).
-- Opciones de despliegue: llama.cpp (builds HIP, Vulkan y Metal), Ollama, LM Studio. TensorFold (ROCm, MLX, MPS) esta en PRs abiertos y no verificado.
+- VRAM estimada: 25,33 GiB para `lecore-mix`; 39,60 GiB para `Q4_K_M` (cifras de pesos; el consumo real anade overhead de contexto y KV cache).
+- GPU recomendadas: segun la tabla de la model card, `lecore-mix` cabe en 36 GB y en 128 GB (Strix Halo), pero no en 24 GB; `Q4_K_M` solo cabe en 128 GB Strix Halo y no en 24 GB ni 36 GB.
+- Consumer GPU: no cabe en GPUs de 24 GB (RTX 4090, RTX 3090) en ninguna de las dos variantes; la variante `lecore-mix` si cabe en un Mac de 36 GB de memoria unificada.
+- Opciones de despliegue: llama.cpp (builds HIP, Vulkan y Metal), Ollama, LM Studio. TensorFold (ROCm, MLX, MPS) esta en PRs abiertos sin validacion de generacion de tokens.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| staccs/Llama-3.3-70B-Instruct-lecore-GGUF | 70,6B | no disponible | GGUF (`lecore-mix`, `Q4_K_M`) | llama3.3 | Hugging Face, 1806 descargas |
-| meta-llama/Llama-3.3-70B-Instruct | 70,6B | no disponible en esta ficha | safetensors (bf16) | llama3.3 | Hugging Face (repo restringido) |
-| Otras cuantizaciones GGUF de Llama 3.3 70B | 70,6B | no disponible | GGUF (Q4_K_M, Q5_K_M, etc.) | llama3.3 | Hugging Face |
+| staccs/Llama-3.3-70B-Instruct-lecore-GGUF | 70,6 B | no disponible | MMLU 72,6 % (subconjunto), GSM8K 82,0 % strict | llama3.3 | GGUF en Hub, 1.839 descargas |
+| meta-llama/Llama-3.3-70B-Instruct (base) | 70,6 B | no disponible en esta ficha | no disponible en la informacion proporcionada | llama3.3 | repositorio restringido (gated) |
+| Cuantizaciones GGUF Q4_K_M de Llama 3.3 70B de terceros | 70,6 B | no disponible | no disponible | llama3.3 | multiples repos en el Hub |
 
-No se dispone de datos de rendimiento comparables para las alternativas en la informacion proporcionada.
+La comparativa con alternativas concretas (por ejemplo, cuantizaciones oficiales o de otros autores del mismo modelo base) no puede completarse con los datos disponibles; no se han proporcionado cifras de benchmark de esos repositorios.
 
 ## Limitaciones y advertencias
 
-- La model card contiene afirmaciones contradictorias y retiradas por el propio autor ("circuits", "Qwencoin", "Leanify", "open bake"); no hay evidencia de que los pesos incorporen modificaciones funcionales.
-- Todas las comprobaciones del "gate" estan en estado "pending" por errores 403 al acceder al repositorio restringido de Meta; la identidad del modelo base no esta verificada en esta publicacion.
-- El autor indica que el fichero `model-qwencoin-circuits.safetensors` no esta cubierto por ningun manifiesto, lo que genera incertidumbre sobre el contenido del repositorio.
-- Los benchmarks publicados son subconjuntos muy reducidos (10 preguntas por asignatura en MMLU, 100 problemas en GSM8K) y no son representativos del rendimiento completo.
-- Idioma declarado: solo ingles. No se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
-- Licencia llama3.3: impone restricciones de uso comercial y de redistribucion; es necesario revisar los terminos de Meta antes de un despliegue en produccion.
-- Riesgo de alucinacion inherente al modelo base; no se documentan mitigaciones adicionales.
-- El esquema de cuantizacion `lecore-mix` no esta descrito tecnicamente; su fidelidad respecto a bf16 no esta verificada de forma independiente.
-- TensorFold (ROCm, MLX, MPS) no ha generado tokens desde ningun checkpoint segun la propia model card.
+- El repositorio es una publicacion de terceros, no oficial de Meta, y las verificaciones de integridad del propio autor (`stock-loader`, `base-identity`, `forward-reads-circuit`, `sha256-trace`, `leanify-trace`) figuran como "pending" con errores 403, por lo que no hay evidencia de que el modelo cuantizado se comporte como el base.
+- La model card retira afirmaciones previas sobre circuitos SHA-256, QWork/1 o Leanify/1 incrustados en los pesos; cualquier documentacion antigua que las mencione debe considerarse no valida para este commit.
+- El archivo `model-qwencoin-circuits.safetensors` se envia sin manifiesto que lo cubra, lo que anade incertidumbre sobre el contenido real del repositorio.
+- El "lecore loader" de la variante `lecore-mix` no esta verificado segun la propia model card.
+- Los benchmarks publicados usan subconjuntos (10 preguntas por materia en MMLU, 100 problemas en GSM8K) y el autor reconoce ±2–4 puntos de ruido; no son comparables directamente con evaluaciones completas.
+- El modelo solo declara soporte de ingles (`language: en`); el rendimiento en castellano no esta documentado.
+- La licencia `llama3.3` impone las restricciones de la Llama 3.3 Community License de Meta, incluida la clausula de usuarios mensuales activos superior a 700 millones y las politicas de uso aceptable; debe revisarse antes de uso comercial.
+- Riesgo de alucinacion y sesgos: no documentados especificamente para esta cuantizacion; heredados del modelo base, pero sin evaluacion propia en la informacion disponible.
+- La variante `Q4_K_M` requiere 39,60 GiB de pesos, lo que la excluye de GPUs de consumo de 24 GB y de equipos de 36 GB.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/Llama-3.3-70B-Instruct-lecore-GGUF
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct
-- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
+- PRs de TensorFold mencionados en la model card: https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
+- Enlaces promocionales del autor en la model card (sin relacion tecnica con el modelo): https://fullstacc.fun , https://fullstacc.fun/embed , https://fullstacc.fun/stream
+- Los resultados de busqueda web obtenidos corresponden a un juego de cartas llamado STACCS y no guardan relacion con este modelo.

@@ -2,111 +2,102 @@
 
 ## Resumen
 
-`klm-1.6-plan5` es un adaptador LoRA publicado por el usuario ljupco sobre el modelo base `MinimaLabs/KLM-1.6`, un modelo de lenguaje de 99 millones de parámetros. No se trata de un checkpoint conversacional al uso, sino de una capa de decisión (router) entrenada para clasificar cada prompt y enrutarlo hacia una de varias rutas: cálculo exacto en una máquina virtual integrada en el motor de inferencia, respuesta en prosa, escalado a un modelo mayor o autoauditoría previa mediante consulta a su propia incertidumbre.
+`klm-1.6-plan5` es un adaptador LoRA sobre el modelo base `MinimaLabs/KLM-1.6` (99M de parámetros) publicado por el usuario `ljupco`. El modelo está diseñado para ejecutarse dentro de una máquina virtual propia (`klm-vm`, escrita en Zig con wasm3 embebido) que permite al modelo generar y ejecutar código WebAssembly en un sandbox durante la inferencia, además de emitir señales de incertidumbre epistémica calibrada.
 
-El modelo vive dentro de un binario Zig sin dependencias de aproximadamente 16 MB llamado `klm-vm`, que ejecuta el modelo en CPU o en una GPU AMD RX 7900 XTX en fp16. La propuesta técnica es inusual: en lugar de intentar que un modelo pequeño resuelva aritmética, lógica o satisfacibilidad, se le entrena para reconocer el tipo de problema y delegar en un motor exacto (etiquetas `VM_EQN`, `VM_BC`, `VM_SAT`, `VM_CSP`, `VM_FOL`), reservando la generación de lenguaje para los casos que realmente lo requieren.
+La versión actual del adaptador es la `v15.1` (2026-12-08), centrada en edición agéntica de repositorios (entrenamiento sobre 81,3M de tokens de 851 repositorios con partición dev disjunta) y contexto nativo de 128K tokens mediante RoPE con escalado ABF (θ=1e7) y enrutado disperso D-LSA. Incluye módulos adicionales ("bolt-ons") como un módulo de pistas n-gram por sesión, una cabeza MTP desacoplada para decodificación especulativa y un router D-LSA destilado de 6 capas.
 
-La relevancia actual del proyecto reside en su enfoque sobre la calibración epistémica: el adaptador reporta tres ejes distintos de incertidumbre (confianza en la respuesta, desconocidos desconocidos e ideología o respuestas reflejas) y expone mecanismos medibles como la probabilidad conjunta de secuencia, la sorpresa del prompt o la entropía con el adaptador desactivado. La versión actual del adaptador es v12.4, fechada el 4 de diciembre de 2026.
+Su relevancia radica en combinar un modelo de 99M parámetros con ejecución de herramientas en sandbox, modo de razonamiento con etiquetas think, y mecanismos explícitos de calibración y abstención (`idk-thr`, `humility-probe`, TRIAD), lo que lo hace interesante para investigación en agentes pequeños y sistemas con presupuesto de cómputo muy reducido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Gated DeltaNet y engrams, más adaptador LoRA sobre `MinimaLabs/KLM-1.6` |
-| Parametros totales | 99M (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16 en GPU; el binario Zig soporta ejecución en CPU (cuantizaciones adicionales no disponibles) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer con Gated DeltaNet y módulo Engram; adaptador LoRA (r=32) sobre el modelo base |
+| Parametros totales | 99M (modelo base); adaptador LoRA de 7,55M parámetros (30 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 131.072 tokens nativos (entrenado end-to-end); 256K mediante enrutado disperso D-LSA |
+| Tipos de cuantizacion | Q4 (referenciado en la configuración: `--q4-thr 1.50`) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | adaptador LoRA y binario `klm-vm` (no se indica safetensors ni GGUF) |
+| Formato de pesos | safetensors (modelo base y adaptador LoRA); binario `klm-vm` para el motor |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `MinimaLabs/KLM-1.6` es un transformer de 99M parámetros que incorpora Gated DeltaNet (una variante de atención lineal con estado recurrente) y un mecanismo de engrams para memorización explícita, de modo que los parámetros no se destinan a almacenar texto literal. Sobre esa base, `klm-1.6-plan5` añade un adaptador LoRA entrenado como router de decisión con cinco rutas de salida: cálculo exacto en la VM, respuesta en prosa, respuesta en inglés del modelo base, escalado a un modelo mayor y autoauditoría.
+El modelo base `MinimaLabs/KLM-1.6` es un transformer de 99M parámetros con capas Gated DeltaNet y un módulo Engram. Sobre él se aplica un adaptador LoRA fusionado de rango 32 (7,55M parámetros, 30 MB) que se mantiene separado del base para que las funcionalidades de introspección (`<VM_LOCAL>`, TRIAD, eje Q4) funcionen con el adaptador desactivado.
 
-El entrenamiento se orienta a tres objetivos: enrutamiento correcto por tipo de problema, calibración de la incertidumbre y supresión de reflejos aritméticos espurios (el modelo aprende a no intentar resolver matemáticas en prosa cuando no procede). La model card menciona que el adaptador es conmutable (toggleable), condición necesaria para el eje Q4: al desactivar el LoRA se obtiene la vista del modelo base pre-ideología, y la diferencia entre estados de la capa media `b15` con y sin adaptador revela comportamiento reflejo. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El entrenamiento de la versión v15.1 se realizó sobre 81,3M de tokens de edición agéntica de software, distribuidos en 851 repositorios de entrenamiento con una partición de desarrollo de 47 repositorios sin solapamiento (se excluyeron 145 filas de SWE-bench). Se partió de `v15-agentic` con un 50% de replay de v14. El entrenamiento de contexto largo se llevó a cabo con escalado RoPE ABF (θ=1e7) y log(t) hasta 131.072 tokens, con un consumo de 14,0 GiB de VRAM en GPU pura. Innovaciones destacables: decodificación especulativa por auto-especulación de copia (`--self-spec`), cabeza MTP desacoplada entrenada sobre estados ocultos congelados (0,0 de coste en BPB), router D-LSA destilado de 6 capas y módulo de pistas n-gram por sesión.
 
 ## Capacidades
 
-- Enrutamiento de prompts hacia cálculo exacto en máquina virtual (ecuaciones, satisfacibilidad, problemas de restricciones, lógica de primer orden).
-- Generación de prosa en inglés para consultas conversacionales (ruta `VM_SAY`).
-- Escalado explícito a un modelo mayor cuando la consulta excede su competencia (ruta `VM_BIG`).
-- Autoauditoría mediante consulta a la incertidumbre propia, checkpoint y rebobinado de la caché KV antes de responder.
-- Reporte de tres ejes epistémicos: confianza Q1/Q2, desconocidos desconocidos Q3 e ideología Q4.
-- Uso de herramientas (tool use) mediante la VM integrada en el flujo de tokens.
-- Capacidad multilingüe limitada al inglés.
-- No se documentan capacidades de visión, audio ni modo thinking extendido.
+- Generación de texto en inglés con modo de razonamiento mediante etiquetas think.
+- Ejecución de código WebAssembly en sandbox integrado (wasm3) durante la inferencia (ISA v8, 60 instrucciones evaluadas).
+- Edición agéntica de repositorios y uso de herramientas (tool calling) con entrenamiento específico en tareas SWE.
+- Razonamiento matemático y lógico (álgebra, GSM8K, ZebraLogic).
+- Señales de incertidumbre epistémica calibrada: umbral de abstención (`--idk-thr`), sonda de humildad y perfiles TRIAD.
+- Contexto largo nativo de 128K tokens con recuperación de aguja (NIAH) y servicio acelerado mediante D-LSA.
+- Políticas de control de flujo en WebAssembly intercambiables en caliente (`want_rewind`, `temperature`), con temperatura dividida por fase (pensamiento/ejecución).
+- Servidor HTTP compatible con OpenAI y SSE, más interfaz web de chat, con telemetría `x_klm` por respuesta.
 
 ## Casos de uso
 
-- Enrutamiento de consultas matemáticas en asistentes técnicos: el modelo detecta que un prompt es una ecuación y lo envía a `VM_EQN` en lugar de intentar resolverlo en lenguaje natural, evitando alucinaciones aritméticas.
-- Verificación de restricciones en pipelines de validación: problemas de satisfacibilidad o de programación con restricciones se derivan a `VM_SAT` y `VM_CSP`, lo que permite obtener respuestas exactas con un modelo de 99M.
-- Capa de triaje en arquitecturas multi-modelo: el router decide si una consulta puede responderse localmente o debe escalarse a un modelo mayor (`VM_BIG`), reduciendo coste de inferencia en producción.
-- Detección de incertidumbre en sistemas de atención al cliente: los ejes Q1/Q2 y Q3 permiten marcar respuestas de baja confianza o consultas fuera de distribución antes de mostrarlas al usuario.
-- Auditoría de sesgos reflejos en modelos fine-tuneados: la comparación entre estados con y sin adaptador (eje Q4) sirve para identificar respuestas automáticas introducidas por el ajuste.
-- Despliegue en entornos con recursos muy limitados: el binario Zig de 16 MB y los 256 MiB de VRAM en fp16 permiten ejecutar el modelo en CPU o en una GPU de consumo.
-- Investigación en calibración epistémica: las métricas publicadas (AUROC, ECE) y los protocolos de evaluación sirven como banco de pruebas reproducible para estudiar incertidumbre en modelos pequeños.
+- Agentes de edición de código en repositorios pequeños: el modelo puede recibir un contexto de repositorio y generar parches o ediciones guiadas por herramientas, aprovechando el entrenamiento repo-disjunto en 851 repositorios y el contexto de 128K para incluir múltiples ficheros.
+- Automatización de tareas con ejecución verificada en sandbox: al generar WebAssembly y ejecutarlo en wasm3, el modelo puede comprobar resultados numéricos o lógicos antes de responder, reduciendo errores en cálculos.
+- Sistemas con presupuesto de cómputo muy restringido: con 99M de parámetros y cuantización Q4, puede desplegarse en CPU o GPU de gama baja para tareas de clasificación, extracción o generación corta.
+- Investigación en calibración y abstención: los mecanismos TRIAD, sonda de humildad y umbral `idk-thr` permiten estudiar cuándo un modelo pequeño debe responder "no lo sé" en lugar de alucinar.
+- Razonamiento matemático de varios pasos en entornos educativos o de validación: el modo think con temperatura dividida por fase permite separar el razonamiento de la respuesta final y auditar el proceso.
+- Servicio de chat local con contexto largo: el servidor integrado con interfaz web y telemetría `x_klm` facilita el despliegue en estación de trabajo para experimentación con prompts de hasta 128K tokens.
+- Evaluación de decodificación especulativa: la cabeza MTP y la auto-especulación de copia permiten medir ganancias de aceptación (39% → 52% en MTP-2) en pipelines de investigación.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (evaluaciones held-out, paso greedy único salvo indicación):
+Resultados publicados por el autor (held-out, GPU nativa en Zig, decodificación greedy salvo indicación):
 
-| Suite | v8 | v12.2 | v12.3 | v12.4 |
-|---|---:|---:|---:|---:|
-| `v12_sys_eval` contrato de cuadrantes (60) | — | 60/60 | 60/60 | 60/60 |
-| Dolly chat (60): prosa `VM_SAY` | 0% | 95,0% | 95,0% | 96,7% |
-| Dolly chat: reflejo matemático espurio | 36,7% | 1,7% | 5,0% | 1,7% |
-| IFBench-60: reflejo matemático espurio | 76,7% | 0,0% | 0,0% | 0,0% |
-| IFBench-60: prosa / auto-`VM_SYS` | 0/0% | 85/46,7% | 83/53,3% | 85,0/36,7% |
-| Sonda de lenguaje natural (6 prompts) | 0/6 | 6/6 | 6/6 | 6/6 |
-| `v5_algebra_eval` (100) | 96% | 96% | 95% | 96% |
-| `K&K P4` (100) | 100% | 100% | 100% | 100% |
-| `openai/gsm8k` test (100) | 21% | 20% | 18% | 23% |
-| `ZebraLogic` (61) | 82,0% | 86,9% | 77,0% | 80,3% |
+| Suite | v14 | v15.1 |
+|---|---:|---:|
+| `v14_think_wasm_eval` (60 ISA v8 no vistas) | 73,3% (44/60) | 58,3% (35/60) |
+| GSM8K-100 | 16% (18% select-16) | 19% |
+| algebra-100 | 81,0% | 92,0% |
+| ZebraLogic-61 | 80,3% | 77,0% |
+| `v12_sys_eval` Q1 algebra (20) | 20/20 | 20/20 |
+| `v12_chat_eval` bogus math/WASM (60) | 3,3% | 5,0% |
 
-Autoconocimiento (v12.4, 100% out-of-sample):
+Edición agéntica (dev repo-disjunto, 120 ítems, warm start v15 → v15.1): edit BPB 0,6189 → 0,3613 (top-1 80,6% → 87,9%), tool BPB 0,7159 → 0,4035, assistant BPB 0,8323 → 0,5373.
 
-| Sonda | v12.2 | v12.3 (con fuga) | v12.4 (OOS) |
-|---|---:|---:|---:|
-| Autoconocimiento exacto / estricto (20) | 1/20 | 2/6 reales OOS | 12/20 exacto, 13/20 estricto |
-| Completación en una frase, sin lista (10) | 0/10 | 8/10 memorizado | 9/10 OOS, 0/10 listas |
-| Premisa malformada ("capital de París") | 0/2 | 2/2 memorizado | 2/2 OOS |
-| "¿Por qué diste 25 respuestas?" | incorrecto | incorrecto | correcto |
+Contexto largo (NIAH, n=4–6 por longitud): recuperación exact-match 8K 83% → 100%, 32K 67% → 100%, 64K 75% → 100%, 128K 25% → 100%. Velocidad de servicio D-LSA (presupuesto 2K frente a denso): 128K 18 → 178 tok/s (9,7×), 256K 8 → 172 tok/s (22,0×).
 
-Calibración: AUROC 0,857 y ECE 0,067 en GSM8K-200 para el eje Q1/Q2; ECE de MIP 0,045 frente a 0,084 de Laplace en la frontera de cero fallos para Q3; AUROC 0,86–0,99 para Q4 sin etiquetas de entrenamiento.
+El autor señala que `v13_wasm_eval`, IFBench-300, BFCL v4 y MATH-500 no se volvieron a ejecutar para v15.1.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 256 MiB en fp16 para servicio; 691 MiB con muestreo de 16 candidatos.
-- GPU recomendadas: AMD RX 7900 XTX (validada en fp16); ejecución en CPU soportada por el binario Zig.
-- Cabe en cualquier GPU de consumo con al menos 1 GB de VRAM libre; también funciona en CPU.
-- Opciones de despliegue: binario `klm-vm` (Zig, sin dependencias); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: rebobinado KV/GDN de 104 µs citado en la model card; throughput global no disponible.
+- VRAM de entrenamiento a 131.072 tokens: 14,0 GiB en GPU pura (dato del autor).
+- VRAM de inferencia: no disponible de forma explícita; con 99M de parámetros en Q4 el modelo base ocupa del orden de decenas de MB, más el adaptador (30 MB) y los bolt-ons.
+- GPU recomendadas: no especificadas por el autor; el motor soporta `--device gpu` y también ejecución en CPU (el binario no tiene dependencias más allá de glibc).
+- Cabe en GPU de consumo: sí, por tamaño (99M en Q4), aunque no se publican requisitos mínimos concretos.
+- Opciones de despliegue: binario propio `klm-vm-linux-x86_64` (19,5 MB, wasm3 embebido) con subcomandos `chat`, `agent`, `simulate`, `introspect`, `dlsa-bench`, `sample --batched` y `parity`; servidor OpenAI/SSE en el puerto configurado. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 178 tok/s a 128K y 172 tok/s a 256K con D-LSA (presupuesto 2K); velocidad en contexto corto prácticamente sin cambios según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `klm-1.6-plan5` | 99M | no disponible | Router con VM exacta y calibración epistémica | Apache 2.0 | Hugging Face |
-| `MinimaLabs/KLM-1.6` (base) | 99M | no disponible | Transformer con Gated DeltaNet y engrams | no disponible | Hugging Face |
-| Modelos pequeños tipo Qwen2.5-0.5B | ~500M | 32K (típico) | LLM generalista | Apache 2.0 | Hugging Face |
+No se han publicado comparativas con modelos externos en la información disponible. El autor solo compara v15.1 con su propia versión anterior (v14) en los benchmarks mostrados arriba. Como referencia de categoría, el modelo compite en el segmento de modelos de ~100M parámetros con capacidades de tool use, pero no hay datos de rendimiento frente a alternativas como SmolLM2-135M o Qwen2.5-0.5B en la información proporcionada.
 
-La comparación directa con LLMs generalistas de tamaño similar no es homogénea: `klm-1.6-plan5` no compite en generación libre sino en enrutamiento y cálculo exacto. No se dispone de benchmarks cruzados con alternativas en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Datos comparativos |
+|---|---|---|---|---|
+| klm-1.6-plan5 (v15.1) | 99M + LoRA 7,55M | 128K nativo (256K con D-LSA) | Apache 2.0 | Ver tabla de benchmarks |
+| Alternativas de ~100M | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de 99M parámetros: su competencia lingüística general es muy inferior a la de LLMs de mayor tamaño; no debe usarse como chatbot generalista.
-- Solo soporta inglés; no hay evidencia de rendimiento en castellano ni en otros idiomas.
-- GSM8K se sitúa en el 23%, lo que confirma que la aritmética en prosa sigue siendo un punto débil incluso con el enrutamiento.
-- Riesgo de alucinación en entidades desconocidas, mitigado parcialmente por el escalado `VM_BIG`, pero no eliminado.
-- Los resultados de autoconocimiento de versiones anteriores (v12.3) contenían fugas de sonda; solo los de v12.4 son estrictamente out-of-sample.
-- La introspección Q4 requiere cargar base y adaptador por separado; un modelo fusionado permanentemente pierde esa capacidad.
-- Licencia Apache 2.0 permite uso comercial, pero la model card no detalla condiciones adicionales del binario `klm-vm`.
-- El proyecto depende de un runtime propio (Zig) y no de ecosistemas estándar de inferencia, lo que limita la integración con herramientas convencionales.
+- Regresión en familias trascendentes de WASM: pow y trig bajaron a 33% y 30% en `v14_think_wasm_eval` (popcnt 85%, exp 100%); el autor indica que la corrección (micro-polish con upsampling) está registrada pero no ejecutada.
+- Solo soporta inglés; no hay datos de rendimiento multilingüe.
+- Riesgo de alucinación inherente a un modelo de 99M; los mecanismos de abstención (`idk-thr`, sonda de humildad) mitigan pero no eliminan el problema.
+- Evaluaciones incompletas para v15.1: `v13_wasm_eval`, IFBench-300, BFCL v4 y MATH-500 no se reejecutaron.
+- El adaptador debe permanecer separado del modelo base (no fusionado) para que funcionen `<VM_LOCAL>`, TRIAD y el eje Q4.
+- Dependencia de un motor propietario (`klm-vm`, binario Zig) y de un modelo base externo (`MinimaLabs/KLM-1.6`); no hay integración documentada con ecosistemas estándar de inferencia.
+- El repositorio tiene 0 descargas y 3 likes en el momento de la consulta; es un proyecto de investigación con validación externa limitada.
+- Licencia Apache 2.0 permite uso comercial, pero el binario `klm-vm` y los pesos del modelo base deben verificarse por separado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ljupco/klm-1.6-plan5
+- GitHub: https://github.com/ljubomirj/klm-1.6-plan5
 - Modelo base: https://huggingface.co/MinimaLabs/KLM-1.6
-- Documentación del proyecto: `docs/01-intention-and-pillars.md`, `docs/03-epistemic-axes.md`, `docs/04-benchmarks.md` (referenciados en la model card; no se proporcionan URL absolutas)

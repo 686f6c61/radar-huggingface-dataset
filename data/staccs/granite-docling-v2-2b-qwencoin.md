@@ -2,87 +2,91 @@
 
 ## Resumen
 
-`staccs/granite-docling-v2-2b-Qwencoin` es un repositorio derivado del modelo `ibm-granite/granite-docling-v2-2b` de IBM, publicado por el usuario staccs bajo licencia Apache 2.0. El modelo base es un transformer multimodal de tipo image-text-to-text especializado en el análisis y la conversión de documentos: OCR, reconocimiento de layout, tablas y fórmulas, y generación de formatos estructurados como DocTags. Con 2.683.522.544 parámetros (aproximadamente 2,7 mil millones), está pensado para ejecutarse en hardware modesto.
+`staccs/granite-docling-v2-2b-Qwencoin` es un repositorio derivado (un "open bake") del modelo `ibm-granite/granite-docling-v2-2b` de IBM, orientado a la conversion de documentos a texto estructurado (OCR, analisis de layout, reconocimiento de tablas y formulas). El autor del repositorio es el usuario `staccs`, y el modelo base pertenece a la familia Granite de IBM.
 
-La particularidad de este repositorio es que no introduce cambios en los pesos del modelo base. La model card lo describe explícitamente como un "open bake" en estado abierto: un experimento de modificación de la model card y de la estructura del repositorio para alojar supuestos "circuitos" (tensores adicionales orientados a tareas de verificación criptográfica y de kernel), sin que dichos circuitos estén validados ni integrados en el forward pass del modelo. El propio autor indica que el checkpoint se distribuye en precisión completa (bfloat16) y que no se ha generado ningún token a partir de los checkpoints modificados.
+Se trata de un modelo de vision-lenguaje de 2.683.522.544 parametros (aproximadamente 2,68 mil millones) con pipeline `image-text-to-text`, pensado para tareas de parsing documental y conversion a DocLang. El repositorio se distribuye en precision completa (`safetensors` en `bfloat16`, 5,00 GiB en un unico archivo) y no incluye cuantizaciones GGUF ni versiones abliteradas.
 
-Por tanto, a efectos prácticos de uso, el repositorio equivale al modelo base de IBM para parsing de documentos, con la salvedad de que su model card contiene afirmaciones no verificadas y artefactos adicionales sin manifiesto que los respalde. Es relevante ahora porque el ecosistema Docling de IBM está ganando adopción para pipelines de extracción documental, y conviene distinguir claramente entre el modelo oficial y esta variante derivada.
+La relevancia de este repositorio es limitada: la propia model card indica que el estado del "bake" es abierto y que la mayoria de las comprobaciones de la puerta de validacion estan pendientes o han fallado, por lo que no debe considerarse un modelo listo para produccion. Para uso real conviene acudir al modelo base oficial de IBM.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text (familia `GraniteDoclingForConditionalGeneration`, `model_type: granite_docling`) |
-| Parametros totales | 2.683.522.544 |
+| Arquitectura | `granite_docling` (`GraniteDoclingForConditionalGeneration`), vision-lenguaje |
+| Parametros totales | 2.683.522.544 (aproximadamente 2,68 B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ninguno incluido en este repositorio (solo bfloat16); el autor menciona que no hay GGUF cuantizado |
+| Tipos de cuantizacion | ninguno en este repositorio; solo `safetensors` en `bfloat16` |
 | Idiomas soportados | en, zh, ja, ko, ar, de, es, fr, it, nl, pl, pt |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (bfloat16), 5,00 GiB en un único archivo; tamaño total del repo 8,4 GB |
+| Formato de pesos | `safetensors` (`bfloat16`, 5,00 GiB en 1 archivo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia Granite de IBM y está construido como un transformer multimodal que combina un codificador visual con un decodificador de lenguaje, siguiendo el paradigma image-text-to-text. La clase de implementación es `GraniteDoclingForConditionalGeneration` y el pipeline declarado es `image-text-to-text`. El repositorio derivado no documenta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; esa información no está disponible en la documentación proporcionada.
+El modelo pertenece a la familia `GraniteDoclingForConditionalGeneration` (`model_type: granite_docling`), una arquitectura de vision-lenguaje disenada para recibir imagenes de documentos y emitir representaciones estructuradas en DocLang. El repositorio no aporta detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
 
-La model card del repositorio derivado describe un intento de "bake" de circuitos (componentes etiquetados como sha256, qwork y leanify) que, según el propio autor, no han superado la puerta de validación: la fila `forward-reads-circuit` figura como `fail` y varias filas de conformidad están `pending`. El autor reconoce que no se ha ejecutado una carga completa con `from_pretrained` ni se ha generado ningún token desde los checkpoints modificados. No se documenta ninguna innovación técnica de arquitectura (decodificación especulativa, atención lineal, etc.) en la información disponible.
+Este repositorio concreto es un "open bake" sobre el checkpoint de IBM: segun la model card, no se han modificado los pesos respecto al modelo base (`card revision (no weights changed)`), no hay plantilla de chat upstream y no existe ningun manifiesto `qwencoin-circuits.json`. La model card reconoce que la comprobacion `forward-reads-circuit` ha fallado y que el resto de filas de la puerta de validacion estan pendientes, por lo que no hay evidencia de que se haya incorporado ningun circuito funcional a los pesos.
 
 ## Capacidades
 
-- Conversión de documentos a formatos estructurados: OCR, análisis de layout, reconocimiento de tablas y de fórmulas matemáticas, orientado a la generación de DocTags.
-- Procesamiento multimodal imagen-texto: acepta imágenes de páginas y produce texto estructurado.
-- Soporte multilingüe en 12 idiomas: inglés, chino, japonés, coreano, árabe, alemán, español, francés, italiano, neerlandés, polaco y portugués.
-- Integración declarada con vLLM y MLX para el despliegue del modelo base.
-- Tool calling / function calling: no disponible en la documentación del modelo base; la model card del derivado menciona un "tool slot" nativo (`openai_tools_jinja`) como objetivo pendiente, no como capacidad verificada.
-- Modo de razonamiento o "thinking mode": no disponible.
-- Capacidades de audio: no disponibles.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Conversion de documentos a texto estructurado en formato DocLang.
+- OCR sobre imagenes de documentos.
+- Analisis de layout (deteccion de regiones, orden de lectura).
+- Reconocimiento de tablas.
+- Reconocimiento de formulas.
+- Procesamiento de entradas imagen-texto (pipeline `image-text-to-text`).
+- Soporte multilingue declarado para doce idiomas: ingles, chino, japones, coreano, arabe, aleman, espanol, frances, italiano, neerlandes, polaco y portugues.
+- Compatibilidad declarada con `transformers`, `vLLM` y `mlx`.
+- No se declara soporte de tool calling, modo thinking, audio ni capacidades de agente multi-paso.
 
 ## Casos de uso
 
-- Digitalización de archivos administrativos: el modelo puede procesar imágenes de páginas escaneadas y extraer texto con estructura (títulos, párrafos, listas), adecuado por su especialización en layout analysis y su tamaño contenido de 2,7 mil millones de parámetros.
-- Extracción de tablas de informes financieros: gracias al reconocimiento de tablas del modelo base, se puede integrar en pipelines que conviertan tablas de PDF a formatos estructurados para su posterior carga en bases de datos.
-- Conversión de documentación técnica con fórmulas: el reconocimiento de fórmulas permite procesar artículos científicos o manuales técnicos y preservar las expresiones matemáticas en la salida estructurada.
-- Pipeline de ingesta documental multilingüe: con soporte para 12 idiomas, puede emplearse en organizaciones que reciben documentos en español, francés, alemán o portugués y necesitan un único modelo de parsing.
-- Preprocesado para RAG sobre PDFs: la conversión a DocTags facilita el troceado y la indexación semántica de documentos escaneados antes de alimentar un sistema de recuperación aumentada.
-- Despliegue en hardware de gama media: al requerir unos 5,37 GiB en bfloat16, cabe en GPU de 24 GB y en dispositivos con 36 GB o 128 GB (Strix Halo), lo que permite ejecutarlo en estaciones de trabajo sin clúster dedicado.
-- Evaluación comparativa de variantes: útil para investigadores que quieran contrastar el comportamiento del modelo base frente a derivados, siempre que se validen los artefactos adicionales antes de usarlos.
+- Digitalizacion de facturas y albaranes: el modelo recibe la imagen del documento y emite una representacion estructurada en DocLang que puede convertirse a JSON o CSV para su ingesta en sistemas de contabilidad.
+- Extraccion de tablas de informes financieros: el reconocimiento de tablas permite recuperar filas y columnas de PDFs escaneados y llevarlas a hojas de calculo o bases de datos.
+- Conversion de articulos cientificos a Markdown: el reconocimiento de formulas y de layout facilita transformar PDFs de papers en texto legible con ecuaciones preservadas.
+- Construccion de pipelines RAG sobre documentacion corporativa: el modelo actua como etapa de parsing previa a la indexacion vectorial, mejorando la calidad del texto extraido frente a OCR generico.
+- Procesamiento de formularios multilingues: el soporte de doce idiomas permite tratar documentacion administrativa en espanol, frances, aleman o arabe con un unico modelo.
+- Analisis de layout para accesibilidad: la deteccion de regiones y orden de lectura sirve para generar versiones reflowables de documentos escaneados.
+- Prototipado en entornos de investigacion: al estar disponible en `safetensors` `bfloat16` y ser compatible con `transformers` y `vLLM`, permite experimentar con parsing documental en GPU de 24 GB o superiores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 5,37 GiB totales en bfloat16 (5,00 GiB de pesos más overhead), según la tabla de la model card.
-- GPU compatibles según la model card: cabe en GPU de 24 GB, de 36 GB y en el dispositivo de 128 GB Strix Halo.
-- GPU consumer: sí, cabe en tarjetas con 24 GB o más (por ejemplo, RTX 3090, RTX 4090, RTX A5000). En GPU de 16 GB no se garantiza sin cuantización, y este repositorio no incluye pesos cuantizados.
-- Opciones de despliegue: transformers y vLLM con safetensors. El autor menciona soporte futuro para TensorFold (ROCm, MLX, MPS) mediante pull requests abiertos, sin que se haya generado ningún token desde esos checkpoints.
+- VRAM estimada para inferencia en `bfloat16`: aproximadamente 5,37 GiB totales segun la propia model card (5,00 GiB de pesos).
+- Cabe en GPU consumer de 24 GB (por ejemplo, RTX 3090, RTX 4090) y en GPU de 36 GB o superiores.
+- La model card indica compatibilidad con un equipo de 128 GB tipo Strix Halo.
+- Opciones de despliegue declaradas: `transformers` y `vLLM` con `safetensors`; no hay GGUF en el repositorio, por lo que `llama.cpp` u `Ollama` no son utilizables sin convertir previamente los pesos.
+- Compatibilidad con `mlx` declarada en las etiquetas, aunque la model card senala que los loaders de TensorFold (ROCm, MLX, MPS) estan en PRs abiertos y que todavia no se ha generado ningun token desde ningun checkpoint.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Estado |
 |---|---|---|---|---|
-| staccs/granite-docling-v2-2b-Qwencoin | 2,68 B | no disponible | Apache 2.0 | Hugging Face, safetensors bfloat16 |
-| ibm-granite/granite-docling-v2-2b (base) | 2,68 B | no disponible | Apache 2.0 | Hugging Face, modelo oficial de IBM |
-| Alternativas de parsing documental de tamaño similar | no disponible | no disponible | no disponible | no disponible |
+| `staccs/granite-docling-v2-2b-Qwencoin` | 2,68 B | no disponible | apache-2.0 | bake abierto, puerta de validacion pendiente |
+| `ibm-granite/granite-docling-v2-2b` | 2,68 B (mismo base) | no disponible | apache-2.0 | modelo base oficial de IBM |
+| Otros modelos de parsing documental | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+La unica comparativa fiable que puede establecerse es frente al modelo base oficial de IBM, del que este repositorio es una revision de model card sin cambios en los pesos. Para alternativas de la misma categoria (por ejemplo, otros modelos de OCR y parsing documental) no se dispone de datos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio derivado no modifica los pesos del modelo base; los artefactos adicionales ("circuitos") no están validados y la propia model card indica que el forward pass no los ejecuta.
-- La model card contiene afirmaciones retiradas por el propio autor (referencias a SHA-256, QWork/1 y Leanify/1 en los pesos) y una lista de trabajo abierta; no debe tratarse como documentación fiable de capacidades.
-- Existe un archivo `model-qwencoin-circuits.safetensors` sin manifiesto que lo respalde, lo que introduce riesgo de confusión al cargar el modelo.
-- Riesgo de alucinación: inherente a los modelos generativos; no hay evaluación publicada específica para este derivado.
-- Sesgos conocidos: no documentados en la información disponible.
-- Limitaciones de contexto e idioma: la longitud de contexto no está especificada; el soporte multilingüe se limita a los 12 idiomas declarados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base de IBM y de los artefactos adicionales antes de producción.
-- Para uso en producción se recomienda utilizar el modelo oficial `ibm-granite/granite-docling-v2-2b` en lugar de este derivado, dado que este último no aporta mejoras verificadas.
+- El repositorio no ha superado su puerta de validacion: la fila `forward-reads-circuit` figura como fallida y el resto estan pendientes. No hay evidencia de que los pesos incorporen ninguna funcionalidad adicional respecto al modelo base.
+- La model card reconoce explicitamente que las afirmaciones previas sobre circuitos SHA-256, QWork/1 o Leanify/1 se retiran para este commit.
+- No se ha ejecutado una carga completa con `from_pretrained` (no existe `STOCK-LOAD.json`).
+- No hay plantilla de chat upstream, lo que complica el uso conversacional directo.
+- No se incluyen cuantizaciones GGUF, por lo que el despliegue en entornos con `llama.cpp` u `Ollama` requiere conversion manual.
+- Riesgo de alucinacion en OCR y parsing documental: no disponible en la informacion proporcionada, aunque es un riesgo inherente a los modelos de vision-lenguaje.
+- Sesgos conocidos: no disponibles.
+- La licencia `apache-2.0` permite uso comercial, pero el estado inestable del repositorio desaconseja su uso en produccion.
+- Para uso real se recomienda emplear el modelo base oficial `ibm-granite/granite-docling-v2-2b`.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/staccs/granite-docling-v2-2b-Qwencoin
-- Modelo base oficial: https://huggingface.co/ibm-granite/granite-docling-v2-2b
-- Pull requests de TensorFold mencionados en la model card: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
+- Modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-2b
+- PRs de TensorFold (ROCm, MLX, MPS): https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
+- Enlaces promocionales incluidos en la model card (no relacionados con el modelo): https://fullstacc.fun, https://fullstacc.fun/embed, https://fullstacc.fun/stream

@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "hotdogs/Qwen4-35B-A3B-TH-IQ3_XXS-Abliterated-Basalt",
+  "slug": "hotdogs-qwen4-35b-a3b-th-iq3_xxs-abliterated-basalt",
+  "author": "hotdogs",
+  "url": "https://huggingface.co/hotdogs/Qwen4-35B-A3B-TH-IQ3_XXS-Abliterated-Basalt",
+  "created_at": "2026-12-17T21:21:23.000Z",
+  "updated_at": "2026-12-17T21:24:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "basalt",
+  "languages": [
+    "th",
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "basalt",
+    "qwen4",
+    "qwen4exp",
+    "gguf",
+    "quantized",
+    "thai",
+    "wisp",
+    "gsq-rco",
+    "iq3_xxs",
+    "mtp",
+    "vision",
+    "abliterated",
+    "lowdrift",
+    "text-generation",
+    "th",
+    "en",
+    "zh",
+    "base_model:centillex/Qwen4-35B-A3B-GSQ-RCO-TH-GGUF",
+    "base_model:finetune:centillex/Qwen4-35B-A3B-GSQ-RCO-TH-GGUF",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 44828521769,
+  "storage_human": "44.8 GB",
+  "context_length": null,
+  "base_model": "centillex/Qwen4-35B-A3B-GSQ-RCO-TH-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "[Megathread Quinzenal] Exibição de Projetos : r/LocalLLaMA - Reddit",
+      "url": "https://www.reddit.com/r/LocalLLaMA/comments/1ygs31b/biweekly_megathread_project_showcase/?tl=pt-br",
+      "snippet": "09.12.2026 ... Ele foi criado com Qwen4:35B A3B UD-IQ4_XS no Strata com um contexto de 1M. Hardware: RTX 3060 de 12 GB + 48 GB de RAM DDR4. Talvez eu faça ..."
+    }
+  ]
+}

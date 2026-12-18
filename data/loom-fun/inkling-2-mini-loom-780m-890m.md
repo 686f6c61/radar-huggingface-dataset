@@ -2,112 +2,120 @@
 
 ## Resumen
 
-Inkling-2-Mini-Loom-780M-890M es un paquete de despliegue para el motor Loom (del ecosistema ROCm/hrx-system) que empaqueta el checkpoint GGUF `Inkling-2-Mini-UD-Q4_K_XL.gguf`, derivado de `unsloth/Inkling-2-Mini-GGUF`, en formato de programas `.loom` y una tarjeta `model.json`. Lo publica el usuario `loom-fun` y esta orientado a la GPU integrada AMD Radeon 890M (arquitectura gfx1150), con soporte de decodificacion especulativa mediante el modelo borrador DSpark (`dspark-Inkling-2-Mini-Q8_0.gguf`).
+Inkling-2-Mini-Loom-780M-890M es un paquete de despliegue para el runtime Loom (del proyecto ROCm/hrx-system) que empaqueta el modelo multimodal Inkling-2-Mini en su cuantizacion GGUF `UD-Q4_K_XL`, procedente del repositorio `unsloth/Inkling-2-Mini-GGUF`. No es un modelo nuevo ni un fine-tuning: los pesos son los originales sin modificar, y lo que aporta el autor (loom-fun) es la integracion completa con el motor Loom, incluyendo decodificacion especulativa DFlash, soporte de vision, tool calling y una API compatible con OpenAI.
 
-El modelo base es multimodal de tipo image-text-to-text, con una ventana de contexto nativa de 1.048.576 tokens y licencia MIT. El paquete no modifica los pesos: solo adapta el GGUF a la pila de ejecucion Loom y publica mediciones de rendimiento frente a llama.cpp ROCm sobre el mismo hardware. Su relevancia es que documenta una alternativa de inferencia local en GPUs AMD integradas, con datos de throughput, aceptacion de borradores y limites de memoria GTT.
+El paquete esta optimizado para ejecutarse en las GPU integradas AMD Radeon 780M (gfx1103) y Radeon 890M (gfx1150), usando memoria del sistema a traves del GTT de Linux. Su relevancia practica es notable: demuestra que un modelo multimodal con ventana de 65.536 tokens puede servirse a velocidades de decodificacion de 20-28 tokens por segundo en hardware APU de consumo con 32 GB de RAM, superando a llama.cpp ROCm en las mismas condiciones.
 
-La ficha se centra en lo que la informacion disponible permite afirmar; los datos de arquitectura interna, entrenamiento y benchmarks academicos del modelo base no estan publicados en la model card.
+El nombre del repositorio ("780M-890M") refleja las dos APU objetivo, y el presupuesto de memoria del preset principal (`chat-25gb`) es de 25 GB, lo que exige una maquina con al menos 32 GB de RAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal image-text-to-text; detalles internos no publicados) |
-| Parametros totales | no disponible (el identificador del repo sugiere un rango de 780M-890M, no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens nativos; 65.536 tokens por peticion con `--memory_bytes=25000000000` en Radeon 890M |
-| Tipos de cuantizacion | UD-Q4_K_XL (GGUF); borrador DSpark en Q8_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (modelo base Inkling-2-Mini; el paquete usa runtime Loom con decodificacion especulativa DFlash) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | 65.536 tokens por peticion |
+| Tipos de cuantizacion | GGUF UD-Q4_K_XL (checkpoint), Q8_0 (drafter DSpark), F16 (proyector mmproj) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (empaquetado como programas `.loom` + `model.json`) |
+| Formato de pesos | GGUF, con programas propietarios de Loom (`*.loom`) y ficheros de configuracion JSON |
+| Pipeline | image-text-to-text (multimodal vision-lenguaje) |
+| Concurrencia | 4 peticiones simultaneas |
+| Presupuesto de memoria | 25 GB (`chat-25gb`, `--memory_bytes=25000000000`) |
+| GPU objetivo | AMD Radeon 890M (gfx1150) y Radeon 780M (gfx1103) |
+| API | Compatible con OpenAI (`/v1/chat/completions`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base (tipo de transformer, atencion, capas ni composicion del dataset). Lo unico verificable es que el checkpoint es multimodal de entrada imagen-texto y salida texto, y que se distribuye sin modificar respecto al GGUF de `unsloth/Inkling-2-Mini-GGUF` en cuantizacion UD-Q4_K_XL.
+No se dispone de informacion sobre la arquitectura interna del modelo base Inkling-2-Mini (tipo de transformer, numero de capas, atencion, datos de entrenamiento, uso de RLHF/DPO). Lo que si detalla la model card es la capa de inferencia que anade el paquete Loom:
 
-El valor tecnico anadido del paquete esta en la capa de ejecucion: presets de `model.json` para gfx1150 con `context_capacity` de 65.536 y `prefill_capacity` de 2.048, decodificacion especulativa con DSpark (profundidad de borrador 7 en Loom frente a `--spec-draft-n-max 3` en llama.cpp) y una puerta de drafting que decide cuando redactar borradores en cargas de 4 flujos. No se documenta si el modelo base recibio RLHF, DPO u otro ajuste posterior.
+- **Decodificacion especulativa DFlash** con profundidad 7, activada por defecto, usando el drafter `dspark-Inkling-2-Mini-Q8_0.gguf`. En las pruebas, la decodificacion especulativa produce exactamente la misma salida que con ella desactivada (gate `spec` superado).
+- **Proyector de vision** `mmproj-F16.gguf` para entrada de imagenes en formato OpenAI `image_url`.
+- **Motor Loom** con slab de estado de 8 MiB y slab de pesos de 64 MiB, ejecutando sobre ROCm y usando memoria del sistema via GTT (el limite por defecto de Linux es la mitad de la RAM; se recomienda subirlo a 24 GiB con `amd-ttm --set 24`).
+- **Modo de razonamiento** activado por defecto, con control mediante `chat_template_kwargs: {"enable_thinking": false}` y parametro `reasoning_effort` de `none` a `max` (por defecto `high`).
+
+La verificacion de correctitud incluye gates de salida greedy frente a llama.cpp (token a token, con divergencias solo en empates cercanos), vision, consistencia bajo concurrencia, decodificacion especulativa, agente multi-turno con tool calling y muestreo. Los gates `kernel_tests`, `kl` y `logits` no se ejecutaron.
 
 ## Capacidades
 
-- Generacion de texto conversacional mediante API compatible con `/v1/chat/completions`.
-- Entrada de imagen y texto (pipeline `image-text-to-text`), segun los tags del repo.
-- Modo de razonamiento opcional controlado con `enable_thinking` en `chat_template_kwargs`; el ejemplo de la model card lo desactiva.
-- Decodificacion especulativa con modelo borrador DSpark, con un 78 % de tokens aceptados en un flujo y un 58 % en cuatro flujos.
-- Servicio concurrente: el preset soporta 4 flujos paralelos con 41,8 tok/s agregados en Radeon 890M.
-- Contexto largo: hasta 65.536 tokens por peticion en el preset gfx1150 y 1.048.576 nativos.
-- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto y razonamiento con modo "thinking" configurable (activado por defecto, con niveles `reasoning_effort` de `none` a `max`).
+- Entrada de imagenes (image-text-to-text) mediante proyector `mmproj-F16.gguf` y partes `image_url` al estilo OpenAI.
+- Tool calling / function calling con esquema OpenAI (`tools` y `tool_calls`), validado en escenarios multi-turno de agente.
+- Razonamiento multi-paso y uso de agentes (gate `agent` superado con thinking activado y desactivado).
+- Decodificacion especulativa DFlash integrada y activada por defecto (profundidad 7).
+- Servidor HTTP con API compatible con OpenAI, hasta 4 peticiones concurrentes y 65.536 tokens de contexto por peticion.
+- Muestreo configurable: `temperature`, `top_p`, `top_k`, `seed`.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en portatil con GPU AMD integrada: el paquete arranca con `loom-serve` sobre Radeon 890M y sirve un endpoint OpenAI-compatible, adecuado para prototipos sin GPU dedicada.
-- Procesamiento de documentos largos: con 65.536 tokens por peticion en el preset gfx1150 y 705-813 tok/s de prefill en documentos de 1k a 32k, permite resumir o consultar contratos, informes o codebases extensos en local.
-- Analisis de imagenes con texto asociado: al ser un modelo image-text-to-text, puede describir capturas, diagramas o documentos escaneados y responder preguntas sobre ellos.
-- Evaluacion de motores de inferencia: las tablas comparativas frente a llama.cpp ROCm b1394 sirven para decidir entre Loom y llama.cpp en hardware gfx1150 con las mismas condiciones.
-- Servicio multiusuario ligero: 4 flujos paralelos con 41,8 tok/s agregados cubren un pequeno equipo interno o un entorno de pruebas con varias sesiones simultaneas.
-- Razonamiento con modo thinking desactivable: el parametro `enable_thinking` permite alternar entre respuestas rapidas y respuestas con etiquetas think segun la latencia requerida.
-- Despliegue reproducible en CI: los archivos `.loom` son identicos en todas las GPU y el preset se selecciona en `model.json`, lo que facilita fijar versiones de motor (`hrx-loom==0.3.0`) y pesos.
+- **Asistente local en portatil con APU AMD**: el paquete esta disenado para ejecutarse en Ryzen AI 9 HX 375 (Radeon 890M) o Ryzen 9 7940HS (Radeon 780M) con 32 GB de RAM, ofreciendo 20-28 tokens/s de decodificacion y 632-812 tokens/s de prefill, suficiente para un asistente conversacional interactivo sin GPU dedicada.
+- **Analisis de imagenes en local**: con el proyector `mmproj-F16.gguf` y el pipeline image-text-to-text, se puede enviar una imagen via `image_url` y obtener descripcion, extraccion de texto o respuesta a preguntas sobre ella, sin enviar datos a la nube.
+- **Agentes con tool calling**: la API OpenAI con `tools`/`tool_calls` y el gate `agent` validado permiten integrar el modelo en flujos de agente multi-turno (consulta de APIs, ejecucion de funciones) en entornos locales.
+- **Procesamiento de documentos largos**: con 65.536 tokens de contexto por peticion y un prefill de 706-812 tokens/s en documentos de 1k a 32k, es adecuado para resumir o consultar documentos extensos en un solo paso.
+- **Servicio concurrente de baja escala**: el soporte de 4 peticiones concurrentes con 41,8-42,1 tokens/s agregados permite atender a un pequeno equipo o a un pipeline de tareas paralelas desde una sola maquina.
+- **Desarrollo y evaluacion de motores de inferencia**: al incluir programas Loom, `REPORT.md` e `info.json` con todas las mediciones y comandos, sirve como referencia reproducible para comparar Loom frente a llama.cpp ROCm en el mismo GGUF.
+- **Prototipado de asistentes con razonamiento configurable**: el control de `reasoning_effort` y la posibilidad de desactivar el modo thinking permiten ajustar latencia y calidad segun la tarea (rapido para chat, profundo para problemas complejos).
 
 ## Benchmarks y rendimiento
 
-Datos medidos el 2026-12-14 en AMD Ryzen AI 9 HX 375 con Radeon 890M (gfx1150), 32 GB LPDDR5X-7500, Ubuntu 26.04.1, frente a llama.cpp ROCm `llamacpp-rocm/b1394` con el mismo GGUF. Medianas de 3 sesiones.
+Rendimiento medido en tokens por segundo (mediana de 3 sesiones) frente a llama.cpp ROCm b1394 con el mismo GGUF y los mismos prompts. Ambos motores usan DSpark para draft en flujo unico (Loom profundidad 7, llama.cpp profundidad 3). La cifra de 4 flujos de llama.cpp es sin draft.
 
-| Metrica | Loom | Margen vs mejor llama.cpp | % del roofline |
-|---|---|---|---|
-| Decode tok/s, prompt corto | 27,2 | +172 % | 36 % |
-| Decode tok/s, contexto 2k | 22,7 | +53 % | 32 % |
-| Decode tok/s, contexto 32k | 19,8 | +89 % | 32 % |
-| Prefill tok/s, documento 1k | 807,1 | +349 % | 15 % |
-| Prefill tok/s, documento 2k | 813,6 | +332 % | 16 % |
-| Prefill tok/s, documento 8k | 811,7 | +341 % | 17 % |
-| Prefill tok/s, documento 16k | 788,6 | +394 % | 17 % |
-| Prefill tok/s, documento 32k | 705,5 | +564 % | 16 % |
-| 4 flujos, decode agregado tok/s | 41,8 | +84 % | 5 % |
-| Tokens borrador aceptados (1 flujo) | 78 % | n/a | n/a |
+| Metrica | 890M Loom | 890M llama.cpp | 780M Loom | 780M llama.cpp |
+|---|---|---|---|---|
+| Decode, prompt corto | 27,2 | 10,0 | 28,2 | 12,1 |
+| Decode tras 2k de contexto | 22,7 | 14,8 | 24,1 | 16,4 |
+| Decode tras 32k de contexto | 19,8 | 10,5 | 20,4 | 10,0 |
+| Prefill, documento de 1k | 807 | 180 | 700 | 178 |
+| Prefill, documento de 8k | 812 | 184 | 725 | 181 |
+| Prefill, documento de 32k | 706 | 106 | 632 | 86 |
+| 4 flujos, decode agregado | 41,8 | 22,7 | 42,1 | 26,5 |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Equipos de prueba: Radeon 890M en Ryzen AI 9 HX 375 con 32 GB LPDDR5X-7500; Radeon 780M en Ryzen 9 7940HS con 32 GB DDR5-5600. Ubuntu 26.04, Linux 7.0, hrx-loom 0.3.0, medido el 2026-12-14. En la 780M, la ejecucion de llama.cpp con draft y 4 flujos provoco un cierre de la GPU, por lo que se muestra la cifra sin draft.
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no se indica un valor de VRAM dedicada; el paquete usa memoria de sistema via GTT. El preset de ejemplo fija `--memory_bytes=25000000000` (unos 23,3 GiB), lo que exige un GTT de al menos 24 GiB.
-- Memoria del sistema: 32 GB de RAM como minimo practico para el preset documentado; se configura con `sudo amd-ttm --set 24` y reinicio.
-- GPU objetivo: AMD Radeon 890M Graphics (gfx1150), integrada en Ryzen AI 9 HX 375. Los archivos del paquete son los mismos en cualquier GPU, pero solo hay mediciones para gfx1150.
-- GPU consumer: si cabe en iGPU AMD Radeon 890M; no hay datos para NVIDIA ni para GPU dedicadas AMD.
-- Despliegue: `pipx install "hrx-loom[hf]==0.3.0"`, `loom-fetch` para descargar el preset y `loom-serve` para servir. Alternativa medida: llama.cpp ROCm con `-ngl 99 -cram 0 -c 65536 -np 1` y borrador DSpark.
-- Slabs de memoria: `--state_slab_bytes=8mib` y `--weight_slab_bytes=64mib` en el ejemplo.
-- Latencia y throughput: 27,2 tok/s de decode en prompt corto, 19,8 tok/s con 32k de contexto, 705-813 tok/s de prefill y 41,8 tok/s agregados con 4 flujos.
+- **Memoria**: 32 GB de RAM en la maquina; el preset `chat-25gb` reserva 25 GB (`--memory_bytes=25000000000`) y sirve hasta 65.536 tokens por peticion.
+- **GPU**: AMD Radeon 890M (gfx1150) o Radeon 780M (gfx1103), usando memoria del sistema via GTT. No se mencionan GPU dedicadas (A100, H100, RTX 4090) en la informacion disponible.
+- **Ajustes de sistema obligatorios**: subir el limite GTT a 24 GiB (`sudo amd-ttm --set 24`, paquete Ubuntu `amd-debug-tools`) y establecer `memlock unlimited` en `/etc/security/limits.d/90-memlock.conf`, con reinicio y nuevo inicio de sesion.
+- **Despliegue**: runtime Loom (`pipx install "hrx-loom[hf]==0.3.0"`), descarga con `loom-fetch` y servicio con `loom-serve`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en este paquete.
+- **Latencia y throughput**: decodificacion de 19,8-28,2 tokens/s y prefill de 632-812 tokens/s segun contexto y APU (ver tabla de benchmarks). Hasta 4 peticiones concurrentes con 41,8-42,1 tokens/s agregados.
+- **Almacenamiento**: el repo de Hugging Face ocupa 0,0 GB porque los pesos se descargan bajo demanda desde `unsloth/Inkling-2-Mini-GGUF` (commit `8078d14`).
 
 ## Comparativa con modelos similares
 
-| Aspecto | Inkling-2-Mini (Loom, gfx1150) | llama.cpp ROCm b1394 (mismo GGUF) | Inkling-2-Mini-GGUF (unsloth) |
-|---|---|---|---|
-| Formato | `.loom` + `model.json` | GGUF directo | GGUF |
-| Contexto servido | 65.536 por peticion (preset) | 65.536 (`-c 65536`) | 1.048.576 nativos |
-| Decode, prompt corto | 27,2 tok/s | ~10 tok/s (inferido del +172 %) | no disponible |
-| Prefill, 32k | 705,5 tok/s | ~106 tok/s (inferido del +564 %) | no disponible |
-| Decodificacion especulativa | DSpark, profundidad 7, 78 % aceptacion | DSpark, `--spec-draft-n-max 3` | no disponible |
-| Licencia | MIT | MIT (hereda) | MIT |
-| Hardware medido | Radeon 890M (gfx1150) | Radeon 890M (gfx1150) | no disponible |
+No se dispone de datos de modelos comparables en la informacion proporcionada. La unica comparacion disponible es de motor de inferencia, no de modelo:
 
-No hay datos publicados de otros modelos de la misma categoria en la informacion proporcionada.
+| Aspecto | Loom (este paquete) | llama.cpp ROCm b1394 |
+|---|---|---|
+| Decode, prompt corto (890M) | 27,2 tok/s | 10,0 tok/s |
+| Prefill 8k (890M) | 812 tok/s | 184 tok/s |
+| Decode 4 flujos (890M) | 41,8 tok/s | 22,7 tok/s |
+| Decodificacion especulativa | DFlash, profundidad 7 | DSpark, profundidad 3 |
+| Estabilidad en 780M con 4 flujos y draft | Correcta | Cierre de GPU |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, idiomas soportados ni calidad del modelo base; no hay evaluaciones de alucinacion.
-- El contexto efectivo en Radeon 890M queda limitado a 65.536 tokens por el preset, muy por debajo de los 1.048.576 nativos.
-- El despliegue depende de GTT: sin al menos 24 GiB de GTT el preset de ejemplo no arranca; en Linux el valor por defecto es la mitad de la RAM.
-- `completion_spin_ns=4294967295` activa espera activa y consume CPU mientras hay trabajo en GPU; las mediciones usan ese ajuste.
-- Solo hay mediciones en gfx1150 y con `hrx-loom 0.3.0`; el rendimiento en otras GPU no esta verificado.
-- Los margenes frente a llama.cpp comparan ejecuciones de jobs distintos y llama.cpp no se volvio a medir para este paquete; diferencias dentro de +-3 % se consideran empate.
-- El repositorio tiene 0 descargas y 0 likes, y un tamano de 0,0 GB en el momento de la consulta; conviene verificar la integridad de los archivos antes de usarlo en produccion.
-- Licencia MIT: permite uso comercial, pero no hay garantias ni soporte del autor.
-- La cuantizacion UD-Q4_K_XL implica perdida de precision frente a pesos sin cuantizar; no se publican metricas de degradacion.
+- La ficha no documenta sesgos conocidos del modelo base; no hay informacion al respecto.
+- No hay datos publicados de tasas de alucinacion ni de evaluaciones de calidad (MMLU, HumanEval, GSM8K, etc.).
+- Los idiomas soportados no estan disponibles; no se puede asumir cobertura multilingue.
+- La licencia MIT permite uso comercial, pero se aplica al paquete; conviene verificar la licencia del modelo base `unsloth/Inkling-2-Mini-GGUF` antes de produccion.
+- Requiere configuracion manual del sistema (GTT a 24 GiB y `memlock unlimited`) y un minimo de 32 GB de RAM; sin ello, el servicio no arranca o falla.
+- El rendimiento depende de la APU concreta: la 780M con DDR5-5600 es entre un 10 y un 15 % mas lenta que la 890M con LPDDR5X-7500 en prefill.
+- Concurrencia limitada a 4 peticiones simultaneas; no es adecuado para cargas de alta concurrencia.
+- Los gates `kernel_tests`, `kl` y `logits` no se ejecutaron, por lo que la validacion numerica frente a la implementacion de referencia es parcial.
+- Los pesos no se incluyen en el repositorio: dependen de la disponibilidad del repo `unsloth/Inkling-2-Mini-GGUF` en el commit fijado.
+- El paquete esta atado a una version concreta del runtime (`hrx-loom 0.3.0`) y a Linux (Ubuntu 26.04, kernel 7.0 en las pruebas).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/loom-fun/Inkling-2-Mini-Loom-780M-890M
-- Modelo base GGUF: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Motor Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
-- Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
-- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Borrador DSpark: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/blob/main/dspark-Inkling-2-Mini-Q8_0.gguf
+- [Repositorio en Hugging Face: loom-fun/Inkling-2-Mini-Loom-780M-890M](https://huggingface.co/loom-fun/Inkling-2-Mini-Loom-780M-890M)
+- [Modelo base: unsloth/Inkling-2-Mini-GGUF](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF)
+- [Runtime Loom (ROCm/hrx-system)](https://github.com/ROCm/hrx-system)
+- [loom-skills](https://github.com/loom-fun/loom-skills)
+- Ficheros de evidencia incluidos en el repo: `REPORT.md`, `info.json`, `model.json`, `model.json.lock`
+
+Nota: los resultados de busqueda web devueltos corresponden a Loom (la herramienta de grabacion de video) y a la marca de ropa Loom, y no guardan relacion con este modelo; se han descartado.

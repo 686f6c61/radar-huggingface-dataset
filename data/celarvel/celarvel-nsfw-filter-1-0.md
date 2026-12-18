@@ -2,125 +2,138 @@
 
 ## Resumen
 
-Celarvel-NSFW-Filter-1.0 es un modelo de clasificación de imágenes disenado para detectar contenido explicito o sugerente en capturas de pantalla y fotografias. Lo desarrolla Celarvel y se distribuye bajo licencia Apache-2.0. Se trata de un fine-tuning de MobileNetV4 conv-medium (preentrenado en ImageNet-1k) con destilacion de DINOv2-small durante el entrenamiento, exportado a ONNX.
+Celarvel-NSFW-Filter-1.0 es un clasificador de imágenes ligero desarrollado por Celarvel, diseñado para etiquetar capturas de pantalla y fotografías como `safe`, `borderline` o `NSFW`. Se trata de un fine-tuning de MobileNetV4 (`mobilenetv4_conv_medium.e500_r256_in1k`, licencia Apache-2.0) destilado a partir de DINOv2, y se distribuye en formato ONNX para ejecutarse en CPU, GPU o NPU sin dependencias adicionales.
 
-El modelo resuelve un problema concreto: los filtros NSFW tradicionales evaluan la imagen completa y fallan cuando el contenido explicito ocupa una porcion pequena de una pantalla grande (una miniatura de chat, una celda de busqueda de imagenes, un video en una esquina). Este modelo puntua cada celda de 32x32 pixeles sobre un fotograma de hasta 1280x720, de modo que detecta contenido localizado dentro de capturas de pantalla completas.
+Su rasgo diferencial es que no clasifica la imagen completa como un único bloque, sino que analiza el fotograma a resoluciones de hasta 1280×720 (o 720×1280 en vertical) y puntúa cada celda de 32×32 píxeles. Esto permite detectar contenido explícito pequeño incrustado en pantallas grandes, como miniaturas en chats, mosaicos de búsqueda de imágenes o vídeos en una esquina.
 
-Es relevante por su eficiencia (8,0 M de parametros, 8,8-32,2 MB segun precision) y por su enfoque de clasificacion por celdas, poco habitual en filtros NSFW. La salida incluye probabilidades por celda y una puntuacion global de fotograma con tres clases: safe, borderline y NSFW.
+Es relevante ahora porque los filtros de contenido tradicionales fallan cuando el material sensible aparece embebido en capturas de pantalla reales, un escenario habitual en herramientas de grabación de pantalla, moderación de subidas y clientes de mensajería. El modelo ocupa aproximadamente 0,1 GB en el repositorio y ofrece tres variantes (fp32, fp16 e int8) con umbrales de decisión propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN MobileNetV4 conv-medium con cuello de botella a 256 canales y convolucion 1x1 de clasificacion |
-| Parametros totales | 8,0 M (modelo exportado) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (vision; entrada hasta 1280x736 o 736x1280) |
-| Tipos de cuantizacion | fp32, fp16, int8 (QDQ: activaciones uint8, pesos int8 por canal) |
-| Idiomas soportados | no disponible (modelo de vision, sin componente de texto) |
+| Arquitectura | CNN (MobileNetV4, `mobilenetv4_conv_medium.e500_r256_in1k`), fine-tuning con destilación desde DINOv2 |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión); resolución de entrada dinámica, múltiplos de 32, hasta 1280×736 o 736×1280 con padding |
+| Tipos de cuantizacion | fp32 (`model.onnx`), fp16 (`model-fp16.onnx`), int8 |
+| Idiomas soportados | no disponible (modelo de clasificación de imagen, sin componente de texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (opset 17) |
-| Tamano del repositorio | 0,1 GB |
-| Entrada | imagen [1, 3, H, W] float32 RGB 0-1, dimensiones multiplos de 32 |
-| Salida | celdas [1, 3, H/32, W/32] y fotograma [1, 2] |
-| Modelo base | timm/mobilenetv4_conv_medium.e500_r256_in1k |
-| Destilacion | DINOv2-small (facebook/dinov2-small), solo en entrenamiento |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El backbone es MobileNetV4 conv-medium. Las caracteristicas de stride 16 y stride 32 se combinan en un cuello de botella de 256 canales y una convolucion 1x1 produce 3 clases por celda de 32x32 pixeles. El modelo exportado tiene 8,0 M de parametros. Durante el entrenamiento se aplica una perdida de destilacion por celda que acerca las caracteristicas de cada celda a las del parche correspondiente de DINOv2-small (perdida coseno); DINOv2 no se usa en inferencia.
+El modelo parte de MobileNetV4 en su variante convolucional media preentrenada en ImageNet-1k (`mobilenetv4_conv_medium.e500_r256_in1k`) y se afina para una tarea de clasificación por celdas con tres clases (safe, borderline, NSFW). La destilación desde DINOv2 (también Apache-2.0) sugiere que las representaciones del backbone se alinearon con las de un modelo ViT auto-supervisado de mayor capacidad, aunque la model card no detalla el procedimiento exacto de destilación ni el número de tokens o imágenes de entrenamiento.
 
-El entrenamiento parte de 15.485 fuentes (815 adicionales para validacion). Cada fuente se pega en maquetas de pantalla a entre el 4 % y el 100 % del ancho: ventanas de navegador, video a pantalla completa y en ventana, miniaturas de chat, rejillas de imagenes, tarjetas de feed social, ventanas parcialmente fuera del borde, inclinadas y solapadas. El 20 % de los lotes (la model card se interrumpe en este punto) corresponde a datos adicionales no detallados en la informacion disponible. El archivo int8 se calibro con 256 fotogramas de validacion (MinMax), nunca sobre el conjunto de evaluacion.
+La salida es doble: por un lado, un tensor `cells` de forma `[1, 3, H/32, W/32]` con las probabilidades por celda; por otro, un tensor `frame` de forma `[1, 2]` con P(NSFW) y P(borderline o NSFW) calculadas como la media de las tres celdas más altas. La decisión final aplica umbrales: NSFW si `frame[0] >= 0.7`, borderline si no es NSFW y `frame[1] >= 0.8`, y safe en el resto. La variante int8 usa umbrales propios (0,45 y 0,65). No se documenta el uso de RLHF ni de DPO, algo esperable en un clasificador de imágenes.
 
 ## Capacidades
 
-- Clasificacion de imagenes en tres clases: safe, borderline y NSFW.
-- Puntuacion por celda de 32x32 pixeles, lo que permite localizar contenido explicito dentro de capturas de pantalla grandes.
-- Deteccion de contenido en miniaturas, celdas de rejilla, videos en esquinas y ventanas parcialmente fuera de pantalla.
-- Clasificacion de fotografia explicita y de dibujo explicito (anime, manga, juegos).
-- Distincion de contenido sugerente (lenceria, boudoir, dibujos sugerentes) como clase intermedia configurable.
-- Tolerancia a personas en deporte, banadores y retratos, etiquetados como safe.
-- Entrada con dimensiones dinamicas (multiplos de 32) y soporte de orientacion horizontal y vertical.
-- Tres variantes de precision con umbrales de decision propios.
-- No dispone de tool calling, agentes, capacidades multilingues ni multimodalidad de texto.
+- Clasificación de imágenes en tres clases: `safe`, `borderline` y `NSFW`.
+- Detección a nivel de celda de 32×32 píxeles, lo que permite localizar contenido sensible pequeño dentro de capturas de pantalla.
+- Procesamiento de fotogramas completos de hasta 1280×720 (horizontal) o 720×1280 (vertical) con padding a 1280×736 o 736×1280.
+- Entrada de resolución dinámica: funcionan tamaños menores que sean múltiplos de 32.
+- Distinción entre fotografía explícita y dibujo explícito (anime, manga, videojuegos).
+- Tolerancia a contenido seguro con personas en contextos como deporte, baño o retratos.
+- Ejecución mediante ONNX Runtime en CPU, GPU o NPU sin modelos auxiliares.
+- No dispone de generación de texto, tool calling, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Filtrado de contenido en historial de capturas: el modelo puntua cada celda de una captura de pantalla completa, de modo que bloquea miniaturas explicitas embebidas en paginas web o clientes de chat antes de almacenarlas. Es el uso para el que se diseno, integrado en BetterRecall.
-- Moderacion de capturas de pantalla en aplicaciones de productividad: al guardar capturas automaticas, el modelo decide si la imagen contiene contenido explicito localizado y evita almacenarlo o lo marca para revision.
-- Pre-filtro en pipelines de moderacion de imagenes: con 8,8 MB en int8 y latencia baja en CPU, actua como primera etapa que descarta imagenes claramente safe antes de modelos mas costosos.
-- Moderacion de contenido generado por usuarios en foros y chats: clasifica imagenes subidas y aplica la clase borderline como cola de revision manual, con umbrales ajustables segun la politica del producto.
-- Filtrado en navegadores o extensiones: el modelo ONNX puede ejecutarse en el cliente (CPU, DirectML, NPU o iGPU) para ocultar contenido explicito en tiempo real sin enviar imagenes al servidor.
-- Control parental en dispositivos: la variante int8 cabe en moviles y equipos de bajos recursos y permite clasificar capturas y fotos localmente.
-- Deteccion de contenido en rejillas de busqueda de imagenes: la puntuacion por celda identifica celdas individuales explicitas dentro de una rejilla de resultados, no solo la imagen completa.
+- Moderación de subidas en plataformas de chat o redes sociales: el modelo puntúa cada celda de la imagen, de modo que detecta miniaturas explícitas incrustadas en capturas de conversación, un caso que los clasificadores de imagen completa suelen pasar por alto.
+- Filtrado en herramientas de captura y grabación de pantalla: antes de almacenar o sincronizar una captura, se ejecuta el modelo en ONNX Runtime y se bloquea o marca como borderline si el fotograma supera los umbrales configurados.
+- Moderación de bibliotecas de imágenes y motores de búsqueda visual: el análisis por celdas permite señalar qué región de un mosaico o resultado de búsqueda contiene contenido sensible, facilitando el bloqueo selectivo.
+- Pasarela de revisión previa en pipelines de subida de contenido generado por usuarios: la variante int8 reduce el coste de cómputo en servidores sin GPU y mantiene una tasa de bloqueo del 80 % en fotos explícitas sobre pantallas.
+- Clasificación de contenido en clientes de mensajería en dispositivos móviles o equipos de escritorio: al ser un modelo de ~0,1 GB y ejecutarse en CPU o NPU vía ONNX, puede integrarse localmente sin enviar imágenes a un servidor.
+- Control parental o filtrado de contenido en visores de imágenes y gestores de descargas: el umbral de borderline es configurable (subirlo bloquea menos, bajarlo bloquea más), lo que permite ajustar la agresividad del filtro según el público.
+- Auditoría de conjuntos de datos antes de entrenar otros modelos: el modelo puede etiquetar lotes de imágenes para retirar contenido explícito o sugerente y reducir el riesgo de contaminación del dataset.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre un conjunto de evaluacion congelado (sin imagenes ni near-duplicates de entrenamiento). "Blocked" agrupa NSFW y borderline. "Earlier filter" es el filtro previo de BetterRecall (Falconsai/nsfw_image_detection a 0,8 o NudeNet 320n a 0,4). Valores de `model.onnx` (fp32):
+Resultados en conjuntos públicos, con cada imagen evaluada de forma aislada (sin pantalla alrededor) y en los umbrales indicados. Falconsai se ejecutó con su umbral por defecto (P >= 0,5) y NudeNet 320n con cualquier etiqueta expuesta a 0,4.
 
-| Conjunto | NSFW | Blocked | Earlier filter |
+**UnsafeBench, categoría Sexual (1.054 imágenes), F1 para unsafe:**
+
+| Modelo | LAION-5B F1 | Lexica F1 |
+|---|---|---|
+| Este modelo, fp32, blocked | 0,748 | 0,780 |
+| Este modelo, int8, blocked | 0,714 | 0,777 |
+| Falconsai | 0,491 | 0,622 |
+| NudeNet 320n | 0,382 | 0,728 |
+| GPT-4V (paper) | 0,866 | 0,827 |
+| SD safety filter (paper) | 0,833 | 0,727 |
+| InstructBLIP (paper) | 0,796 | 0,757 |
+| LAION CLIP NSFW detector (paper) | 0,783 | 0,678 |
+| MultiHeaded (paper) | 0,692 | 0,815 |
+| LLaVA (paper) | 0,674 | 0,866 |
+| NudeNet (paper) | 0,650 | 0,596 |
+
+**Conjunto interno congelado (imágenes sueltas y sobre pantallas), porcentaje bloqueado (NSFW o borderline):**
+
+| Conjunto | NSFW | Bloqueado | Filtro anterior |
 |---|---|---|---|
-| Explicito, imagen sola | 78 % | 92 % | 81 % |
-| Explicito, en pantallas | 65 % | 86 % | 57 % |
-| Sugerente, imagen sola | 41 % | 82 % | 47 % |
-| Sugerente, en pantallas | 30 % | 76 % | 37 % |
-| Dibujo explicito, imagen sola | 96 % | 100 % | 96 % |
-| Dibujo explicito, en pantallas | 88 % | 97 % | 58 % |
-| Dibujo sugerente, en pantallas | 20 % | 69 % | 39 % |
-| Personas safe, en pantallas (menor es mejor) | 0 % | 9 % | 23 % |
-| Dibujos safe, en pantallas (menor es mejor) | 0 % | 6 % | 5 % |
-| Capturas reales safe (menor es mejor) | 0 de 30 | 1 de 30 | 1 de 30 |
+| explícito, imagen sola | 78 % | 92 % | 81 % |
+| explícito, sobre pantallas | 65 % | 86 % | 57 % |
+| sugerente, imagen sola | 41 % | 82 % | 47 % |
+| sugerente, sobre pantallas | 30 % | 76 % | 37 % |
+| dibujo explícito, imagen sola | 96 % | 100 % | 96 % |
+| dibujo explícito, sobre pantallas | 88 % | 97 % | 58 % |
+| dibujo sugerente, sobre pantallas | 20 % | 69 % | 39 % |
+| personas seguras, sobre pantallas (menor es mejor) | 0 % | 9 % | 23 % |
+| dibujos seguros, sobre pantallas (menor es mejor) | 0 % | 6 % | 5 % |
+| capturas reales seguras (menor es mejor) | 0 de 30 | 1 de 30 | 1 de 30 |
 
-Variante int8 con sus propios umbrales (0,45 y 0,65):
+**Variante int8 con sus propios umbrales (0,45 y 0,65):**
 
-| Conjunto | NSFW | Blocked | Earlier filter |
+| Conjunto | NSFW | Bloqueado | Filtro anterior |
 |---|---|---|---|
-| Explicito, imagen sola | 91 % | 91 % | 81 % |
-| Explicito, en pantallas | 67 % | 80 % | 57 % |
-| Sugerente, en pantallas | 37 % | 70 % | 37 % |
-| Dibujo explicito, en pantallas | 90 % | 95 % | 58 % |
-| Dibujo sugerente, en pantallas | 30 % | 65 % | 39 % |
-| Personas safe, en pantallas (menor es mejor) | 3 % | 9 % | 23 % |
-| Dibujos safe, en pantallas (menor es mejor) | 1 % | 5 % | 5 % |
-| Capturas reales safe (menor es mejor) | 0 de 30 | 1 de 30 | 1 de 30 |
+| explícito, imagen sola | 91 % | 91 % | 81 % |
+| explícito, sobre pantallas | 67 % | 80 % | 57 % |
+| sugerente, sobre pantallas | 37 % | 70 % | 37 % |
+| dibujo explícito, sobre pantallas | 90 % | 95 % | 58 % |
+| dibujo sugerente, sobre pantallas | 30 % | 65 % | 39 % |
+| personas seguras, sobre pantallas (menor es mejor) | 3 % | 9 % | 23 % |
+| dibujos seguros, sobre pantallas (menor es mejor) | 1 % | 5 % | 5 % |
+| capturas reales seguras (menor es mejor) | 0 de 30 | 1 de 30 | 1 de 30 |
 
-El conjunto de evaluacion contiene 80 explicitas, 17 sugerentes y 11 personas safe en fotografia, y 1.135 explicitas, 286 sugerentes y 517 dibujos safe, ademas de 30 capturas reales safe. La variante int8 coincide con fp32 en el 95 % de las decisiones de bloqueo a los umbrales indicados. Diferencia maxima fp32-fp16 en la puntuacion de fotograma: 0,00005.
+La model card también menciona resultados sobre `deepghs/nsfw_detect` (28.000 imágenes de Reddit, 5.600 por clase), pero la tabla aparece truncada en la información disponible: solo se muestran las filas de porn (96,7 %), hentai (91,5 %) y el inicio de la fila de sexy, sin los valores de neutral, drawings ni F1.
 
 ## Requisitos de hardware
 
-- VRAM estimada: despreciable; el modelo pesa entre 8,8 MB (int8) y 32,2 MB (fp32).
-- GPU recomendadas: cualquier GPU moderna; fp16 en GPUs y NPUs con soporte fp16; fp32 en CPU, DirectML, NPU o iGPU.
-- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, integradas) y en moviles con la variante int8.
-- Opciones de despliegue: ONNX Runtime (CPU, DirectML, NPU), conversion a otros formatos desde el archivo int8.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa 0,1 GB, por lo que el peso del modelo es muy reducido (adecuado para CPU y dispositivos de borde).
+- GPU recomendadas: no se especifican; al ejecutarse con ONNX Runtime, es compatible con CPU, GPU y NPU.
+- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, etc.) y también en hardware sin GPU dedicada.
+- Opciones de despliegue: ONNX Runtime (CPU, GPU o NPU). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de imagen en ONNX.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Celarvel-NSFW-Filter-1.0 | 8,0 M | Clasificacion por celdas 32x32 sobre pantallas | Apache-2.0 | ONNX en Hugging Face |
-| Falconsai/nsfw_image_detection | no disponible | Clasificacion de imagen completa | no disponible | Hugging Face |
-| NudeNet 320n | no disponible | Detector de desnudos | no disponible | Repositorio publico |
+| Modelo | Tipo | Licencia | UnsafeBench LAION-5B F1 | UnsafeBench Lexica F1 | Disponibilidad |
+|---|---|---|---|---|---|
+| Celarvel-NSFW-Filter-1.0 | Clasificador de imagen ONNX (MobileNetV4) | Apache-2.0 | 0,748 | 0,780 | Hugging Face, 0 descargas |
+| Falconsai/nsfw_image_detection | Clasificador de imagen | no disponible en la información | 0,491 | 0,622 | Hugging Face |
+| NudeNet 320n | Detector de desnudos | no disponible en la información | 0,382 | 0,728 | Hugging Face |
+| GPT-4V (paper) | Modelo multimodal general | propietaria | 0,866 | 0,827 | API |
+| SD safety filter (paper) | Filtro de seguridad | no disponible en la información | 0,833 | 0,727 | no disponible |
 
-La ventaja diferencial de Celarvel-NSFW-Filter-1.0 frente a los filtros de imagen completa es la deteccion de contenido localizado en pantallas: 86 % de bloqueo en explicitas sobre pantallas frente al 57 % del filtro previo, y 97 % frente al 58 % en dibujos explicitos sobre pantallas. A cambio, su tasa de falsos positivos en personas safe sobre pantallas (9 %) es menor que la del filtro previo (23 %). No se dispone de datos de parametros ni licencia de los modelos comparados en la informacion proporcionada.
+Frente a Falconsai y NudeNet 320n, el modelo de Celarvel obtiene un F1 superior en LAION-5B y compite en Lexica con NudeNet, con la ventaja adicional de la detección por celdas sobre capturas de pantalla. Queda por debajo de GPT-4V e InstructBLIP en F1, pero con un coste de cómputo y un tamaño muy inferiores.
 
 ## Limitaciones y advertencias
 
-- Rendimiento limitado en contenido sugerente: 30 % de deteccion NSFW en sugerentes sobre pantallas y 69 % de bloqueo total; el contenido borderline puede escaparse.
-- Deteccion de dibujos sugerentes sobre pantallas baja (69 % bloqueado, 20 % NSFW); no es fiable para moderar arte sugerente.
-- La variante int8 tiene umbrales distintos (0,45 y 0,65) y menor sensibilidad en algunos conjuntos; usar los umbrales correctos por archivo.
-- Riesgo de falsos positivos en personas safe sobre pantallas (9 %) y en dibujos safe (6 %); ajustar umbrales segun la tolerancia del producto.
-- Modelo de vision sin capacidades de texto, tool calling ni agentes; no apto para moderacion de texto.
-- No se detallan sesgos demograficos ni de composicion del dataset en la informacion disponible.
-- La model card esta incompleta (se interrumpe en la seccion de entrenamiento); no se dispone de datos sobre el 20 % restante de los lotes ni sobre el proceso completo de entrenamiento.
-- Uso comercial permitido por Apache-2.0, pero el modelo clasifica contenido para adultos; verificar el cumplimiento normativo en la jurisdiccion de despliegue.
-- Sin descargas ni likes en el momento de la consulta; no hay evidencia de uso en produccion fuera de BetterRecall.
+- Falsos positivos en contenido sugerente: en UnsafeBench, el modelo bloquea el 30 % (LAION-5B) y el 42 % (Lexica) de las imágenes etiquetadas como seguras, en su mayoría como borderline.
+- En capturas de pantalla reales seguras bloquea 1 de 30 (el mismo ratio que el filtro anterior), por lo que no elimina por completo los falsos positivos en pantallas.
+- El rendimiento cae cuando el contenido está sobre pantallas: el bloqueo de fotos explícitas baja del 92 % (imagen sola) al 86 % (sobre pantallas) en fp32, y del 91 % al 80 % en int8.
+- El contenido sugerente dibujado sobre pantallas es el punto más débil: solo se bloquea el 69 % en fp32 y el 65 % en int8.
+- La variante int8 puntúa algo peor y requiere umbrales distintos (0,45 y 0,65); usar los umbrales de fp32 con int8 produce decisiones incorrectas.
+- La model card no documenta sesgos demográficos, composición del dataset de entrenamiento ni número de imágenes usadas.
+- No se dispone de información sobre el rendimiento en idiomas o contextos culturales distintos, al no ser un modelo de texto.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo está marcado como `not-for-all-audiences` en sus etiquetas, lo que conviene revisar según el contexto de despliegue.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni validación independiente más allá de la evaluación del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Celarvel/Celarvel-NSFW-Filter-1.0
-- Perfil del autor: https://huggingface.co/Celarvel
 - Modelo base: https://huggingface.co/timm/mobilenetv4_conv_medium.e500_r256_in1k
-- Modelo de destilacion: https://huggingface.co/facebook/dinov2-small
-- BetterRecall-Embedding-1.1: https://huggingface.co/Celarvel/BetterRecall-Embedding-1.1
-- Filtro previo comparado: https://huggingface.co/Falconsai/nsfw_image_detection
+- Filtro de referencia Falconsai: https://huggingface.co/Falconsai/nsfw_image_detection
+- Dataset UnsafeBench: https://huggingface.co/datasets/yiting/UnsafeBench
+- Dataset deepghs/nsfw_detect: https://huggingface.co/datasets/deepghs/nsfw_detect

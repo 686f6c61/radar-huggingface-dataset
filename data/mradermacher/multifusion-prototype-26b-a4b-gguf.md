@@ -2,47 +2,49 @@
 
 ## Resumen
 
-MultiFusion-Prototype-26B-A4B-GGUF es una colección de cuantizaciones en formato GGUF del modelo MultiFusion-Prototype-26B-A4B, publicadas por el usuario mradermacher. El modelo original pertenece a EldritchLabs y, por su nomenclatura (26B-A4B), se trata de un modelo de arquitectura MoE con aproximadamente 26 000 millones de parámetros totales y unos 4 000 millones activos por token, aunque el autor no publica detalles adicionales en esta ficha.
+MultiFusion-Prototype-26B-A4B-GGUF es la version cuantizada en formato GGUF del modelo EldritchLabs/MultiFusion-Prototype-26B-A4B, un modelo de lenguaje de arquitectura Mixture of Experts (MoE) de aproximadamente 26.000 millones de parametros totales con unos 4.000 millones de parametros activos por token. Lo publica el usuario mradermacher, conocido por generar cuantizaciones GGUF de modelos abiertos para su uso en llama.cpp y entornos de inferencia local. El modelo base procede de EldritchLabs y esta orientado a generacion creativa, escritura de ficcion, roleplay y narrativa de genero.
 
-El repositorio no incluye model card descriptiva más allá de una nota que indica que los archivos son cuantizaciones estáticas del modelo base alojado en EldritchLabs. Esto significa que la información sobre arquitectura interna, datos de entrenamiento, idiomas, licencia y capacidades no está disponible en la fuente consultada.
-
-Su relevancia práctica radica en que facilita el despliegue del modelo original en entornos con recursos limitados mediante cuantizaciones de 2 a 8 bits, incluyendo formatos como Q2_K, Q3_K, Q4_K_M, Q5_K_M, Q6_K, Q8_0, IQ4_XS y F16, listos para su uso con llama.cpp y derivados.
+El modelo resuelve el problema de ejecutar un modelo MoE de 26B en hardware de consumo mediante cuantizacion GGUF, ofreciendo desde Q2_K (10,9 GB) hasta Q8_0 (27,7 GB). Su relevancia actual radica en que combina la eficiencia de un MoE con parametros activos reducidos (A4B) y una orientacion explicita a escritura creativa sin censura, con etiquetas que mencionan gemma y gemma4 como base arquitectonica y mergekit como tecnica de fusion. La licencia es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (inferida de la nomenclatura 26B-A4B; no confirmada en la model card) |
-| Parametros totales | 26B (segun el nombre del repositorio) |
-| Parametros activos | 4B (segun el nombre del repositorio) |
+| Arquitectura | Mixture of Experts (MoE), etiquetada como merge de tipo gemma/gemma4 con mergekit |
+| Parametros totales | 25.971.339.550 (~26B) |
+| Parametros activos | ~4B (segun el sufijo A4B del nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (y variantes i1/imatrix en repo separado) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (modelo base en transformers/safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La model card del repositorio GGUF no describe la arquitectura interna del modelo original. Por el identificador "26B-A4B" cabe inferir una arquitectura de mezcla de expertos (MoE) con 26 000 millones de parámetros totales y 4 000 millones activos por token, patrón habitual en modelos tipo DeepSeek-MoE o Qwen-MoE, pero esta inferencia no está confirmada por documentación oficial en la información proporcionada.
+El modelo es un Mixture of Experts derivado de una fusion (merge) realizada con mergekit, segun las etiquetas de la model card (merge, mergekit, mergekit-exp, moe, moe_della, dense, della). La nomenclatura sugiere una arquitectura de tipo Gemma/Gemma4 con mezcla de expertos y aproximadamente 4.000 millones de parametros activos sobre un total de unos 26.000 millones. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas concretas (atención lineal, decodificación especulativa, etc.). Toda esa información debería consultarse en el repositorio original de EldritchLabs.
+La model card no documenta innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La cuantizacion GGUF la realiza mradermacher mediante conversion desde el checkpoint Hugging Face original, con cuantizaciones estaticas y una version adicional con imatrix/weighted quants publicada en un repositorio aparte.
 
 ## Capacidades
 
-- Generación de texto en formato GGUF compatible con llama.cpp.
-- Se desconoce si soporta razonamiento explícito, modo thinking, tool calling o function calling.
-- No hay información sobre capacidades multilingües.
-- No hay información sobre visión, audio u otras modalidades.
-- El tamaño MoE inferido (26B totales, 4B activos) sugiere un equilibrio entre capacidad y coste de inferencia, pero no se documentan capacidades específicas.
+- Generacion de texto y escritura creativa en generos muy diversos: ficcion, terror, romance, ciencia ficcion, suspense y escritura oscura.
+- Roleplay y conversacion multi-turno orientada a personajes.
+- Generacion de tramas, subtramas y continuacion de escenas.
+- Escritura vivida y prosa detallada (etiquetas vivid writing, vivid prosing).
+- Modelo sin censura (uncensored) con soporte de lenguaje soez (swearing).
+- Capacidades conversacionales generales.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidad multilingue limitada al ingles segun los metadatos.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar un modelo de ~26B en GPUs de consumo con 24 GB de VRAM (por ejemplo RTX 4090) usando llama.cpp, aprovechando que solo ~4B parámetros están activos por token.
-- Servidores con VRAM limitada: las variantes Q3_K_M o Q2_K reducen el peso a la mitad o menos, útiles cuando el presupuesto de memoria es reducido y se acepta cierta pérdida de calidad.
-- Integración en pipelines de inferencia con Ollama o llama.cpp: el formato GGUF permite cargar el modelo directamente en herramientas estándar sin conversión adicional.
-- Experimentación en investigación: útil para comparar el comportamiento de un MoE de 26B/4B activos frente a modelos densos del mismo tamaño efectivo.
-- Prototipado de aplicaciones de chat o generación de texto en entornos sin acceso a APIs en la nube.
-- Evaluación de cuantizaciones: el repositorio ofrece el mismo modelo en 12 niveles de cuantización, lo que permite medir el impacto de la compresión en la calidad de salida.
+- Escritura de ficcion asistida: el modelo puede generar capitulos, dialogos y descripciones detalladas en generos como terror o ciencia ficcion, aprovechando su orientacion explicita a prosa vivida y narrativa de genero.
+- Roleplay conversacional: adecuado para bots de personajes y plataformas de roleplay por su entrenamiento orientado a RP, conversacion multi-turno y ausencia de censura en el contenido.
+- Generacion de tramas y subtramas: util para guionistas y escritores que necesitan brainstorming estructurado de argumentos, conflictos y arcos narrativos.
+- Continuacion de escenas: puede retomar un texto existente y continuarlo manteniendo tono y estilo, gracias a su enfoque en scene continue.
+- Prototipado local de aplicaciones creativas: al estar en GGUF y ser un MoE con ~4B activos, permite desplegar en estaciones de trabajo sin GPU de datacenter para pruebas de generacion de historias.
+- Generacion de contenido de ficcion oscura o sin filtros: para proyectos editoriales o creativos que requieren tono adulto y lenguaje explicito sin restricciones de moderacion.
+- Evaluacion comparativa de tecnicas de merge MoE: como caso de estudio de fusiones mergekit en el ecosistema abierto.
 
 ## Benchmarks y rendimiento
 
@@ -50,42 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (orientativa, según tamaño y cuantización):
-  - F16: ~52 GB (26B × 2 bytes).
-  - Q8_0: ~28 GB.
-  - Q6_K: ~22 GB.
-  - Q5_K_M: ~18 GB.
-  - Q4_K_M: ~15-16 GB.
-  - Q3_K_M: ~12-13 GB.
-  - Q2_K: ~9-10 GB.
-  - IQ4_XS: ~14 GB.
-- GPU recomendadas: A100 40/80 GB o H100 para F16 y Q8_0; RTX 4090 (24 GB) para Q4_K_M, Q5_K_M y Q6_K; RTX 3090 (24 GB) equivalente; GPUs de 12-16 GB para Q2_K y Q3_K.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantizaciones Q4_K_M o inferiores; en GPUs de 16 GB con Q3_K_M o Q2_K.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa, por lo que requerirían el modelo original en safetensors.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada segun cuantizacion (tamano de archivo GGUF): Q2_K ~10,9 GB; Q3_K_S ~12,6 GB; Q3_K_M ~13,7 GB; Q3_K_L ~14,2 GB; IQ4_XS ~14,6 GB; Q4_K_S ~16,0 GB; Q4_K_M ~17,3 GB; Q5_K_S ~18,6 GB; Q5_K_M ~19,7 GB; Q6_K ~23,3 GB; Q8_0 ~27,7 GB. A estos tamanos hay que sumar el overhead de contexto KV cache.
+- GPU recomendadas: para Q4_K_M (~17,3 GB) se necesita al menos una GPU de 24 GB (RTX 3090, RTX 4090) o reparto entre varias; Q8_0 (~27,7 GB) requiere A100 40GB, H100 o configuracion multi-GPU.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 con cuantizaciones Q4 o inferiores; en GPUs de 16 GB solo con Q2_K/Q3 y contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp y otros motores compatibles con GGUF. El modelo base en transformers puede servirse con vLLM o TGI si se dispone del checkpoint original.
+- Latencia y throughput estimados: no disponibles. Al ser un MoE con ~4B activos, se espera un rendimiento por token mas cercano a un modelo de 4B que a uno denso de 26B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MultiFusion-Prototype-26B-A4B | 26B (MoE, ~4B activos) | no disponible | no disponible | GGUF en HF |
-| Mixtral 8x7B | 46,7B (MoE, ~12,9B activos) | 32k | Apache 2.0 | safetensors y GGUF |
-| Qwen2-57B-A14B | 57B (MoE, ~14B activos) | 32k | Apache 2.0 | safetensors y GGUF |
-| DeepSeek-MoE-16B | 16,4B (MoE, ~2,8B activos) | 4k | Licencia propia | safetensors y GGUF |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| MultiFusion-Prototype-26B-A4B-GGUF | ~26B totales, ~4B activos (MoE) | no disponible | Apache-2.0 | GGUF | Orientado a ficcion y roleplay sin censura |
+| Modelos MoE tipo Mixtral 8x7B | ~47B totales, ~13B activos | 32K (segun version) | Apache-2.0 | GGUF/safetensors | Referencia MoE abierta, proposito general |
+| Modelos densos de ~27B (p. ej. familia Gemma 2 27B) | ~27B densos | 8K | Licencia propia de Gemma | GGUF/safetensors | Proposito general, mas coste por token |
 
-La comparativa se basa únicamente en el tamaño y la arquitectura inferida. No hay datos de rendimiento para MultiFusion-Prototype-26B-A4B en la información disponible.
+No se dispone de datos de rendimiento comparativo publicados para este modelo concreto, por lo que la comparativa se limita a parametros, contexto, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- No se dispone de información sobre sesgos del modelo.
-- Riesgo de alucinación: no evaluado en la documentación disponible.
-- Longitud de contexto e idiomas soportados desconocidos.
-- Licencia no especificada: no se puede confirmar si permite uso comercial. Es imprescindible consultar el repositorio original de EldritchLabs antes de usarlo en producción.
-- Las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad de salida; se recomienda Q4_K_M o superior para uso serio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicación reciente y sin validación comunitaria.
-- La información de arquitectura MoE es una inferencia a partir del nombre, no está confirmada por documentación.
+- Modelo etiquetado como uncensored y con soporte de lenguaje soez: puede generar contenido adulto, violento o sensible sin filtros, lo que exige moderacion en aplicaciones publicas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje generativos; no hay evaluaciones publicadas que lo cuantifiquen.
+- Soporte de idiomas limitado al ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- Longitud de contexto no disponible en la informacion proporcionada.
+- Es un prototipo (Prototype en el nombre) y una fusion experimental con mergekit: la estabilidad y coherencia en tareas no creativas no estan verificadas.
+- Aunque la licencia es Apache-2.0, el modelo base deriva de arquitectura Gemma; conviene revisar las condiciones de la licencia original de Gemma antes de uso comercial.
+- Las cuantizaciones de baja precision (Q2_K, Q3) degradan la calidad; para produccion se recomienda Q4_K_M o superior.
+- No se documentan capacidades de tool calling ni de agentes, por lo que no es adecuado para pipelines que dependan de function calling.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/MultiFusion-Prototype-26B-A4B-GGUF
-- Modelo original: https://huggingface.co/EldritchLabs/MultiFusion-Prototype-26B-A4B
+- Modelo base: https://huggingface.co/EldritchLabs/MultiFusion-Prototype-26B-A4B
+- Cuantizaciones i1/imatrix: https://huggingface.co/mradermacher/MultiFusion-Prototype-26B-A4B-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#MultiFusion-Prototype-26B-A4B-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

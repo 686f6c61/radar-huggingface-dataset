@@ -2,99 +2,94 @@
 
 ## Resumen
 
-Mecellem-Qwen3-1.7B-TR es un modelo de lenguaje especializado en el dominio juridico turco, desarrollado originalmente por newmindai y archivado en Hugging Face por VeriPazari. Se construye sobre Qwen3-1.7B mediante un proceso de preentrenamiento continuado (continual pre-training, CPT) de aproximadamente 225 mil millones de tokens estructurado en cuatro fases de curriculum learning, disenado para adaptar el modelo al turco juridico sin perder sus capacidades generales. La arquitectura es un transformer decoder-only de 1.700 millones de parametros con Grouped Query Attention (GQA), 28 capas y una ventana de contexto maxima de 40.960 tokens, segun la model card.
+Mecellem-Qwen3-1.7B-TR es un modelo de lenguaje decoder-only de 1.7 mil millones de parámetros especializado en turco jurídico, desarrollado originalmente por newmindai y archivado/redocumentado en turco por VeriPazarı. Parte del modelo base Qwen/Qwen3-1.7B y se ha adaptado mediante preentrenamiento continuado (continual pretraining, CPT) sobre unos 225 mil millones de tokens de textos jurídicos y oficiales en turco, con una estrategia de aprendizaje curricular en cuatro fases.
 
-El modelo aborda un problema concreto: los modelos multilingues genericos rinden por debajo de lo deseable en terminologia juridica turca, un dominio con vocabulario tecnico denso y estructuras normativas largas y complejas. El CPT con curriculum progresivo (de textos generales cortos a documentos normativos largos) logra, segun el autor, una reduccion del 36,2 % en perplejidad sobre texto juridico turco respecto al Qwen3-1.7B base. El entrenamiento se ejecuto en el supercomputador MareNostrum 5 del BSC con GPUs NVIDIA H100 de 64 GB, usando NVIDIA NeMo con Megatron-Core en precision BF16.
+El problema que resuelve es la falta de modelos abiertos con competencia real en terminología y estructuras del derecho turco (sentencias del Yargıtay y del Danıştay, tesis académicas de YÖKTEZ, normativa). Según la model card, el CPT reduce la perplejidad en textos jurídicos turcos un 36,2 % respecto al Qwen3-1.7B original, manteniendo capacidades generales de turco e inglés.
 
-Es relevante ahora porque demuestra que un modelo pequeno (1.7B) puede especializarse en un dominio vertical mediante CPT a gran escala de tokens, manteniendo licencia Apache 2.0 y un coste de inferencia contenido. Su tamano permite desplegarlo en GPUs de consumo, lo que lo hace atractivo para prototipos de asistentes juridicos en turco sin depender de infraestructura de gran escala.
+Es relevante ahora porque demuestra que un modelo pequeño (1.7B) puede especializarse con CPT a gran escala usando infraestructura pública (MareNostrum 5, H100) y publicarse con licencia Apache 2.0, lo que lo hace desplegable en hardware modesto para tareas de dominio legal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con Grouped Query Attention (GQA), SwiGLU, RoPE y RMSNorm |
-| Parametros totales | 1.700 millones (2.031.739.904 segun metadatos del Hub) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 40.960 tokens (max position embeddings) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en safetensors BF16) |
-| Idiomas soportados | Turco (tr) e ingles (en); datos adicionales de espanol, arabe, ruso y chino durante el CPT |
+| Arquitectura | Transformer decoder-only (Qwen3) con GQA, SwiGLU, RoPE y RMSNorm |
+| Parametros totales | 2.031.739.904 (1.7B nominales) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 40.960 tokens de posición máxima; entrenamiento con secuencias de 4.096 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors BF16; cuantizaciones GGUF/otros no documentadas) |
+| Idiomas soportados | tr, en (con datos adicionales de es, ar, ru, zh en el entrenamiento) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
-| Capas | 28 |
-| Hidden size | 2.048 |
-| FFN hidden size | 6.144 |
-| Cabezas de atencion | 16 |
-| Cabezas KV (GQA) | 8 |
-| Longitud de secuencia en entrenamiento | 4.096 tokens |
-| Tamano del repositorio | 4,1 GB |
+| Formato de pesos | safetensors (transformers) |
+
+Datos arquitectónicos adicionales: 28 capas transformer, hidden size 2.048, FFN hidden size 6.144, 16 cabezas de atención y 8 cabezas KV (GQA).
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen3 decoder-only: 28 capas transformer con atencion de consultas agrupadas (16 cabezas de atencion y 8 cabezas KV), SwiGLU en la FFN con tamano oculto de 6.144, normalizacion RMSNorm y codificacion posicional rotatoria (RoPE) con un maximo de 40.960 posiciones. Sobre esta base, el CPT se ejecuta en cuatro fases de curriculum learning con un total de 250.739.476.454 tokens. La fase 1 (~3,7B tokens) usa textos academicos cortos y generales con deduplicacion semantica y filtrado de calidad FineWeb para estabilizar el cambio de idioma; la fase 2 (~57B) introduce contenido juridico con terminologia especifica y replay de datos academicos; la fase 3 (~165B) se centra en textos normativos largos y estructuralmente complejos (sentencias completas, legislacion, tesis); y la fase 4 (~24,9B) consolida el conocimiento con documentos de complejidad mixta.
+El modelo hereda la arquitectura Qwen3 decoder-only: atención con grouped-query attention (16 cabezas de consulta, 8 de clave/valor), activación SwiGLU, codificación posicional RoPE y normalización RMSNorm, con 28 capas y dimensión oculta de 2.048. No es MoE ni híbrido; es un transformer denso estándar.
 
-El corpus combina fuentes juridicas turcas (Yargitay: 10,3M secuencias y ~3,43B tokens; Danistay: 151K secuencias y ~0,11B tokens; YOKTEZ: 21,1M secuencias y ~9,61B tokens tras procesamiento DocsOCR) con datos generales turcos (FineWeb2 y CulturaX, 212M secuencias y ~96,17B tokens), mas categorias adicionales de ingles, matematicas, codigo Python y contenido multilingue. El entrenamiento uso NVIDIA NeMo con Megatron-Core, optimizador Adam con schedule coseno (learning rate maximo 5e-5, minimo 5e-6), weight decay 0,01, warmup dependiente de fase (200-2.340 pasos) y precision BF16 mixta. La infraestructura fue MareNostrum 5 ACC (BSC) con nodos de 4x H100 64GB SXM, 80 nucleos CPU y 512 GB DDR5, interconexion InfiniBand de 800 Gb/s y NVLink intra-nodo; la fase 3 escalo a 100 nodos y 400 GPUs con 7,35M tokens/s y un MFU mediano del 20,3 %. No se menciona en la informacion disponible el uso de RLHF o DPO.
+El entrenamiento consistió en preentrenamiento continuado en cuatro fases con un total de 250.739.476.454 tokens (~225 mil millones), ejecutado con Megatron-Core sobre NVIDIA NeMo en BF16 en el superordenador MareNostrum 5 (BSC), con nodos de 4× H100 64GB SXM, 80 núcleos CPU y 512 GB DDR5, interconectados por InfiniBand a 800 Gb/s. Las fases fueron: (1) ~3,7 mil millones de tokens de turco general corto; (2) ~57 mil millones de tokens de contenido jurídico con terminología de dominio; (3) ~165 mil millones de tokens de textos normativos largos y estructuralmente complejos (sentencias completas, legislación, tesis); (4) ~24,9 mil millones de tokens de refinamiento de dominio. El dataset combinó fuentes jurídicas (Yargıtay: 10,3 M secuencias / ~3,43 B tokens; Danıştay: 151 K secuencias / ~0,11 B tokens; YÖKTEZ: 21,1 M secuencias / ~9,61 B tokens tras DocsOCR) y turco general (FineWeb2, CulturaX: 212 M secuencias / ~96,17 B tokens), más inglés, matemáticas, código Python y contenido multilingüe. Hiperparámetros: Adam con schedule coseno, LR máximo 5×10⁻⁵, LR mínimo 5×10⁻⁶, weight decay 0,01, warmup de 200 a 2.340 pasos según fase, secuencias de 4.096 tokens. No se documenta RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto en turco e ingles, con especial refuerzo en registro juridico y administrativo turco.
-- Comprension y redaccion sobre terminologia legal: sentencias, legislacion, dictamenes y textos academicos juridicos.
-- Razonamiento sobre documentos largos y estructuralmente complejos gracias a la ventana de contexto de 40.960 tokens.
-- Capacidades generales de lenguaje preservadas del Qwen3 base (el CPT incluye datos generales, ingles, matematicas y codigo Python).
-- Soporte de conversacion multi-turno (el modelo se etiqueta como conversational en el Hub).
-- Capacidades multilingues limitadas a turco e ingles como idiomas declarados, con exposicion secundaria a espanol, arabe, ruso y chino durante el entrenamiento.
-- Tool calling y function calling: no se documenta soporte explicito en la informacion disponible.
-- Modo thinking o razonamiento extendido: no se documenta en la informacion disponible.
-- Vision y audio: no soportados.
+- Generación de texto en turco e inglés, con especialización en registro jurídico y administrativo turco.
+- Comprensión y generación de textos legales: sentencias, normativa, tesis académicas, documentos oficiales.
+- Razonamiento sobre estructuras normativas largas (hasta ~40.960 tokens de posición máxima).
+- Capacidades generales de turco preservadas del modelo base (no solo dominio legal).
+- Soporte limitado de otros idiomas vistos en entrenamiento (español, árabe, ruso, chino) como datos auxiliares, no como idiomas declarados.
+- Capacidades de código Python y matemáticas heredadas del Qwen3-1.7B base, no reforzadas específicamente.
+- No se documenta soporte explícito de tool calling, function calling, modo agente ni modo de razonamiento extendido en la información disponible.
+- No se documenta capacidad de visión ni audio.
 
 ## Casos de uso
 
-- Asistencia en redaccion juridica: generar borradores de escritos, demandas o dictamenes en turco aprovechando el vocabulario tecnico aprendido en el CPT; adecuado porque el modelo ha visto millones de secuencias de Yargitay y Danistay.
-- Resumen de sentencias y resoluciones: condensar documentos judiciales largos dentro de la ventana de 40.960 tokens, util para despachos que necesitan sintesis rapida de expedientes.
-- Busqueda y respuesta sobre legislacion: construir un asistente RAG que recupere articulos normativos y use el modelo para explicarlos o relacionarlos, apoyandose en su familiaridad con el lenguaje normativo turco.
-- Analisis de tesis academicas: procesar textos de YOKTEZ (fuente principal del corpus) para extraer argumentos, citas o comparativas entre doctrinas juridicas.
-- Prototipado de chatbots legales en entornos con recursos limitados: su tamano de 1.7B permite desplegarlo en una sola GPU de consumo para demos y pruebas de concepto antes de escalar a modelos mayores.
-- Traduccion tecnica turco-ingles en contexto juridico: apoyar la traduccion de contratos o documentos administrativos, con la cautela de revisar terminologia especializada.
-- Generacion de codigo auxiliar y automatizacion de pipelines: aunque no es su foco, el corpus incluye Python y el modelo conserva capacidades del Qwen3 base para tareas de scripting en herramientas internas.
+- Asistencia en redacción de escritos jurídicos: el modelo puede generar borradores de demandas, recursos o informes con terminología turca correcta gracias al CPT sobre sentencias del Yargıtay y Danıştay.
+- Búsqueda y resumen de jurisprudencia: con contexto de hasta ~40.960 tokens puede procesar sentencias completas y resumirlas, extrayendo ratio decidendi y hechos relevantes.
+- Clasificación y etiquetado de documentos legales: categorizar expedientes, tipos de recurso o materias a partir de texto normativo, aprovechando el vocabulario especializado adquirido.
+- Extracción de información estructurada de contratos y normativa: identificar partes, plazos, obligaciones y cláusulas en documentos turcos.
+- Soporte a estudiantes e investigadores de derecho: resúmenes de tesis de YÖKTEZ y explicación de conceptos jurídicos en turco.
+- Atención al ciudadano en trámites administrativos: respuestas en turco sobre procedimientos legales, con la cautela de que no sustituye asesoramiento profesional.
+- Despliegue en entornos con recursos limitados: al ser un modelo de 1.7B con licencia Apache 2.0, puede ejecutarse en una sola GPU consumer para prototipos de dominio legal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El unico dato de rendimiento reportado por el autor es una reduccion del 36,2 % en perplejidad sobre texto juridico turco respecto al Qwen3-1.7B base. No se dispone de comparaciones numericas con otros modelos en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta una reducción del 36,2 % en perplejidad sobre textos jurídicos turcos respecto al Qwen3-1.7B base, sin cifras absolutas ni comparación con otros modelos en tareas estándar (MMLU, HumanEval, GSM8K, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 4 GB solo para pesos (2.031.739.904 parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica, entre 5 y 7 GB para inferencia con contexto moderado.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 2,5-3,5 GB; en 4 bits: aproximadamente 1,5-2,5 GB (estimaciones a partir del numero de parametros; no confirmadas en la model card).
-- GPU recomendadas: NVIDIA A100, H100 o L40S para produccion con contexto largo; RTX 4090, RTX 4080 o RTX 3090 para uso en consumer.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en BF16 y en tarjetas con 4-6 GB si se cuantiza.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (etiqueta endpoints_compatible), vLLM, llama.cpp u Ollama mediante conversion a GGUF (la conversion no esta confirmada en la informacion disponible).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: ~4 GB de pesos (2.03B parámetros × 2 bytes) más overhead de KV cache; alrededor de 5-6 GB en práctica.
+- En cuantización de 8 bits: ~2,5 GB de pesos; en 4 bits: ~1,5 GB (cuantizaciones no documentadas oficialmente, pero aplicables con herramientas estándar).
+- GPU recomendadas para producción: A100, H100, L40S o similares con ≥8 GB de VRAM para BF16.
+- Cabe en GPU consumer: sí, en RTX 3060 12GB, RTX 4060 Ti 16GB, RTX 4070/4080/4090 y similares; también en GPUs de 8 GB con cuantización.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag endpoints_compatible), vLLM, llama.cpp/Ollama si se generan pesos GGUF (no publicados oficialmente).
+- Latencia y throughput estimados: no disponibles. El entrenamiento reporta 3,77 M tokens/s en la fase 1 con 200 GPU H100, dato no extrapolable a inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mecellem-Qwen3-1.7B-TR | 1,7B | 40.960 | Juridico turco (CPT) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-1.7B (base) | 1,7B | 40.960 (segun arquitectura Qwen3) | Generalista multilingue | Apache 2.0 | Hugging Face |
-| Modelos juridicos turcos de mayor tamano | No disponible | No disponible | Juridico turco | No disponible | No disponible |
+| Mecellem-Qwen3-1.7B-TR | 1.7B (2.03B reales) | 40.960 posiciones (entrenado a 4.096) | Turco jurídico | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-1.7B | 1.7B | 32.768 (según Qwen3) | Generalista multilingüe | Apache 2.0 | Hugging Face |
+| Modelos jurídicos turcos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion cuantitativa de rendimiento frente a alternativas no esta disponible en la informacion proporcionada. El Qwen3-1.7B base es la referencia directa, ya que el modelo se obtiene de el por CPT y el autor reporta una mejora del 36,2 % en perplejidad juridica.
+La comparación principal es con su propio modelo base Qwen3-1.7B: Mecellem reduce la perplejidad jurídica un 36,2 % a cambio de una posible pérdida de generalidad fuera del dominio. No se dispone de datos de benchmarks comparativos con otros modelos jurídicos turcos.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion juridica: el modelo puede generar citas, articulos o jurisprudencia inexistentes; en un dominio legal esto es critico y exige verificacion humana obligatoria.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; al entrenarse con corpus judicial y web turco, puede heredar sesgos presentes en esas fuentes.
-- Cobertura linguistica limitada: los idiomas declarados son turco e ingles; el rendimiento en espanol, arabe, ruso o chino, aunque presentes en el corpus, no esta garantizado.
-- Contexto: la ventana maxima es de 40.960 tokens, pero el entrenamiento uso secuencias de 4.096 tokens; el rendimiento en contextos muy largos puede degradarse y no esta evaluado.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe cumplir las obligaciones de atribucion y las condiciones de la licencia del modelo base Qwen3.
-- Estado del repositorio: es un archivo de terceros (VeriPazari) con 0 descargas y 0 likes en el momento de la consulta; la fuente original es newmindai/Mecellem-Qwen3-1.7B-TR.
-- Despliegue en produccion: no hay datos publicados de latencia, throughput ni evaluaciones de robustez; conviene validar con un conjunto de prueba propio antes de usar en entornos reales.
-- Ausencia de datos de benchmarks estandar: no se puede comparar objetivamente con otros modelos en tareas generales.
+- Sesgos: al entrenarse sobre fuentes jurídicas oficiales turcas (Yargıtay, Danıştay, YÖKTEZ), puede reproducir sesgos presentes en esas instituciones y en el lenguaje administrativo.
+- Riesgo de alucinación: como todo modelo de 1.7B, puede inventar referencias legales, números de sentencia o artículos; no debe usarse como fuente de verdad jurídica sin verificación humana.
+- Limitaciones de contexto: aunque la posición máxima es de 40.960 tokens, el entrenamiento se hizo con secuencias de 4.096, por lo que el rendimiento en contextos muy largos no está garantizado.
+- Idioma: el modelo está optimizado para turco; su rendimiento en inglés y otros idiomas es secundario y no está evaluado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones significativas, pero el modelo no incluye garantías ni asesoramiento legal.
+- Caveat de producción: es un modelo de 1.7B, con capacidad de razonamiento limitada frente a modelos de mayor tamaño; para tareas jurídicas críticas se recomienda supervisión humana y, si se requiere tool calling o agentes, verificar compatibilidad (no documentada).
+- Nota de procedencia: esta ficha corresponde a un repositorio archivado por VeriPazarı a partir del original de newmindai; conviene consultar el repositorio original para actualizaciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face (archivo): https://huggingface.co/veripazari/Mecellem-Qwen3-1.7B-TR
-- Modelo original: https://huggingface.co/newmindai/Mecellem-Qwen3-1.7B-TR
+- Hugging Face (este repositorio): https://huggingface.co/veripazari/Mecellem-Qwen3-1.7B-TR
+- Repositorio original: https://huggingface.co/newmindai/Mecellem-Qwen3-1.7B-TR
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Paper: https://arxiv.org/abs/2601.16018
-- Repositorio de codigo: https://github.com/newmindai/mecellem-models
-- Plataforma del archivo: https://veripazari.com.tr
+- Artículo (arXiv): https://arxiv.org/abs/2601.16018
+- Página del paper en Hugging Face: https://huggingface.co/papers/2601.16018
+- Código (GitHub): https://github.com/newmindai/mecellem-models
+- Plataforma VeriPazarı: https://veripazari.com.tr
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

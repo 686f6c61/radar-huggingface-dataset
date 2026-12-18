@@ -2,54 +2,57 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-EXL3-3.07bpw es una cuantización de precisión mixta en formato EXL3 (3,07 bits por peso) del modelo multimodal deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por cglab-org. El checkpoint reduce el peso del modelo base a unos 207,68 GiB repartidos en 41 shards `.safetensors`, manteniendo incluidas dos componentes clave: una cabeza de borrador MTP/DSpark de 3 capas en 4 bits para decodificación especulativa y el codificador de visión en 6 bits.
+DeepSeek-V4.1-Flash-1214-EXL3-3.07bpw es una cuantización de precisión mixta en formato EXL3 (ExLlamaV3) del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicada por el usuario cglab-org. El checkpoint reduce los pesos a una media de 3,07 bits por peso (bpw) mediante cuantización entera estándar EXL3, sin tensores de 2 bits ni de medio bit, lo que permite ejecutar un modelo de más de 111 000 millones de parámetros en hardware con memoria unificada o configuraciones multi-GPU de gama alta.
 
-La cuantización está pensada para ejecutarse con ExLlamaV3, WarpGrid (con soporte nativo de tensor parallelism) y TensorFold. El modelo base emplea las tablas Engram de n-gramas del release 1214, que deben descargarse por separado desde el repositorio original y no son intercambiables con las del release 1017. La relevancia de esta ficha radica en que permite servir un modelo de 111.443.364.690 parámetros con capacidades de imagen-texto en hardware de memoria unificada de gama alta (por ejemplo, 2× NVIDIA DGX Spark con 256 GiB), con una fidelidad de logits verificada frente a la referencia BF16.
+El paquete incluye componentes auxiliares ya cuantizados: un cabezal de borrador MTP/DSpark de 3 capas en 4 bits para decodificación especulativa, un codificador de visión en 6 bits y los metadatos de WarpGrid (`engram.json`, `dsv41_token_map.json`). El modelo base pertenece a la familia DeepSeek V4.1 con arquitectura MoE (según los tags `deepseek_v41` y las referencias a tablas Engram de n-gramas), y esta versión está pensada para servirse con WarpGrid v0.8.7+, ExLlamaV3 o TensorFold.
+
+Su relevancia radica en que demuestra que un modelo de esta escala puede servirse con fidelidad de logits verificada (KL media de 0,03093 frente a la referencia BF16, con 95,86 % de acuerdo top-1 en 98 304 tokens de validación) en un nodo de 256 GiB de memoria unificada, como dos NVIDIA DGX Spark en tensor paralelo 2, con contexto de hasta 262 144 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (deepseek_v41) con tablas Engram de n-gramas y cabeza MTP/DSpark de 3 capas |
-| Parametros totales | 111.443.364.690 |
+| Arquitectura | Transformer MoE de la familia DeepSeek V4.1 (con tablas Engram de n-gramas y cabezal MTP/DSpark) |
+| Parametros totales | 111 443 364 690 (según metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 de enteros estándar a 3,07 bpw (0 tensores de 2 bits, 0 tensores de medio bit); cabeza MTP/DSpark en 4 bits; codificador de visión en 6 bits |
+| Longitud de contexto | 262 144 tokens (configuración de referencia en WarpGrid, 8 slots × 262K) |
+| Tipos de cuantizacion | EXL3 entera estándar a 3,07 bpw; cabezal MTP/DSpark en 4 bits; codificador de visión en 6 bits |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (41 shards, 222.991.940.974 bytes; 207,68 GiB) |
+| Formato de pesos | safetensors (41 shards EXL3, 207,68 GiB / 222 991 940 974 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantización post-entrenamiento del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, identificado en los metadatos como arquitectura `deepseek_v41`. La cuantización emplea el formato EXL3 de ExLlamaV3 con un presupuesto uniforme de 3,07 bits por peso, sin tensores de 2 bits ni de medio bit, lo que simplifica el kernel de inferencia. Se conservan en mayor precisión las dos componentes sensibles: la cabeza de borrador MTP/DSpark de 3 capas (4 bits), usada para decodificación especulativa, y el codificador de visión (6 bits), necesario para la tarea `image-text-to-text`.
+El modelo base es un transformer de mezcla de expertos (MoE) de la familia DeepSeek V4.1, con un mecanismo adicional de tablas Engram de n-gramas que se carga desde dos shards específicos del repositorio base (`model-00047-of-00048.safetensors` y `model-00048-of-00048.safetensors`). La model card advierte explícitamente de que la versión 1214 actualiza ambas tablas Engram respecto a la versión 1017, por lo que no deben reutilizarse los shards de 1017 con los pesos de 1214. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
-El modelo base incorpora tablas Engram de n-gramas, actualizadas en el release 1214 respecto a 1017 (shards `model-00047-of-00048.safetensors` y `model-00048-of-00048.safetensors`). La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La evaluación de fidelidad se realizó con Engram activado frente a la referencia BF16 sobre 98.304 tokens retenidos, con una KL global p95 de 0,14855.
+La cuantización aplicada es EXL3 entera estándar a 3,07 bpw, con cero tensores de 2 bits y cero tensores de medio bit, lo que simplifica el kernel de inferencia y evita los caminos de baja precisión más propensos a degradación. El checkpoint incorpora además un cabezal de borrador MTP/DSpark de 3 capas en 4 bits para decodificación especulativa (parámetro `--draft-k 5` en WarpGrid) y un codificador de visión en 6 bits, coherente con el pipeline `image-text-to-text`. Los metadatos de WarpGrid (`engram.json`, `dsv41_token_map.json`) permiten al runtime cargar y enrutar las tablas Engram y el mapa de tokens de la versión 1214.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (pipeline `conversational`).
-- Comprensión de imagen y texto combinados (pipeline `image-text-to-text`), con codificador de visión incluido en 6 bits.
-- Decodificación especulativa mediante la cabeza MTP/DSpark de 3 capas integrada en el checkpoint.
-- Razonamiento y matemáticas: la evaluación de fidelidad incluye splits específicos de código y matemáticas.
-- Generación de código: split de código evaluado con KL de 0,01935 y 97,81 % de acuerdo top-1 frente a BF16.
+- Generación de texto conversacional multi-turno con contexto de hasta 262 144 tokens.
+- Entrada multimodal imagen-texto: el pipeline declarado es `image-text-to-text` y se incluye codificador de visión en 6 bits.
+- Razonamiento y matemáticas: la evaluación de fidelidad incluye splits específicos de código y matemáticas con perplejidad y acuerdo top-1 medidos frente a BF16.
+- Generación de código: split de código evaluado con KL de 0,01935 y 97,81 % de acuerdo top-1 respecto a la referencia BF16.
+- Decodificación especulativa integrada mediante cabezal MTP/DSpark de 3 capas en 4 bits, con `draft-k` configurable.
+- Soporte de tablas Engram de n-gramas para memoria léxica/factual externa al transformer.
+- Servido con slots paginados (8 × 262K paged CSA2 en la receta de referencia) y tensor paralelo 2.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente multimodal de atención al cliente: el modelo acepta imagen y texto, por lo que puede gestionar consultas con capturas de pantalla, facturas o fotos de producto en conversaciones multi-turno. La cuantización a 3,07 bpw permite desplegarlo en un nodo de memoria unificada en lugar de un clúster de GPUs de 80 GB.
-- Generación de código asistida en IDE: el split de código muestra un acuerdo top-1 del 97,81 % frente a BF16 y una degradación de perplejidad de solo +0,006, lo que lo hace adecuado para autocompletado y revisión de código donde el coste de memoria es crítico.
-- Resolución de problemas matemáticos en pipelines educativos: el split de matemáticas mantiene un acuerdo top-1 del 97,10 % y un ΔPPL de +0,021, suficiente para tutores automáticos con verificación posterior.
-- Servicio de inferencia con decodificación especulativa: la cabeza MTP/DSpark incluida en 4 bits permite acelerar la generación sin cargar un modelo borrador externo, útil en despliegues con WarpGrid y tensor parallelism (`--tp 2`).
-- Procesamiento documental con visión: extracción de información de documentos escaneados combinando el codificador de visión en 6 bits con el modelo de lenguaje, en entornos con presupuesto de VRAM limitado.
-- Evaluación y benchmarking de cuantizaciones: el checkpoint sirve como referencia reproducible de EXL3 a 3,07 bpw para comparar fidelidad de logits (KL, acuerdo top-1) frente a otras precisiones y formatos.
-- Despliegue en hardware de memoria unificada: el ejemplo oficial con 2× NVIDIA DGX Spark (256 GiB) demuestra la viabilidad de servir un modelo de 111 mil millones de parámetros fuera de clústeres tradicionales.
+- Servicio de chat multimodal de contexto largo: el modelo acepta imagen y texto y mantiene ventanas de hasta 262 144 tokens con 8 slots paginados, adecuado para asistentes que arrastran documentos extensos o historiales largos sin truncado agresivo.
+- Asistencia de programación en repositorios grandes: el split de código muestra un acuerdo top-1 del 97,81 % frente a BF16, de modo que la cuantización apenas degrada la generación de código; puede integrarse en pipelines de revisión o autocompletado sobre contextos de cientos de miles de tokens.
+- Razonamiento matemático y resolución de problemas: el split de matemáticas mantiene un acuerdo top-1 del 97,10 % y una variación de perplejidad de +0,021, suficiente para tareas de cálculo simbólico y verificación de pasos.
+- Despliegue en hardware de memoria unificada: la receta oficial para 2× NVIDIA DGX Spark (256 GiB) con tensor paralelo 2 permite servir el modelo en un clúster de dos nodos pequeños en lugar de exigir GPUs de centro de datos.
+- Evaluación de cuantizaciones y reproducción de fidelidad: el checkpoint publica métricas KL y acuerdo top-1 frente a BF16 en 98 304 tokens retenidos, útil como referencia para comparar otras cuantizaciones del mismo modelo base.
+- Generación aumentada por recuperación con memoria n-grama: las tablas Engram de n-gramas actúan como memoria léxica/factual complementaria, útil en dominios con vocabulario técnico repetitivo donde conviene reforzar la recuperación de entidades.
+- Decodificación especulativa de baja latencia: el cabezal MTP/DSpark de 4 bits incluido permite acelerar la generación con `draft-k` ajustable sin cargar un modelo borrador separado.
 
 ## Benchmarks y rendimiento
 
-Métricas de fidelidad de logits frente a la referencia BF16 con Engram activado (98.304 tokens retenidos, KL top-128 + cola agrupada, KL p95 global = 0,14855):
+La model card publica métricas de fidelidad de logits frente a la referencia BF16 nativa con Engram activado, sobre 98 304 tokens retenidos (KL top-128 + cola agrupada; KL p95 global = 0,14855):
 
 | Split | BF16 PPL | Quant PPL | ΔPPL | KL(BF16 ‖ Q) | Acuerdo top-1 |
 |---|---:|---:|---:|---:|---:|
@@ -58,40 +61,44 @@ Métricas de fidelidad de logits frente a la referencia BF16 con Engram activado
 | Math | 1,598 | 1,620 | +0,021 | 0,02100 | 97,10 % |
 | WikiText-2 | 3,202 | 3,292 | +0,090 | 0,05244 | 92,68 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible; las métricas anteriores miden fidelidad de cuantización, no capacidad absoluta del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 207,68 GiB de pesos en disco (41 shards `.safetensors`); en memoria se necesita espacio adicional para el KV cache y las tablas Engram descargadas aparte.
-- Configuración de referencia del autor: 2× NVIDIA DGX Spark con 256 GiB de memoria unificada y `--tp 2` en WarpGrid.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, el checkpoint no cabe en una GPU consumer ni en una A100/H100 de 80 GB individual.
-- Cabe en consumer GPU: no.
-- Opciones de despliegue: WarpGrid (servidor propio con soporte `--engram` y tensor parallelism), ExLlamaV3 (API de Python `Config`/`Model`/`Tokenizer`) y TensorFold.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Tamaño en disco: 207,68 GiB en 41 shards safetensors (222 991 940 974 bytes), más los dos shards Engram de la versión 1214 descargados aparte del repositorio base.
+- Configuración de referencia: 2× NVIDIA DGX Spark con 256 GiB de memoria unificada en tensor paralelo 2, con 8 slots × 262K de contexto paginado CSA2.
+- Memoria necesaria para inferencia: no se especifica VRAM exacta; el checkpoint completo ocupa ~208 GiB, por lo que no cabe en una única GPU de consumo ni en una GPU de centro de datos de 80 GB sin sharding adicional.
+- GPU recomendadas: el autor documenta DGX Spark (memoria unificada); no se documentan configuraciones con A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no con el checkpoint completo; no hay datos de variantes más agresivas de cuantización en esta ficha.
+- Opciones de despliegue: WarpGrid v0.8.7+ (soporte nativo, con receta `recipes/deepseek/dgx-spark-1214-tp2.sh`), ExLlamaV3 (carga vía `Config`/`Model`/`Tokenizer`) y TensorFold.
+- Latencia y throughput: no disponibles; la receta usa decodificación especulativa con `--draft-k 5`, `ROUTER_TOP_P=1.0` y `COLD_MOE_PCT=0` por defecto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización / formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-EXL3-3.07bpw | 111.443.364.690 | EXL3 3,07 bpw | no disponible | MIT | Hugging Face (cglab-org) |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (BF16) | 111.443.364.690 | BF16 | no disponible | MIT | Hugging Face (deepseek-ai) |
-| Otras cuantizaciones EXL3 del mismo base | no disponible | no disponible | no disponible | MIT (heredada) | no disponible |
+| DeepSeek-V4.1-Flash-1214-EXL3-3.07bpw (este) | 111,4 B | 262 144 | EXL3 3,07 bpw, safetensors | MIT | Hugging Face, 330 descargas, 2 likes |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base BF16) | 111,4 B | no disponible | BF16, safetensors | MIT | Hugging Face (repositorio base) |
+| Otras cuantizaciones EXL3 del mismo base | 111,4 B | no disponible | EXL3 con otros bpw | MIT (heredada) | no disponible en la información proporcionada |
+| Alternativas de otros fabricantes | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El único comparable directo documentado es el modelo base en BF16, del que esta cuantización hereda arquitectura, licencia y capacidades, con una degradación medida de +0,029 de perplejidad global y 95,86 % de acuerdo top-1. No se dispone de datos de otras alternativas de la misma categoría en la información proporcionada.
+No se dispone de datos de modelos comparables de otros fabricantes en la información proporcionada; la comparación se limita al modelo base BF16 y a la relación de cuantización.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce pérdida de fidelidad medible: ΔPPL de +0,090 y acuerdo top-1 del 92,68 % en WikiText-2, el split con mayor degradación.
-- Las tablas Engram del release 1214 son obligatorias y distintas de las de 1017; reutilizar los shards de 1017 con pesos 1214 produce resultados incorrectos.
-- El checkpoint no incluye las tablas Engram: deben descargarse por separado desde el repositorio del modelo base.
-- La licencia MIT se hereda del modelo base; no se documentan restricciones adicionales de uso comercial en la información disponible.
-- No hay datos sobre sesgos, idiomas soportados, longitud de contexto ni comportamiento en producción.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria del checkpoint.
-- El soporte depende de runtimes específicos (ExLlamaV3, WarpGrid, TensorFold); no se menciona compatibilidad con llama.cpp, vLLM, Ollama ni TGI.
-- Riesgo de alucinación: no evaluado en la información proporcionada.
+- La cuantización a 3,07 bpw introduce degradación medible: ΔPPL de +0,090 en WikiText-2 y acuerdo top-1 del 92,68 % en ese split, inferior al de código y matemáticas.
+- Las tablas Engram de la versión 1214 son distintas de las de 1017; reutilizar los shards de 1017 con pesos 1214 produce resultados incorrectos.
+- El checkpoint no incluye los shards Engram: deben descargarse por separado del repositorio base (`model-00047-of-00048.safetensors`, `model-00048-of-00048.safetensors` y `model.safetensors.index.json`).
+- El tamaño de ~208 GiB impide el despliegue en una sola GPU de consumo o en GPUs de 80 GB sin sharding; la receta oficial asume 256 GiB de memoria unificada en dos nodos.
+- No se han publicado datos sobre sesgos, idiomas soportados ni riesgos de alucinación específicos de esta cuantización.
+- No hay información sobre soporte de tool calling, agentes o razonamiento multi-paso en la model card.
+- La licencia MIT del checkpoint hereda la del modelo base; no se documentan restricciones adicionales de uso comercial, pero conviene verificar la licencia del repositorio base antes de producción.
+- El pipeline declarado es `image-text-to-text`, pero no se detallan capacidades de visión más allá de la inclusión del codificador en 6 bits.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cglab-org/DeepSeek-V4.1-Flash-1214-EXL3-3.07bpw
+- Checkpoint en Hugging Face: https://huggingface.co/cglab-org/DeepSeek-V4.1-Flash-1214-EXL3-3.07bpw
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- WarpGrid: https://github.com/cglab-public/warpgrid
+- WarpGrid (runtime): https://github.com/cglab-public/warpgrid
+- Receta de despliegue DGX Spark TP2: https://github.com/cglab-public/warpgrid/blob/main/recipes/deepseek/dgx-spark-1214-tp2.sh
+- Tarjeta de evaluación (imagen en el repo): ./eval_card.png

@@ -2,52 +2,47 @@
 
 ## Resumen
 
-Qwen-Image-2.1 es un modelo unificado de generacion de imagenes a partir de texto y de edicion de imagenes, desarrollado por el equipo Qwen (Alibaba). Combina ambas tareas en un unico modelo: genera imagenes normales o con transparencia nativa (RGBA) desde una descripcion textual, edita capas transparentes y extrae sujetos de fotografias. Su componente de generacion visual tiene 7.000 millones de parametros distribuidos en 32 capas DiT single-stream.
+Qwen-Image-2.1 es un pipeline unificado de generacion de imagenes a partir de texto (*text-to-image*) y de edicion de imagenes, distribuido en formato Diffusers. La ficha que se documenta aqui corresponde a `Dr8g0nZ/Qwen-Image-2.1`, un espejo (mirror) creado por el usuario Dr8g0nZ el 14 de diciembre de 2026 para referencia personal, que no anade derechos nuevos ni documentacion propia: el proyecto original y la documentacion autorizada pertenecen a Qwen (`Qwen/Qwen-Image-2.1`).
 
-La propuesta destaca por su eficiencia: emplea atencion de granularidad mixta y reutilizacion de cache KV de prefijo para reducir el coste computacional manteniendo la calidad. Ademas, admite hasta 10 imagenes de referencia en edicion, permite ediciones locales mediante circulos, anotaciones pintadas o mascaras separadas, y preserva la identidad de personas y productos.
+El paquete incluye el pipeline de Diffusers completo con procesador, codificador de texto, transformer, VAE y planificador (*scheduler*), con un tamano de repositorio de 33,13 GB y 28 ficheros en la revision auditada. La model card del espejo menciona soporte de salida RGBA, lo que sugiere generacion con canal alfa, aunque no se detalla la implementacion.
 
-Es relevante ahora porque la generacion de imagenes con canal alfa nativo y la edicion unificada en un solo modelo simplifican flujos de trabajo de diseno grafico, stickers, composicion de productos y edicion asistida, sin necesidad de encadenar varios modelos especializados. La ficha corresponde a un repositorio de terceros (Dr8g0nZ/Qwen-Image-2.1) que replica el modelo original de Qwen.
+Su relevancia es limitada en la practica: se trata de una copia no oficial con 28 descargas y 0 likes, sin ficha tecnica detallada, sin resultados de benchmarks y sin fichero NOTICE en el momento de la auditoria. Para uso real conviene acudir al repositorio upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT single-stream (32 capas) con atencion de granularidad mixta y cache KV de prefijo |
-| Parametros totales | 7B en el componente de generacion visual (dato de la model card) |
+| Arquitectura | Pipeline de difusion con transformer, codificador de texto, VAE y scheduler (Diffusers: `QwenImage21Pipeline`); detalles internos no disponibles |
+| Parametros totales | no disponible (el recuento de parametros de Hugging Face no esta verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16 en los ejemplos) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Research License Agreement (licencia "other", nombre qwen-research) |
-| Formato de pesos | safetensors (libreria diffusers) |
+| Licencia | `qwen-research` (etiquetada como `other` en metadatos), solo investigacion/evaluacion no comercial salvo licencia comercial aparte |
+| Formato de pesos | safetensors (repositorio Diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura DiT (Diffusion Transformer) single-stream de 32 capas con 7.000 millones de parametros en su componente de generacion visual. Incorpora dos optimizaciones tecnicas destacadas: atencion de granularidad mixta y reutilizacion de cache KV de prefijo, orientadas a reducir el coste computacional de la inferencia sin degradar la calidad de imagen.
+La informacion disponible indica que se trata de un pipeline unificado de generacion y edicion de imagenes basado en Diffusers, compuesto por procesador, codificador de texto, transformer, VAE y planificador. No se especifica el tipo exacto de transformer, el numero de parametros, la resolucion nativa, el numero de pasos de muestreo ni el mecanismo concreto de edicion.
 
-El modelo unifica generacion texto-a-imagen y edicion de imagen en una sola red, con soporte nativo del canal alfa (RGBA). En edicion admite hasta 10 imagenes de referencia, ediciones locales mediante circulos, anotaciones pintadas o mascaras separadas, y preservacion de identidad. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+No hay datos sobre el entrenamiento: ni numero de tokens o pares imagen-texto, ni composicion del dataset, ni si se aplico RLHF, DPO o tecnicas de alineacion equivalentes. La model card del espejo tampoco documenta innovaciones tecnicas mas alla de la mencion a salida RGBA y a un pipeline unificado de generacion y edicion. Toda la documentacion tecnica autorizada reside en el repositorio upstream `Qwen/Qwen-Image-2.1`, no incluida en esta informacion.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) en resoluciones de hasta 2048x2048 y multiples relaciones de aspecto (1:1, 4:3, 3:4, 3:2, 2:3, 16:9, 9:16).
-- Generacion nativa de imagenes transparentes con canal alfa (RGBA) desde texto.
-- Edicion de imagenes a partir de una imagen de entrada y una instruccion textual.
-- Edicion de capas transparentes y extraccion de sujetos de fotografias.
-- Edicion con hasta 10 imagenes de referencia, con preservacion de identidad de personas y productos.
-- Ediciones locales mediante circulos, anotaciones pintadas o mascaras separadas.
-- Renderizado de tipografia y texto dentro de la imagen generada.
-- Mejoras en iluminacion de retratos y detalles finos.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso (es un modelo de difusion de imagen, no un LLM conversacional).
+- Generacion de imagenes a partir de texto (*text-to-image*), segun el `pipeline_tag` del repositorio.
+- Edicion de imagenes, segun la descripcion del pipeline unificado en la model card.
+- Salida con canal alfa (RGBA), mencionada en las etiquetas del repositorio; no se detalla el alcance.
+- No se documenta soporte de *tool calling*, agentes, razonamiento multi-paso ni capacidades multimodales de audio o video.
+- Capacidades multilingues: no disponibles (el campo de idiomas no esta informado).
 
 ## Casos de uso
 
-- Generacion de stickers y assets transparentes: el modelo produce imagenes RGBA con fondo transparente directamente desde texto, lo que elimina el paso de recorte y segmentacion posterior en flujos de diseno grafico.
-- Edicion de producto con preservacion de identidad: usando hasta 10 imagenes de referencia y mascaras locales, se pueden cambiar fondos o retocar elementos concretos manteniendo la coherencia del producto.
-- Creacion de composiciones de grupo: la model card muestra una fotografia de grupo generada a partir de seis retratos de referencia, util para escenas con multiples personas.
-- Diseno de carteles y rotulacion: el soporte de tipografia y renderizado de texto permite generar carteles con texto legible, como el ejemplo del letrero de neon "QWEN IMAGE 2.1".
-- Extraccion de sujetos de fotografias: el modelo puede aislar sujetos de una foto y generar la capa transparente correspondiente, util para catalogos y bancos de imagenes.
-- Prototipado rapido de conceptos visuales: con resoluciones de hasta 2048x2048 y varias relaciones de aspecto, sirve para explorar ideas de diseno antes de produccion.
-- Edicion asistida por region: mediante circulos o anotaciones pintadas se pueden aplicar cambios localizados sin regenerar toda la imagen, adecuado para retoque iterativo.
+- Evaluacion de investigacion en generacion de imagenes: el modelo puede emplearse en experimentos academicos comparando pipelines de difusion, ya que la licencia `qwen-research` permite investigacion y evaluacion no comercial.
+- Prototipado de edicion de imagenes: el pipeline unificado permite probar flujos de edicion sobre imagenes existentes en entornos de laboratorio, siempre que se obtenga la version upstream y se respete la licencia.
+- Generacion de recursos con transparencia: la mencion a RGBA sugiere utilidad para crear assets con canal alfa (iconos, sprites) en proyectos de investigacion, aunque la capacidad no esta documentada en detalle.
+- Referencia reproducible para auditoria: al estar fijada una revision concreta (`bb623492734934b361dfb86c0caf985c0ffe3d20`) y un recuento de 28 ficheros, el espejo sirve para reproducir un estado concreto del pipeline en estudios de trazabilidad.
+- Integracion en entornos Diffusers: al seguir el formato estandar de Diffusers con `QwenImage21Pipeline`, puede cargarse en scripts de experimentacion que ya usan esa libreria.
+- No se recomienda su uso en produccion comercial: la licencia de investigacion y la ausencia de NOTICE en el espejo lo desaconsejan sin revisar primero el repositorio upstream y obtener la licencia correspondiente.
 
 ## Benchmarks y rendimiento
 
@@ -55,34 +50,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El componente de generacion visual tiene 7B parametros; en bfloat16 el peso ronda los 14 GB, aunque el tamano del repositorio (33,1 GB) incluye otros componentes del pipeline (codificador de texto, VAE, etc.).
-- VRAM estimada para inferencia: no disponible de forma oficial; los ejemplos usan `torch_dtype=torch.bfloat16` en CUDA y ofrecen `enable_model_cpu_offload()` para reducir el consumo de memoria.
-- GPU recomendadas: no disponible. El modelo ofrece descarga a CPU (`enable_model_cpu_offload`) para GPUs con VRAM limitada.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el uso de bfloat16 y el tamano del pipeline sugieren GPUs de gama alta, pero no hay datos oficiales.
-- Opciones de despliegue: pipeline `QwenImage21Pipeline` de diffusers (requiere `torch>=2.4.0`, `transformers>=5.17` y diffusers desde el repositorio de GitHub). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de imagen).
-- Latencia y throughput: no disponibles. Los ejemplos usan 40 pasos de inferencia (`num_inference_steps=40`).
+- VRAM estimada: no disponible de forma oficial. El propio espejo indica que 33,13 GB de pesos corresponden a GPU de escritorio o cloud, no apto para telefono. Como referencia orientativa, cargar 33 GB de pesos en precision completa requiere al menos ~33 GB de VRAM solo para pesos, mas overhead de activaciones y del codificador de texto; no se confirma la precision de los pesos.
+- GPU recomendadas: no disponibles en la informacion. Por tamano, encaja en GPU de clase profesional (A100 40/80 GB, H100) o en configuraciones de escritorio de gama alta con 48 GB o mas; no se confirma soporte en consumer de 24 GB sin cuantizacion.
+- Cabe en consumer GPU: no confirmado; con 33 GB de pesos no cabe en GPUs de 24 GB sin tecnicas de offload o cuantizacion no documentadas.
+- Opciones de despliegue: Diffusers (`QwenImage21Pipeline`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un pipeline de difusion de este tipo en la informacion disponible).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparativas oficiales con otros modelos de generacion y edicion de imagenes en la informacion proporcionada. Como alternativas de la misma categoria (generacion texto-a-imagen y edicion) cabria considerar modelos como FLUX.1, Stable Diffusion 3.5 o los propios Qwen-Image anteriores, pero no hay datos comparativos en la informacion disponible para establecer una tabla rigurosa.
+No se dispone de datos de rendimiento ni de especificaciones internas de este modelo, por lo que no es posible una comparativa cuantitativa fiable. Como referencia estructural, se compara con el repositorio del que deriva:
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Dr8g0nZ/Qwen-Image-2.1 (este espejo) | no disponible | no disponible | no disponible | qwen-research (no comercial) | Hugging Face, 28 descargas, 0 likes |
+| Qwen/Qwen-Image-2.1 (upstream) | no disponible en esta informacion | no disponible | no disponible | qwen-research (no comercial) | Hugging Face, repositorio oficial |
+| Otras alternativas de difusion texto-imagen | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia Qwen Research License Agreement: restringe el uso comercial; es necesario revisar el texto de la licencia antes de desplegar en produccion.
-- El repositorio analizado (Dr8g0nZ/Qwen-Image-2.1) es de terceros, con 0 descargas y 0 likes; el modelo original se publica en Qwen/Qwen-Image-2.1. Conviene verificar la integridad de los pesos antes de usarlo.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
-- Riesgo de alucinacion visual y de renderizado defectuoso de texto en prompts complejos: no hay metricas publicadas que lo cuantifiquen.
-- No se especifican los idiomas soportados para los prompts; la model card esta en ingles.
-- El recuento de parametros de 7B corresponde solo al componente de generacion visual; el pipeline completo incluye componentes adicionales cuyo tamano no se detalla.
-- Requiere versiones muy recientes de dependencias (`transformers>=5.17`, diffusers desde GitHub), lo que puede complicar la reproducibilidad en entornos de produccion.
+- Es un espejo no oficial: no fue entrenado ni publicado por Dr8g0nZ y no anade derechos; la documentacion autorizada esta en el repositorio upstream.
+- Licencia `qwen-research`: uso restringido a investigacion y evaluacion no comercial salvo obtencion de licencia comercial separada.
+- Redistribucion condicionada: la licencia exige entregar el acuerdo a los receptores, marcar ficheros modificados y conservar la atribucion en un fichero NOTICE; en la auditoria este espejo no incluia NOTICE.
+- Sin datos de sesgos, alucinacion visual, idiomas soportados ni limitaciones de contexto, al no estar documentados.
+- Sin benchmarks publicados en la informacion disponible; no hay evidencia de calidad frente a alternativas.
+- Repositorio de baja adopcion (28 descargas, 0 likes), lo que reduce la probabilidad de mantenimiento y soporte.
+- El recuento de parametros de Hugging Face no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
+- Para uso en produccion se recomienda partir del repositorio upstream, revisar su model card y su licencia, y no basarse en este espejo.
 
 ## Enlaces
 
-- Repositorio analizado en Hugging Face: https://huggingface.co/Dr8g0nZ/Qwen-Image-2.1
-- Modelo original en Hugging Face: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Modelo en ModelScope: https://modelscope.cn/models/Qwen/Qwen-Image-2.1
-- Blog oficial: https://qwen.ai/blog?id=qwen-image-2.1
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Qwen/Qwen-Image-2.1
-- Repositorio GitHub: https://github.com/QwenLM/Qwen-Image-2.1
-- Discord: https://discord.gg/BEYSk3pkSu
-- Formulario de feedback: https://alidocs.dingtalk.com/notable/share/form/v01WgZOZA5DaVQPeqLX_dv19yqvsgs3oebp3pcjys_1qX0QQ0?source=link
+- Repositorio espejo en Hugging Face: https://huggingface.co/Dr8g0nZ/Qwen-Image-2.1
+- Repositorio upstream: https://huggingface.co/Qwen/Qwen-Image-2.1
+- Fichero de licencia del espejo: https://huggingface.co/Dr8g0nZ/Qwen-Image-2.1/blob/main/LICENSE

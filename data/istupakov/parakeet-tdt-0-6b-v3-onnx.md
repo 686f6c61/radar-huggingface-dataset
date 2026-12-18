@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Parakeet TDT 0.6B v3 ONNX es la exportación a formato ONNX del modelo de reconocimiento automático del habla (ASR) NVIDIA Parakeet TDT 0.6B v3, realizada por el desarrollador istupakov para su uso con la librería `onnx-asr`. El modelo original, desarrollado por NVIDIA, emplea una arquitectura NeMo Conformer con decodificación TDT (Token-and-Duration Transducer) y cuenta con aproximadamente 600 millones de parámetros. Su propósito es transcribir audio en 25 idiomas europeos con puntuación y capitalización automáticas.
+Parakeet TDT 0.6B v3 ONNX es la exportación a formato ONNX del modelo de reconocimiento automático del habla (ASR) NVIDIA Parakeet TDT 0.6B v3, realizada por el desarrollador istupakov para su uso con la librería `onnx-asr`. Se trata de un modelo NeMo Conformer con decodificación TDT (Token-and-Duration Transducer) de aproximadamente 600 millones de parámetros, diseñado para transcribir audio en 25 idiomas europeos con puntuación y capitalización automáticas.
 
-La relevancia de esta versión radica en su portabilidad: al estar exportado a ONNX, puede ejecutarse en CPU, CUDA, TensorRT, WebGPU, MLX y otras plataformas de aceleración sin depender del stack de NeMo. El repositorio ocupa 3,2 GB e incluye variantes en FP32 (por defecto) y una versión pre-cuantizada a INT8. La licencia CC-BY-4.0 permite uso comercial con atribución.
+El modelo resuelve la necesidad de transcripción de voz multilingüe en entornos de producción sin depender de infraestructura pesada de NVIDIA NeMo: al estar exportado a ONNX, puede ejecutarse en CPU, CUDA, TensorRT, WebGPU o MLX según el proveedor disponible. Su relevancia actual radica en que combina una arquitectura de vanguardia (Conformer + TDT) con un formato portable y cuantizable (FP32, FP16 e INT8), lo que facilita el despliegue en servidores, aplicaciones de escritorio y navegador.
+
+La versión publicada en diciembre de 2026 mejora la precisión de transcripción e incorpora cuantización INT8 revisada y soporte mixto FP16. El repositorio ocupa 7,8 GB e incluye las distintas variantes de precisión. El modelo no permite selección manual de idioma: detecta el idioma automáticamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NeMo Conformer + TDT (Token-and-Duration Transducer) |
+| Arquitectura | NeMo Conformer con decodificación TDT (Token-and-Duration Transducer) |
 | Parametros totales | ~0,6 mil millones (0.6B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 6.399.999 muestras a 16 kHz por segmento (~400 segundos) |
-| Tipos de cuantizacion | FP32 (por defecto) e INT8 pre-cuantizado |
+| Longitud de contexto | Segmentos de audio de hasta 399 segundos; segmentación adicional mediante VAD |
+| Tipos de cuantizacion | FP32 (por defecto), FP16 (mixto, para CUDA), INT8 (recomendado para CPU) |
 | Idiomas soportados | 25 idiomas europeos: en, es, fr, de, bg, hr, cs, da, nl, et, fi, el, hu, it, lv, lt, mt, pl, pt, ro, sk, sl, sv, ru, uk |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | ONNX |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | ONNX (exportación para la librería onnx-asr) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura NeMo Conformer, un transformer convolucional diseñado para tareas de reconocimiento de voz, combinado con decodificación TDT (Token-and-Duration Transducer). Esta variante de transducer predice conjuntamente el token y su duración, lo que permite alinear secuencias de audio y texto de forma más eficiente que los transducers clásicos. El modelo base fue entrenado por NVIDIA; los detalles concretos sobre el número de tokens de entrenamiento, la composición del dataset y si se aplicó RLHF o DPO no están disponibles en la información proporcionada.
+El modelo subyacente es NVIDIA Parakeet TDT 0.6B v3, basado en una arquitectura NeMo Conformer (transformer convolucional) con cabecera de decodificación TDT. La decodificación TDT (Token-and-Duration Transducer) predice conjuntamente el token emitido y su duración, lo que permite un reconocimiento más eficiente que los transductores clásicos y elimina la necesidad de un modelo de lenguaje externo en la decodificación. La exportación a ONNX realizada por istupakov preserva la arquitectura y los pesos del modelo original, adaptándolos al formato y a las interfaces de `onnx-asr`.
 
-La exportación a ONNX realizada por istupakov preserva el comportamiento del modelo original y añade compatibilidad con la librería `onnx-asr`. El encoder admite segmentos de hasta 6.399.999 muestras a 16 kHz (justo por debajo de 400 segundos), aunque la memoria disponible puede requerir segmentos más cortos. Para grabaciones largas, el modelo puede combinarse con un VAD (Voice Activity Detection), como Silero VAD, para transcribir por segmentos y obtener marcas de inicio y fin en segundos. El modelo no permite selección manual del idioma: detecta el idioma automáticamente.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo incorpora puntuación y capitalización automáticas en la salida y realiza detección automática de idioma (no admite selección manual). La versión de diciembre de 2026 incluye mejoras de precisión y una cuantización INT8 revisada, además de una exportación FP16 mixta que mantiene los tipos originales en entradas y salidas.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en 25 idiomas europeos.
+- Reconocimiento automático del habla (ASR) en 25 idiomas europeos con detección automática de idioma.
 - Puntuación y capitalización automáticas en la transcripción.
-- Detección automática del idioma (no hay selección manual).
-- Segmentación de audio mediante integración con VAD (Silero VAD) para grabaciones largas, con marcas temporales de inicio y fin.
-- Ejecución multiplataforma gracias al formato ONNX: CPU, CUDA, TensorRT, WebGPU, MLX y otras opciones de aceleración.
-- Cuantización INT8 pre-cuantizada para reducir requisitos de memoria y latencia.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo exclusivamente ASR).
+- Transcripción de grabaciones largas mediante segmentación (hasta 399 segundos por segmento) y soporte opcional de VAD (Voice Activity Detection) con marcas de inicio y fin en segundos.
+- Ejecución en múltiples backends: CPU, CUDA, TensorRT, WebGPU y MLX, según la variante de exportación y el proveedor disponible.
+- Cuantización configurable (FP32, FP16, INT8) para adaptar el modelo a distintos presupuestos de memoria y latencia.
+- No soporta selección manual de idioma ni otras modalidades (visión, audio generativo, etc.).
 
 ## Casos de uso
 
-- Transcripción de reuniones y videollamadas: el modelo puede transcribir audio en 25 idiomas europeos con puntuación automática, y mediante la integración con Silero VAD se pueden obtener segmentos con marcas temporales para generar actas o subtítulos alineados.
-- Subtitulado y accesibilidad: generación de subtítulos para contenido audiovisual en múltiples idiomas europeos, con capitalización y puntuación que reducen el post-procesado necesario.
-- Atención al cliente con transcripción de llamadas: integración en sistemas de telefonía para convertir grabaciones en texto con marcas de tiempo por segmento, facilitando el análisis de calidad y el cumplimiento normativo.
-- Procesamiento de audio en el navegador o en el borde: la exportación ONNX permite ejecutar el modelo con WebGPU o en CPU sin GPU dedicada, adecuado para aplicaciones web o dispositivos con recursos limitados.
-- Pipelines de transcripción batch en servidores: el modelo puede desplegarse con `onnx-asr` y aceleración CUDA o TensorRT para procesar grandes volúmenes de audio con la variante INT8, reduciendo costes de memoria.
-- Investigación en ASR multilingüe: el modelo sirve como línea base reproducible en formato ONNX para experimentos con 25 idiomas europeos, con licencia CC-BY-4.0 que permite uso académico y comercial con atribución.
-- Archivado y búsqueda de contenido hablado: transcripción de archivos de audio históricos o grabaciones largas (segmentadas con VAD) para habilitar búsqueda por texto en repositorios de audio.
+- Transcripción de reuniones y llamadas: el modelo puede procesar grabaciones de hasta 399 segundos por segmento y, combinado con Silero VAD, segmentar audio largo en intervenciones con marcas temporales de inicio y fin. Es adecuado por su precisión multilingüe y su capacidad de puntuación automática.
+- Subtitulado y generación de actas: integrado en un pipeline que alimenta audio a `onnx-asr`, produce transcripciones con puntuación y capitalización listas para revisión humana o para generar subtítulos SRT.
+- Atención al cliente y análisis de llamadas: al ejecutarse en CPU con cuantización INT8, permite desplegar transcripción en servidores sin GPU y procesar grandes volúmenes de llamadas para análisis de calidad o cumplimiento.
+- Aplicaciones de escritorio y navegador: gracias a las exportaciones WebGPU y MLX, puede integrarse en aplicaciones cliente para dictado o búsqueda por voz sin depender de servicios en la nube.
+- Accesibilidad: transcripción en tiempo real o diferida de contenido audiovisual para personas con discapacidad auditiva, con soporte para 25 idiomas europeos.
+- Archivado y búsqueda de contenido hablado: transcripción masiva de podcasts, vídeos o archivos de audio para indexación y búsqueda textual posterior.
+- Investigación lingüística y corpus: generación de transcripciones multilingües con marcas temporales para estudios comparativos entre idiomas europeos.
 
 ## Benchmarks y rendimiento
 
@@ -51,41 +52,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con ~0,6B parámetros en FP32 el peso del modelo ronda los 2,4 GB, y en INT8 aproximadamente 0,6 GB, aunque el consumo real depende de la longitud del segmento de audio y del backend.
-- GPU recomendadas: no disponible en la información proporcionada; el modelo soporta aceleración CUDA y TensorRT, por lo que GPUs NVIDIA son la opción natural, pero no se especifican modelos concretos.
-- Cabe en GPU consumer: sí, previsiblemente en GPUs con al menos 4 GB de VRAM en INT8 y 6-8 GB en FP32, aunque no se confirma en la documentación disponible.
-- Opciones de despliegue: `onnx-asr` (librería oficial de esta exportación), con soporte para CPU, CUDA, TensorRT, WebGPU, MLX y otras opciones de aceleración; también puede ejecutarse con ONNX Runtime directamente.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; con ~0,6B parámetros, la huella en FP32 ronda los 2,4 GB, en FP16 unos 1,2 GB y en INT8 aproximadamente 0,6 GB (estimación orientativa a partir del tamaño del modelo, no confirmada en la documentación).
+- GPU recomendadas: no disponible en la información proporcionada. El modelo soporta CUDA y TensorRT, por lo que puede ejecutarse en GPUs NVIDIA compatibles.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM según la precisión elegida; no se especifican modelos concretos.
+- Opciones de despliegue: `onnx-asr` (librería principal), con proveedores de ejecución CPU, CUDA, TensorRT, WebGPU y MLX. No se mencionan vLLM, llama.cpp ni Ollama (no aplican a un modelo ASR).
+- Latencia y throughput estimados: no disponibles.
+- Memoria: la documentación advierte de que la memoria disponible puede requerir segmentos más cortos que los 399 segundos máximos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / duracion | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Parakeet TDT 0.6B v3 ONNX (este) | ~0,6B | ~400 s por segmento | 25 europeos | CC-BY-4.0 | ONNX |
-| NVIDIA Parakeet TDT 0.6B v3 (original) | ~0,6B | ~400 s por segmento | 25 europeos | CC-BY-4.0 | NeMo / checkpoint |
-| Whisper (large-v3) | ~1,55B | 30 s por ventana | ~99 idiomas | MIT | PyTorch, ONNX, GGUF |
-| Whisper (small) | ~244M | 30 s por ventana | ~99 idiomas | MIT | PyTorch, ONNX, GGUF |
-
-La comparativa con Whisper es la más relevante por categoría (ASR multilingüe). Parakeet TDT 0.6B v3 ONNX ofrece una ventana de segmento mucho mayor (~400 s frente a 30 s de Whisper), pero cubre 25 idiomas europeos frente a los ~99 de Whisper large-v3. No se dispone de datos de benchmarks comparativos en la información proporcionada.
+No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada para establecer una comparación cuantitativa con alternativas como Whisper o Canary. A nivel estructural, la información disponible solo permite señalar que este modelo se distingue por su formato ONNX portable, su licencia CC-BY-4.0 y su soporte de 25 idiomas europeos con decodificación TDT; no se han encontrado cifras comparativas verificables.
 
 ## Limitaciones y advertencias
 
-- No permite selección manual del idioma: la detección es automática, lo que puede ser problemático en audio con cambios de idioma o ruido.
-- Cobertura limitada a 25 idiomas europeos; no soporta otros idiomas.
-- El encoder admite hasta ~400 segundos por segmento, pero la memoria disponible puede obligar a usar segmentos más cortos; para audio largo se recomienda VAD.
-- Es un modelo exclusivamente ASR: no soporta generación de texto, razonamiento, tool calling ni agentes.
-- Riesgo de errores de transcripción en audio con ruido, acentos marcados o vocabulario técnico; no se han publicado métricas de WER en la información disponible.
-- La licencia CC-BY-4.0 permite uso comercial pero exige atribución; conviene revisar los términos exactos antes de desplegar en producción.
-- El repositorio ocupa 3,2 GB, lo que puede ser relevante en entornos con almacenamiento limitado.
-- No se dispone de información sobre sesgos específicos del modelo en la documentación proporcionada.
+- No permite selección manual de idioma: la detección es automática, lo que puede ser problemático en audio con múltiples idiomas o ruido.
+- La longitud máxima por segmento es de 399 segundos; grabaciones más largas requieren segmentación previa (por ejemplo, con VAD) y la memoria disponible puede obligar a usar segmentos más cortos.
+- Riesgo de alucinación en audio con ruido, silencios prolongados o habla solapada; no se documentan métricas de error (WER) en la información disponible.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario cumplir las condiciones de atribución al distribuir el modelo o sus derivados.
+- El modelo es una exportación ONNX de un modelo NVIDIA; la precisión puede diferir ligeramente respecto al original en función de la cuantización elegida (INT8 puede degradar la precisión frente a FP32).
+- No se documentan sesgos específicos ni limitaciones por idioma en la información proporcionada.
+- Es un modelo exclusivamente ASR: no realiza traducción, diarización de hablantes ni otras tareas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx
 - Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Librería onnx-asr: https://github.com/istupakov/onnx-asr
+- Repositorio onnx-asr: https://github.com/istupakov/onnx-asr
 - Documentación de onnx-asr: https://istupakov.github.io/onnx-asr/
 - Guía de instalación y aceleración por hardware: https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration
-- Guía de uso: https://istupakov.github.io/onnx-asr/usage/
-- Opciones de VAD: https://istupakov.github.io/onnx-asr/usage/#vad-voice-activity-detection
-- Guía de conversión NeMo a ONNX: https://istupakov.github.io/onnx-asr/conversion/#nvidia-nemo-conformerfastconformerparakeet
+- Guía de uso y VAD: https://istupakov.github.io/onnx-asr/usage/
+- Guía de conversión desde NeMo: https://istupakov.github.io/onnx-asr/conversion/#nvidia-nemo-conformerfastconformerparakeet
+- Versión anterior (onnx-asr-v0.13): https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/tree/onnx-asr-v0.13

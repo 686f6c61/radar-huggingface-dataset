@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Davidvladnikolskiigmail/Vera-Ru.gguf",
+  "slug": "davidvladnikolskiigmail-vera-ru-gguf",
+  "author": "Davidvladnikolskiigmail",
+  "url": "https://huggingface.co/Davidvladnikolskiigmail/Vera-Ru.gguf",
+  "created_at": "2026-12-17T21:01:23.000Z",
+  "updated_at": "2026-12-17T21:31:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 19482624,
+  "parameters_human": "19.5M",
+  "storage_bytes": 966760832,
+  "storage_human": "967 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

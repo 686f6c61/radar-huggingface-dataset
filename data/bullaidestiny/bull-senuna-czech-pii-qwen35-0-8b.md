@@ -2,88 +2,82 @@
 
 ## Resumen
 
-Bull senuna czech pii qwen35 0.8b es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-0.8B, publicado por el usuario BullAIDestiny en Hugging Face. Su proposito declarado es la deteccion y anonimizacion de informacion personal identificable (PII) en textos en checo y eslovaco, con etiquetas orientadas a cumplimiento del RGPD (gdpr), reconocimiento de entidades nombradas (ner) y anonimizacion. Se distribuye con la libreria transformers en formato safetensors y con licencia Apache 2.0.
+El modelo `bull-senuna-czech-pii-qwen35-0.8b` es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.5-0.8B, desarrollado por el usuario BullAIDestiny y publicado en Hugging Face. Su propósito declarado es la detección y anonimización de información personal identificable (PII) en textos en checo (cs) y eslovaco (sk), con aplicaciones orientadas al cumplimiento del RGPD/GDPR y a tareas de reconocimiento de entidades nombradas (NER).
 
-El modelo es un transformer denso de aproximadamente 873 millones de parametros (873.438.784 segun los pesos en safetensors), lo que lo situa en la gama de modelos pequenos aptos para inferencia en hardware modesto. El repositorio ocupa 1,8 GB y esta marcado como acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargarlo. La model card publica es muy escasa y no detalla el dataset de ajuste, el proceso de entrenamiento ni resultados de evaluacion.
+Con 873.438.784 parámetros (~0,87B), se trata de un modelo compacto de la familia Qwen 3.5, diseñado para ejecutarse en hardware modesto. Su relevancia radica en la especialización regional: la mayoría de modelos PII se centran en inglés, mientras que este cubre dos idiomas de Europa Central con escasez de herramientas específicas.
 
-Su relevancia es limitada pero especifica: cubre un nicho poco atendido, el tratamiento de PII en lenguas eslavas occidentales (checo y eslovaco), sobre una base pequena y con licencia permisiva. No obstante, la ausencia de documentacion tecnica, de benchmarks y de un volumen de descargas significativo (1 descarga, 0 likes en el momento de la consulta) obliga a tratarlo como un experimento y no como una solucion lista para produccion sin validacion previa.
+El acceso al repositorio está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3.5), segun el modelo base; detalles no disponibles |
-| Parametros totales | 873.438.784 |
+| Arquitectura | Transformer (familia Qwen 3.5; detalles internos no disponibles) |
+| Parametros totales | 873.438.784 (~0,87B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repo solo contiene safetensors; no se publican GGUF ni cuantizaciones oficiales) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
 | Idiomas soportados | Checo (cs), eslovaco (sk) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
+| Formato de pesos | safetensors (repo de 1,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base Qwen/Qwen3.5-0.8B ni del ajuste fino. Por el identificador de arquitectura (qwen3_5) y el pipeline declarado (image-text-to-text), se trata presumiblemente de un transformer multimodal de la familia Qwen3.5, pero no se confirma en la informacion proporcionada el tipo de atencion, la composicion de capas ni si incorpora componentes de vision. El numero de parametros (873 millones) corresponde a los pesos publicados en safetensors.
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de ~0,87B parámetros de la familia Qwen 3.5. La model card y los metadatos indican que se trata de un fine-tune sobre dicho base, pero no se especifican detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas como RLHF, DPO o SFT supervisado.
 
-Tampoco se detallan los datos de entrenamiento: no hay informacion sobre el numero de tokens, la composicion del corpus de PII en checo y eslovaco, ni sobre si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. El modelo se presenta como un fine-tune del base (base_model:finetune), pero se desconoce el procedimiento exacto, el volumen del dataset de anonimizacion y cualquier innovacion tecnica asociada. Toda esta seccion debe considerarse no disponible a efectos practicos.
+Los tags del repositorio incluyen `image-text-to-text`, lo que sugiere que el modelo base o el pipeline soporta entrada multimodal (imagen y texto), aunque la tarea principal declarada es la anonimización de PII en texto. No se dispone de información sobre innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
 
-- Generacion de texto conversacional en checo y eslovaco, heredada del modelo base.
-- Deteccion de informacion personal identificable (PII) en textos en checo y eslovaco, segun las etiquetas del repositorio (pii, ner).
-- Anonimizacion de entidades, orientada a flujos de cumplimiento del RGPD.
-- Reconocimiento de entidades nombradas (ner) como tarea subyacente.
-- Soporte multimodal potencial (pipeline image-text-to-text), aunque no se documenta su alcance ni su calidad.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
-- Capacidades multilingues adicionales: no disponibles; solo se declaran cs y sk.
+- Detección y anonimización de información personal identificable (PII) en textos en checo y eslovaco.
+- Reconocimiento de entidades nombradas (NER) orientado a entidades personales.
+- Generación de texto conversacional en checo y eslovaco.
+- Soporte de entrada multimodal (image-text-to-text) según los tags del repositorio.
+- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
+- Capacidades de tool calling y agentes: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Anonimizacion de historiales clinicos en checo: el modelo puede procesar notas medicas y sustituir nombres, numeros de seguro y direcciones antes de almacenarlas o compartirlas con terceros, apoyandose en su ajuste especifico para PII en checo.
-- Cumplimiento del RGPD en atencion al cliente: integrado en un pipeline previo al registro de conversaciones, permite enmascarar datos personales de los clientes en checo y eslovaco antes de persistir los logs.
-- Preprocesamiento de corpus para investigacion: util para limpiar datasets de texto checo y eslovaco de identificadores personales antes de su publicacion o uso en entrenamiento de otros modelos.
-- Redaccion de documentos legales y administrativos: deteccion de nombres y datos sensibles en borradores de contratos o expedientes antes de su envio externo.
-- Enmascaramiento en sistemas de correo electronico corporativo: filtrado de PII en mensajes salientes en checo y eslovaco, con revision humana posterior dado el tamano reducido del modelo.
-- Prototipado de NER en eslovaco: aprovechar el ajuste para experimentar con extraccion de entidades en un idioma con pocos recursos, siempre validando con un conjunto de evaluacion propio.
-- Filtrado de datos en pipelines de scraping: eliminacion de datos personales de paginas web checas y eslovacas antes de su indexacion o analisis.
+- Anonimización de documentos legales en checo y eslovaco: el modelo puede procesar contratos, expedientes o actas y sustituir nombres, direcciones y números de identificación antes de compartirlos con terceros, cumpliendo con el RGPD.
+- Depuración de registros de atención al cliente: permite enmascarar datos personales en transcripciones de chats o correos antes de almacenarlos o analizarlos en pipelines de datos.
+- Preprocesamiento para entrenamiento de modelos: anonimizar datasets en checo/eslovaco que contengan PII para su uso en investigación o desarrollo sin riesgo de fuga de datos.
+- Cumplimiento normativo en banca y seguros: integración en flujos de ingestión de documentos para detectar y redactar identificadores personales de forma automatizada.
+- Higiene de datos en entornos sanitarios: eliminación de nombres y datos de pacientes en notas clínicas en checo o eslovaco antes de su uso en análisis agregado.
+- Enmascaramiento en pipelines de publicación de datos abiertos: procesar corpus en checo/eslovaco para liberarlos como open data sin exponer información personal.
+- Procesamiento de formularios y solicitudes: extracción y redacción de PII en formularios administrativos digitalizados en ambos idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni de metricas especificas de deteccion de PII (precision, recall, F1) para este ajuste.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 1,7-1,8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, unos 2-3 GB.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 0,9-1 GB para pesos.
-- VRAM estimada en cuantizacion de 4 bits: en torno a 0,5-0,6 GB para pesos.
-- GPU recomendadas: cualquier GPU consumer moderna con al menos 4 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien cabe en GPUs de datacenter como A100 o H100, aunque estan sobredimensionadas para este tamano.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas; tambien es viable en CPU para cargas por lotes.
-- Opciones de despliegue: transformers (libreria declarada), ademas de vLLM, TGI o llama.cpp/Ollama si se generan conversiones a GGUF, que no se publican en el repositorio.
+- VRAM estimada para inferencia: aproximadamente 1,7-2 GB en fp16/bf16 (0,87B parámetros), y ~0,5-1 GB en cuantización de 4 bits.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también funciona en CPU.
+- Cabe en GPU consumer: sí, holgadamente, incluso en GPUs con 4-6 GB de VRAM.
+- Opciones de despliegue: transformers (librería declarada), endpoints de Hugging Face; vLLM, llama.cpp u Ollama no están confirmados en la información disponible.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque PII |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bull-senuna-czech-pii-qwen35-0.8b | 873 M | No disponible | cs, sk | Apache 2.0 | Si (checo y eslovaco) |
-| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | No disponible | Multilingue | No disponible en esta ficha | No especifico |
-| Modelos NER multilingues tipo XLM-R base | ~278 M | 512 tokens | Multilingue | MIT / Apache 2.0 segun variante | Requiere ajuste especifico |
+| bull-senuna-czech-pii-qwen35-0.8b | ~0,87B | No disponible | cs, sk | Apache 2.0 | Gated en HF |
+| Qwen/Qwen3.5-0.8B (base) | ~0,87B | No disponible | Multilingüe | Apache 2.0 | Público en HF |
+| Modelos PII en inglés (p. ej. variantes de Presidio/bert-base-NER) | Variable (110M-1B) | Variable | Inglés | Variable | Público |
 
-La comparacion con alternativas concretas no puede completarse con rigor porque no se dispone de datos publicados de rendimiento del modelo ni de sus competidores directos en PII checo y eslovaco. La tabla anterior solo situa el modelo frente a su base y frente a la familia de modelos NER multilingues mas habitual, sin cifras de calidad comparables.
+La principal ventaja diferencial frente al modelo base es la especialización en PII para checo y eslovaco; frente a soluciones PII en inglés, cubre dos idiomas de Europa Central con escasa oferta específica. No se dispone de datos comparativos de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: no hay model card detallada, ni dataset, ni proceso de entrenamiento, ni evaluacion.
-- Riesgo elevado de alucinacion y de falsos negativos en la deteccion de PII, dado el tamano reducido (873 M) y la falta de metricas publicadas.
-- Sesgos desconocidos: no se documenta la composicion del corpus de ajuste, por lo que pueden persistir sesgos del modelo base y del dataset de PII.
-- Cobertura limitada a checo y eslovaco; no se garantiza su comportamiento en otros idiomas ni en textos con mezcla de lenguas.
-- Longitud de contexto no disponible, lo que impide planificar su uso en documentos largos sin pruebas previas.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la integracion en pipelines automatizados.
-- Licencia Apache 2.0 permisiva para uso comercial, pero la responsabilidad sobre el cumplimiento del RGPD recae en el integrador; no debe usarse como unica barrera de anonimizacion sin revision humana.
-- Ausencia de cuantizaciones oficiales (GGUF, AWQ, GPTQ) y de soporte declarado en motores de inferencia distintos de transformers.
-- Metricas de adopcion minimas (1 descarga, 0 likes), lo que sugiere falta de validacion por parte de la comunidad.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de la descarga.
+- Solo cubre checo y eslovaco; no está entrenado para otros idiomas.
+- Riesgo de alucinación y de falsos positivos/negativos en la detección de PII, especialmente en entidades ambiguas o poco frecuentes.
+- No se han publicado benchmarks que permitan evaluar su precisión real en tareas de anonimización.
+- La licencia Apache 2.0 permite uso comercial, pero el acceso gated puede imponer condiciones adicionales.
+- No se especifica la longitud de contexto, lo que limita la planificación de documentos largos.
+- Al ser un fine-tune de un modelo de 0,87B, su capacidad de razonamiento y comprensión contextual es limitada en comparación con modelos de mayor tamaño.
+- El tag `image-text-to-text` sugiere capacidades multimodales, pero no hay documentación que las confirme para esta tarea concreta.
 
 ## Enlaces
 

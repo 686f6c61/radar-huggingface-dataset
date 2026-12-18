@@ -2,109 +2,90 @@
 
 ## Resumen
 
-MiniMax-M3 es un modelo multimodal nativo de tipo Mixture-of-Experts (MoE) desarrollado por MiniMax. Cuenta con aproximadamente 428.000 millones de parametros totales y unos 23.000 millones de parametros activos por token, con una longitud de contexto de 1 millon de tokens. El modelo procesa texto, imagen y video de forma conjunta desde la primera fase de entrenamiento, lo que permite una fusion semantica profunda entre modalidades.
+MiniMax-M3 es un modelo multimodal de arquitectura Mixture-of-Experts (MoE) disenado para procesar entradas de texto, imagen y video. Este repositorio concreto (`Dr8g0nZ/MiniMax-M3`) es un espejo (mirror) creado por el usuario Dr8g0nZ para referencia personal, no una creacion original; el proyecto upstream es `MiniMaxAI/MiniMax-M3`. El modelo esta orientado a tareas de agente, generacion de codigo y razonamiento multimodal.
 
-Su principal innovacion tecnica es MiniMax Sparse Attention (MSA), un operador de atencion dispersa disenado para contextos de millon de tokens que, segun la model card, ofrece aceleraciones de 9x en prefill y 15x en decode frente a MiniMax-M2 a 1M de contexto, reduciendo el computo por token a 1/20. El modelo esta orientado a tareas de codigo, agentes de largo horizonte y flujos de trabajo colaborativos ("cowork"), e incluye tres modos de razonamiento configurables mediante el parametro `thinking` (`enabled`, `adaptive`, `disabled`).
+El modelo cuenta con aproximadamente 427.040.140.160 parametros totales segun los metadatos del Hub, lo que lo situa en la categoria de modelos de escala muy grande, con un tamano de repositorio de 854,2 GB distribuido en 59 shards de safetensors. Su pipeline es `image-text-to-text`, lo que confirma su naturaleza multimodal vision-lenguaje.
 
-La ficha corresponde al repositorio `Dr8g0nZ/MiniMax-M3` en Hugging Face, que replica el modelo original de MiniMaxAI. El modelo se distribuye bajo licencia `minimax-community` y esta disponible en formato safetensors con codigo personalizado (`custom_code`) y soporte en la libreria `transformers`.
+La relevancia de este repositorio radica en que permite auditar una copia concreta del modelo con una revision fijada (`df8ccef93f7832ce8b5cb438e95e99bff7054b90`), aunque el propio autor del mirror recomienda usar el repositorio upstream salvo que se necesite especificamente esta copia auditada. La licencia MiniMax Community restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal con MiniMax Sparse Attention (MSA) |
-| Parametros totales | ~428B (427.040.140.160 segun metadatos del Hub) |
-| Parametros activos | ~23B |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | no disponible (la model card menciona guias MXFP4/MXFP8 para ATOM/ROCm) |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal (texto, imagen, video) |
+| Parametros totales | 427.040.140.160 (segun metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; 59 shards) |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-community (etiquetada como `other`) |
+| Licencia | minimax-community (license: other) |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 854,2 GB |
+| Pipeline | image-text-to-text |
+| Libreria | transformers (con codigo custom) |
 
 ## Arquitectura y entrenamiento
 
-MiniMax-M3 es un transformer de tipo Mixture-of-Experts con ~428B de parametros totales y ~23B activos por token. Incorpora entrenamiento multimodal mixto desde el primer paso, combinando texto, imagen y video en el mismo pipeline de entrenamiento, lo que segun la model card habilita una fusion semantica mas profunda entre modalidades. El modelo usa MiniMax Sparse Attention (MSA), un operador de atencion dispersa optimizado para contextos de millon de tokens que reduce el coste computacional y de memoria de la atencion frente a GQA sin degradar la calidad del modelo.
+El modelo emplea una arquitectura Mixture-of-Experts (MoE) multimodal capaz de recibir entradas de texto, imagen y video. Los tags del repositorio incluyen `moe`, `multimodal`, `video`, `agent` y `coding`, lo que indica que el diseno combina capacidades de razonamiento visual con especializacion en tareas de agente y programacion. El repositorio incluye codigo Python personalizado (`configuration_minimax_m3_vl.py` y procesadores asociados), lo que implica que la carga del modelo requiere `trust_remote_code=True` y una revision previa del codigo.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Se menciona un informe tecnico en arXiv (2606.13392) y un repositorio de GitHub dedicado a MSA. El modelo expone tres modos de razonamiento (`enabled`, `adaptive`, `disabled`) que permiten controlar el equilibrio entre latencia y calidad de razonamiento. Los parametros de inferencia recomendados son `temperature=1.0` y `top_p=0.95`.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. El autor del mirror no aporta informacion adicional de entrenamiento, ya que el modelo no fue entrenado por el.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal (texto, imagen y video).
-- Procesamiento de video como modalidad de entrada nativa.
-- Generacion y asistencia de codigo, orientada a benchmarks agenticos de largo horizonte.
-- Soporte de agentes y razonamiento multi-paso ("cowork").
-- Tres modos de razonamiento configurables via parametro `thinking`: `enabled`, `adaptive` y `disabled`.
-- Capacidades conversacionales multi-turno con contexto de hasta 1M de tokens.
-- Integracion con tool calling y function calling: no disponible explicitamente en la informacion proporcionada.
+- Procesamiento multimodal de texto, imagen y video (pipeline `image-text-to-text`).
+- Generacion de texto conversacional (tag `conversational`).
+- Razonamiento orientado a agentes (tag `agent`).
+- Generacion de codigo (tag `coding`).
+- Soporte de entradas de video (tag `video`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
 - Capacidades multilingues: no disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Modo de razonamiento (thinking): no disponible.
 
 ## Casos de uso
 
-- Asistencia de codigo en produccion: el modelo puede integrarse en pipelines de CI/CD y editores para tareas de generacion, refactorizacion y revision de codigo, aprovechando su entrenamiento orientado a coding y su soporte de agentes de largo horizonte.
-- Agentes autonomos de largo horizonte: con 1M de contexto y modo `thinking` adaptativo, es adecuado para tareas que requieren mantener estado a lo largo de muchas interacciones, como automatizacion de flujos de trabajo o navegacion web asistida.
-- Analisis de video y documentos extensos: la multimodalidad nativa (texto, imagen, video) y el contexto de 1M tokens permiten resumir, responder preguntas y extraer informacion de grabaciones largas o corpus documentales extensos en una sola pasada.
-- Atencion al cliente automatizada: conversaciones multi-turno con contexto largo permiten mantener historial extenso y adjuntar imagenes o capturas sin perder coherencia.
-- Procesamiento de documentos tecnicos con imagenes: extraccion de informacion de planos, diagramas, capturas de pantalla o PDFs escaneados combinando vision y texto.
-- Generacion de codigo asistida por contexto de repositorio: el contexto de 1M tokens permite cargar archivos multiples de un proyecto para tareas de analisis estatico o generacion de parches.
-- Analisis de video para monitorizacion o accesibilidad: transcripcion, descripcion y Q&A sobre contenido audiovisual en un unico modelo.
+- Analisis de video para agentes: el modelo puede procesar entradas de video junto con texto para tareas de comprension y descripcion, aprovechando su pipeline `image-text-to-text` y el tag `video` para escenarios de vigilancia, resumen de contenido audiovisual o extraccion de informacion.
+- Asistentes de programacion multimodales: gracias a su especializacion en `coding` y `agent`, puede integrarse en flujos donde el desarrollador aporta capturas de pantalla de errores o diagramas y el modelo genera codigo o explicaciones.
+- Agentes autonomos multi-paso: el tag `agent` sugiere capacidad para tareas de razonamiento encadenado, util en automatizacion de flujos con herramientas externas.
+- Atencion al cliente con soporte visual: el modelo puede gestionar conversaciones donde el usuario envia imagenes (por ejemplo, capturas de producto o errores) y el modelo responde en texto.
+- Automatizacion de documentacion tecnica: a partir de imagenes de diagramas o capturas, el modelo puede generar descripciones o documentacion asociada.
+- Analisis de contenido multimedia a escala: su naturaleza MoE permite, en teoria, servir peticiones multimodales en entornos de cluster, aunque el despliegue requiere infraestructura de gran escala.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una imagen de benchmarks (`figures/benchmark.jpeg`) y menciona "rendimiento de frontera en benchmarks agenticos de largo horizonte", pero no se proporcionan cifras numericas en la informacion disponible. No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con ~428B de parametros totales en safetensors (pesos en BF16/FP16), el modelo completo requiere del orden de cientos de GB de VRAM; se recomienda cuantizacion (la model card menciona guias MXFP4/MXFP8 para ATOM/ROCm).
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, el despliegue en precision completa requiere nodos multi-GPU de clase H100 o similar; no se detallan configuraciones concretas.
-- Cabe en consumer GPU: no disponible; con ~428B de parametros totales no es viable en GPU de consumo sin cuantizacion extrema y aun asi es dudoso.
-- Opciones de despliegue documentadas: SGLang, vLLM, Transformers, KTransformers, unsloth y ATOM (ROCm).
-- Latencia y throughput: no se publican cifras absolutas; la model card indica aceleraciones de 9x en prefill y 15x en decode frente a MiniMax-M2 a 1M de contexto, con reduccion del computo por token a 1/20.
+- VRAM estimada para inferencia: no disponible de forma exacta. Con 427.040.140.160 parametros totales y pesos en safetensors de 854,2 GB, la inferencia en precision completa requiere infraestructura de cluster; el propio autor del mirror indica que es "cloud/cluster only" y que no cabe en un telefono ni en un escritorio convencional.
+- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano, se requiere un cluster multi-GPU de alta gama (no se especifican modelos concretos como A100, H100 o RTX 4090 en la documentacion).
+- Cabe en consumer GPU: no, segun la propia model card del mirror.
+- Opciones de despliegue: no se detallan (vLLM, llama.cpp, Ollama, TGI no aparecen en la informacion). Se indica uso con `transformers` y codigo custom.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniMax-M3 | ~428B totales / ~23B activos | 1M | Texto, imagen, video | minimax-community | Hugging Face (repositorio Dr8g0nZ/MiniMax-M3 y MiniMaxAI/MiniMax-M3) |
-| MiniMax-M2 | no disponible | no disponible | Texto | no disponible | Referenciado en la model card |
-| MiniMax-M3.1-Flash | no disponible | no disponible | no disponible | no disponible | Referenciado como nueva version en la model card |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. El unico punto de comparacion directo es el repositorio upstream `MiniMaxAI/MiniMax-M3`, que es la fuente autoritativa frente a este mirror.
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos de otros fabricantes de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MiniMax-M3 (este mirror) | 427.040.140.160 | no disponible | minimax-community | Hugging Face (mirror) |
+| MiniMax-M3 (upstream) | no disponible en esta ficha | no disponible | minimax-community | Hugging Face (oficial) |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se documentan evaluaciones especificas en la informacion disponible.
-- Idiomas soportados: no se detallan; no se puede garantizar cobertura multilingue.
-- Restricciones de licencia: licencia `minimax-community` (etiquetada como `other`); es necesario revisar los terminos del archivo LICENSE antes de uso comercial.
-- El repositorio `Dr8g0nZ/MiniMax-M3` es una replica no oficial del modelo original (`MiniMaxAI/MiniMax-M3`); conviene verificar la integridad de los pesos y preferir el repositorio oficial.
-- El modelo requiere `custom_code` y `trust_remote_code` en Transformers, lo que implica ejecutar codigo del autor.
-- El tamano del repositorio (854,2 GB) y el numero de parametros implican requisitos de hardware muy elevados para despliegue local.
-- No se proporcionan datos de benchmarks numericos verificables en la informacion disponible.
+- Este repositorio es un mirror no oficial creado por Dr8g0nZ; no anade derechos ni documentacion nueva y el autor recomienda usar el upstream salvo necesidad especifica.
+- La licencia MiniMax Community restringe el uso comercial y enumera usos prohibidos; es obligatorio leer el archivo `LICENSE` antes de cualquier despliegue.
+- Requiere `trust_remote_code=True` por el codigo Python personalizado incluido; es imprescindible revisar `configuration_minimax_m3_vl.py` y los procesadores antes de ejecutarlo.
+- El tamano de 854,2 GB y los 427.040.140.160 parametros implican requisitos de hardware de cluster; no es viable en equipos de consumo.
+- Riesgo de alucinacion y sesgos conocidos: no disponible en la informacion proporcionada.
+- Idiomas soportados y limitaciones de contexto: no disponible.
+- No se han publicado benchmarks en la informacion disponible, por lo que no se puede verificar el rendimiento frente a alternativas.
+- El repositorio tiene muy poca traccion (70 descargas, 0 likes) y fue creado el 2026-12-14, por lo que su mantenimiento no esta garantizado.
 
 ## Enlaces
 
-- Hugging Face (repositorio de la ficha): https://huggingface.co/Dr8g0nZ/MiniMax-M3
-- Hugging Face (organizacion MiniMaxAI): https://huggingface.co/MiniMaxAI
-- Hugging Face (modelo oficial MiniMax-M3): https://huggingface.co/MiniMaxAI/MiniMax-M3
-- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-M3/blob/main/LICENSE
-- Paper arXiv: https://arxiv.org/abs/2606.13392
-- Hugging Face Papers: https://huggingface.co/papers/2606.13392
-- GitHub MiniMax-M3: https://github.com/MiniMax-AI/MiniMax-M3
-- GitHub MSA: https://github.com/MiniMax-AI/MSA
-- MiniMax Code: https://agent.minimax.io/
-- MiniMax API: https://platform.minimax.io/
-- Documentacion API: https://platform.minimax.io/docs/guides/text-generation
-- Web oficial: https://www.minimax.io
-- ModelScope: https://modelscope.cn/organization/minimax
-- Discord: https://discord.com/invite/DPC4AHFCBw
-- SGLang: https://docs.sglang.io/
-- SGLang cookbook: https://docs.sglang.io/cookbook/autoregressive/MiniMax/MiniMax-M3
-- vLLM: https://github.com/vllm-project/vllm
-- vLLM recipes: https://recipes.vllm.ai/MiniMaxAI/MiniMax-M3
-- Transformers docs: https://huggingface.co/docs/transformers/model_doc/minimax_m3_vl
-- KTransformers: https://github.com/kvcache-ai/ktransformers
-- KTransformers tutorial: https://github.com/kvcache-ai/ktransformers/blob/main/doc/en/kt-kernel/MiniMax-M3-Tutorial.md
-- unsloth: https://unsloth.ai
-- unsloth tutorial: https://unsloth.ai/docs/models/minimax-m3
-- ATOM (ROCm): https://github.com/ROCm/ATOM/tree/main
-- Guia ATOM: https://github.com/ROCm/ATOM/blob/main/recipes/MiniMax-M3.md
+- Repositorio mirror: https://huggingface.co/Dr8g0nZ/MiniMax-M3
+- Repositorio upstream: https://huggingface.co/MiniMaxAI/MiniMax-M3
+- Licencia: archivo `LICENSE` dentro del repositorio (minimax-community)

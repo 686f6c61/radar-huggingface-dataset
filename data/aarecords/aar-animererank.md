@@ -2,102 +2,107 @@
 
 ## Resumen
 
-AAR-AnimeRerank es una familia de rerankers de tipo cross-encoder especializados en el dominio anime, manga, novelas ligeras, novelas visuales, personajes, episodios y escenas. Lo desarrolla AAR (Anime Akashic Records) y se construye mediante ajuste fino sobre los modelos Qwen3-Reranker-4B y Qwen3-Reranker-0.6B de Qwen, aplicando un pipeline de minado de currículo en tres etapas y destilación KL listwise entre escalas sobre tripletas de lore, personajes, episodios y recuerdos ruidosos de fans.
+AAR-AnimeRerank es una familia de modelos de reranking (cross-encoder) especializados en el dominio del anime, manga, novelas ligeras, novelas visuales, personajes, episodios y escenas. Lo desarrolla AAR (Anime Akashic Records) y se construye sobre los modelos base Qwen/Qwen3-Reranker-4B y Qwen/Qwen3-Reranker-0.6B, mediante un pipeline de cuatro etapas que combina mineria curricular, destilacion KL-listwise entre escalas y ensamblado en el espacio de pesos WiSE-FT.
 
-El modelo resuelve un problema concreto de recuperación de información: la búsqueda semántica genérica falla cuando el usuario describe vagamente un anime, confunde temporadas con OVA o recuerda solo fragmentos de una trama. Al especializar la atención cruzada sobre entidades del dominio y variantes de lanzamiento, la variante de 4B supera a Cohere Rerank 3.5 en un 10,0 % y a Amazon Rerank 1.0 en un 11,6 % sobre los mismos pools de candidatos, a costa de rendir peor que los rerankers generalistas en dominios ajenos (web, código, legal, financiero, biomédico).
+El modelo resuelve el problema de recuperacion semantica y ranking en consultas de fans del dominio anime, incluyendo descripciones vagas, premisas de Reddit y acertijos TOMT (Tip Of My Tongue). La especializacion del cross-attention sobre entidades del dominio (variantes de lanzamiento como temporada 1 frente a 2, OVA o pelicula, y descripciones ruidosas de trama) permite superar a rerankers comerciales generalistas como Cohere Rerank 3.5 o Amazon Rerank 1.0 en pools de candidatos identicos del dominio.
 
-El repositorio incluye pesos en precisión completa (FP16/BF16) y cuantizados (FP8 E4M3FN row-wise) para ambas escalas, con licencia Apache-2.0. Es relevante ahora porque demuestra que un reranker pequeño destilado (0,6B) puede igualar a uno grande (4B) en búsqueda de catálogo limpio, lo que abarata el despliegue de motores de búsqueda verticales.
+Se distribuyen checkpoints en precision completa (FP16/BF16) y cuantizados (FP8 E4M3FN row-wise) para ambos tamanos (4B y 0.6B), bajo licencia Apache-2.0. El repositorio ocupa 28.8 GB e incluye unicamente pesos e `inference.py`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en transformer Qwen3 (fine-tune de Qwen3-Reranker) |
-| Parametros totales | Dos variantes: 4B y 0,6B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP16, BF16, FP8 E4M3FN (row-wise) |
-| Idiomas soportados | No disponible (dominio centrado en contenido anime, presumiblemente multilingüe por herencia de Qwen3) |
+| Arquitectura | Cross-encoder basado en transformer Qwen3 (pipeline text-ranking) |
+| Parametros totales | 4B y 0.6B (dos variantes) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP16, BF16, FP8 E4M3FN row-wise |
+| Idiomas soportados | 10 idiomas evaluados en el benchmark multilingue (lista concreta no disponible) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers); checkpoints en `4b/` y `0.6b/` en fp16 y fp8 |
-| Tamano del repo | 14,4 GB (incluye ambas escalas en FP16 y FP8) |
-| Pipeline | text-ranking |
-| Modelo base | Qwen/Qwen3-Reranker-4B y Qwen/Qwen3-Reranker-0.6B |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un cross-encoder derivado de los rerankers Qwen3: el modelo puntúa pares consulta-documento mediante atención cruzada, en lugar de comparar embeddings independientes. Sobre esta base, AAR aplica un pipeline de minado de currículo en tres etapas combinado con destilación KL listwise entre escalas (el 4B actúa como profesor del 0,6B), entrenando sobre tripletas procedentes de múltiples colecciones de lore anime, personajes, episodios y recuerdos ruidosos de fans.
+El modelo parte de los rerankers Qwen3-Reranker-4B y Qwen3-Reranker-0.6B, que son cross-encoders basados en la arquitectura Qwen3. Sobre ellos se aplica un pipeline de cuatro etapas: mineria curricular de triplets (lore de anime, personajes, episodios y recuerdos ruidosos), destilacion KL-listwise entre escalas (del 4B al 0.6B) y, en la etapa final, ensamblado WiSE-FT en el espacio de pesos.
 
-La innovación principal es la especialización de la atención cruzada sobre entidades del dominio, variantes de lanzamiento (temporada 1 frente a 2, OVA frente a película) y descripciones de trama ruidosas. El entrenamiento se orienta a la desambiguación estricta de temporada, episodio y escena. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO.
+La innovacion tecnica destacada es el ensamblado WiSE-FT de la etapa 4, que interpola los pesos del modelo base con los de la etapa 3: `W_final = (1 - alpha) * W_Base + alpha * W_Stage3`, con alpha = 0.40 para el 4B (40% etapa 3 + 60% Qwen3-Reranker-4B) y alpha = 0.50 para el 0.6B. Segun el autor, esto aporta ganancias de hasta +10.83% Ex@1 en Reddit Premise y +6.25% Ex@1 en TOMT-200 sin coste adicional de latencia ni VRAM. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Reranking de pares consulta-documento en dominio anime, manga, novelas ligeras y novelas visuales.
-- Desambiguación de variantes de lanzamiento: temporadas, OVA, películas y episodios concretos.
-- Resolución de consultas vagas o incompletas del tipo "¿de qué anime es esta escena?" (TOMT, tip-of-my-tongue).
-- Búsqueda semántica sobre catálogos de personajes, obras y tramas.
-- Razonamiento multi-pista cuando la consulta combina recuerdos ruidosos u omite el título (la variante 4B destaca aquí).
-- Puntuación de escenas individuales y de episodios completos.
-- No soporta tool calling, agentes, visión ni audio: es un reranker puro de texto.
+- Reranking de texto (pipeline `text-ranking`) para busqueda semantica y recuperacion de informacion.
+- Desambiguacion de entidades del dominio anime: personajes, temporadas, episodios, escenas, OVAs y peliculas.
+- Manejo de consultas vagas o ruidosas: premisas de Reddit, acertijos TOMT y recuerdos imprecisos de fans.
+- Capacidad multilingue evaluada en 10 idiomas (98.0% Ex@1 en el benchmark multilingue del 4B en etapa 4).
+- Integracion en pipelines de recuperacion de dos fases (embedder denso + reranker cross-encoder).
+- No se mencionan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Motor de búsqueda de catálogo de anime: el reranker reordena los 100 candidatos recuperados por un embedder denso y mejora la precisión en el primer resultado (Ex@1) del 44 % al 82 % en catálogo no visto, usando la variante 0,6B por su bajo coste.
-- Resolución de consultas TOMT en foros y comunidades: cuando un usuario describe una escena vaga sin recordar el título, la variante 4B obtiene un 25,39 % de Ex@1 frente al 20,54 % de Cohere Rerank 3.5, lo que la hace adecuada para asistentes de recomendación conversacionales.
-- Desambiguación de temporadas y episodios en plataformas de streaming: el modelo distingue Season 1 de Season 2, OVA o película, lo que permite enrutar al episodio correcto en un buscador interno.
-- Enriquecimiento de bases de datos de lore y wikis de fans: reordenar resultados de búsqueda sobre fichas de personajes y tramas para herramientas de consulta tipo "¿en qué episodio aparece este personaje?".
-- Búsqueda en novelas visuales y novelas ligeras: indexar pasajes y escenas y reordenar por relevancia con el cross-encoder, aprovechando la especialización en entidades del dominio.
-- Pipeline de recomendación personalizada: usar las puntuaciones del reranker como señal de relevancia para ordenar recomendaciones de obras similares a partir de una descripción del usuario.
-- Recuperación aumentada (RAG) sobre documentación de franquicias: integrar el reranker como segunda etapa sobre un índice vectorial de sinopsis y fichas para asistentes de preguntas y respuestas del dominio.
+- Busqueda semantica en catalogos de anime y manga: el reranker se situa como segunda fase sobre un pool Top-100 recuperado por un embedder denso (en la evaluacion se uso AAR-AnimeEmbed-4B), reordenando candidatos por relevancia con un cross-encoder especializado en entidades del dominio.
+- Resolucion de "que anime era este": consultas TOMT con descripciones vagas de trama o personajes se benefician del entrenamiento sobre triplets ruidosos y de la desambiguacion de escenas; el 4B alcanza 25.39% Ex@1 en Community TOMT-580 frente a 20.54% de Cohere Rerank 3.5.
+- Asistentes conversacionales de fans: integracion como componente de ranking en bots que responden preguntas sobre personajes, episodios y relaciones entre obras, aprovechando la especializacion de dominio.
+- Sistemas de recomendacion de contenido: reordenar resultados de busqueda de visual novels, light novels o episodios segun la intencion del usuario, con mejor precision que rerankers generalistas en pools del dominio.
+- Recuperacion multilingue en comunidades de fans: el 4B en etapa 4 obtiene 98.0% Ex@1 en el benchmark de 10 idiomas, adecuado para foros y wikis con contenido en varios idiomas.
+- Pipeline de investigacion de IR: el repositorio incluye `inference.py` y pesos en FP16/FP8, lo que permite reproducir la evaluacion sobre pools Top-100 y comparar con rerankers comerciales en condiciones controladas.
+- Despliegue en produccion con restricciones de VRAM: la variante 0.6B permite reranking en GPU consumer con cuantizacion FP8, manteniendo 82.38% Ex@1 en el Held-Out Catalog 800 (etapa 3 FP16).
 
 ## Benchmarks y rendimiento
 
-Resultados sobre pools idénticos de Top-100 recuperados por AAR-AnimeEmbed-4B (puntuación `0,78 * Rerank + 0,22 * Synergy`):
+Resultados sobre pools Top-100 identicos (recuperados por AAR-AnimeEmbed-4B, puntuacion `0.78 * Rerank + 0.22 * Synergy`):
 
-| Reranker | Diverse 1.000 (Ex@1 / MRR@10) | Held-Out Catalog 800 (Ex@1 / MRR@10) | TOMT-580 (Ex@1 / Ex@10) | Anime Premise 745 (Ex@1 / Ex@10) | Single-Scene 236 (Work Ex@1) |
+| Reranker | Diverse 1,000 (Ex@1 / MRR@10) | Held-Out Catalog 800 (Ex@1 / MRR@10) | Tough TOMT 200 (Ex@1) | Community TOMT-580 (Ex@1 / Ex@10 / Fr MRR) | Anime Premise 745 (Ex@1 / Ex@10) |
 |---|---|---|---|---|---|
-| Sin reranker | 38,40 % / 0,4487 | 44,00 % / 0,5129 | 15,52 % / 34,14 % | 16,38 % / 36,64 % | 9,75 % |
-| Amazon Rerank 1.0 | 57,40 % / 0,6362 | 68,12 % / 0,7454 | 14,08 % / 32,26 % | 20,27 % / 42,95 % | 9,32 % |
-| Cohere Rerank 3.5 | 59,00 % / 0,6439 | 69,50 % / 0,7529 | 20,54 % / 44,86 % | 20,40 % / 42,55 % | 7,63 % |
-| AAR-AnimeRerank-0.6B | 67,70 % / 0,7064 | 82,38 % / 0,8465 | 17,69 % / 37,48 % | 14,36 % / 34,63 % | 10,59 % |
-| AAR-AnimeRerank-4B | 69,00 % / 0,7159 | 82,00 % / 0,8424 | 25,39 % / 47,99 % | 19,06 % / 35,30 % | 11,86 % |
+| No reranker | 38.40% / 0.4487 | 44.00% / 0.5129 | 16.00% | 15.52% / 34.14% / 0.2724 | 16.38% / 36.64% |
+| Amazon Rerank 1.0 | 57.40% / 0.6362 | 68.12% / 0.7454 | 14.50% | 14.08% / 32.26% / 0.2632 | 20.27% / 42.95% |
+| Cohere Rerank 3.5 | 59.00% / 0.6439 | 69.50% / 0.7529 | 17.00% | 20.54% / 44.86% / 0.3480 | 20.40% / 42.55% |
+| AAR-AnimeRerank-0.6B (etapa 3 FP16) | 67.70% / 0.7064 | 82.38% / 0.8465 | 9.00% | 17.69% / 37.48% / 0.2954 | 14.36% / 34.63% |
+| AAR-AnimeRerank-4B (etapa 3 FP16) | 69.00% / 0.7159 | 82.00% / 0.8424 | 17.00% | 25.39% / 47.99% / 0.3761 | 19.06% / 35.30% |
 
-La variante 0,6B alcanza un 95,0 % de Ex@1 en consultas curadas de entidad y trama, y es entre 2,4 y 2,7 veces más rápida que la 4B, con pesos FP8 de 753 MB frente a 4,41 GB. La 4B supera a la 0,6B en un 7,70 % en TOMT-580, un 4,70 % en Premise-745 y un 3,07 % en Global Episode-293.
+Ganancia de la etapa 4 (WiSE-FT) frente a la etapa 3 sobre 620 consultas Top-25 y Human10:
+
+| Suite | 4B etapa 3 (alpha=1.0) | 4B etapa 4 (alpha=0.40) | Delta 4B | 0.6B etapa 3 | 0.6B etapa 4 (alpha=0.50) | Delta 0.6B |
+|---|---|---|---|---|---|---|
+| Curated Sanity (100) | 97.00% / 100.0% Fr | 99.00% / 100.0% Fr | +2.00% | 96.00% / 99.0% Fr | 95.00% / 100.0% Fr | -1.00% (+1.0% Fr) |
+| Multilingual 10 idiomas (200) | 95.00% / 98.5% Fr | 98.00% / 98.5% Fr | +3.00% | 86.00% / 90.0% Ex@5 | 85.50% / 92.0% Ex@5 | -0.50% (+2.0% Ex@5) |
+| Held-Out Unseen (120) | 93.33% / 95.83% Fr | 90.83% / 91.67% Fr | -2.50% | 88.33% / 90.83% Fr | 87.50% / 90.00% Fr | -0.83% |
+| Reddit Premise (120) | 17.50% / 25.00% Fr | 28.33% / 36.67% Fr | +10.83% / +11.67% | 14.17% / 17.50% Fr | 18.33% / 23.33% Fr | +4.16% / +5.83% |
+| Tough TOMT (80) | 15.00% / 17.50% Fr | 21.25% / 25.00% Fr | +6.25% / +7.50% | no disponible | no disponible | no disponible |
+
+Segun el autor, la etapa 4 tambien logra 7/10 en #1 (9/10 Top-2) en Human10 (consultas humanas dificiles no vistas).
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante 0,6B en FP8 ocupa 753 MB de pesos (1,19 GB en FP16); la 4B en FP8 ocupa 4,41 GB (8,04 GB en FP16). Añadir margen para activaciones y batch.
-- GPU recomendadas: L40S y L4 aparecen en las mediciones del autor; A100 y H100 son adecuadas para la 4B con lotes grandes.
-- Cabe en GPU de consumo: la 0,6B en FP8 o FP16 cabe en tarjetas de 8 GB o más (RTX 3060, 4060, 4070); la 4B en FP8 requiere al menos 8-12 GB y en FP16 16 GB o más (RTX 4080, 4090).
-- Despliegue: transformers, vLLM (el autor cita vLLM FP8) y llama.cpp/Ollama si se convierten los pesos a GGUF.
-- Latencia: aproximadamente 1 s por petición de 100 documentos en L40S con vLLM FP8; 4,84 s (0,6B) y 13,24 s (4B) de latencia mediana de pipeline completo en FP16 secuencial. Poda a Top-25/Top-30 reduce la latencia de reranking aislado en L4 a 500-615 ms (0,6B) o 2,80-3,31 s (4B).
+- VRAM estimada: no se publican cifras exactas. Como referencia por tamano de pesos: el 4B en FP16/BF16 requiere aproximadamente 8 GB solo de pesos, mas overhead de activaciones y KV cache; en FP8 aproximadamente 4 GB. El 0.6B en FP16 aproximadamente 1.2 GB y en FP8 aproximadamente 0.6 GB.
+- GPU recomendadas: no especificadas por el autor. Por tamano, el 4B cabe en GPUs de 16-24 GB (RTX 4090, A100 40GB, H100) con holgura; el 0.6B cabe en GPUs consumer de 8 GB o menos.
+- GPU consumer: ambas variantes son aptas para consumer; el 0.6B en FP8 es la opcion mas ligera.
+- Opciones de despliegue: el repositorio incluye `inference.py` y pesos en formato safetensors compatibles con la libreria `transformers`; el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles; el autor afirma que la etapa 4 WiSE-FT no anade latencia ni VRAM respecto a la etapa 3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (Diverse 1.000 Ex@1) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en dominio (Diverse 1,000 Ex@1) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AAR-AnimeRerank-4B | 4B | No disponible | 69,00 % | Apache-2.0 | Hugging Face (pesos abiertos) |
-| AAR-AnimeRerank-0.6B | 0,6B | No disponible | 67,70 % | Apache-2.0 | Hugging Face (pesos abiertos) |
-| Cohere Rerank 3.5 | No disponible | No disponible | 59,00 % | Propietaria | API comercial (Bedrock) |
-| Amazon Rerank 1.0 | No disponible | No disponible | 57,40 % | Propietaria | API comercial (Bedrock) |
-| Qwen3-Reranker-4B (base) | 4B | No disponible | No disponible | Apache-2.0 | Hugging Face |
+| AAR-AnimeRerank-4B | 4B | no disponible | 69.00% | Apache-2.0 | Hugging Face (pesos abiertos) |
+| AAR-AnimeRerank-0.6B | 0.6B | no disponible | 67.70% | Apache-2.0 | Hugging Face (pesos abiertos) |
+| Cohere Rerank 3.5 | no disponible | no disponible | 59.00% | propietaria | API comercial (Bedrock) |
+| Amazon Rerank 1.0 | no disponible | no disponible | 57.40% | propietaria | API comercial (Bedrock) |
+| Qwen/Qwen3-Reranker-4B (base) | 4B | no disponible | no disponible en la informacion | Apache-2.0 | Hugging Face |
 
-La comparación es válida solo en dominio anime y sobre los mismos pools de candidatos; en dominios generales los rerankers comerciales y el Qwen3-Reranker original rinden mejor.
+El autor indica que AAR-AnimeRerank-4B supera a Cohere Rerank 3.5 en +10.0% (+12.5% en Held-Out Catalog) y a Amazon Rerank 1.0 en +11.6% sobre pools de candidatos identicos del dominio anime. No se han publicado comparativas frente a otros rerankers open source especializados.
 
 ## Limitaciones y advertencias
 
-- Fuera de dominio: no es un reranker generalista; rinde peor que Qwen3-Reranker en web, código, legal, financiero y biomédico.
-- Coste computacional: puntuar 100 documentos largos es intensivo (aproximadamente 1 s por petición en L40S con FP8); conviene podar a Top-25 o Top-30.
-- Compromiso en consultas tipo Reddit Premise: la etapa 3 priorizó la desambiguación estricta de temporada, episodio y escena, lo que puede penalizar consultas de premisa ruidosas frente a la etapa 2 y a las APIs comerciales.
-- El techo de rendimiento lo fija el recall de la primera etapa: el pool de recuperación del embedder AAR-AnimeEmbed (89,70 % en Diverse 1.000, 99,12 % en Held-Out Unseen 800, 60,00 % en Reddit Premise) limita la precisión final.
-- Riesgo de alucinación: inherente a los cross-encoders al puntuar documentos con lore ambiguo o contradictorio; no genera texto, pero puede ordenar mal candidatos con tramas similares.
-- Idiomas soportados no declarados explícitamente; verificar el comportamiento en castellano antes de producción.
-- Licencia Apache-2.0 permite uso comercial, pero el repositorio solo distribuye pesos e `inference.py`, sin scripts ni bases de datos internas.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente.
+- Especializacion de dominio: el modelo rinde peor que rerankers generalistas en tareas fuera del dominio anime (RAG web, codigo, legal, finanzas, biomedico). El autor recomienda usar el Qwen3-Reranker original para texto general.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Riesgo de alucinacion: no se documenta; al ser un cross-encoder de ranking (no generativo), el riesgo se limita a ordenaciones incorrectas, no a texto inventado.
+- Limitaciones de contexto: la longitud de contexto no esta disponible; no se recomienda asumir ventanas largas sin verificar.
+- Idiomas: solo se evaluan 10 idiomas; el rendimiento fuera de ese conjunto no esta documentado.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo esta entrenado sobre datos de dominio anime cuyo estatus de derechos no se detalla; el repositorio solo distribuye pesos e `inference.py`, sin scripts ni bases de datos internas.
+- Caveat de evaluacion: todos los benchmarks se realizaron sobre pools Top-100 recuperados por el embedder propio del autor (AAR-AnimeEmbed-4B), por lo que los resultados pueden no ser directamente comparables con evaluaciones sobre otros sistemas de recuperacion.
+- Caveat de produccion: el modelo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en diciembre de 2026; la validacion independiente es limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AARecords/AAR-AnimeRerank
-- Sitio del desarrollador: https://aarecords.tech
-- Modelo base 4B: https://huggingface.co/Qwen/Qwen3-Reranker-4B
-- Modelo base 0,6B: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B
+- Modelo en Hugging Face: https://huggingface.co/AARecords/AAR-AnimeRerank
+- Sitio del autor: https://aarecords.tech
+- Modelos base: https://huggingface.co/Qwen/Qwen3-Reranker-4B y https://huggingface.co/Qwen/Qwen3-Reranker-0.6B

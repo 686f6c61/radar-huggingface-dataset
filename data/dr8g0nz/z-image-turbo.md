@@ -2,107 +2,84 @@
 
 ## Resumen
 
-Z-Image-Turbo es un modelo de generacion de imagenes texto-a-imagen de 6.154 millones de parametros (aproximadamente 6B) desarrollado por Tongyi-MAI (Alibaba). Se trata de la variante destilada de la familia Z-Image, construida sobre un Diffusion Transformer de flujo unico (single-stream Diffusion Transformer) y optimizada para inferencia ultrarrápida: requiere solo 8 evaluaciones de funcion (NFE) y sin classifier-free guidance (CFG), lo que permite latencias inferiores al segundo en GPU H800 y ejecucion en dispositivos de consumo con 16 GB de VRAM.
+Z-Image-Turbo es un modelo de generacion de imagenes a partir de texto (text-to-image) distribuido como pipeline de Diffusers, con un total de 6.154.908.736 parametros en pesos y un repositorio de 32,9 GB. Este repositorio concreto (`Dr8g0nZ/Z-Image-Turbo`) es un espejo (mirror) creado por el usuario Dr8g0nZ para referencia personal, no el repositorio oficial; el proyecto original es `Tongyi-MAI/Z-Image-Turbo`, al que pertenecen la autoria, la documentacion y los derechos.
 
-El modelo destaca por su capacidad de renderizado de texto bilingue (ingles y chino), su adherencia a instrucciones y su calidad fotorrealista. La version Turbo ha sido entrenada con pre-entrenamiento, SFT y RL (refuerzo), y se distribuye bajo licencia Apache 2.0 en Hugging Face (repositorio de terceros Dr8g0nZ/Z-Image-Turbo) y en el repositorio oficial de Tongyi-MAI. El checkpoint ocupa 32,9 GB en el Hub y se integra con la libreria diffusers mediante la clase ZImagePipeline.
+El modelo resuelve la generacion de imagenes condicionada por prompts en ingles mediante un pipeline completo que incluye text encoder, transformer, VAE, tokenizer y scheduler. Su relevancia practica radica en que permite ejecutar generacion texto-a-imagen con la libreria Diffusers y pesos en formato safetensors, aunque su tamano (32,9 GB) lo situa en el ambito de GPU de escritorio o cloud, no de dispositivos moviles.
 
-La relevancia actual radica en que combina calidad de generacion de nivel competitivo con una eficiencia computacional que lo hace viable para despliegues en produccion y en hardware consumer, algo poco comun en modelos de difusion de 6B parametros.
+La licencia declarada es Apache 2.0 y el unico idioma soportado es el ingles. Al tratarse de un espejo sin cambios sobre el original, cualquier evaluacion tecnica deberia contrastarse con la model card oficial de Tongyi-MAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer de flujo unico (single-stream Diffusion Transformer) |
-| Parametros totales | 6.154.908.736 (aproximadamente 6B) |
+| Arquitectura | no disponible (pipeline Diffusers con text encoder, transformer, VAE, tokenizer y scheduler) |
+| Parametros totales | 6.154.908.736 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-imagen, no aplica ventana de contexto textual) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles); la model card menciona renderizado de texto bilingue ingles-chino |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Pipeline | text-to-image |
-| Libreria | diffusers (ZImagePipeline) |
-| NFE (evaluaciones de funcion) | 8 |
-| CFG (classifier-free guidance) | No (desactivado en Turbo) |
-| Tamano del repositorio | 32,9 GB |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria diffusers) |
 
 ## Arquitectura y entrenamiento
 
-Z-Image-Turbo se basa en un Diffusion Transformer de flujo unico, una arquitectura que procesa las representaciones de texto e imagen en un unico flujo en lugar de mantener ramas separadas. La familia Z-Image consta de cuatro variantes: Z-Image-Omni-Base (pre-entrenamiento, generacion y edicion), Z-Image (modelo base con SFT), Z-Image-Turbo (version destilada con RL) y Z-Image-Edit (fine-tuned para edicion de imagenes).
+La informacion disponible describe un pipeline de Diffusers para text-to-image compuesto por un text encoder, un transformer, un VAE, un tokenizer y un scheduler, con pesos en safetensors. No se especifica en la model card el tipo exacto de transformer de difusion (por ejemplo, si es un DiT o una variante concreta), ni el numero de pasos de destilacion que justifique el sufijo "Turbo".
 
-Segun la model card, Z-Image-Turbo ha pasado por tres fases de entrenamiento: pre-entrenamiento, SFT (supervised fine-tuning) y RL (refuerzo). La destilacion reduce el numero de pasos de muestreo a 8 NFE y elimina la necesidad de CFG, lo que acelera drasticamente la inferencia. No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni detalles especificos del algoritmo de RL utilizado. Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+No hay datos sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de ajuste como RLHF, DPO o destilacion por consistencia. Tampoco se documentan innovaciones tecnicas especificas. El repositorio es un espejo: no anade entrenamiento, pesos nuevos ni derechos adicionales sobre el proyecto original Tongyi-MAI/Z-Image-Turbo.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen fotorrealistas de alta calidad.
-- Renderizado de texto bilingue (ingles y chino) dentro de las imagenes generadas.
-- Adherencia robusta a instrucciones (instruction following).
-- Inferencia ultrarrápida: 8 NFE sin CFG, con latencia inferior al segundo en H800.
-- Ejecucion en hardware consumer con 16 GB de VRAM.
-- No soporta tool calling, function calling ni capacidades de agente (es un modelo de difusion, no un LLM).
-- No soporta razonamiento multi-paso ni modo thinking.
-- No soporta vision, audio ni otras modalidades de entrada.
-- Capacidades multilingues limitadas al renderizado de texto en ingles y chino; el prompt se asume en ingles segun el tag de idioma.
+- Generacion de imagenes a partir de prompts de texto en ingles (pipeline text-to-image).
+- Ejecucion mediante la libreria Diffusers con la clase `ZImagePipeline`.
+- Incluye todos los componentes del pipeline: text encoder, transformer, VAE, tokenizer y scheduler.
+- Pesos en formato safetensors, aptos para carga directa en Diffusers.
+- No se documentan capacidades de edicion de imagen, inpainting, control por imagen, tool calling, agentes, razonamiento multimodal ni audio.
+- Capacidad multilingue: solo ingles segun los metadatos.
 
 ## Casos de uso
 
-- Generacion de imagenes para marketing y publicidad: el modelo produce imagenes fotorrealistas con adherencia a instrucciones, adecuado para crear banners, fondos y material promocional en lotes gracias a su baja latencia (8 NFE).
-- Creacion de contenido para redes sociales: con inferencia sub-segundo en GPU enterprise y viabilidad en 16 GB VRAM, permite generar variaciones de imagenes de forma interactiva para publicaciones.
-- Generacion de imagenes con texto integrado: su capacidad de renderizado bilingue ingles-chino lo hace util para carteles, portadas y graficos que requieren texto legible dentro de la imagen.
-- Prototipado rapido de diseno grafico: los disenadores pueden iterar sobre conceptos visuales en tiempo real sin esperar minutos por generacion, reduciendo el ciclo de exploracion creativa.
-- Generacion de assets para videojuegos y aplicaciones: texturas, fondos y elementos visuales generados bajo demanda en pipelines de produccion, integrables via diffusers (ZImagePipeline).
-- Demos interactivas y espacios de Hugging Face: el modelo ya cuenta con demos online y mobile, lo que facilita su uso en aplicaciones web de generacion de imagenes sin infraestructura propia.
-- Generacion en entornos con recursos limitados: al caber en 16 GB de VRAM, es apto para estaciones de trabajo con GPU consumer (por ejemplo, RTX 4090) para equipos de desarrollo sin acceso a clusters.
+- Generacion de ilustraciones y conceptos a partir de prompts en ingles: el pipeline text-to-image permite producir imagenes directamente desde Diffusers, adecuado para prototipado creativo y pruebas de concepto.
+- Prototipado de interfaces y mockups visuales: util para generar variaciones rapidas de imagenes de producto o escenas antes de encargar trabajo grafico final.
+- Creacion de material para prototipos de videojuegos o aplicaciones: assets conceptuales generados por texto para iterar sobre direccion artistica.
+- Experimentacion en investigacion sobre difusion: al ser un pipeline Diffusers estandar con pesos safetensors, sirve como base para estudios comparativos de schedulers, prompts y configuraciones.
+- Generacion de imagenes para contenido editorial o de blog: siempre que se respete la licencia Apache 2.0 y se revise el contenido generado.
+- Evaluacion de requisitos de hardware en entornos cloud: el repositorio de 32,9 GB permite medir tiempos de carga, VRAM y throughput en GPU de escritorio o cloud antes de adoptar el modelo oficial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica cualitativamente que Z-Image-Turbo "iguala o supera a los principales competidores" con solo 8 NFE, pero no se proporcionan tablas numericas de metricas como FID, CLIP score, MMLU u otras.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 16 GB en dispositivos consumer, segun la model card.
-- GPU recomendadas: H800 para latencia sub-segundo en entorno enterprise; RTX 4090 u otras GPU consumer con 16 GB o mas de VRAM.
-- Cabe en consumer GPU: si, en GPU con al menos 16 GB de VRAM (por ejemplo, RTX 4090).
-- Opciones de despliegue: diffusers (ZImagePipeline), espacios de Hugging Face y ModelScope; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de difusion).
-- Latencia y throughput estimados: latencia inferior al segundo en H800 con 8 NFE; no se proporcionan cifras de throughput.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repositorio ocupa 32,9 GB en disco y la model card del espejo indica que se trata de un modelo para GPU de escritorio o cloud, no para telefono.
+- GPU recomendadas: no disponible. Por el tamano del repositorio, se requiere una GPU con suficiente VRAM para cargar los componentes del pipeline, o bien tecnicas de offload entre CPU y GPU.
+- Cabe en GPU de consumo: no disponible; la model card advierte que las afirmaciones de VRAM del proyecto original dependen de la precision y del offload y no fueron verificadas en este espejo.
+- Opciones de despliegue: Diffusers (libreria declarada, pipeline `ZImagePipeline`). No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, que no aplican a pipelines de difusion de este tipo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparativas numericas en la informacion proporcionada. La model card menciona que Z-Image-Turbo "iguala o supera a los principales competidores" pero no identifica modelos concretos ni cifras. Como referencia estructural, la familia Z-Image incluye variantes comparables internamente:
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, el proyecto original es Tongyi-MAI/Z-Image-Turbo, del que este repositorio es un espejo sin modificaciones.
 
-| Modelo | Parametros | Steps | CFG | Tarea | Calidad visual | Diversidad | Fine-tunability |
-|---|---|---|---|---|---|---|---|
-| Z-Image-Omni-Base | 6B (familia) | 50 | Si | Gen. / Edicion | Media | Alta | Facil |
-| Z-Image | 6B (familia) | 50 | Si | Generacion | Alta | Media | Facil |
-| Z-Image-Turbo | 6.154.908.736 | 8 | No | Generacion | Muy alta | Baja | N/A |
-| Z-Image-Edit | 6B (familia) | 50 | Si | Edicion | Alta | Media | Facil |
-
-No se dispone de comparativas con modelos externos (por ejemplo, Stable Diffusion, FLUX) en la informacion disponible.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Dr8g0nZ/Z-Image-Turbo (espejo) | 6.154.908.736 | no disponible | no disponible | Apache 2.0 | Hugging Face (espejo) |
+| Tongyi-MAI/Z-Image-Turbo (original) | no disponible en esta ficha | no disponible | no disponible | Apache 2.0 (segun metadatos del espejo) | Hugging Face (oficial) |
+| Alternativas de text-to-image | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Diversidad baja: la model card indica explicitamente "Diversity: Low" para Z-Image-Turbo, lo que puede limitar la variedad de resultados ante un mismo prompt.
-- No apto para fine-tuning: la model card marca "Fine-Tunability: N/A" para la variante Turbo; para fine-tuning se recomienda Z-Image o Z-Image-Omni-Base.
-- Sin CFG: al no usar classifier-free guidance, no se dispone de negative prompting en esta variante (a diferencia de Z-Image base).
-- Idioma: el tag de idioma es solo "en"; aunque la model card menciona renderizado de texto bilingue ingles-chino, no se garantiza soporte completo de prompts en otros idiomas.
-- Sesgos: no se documentan sesgos conocidos en la informacion disponible, pero al ser un modelo de generacion de imagenes entrenado con datos web, es probable que herede sesgos de representacion no cuantificados.
-- Riesgo de alucinacion visual: como todo modelo generativo de imagenes, puede producir artefactos, texto ilegible o contenido inconsistente con el prompt.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del repositorio oficial de Tongyi-MAI para confirmar terminos adicionales.
-- Repositorio de terceros: el checkpoint consultado (Dr8g0nZ/Z-Image-Turbo) tiene 0 descargas y 0 likes, y no es el repositorio oficial (Tongyi-MAI/Z-Image-Turbo); para produccion se recomienda usar el checkpoint oficial.
-- Fecha de creacion del repositorio: 2026-12-14, lo que sugiere que el repositorio de terceros puede ser reciente o no verificado.
+- Este repositorio es un espejo no oficial: no fue entrenado, creado ni publicado originalmente por Dr8g0nZ y no anade derechos nuevos. Para documentacion autorizada, ejemplos y limitaciones debe consultarse Tongyi-MAI/Z-Image-Turbo.
+- La model card del espejo advierte explicitamente de que no es el repositorio oficial, pese a la redaccion de la card copiada.
+- Idioma limitado al ingles: los prompts en otros idiomas pueden degradar la calidad de la generacion.
+- No se documentan sesgos conocidos, tasas de alucinacion visual ni evaluaciones de seguridad del contenido generado.
+- Riesgo de generacion de contenido inapropiado o no fiel al prompt: no hay filtros ni salvaguardas documentadas en la informacion disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar los archivos LICENSE y NOTICE del repositorio y del proyecto original.
+- Requisitos de hardware elevados: 32,9 GB de repositorio implican GPU de escritorio o cloud; no es apto para dispositivos moviles.
+- Las afirmaciones de VRAM del proyecto original dependen de la precision y del offload y no han sido verificadas en este espejo.
+- No se documentan cuantizaciones oficiales ni formatos alternativos a safetensors.
 
 ## Enlaces
 
-- Hugging Face (repositorio consultado): https://huggingface.co/Dr8g0nZ/Z-Image-Turbo
-- Hugging Face (checkpoint oficial): https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Hugging Face (modelo base Z-Image): https://huggingface.co/Tongyi-MAI/Z-Image
-- Demo online Hugging Face: https://huggingface.co/spaces/Tongyi-MAI/Z-Image-Turbo
-- Demo mobile Hugging Face: https://huggingface.co/spaces/akhaliq/Z-Image-Turbo
-- GitHub: https://github.com/Tongyi-MAI/Z-Image
-- Sitio oficial: https://tongyi-mai.github.io/Z-Image-blog/
-- ModelScope (checkpoint): https://www.modelscope.cn/models/Tongyi-MAI/Z-Image-Turbo
-- ModelScope (demo): https://www.modelscope.cn/aigc/imageGeneration?tab=advanced&versionId=469191&modelType=Checkpoint&sdVersion=Z_IMAGE_TURBO&modelUrl=modelscope%3A%2F%2FTongyi-MAI%2FZ-Image-Turbo%3Frevision%3Dmaster
-- Galeria de arte (PDF): assets/Z-Image-Gallery.pdf
-- Galeria web: https://modelscope.cn/studios/Tongyi-MAI/Z-Image-Gallery/summary
-- Paper (arXiv): https://arxiv.org/abs/2511.22699
-- Papers referenciados en tags: arxiv:2511.22677, arxiv:2511.13649
+- Repositorio espejo en Hugging Face: https://huggingface.co/Dr8g0nZ/Z-Image-Turbo
+- Proyecto original (upstream): https://huggingface.co/Tongyi-MAI/Z-Image-Turbo

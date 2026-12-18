@@ -2,99 +2,96 @@
 
 ## Resumen
 
-`acoyfellow/spore-triage` es un modelo de clasificacion de texto basado en `answerdotai/ModernBERT-base` (arquitectura encoder-only, ~149,6 M de parametros) afinado por el usuario acoyfellow para una tarea muy concreta: enrutar la causa raiz de fallos en llamadas a herramientas MCP (Model Context Protocol). Clasifica cada fallo en una de cinco categorias: configuracion de usuario, falta de scope OAuth, deriva de especificacion de la API upstream, bug del harness MCP o error del propio modelo.
+`acoyfellow/spore-triage` es un modelo de clasificación de texto basado en `answerdotai/ModernBERT-base` (encoder transformer de ~149,6 millones de parámetros) afinado para enrutar la causa raíz de fallos en llamadas a herramientas MCP (Model Context Protocol). Clasifica un informe de error en una de cinco categorías: configuración de usuario, carencia de scope OAuth, deriva de la API o especificación upstream, bug del harness MCP o error del propio modelo.
 
-El modelo se entrena sobre 1.528 documentos contrafactuales emparejados, con separacion estricta por `group_id` y cero solapamientos entre train, validacion y test. El checkpoint v0.1 esta pensado como una prueba de concepto de senal rapida y calibracion (temperatura 1,2605, umbrales a 1 % y 0,1 % de FPR), no como un sistema de produccion endurecido. Su relevancia actual radica en que aborda un problema emergente en pipelines de agentes: distinguir de forma automatica si un fallo de tool calling es culpa del usuario, del proveedor, del harness o del LLM.
+Lo desarrolla el usuario de Hugging Face `acoyfellow` y se publica con licencia MIT. Su relevancia práctica radica en que aborda un problema específico de los pipelines de agentes: distinguir si un fallo de tool calling proviene del usuario, del proveedor, de la infraestructura o del modelo. Al ser un encoder pequeño y rápido (17 ms p50 en Apple Silicon MPS), está pensado para ejecutarse como clasificador ligero dentro de un bucle de agentes o de observabilidad, no como generador.
+
+El checkpoint es una versión v0.1 entrenada sobre datos sintéticos y contrafactuales (~1.528 documentos), por lo que el autor lo presenta explícitamente como una base para validar el pipeline de señal y calibración, no como un modelo listo para producción estricta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder-only, transformer con atencion de contexto largo) |
+| Arquitectura | ModernBERT (encoder transformer) |
 | Parametros totales | 149.608.709 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (ModernBERT-base soporta hasta 8.192 tokens; el ejemplo de uso trunca a 256) |
-| Tipos de cuantizacion | no disponible (pesos en fp16; cuantizaciones derivadas no documentadas) |
+| Longitud de contexto | no disponible (el ejemplo de uso trunca a 256 tokens) |
+| Tipos de cuantizacion | no disponible (pesos en fp16) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (fp16, ~289 MB; repo de 0,3 GB) |
+| Formato de pesos | safetensors (fp16, ~289 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `answerdotai/ModernBERT-base`, un encoder transformer de ~149,6 M de parametros con soporte de contexto largo y atencion optimizada para secuencias extensas. Sobre esa base se anade una cabeza de clasificacion de secuencias con cinco clases (`user_config`, `oauth_scope`, `upstream_spec`, `mcp_harness`, `model_mistake`).
+El modelo parte de `answerdotai/ModernBERT-base`, un encoder transformer de ~149,6 M de parámetros con atención de contexto largo, y se ha afinado como clasificador de secuencias con cinco clases (`user_config`, `oauth_scope`, `upstream_spec`, `mcp_harness`, `model_mistake`). El entrenamiento se realizó sobre 1.528 documentos contrafactuales emparejados, divididos en 1.102 de entrenamiento, 213 de validación y 213 de test, con separación estricta por `group_id` contrafactual y verificación de cero solapamientos exactos, de grupo y casi duplicados.
 
-El conjunto de entrenamiento consta de 1.528 documentos contrafactuales emparejados (1.102 train, 213 validacion, 213 test), generados de forma sintetica y aumentados con Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`). La particion se realiza por `group_id` contrafactual, con verificacion de `exact_overlaps=0`, `group_overlaps=0` y `near_dup_overlaps=0`. Se aplica calibracion de temperatura (1,2605) para fijar umbrales operativos a 1 % y 0,1 % de FPR. No se documenta el uso de RLHF ni DPO, algo esperable en un modelo encoder de clasificacion.
+El dataset se aumentó con generaciones de Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`). El autor reporta una temperatura de calibración de 1,2605 y umbrales calibrados para TPR al 1 % y al 0,1 % de FPR. No se documenta el número de tokens de entrenamiento ni la composición detallada del dataset más allá de la descripción contrafactual.
 
 ## Capacidades
 
-- Clasificacion de texto en cinco clases de causa raiz para fallos de llamadas a herramientas MCP.
-- Entrada estructurada de facto: el ejemplo de uso combina bloques `TOOL_CALL`, `ERROR` y `REPORT` en un unico texto.
-- Deteccion de errores de configuracion de cuenta o plan (por ejemplo, HTTP 403 con codigo 10023 de Cloudflare Durable Objects en plan gratuito).
-- Deteccion de problemas de OAuth y scopes.
-- Deteccion de deriva de especificacion upstream (5xx o respuestas divergentes del esquema OpenAPI).
-- Deteccion de bugs del harness MCP (caidas de isolate, truncado de JSON, wrappers rotos).
-- Deteccion de errores del propio modelo (argumentos invalidos pese a un esquema claro).
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un clasificador.
+- Clasificación de texto en cinco clases de causa raíz para fallos de herramientas MCP.
+- Enrutamiento de informes de error compuestos por llamada a herramienta, error y reporte.
+- Detección de errores de configuración de usuario (planes, IDs mal escritos).
+- Detección de carencias o caducidades de scope OAuth.
+- Detección de deriva de API o especificación upstream (5xx, divergencias con OpenAPI).
+- Detección de bugs del harness MCP (caídas de isolate, truncado de JSON, wrappers rotos).
+- Detección de errores del modelo (argumentos inválidos pese a esquema claro).
+- Salida de probabilidades por clase apta para umbrales de decisión calibrados.
+- No soporta generación de texto, tool calling, agentes ni capacidades multimodales.
 
 ## Casos de uso
 
-- Enrutado automatico de incidencias en plataformas de agentes: al recibir un fallo de tool calling, el modelo asigna la categoria en ~17 ms (p50 en Apple Silicon MPS) y dirige el ticket al equipo correspondiente (usuario, seguridad/OAuth, proveedor upstream, plataforma MCP o ingenieria de prompts).
-- Monitorizacion de salud de integraciones MCP en produccion: cada error se clasifica en tiempo real para construir metricas por causa raiz y detectar picos de deriva de especificacion upstream antes de que afecten a los usuarios.
-- Triaje previo en soporte tecnico: el clasificador etiqueta el fallo antes de que un humano lo lea, reduciendo el tiempo de primera respuesta y evitando escalados erroneos.
-- Analisis post-mortem de incidentes en pipelines de agentes: sobre lotes historicos de logs, permite agregar causas raiz y cuantificar que porcentaje de fallos son atribuibles al modelo frente a la infraestructura.
-- Control de calidad en evaluaciones de agentes: al ejecutar suites de pruebas con tool calling, el modelo separa los fallos genuinos del LLM de los fallos del entorno, mejorando la fidelidad de las metricas.
-- Filtrado previo a sistemas de alerta: con umbrales calibrados a 1 % o 0,1 % de FPR, se puede usar como compuerta para decidir si un error merece alerta automatica o solo registro.
-- Clasificacion de feedback de desarrolladores: los informes de errores de integradores se etiquetan automaticamente para priorizar el backlog del equipo MCP.
+- Observabilidad de agentes: clasificar automáticamente los fallos de tool calling registrados en producción para asignar la incidencia al equipo correcto (usuario, proveedor, infraestructura o modelo) y reducir el tiempo de triaje.
+- Enrutamiento de tickets de soporte: dado un informe de error de un cliente que usa herramientas MCP, predecir si el problema es de configuración de cuenta o de scope OAuth antes de escalar a ingeniería.
+- Guardarraíl en pipelines de CI/CD: ejecutar el clasificador sobre errores de integración de herramientas para distinguir fallos de esquema upstream de bugs del propio harness y bloquear despliegues defectuosos.
+- Monitorización de deriva de proveedores: agrupar errores clasificados como `upstream_spec` para detectar cambios de API no anunciados en proveedores externos.
+- Evaluación de modelos en bucle: etiquetar fallos de argumentos inválidos como `model_mistake` para medir la tasa de errores de un modelo generador en tareas de tool calling.
+- Filtrado previo a escalado humano: usar el umbral calibrado al 0,1 % de FPR para descartar con alta confianza los fallos claramente atribuibles a configuración de usuario.
+- Análisis post-mortem: clasificar lotes de logs de incidentes para construir histogramas de causas raíz por periodo y por proveedor.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Tamano del dataset | 1.528 documentos (train=1.102, val=213, test=213) |
-| Solapamientos train/val/test | exact=0, group=0, near-dup=0 |
 | Macro-F1 en test held-out | 1,0000 |
 | Accuracy en test held-out | 1,0000 |
-| TPR calibrado @ 1 % FPR | 1,0000 (umbral 0,0013688440364368895) |
-| TPR calibrado @ 0,1 % FPR | 1,0000 (umbral 0,0013688440364368895) |
-| Temperatura de calibracion | 1,2605 |
+| TPR @ 1 % FPR | 1,0000 (umbral 0,0013688440364368895) |
+| TPR @ 0,1 % FPR | 1,0000 (umbral 0,0013688440364368895) |
 | Latencia p50 por muestra (Apple Silicon MPS) | 17,0 ms |
 | Presets manuales no vistos | 6/6 coincidencia exacta |
 
-No se han publicado comparaciones con modelos similares en la informacion disponible. Los valores perfectos (1,0000) deben interpretarse con cautela dado el caracter sintetico y contrafactual del dataset.
+Los resultados perfectos deben interpretarse con cautela: el propio autor advierte que el checkpoint se entrenó sobre datos sintéticos y contrafactuales, por lo que estas métricas reflejan el ajuste al conjunto de evaluación y no necesariamente el rendimiento sobre tráfico real.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~0,6 GB en fp16 (289 MB de pesos mas activaciones y overhead); menos de 0,5 GB en int8.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el modelo cabe en CPU sin problemas.
-- Cabe en GPU de consumo: si, en cualquier RTX moderna (incluso GTX 1650), en Apple Silicon via MPS y en CPU.
-- Opciones de despliegue: Hugging Face `transformers` (ejemplo oficial), `text-embeddings-inference` de Hugging Face, ONNX Runtime, o exportacion a otros runtimes de clasificacion. No se documenta soporte especifico para vLLM, llama.cpp ni Ollama.
-- Latencia y throughput: p50 de 17,0 ms por muestra en Apple Silicon MPS segun el autor; throughput en GPU dedicada no disponible.
+- VRAM estimada para inferencia: ~0,3 GB en fp16 (289 MB de pesos); menos de 0,2 GB en cuantización de 8 bits.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona en CPU y en Apple Silicon (MPS).
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: `transformers` (PyTorch), exportación a ONNX, y potencialmente `llama.cpp`/`Ollama` si se convierte a GGUF (no documentado por el autor).
+- Latencia y throughput: 17,0 ms p50 por muestra en Apple Silicon MPS según el autor; no se reportan cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `acoyfellow/spore-triage` | 149,6 M | no disponible (base ModernBERT hasta 8.192) | Clasificacion de fallos MCP en 5 clases | MIT | Hugging Face |
-| `answerdotai/ModernBERT-base` | 149,6 M | 8.192 tokens | Encoder generalista (clasificacion, retrieval) | Apache 2.0 | Hugging Face |
-| `answerdotai/ModernBERT-large` | ~395 M | 8.192 tokens | Encoder generalista | Apache 2.0 | Hugging Face |
+| acoyfellow/spore-triage | 149,6 M | no disponible | Clasificación de fallos MCP (5 clases) | MIT | Hugging Face |
+| answerdotai/ModernBERT-base | ~149 M | 8.192 tokens (según documentación del base) | Encoder base, sin cabeza de clasificación | MIT | Hugging Face |
+| Otros clasificadores de triaje de errores | no disponible | no disponible | Clasificación de errores | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos frente a otros clasificadores especificos de fallos MCP en la informacion proporcionada.
+No se dispone de modelos comparables directamente en la información proporcionada más allá del modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- El checkpoint v0.1 se entrena sobre datos sinteticos y aumentados con Workers AI (~1,2k-1,5k documentos); el propio autor advierte de que para produccion con FPR estricto (0,1 %) hay que ampliar con trafico real y recalibrar sobre al menos 2.000 ejemplos de validacion limpios.
-- Las metricas perfectas (Macro-F1 y TPR de 1,0000) en un dataset contrafactual sintetico no garantizan generalizacion a trafico real; es probable sobreajuste al patron de generacion de los datos.
-- No hay informacion sobre sesgos ni sobre el idioma de entrenamiento; la model card no documenta idiomas soportados.
-- Riesgo de alucinacion bajo en un clasificador, pero la asignacion de clase puede ser erronea ante errores ambiguos o fuera de las cinco categorias definidas.
-- La longitud de contexto efectiva en inferencia no esta documentada; el ejemplo oficial trunca a 256 tokens, lo que puede perder informacion en logs largos.
-- El modelo no genera texto ni ejecuta acciones: solo clasifica; cualquier uso como router de agentes requiere un componente adicional que actue sobre la prediccion.
-- Licencia MIT: permite uso comercial sin restricciones significativas, pero el modelo base ModernBERT-base tiene su propia licencia Apache 2.0 que conviene verificar.
-- El repositorio tiene 0 descargas y 0 likes, sin validacion externa de la comunidad; el mantenimiento futuro no esta garantizado.
+- Entrenado sobre datos sintéticos y contrafactuales (~1.528 documentos); el autor recomienda ampliar con tráfico real y recalibrar sobre al menos 2.000 ejemplos de validación limpios para producción a 0,1 % de FPR.
+- Las métricas perfectas (Macro-F1 = 1,0000) probablemente no se generalizan a datos reales.
+- No se documentan los idiomas soportados; el modelo base es principalmente inglés, por lo que el rendimiento en castellano es incierto.
+- Riesgo de sobreajuste a los patrones sintéticos de los informes de error de ejemplo (formato TOOL_CALL / ERROR / REPORT).
+- Licencia MIT permite uso comercial sin restricciones, pero el modelo no está destinado a generación ni a decisiones autónomas sin supervisión.
+- No apto para clasificar errores fuera del dominio MCP; las cinco clases son específicas de fallos de tool calling.
+- Longitud de contexto efectiva no documentada; el ejemplo trunca a 256 tokens, lo que puede perder información en informes largos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/acoyfellow/spore-triage
+- Hugging Face: https://huggingface.co/acoyfellow/spore-triage
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
-- Paper de ModernBERT: no disponible en la informacion proporcionada
-- Repositorio de codigo: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Cloudflare Workers AI (proveedor de datos de aumento): no disponible en la información proporcionada.

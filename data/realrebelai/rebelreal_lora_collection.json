@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "realrebelai/RebelReal_LoRA_Collection",
+  "slug": "realrebelai-rebelreal_lora_collection",
+  "author": "realrebelai",
+  "url": "https://huggingface.co/realrebelai/RebelReal_LoRA_Collection",
+  "created_at": "2026-06-21T00:55:45.000Z",
+  "updated_at": "2026-12-18T02:10:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": "diffusers",
+  "languages": [],
+  "tags": [
+    "diffusers",
+    "lora",
+    "text-to-image",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 4,
+  "downloads_30d": 474,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1786625528,
+  "storage_human": "1.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

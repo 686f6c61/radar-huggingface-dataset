@@ -199,6 +199,126 @@
       "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
       "metric": "Empty Q5_K outputs on 30 clips",
       "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test on 96 short IFA Dutch clips. Automatic text with audio.cpp 0.9.8, optional WhisperX 3.8.6 alignment. Same eight speakers.",
+      "metric": "Reference words including misses",
+      "value": 1311
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test on 96 short IFA Dutch clips. Automatic text with audio.cpp 0.9.8, optional WhisperX 3.8.6 alignment. Same eight speakers.",
+      "metric": "Short recordings from eight Dutch speakers",
+      "value": 96
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test on 96 short IFA Dutch clips. Automatic text with audio.cpp 0.9.8, optional WhisperX 3.8.6 alignment. Same eight speakers.",
+      "metric": "Fluid Q5_K alone within 80 ms at both ends, out of 1311",
+      "value": 372
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test on 96 short IFA Dutch clips. Automatic text with audio.cpp 0.9.8, optional WhisperX 3.8.6 alignment. Same eight speakers.",
+      "metric": "Fluid Q5_K and compact Dutch aligner within 80 ms at both ends, out of 1311",
+      "value": 766
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test on 96 short IFA Dutch clips. Automatic text with audio.cpp 0.9.8, optional WhisperX 3.8.6 alignment. Same eight speakers.",
+      "metric": "Fluid Q8_0 and original Dutch aligner within 80 ms at both ends, out of 1311",
+      "value": 770
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test on 96 short IFA Dutch clips. Automatic text with audio.cpp 0.9.8, optional WhisperX 3.8.6 alignment. Same eight speakers.",
+      "metric": "Q5_K words moved outside 80 ms by alignment",
+      "value": 40
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test on 96 short IFA Dutch clips. Automatic text with audio.cpp 0.9.8, optional WhisperX 3.8.6 alignment. Same eight speakers.",
+      "metric": "Q5_K and compact aligner combined model files, MB",
+      "value": 1187.88
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test on 96 short IFA Dutch clips. Automatic text with audio.cpp 0.9.8, optional WhisperX 3.8.6 alignment. Same eight speakers.",
+      "metric": "Q8_0 and original aligner combined model files, MB",
+      "value": 2180.14
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS Maltese validation. 404 read recordings on Apple M4 Metal, audio.cpp 0.9.8. Automatic language detection. Lower error rates are better.",
+      "metric": "Maltese validation recordings (count)",
+      "value": 404
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS Maltese validation. 404 read recordings on Apple M4 Metal, audio.cpp 0.9.8. Automatic language detection. Lower error rates are better.",
+      "metric": "Distinct normalized sentences (count)",
+      "value": 150
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS Maltese validation. 404 read recordings on Apple M4 Metal, audio.cpp 0.9.8. Automatic language detection. Lower error rates are better.",
+      "metric": "Reference words (count)",
+      "value": 9185
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS Maltese validation. 404 read recordings on Apple M4 Metal, audio.cpp 0.9.8. Automatic language detection. Lower error rates are better.",
+      "metric": "Fluid Speech Pro Q5_K Maltese word error rate (%)",
+      "value": 18.41045
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS Maltese validation. 404 read recordings on Apple M4 Metal, audio.cpp 0.9.8. Automatic language detection. Lower error rates are better.",
+      "metric": "Fluid Speech Pro Q5_K Maltese character error rate without spaces (%)",
+      "value": 5.52413
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS Maltese validation. 404 read recordings on Apple M4 Metal, audio.cpp 0.9.8. Automatic language detection. Lower error rates are better.",
+      "metric": "Fluid Speech Pro Q5_K Maltese word errors (count)",
+      "value": 1691
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS Maltese validation. 404 read recordings on Apple M4 Metal, audio.cpp 0.9.8. Automatic language detection. Lower error rates are better.",
+      "metric": "Fluid Speech Pro Q8_0 Maltese word error rate (%)",
+      "value": 18.56287
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS Maltese validation. 404 read recordings on Apple M4 Metal, audio.cpp 0.9.8. Automatic language detection. Lower error rates are better.",
+      "metric": "Fluid Speech Pro Q8_0 Maltese character error rate without spaces (%)",
+      "value": 5.60776
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS Maltese validation. 404 read recordings on Apple M4 Metal, audio.cpp 0.9.8. Automatic language detection. Lower error rates are better.",
+      "metric": "Fluid Speech Pro Q8_0 Maltese word errors (count)",
+      "value": 1705
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS Maltese validation. 404 read recordings on Apple M4 Metal, audio.cpp 0.9.8. Automatic language detection. Lower error rates are better.",
+      "metric": "Parakeet TDT 0.6B v3 Q8_0 Maltese word error rate (%)",
+      "value": 20.8601
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS Maltese validation. 404 read recordings on Apple M4 Metal, audio.cpp 0.9.8. Automatic language detection. Lower error rates are better.",
+      "metric": "Parakeet TDT 0.6B v3 Q8_0 Maltese character error rate without spaces (%)",
+      "value": 7.19238
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS Maltese validation. 404 read recordings on Apple M4 Metal, audio.cpp 0.9.8. Automatic language detection. Lower error rates are better.",
+      "metric": "Parakeet TDT 0.6B v3 Q8_0 Maltese word errors (count)",
+      "value": 1916
     }
   ],
   "sources": []

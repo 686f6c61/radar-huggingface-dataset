@@ -48,6 +48,61 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — darktable 5.6.2 on 18 crops. Separate FilmLab tests on four warm crops and ten new scenes in Chrome on M4.",
+      "metric": "Compact package (MB)",
+      "value": 54.04
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — darktable 5.6.2 on 18 crops. Separate FilmLab tests on four warm crops and ten new scenes in Chrome on M4.",
+      "metric": "Maximum absolute difference from stock before rounding (8-bit levels)",
+      "value": 0.053
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — darktable 5.6.2 on 18 crops. Separate FilmLab tests on four warm crops and ten new scenes in Chrome on M4.",
+      "metric": "FilmLab WebGPU median per warm crop (s)",
+      "value": 1.58
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — darktable 5.6.2 on 18 crops. Separate FilmLab tests on four warm crops and ten new scenes in Chrome on M4.",
+      "metric": "FilmLab CPU WASM median per warm crop (s)",
+      "value": 6.59
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — darktable 5.6.2 on 18 crops. Separate FilmLab tests on four warm crops and ten new scenes in Chrome on M4.",
+      "metric": "Scenes with improved RGB PSNR vs noisy input at half strength (count out of 10)",
+      "value": 9
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — darktable 5.6.2 on 18 crops. Separate FilmLab tests on four warm crops and ten new scenes in Chrome on M4.",
+      "metric": "Denominator for scenes with improved rgb psnr vs noisy input at half strength",
+      "value": 10
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — darktable 5.6.2 on 18 crops. Separate FilmLab tests on four warm crops and ten new scenes in Chrome on M4.",
+      "metric": "Scenes with improved RGB PSNR vs noisy input at full strength (count out of 10)",
+      "value": 7
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — darktable 5.6.2 on 18 crops. Separate FilmLab tests on four warm crops and ten new scenes in Chrome on M4.",
+      "metric": "Denominator for scenes with improved rgb psnr vs noisy input at full strength",
+      "value": 10
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — darktable 5.6.2 on 18 crops. Separate FilmLab tests on four warm crops and ten new scenes in Chrome on M4.",
+      "metric": "Reference Compact package (MB)",
+      "value": 108.41
+    }
+  ],
   "sources": []
 }

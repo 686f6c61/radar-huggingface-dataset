@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "elbobinas/Spark-X2.6-4B-pi-lora-v2",
+  "slug": "elbobinas-spark-x2-6-4b-pi-lora-v2",
+  "author": "elbobinas",
+  "url": "https://huggingface.co/elbobinas/Spark-X2.6-4B-pi-lora-v2",
+  "created_at": "2026-12-16T20:13:12.000Z",
+  "updated_at": "2026-12-17T21:28:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qlora",
+    "sft",
+    "trl",
+    "harness-adapter",
+    "pi",
+    "coding-agent",
+    "spark2_5",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:harness-hub/traj2envs-rl",
+    "dataset:FineEnvs/SmolDataEnvs-harbor-train",
+    "base_model:XHToken/Spark-X2.6-4B",
+    "base_model:adapter:XHToken/Spark-X2.6-4B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 5,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 64962769,
+  "storage_human": "65 MB",
+  "context_length": null,
+  "base_model": "XHToken/Spark-X2.6-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "elbobinas (Alberto Bernal) – Models - Hugging Face",
+      "url": "https://huggingface.co/elbobinas/models",
+      "snippet": "vor 21 Stunden ... 2 1 2. Follow. alberto. AI & ML interests. None yet. Recent Activity. published a model 11 minutes ago. elbobinas/Spark-X2.6-4B-pi-lora-v2."
+    },
+    {
+      "title": "elbobinas (Alberto Bernal) - Hugging Face",
+      "url": "https://huggingface.co/elbobinas",
+      "snippet": "vor 21 Stunden ... AI & ML interests. None yet. Recent Activity. published a model 11 minutes ago. elbobinas/Spark-X2.6-4B-pi-lora-v2. updated a model about 4 ..."
+    },
+    {
+      "title": "Models by Alberto Bernal - Hugging Face",
+      "url": "https://huggingface.co/models?author=elbobinas&sort=modified",
+      "snippet": "vor 18 Stunden ... Active filters: elbobinas. Clear all. elbobinas/Spark-X2.6-4B-pi-lora-v2. Text Generation • Updated about 4 hours ago. System theme. Company."
+    }
+  ]
+}

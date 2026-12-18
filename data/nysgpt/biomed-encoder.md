@@ -1,143 +1,92 @@
 # NYSgpt/biomed-encoder
 
 ## Resumen
-NYSgpt/biomed-encoder es un modelo de embeddings densos especializado en el dominio biomédico, desarrollado por NYSgpt (Brendan Stanton). Se trata de un fine-tuning del modelo BAAI/bge-m3 sobre preprints de bioRxiv y medRxiv, con el objetivo de mejorar la recuperación de literatura científica en biomedicina. Está diseñado para tareas de retrieval y búsqueda semántica, generando representaciones vectoriales de alta calidad para textos biomédicos.
 
-El modelo hereda la arquitectura de bge-m3, un encoder basado en XLM-RoBERTa con 567 millones de parámetros. Su pipeline es de feature-extraction y se distribuye en formato safetensors con licencia MIT. Aunque el acceso está restringido (gated) en Hugging Face, su uso está permitido bajo dicha licencia. Su relevancia radica en la creciente necesidad de herramientas de búsqueda eficientes sobre el creciente volumen de publicaciones científicas biomédicas.
+NYSgpt/biomed-encoder es un modelo de embeddings de frases (sentence-transformer) especializado en recuperación densa de literatura biomédica, en concreto preprints de bioRxiv y medRxiv. Lo desarrolla el usuario NYSgpt y se construye como un ajuste fino (finetune) sobre BAAI/bge-m3, un modelo multilingüe de recuperación densa basado en la arquitectura XLM-RoBERTa. El resultado es un encoder que transforma fragmentos de texto biomédico en vectores densos aptos para búsqueda semántica, recuperación aumentada por generación (RAG) y clustering documental en el dominio científico.
+
+El modelo cuenta con 567.754.752 parámetros, un tamaño de repositorio de 2,3 GB en formato safetensors y está etiquetado para inglés (`en`). Su relevancia radica en la especialización vertical: en lugar de usar un encoder generalista, el ajuste sobre corpus de preprints permite capturar terminología, abreviaturas y relaciones semánticas propias de la literatura biomédica, donde los modelos genéricos suelen degradar su rendimiento de recuperación.
+
+La licencia es CC-BY-NC-4.0 y el acceso está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. Esto condiciona su uso a entornos de investigación y evaluación, con restricciones claras para uso comercial.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa) |
+| Arquitectura | XLM-RoBERTa (encoder transformer) |
 | Parametros totales | 567.754.752 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (hereda de bge-m3, pero no confirmado) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | MIT |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion via herramientas externas) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | cc-by-nc-4.0 |
 | Formato de pesos | safetensors |
+| Modelo base | BAAI/bge-m3 |
+| Libreria | sentence-transformers |
+| Pipeline | feature-extraction |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
-El modelo se basa en la arquitectura de BAAI/bge-m3, un encoder transformer con atención densa y embeddings de longitud fija. Al ser un fine-tuning, conserva la estructura de bge-m3, que es un modelo de tipo XLM-RoBERTa con 568 millones de parámetros. No se han publicado detalles específicos sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de técnicas como RLHF o DPO. Lo que sí se conoce es que el ajuste se realizó sobre preprints de bioRxiv y medRxiv, con el objetivo de adaptar las representaciones al lenguaje técnico de la literatura biomédica.
 
-No se dispone de información sobre innovaciones técnicas adicionales más allá del fine-tuning, ni sobre técnicas de decodificación especulativa o atención lineal, ya que se trata de un encoder puro.
+El modelo se basa en la arquitectura XLM-RoBERTa heredada de BAAI/bge-m3, un encoder transformer con 567 millones de parámetros. BGE-M3 es conocido por su soporte de recuperación densa, dispersa y multi-vector, pero en este ajuste el modelo se presenta como un encoder de embeddings densos para recuperación (`dense-retrieval`), orientado a la extracción de características (`feature-extraction`).
+
+El entrenamiento consiste en un ajuste fino sobre el modelo base BAAI/bge-m3, según indican las etiquetas `base_model:finetune:BAAI/bge-m3`. La información disponible menciona `CSHL-CPT` como etiqueta asociada al proceso de entrenamiento o al corpus utilizado, pero no se detallan el número de tokens, la composición exacta del dataset, ni si se emplearon técnicas de RLHF, DPO o aprendizaje contrastivo supervisado. Tampoco se especifican innovaciones técnicas adicionales como decodificación especulativa o atención lineal; al tratarse de un encoder de embeddings, la generación de texto no es su función principal.
 
 ## Capacidades
-- Generación de embeddings densos para textos biomédicos, optimizados para recuperación semántica.
-- Búsqueda de documentos por similitud vectorial (retrieval) en corpus de preprints y artículos científicos.
-- Compatible con bibliotecas de sentence-transformers y herramientas de inferencia como text-embeddings-inference.
-- Soporte de búsqueda por similitud coseno o producto escalar en espacios de alta dimensión.
-- Capacidad multilingüe limitada: solo se ha entrenado con inglés, aunque la arquitectura base de bge-m3 soporta más idiomas.
-- No es un modelo generativo, no soporta tool calling, agentes ni razonamiento multi-step.
+
+- Generación de embeddings densos para recuperación semántica y búsqueda de similitud.
+- Especialización en literatura biomédica y preprints de bioRxiv y medRxiv.
+- Recuperación densa (`dense-retrieval`) para sistemas RAG y motores de búsqueda semántica.
+- Extracción de características (`feature-extraction`) compatible con la librería sentence-transformers.
+- Soporte de inglés como único idioma declarado.
+- Compatibilidad con Text Embeddings Inference (TEI) y endpoints compatibles según las etiquetas del Hub.
+- No dispone de soporte declarado de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
-- **Búsqueda de literatura biomédica**: indexar preprints de bioRxiv y medRxiv y permitir búsquedas por similitud semántica para localizar papers relevantes a partir de una consulta en lenguaje natural.
-- **Sistemas de respuesta a preguntas sobre papers**: combinar el encoder con un modelo de lectura para responder preguntas concretas sobre un conjunto de documentos recuperados.
-- **Deduplicación de documentos**: comparar embeddings para identificar duplicados o versiones de un mismo preprint en diferentes repositorios.
-- **Recomendación de artículos**: usar los embeddings para recomendar papers relacionados según el perfil de investigación de un usuario.
-- **Clasificación de documentos**: entrenar un clasificador lineal sobre los embeddings para categorizar artículos por área temática (oncología, genética, etc.).
-- **Búsqueda dentro de un corpus interno**: integrar el modelo en un pipeline de RAG (Retrieval-Augmented Generation) para sistemas de consulta sobre documentación biomédica corporativa.
+
+- Búsqueda semántica de preprints biomédicos: indexar artículos de bioRxiv y medRxiv como vectores y recuperar los más relevantes ante consultas en lenguaje natural, aprovechando el ajuste específico al dominio para mejorar la precisión frente a encoders generalistas.
+- Sistemas RAG para investigación científica: usar el encoder como recuperador en pipelines de generación aumentada por recuperación, de modo que un LLM responda preguntas sobre literatura biomédica citando fragmentos recuperados por similitud semántica.
+- Clustering y mapas temáticos de producción científica: agrupar miles de preprints por similitud de embeddings para detectar áreas emergentes, duplicados o líneas de investigación relacionadas.
+- Deduplicación y detección de near-duplicates: comparar embeddings de resúmenes o fragmentos para identificar versiones casi idénticas de un mismo estudio o preprints solapados.
+- Recomendación de artículos relacionados: calcular la similitud entre un documento consultado y el resto del corpus para sugerir lecturas afines en una plataforma editorial o repositorio.
+- Enrutamiento de consultas en asistentes de soporte científico: clasificar y dirigir preguntas de usuarios hacia secciones concretas de un corpus biomédico mediante recuperación por embeddings.
+- Evaluación de similitud semántica en tareas de NLP biomédico: emplear los embeddings como características para clasificación, regresión o análisis de similitud entre pares de textos.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- **VRAM estimada**: para inferencia en FP32, el modelo ocupa aproximadamente 2,3 GB de memoria (según el tamaño del repo). En FP16 sería ~1,2 GB y en int8 ~0,6 GB (estimación, no confirmada).
-- **GPU recomendadas**: cualquier GPU con al menos 4 GB de VRAM puede ejecutarlo cómodamente, por ejemplo RTX 3060, RTX 3090, o incluso una T4 de 16 GB.
-- **Compatibilidad con consumer GPU**: sí, cabe en la mayoría de GPUs de consumo actuales (a partir de 4 GB).
-- **Opciones de despliegue**: se puede servir con vLLM, llama.cpp (aunque es encoder, no es típico), Ollama (no para embeddings), pero principalmente con sentence-transformers, o mediante TEI (text-embeddings-inference) de Hugging Face.
-- **Latencia y throughput**: al ser un modelo de 568M, la inferencia es rápida; se pueden procesar miles de textos por minuto en una GPU moderna, pero no se tienen datos exactos.
+
+- VRAM estimada para inferencia: aproximadamente 2,3 GB en precisión completa (FP32) para los 567 millones de parámetros; en FP16/BF16 alrededor de 1,1-1,2 GB, más el overhead de activaciones y batch.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia en FP16; GPU de datacenter como A100, H100 o L4 para indexación a gran escala y alto throughput.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores con 8 GB o más de VRAM, incluso con batches moderados.
+- Opciones de despliegue: sentence-transformers (Python), Text Embeddings Inference (TEI), y servidores compatibles con endpoints de embeddings; también es posible exportar a ONNX para inferencia en CPU.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
-No se dispone de datos de rendimiento comparativos para este modelo. Sin embargo, se puede comparar a nivel estructural con otros modelos de embeddings biomédicos:
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| NYSgpt/biomed-encoder | 568M | no disponible | MIT | Fine-tune de bge-m3 sobre preprints biomédicos |
-| BAAI/bge-m3 | 818M | 8192 | MIT | Modelo de embeddings multilingüe general |
-| BioBERT | 110M | 512 | MIT | Fine-tune de BERT sobre PubMed |
-| all-MiniLM-L6-v2 | 22M | 256 | Apache-2.0 | Embeddings ligeros generales |
+| Modelo | Parametros | Contexto | Idioma | Licencia | Acceso | Especializacion |
+|---|---|---|---|---|---|---|
+| NYSgpt/biomed-encoder | 567,75 M | no disponible | en | CC-BY-NC-4.0 | gated | Biomédico (bioRxiv/medRxiv) |
+| BAAI/bge-m3 | no disponible en la informacion | no disponible | multilingüe | MIT (según el modelo base) | abierto | Recuperación densa general |
+| Modelos biomédicos tipo PubMedBERT | ~110 M | 512 tokens (típico) | en | variable según versión | abierto | Biomédico general |
 
-Nota: los datos de contexto de biomed-encoder no están confirmados, pero se heredan probablemente de bge-m3 (8192).
+La comparativa se limita a los datos disponibles: el modelo base BAAI/bge-m3 es multilingüe y de propósito general, mientras que NYSgpt/biomed-encoder se especializa en inglés biomédico con acceso restringido y licencia no comercial. No se dispone de métricas de rendimiento para comparar empíricamente.
 
 ## Limitaciones y advertencias
-- **Acceso restringido**: el modelo es gated, es decir, requiere aceptar condiciones en Hugging Face para su descarga, lo que puede dificultar su integración en pipelines automatizados.
-- **Idioma**: solo entrenado en inglés; no es adecuado para textos en otros idiomas sin fine-tuning adicional.
-- **Sesgos**: al ser entrenado sobre preprints, puede heredar sesgos de la literatura científica (publicación, idioma, campos dominantes).
-- **Riesgo de alucinación**: como encoder, no genera texto, por lo que no hay riesgo de alucinación, pero los embeddings pueden no capturar matices semánticos en dominios muy especializados.
-- **Sin garantía de actualización**: no se sabe si el modelo se actualizará con nuevos preprints; es una versión estática.
-- **Uso comercial**: la licencia MIT permite uso comercial, pero el acceso restringido puede requerir una revisión de términos.
+
+- Licencia CC-BY-NC-4.0: prohíbe el uso comercial; cualquier aplicación en producción con fines lucrativos requiere autorización expresa.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face, lo que añade fricción a la integración automatizada y a pipelines de CI/CD.
+- Solo inglés: no se declara soporte multilingüe, por lo que su uso con textos en castellano u otros idiomas no está garantizado.
+- Especialización estrecha: el ajuste a preprints biomédicos puede degradar el rendimiento en dominios ajenos a la biomedicina.
+- Riesgo de sesgo de dominio: el corpus de bioRxiv y medRxiv puede sobrerrepresentar ciertas áreas y sesgar la recuperación hacia temas sobrerrepresentados en preprints.
+- Riesgo de alucinación indirecta: como encoder de recuperación, no genera texto, pero los sistemas RAG que lo usen pueden recuperar fragmentos irrelevantes si la consulta queda fuera de dominio.
+- Longitud de contexto no disponible: se desconoce el límite exacto de tokens por fragmento, lo que obliga a validar el truncado en producción.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora frente al modelo base en las métricas habituales de recuperación (nDCG, Recall@k, MRR).
 
 ## Enlaces
-- [Modelo en Hugging Face](https://huggingface.co/NYSgpt/biomed-encoder)
-- [Perfil del autor NYSgpt](https://huggingface.co/NYSgpt)
-- [Modelo base BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) (para referencia)</think>## Resumen
-NYSgpt/biomed-encoder es un modelo de embeddings densos especializado en el ámbito biomédico, desarrollado por NYSgpt (Brendan Stanton). Se trata de un fine-tuning del modelo BAAI/bge-m3 sobre preprints de bioRxiv y medRxiv, con el objetivo de mejorar la recuperación de literatura científica en biomedicina. Está diseñado para tareas de búsqueda semántica y retrieval, generando representaciones vectoriales de alta calidad para textos biomédicos.
 
-El modelo hereda la arquitectura de bge-m3, un encoder basado en XLM-RoBERTa con 567,7 millones de parámetros. Su pipeline es de feature-extraction y se distribuye en formato safetensors con licencia MIT. Aunque el acceso está restringido (gated) en Hugging Face, la licencia permite uso comercial. Su relevancia radica en la creciente necesidad de herramientas de búsqueda eficientes sobre el volumen creciente de publicaciones científicas biomédicas.
-
-## Especificaciones tecnicas
-| Parametro | Valor |
-|---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa) |
-| Parametros totales | 567.754.752 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (hereda de bge-m3, pero no confirmado) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
-
-## Arquitectura y entrenamiento
-El modelo se basa en la arquitectura de BAAI/bge-m3, un encoder con atención densa y embeddings de tipo transformer. Al ser un fine-tuning, conserva la estructura de bge-m3, que es un modelo XLM-RoBERTa con 568 millones de parámetros. No se han publicado especificaciones sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de técnicas como RLHF o DPO. Lo único que se conoce es que el ajuste se realizó sobre preprints de bioRxiv y medRxiv, con el objetivo de optimizar las representaciones para el lenguaje técnico de la literatura biomédica.
-
-No se dispone de información sobre innovaciones técnicas adicionales, como decodificación especulativa o atención lineal, ya que se trata de un encoder puro y no de un modelo generativo.
-
-## Capacidades
-- Generación de embeddings densos para textos biomédicos, optimizados para recuperación semántica.
-- Búsqueda de documentos por similaridad vectorial en corpus de preprints y artículos científicos.
-- Compatible con bibliotecas de sentence-transformers y con el servidor text-embeddings-inference de Hugging Face.
-- Soporte de búsqueda por similitud coseno o distancia euclidiana en espacios de alta dimensión.
-- Capacidad multilingüe limitada: solo entrenado en inglés, aunque la arquitectura base de bge-m3 soporta más idiomas.
-- No es un modelo generativo, no soporta tool calling, agentes ni razonamiento multi-step.
-
-## Casos de uso
-- **Búsqueda de literatura biomédica**: indexar artículos de bioRxiv y medRxiv y permitir consultas en lenguaje natural para localizar documentos relevantes mediante similitud de embeddings.
-- **Sistemas de respuesta a preguntas sobre papers**: combinar este encoder con un modelo de lectura para extraer respuestas concretas de artículos recuperados.
-- **Deduplicación de documentos**: comparar embeddings para identificar artículos duplicados o versiones de un mismo preprint en distintos repositorios.
-- **Recomendación de artículos**: generar vectores de perfil de usuario y compararlos con los embeddings de artículos para sugerir publicaciones relacionadas.
-- **Clasificación de documentos**: usar los embeddings como entrada para un clasificador lineal que categorice textos por área temática (oncología, genética, etc.).
-- **Integración en pipelines de RAG**: emplear los embeddings para recuperar fragmentos de documentos biomédicos en sistemas de generación aumentada por recuperación (Retrieval-Augmented Generation).
-
-## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-## Requisitos de hardware
-- **VRAM estimada**: en FP32, el modelo ocupa aproximadamente 2,3 GB de memoria (según tamaño del repositorio). En FP16 sería ~1,2 GB y en int8 ~0,6 GB (estimación orientativa, no confirmada).
-- **GPU recomendadas**: cualquier GPU con al menos 4 GB de VRAM puede ejecutarlo, como RTX 3060, RTX 3090 o T4.
-- **Compatibilidad con consumer GPU**: sí, cabe en la mayoría de GPUs de consumo (8 GB o más).
-- **Opciones de despliegue**: se puede servir mediante sentence-transformers, text-embeddings-inference (TEI) de Hugging Face, o bien con vLLM (aunque es menos habitual para encoders).
-- **Latencia y throughput**: al ser un modelo de 568M, la inferencia es rápida; en una GPU moderna se pueden procesar miles de documentos por minuto, pero no se han publicado cifras exactas.
-
-## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| NYSgpt/biomed-encoder | 567,7 M | no disponible | MIT | Fine-tuning de bge-m3 sobre preprints biomédicos |
-| BAAI/bge-m3 | 818 M | 8192 (según original) | Apache-2.0 | Embeddings multilingües generales |
-| BioBERT | 110 M | 512 | Apache-2.0 | Fine-tuning de BERT sobre PubMed |
-| all-MiniLM-L6-v2 | 22 M | 256 | Apache-2.0 | Embeddings ligeros generales |
-
-Nota: el contexto de biomed-encoder no está confirmado; se espera que herede los 8192 tokens de bge-m3, pero no se ha verificado.
-
-## Limitaciones y advertencias
-- **Acceso restringido**: el modelo es gated, por lo que se debe aceptar condiciones en Hugging Face para descargarlo, lo que puede dificultar su integración en pipelines automáticos.
-- **Idioma**: solo entrenado en inglés, no es adecuado para textos en otros idiomas sin un fine-tuning adicional.
-- **Sesgos**: al entrenarse sobre preprints, puede heredar sesgos de la literatura científica (idioma, género, geografía, líneas de investigación dominantes).
-- **Riesgo de alucinación**: como encoder, no genera texto, por lo que no hay riesgo de alucinación, pero los embeddings pueden no capturar matices semánticos en dominios muy especializados.
-- **Actualización**: no se indica si el modelo se actualizará con nuevos preprints; es una versión estática.
-- **Uso comercial**: la licencia MIT lo permite, pero el acceso gated puede requerir una solicitud formal.
-
-## Enlaces
-- [Modelo en Hugging Face](https://huggingface.co/NYSgpt/biomed-encoder)
-- [Perfil del autor NYSgpt](https://huggingface.co/NYSgpt)
-- [Modelo base BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) (para referencia)
+- Hugging Face: https://huggingface.co/NYSgpt/biomed-encoder
+- Modelo base: https://huggingface.co/BAAI/bge-m3
+- Librería sentence-transformers: https://www.sbert.net/
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

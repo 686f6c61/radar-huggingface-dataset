@@ -2,97 +2,107 @@
 
 ## Resumen
 
-`loom-draft/AtomicChat-MiniCPM-V-4.7-35B-A3B-Uncensored-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado por `loom-port` a partir del checkpoint GGUF `AtomicChat/MiniCPM-V-4.7-35B-A3B-Uncensored-GGUF` (variante `AD-Q6_K`). No es un modelo entrenado desde cero ni un ajuste fino nuevo: es un artefacto de portabilidad que traduce los pesos GGUF a un runtime propio orientado a GPU AMD ROCm (gfx1151, "Strix Halo").
+AtomicChat-MiniCPM-V-4.7-35B-A3B-Uncensored-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) que empaqueta el checkpoint GGUF `MiniCPM-V-4.7-35B-A3B-Uncensored-AD-Q6_K.gguf`, procedente de AtomicChat/MiniCPM-V-4.7-35B-A3B-Uncensored-GGUF. Lo publica el usuario loom-draft y lo genera la herramienta loom-port, que traduce el GGUF a programas ejecutables para el runtime Loom de AMD (hrx-system/ROCm), sin modificar los pesos originales. El modelo subyacente es un MiniCPM-V 4.7 de 35B totales con 3B activos (arquitectura MoE) afinado para eliminar restricciones de contenido ("uncensored").
 
-El modelo subyacente pertenece a la familia MiniCPM-V de OpenBMB en su variante 4.7, con 35.000 millones de parametros totales y 3.000 millones activos (arquitectura MoE, segun la nomenclatura `35B-A3B`). La variante "Uncensored" procede de AtomicChat y elimina las capas de rechazo del ajuste original. El paquete Loom expone una API compatible con OpenAI (`/v1/chat/completions`) con 40.960 tokens de contexto por peticion.
-
-Su relevancia es acotada pero tecnica: muestra el estado incipiente del ecosistema Loom/hrx-loom para servir modelos MoE grandes en hardware AMD integrado. Es un runtime en borrador, sin mediciones publicadas en esta tarjeta y con la entrada de imagen deshabilitada, por lo que no es apto para produccion.
+Su relevancia es de nicho: no es un modelo nuevo, sino un artefacto de portabilidad pensado para ejecutar un GGUF multimodal de gran tamano en GPUs AMD Strix Halo (APUs con memoria unificada) mediante el runtime Loom, comparandose directamente contra llama.cpp ROCm. La tarjeta publica mediciones de rendimiento en ese hardware concreto (54,4 tok/s en decodificacion de contexto corto, 1.153 tok/s de prefill en 1k), pero no incluye benchmarks de calidad del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (familia MiniCPM-V 4.7; detalles internos no disponibles) |
-| Parametros totales | 35B (segun nomenclatura `35B-A3B`) |
-| Parametros activos | 3B (segun nomenclatura `35B-A3B`) |
-| Longitud de contexto | 40.960 tokens por peticion (segun la tarjeta Loom) |
-| Tipos de cuantizacion | Q6_K (checkpoint `AD-Q6_K.gguf`); otras no disponibles |
+| Arquitectura | MoE (mixture of experts) segun la nomenclatura 35B-A3B del checkpoint base; detalles internos no disponibles |
+| Parametros totales | 35B (segun nombre del checkpoint) |
+| Parametros activos | 3B (segun nombre del checkpoint) |
+| Longitud de contexto | 40.960 tokens por peticion (limite del preset Loom) |
+| Tipos de cuantizacion | Q6_K (unico checkpoint empaquetado: `MiniCPM-V-4.7-35B-A3B-Uncensored-AD-Q6_K.gguf`) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Loom (`.loom`, `weights.loom`) generado desde GGUF; tokenizer en `tokenizer.json` |
-| Max output tokens | 4.096 (preset `max_tokens`) |
-| Concurrencia | 1 peticion concurrente |
-| Runtime | hrx-loom / loom-serve (build de borrador, commit `40c6eb6cf9`) |
-| Hardware objetivo | AMD gfx1151 (Ryzen AI Max+ 395 "Strix Halo") |
+| Formato de pesos | GGUF (empaquetado como programas `.loom` + `model.json` para el runtime Loom) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un Mixture-of-Experts de la familia MiniCPM-V 4.7, con 35B parametros totales y 3B activos por token, lo que permite inferencia con un coste computacional cercano al de un modelo de 3B pese a almacenar 35B. La tarjeta no documenta la arquitectura interna (numero de capas, dimensiones, atencion), la composicion del dataset ni si hubo RLHF o DPO; tampoco el proceso de "uncensoring" aplicado por AtomicChat.
+El artefacto es un port de un GGUF existente: loom-port genera los programas `.loom` a partir del checkpoint `MiniCPM-V-4.7-35B-A3B-Uncensored-AD-Q6_K.gguf` sin modificar los pesos y sin intervencion de un LLM en el bucle de generacion. El checkpoint base sigue la nomenclatura de MiniCPM-V 4.7 con 35B parametros totales y 3B activos, lo que implica una arquitectura de mezcla de expertos. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni sobre si hubo RLHF o DPO.
 
-El paquete Loom no modifica el checkpoint: `loom-port` genera programas `.loom` a partir del GGUF original y los empaqueta con `model.json`, `tokenizer.json` y `llm_config.json`. El runtime usa espera activa en las finalizaciones de GPU (`completion_spin_ns=4294967295`) y un pool de memoria fijo (`--pool_backing=fixed`). No hay decodificacion especulativa (marcada como no aplicable) ni razonamiento con esfuerzo configurable.
+La innovacion tecnica del paquete es el propio runtime: Loom (hrx-system, ROCm) ejecuta el modelo en AMD Strix Halo con un pool de memoria fijo (`--pool_backing=fixed`) y espera activa de completaciones GPU (`completion_spin_ns=4294967295`). Segun la tarjeta, esta version concreta se genero con loom-port `c78994a957` contra hrx-system `4804a0259e` y requiere compilar `loom-serve` desde ese commit, ya que las versiones publicadas de hrx-loom 0.3.0 y Lemonade aun no pueden servirla.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno via API compatible con OpenAI (`/v1/chat/completions`).
-- Contexto de 40.960 tokens por peticion, suficiente para documentos largos.
-- Capacidad multimodal de imagen: el modelo original la soporta, pero Loom la marca explicitamente como no soportada (`image input: not supported by Loom`).
-- Tool calling: estado "not determined" (sin verificar).
-- Razonamiento / thinking: estado "not determined"; las etiquetas think del modelo original no estan confirmadas en este runtime.
-- Sampling: estado "not determined" (temperatura, top_k, seed sin verificar).
+- Generacion de texto y razonamiento conversacional a traves de una API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de hasta 40.960 tokens por peticion y salida maxima de 4.096 tokens (valor del preset `max_tokens`).
+- Concurrencia limitada a 1 peticion simultanea en el preset incluido.
+- Tool calling: no determinado en la tarjeta.
+- Razonamiento / modo thinking: no determinado en la tarjeta.
+- Entrada de imagen: no soportada por Loom, aunque el modelo original si la admite.
+- Entrada/salida de audio: no aplicable.
+- Decodificacion especulativa: no aplicable (el GGUF no incluye cabeza MTP ni hay drafter publicado para este modelo).
 - Multilingue: no disponible.
-- Audio: no aplicable.
-- Concurrencia: limitada a 1 peticion simultanea.
 
 ## Casos de uso
 
-- Prototipado de inferencia local en AMD Strix Halo: desarrolladores que quieren probar un MoE de 35B/3B activos en un Ryzen AI Max+ 395 sin depender de CUDA ni de llama.cpp, usando `loom-serve` y la API OpenAI.
-- Evaluacion de runtimes alternativos: comparar el comportamiento de Loom frente a llama.cpp con el mismo GGUF Q6_K, aprovechando las puertas de correccion (`golden`, `compare`, `kl`) definidas en la tarjeta.
-- Integracion en Lemonade: desplegar el modelo con `lemonade pull` dentro del ecosistema Lemonade para pruebas de chat en local.
-- Procesamiento de documentos largos en local: con 40.960 tokens de contexto, resumir o extraer informacion de documentos de decenas de miles de tokens en una maquina de escritorio con GPU AMD integrada.
-- Generacion de texto sin filtros de rechazo: la variante Uncensored elimina las capas de rechazo del ajuste, util en investigacion sobre seguridad de modelos y analisis de contenido sensible, siempre que se cumpla la licencia MIT.
-- Banco de pruebas de tool calling y agentes: aunque el estado es "not determined", las puertas `agent` y `agent_think_off` de loom-benchmark permiten validar bucles multi-turno de llamadas a herramientas cuando se midan.
+- Evaluacion de runtimes alternativos en AMD Strix Halo: comparar Loom frente a llama.cpp ROCm con el mismo GGUF y los mismos prompts para decidir que motor desplegar en una APU con memoria unificada.
+- Prototipado de asistentes conversacionales de contexto largo: el limite de 40.960 tokens permite procesar documentos extensos en una sola peticion, aunque con una sola peticion concurrente.
+- Procesamiento de documentos en local: con 1.153-1.421 tok/s de prefill en documentos de 1k a 8k tokens, es viable resumir o extraer informacion de textos medianos en hardware de escritorio AMD.
+- Investigacion sobre modelos sin censura: el checkpoint afinado permite estudiar comportamiento y sesgos de modelos "uncensored" en entornos controlados, con la cautela de que la salida no esta filtrada.
+- Banco de pruebas de portabilidad GGUF: validar que un GGUF MoE de 35B en Q6_K funciona correctamente bajo Loom antes de integrarlo en un pipeline mayor.
+- Despliegue experimental en estaciones de trabajo AMD: servir un modelo de 35B en una APU Strix Halo sin GPU dedicada, usando Lemonade o `loom-serve` directamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La tarjeta indica explicitamente que las mediciones para Strix Halo "not yet re-measured", y todas las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) aparecen sin ejecucion registrada. Tampoco hay datos de MMLU, HumanEval, GSM8K ni comparativas con llama.cpp.
+La tarjeta publica rendimiento de inferencia frente a llama.cpp ROCm (`llamacpp-rocm/b1410`) en AMD DevLab Dispatch Strix Halo a 85 W, medianas de 3 sesiones:
+
+| Metrica | Loom | Margen vs mejor llama.cpp |
+|---|---|---|
+| Decode tok/s, prompt corto | 54,4 | +0 % |
+| Decode tok/s, contexto 2k | 52,9 | -1 % |
+| Decode tok/s, contexto 32k | 41,4 | -10 % |
+| Prefill tok/s, documento 1k | 1.153,1 | -7 % |
+| Prefill tok/s, documento 2k | 1.178,5 | -9 % |
+| Prefill tok/s, documento 8k | 1.421,4 | +5 % |
+| Prefill tok/s, documento 16k | 1.227,8 | -1 % |
+| Prefill tok/s, documento 32k | 1.043,9 | -4 % |
+| 4 streams, decode agregado | no medido | no medido |
+| Decodificacion especulativa | no aplicable | no aplicable |
+
+No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`) figuran como "sin evidencia" en la tarjeta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la tarjeta. Como referencia, un MoE de 35B en Q6_K ocupa del orden de 28-30 GB de pesos; con 3B activos el coste por token es bajo, pero la memoria debe alojar el checkpoint completo.
-- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con memoria unificada; es el unico hardware mencionado.
-- GPU NVIDIA (A100, H100, RTX 4090): no soportadas por este paquete, que depende de ROCm/hrx-system.
-- Consumer GPU: no hay datos; el paquete apunta a memoria unificada de Strix Halo, no a VRAM dedicada.
-- Despliegue: `loom-serve` (build de borrador desde el commit `40c6eb6cf9` de loom-port) o Lemonade (`lemonade pull`). La version publicada hrx-loom 0.3.0 no puede servir estos programas todavia.
-- Latencia y throughput: no disponibles; las mediciones de rendimiento frente a llama.cpp no se han vuelto a realizar.
+- VRAM estimada: no disponible de forma explicita; un GGUF Q6_K de 35B implica del orden de 30 GB de pesos, aunque la tarjeta no lo confirma. En Strix Halo la memoria es unificada.
+- GPU recomendadas: AMD Strix Halo (APU con memoria unificada); es el unico hardware con mediciones publicadas.
+- GPU consumer: no hay datos para NVIDIA RTX 4090 ni similares; el runtime Loom es especifico de AMD ROCm.
+- Opciones de despliegue: `loom-serve` (hrx-loom, compilacion desde el commit de loom-port indicado) y Lemonade (`lemonade pull loom-draft/AtomicChat-MiniCPM-V-4.7-35B-A3B-Uncensored-loom`), con la salvedad de que la version publicada aun no soporta este paquete.
+- Latencia y throughput: 54,4 tok/s de decode en contexto corto y 1.153-1.421 tok/s de prefill segun longitud, medidos a 85 W en Strix Halo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este paquete (Loom, MiniCPM-V 4.7 35B-A3B Uncensored) | 35B totales / 3B activos | 40.960 | MIT | Loom / hrx-loom (AMD gfx1151) | Runtime en borrador, sin mediciones |
-| AtomicChat/MiniCPM-V-4.7-35B-A3B-Uncensored-GGUF | 35B / 3B | no disponible | MIT | GGUF / llama.cpp | Checkpoint base; soporta imagen |
-| MiniCPM-V 4.7 35B-A3B (OpenBMB, original) | 35B / 3B | no disponible | no disponible | no disponible | Version con filtros de rechazo; datos de la tarjeta no disponibles |
+| AtomicChat-MiniCPM-V-4.7-35B-A3B-Uncensored-loom (este) | 35B totales / 3B activos | 40.960 tokens | 54,4 tok/s decode en Strix Halo | MIT | Paquete Loom en Hugging Face |
+| AtomicChat/MiniCPM-V-4.7-35B-A3B-Uncensored-GGUF | 35B totales / 3B activos | no disponible | no disponible | no disponible | GGUF en Hugging Face |
+| MiniCPM-V 4.7 (upstream, sin afinado uncensored) | 35B totales / 3B activos | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento para comparar numericamente con alternativas; la unica diferencia documentada es el runtime (Loom frente a llama.cpp) y la perdida de la entrada de imagen en Loom.
+No se dispone de datos suficientes para comparar con alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Runtime en borrador: los programas provienen de loom-port `40c6eb6cf9` y requieren compilar `loom-serve` desde ese commit; hrx-loom 0.3.0 y Lemonade no los sirven todavia.
-- Sin evidencia de correccion: ninguna puerta de loom-benchmark tiene ejecucion registrada, por lo que no hay garantia de que la salida coincida con llama.cpp.
-- Entrada de imagen deshabilitada: el modelo original es multimodal, pero Loom no la soporta; se pierde la capacidad de vision.
-- Tool calling, razonamiento y sampling sin verificar ("not determined").
-- Concurrencia limitada a 1 peticion simultanea, lo que impide servir cargas de trabajo multi-usuario.
-- Licencia MIT: permite uso comercial, pero la variante "Uncensored" elimina filtros de rechazo, con el riesgo asociado de generar contenido inapropiado o danino; el despliegue en produccion exige moderacion externa.
-- Riesgo de alucinacion y sesgos: no documentados en la tarjeta; al ser un ajuste sin censura, los sesgos del modelo base pueden amplificarse.
-- Idiomas soportados no disponibles; no se puede confirmar el rendimiento en castellano.
-- Sin datos de latencia ni throughput; el uso de espera activa en GPU (`completion_spin_ns=4294967295`) consume CPU mientras hay trabajo en vuelo.
-- Repositorio vacio en el momento de la consulta (0,0 GB, 0 descargas, 0 likes), lo que sugiere un artefacto recien publicado y no validado por la comunidad.
+- El checkpoint esta afinado para eliminar restricciones de contenido ("uncensored"): no aplica filtros de seguridad y puede generar contenido inapropiado; requiere supervision en produccion.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks de calidad ni evaluaciones publicadas.
+- La entrada de imagen no funciona en Loom aunque el modelo original la soporte; el paquete es solo texto.
+- Concurrencia de 1 peticion: no apto para cargas con multiples usuarios simultaneos sin escalado externo.
+- Runtime en estado draft: las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir el paquete; hay que compilar `loom-serve` desde el commit indicado.
+- Sin evidencia de correccion: las puertas `kernel_tests`, `golden`, `compare` y `kl` figuran como no verificadas, por lo que la fidelidad numerica frente a llama.cpp no esta demostrada.
+- Hardware restringido: solo hay mediciones y soporte para AMD Strix Halo con ROCm; no hay datos para NVIDIA ni Apple Silicon.
+- Idiomas soportados no disponibles; no se puede garantizar calidad en castellano.
+- Repositorio de 0,0 GB y solo 89 descargas: artefacto muy reciente y poco validado por la comunidad.
+- Licencia MIT declarada, pero el modelo base y el afinado tienen condiciones propias que no se detallan en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/loom-draft/AtomicChat-MiniCPM-V-4.7-35B-A3B-Uncensored-loom
-- Checkpoint base GGUF: https://huggingface.co/AtomicChat/MiniCPM-V-4.7-35B-A3B-Uncensored-GGUF
-- Repositorio loom-port (commit de generacion): https://github.com/loom-fun/loom-port/tree/40c6eb6cf9625d77c28349cc395771493739cc54
-- ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Modelo base GGUF: https://huggingface.co/AtomicChat/MiniCPM-V-4.7-35B-A3B-Uncensored-GGUF
+- Repositorio loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
+- Runtime hrx-system: https://github.com/ROCm/hrx-system
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Lemonade (instalacion): https://lemonade-server.ai/docs/guide/install/
+- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Ejecucion de benchmark: https://github.com/loom-fun/loom-port/actions/runs/49985277764

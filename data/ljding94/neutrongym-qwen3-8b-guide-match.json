@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "ljding94/NeutronGym-Qwen3-8B-guide-match",
+  "slug": "ljding94-neutrongym-qwen3-8b-guide-match",
+  "author": "ljding94",
+  "url": "https://huggingface.co/ljding94/NeutronGym-Qwen3-8B-guide-match",
+  "created_at": "2026-12-18T00:03:50.000Z",
+  "updated_at": "2026-12-18T00:04:30.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "reinforcement-learning",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "reinforcement-learning",
+    "neutron-instrumentation",
+    "neutrongym",
+    "scientific-simulation",
+    "en",
+    "arxiv:2610.03631",
+    "base_model:Qwen/Qwen3-8B",
+    "base_model:adapter:Qwen/Qwen3-8B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 349243752,
+  "storage_human": "349 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "PSG.FR | Site officiel du Paris Saint-Germain",
+      "url": "https://www.psg.fr/%C2%A0",
+      "snippet": "Plongez au cœur du Paris Saint-Germain : suivez l'actualité et les matchs en direct, découvrez des contenus exclusifs et vibrez avec …Read more"
+    },
+    {
+      "title": "PSG 2-0 Mamelodi Sundowns, Coupe Intercontinentale : Le PSG …",
+      "url": "https://www.lequipe.fr/Football/match-direct/coupe-intercontinentale/2026/psg-mamelodi-sundowns-live/704060",
+      "snippet": "2 days ago · Comme en 2025, le PSG gagne la Coupe Intercontinentale ! Les Mamelodi Sundowns, champions d'Afrique en titre, …Read more"
+    }
+  ]
+}

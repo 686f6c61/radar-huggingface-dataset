@@ -2,86 +2,100 @@
 
 ## Resumen
 
-olmicro-450m-base-litertlm es un modelo de lenguaje publicado en Hugging Face por el usuario robinkrystufek bajo licencia Apache 2.0. Por el nombre se deduce que se trata de un modelo base (sin ajuste de instrucciones) de aproximadamente 450 millones de parametros, empaquetado en formato LiteRT-LM, el runtime de Google derivado de TensorFlow Lite orientado a la inferencia en dispositivos (edge y movil). El repositorio, de 1,8 GB, se creo el 7 de diciembre de 2026 y no cuenta con descargas ni likes en el momento de la consulta.
+OLMicro 450M Base for LiteRT-LM es un paquete de pesos cuantizados y empaquetados para el runtime LiteRT-LM (versión 0.20.0), orientado a inferencia local en CPU y dispositivos móviles. Lo publica el usuario robinkrystufek en Hugging Face y deriva del modelo base allenai/olmicro-450m-base de Ai2, con licencia Apache 2.0. Se distribuye en dos variantes: una en FP32 (1.818,9 MB) y otra cuantizada INT4-INT8 (467,6 MB), ambas con la misma ventana de contexto de 4.096 tokens y el tokenizador original del modelo base.
 
-La model card publicada es practicamente vacia: solo contiene la declaracion de licencia Apache 2.0, sin descripcion, sin especificaciones, sin datos de entrenamiento ni resultados de evaluacion. Tampoco se declaran idiomas soportados ni pipeline de uso. Por tanto, la mayor parte de los datos tecnicos de esta ficha no estan disponibles y se marcan como tal.
+El objetivo del paquete es ejecutar un modelo de lenguaje de 450 millones de parámetros en CPU sin GPU, con latencias de decodificación de 37,77 tokens/s en un Pixel 10 Pro y 46,78 tokens/s en un Intel Core i9-13900KF (WSL2), según las mediciones del autor. La variante INT4-INT8 incorpora una destilación con adaptadores LoRA de rango 64 (QAD, quantization-aware distillation) sobre 512 pasajes de Dolma 3, que mejora la concordancia del token top-1 con el profesor FP32 del 94,92 % al 96,19 % en 64 pasajes reservados.
 
-La relevancia de este modelo es limitada y fundamentalmente practica: un modelo base de 450M en formato LiteRT-LM puede resultar interesante para experimentacion con inferencia local en dispositivos con recursos restringidos, pero la ausencia total de documentacion impide recomendarlo para produccion sin una evaluacion previa por parte del usuario.
+Su relevancia práctica reside en que proporciona un artefacto listo para `litert-lm run` con cuantización agresiva y una receta reproducible de conversión documentada en PROVENANCE.md, lo que facilita el despliegue de completado de texto en entornos sin acelerador y con presupuesto de memoria muy reducido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, no confirmado) |
-| Parametros totales | aproximadamente 450 millones (deducido del nombre, no confirmado) |
-| Parametros activos | no aplica (no hay indicios de MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato LiteRT-LM, probablemente cuantizado para edge) |
+| Arquitectura | Transformer decoder-only (modelo base allenai/olmicro-450m-base) |
+| Parametros totales | 450M (según el nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens |
+| Tipos de cuantizacion | FP32; INT4-INT8 (embeddings INT8, 281 capas FullyConnected INT8 y 2 INT4 en el grafo exportado, estados recurrentes y de atención en FP32, cuantización dinámica de activaciones) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT-LM (runtime derivado de TensorFlow Lite) |
+| Formato de pesos | LiteRT-LM (.litertlm); paquetes de 1.818,9 MB (FP32) y 467,6 MB (INT4-INT8) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo. El sufijo "base" indica que no ha pasado por ajuste de instrucciones ni por alineacion tipo RLHF o DPO, por lo que se trata de un modelo de continuacion de texto. El sufijo "litertlm" hace referencia al formato de empaquetado LiteRT-LM, orientado a la ejecucion en dispositivos moviles y sistemas embebidos, lo que sugiere que el modelo esta preparado para inferencia local con requisitos de memoria reducidos.
+El paquete hereda la arquitectura del modelo base allenai/olmicro-450m-base, un transformer decoder-only de 450 millones de parámetros con contexto de 4.096 tokens. El autor no documenta en la model card detalles adicionales sobre la arquitectura interna, el número de capas, la dimensión de las cabezas de atención ni la composición del corpus de preentrenamiento del modelo base.
 
-No hay datos publicados sobre el numero de tokens de entrenamiento, la composicion del dataset, el tokenizador ni las tecnicas de optimizacion aplicadas (decodificacion especulativa, atencion lineal u otras). Toda esta informacion debe considerarse no disponible.
+El trabajo específico de este repositorio es la conversión a LiteRT-LM y la cuantización. La variante INT4-INT8 se generó con una receta de cuantización dinámica: embeddings en INT8, 281 capas FullyConnected en INT8 y dos en INT4, manteniendo los estados recurrentes y de atención en FP32. Sobre esa base se aplicó QAD (quantization-aware distillation) con adaptadores LoRA de rango 64 entrenados a partir de las distribuciones de next-token del profesor FP32 sobre 512 pasajes de Dolma 3 repartidos en ocho dominios, simulando el redondeo de pesos INT8 channelwise e INT4 blockwise. El checkpoint de la época 1 se seleccionó con 64 pasajes de desarrollo independientes, se fusionó y se exportó con la misma receta de cuantización dinámica usada en la línea base sin QAD. El resultado es un paquete un 74 % más pequeño que FP32, con prefill entre 1,9 y 2,1 veces más rápido y decodificación entre 2,4 y 2,7 veces más rápida.
 
 ## Capacidades
 
-- Generacion de texto por continuacion: al ser un modelo base, su funcion principal es completar secuencias de texto, no seguir instrucciones.
-- Razonamiento y codigo: no hay evidencia publicada de capacidades especificas; no disponible.
-- Tool calling / function calling: no disponible; un modelo base sin ajuste no suele soportarlo de forma nativa.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; no se declaran idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Inferencia en dispositivo: el empaquetado LiteRT-LM esta disenado para ejecucion local en moviles y edge, lo que constituye su caracteristica diferencial mas probable.
+- Generación de texto en modo completado (raw completion), con el formato y el tokenizador originales del modelo base.
+- Ejecución en CPU mediante el backend CPU de LiteRT-LM 0.20.0, sin necesidad de GPU.
+- Despliegue en dispositivos Android (validado en Pixel 10 Pro con Android 17) y en escritorio Linux/WSL2.
+- Ventana de contexto de 4.096 tokens para completados de longitud moderada.
+- Cuantización INT4-INT8 con cuantización dinámica de activaciones en los kernels de CPU soportados.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento explícito.
+- No se documenta soporte multilingüe; el autor no indica la lista de idiomas.
 
 ## Casos de uso
 
-- Experimentacion con inferencia en dispositivo: el formato LiteRT-LM permite probar el modelo en moviles o sistemas embebidos con memoria limitada, util para prototipos de generacion de texto offline.
-- Completado de texto local en aplicaciones de escritorio: un modelo de 450M puede integrarse en editores o herramientas de productividad que requieran sugerencias de texto sin conexion a la nube.
-- Filtrado y clasificacion de texto en el borde: por su tamano reducido, puede usarse como componente de preprocesamiento o generacion de etiquetas en pipelines locales.
-- Base para fine-tuning especifico: al ser un modelo base con licencia Apache 2.0, puede servir como punto de partida para ajuste supervisado en tareas concretas (clasificacion, extraccion, resumen) con datasets propios.
-- Investigacion educativa: util para estudiar el comportamiento de modelos pequenos y el flujo de conversion a formatos de runtime movil (TensorFlow Lite / LiteRT).
-- Pruebas de concepto de asistentes embebidos: combinado con un motor de reglas, podria alimentar respuestas de texto cortas en dispositivos sin conectividad, siempre tras una validacion de calidad por parte del equipo.
+- Autocompletado de texto en aplicaciones de escritorio: el paquete INT4-INT8 de 467,6 MB puede cargarse en memoria en un portátil con CPU convencional y ofrecer completados con una latencia de primer token de 0,439 s en un Core i9-13900KF, adecuado para asistencia de escritura integrada.
+- Funciones de completado en aplicaciones Android: con 37,77 tokens/s de decodificación en un Pixel 10 Pro, el modelo puede alimentar sugerencias de texto o continuaciones en apps nativas sin depender de la nube.
+- Prototipado de pipelines de generación de texto en entornos sin GPU: sirve como modelo de referencia pequeño para validar integraciones con LiteRT-LM antes de escalar a modelos mayores.
+- Evaluación de técnicas de cuantización: el repositorio incluye la receta QAD y los resultados de concordancia top-1 con el profesor FP32 (96,19 % frente a 94,92 %), lo que lo convierte en un caso de estudio reproducible para investigar destilación con cuantización.
+- Generación de texto en entornos con restricciones de memoria: el paquete FP32 (1.818,9 MB) y el INT4-INT8 (467,6 MB) permiten elegir el equilibrio entre fidelidad y huella de memoria según el dispositivo.
+- Completado de prompts largos con contexto de 4.096 tokens: útil para tareas de continuación de documentos o resúmenes extractivos donde el prompt ocupa una fracción significativa de la ventana.
+- Inferencia en WSL2 sobre Windows: el autor documenta el uso del wheel de Linux dentro de Ubuntu en WSL2 como solución para errores de asignación de tensores en AMD con el paquete INT4-INT8.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica mediciones de CPU con seis ejecuciones por paquete y plataforma, cuatro hilos de CPU, top-k 1 y temperatura 0. El límite de generación fue de 1.100 tokens en PC y 500 en Pixel. Las filas FP32 son mediciones de referencia guardadas con el mismo protocolo.
+
+| Plataforma | Modelo | TTFT mediana | Prefill | Decode |
+|---|---|---:|---:|---:|
+| Intel Core i9-13900KF, Ubuntu WSL2 | FP32 | 0,853 s | 28,74 tok/s | 17,22 tok/s |
+| Intel Core i9-13900KF, Ubuntu WSL2 | INT4-INT8 Dolma QAD | 0,439 s | 55,92 tok/s | 46,78 tok/s |
+| Pixel 10 Pro, Android 17 | FP32 | 1,265 s | 19,15 tok/s | 15,97 tok/s |
+| Pixel 10 Pro, Android 17 | INT4-INT8 Dolma QAD | 0,590 s | 40,62 tok/s | 37,77 tok/s |
+
+Resultados de fidelidad de la cuantización: en 64 pasajes reservados adicionales, el paquete QAD exportado coincidió con el token top-1 del FP32 el 96,19 % de las veces, frente al 94,92 % sin QAD. La perplejidad fue similar en ambos casos.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; para un modelo de 450M en cuantizacion de 8 bits se puede estimar un rango orientativo de 0,5 a 1 GB, y en 4 bits en torno a 0,3 a 0,6 GB, pero son estimaciones basadas en el tamano del nombre, no en datos del autor.
-- GPU recomendadas: no disponibles; el formato LiteRT-LM apunta a CPU, GPU integrada y aceleradores moviles (NPU/DSP) mas que a GPU de datacenter.
-- Compatibilidad con GPU de consumo: probable en cualquier GPU con al menos 2 GB de memoria si se convierte a un runtime estandar, aunque no esta documentado.
-- Opciones de despliegue: LiteRT-LM (runtime nativo del formato); la conversion a GGUF o su uso con llama.cpp, vLLM, Ollama o TGI no esta documentada ni garantizada.
-- Latencia y throughput: no disponibles.
+- VRAM: no aplica, el modelo está diseñado para ejecutarse en CPU. El paquete INT4-INT8 ocupa 467,6 MB en disco y el FP32 1.818,9 MB.
+- GPU recomendadas: no se documentan; el backend validado es CPU.
+- Cabe en cualquier CPU de escritorio o móvil moderna: validado en Intel Core i9-13900KF (WSL2) y en Pixel 10 Pro (Android 17).
+- Opciones de despliegue: LiteRT-LM 0.20.0 con backend CPU, mediante `litert-lm run --from-huggingface-repo robinkrystufek/olmicro-450m-base-litertlm <paquete> --backend cpu`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: TTFT de 0,439 s y 46,78 tok/s de decodificación en Core i9-13900KF; TTFT de 0,590 s y 37,77 tok/s en Pixel 10 Pro, con el paquete INT4-INT8 y cuatro hilos de CPU.
+- Advertencia de plataforma: en AMD sobre Windows, el paquete INT4-INT8 puede fallar al asignar tensores o inicializar el motor con el wheel nativo de Windows; el autor recomienda usar el wheel de Linux de LiteRT-LM 0.20.0 dentro de Ubuntu en WSL2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| olmicro-450m-base-litertlm | ~450M (deducido) | no disponible | Apache 2.0 | LiteRT-LM | Hugging Face, sin descargas |
-| Qwen2.5-0.5B | 494M | 32 768 tokens | Apache 2.0 | safetensors, GGUF | Amplia, muy documentado |
-| SmolLM2-360M | 362M | 8 192 tokens | Apache 2.0 | safetensors, GGUF | Amplia, con model card detallada |
-| TinyLlama-1.1B | 1,1B | 2 048 tokens | Apache 2.0 | safetensors, GGUF | Amplia |
+| robinkrystufek/olmicro-450m-base-litertlm | 450M | 4.096 | LiteRT-LM, FP32 e INT4-INT8 | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
+| allenai/olmicro-450m-base | 450M | no disponible | Pesos del modelo base (formato no especificado en la información disponible) | no disponible en la información proporcionada | Hugging Face |
+| Otros modelos de 450M para on-device | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion es orientativa: los tres modelos alternativos cuentan con documentacion completa, benchmarks publicados y soporte en runtimes estandar, mientras que olmicro-450m-base-litertlm carece de todos esos elementos. Para cualquier uso en produccion, las alternativas citadas ofrecen mayor trazabilidad y soporte.
+No se dispone de datos de benchmarks comparativos frente a otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, datos de entrenamiento, tokenizador ni evaluacion, lo que impide verificar su calidad.
-- Modelo base sin alineacion: no sigue instrucciones de forma fiable y puede generar contenido inapropiado o incoherente; requiere ajuste o filtrado previo.
-- Riesgo de alucinacion: no cuantificado por el autor; en modelos pequenos sin alineacion el riesgo suele ser alto.
-- Sesgos: desconocidos, al no publicarse la composicion del dataset de entrenamiento.
-- Idiomas: no declarados; el rendimiento fuera del ingles (si el entrenamiento fue mayoritariamente en ingles) puede ser deficiente.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
-- Formato propietario de runtime: la dependencia de LiteRT-LM puede dificultar la integracion en stacks habituales de servidor; verificar la conversion antes de adoptarlo.
-- Sin adopcion comunitaria: cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validacion externa.
+- Es un modelo base: el autor advierte que la generación greedy puede repetir texto o continuar el prompt en un formato inesperado. No está ajustado para instrucciones ni para diálogo.
+- Riesgo de alucinación inherente a un modelo base de 450M parámetros; no se han publicado evaluaciones de factualidad.
+- Ventana de contexto limitada a 4.096 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Idiomas soportados no documentados; no hay garantía de rendimiento multilingüe.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base subyacente y el dataset Dolma 3 tienen sus propias condiciones que conviene verificar antes de un despliegue en producción.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
+- La cuantización INT4-INT8 introduce una pérdida de fidelidad respecto al FP32: la concordancia top-1 es del 96,19 % con QAD, no del 100 %.
+- El soporte de plataformas es limitado: se documentan problemas en AMD sobre Windows con el wheel nativo y se recomienda WSL2.
+- No se documentan capacidades de tool calling, agentes, visión ni audio, por lo que no es adecuado para pipelines que requieran esas funciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/robinkrystufek/olmicro-450m-base-litertlm
-- LiteRT (runtime de Google, antes TensorFlow Lite): https://ai.google.dev/edge/litert
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.
+- Modelo en Hugging Face: https://huggingface.co/robinkrystufek/olmicro-450m-base-litertlm
+- Modelo base: https://huggingface.co/allenai/olmicro-450m-base
+- Resultados de tests (TEST_RESULTS.md): https://huggingface.co/robinkrystufek/olmicro-450m-base-litertlm/blob/main/TEST_RESULTS.md
+- Procedencia y conversión (PROVENANCE.md): https://huggingface.co/robinkrystufek/olmicro-450m-base-litertlm/blob/main/PROVENANCE.md

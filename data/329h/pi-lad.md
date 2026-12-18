@@ -2,75 +2,90 @@
 
 ## Resumen
 
-El modelo identificado como 329H/pi-lad es un repositorio publicado en Hugging Face por el usuario 329H bajo licencia Apache 2.0. La model card asociada no contiene ninguna descripción técnica, arquitectura, tamaño, datos de entrenamiento ni información sobre capacidades o uso previsto; se limita a declarar la licencia. No se dispone de pipeline declarado, idiomas soportados ni etiquetas que indiquen la tarea para la que fue entrenado.
+πLAD (Language-conditioned Action Distillation) es un modelo de vision-language-action (VLA) desarrollado en el marco del proyecto Stanford CS 329H, orientado a robótica manipulativa condicionada por lenguaje natural. Concretamente, es el estudiante destilado que recibe una observación visual y una petición en inglés sobre velocidad, aceleración o altura de transporte, y produce acciones motoras para la tarea de chocolate-pudding de LIBERO-PeRM.
 
-En el momento de redactar esta ficha, el repositorio registra cero descargas y cero likes, y fue creado y actualizado en la misma marca temporal (2026-12-07T04:35:05Z), lo que sugiere una publicación reciente sin difusión ni validación por parte de la comunidad. La ausencia de artefactos documentados impide verificar si contiene pesos entrenados, un tokenizador, configuración de arquitectura o únicamente metadatos.
+El release contiene los pesos EMA del paso 12.600 del brazo A, empaquetados como adaptadores LoRA y módulos de proyección entrenables que se combinan en tiempo de carga con una base OpenPI π₀.₅ convertida a PyTorch. Sobre 26 peticiones y diez estados iniciales reservados, el modelo alcanza un 94,23 % de éxito en la tarea y una puntuación de satisfacción de preferencias condicionada por éxito de 41,15 ± 1,05 (media ± un error estándar entre estados).
 
-Por tanto, esta ficha se limita a reflejar los datos verificables del repositorio e indica explícitamente "no disponible" en todos aquellos parámetros que la información proporcionada no cubre. No debe interpretarse como una evaluación funcional del modelo, ya que no existen elementos para realizarla.
+Su relevancia radica en que demuestra destilación de acciones condicionada por lenguaje sobre una política VLA de gran tamaño (π₀.₅) con un estudiante ligero (el repo ocupa 0,1 GB), lo que reduce el coste de despliegue en entornos robóticos reales manteniendo un rendimiento alto en la tarea evaluada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | Vision-language-action (VLA) destilada sobre base OpenPI π₀.₅; adaptadores LoRA y módulos de proyección entrenables |
+| Parametros totales | no disponible (el repo pesa 0,1 GB; los pesos entrenables se distribuyen en `trainable_weights.safetensors`) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | Ingles (peticiones de lenguaje natural sobre velocidad, aceleracion y altura de transporte) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (`trainable_weights.safetensors`) mas base π₀.₅ convertida a PyTorch (`model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura híbrida con componentes de espacio de estados (SSM) o cualquier otra variante. Tampoco se indica el número de parámetros, la longitud de contexto soportada ni la configuración de atención.
+El modelo es un estudiante de destilación de acciones condicionada por lenguaje (Language-conditioned Action Distillation) construido sobre la política base OpenPI π₀.₅. La carga combina los pesos LoRA y de proyección liberados con la base convertida a PyTorch, usando el tokenizador PaliGemma (`paligemma-3b-pt-224`). La arquitectura exacta, la identidad de la base y el paso de destilación se registran en `fpl_policy.json`, y las estadísticas de normalización de estado y acción usadas en inferencia en `fpl_train_stats.json`.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens utilizados, la composición del corpus, la aplicación de técnicas de alineación como RLHF o DPO, ni innovaciones técnicas asociadas (decodificación especulativa, atención lineal, destilación, etc.). Cualquier afirmación al respecto sería especulativa y no se incluye en esta ficha.
+El entrenamiento se realizó mediante destilación a partir de un caché de acciones del profesor publicado por el autor (`329H/lad-teacher-action-cache`). El checkpoint liberado corresponde a los pesos EMA del paso 12.600 del brazo A. La evaluación se hizo en el perfil `distilled-english`, que aporta las transformaciones de cámara y estado, el prompt en inglés y el calendario de ejecución de acciones. La conversión PyTorch evaluada usó la revisión `215abfb217dbac7d5f1273282331b9b1866c0479` de OpenPI, con SHA-256 de `model.safetensors` igual a `af249ac2ce5dbe4da3a21e25ed1d3b12ca6d65968351bf8ab9b347d882e79f97`.
 
 ## Capacidades
 
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas o visión.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para flujos de agentes o razonamiento multi-paso.
-- No se especifican capacidades multilingües ni idiomas cubiertos.
-- No se declara ningún modo especial (modo de razonamiento, visión, audio u otros).
+- Política de vision-language-action para manipulación robótica en la tarea de chocolate-pudding de LIBERO-PeRM.
+- Condicionamiento por lenguaje natural en inglés sobre atributos de la ejecución: velocidad, aceleración y altura de transporte.
+- Toma de decisiones en bucle cerrado (closed-loop) con observaciones de cámara y estado del robot.
+- Ejecución de acciones motoras según un calendario de ejecución definido por el perfil de evaluación.
+- No se documentan capacidades de generación de texto libre, razonamiento general, código, matemáticas ni tool calling.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin información sobre las capacidades, el tamaño, el contexto o el formato de pesos del modelo. La model card no describe el propósito para el que fue entrenado ni incluye ejemplos de uso. Cualquier escenario propuesto sería una invención y no se ajustaría a las reglas de esta ficha.
+- Control de manipulación robótica en laboratorio: el modelo recibe la observación de cámara y el estado del robot y emite acciones para completar la tarea de chocolate-pudding, siendo adecuado por su 94,23 % de éxito en los estados iniciales evaluados.
+- Ejecución de instrucciones de ajuste dinámico: permite pedir en inglés cambios de velocidad, aceleración o altura de transporte durante la tarea, útil en entornos donde el operador necesita modular el comportamiento sin reprogramar la política.
+- Investigación en destilación de políticas VLA: sirve como estudiante de referencia para comparar técnicas de destilación de acciones condicionada por lenguaje frente a la política base π₀.₅.
+- Despliegue con recursos limitados: al distribuirse como adaptadores LoRA y proyecciones sobre una base compartida (repo de 0,1 GB), reduce el almacenamiento y la huella de pesos entrenables respecto a una política completa.
+- Evaluación reproducible en robótica: el perfil `distilled-english` y los registros de evaluación publicados permiten reproducir métricas de éxito y satisfacción de preferencias en un banco estandarizado (LIBERO-PeRM).
+- Reentrenamiento y ajuste fino: el caché de acciones del profesor publicado facilita reentrenar el estudiante con nuevos datos o configuraciones de destilación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Exito en tarea (26 peticiones, 10 estados iniciales) | 94,23 % |
+| Satisfaccion de preferencias condicionada por exito | 41,15 ± 1,05 (media ± 1 error estandar entre estados) |
+| Entorno de evaluacion | LIBERO-PeRM, tarea chocolate-pudding, perfil `distilled-english` |
+
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros y el formato de pesos.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.): no disponible, al no constar el formato de los pesos ni la arquitectura.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el código de carga usa `device="cuda"` y requiere la base π₀.₅ convertida más el tokenizador PaliGemma.
+- GPU recomendadas: no disponible; el autor indica ejecución en entorno GPU nativo del proyecto.
+- Cabe en GPU de consumo: no disponible (depende del tamaño de la base π₀.₅, no especificado en la información proporcionada).
+- Opciones de despliegue: cargador nativo del proyecto (`src.fpl_model.policy.load_policy`), con la base montada en `/data/pi05_base` y el tokenizador en `/data/tokenizers/paligemma-3b-pt-224`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la categoría, el tamaño ni la tarea del modelo, no es posible identificar alternativas comparables de forma rigurosa.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| πLAD (este modelo) | VLA destilado sobre π₀.₅ | no disponible | no disponible | 94,23 % exito en LIBERO-PeRM (chocolate-pudding) | Apache 2.0 | Hugging Face (329H/pi-lad) |
+| OpenPI π₀.₅ (base) | VLA | no disponible | no disponible | no disponible en la informacion | no disponible en la informacion | Hugging Face (329H/pi-fpl, base convertida) |
+| Alternativas VLA de proposito general | VLA | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| 329H/pi-lad | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativa 1 | no disponible | no disponible | no disponible | no disponible |
-| Alternativa 2 | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con otras políticas VLA.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene descripción técnica ni propósito, por lo que no es posible evaluar sesgos conocidos.
-- No hay información sobre tasas de alucinación ni sobre el dominio de entrenamiento.
-- Se desconocen las limitaciones de contexto e idioma.
-- La licencia Apache 2.0 permite uso comercial y modificación, pero al no existir documentación sobre el origen de los datos de entrenamiento no puede descartarse la existencia de restricciones adicionales derivadas de los mismos.
-- El repositorio no registra descargas ni interacciones, por lo que no ha sido validado por la comunidad.
-- No debe desplegarse en producción sin una inspección previa de los archivos del repositorio (pesos, tokenizador, configuración) y sin una evaluación propia de calidad y seguridad.
+- El modelo está especializado en una única tarea (chocolate-pudding de LIBERO-PeRM) y en peticiones sobre velocidad, aceleración y altura de transporte; no es una política generalista.
+- Solo se documenta soporte de instrucciones en inglés.
+- Requiere la base OpenPI π₀.₅ convertida y el tokenizador PaliGemma montados en rutas concretas (`/data/pi05_base`, `/data/tokenizers/paligemma-3b-pt-224`); el cargador verifica el SHA-256 de la base, por lo que una base distinta impide la carga.
+- Los pesos liberados son adaptadores LoRA y proyecciones entrenables, no un modelo autónomo; su uso exige el código y el entorno del proyecto.
+- Las métricas publicadas se obtuvieron sobre 26 peticiones y diez estados iniciales reservados; no hay evidencia de generalización fuera de ese conjunto.
+- No se documentan sesgos, tasas de alucinación ni comportamiento fuera de distribución.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones de atribución y aviso correspondientes; no se documentan restricciones adicionales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/329H/pi-lad
-- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información disponible.
+- Hugging Face del modelo: https://huggingface.co/329H/pi-lad
+- Repositorio del proyecto (Stanford CS 329H): https://github.com/jt701/329H/tree/5cc88b26d75b91753495562f0ae28b4b74d167bf
+- Base convertida OpenPI π₀.₅: https://huggingface.co/329H/pi-fpl/tree/946dbe8a712fd8d265329ab437238d0afa323df5/base
+- Caché de acciones del profesor: https://huggingface.co/datasets/329H/lad-teacher-action-cache/tree/9d067b7a1a9db2f9d99f40de502a73c092734a87
+- Registros de evaluación y checksums: https://github.com/jt701/329H/tree/5cc88b26d75b91753495562f0ae28b4b74d167bf/artifacts/evaluation/distilled-english

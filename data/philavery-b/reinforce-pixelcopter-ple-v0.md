@@ -2,89 +2,86 @@
 
 ## Resumen
 
-Reinforce-Pixelcopter-PLE-v0 es un agente de aprendizaje por refuerzo entrenado con el algoritmo REINFORCE (policy gradient con estimacion de retorno) para resolver el entorno Pixelcopter-PLE-v0, un juego de la libreria PyGame Learning Environment (PLE) en el que un helicoptero debe esquivar obstaculos en scroll lateral. El modelo lo publica el usuario philavery-b como entregable del curso Deep Reinforcement Learning Course de Hugging Face, concretamente la unidad 4, dedicada a los metodos de policy gradient.
+Reinforce-Pixelcopter-PLE-v0 es un agente de aprendizaje por refuerzo entrenado con el algoritmo REINFORCE (policy gradient) para resolver el entorno Pixelcopter-PLE-v0, un videojuego arcade 2D de la suite PyGame Learning Environment (PLE). Lo publica el usuario philavery-b como artefacto de practica del curso Deep Reinforcement Learning Course de Hugging Face (Unidad 4), por lo que se trata de una implementacion personal ("custom-implementation") y no de un modelo fundacional ni de un modelo de lenguaje.
 
-No se trata de un modelo de lenguaje ni de un modelo fundacional: es una politica neuronal especifica para una tarea, con un espacio de acciones discreto y observaciones derivadas del estado del juego. El repositorio ocupa 0.0 GB y no incluye pesos en formatos habituales de inferencia (safetensors, GGUF), sino los artefactos propios de un agente de RL entrenado con la libreria del curso.
+El modelo no es un transformer ni un LLM: es una politica neuronal (tipicamente una red MLP pequena) que mapea observaciones del entorno a una distribucion de acciones discretas. Su relevancia es puramente pedagogica y de referencia: sirve como ejemplo reproducible de un pipeline completo de RL (entrenamiento, evaluacion y publicacion en el Hub) y permite comparar resultados de REINFORCE frente a otros algoritmos como PPO o A2C en el mismo entorno.
 
-Su relevancia es fundamentalmente didactica y de referencia: sirve para comparar implementaciones de REINFORCE, reproducir el entrenamiento y verificar el rendimiento declarado por el autor (recompensa media de 11.90 con desviacion tipica de 22.65) frente a otras variantes del mismo algoritmo.
+El repositorio ocupa 0.0 GB y no declara licencia, idiomas ni especificaciones de arquitectura en la model card. El unico dato de rendimiento publicado es una recompensa media de 114.90 +/- 107.38 en Pixelcopter-PLE-v0, marcada como no verificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de politica (policy network) entrenada con REINFORCE, sin datos detallados de capas |
+| Arquitectura | Politica neuronal para RL (algoritmo REINFORCE, policy gradient); topologia exacta no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entorno de RL, no modelo de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; entorno de RL con observaciones por paso) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no procesa lenguaje) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repo ocupa 0.0 GB; probablemente pesos en formato propio de la libreria del curso) |
+| Formato de pesos | no disponible (el repo ocupa 0.0 GB; probablemente pesos de PyTorch, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-El agente implementa REINFORCE, un algoritmo de policy gradient Monte Carlo en el que la politica se parametriza mediante una red neuronal y se actualiza usando el retorno acumulado de episodios completos. No se dispone de informacion sobre el numero de capas, neuronas, funcion de activacion ni hiperparametros (tasa de aprendizaje, tamano de lote de episodios, numero de episodios de entrenamiento). El autor etiqueta la implementacion como "custom-implementation" dentro del curso deep-rl-class.
+El agente implementa REINFORCE, un algoritmo de policy gradient monolitico que estima el gradiente de la politica a partir de retornos descontados muestreados de episodios completos, sin red de critico ni buffer de repeticion. La politica se entrena sobre las observaciones del entorno Pixelcopter-PLE-v0 (un juego de naves donde el agente debe esquivar obstaculos en un tunel) y produce acciones discretas. La model card no detalla el numero de capas, unidades ocultas, tasa de aprendizaje, numero de episodios ni funcion de recompensa utilizada.
 
-El entorno Pixelcopter-PLE-v0 pertenece a PyGame Learning Environment y ofrece observaciones de baja dimension (posicion y velocidad del helicoptero y de los obstaculos) con acciones discretas. No hay datos sobre composicion del dataset (aqui generado por interaccion con el entorno), ni sobre tecnicas adicionales como baseline, normalizacion de retornos o entropia bonus, que son habituales en variantes mejoradas de REINFORCE.
+No se documenta ningun tipo de entrenamiento adicional (RLHF, DPO, curriculum, recompensas conformadas) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal, que no aplican a este tipo de modelo. El entrenamiento se enmarca en la Unidad 4 del Deep Reinforcement Learning Course de Hugging Face, cuyo objetivo es ensenar a implementar y publicar agentes REINFORCE en el Hub.
 
 ## Capacidades
 
-- Control de politica en el entorno Pixelcopter-PLE-v0: selecciona acciones discretas a partir del estado del juego.
-- Aprendizaje por refuerzo con gradiente de politica (REINFORCE) como tecnica de entrenamiento.
-- No soporta tool calling ni function calling.
-- No soporta agentes multi-paso en el sentido de LLM; opera episodio a episodio dentro del entorno.
-- No tiene capacidades multilingues ni de generacion de texto.
-- No dispone de modo thinking, vision, audio ni otras capacidades especiales.
-- Uso previsto: reproduccion y comparacion de resultados en el contexto del curso de RL.
+- Control de politica en el entorno Pixelcopter-PLE-v0: selecciona acciones discretas a partir de observaciones del juego.
+- Aprendizaje por refuerzo con policy gradient (REINFORCE) sobre episodios completos.
+- Evaluacion reproducible mediante el `model-index` de la model card (metrica `mean_reward`).
+- Integracion con el ecosistema de Hugging Face Hub para cargar y evaluar agentes de RL.
+- No soporta generacion de texto, codigo, matematicas, vision, audio, tool calling, function calling, agentes multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reproduccion del entrenamiento del curso: cargar el agente y ejecutar episodios en Pixelcopter-PLE-v0 para verificar la recompensa media declarada y entender el flujo de policy gradient.
-- Comparacion de variantes de REINFORCE: usar este agente como referencia base frente a implementaciones con baseline, ventaja normalizada o entropia bonus, midiendo diferencias en recompensa media y varianza.
-- Docencia de policy gradient: ilustrar en clase como una red de politica aprende a esquivar obstaculos sin modelo del entorno, usando las curvas de recompensa del autor.
-- Analisis de varianza en RL: la desviacion tipica de 22.65 frente a una media de 11.90 es un caso practico para estudiar la alta varianza caracteristica de REINFORCE y discutir tecnicas de reduccion.
-- Punto de partida para experimentos propios: reentrenar o afinar el agente en entornos PLE similares (FlappyBird, Catcher) para comparar transferencia de politica.
-- Evaluacion de infraestructura de RL: usar el agente para probar pipelines de evaluacion, logging y registro de modelos en Hugging Face con la integracion del curso.
+- Docencia y practica de RL: reproducir el entrenamiento de un agente REINFORCE en Pixelcopter-PLE-v0 siguiendo la Unidad 4 del curso, cargando este repositorio como referencia de resultado esperado.
+- Comparativa de algoritmos: usar este agente como linea base de REINFORCE frente a implementaciones de PPO o A2C en el mismo entorno para medir diferencias de recompensa media y varianza.
+- Validacion de pipelines de evaluacion: comprobar que un script de evaluacion de agentes del Hub carga correctamente el modelo y reproduce la metrica declarada (`mean_reward` 114.90 +/- 107.38).
+- Prototipado de entornos PLE: emplear el agente como punto de partida para experimentar con variantes del entorno Pixelcopter o con tecnicas de baseline y normalizacion de retornos.
+- Analisis de varianza en policy gradient: la desviacion estandar publicada (107.38) es elevada frente a la media (114.90), lo que lo convierte en un caso de estudio util para ilustrar la alta varianza de REINFORCE y la necesidad de reducirla.
+- Reproduccion de experimentos academicos: servir como artefacto citables en informes o trabajos practicos que documenten resultados de RL en entornos PLE.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model-index (no verificados):
+Datos declarados por el autor en el `model-index` (no verificados):
 
-| Tarea | Dataset/entorno | Metrica | Valor |
-|---|---|---|---|
-| reinforcement-learning | Pixelcopter-PLE-v0 | mean_reward | 11.90 +/- 22.65 |
+| Tarea | Entorno | Metrica | Valor | Verificado |
+|---|---|---|---|---|
+| reinforcement-learning | Pixelcopter-PLE-v0 | mean_reward | 114.90 +/- 107.38 | No |
 
-No se han publicado otros resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; por el tamano del repo (0.0 GB) y la naturaleza del entorno, la inferencia es probablemente viable en CPU.
-- GPU recomendadas: no disponible; un agente de este tipo suele ejecutarse sin GPU, aunque el entrenamiento puede acelerarse con cualquier GPU consumer.
-- Cabe en GPU consumer: probablemente si, dado el bajo coste computacional del entorno y la red de politica, aunque no hay datos confirmados.
-- Opciones de despliegue: no disponible; el flujo habitual es cargar el agente con las utilidades del Deep RL Course y ejecutarlo contra el entorno PLE.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; por la naturaleza del modelo (politica neuronal pequena para un entorno 2D) es esperable que quepa en CPU y en cualquier GPU consumer, pero no hay datos confirmados.
+- GPU recomendadas: no disponible; no se requiere GPU para la inferencia de un agente de este tipo.
+- Cabe en GPU consumer: previsiblemente si (cualquier GPU o incluso CPU), sin datos oficiales.
+- Opciones de despliegue: carga via `huggingface_hub` / `stable-baselines3` o el flujo del Deep RL Course; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un agente de RL).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Entorno | Algoritmo | Recompensa media | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Reinforce-Pixelcopter-PLE-v0 (este) | Pixelcopter-PLE-v0 | REINFORCE | 11.90 +/- 22.65 | no disponible | Hugging Face |
-| Otros agentes REINFORCE del Deep RL Course | Pixelcopter-PLE-v0 | REINFORCE | no disponible | no disponible | Hugging Face (comunidad) |
-| Variantes con baseline/ventaja | Pixelcopter-PLE-v0 | REINFORCE con baseline | no disponible | no disponible | no disponible |
+No se dispone de datos de otros agentes REINFORCE publicados para Pixelcopter-PLE-v0 en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia cualitativa, los agentes de la misma familia (REINFORCE en entornos PLE del Deep RL Course) comparten algoritmo y formato de publicacion, pero no se conocen sus metricas para contrastar.
 
-No se dispone de datos comparativos verificables en la informacion proporcionada.
+| Modelo | Algoritmo | Entorno | Parametros | Contexto | Mean reward | Licencia |
+|---|---|---|---|---|---|---|
+| Reinforce-Pixelcopter-PLE-v0 | REINFORCE | Pixelcopter-PLE-v0 | no disponible | no aplica | 114.90 +/- 107.38 | no disponible |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La recompensa media de 11.90 con desviacion tipica de 22.65 indica una politica de alta varianza; el rendimiento por episodio puede ser muy disperso y en ocasiones negativo.
-- El resultado no esta verificado (verified: false) y procede unicamente del autor.
-- No hay informacion sobre licencia, lo que impide confirmar si se permite uso comercial.
-- No hay datos sobre sesgos, alucinacion ni limitaciones de contexto porque no es un modelo de lenguaje.
-- El agente esta especializado en un unico entorno; no generaliza a otras tareas sin reentrenamiento.
-- La ausencia de pesos en formatos estandar y el tamano de repo de 0.0 GB sugieren que la carga puede requerir el codigo especifico del curso.
-- No apto para produccion fuera del entorno Pixelcopter-PLE-v0 ni como sustituto de un modelo de lenguaje.
+- Sesgos conocidos: no documentados; al ser un agente de RL en un entorno sintetico, los sesgos del entorno (diseno del juego, funcion de recompensa) condicionan su comportamiento.
+- Riesgo de alucinacion: no aplica (no es un modelo generativo de lenguaje).
+- Limitaciones de contexto o idioma: no aplica; el agente solo opera sobre observaciones de Pixelcopter-PLE-v0 y no generaliza a otros entornos sin reentrenamiento.
+- Restricciones de licencia para uso comercial: la licencia no esta declarada, por lo que no se puede asumir uso comercial sin consultar al autor.
+- Caveat importante: la metrica publicada no esta verificada (`verified: false`) y presenta una desviacion estandar muy alta (107.38 sobre una media de 114.90), lo que indica un rendimiento muy variable entre episodios; no debe interpretarse como un resultado robusto en produccion.
+- El repositorio ocupa 0.0 GB y no se detalla el formato de pesos, lo que dificulta saber si los artefactos estan completos.
+- Es un artefacto de curso, sin mantenimiento ni soporte declarado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/philavery-b/Reinforce-Pixelcopter-PLE-v0
-- Curso Deep Reinforcement Learning, unidad 4: https://huggingface.co/deep-rl-course/unit4/introduction
+- Hugging Face: https://huggingface.co/philavery-b/Reinforce-Pixelcopter-PLE-v0
+- Curso Deep Reinforcement Learning (Unidad 4): https://huggingface.co/deep-rl-course/unit4/introduction

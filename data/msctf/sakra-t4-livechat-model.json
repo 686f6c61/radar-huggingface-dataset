@@ -57,6 +57,43 @@
   "removal_pattern": null,
   "renamed_to": "sakrasilicon/sakra-t4-livechat-model",
   "renamed_at": "2026-12-15T17:52:12.539Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Indonesian Customer Support & Dynamic Tool-Calling Suite",
+      "dataset": "Sakra-LiveChat-Eval-395 (Held-Out Stratified Benchmark)",
+      "metric": "Overall Behavioral & Guardrail Compliance",
+      "value": 98.83
+    },
+    {
+      "task": "Indonesian Customer Support & Dynamic Tool-Calling Suite",
+      "dataset": "Sakra-LiveChat-Eval-395 (Held-Out Stratified Benchmark)",
+      "metric": "Single-Turn Live Chat Compliance",
+      "value": 100
+    },
+    {
+      "task": "Indonesian Customer Support & Dynamic Tool-Calling Suite",
+      "dataset": "Sakra-LiveChat-Eval-395 (Held-Out Stratified Benchmark)",
+      "metric": "RAG / Official SOP Faithfulness",
+      "value": 100
+    },
+    {
+      "task": "Indonesian Customer Support & Dynamic Tool-Calling Suite",
+      "dataset": "Sakra-LiveChat-Eval-395 (Held-Out Stratified Benchmark)",
+      "metric": "Dynamic JSON Tool-Calling F1",
+      "value": 98
+    },
+    {
+      "task": "Indonesian Customer Support & Dynamic Tool-Calling Suite",
+      "dataset": "Sakra-LiveChat-Eval-395 (Held-Out Stratified Benchmark)",
+      "metric": "Technical Escalation Routing F1",
+      "value": 98
+    },
+    {
+      "task": "Indonesian Customer Support & Dynamic Tool-Calling Suite",
+      "dataset": "Sakra-LiveChat-Eval-395 (Held-Out Stratified Benchmark)",
+      "metric": "DPO Hard-Negative Preference Win Rate (80 Held-Out Pairs)",
+      "value": 100
+    }
+  ],
   "sources": []
 }

@@ -58,14 +58,14 @@
       "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
     },
     {
-      "title": "Qwen3.8-27B",
-      "url": "http://go/v1/Acaj-yTxMx3vayB-FAHAyheC3B4G4o-aUmRo8x5qgmIWkjzCkOKVtaieQ0znrc5ngLEWeoIEirErTkln9xnf36GuXgp0gKlONjMnm2Ka2tQXpdwQdvK0O36Kg6nLzY-vwIzfr9kAuQ9wfdPFQ_HNepOsaWy6wHYKG5Q0EOy5_p2UFM2HJrhOvR6-8T6q0X10aUyFxZU-9Q8",
-      "snippet": "Qwen3.8-27B is a hybrid thinking open model for agentic coding and chat. Run the model locally via Unsloth Dynamic GGUFs and Unsloth Desktop."
-    },
-    {
       "title": "Vêtements Homme · Loom",
       "url": "https://www.loom.fr/fr-fr/collections/vestiaire-homme",
       "snippet": "Vêtements homme de qualité, fabriqués au Portugal et en France."
+    },
+    {
+      "title": "Loom | Messagerie vidéo professionnelle | Atlassian",
+      "url": "https://www.atlassian.com/fr/software/loom",
+      "snippet": "La messagerie vidéo Loom vous aide à communiquer sur des tâches complexes grâce à une expérience d'enregistrement visuel …"
     }
   ]
 }

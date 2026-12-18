@@ -1,0 +1,209 @@
+{
+  "schema": 2,
+  "id": "strangelab/WeMM-Embedding-Omni-0.9B-mmproj-Q5_K_M-GGUF",
+  "slug": "strangelab-wemm-embedding-omni-0-9b-mmproj-q5_k_m-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/WeMM-Embedding-Omni-0.9B-mmproj-Q5_K_M-GGUF",
+  "created_at": "2026-12-18T01:25:32.000Z",
+  "updated_at": "2026-12-18T01:26:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "mmproj",
+    "wemm",
+    "image-retrieval",
+    "image-text-retrieval",
+    "multimodal-embedding",
+    "image-search",
+    "feature-extraction",
+    "base_model:tencent/WeMM-Embedding-Omni-0.9B-GGUF",
+    "base_model:quantized:tencent/WeMM-Embedding-Omni-0.9B-GGUF",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 100592896,
+  "parameters_human": "100.6M",
+  "storage_bytes": 82168288,
+  "storage_human": "82 MB",
+  "context_length": null,
+  "base_model": "tencent/WeMM-Embedding-Omni-0.9B-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Photos in the held-out index",
+      "value": 500
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Held-out caption queries",
+      "value": 2500
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Tencent Q6_K + F16 projector size in bytes",
+      "value": 204986688
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Tencent Q6_K + F16 combined size in bytes",
+      "value": 1409508000
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Tencent Q6_K + F16 photo first out of 2500 queries",
+      "value": 2129
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Tencent Q6_K + F16 photo in first five out of 2500 queries",
+      "value": 2441
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Tencent Q6_K + F16 caption first out of 500 photos",
+      "value": 473
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Tencent Q6_K + F16 caption in first five out of 500 photos",
+      "value": 495
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Tencent Q6_K + this Q5 projector size in bytes",
+      "value": 82168288
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Tencent Q6_K + this Q5 combined size in bytes",
+      "value": 1286689600
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Tencent Q6_K + this Q5 photo first out of 2500 queries",
+      "value": 2115
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Tencent Q6_K + this Q5 photo in first five out of 2500 queries",
+      "value": 2438
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Tencent Q6_K + this Q5 caption first out of 500 photos",
+      "value": 477
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Tencent Q6_K + this Q5 caption in first five out of 500 photos",
+      "value": 495
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Xylolabs Q5_K_M + F16 projector size in bytes",
+      "value": 204986624
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Xylolabs Q5_K_M + F16 combined size in bytes",
+      "value": 782776640
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Xylolabs Q5_K_M + F16 photo first out of 2500 queries",
+      "value": 2117
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Xylolabs Q5_K_M + F16 photo in first five out of 2500 queries",
+      "value": 2442
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Xylolabs Q5_K_M + F16 caption first out of 500 photos",
+      "value": 476
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Xylolabs Q5_K_M + F16 caption in first five out of 500 photos",
+      "value": 496
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Xylolabs Q5_K_M + this Q5 projector size in bytes",
+      "value": 82168288
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Xylolabs Q5_K_M + this Q5 combined size in bytes",
+      "value": 659958304
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Xylolabs Q5_K_M + this Q5 photo first out of 2500 queries",
+      "value": 2112
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Xylolabs Q5_K_M + this Q5 photo in first five out of 2500 queries",
+      "value": 2437
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Xylolabs Q5_K_M + this Q5 caption first out of 500 photos",
+      "value": 476
+    },
+    {
+      "task": null,
+      "dataset": "Flickr8k, 500 test photos and 2500 English captions. Apple M4, llama.cpp b13368. Separate language model required. See card for method.",
+      "metric": "Xylolabs Q5_K_M + this Q5 caption in first five out of 500 photos",
+      "value": 496
+    }
+  ],
+  "sources": []
+}

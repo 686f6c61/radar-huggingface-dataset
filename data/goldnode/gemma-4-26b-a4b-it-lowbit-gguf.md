@@ -2,120 +2,114 @@
 
 ## Resumen
 
-Este repositorio contiene las cuantizaciones GGUF de baja precision (low-bit) del modelo `google/gemma-4-26B-A4B-it`, generadas por el usuario goldnode. Se trata de un conjunto de 17 ficheros que cubren todos los tipos low-bit disponibles en llama.cpp, con un rango nominal de 1,6 a 4,5 bits por peso, pensados originalmente como material de prueba para el desarrollo de las herramientas tenslib y tensrun.
+`goldnode/gemma-4-26B-A4B-it-LowBit-GGUF` es un repositorio de cuantizaciones GGUF de baja precision (entre 1,6 y 4,5 bits por peso nominales) del modelo `google/gemma-4-26B-A4B-it`, generadas por el usuario goldnode con `llama.cpp`. Incluye 17 tipos de cuantizacion distintos, desde IQ1_S (8,29 GB) hasta IQ4_NL (14,44 GB), cada uno acompanado de metricas medidas de calidad frente a los pesos originales en BF16.
 
-El modelo base es Gemma 4 26B-A4B-it de Google, una arquitectura Mixture of Experts (MoE) con 25.233.142.046 parametros totales segun los metadatos del Hub. El nombre indica que se activan aproximadamente 4.000 millones de parametros por token (A4B), lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano.
+El modelo base es un Gemma 4 de 25.233.142.046 parametros (25,25 B) con arquitectura MoE segun la nomenclatura A4B (4 B de parametros activos), disenado para generacion de texto conversacional. El repositorio se creo como material de prueba para el desarrollo de las herramientas `tenslib` y `tensrun`, no como una distribucion pensada para uso diario.
 
-La relevancia de este repositorio es limitada desde el punto de vista de uso en produccion: el propio autor advierte que, a estos niveles de bits, la salida se aleja mucho de la del modelo original, especialmente en el extremo inferior. Para uso diario recomienda un fichero de 4 bits o mas procedente de otro repositorio GGUF del mismo modelo. Su valor real es como banco de pruebas reproducible para validar que todos los tipos de cuantizacion de llama.cpp cargan y se ejecutan correctamente.
+Su relevancia es doble: por un lado, permite ejecutar un modelo de 25 B en hardware muy limitado (los ficheros mas pequenos caben en GPU de 8-10 GB); por otro, publica una tabla comparativa de KLD y perplejidad para cada nivel de cuantizacion, algo poco habitual y muy util para decidir que compromiso calidad/tamano aceptar. El propio autor advierte de que, a estos niveles de bits, la salida se aleja notablemente del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), segun la nomenclatura del modelo base (A4B = aproximadamente 4.000 millones de parametros activos); detalles internos no disponibles |
-| Parametros totales | 25.233.142.046 (25,25 mil millones) |
-| Parametros activos | Aproximadamente 4.000 millones (inferido del sufijo A4B del nombre; no confirmado en la informacion) |
+| Arquitectura | Transformer MoE (nomenclatura A4B: 4 B de parametros activos) |
+| Parametros totales | 25.233.142.046 (25,25 B) |
+| Parametros activos | ~4 B (segun la nomenclatura A4B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 17 tipos GGUF low-bit: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | 17 tipos GGUF: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con matriz de importancia imatrix incluida) |
-
-Datos adicionales de los ficheros: el tamano del repositorio es de 193,0 GB en total. Los ficheros individuales van desde 8,29 GB (IQ1_S) hasta 14,44 GB (IQ4_NL), con un rango real de 2,63 a 4,57 bits por peso promedio.
+| Formato de pesos | GGUF (llama.cpp), con matriz de importancia `imatrix` incluida |
+| Tamano del repositorio | 193,0 GB |
+| Modelo base | google/gemma-4-26B-A4B-it |
+| Relacion con el base | quantized |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una arquitectura Mixture of Experts de Google, aunque la model card del repositorio cuantizado no detalla el numero de expertos, la dimension de las capas ni la composicion del dataset de entrenamiento. Los parametros totales son 25.233.142.046 y el sufijo A4B indica que se activan del orden de 4.000 millones de parametros por token.
+El modelo base es `google/gemma-4-26B-A4B-it`, un transformer de mezcla de expertos (MoE) con 25,25 B de parametros totales y aproximadamente 4 B activos por token, segun la convencion A4B del nombre. El sufijo `-it` indica ajuste por instrucciones. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que el repositorio es una cuantizacion y no documenta el entrenamiento del modelo original.
 
-El proceso de cuantizacion si esta documentado con precision. Se parte del commit `4d7ae4984b7db7de8f8457170b3f1a419ee76d52` de `google/gemma-4-26B-A4B-it`, convertido a BF16 mediante `convert_hf_to_gguf.py` de llama.cpp. La matriz de importancia (`gemma-4-26B-A4B-it.imatrix.gguf`, incluida en el repo) se calculo con `llama-imatrix` sobre 200 fragmentos de 512 tokens de un extracto fijo del texto de entrenamiento de WikiText-103 (primeros 600 KB de `Salesforce/wikitext`, `wikitext-103-raw-v1`, CC BY-SA 4.0, sha256 `3d71e859502ec3c3dbc7139fec169857a555addc156e7dfd3828627ecd6c26ac`). Cada fichero se genero con `llama-quantize` aplicando la mezcla estandar de llama.cpp para su tipo, sin ninguna modificacion adicional de los pesos. La calidad se midio con `llama-perplexity` frente al fichero BF16 sobre 100 fragmentos de 512 tokens del texto de test de WikiText-2 (`wikitext-2-raw-v1`, sha256 `bbf94c53a05abe9ee670d3b6343608095822c85e26de37c70b24fc571964574a`), que no comparte nada con el texto de calibracion. Se uso llama.cpp en el commit `7bcbc04fbf47`, compilado para CPU.
+El proceso de cuantizacion esta documentado con detalle: los pesos originales se convirtieron a BF16 con `convert_hf_to_gguf.py` de llama.cpp (commit `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`), se calculo una matriz de importancia con `llama-imatrix` sobre 200 fragmentos de 512 tokens de WikiText-103 (primeros 600 KB de `Salesforce/wikitext`, `wikitext-103-raw-v1`), y cada fichero se genero con `llama-quantize` usando la mezcla estandar de llama.cpp para su tipo, sin modificaciones adicionales. La calidad se midio con `llama-perplexity` sobre 100 fragmentos de 512 tokens de WikiText-2 test, un conjunto disjunto del de calibracion. Todo se ejecuto con llama.cpp en el commit `7bcbc04fbf47`, compilado para CPU.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el repositorio esta etiquetado como `conversational` y el modelo base es la variante `-it` (instruction-tuned).
-- Razonamiento y matematicas: capacidades propias del modelo base, no detalladas en la model card del repositorio.
-- Generacion de codigo: capacidades propias del modelo base, no detalladas en la model card del repositorio.
-- Capacidad multimodal de vision: el modelo original lee imagenes, pero estos ficheros GGUF contienen unicamente el modelo de lenguaje. La parte visual va en un fichero proyector separado (`mmproj`) que no esta incluido; el autor indica que debe usarse uno de otro repositorio GGUF del mismo modelo.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
-- Compatibilidad de despliegue: los ficheros funcionan en cualquier programa que soporte GGUF (llama.cpp y programas construidos sobre el, y tensrun).
+- Generacion de texto conversacional en ingles y otros idiomas del modelo base (idiomas concretos no disponibles en la informacion).
+- Razonamiento y matematicas heredados del modelo base Gemma 4, aunque degradados segun el nivel de cuantizacion.
+- Generacion de codigo, con calidad dependiente del tipo de cuantizacion elegido.
+- Capacidad multimodal del modelo base (lectura de imagenes): el repositorio solo contiene el modelo de lenguaje; el proyector visual (`mmproj`) debe obtenerse de otro repositorio GGUF del mismo modelo.
+- Compatibilidad con `endpoints_compatible` y uso mediante llama.cpp, Ollama y programas basados en llama.cpp.
+- Soporte de tool calling y agentes: no documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Validacion de implementaciones de cuantizacion: el proposito declarado del repositorio es disponer de un fichero de cada tipo low-bit, generado de forma conocida y reproducible, para comprobar que cada tipo carga y se ejecuta correctamente en llama.cpp o en herramientas derivadas como tensrun. Es el caso de uso principal.
-- Pruebas de regresion en herramientas propias: con la matriz de importancia incluida y las sumas SHA256 documentadas, un desarrollador puede regenerar los ficheros desde la conversion BF16 y comparar resultados, lo que permite detectar regresiones en el codigo de cuantizacion.
-- Experimentos academicos sobre degradacion por cuantizacion: la tabla de KLD media, KLD del percentil 99, coincidencia de token mas probable y perplejidad permite estudiar la relacion entre bits por peso y fidelidad de distribucion sin entrenar nada.
-- Evaluacion de limites de memoria en hardware restringido: los ficheros de 8,29 a 14,44 GB permiten probar el modelo base en equipos donde la version BF16 (del orden de 50 GB para 25,25 mil millones de parametros) no cabe, aceptando una perdida de calidad importante.
-- Prototipado rapido de interfaces conversacionales: para maquetar un chat o un flujo conversacional con el modelo Gemma 4 antes de invertir en infraestructura, un fichero IQ4_NL de 14,44 GB sirve para validar la integracion aunque la calidad no sea de produccion.
-- Comparacion de tipos de cuantizacion en un mismo modelo: al existir los 17 tipos sobre los mismos pesos y con la misma calibracion, es posible medir el compromiso tamano-calidad de cada tipo de llama.cpp de forma controlada.
-- Banco de pruebas de motores de inferencia alternativos: el autor menciona tensrun como destino de estos ficheros, por lo que sirven para verificar la compatibilidad de nuevos motores con el formato GGUF low-bit.
+- Pruebas de regresion de motores de inferencia: el repositorio nace para validar que `tenslib` y `tensrun` cargan y ejecutan correctamente cada tipo de cuantizacion GGUF de llama.cpp. Un fichero de cada tipo, generado de forma reproducible, permite detectar regresiones de carga o de calculo en el motor.
+- Evaluacion de compromisos calidad/tamano: la tabla de KLD medio, KLD del percentil 99, coincidencia de token mas probable y perplejidad permite elegir el tipo de cuantizacion que cumple un presupuesto de memoria concreto sin adivinar.
+- Inferencia en equipos con poca VRAM: los ficheros IQ1_S (8,29 GB) e IQ1_M (8,67 GB) permiten cargar un modelo de 25 B en GPU consumer de 8-12 GB, a cambio de una calidad muy reducida.
+- Experimentacion en CPU: al estar generados y medidos con llama.cpp compilado para CPU, son adecuados para probar modelos MoE de 25 B en servidores sin GPU, aunque con latencia alta.
+- Investigacion sobre cuantizacion de baja precision: los datos de KLD por percentil y la comparacion con BF16 (perplejidad 22393,409 en el texto de evaluacion) sirven para estudiar como se degrada la distribucion de salida al bajar de 4 bits.
+- Prototipado de aplicaciones conversacionales en entornos aislados: para demos sin acceso a GPU de datacenter, un GGUF de 3-4 bits de este repositorio permite levantar un chatbot local, siempre que se acepte la perdida de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si se publican metricas de fidelidad de cuantizacion frente a los pesos BF16 originales, medidas con `llama-perplexity` sobre WikiText-2 (100 fragmentos de 512 tokens). La perplejidad del original en BF16 sobre el mismo texto es 22393,409.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica metricas de fidelidad frente a los pesos BF16 sobre WikiText-2 test (100 fragmentos de 512 tokens):
 
-| Fichero | Tipo | Tamano | Bits/peso | KLD media | KLD p99 | Mismo token top | Perplejidad |
+| Fichero | Tipo | Tamano | Bits/peso medio | KLD medio | KLD p99 | Mismo top token | Perplejidad |
 |---|---|---:|---:|---:|---:|---:|---:|
-| IQ1_S | IQ1_S | 8,29 GB | 2,63 | 6,7094 | 23,694 | 21,2% | 7332,160 |
-| IQ1_M | IQ1_M | 8,67 GB | 2,75 | 6,3120 | 23,038 | 26,7% | 9561,425 |
-| IQ2_XXS | IQ2_XXS | 9,30 GB | 2,95 | 6,8039 | 25,754 | 25,9% | 5257,772 |
-| IQ2_XS | IQ2_XS | 9,82 GB | 3,11 | 5,8886 | 24,326 | 30,1% | 17531,818 |
-| IQ2_S | IQ2_S | 9,87 GB | 3,13 | 5,1918 | 21,509 | 32,4% | 28964,697 |
-| IQ2_M | IQ2_M | 10,38 GB | 3,29 | 4,5312 | 19,974 | 34,8% | 16462,483 |
-| Q2_K | Q2_K | 10,58 GB | 3,35 | 4,6524 | 19,329 | 34,2% | 24127,307 |
-| Q2_K_S | Q2_K_S | 10,62 GB | 3,37 | 5,1352 | 21,471 | 33,1% | 9111,391 |
-| IQ3_XXS | IQ3_XXS | 11,33 GB | 3,59 | 4,0293 | 19,403 | 38,9% | 17650,003 |
-| IQ3_XS | IQ3_XS | 11,64 GB | 3,69 | 3,5331 | 19,612 | 44,6% | 20596,981 |
-| IQ3_S | IQ3_S | 12,22 GB | 3,87 | 3,3402 | 18,494 | 45,0% | 28611,995 |
-| Q3_K_S | Q3_K_S | 12,22 GB | 3,87 | 4,5836 | 23,426 | 38,2% | 30269,878 |
-| IQ3_M | IQ3_M | 12,39 GB | 3,93 | 3,1117 | 19,173 | 47,0% | 69091,182 |
-| Q3_K_M | Q3_K_M | 13,29 GB | 4,21 | 4,2049 | 21,135 | 40,1% | 48238,779 |
-| Q3_K_L | Q3_K_L | 13,82 GB | 4,38 | 3,6646 | 20,126 | 44,3% | 31706,354 |
-| IQ4_XS | IQ4_XS | 13,92 GB | 4,41 | 2,4378 | 17,877 | 53,5% | 17508,354 |
-| IQ4_NL | IQ4_NL | 14,44 GB | 4,57 | 2,2492 | 17,030 | 55,0% | 18361,223 |
+| gemma-4-26B-A4B-it-IQ1_S.gguf | IQ1_S | 8,29 GB | 2,63 | 6,7094 | 23,694 | 21,2% | 7332,160 |
+| gemma-4-26B-A4B-it-IQ1_M.gguf | IQ1_M | 8,67 GB | 2,75 | 6,3120 | 23,038 | 26,7% | 9561,425 |
+| gemma-4-26B-A4B-it-IQ2_XXS.gguf | IQ2_XXS | 9,30 GB | 2,95 | 6,8039 | 25,754 | 25,9% | 5257,772 |
+| gemma-4-26B-A4B-it-IQ2_XS.gguf | IQ2_XS | 9,82 GB | 3,11 | 5,8886 | 24,326 | 30,1% | 17531,818 |
+| gemma-4-26B-A4B-it-IQ2_S.gguf | IQ2_S | 9,87 GB | 3,13 | 5,1918 | 21,509 | 32,4% | 28964,697 |
+| gemma-4-26B-A4B-it-IQ2_M.gguf | IQ2_M | 10,38 GB | 3,29 | 4,5312 | 19,974 | 34,8% | 16462,483 |
+| gemma-4-26B-A4B-it-Q2_K.gguf | Q2_K | 10,58 GB | 3,35 | 4,6524 | 19,329 | 34,2% | 24127,307 |
+| gemma-4-26B-A4B-it-Q2_K_S.gguf | Q2_K_S | 10,62 GB | 3,37 | 5,1352 | 21,471 | 33,1% | 9111,391 |
+| gemma-4-26B-A4B-it-IQ3_XXS.gguf | IQ3_XXS | 11,33 GB | 3,59 | 4,0293 | 19,403 | 38,9% | 17650,003 |
+| gemma-4-26B-A4B-it-IQ3_XS.gguf | IQ3_XS | 11,64 GB | 3,69 | 3,5331 | 19,612 | 44,6% | 20596,981 |
+| gemma-4-26B-A4B-it-IQ3_S.gguf | IQ3_S | 12,22 GB | 3,87 | 3,3402 | 18,494 | 45,0% | 28611,995 |
+| gemma-4-26B-A4B-it-Q3_K_S.gguf | Q3_K_S | 12,22 GB | 3,87 | 4,5836 | 23,426 | 38,2% | 30269,878 |
+| gemma-4-26B-A4B-it-IQ3_M.gguf | IQ3_M | 12,39 GB | 3,93 | 3,1117 | 19,173 | 47,0% | 69091,182 |
+| gemma-4-26B-A4B-it-Q3_K_M.gguf | Q3_K_M | 13,29 GB | 4,21 | 4,2049 | 21,135 | 40,1% | 48238,779 |
+| gemma-4-26B-A4B-it-Q3_K_L.gguf | Q3_K_L | 13,82 GB | 4,38 | 3,6646 | 20,126 | 44,3% | 31706,354 |
+| gemma-4-26B-A4B-it-IQ4_XS.gguf | IQ4_XS | 13,92 GB | 4,41 | 2,4378 | 17,877 | 53,5% | 17508,354 |
+| gemma-4-26B-A4B-it-IQ4_NL.gguf | IQ4_NL | 14,44 GB | 4,57 | 2,2492 | 17,030 | 55,0% | 18361,223 |
 
-Notas sobre las metricas: los bits por peso se calculan como el tamano del fichero dividido entre los 25,25 mil millones de pesos; superan los bits nominales del tipo porque la mezcla de llama.cpp mantiene los embeddings de tokens y algunos tensores sensibles en mayor precision. La KLD media es la divergencia KL de la distribucion de siguiente token del fichero respecto a la del original, promediada sobre todos los tokens del texto. La KLD del percentil 99 corresponde al peor 1% de tokens. "Mismo token top" indica con que frecuencia el token mas probable del fichero coincide con el del original. Las perplejidades no son comparables de forma directa entre tipos porque los valores son muy altos y ruidosos en los rangos mas bajos; la KLD es la metrica mas informativa de la tabla.
+Referencia: los pesos originales en BF16 tienen una perplejidad de 22393,409 sobre el mismo texto. Los bits/peso medios superan el nominal del tipo porque la mezcla de llama.cpp mantiene los embeddings de tokens y algunas tensores sensibles en mayor precision.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 8,29 GB y 14,44 GB solo para los pesos, segun el fichero elegido. Hay que sumar la cache KV, cuyo tamano depende de la longitud de contexto, que no esta documentada en la informacion disponible.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano de pesos, los ficheros mas grandes (13-14 GB) requieren GPUs con al menos 16 GB de VRAM si se quiere mantener todo en memoria; los mas pequenos (8-10 GB) caben en GPUs de 12 GB o, con margen escaso, de 10 GB.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas de VRAM para los ficheros IQ3 y superiores, y en tarjetas de 8-10 GB para los IQ1 e IQ2, siempre que se ajuste la longitud de contexto a la memoria restante.
-- Opciones de despliegue: llama.cpp y cualquier programa construido sobre el (Ollama, LM Studio, entre otros), y tensrun. No se menciona soporte de vLLM ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles. Las mediciones del autor se hicieron con llama.cpp compilado para CPU, pero no se publican cifras de velocidad.
+- VRAM estimada para inferencia: desde unos 9-10 GB para IQ1_S (8,29 GB de pesos) hasta unos 15-16 GB para IQ4_NL (14,44 GB), anadiendo ~1-2 GB de overhead de contexto y buffers de llama.cpp.
+- GPU recomendadas: RTX 3090/4090 (24 GB) para cualquier variante con contexto amplio; RTX 4060 Ti 16 GB o RTX 4070 Ti Super 16 GB para IQ3/IQ4; RTX 3060 12 GB para IQ2/IQ3_S; GPU de 8 GB solo con IQ1_S/IQ1_M y contexto corto.
+- Cabe en GPU consumer: si, en toda la gama de 8 a 24 GB segun el tipo elegido.
+- Opciones de despliegue: llama.cpp (CLI, servidor), Ollama, y cualquier programa basado en llama.cpp; tambien `tensrun`. No se menciona soporte de vLLM ni TGI para estos ficheros GGUF.
+- Latencia y throughput estimados: no disponibles. Al ser un MoE con ~4 B activos, el coste por token es menor que el de un modelo denso de 25 B, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de tareas del modelo base en la informacion proporcionada, por lo que la comparativa se limita a caracteristicas estructurales frente a otras opciones del mismo modelo y categoria.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---:|---|---|---|
+| goldnode/gemma-4-26B-A4B-it-LowBit-GGUF | 25,25 B totales (~4 B activos) | no disponible | GGUF 1,6-4,5 bits | Apache 2.0 | Cuantizaciones de baja precision con metricas KLD publicadas |
+| google/gemma-4-26B-A4B-it | 25,25 B totales (~4 B activos) | no disponible | safetensors (BF16) | Apache 2.0 | Modelo original; requiere ~50 GB en BF16 |
+| Otros repositorios GGUF de gemma-4-26B-A4B-it | 25,25 B totales | no disponible | GGUF Q4+ | Apache 2.0 | Recomendados por el autor para uso diario |
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| goldnode/gemma-4-26B-A4B-it-LowBit-GGUF (este repo) | 25,25 mil millones totales, ~4 mil millones activos | no disponible | Apache 2.0 | GGUF, 17 tipos low-bit de 2,63 a 4,57 bits/peso | Banco de pruebas; calidad degradada; sin proyector de vision |
-| google/gemma-4-26B-A4B-it (modelo base) | 25,25 mil millones totales, ~4 mil millones activos | no disponible | Apache 2.0 | safetensors en BF16 (inferido) | Pesos de referencia; incluye capacidad de vision |
-| Otro repositorio GGUF de gemma-4-26B-A4B-it con 4 bits o mas | 25,25 mil millones totales, ~4 mil millones activos | no disponible | Apache 2.0 | GGUF Q4 o superior | Recomendado por el propio autor para uso diario |
-
-No se han identificado en la informacion disponible otros modelos comparables de la misma categoria (MoE de ~26 mil millones con ~4 mil millones activos) con datos de rendimiento que permitan una comparacion cuantitativa.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de este modelo con alternativas de la misma categoria (por ejemplo, otros MoE abiertos de 20-30 B). La comparativa se limita a parametros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Calidad degradada de forma deliberada: el autor advierte explicitamente que a estos niveles de bits la salida se aleja mucho de la del modelo original, y muy mucho en el extremo inferior. La KLD media del mejor fichero (IQ4_NL) es 2,2492 y la del peor (IQ2_XXS) es 6,8039, frente a 0 del original.
-- No apto para uso diario en produccion: la propia model card recomienda usar un fichero de 4 bits o mas de otro repositorio GGUF del mismo modelo para uso cotidiano.
-- Sin capacidad de vision: los ficheros contienen solo el modelo de lenguaje. Para procesar imagenes hace falta un fichero `mmproj` de otro repositorio, que no se incluye.
-- Riesgo de alucinacion elevado: con tasas de coincidencia de token mas probable entre el 21,2% y el 55,0%, la distribucion de salida se aparta sustancialmente de la del modelo original, lo que aumenta la probabilidad de respuestas incorrectas o incoherentes.
-- Longitud de contexto desconocida: no se documenta en la informacion disponible, lo que impide planificar el consumo de memoria de la cache KV.
-- Idiomas soportados no documentados: no se puede confirmar el soporte multilingue del modelo base a partir de esta ficha.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Restricciones de licencia: la licencia declarada es Apache 2.0, que permite uso comercial, pero conviene verificar los terminos del modelo base de Google antes de desplegarlo en produccion.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que otros usuarios hayan validado los ficheros en distintos entornos.
-- Las metricas de perplejidad de la tabla son muy altas y poco interpretables de forma aislada; la KLD es la referencia mas fiable para comparar ficheros.
+- Calidad degradada: el propio autor indica que, a estos niveles de bits, la salida se aleja mucho del modelo original, y "muy lejos" en el extremo bajo. El KLD medio va de 2,25 (IQ4_NL) a 6,80 (IQ2_XXS) y la coincidencia de token mas probable no supera el 55% incluso en IQ4_NL.
+- No apto para uso diario: la model card recomienda usar un fichero de 4 bits o mas de otro repositorio GGUF de este modelo para uso cotidiano.
+- Sin proyector multimodal: el repositorio solo contiene el modelo de lenguaje; para entrada de imagenes hay que descargar un `mmproj` de otro repositorio.
+- Sin datos de idiomas: no se especifica que idiomas soporta el modelo base.
+- Riesgo de alucinacion: no cuantificado en la informacion; la degradacion de la distribucion de salida en cuantizaciones de 1-3 bits aumenta el riesgo de respuestas incoherentes.
+- Sesgos: no documentados en la informacion disponible; heredados del modelo base.
+- Longitud de contexto: no disponible; los ficheros de baja precision pueden degradar el comportamiento en contextos largos.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los terminos del modelo base `google/gemma-4-26B-A4B-it` por si imponen condiciones adicionales.
+- Repositorio de 193 GB: descargar todos los ficheros es costoso; conviene descargar solo el tipo deseado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/goldnode/gemma-4-26B-A4B-it-LowBit-GGUF
+- Repositorio Hugging Face: https://huggingface.co/goldnode/gemma-4-26B-A4B-it-LowBit-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Commit del modelo base usado para la conversion: https://huggingface.co/google/gemma-4-26B-A4B-it/tree/4d7ae4984b7db7de8f8457170b3f1a419ee76d52
-- Repositorio tenslib: https://github.com/tenslib/tenslib
-- Repositorio tensrun: https://github.com/goldnode/tensrun
-- llama.cpp en el commit usado: https://github.com/ggml-org/llama.cpp/tree/7bcbc04fbf4724eb864d05b706638eb5256cc434
-- Dataset de calibracion (WikiText-103): https://huggingface.co/datasets/Salesforce/wikitext
-- Dataset de evaluacion (WikiText-2): https://huggingface.co/datasets/Salesforce/wikitext
+- Revision del modelo base usada: https://huggingface.co/google/gemma-4-26B-A4B-it/tree/4d7ae4984b7db7de8f8457170b3f1a419ee76d52
+- Proyecto tenslib: https://github.com/tenslib/tenslib
+- Proyecto tensrun: https://github.com/goldnode/tensrun
+- llama.cpp (commit usado): https://github.com/ggml-org/llama.cpp/tree/7bcbc04fbf4724eb864d05b706638eb5256cc434
+- Dataset de calibracion: https://huggingface.co/datasets/Salesforce/wikitext

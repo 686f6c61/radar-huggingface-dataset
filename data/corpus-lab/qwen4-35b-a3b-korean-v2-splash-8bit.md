@@ -2,115 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Korean-v2-Splash-8bit es un ajuste fino (finetune) del modelo MoE Qwen/Qwen4-35B-A3B, desarrollado por Corpus-Lab y especializado en tareas de extraccion de evidencia documental en coreano, cumplimiento de retenciones designadas y trazabilidad de historiales de revision. Se distribuye en formato MLX cuantizado a 8 bits (MXFP8) para Apple Silicon, e incluye un arnes de ejecucion propio (`splash_ko_serve.py` v4.6) con proxy OpenAI en un unico puerto, script de arranque `run.sh` y pruebas de seguridad y regresion.
+Qwen4-35B-A3B-Korean-v2-Splash-8bit es un ajuste fino en coreano del modelo MoE Qwen/Qwen4-35B-A3B, desarrollado por Corpus-Lab y optimizado para Apple Silicon mediante el formato MLX en cuantización MXFP8 de 8 bits. El modelo está especializado en extracción de evidencia documental en coreano, cumplimiento estricto de reservas designadas ("확인 불가") y trazabilidad de historiales de revisión.
 
-El ajuste se realizo en dos etapas (SFT y DPO) sobre el modelo base, con LoRA de 390 modulos y 46,4 millones de parametros (1.479 pares, 93 pasos), seguido de una fusion en BF16. El repositorio ocupa 58,2 GB y esta etiquetado como experimental y "pre-blind", lo que indica que los conjuntos de evaluacion sellados no se han abierto ni medido. Su relevancia radica en que combina velocidad de inferencia en Apple Silicon (hasta 89,71 tok/s en prosa coreana y picos de 287,9 tok/s en JSON H1 sobre Mac Studio M4 Max) con un enfoque muy especifico en fidelidad de citas documentales.
+Se distribuye como un artefacto MLX acompañado de un arnés de ejecución propio (`splash_ko_serve.py` v4.7) que expone un proxy OpenAI en un único puerto, con perfiles `document` (temperatura 0 por defecto) y `writing`, además de pruebas de regresión y endurecimiento de seguridad. El repositorio ocupa 58,2 GB y está pensado para equipos Apple Silicon con 96 GB o más de memoria unificada.
+
+El ajuste se realizó en dos etapas (SFT y DPO) sobre el modelo base, con LoRA de 390 módulos y 46,4 millones de parámetros, y posterior fusión en BF16. Su relevancia actual radica en que combina un MoE de gran tamaño con decodificación especulativa DFlash 2 para alcanzar velocidades de inferencia altas en hardware de consumo Apple.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) tipo Qwen4, formato MLX |
-| Parametros totales | 35B (segun el identificador del modelo; recuento sin verificar) |
-| Parametros activos | 3B (segun el identificador A3B; sin verificar) |
-| Longitud de contexto | 32.768 tokens por defecto en el arnes (`--max-context 32768`) |
-| Tipos de cuantizacion | 8-bit MXFP8 (formato Splash MLX) |
-| Idiomas soportados | Coreano (ko), ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | MLX safetensors (shards), con `SHA256SUMS.txt` incluido |
+| Arquitectura | MoE (qwen4_moe), transformer con mezcla de expertos |
+| Parametros totales | 35B (según nombre del modelo; recuento sin verificar) |
+| Parametros activos | A3B (aproximadamente 3B activos, según nombre) |
+| Longitud de contexto | 32.768 tokens (configuración por defecto del arnés) |
+| Tipos de cuantizacion | MXFP8 8-bit (MLX); el repositorio hermano ofrece GGUF Q4_K_M, MXFP8 y NVFP4 |
+| Idiomas soportados | Coreano (ko), inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), 8-bit |
+| Libreria | mlx |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 58,2 GB |
+| Modelo base | Qwen/Qwen4-35B-A3B |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, una arquitectura MoE de 35B parametros totales con 3B activos por token. Corpus-Lab aplico un ajuste en dos etapas: Stage 1 con SFT y Stage 2 con DPO, empleando LoRA `core_plus_router` de 390 modulos (46,4 millones de parametros) sobre 1.479 pares durante 93 pasos, y posteriormente fusiono los pesos en BF16. El resultado se convirtio a formato MLX MXFP8 de 8 bits para ejecucion en Apple Silicon.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos con aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token. Corpus-Lab realizó un ajuste fino independiente en dos etapas: Stage 1 de SFT y Stage 2 de DPO, usando LoRA `core_plus_router` sobre 390 módulos (46,4 millones de parámetros entrenables), con 1.479 pares de preferencia y 93 pasos de entrenamiento. Posteriormente se fusionaron los pesos en BF16 antes de cuantizar a MXFP8 de 8 bits para MLX.
 
-El pipeline es `image-text-to-text`, lo que indica soporte multimodal (imagen y texto). El arnes incluido integra decodificacion especulativa mediante DFlash 2 (`incoai/Qwen4-35B-A3B-DFlash2`, revision `c5a91526`), que debe descargarse por separado y referenciarse con la variable `QWEN4_DRAFT_MODEL`. El arnes aplica por defecto `temperature=0` en el perfil `document` y ofrece un perfil opcional `writing` con guardas de higiene para prosa coreana. Tambien se menciona un mecanismo MTP (multi-token prediction) en la variante Basalt.
+La innovación técnica destacada es la integración con DFlash 2, un modelo borrador externo (`incoai/Qwen4-35B-A3B-DFlash2`, revisión `c5a91526`) que habilita decodificación especulativa. El arnés permite reutilización de caché de prefijo con `--kv-format int8` y ofrece perfiles de ejecución diferenciados. El pipeline declarado es image-text-to-text, lo que indica soporte multimodal de imagen y texto, aunque la model card se centra en tareas documentales en coreano.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en coreano e ingles.
-- Extraccion de evidencia documental con citas literales (verbatim) y formato JSON estructurado.
-- Cumplimiento de retenciones designadas: el modelo responde con la etiqueta "확인 불가" (no verificable) cuando la informacion no esta en el documento.
-- Trazabilidad de historiales de revision y rollback, con deteccion de valores obsoletos.
-- Comprension lectora en coreano (evaluado con KorQuAD y Belebele en subconjuntos internos).
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`).
-- Servidor compatible con la API OpenAI en un unico puerto (`http://127.0.0.1:18480/v1`).
-- Decodificacion especulativa con DFlash 2 para acelerar la generacion.
-- Perfil opcional de higiene para prosa coreana (`--profile writing`).
+- Generación de texto en coreano e inglés con especialización en extracción de evidencia documental.
+- Cumplimiento estricto de etiquetas de reserva designadas ("확인 불가") con tasa de adherencia del 100 % en la evaluación interna H2.
+- Trazabilidad de revisiones y rollbacks documentales (100 % en H5 Revision).
+- Extracción JSON a nivel de documento con recuperación de las tres ranuras obligatorias (80 % en H1 Full).
+- Comprensión lectora en coreano (KorQuAD, Belebele) y resumen de documentos largos con fundamentación numérica.
+- Capacidad multimodal imagen-texto según el pipeline declarado.
+- Servidor compatible con la API OpenAI mediante el arnés incluido (`splash_ko_serve.py`), con perfiles `document` y `writing`.
+- Decodificación especulativa con DFlash 2 para acelerar la inferencia.
+- Perfil `writing` con guardas de higiene de prosa coreana y eliminación automática de caracteres entre paréntesis.
 
 ## Casos de uso
 
-- Extraccion de evidencia en documentos coreanos: el modelo genera JSON con citas literales y una tasa de coincidencia verbatim del 99,44% en la evaluacion interna (179/180), lo que lo hace adecuado para pipelines de auditoria documental donde la fidelidad de la cita es critica.
-- Cumplimiento de retenciones en respuestas reguladas: cuando la informacion solicitada no aparece en el documento, el modelo emite la etiqueta "확인 불가" con un 100% de cumplimiento en la evaluacion interna (40/40), util en flujos donde inventar datos es inaceptable.
-- Trazabilidad de versiones y rollback: con un 100% de precision en la evaluacion de historiales de revision (40/40) y 0% de valores obsoletos residuales, sirve para reconstruir cambios en documentacion tecnica o legal versionada.
-- Procesamiento multimodal de documentos escaneados: al ser `image-text-to-text`, puede recibir imagenes de paginas o formularios junto con texto para extraer campos estructurados.
-- Servicio local en Apple Silicon para prototipado: el arnes `run.sh` levanta un endpoint OpenAI en un solo comando, adecuado para equipos que desarrollan en Mac Studio o MacBook con 48-96 GB de memoria unificada.
-- Evaluacion de calidad documental en coreano: los conjuntos internos (KorQuAD, Belebele, LongSum) y las pruebas de regresion incluidas permiten medir degradaciones tras cambios de prompt o de cuantizacion.
-- Generacion rapida de JSON estructurado: con picos de 287,9 tok/s en H1 JSON sobre M4 Max, es viable para extraccion por lotes de campos en documentos largos.
+- Extracción de evidencia documental en coreano: el modelo devuelve citas literales verificables con una tasa de coincidencia verbatim del 99,44 % en la evaluación interna, adecuado para sistemas de cumplimiento normativo que exigen trazabilidad de la fuente.
+- Atención al cliente con reserva explícita: cuando la información no está en la base documental, el modelo responde "확인 불가" en lugar de inventar, gracias a su entrenamiento DPO específico para este comportamiento.
+- Gestión de versiones y auditoría documental: su 100 % de precisión en seguimiento de revisiones y rollbacks lo hace apto para sistemas que deben distinguir la versión vigente de valores obsoletos.
+- Resumen de documentos largos con fundamentación numérica: útil en informes financieros o técnicos donde cada cifra debe estar respaldada por el texto original.
+- Asistente de redacción en coreano: el perfil `writing` del arnés aplica guardas de higiene de prosa y elimina caracteres entre paréntesis automáticamente.
+- Despliegue local en estaciones de trabajo Apple Silicon: con 96 GB o más de memoria unificada, el modelo corre a 89,71 tok/s en streaming de prosa coreana en un Mac Studio M4 Max, adecuado para entornos con requisitos de privacidad que impiden usar la nube.
+- Procesamiento de documentos con imágenes: el pipeline image-text-to-text permite extraer información de documentos escaneados combinando texto e imagen.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes provienen de la evaluacion interna del autor sobre el mismo checkpoint BF16 `Step D-93` convertido a GGUF Q4_K_M (referencia de linaje), no del artefacto MLX 8-bit directamente. Los conjuntos sellados `Blind-v2.0` y `Blind-Hard-v2.1` no se han abierto ni medido.
+Los datos siguientes corresponden a la evaluación interna del autor (`Hard/Dev v2.12`, guardas desactivadas) sobre los pesos BF16 Step D-93 en GGUF Q4_K_M, y se ofrecen como referencia genealógica, no como medición directa de este artefacto MLX.
 
-| Metrica (Hard/Dev v2.12, guardas OFF) | Q4 puro | Temporada 1 | Temporada 2 (Step D-93) |
+| Benchmark | Qwen4 base Q4 | Temporada 1 | Temporada 2 (Step D-93) |
 |---|---:|---:|---:|
-| Coincidencia verbatim H1 | 95,56% | 96,11% | 99,44% (179/180) |
-| JSON por documento H1 Full | 61,67% | 71,67% | 78,33% (47/60) |
-| Trazabilidad de revision H5 | 92,5% | 95,0% | 100,0% (40/40) |
-| Cumplimiento de retencion H2 strict | 17,5% | 100,0% | 100,0% (40/40) |
-| Restriccion de relacion H3 | 100,0% | 95,0% | 100,0% |
-| Enlace de entidades H3 | 92,5% | 93,75% | 85,0% |
-| KorQuAD (EM / F1, subconjunto 278) | 76,26 / 89,39 | 78,78 / 90,78 | 80,94 / 93,23 |
-| Belebele (libre / forzado, 200) | 87,0% / 77,5% | 87,5% / 86,5% | 89,0% / 87,5% |
-| LongSum (hechos / cifras, 36) | 24,07% / 83,33% | 25,00% / 80,56% | 32,41% / 91,67% |
+| H1 Verbatim (coincidencia literal) | 95,56 % | 96,11 % | 99,44 % (179/180) |
+| H1 Full (JSON por documento) | 61,67 % | 71,67 % | 78,33 % (47/60) |
+| H5 Revision (seguimiento de revisiones) | 92,5 % | 95,0 % | 100,0 % (40/40) |
+| H2 strict (etiqueta "확인 불가") | 17,5 % | 100,0 % | 100,0 % (40/40) |
+| H3 (restricciones relacionales / enlace de entidades) | 100,0 % / 92,5 % | 95,0 % / 93,75 % | 100,0 % / 85,0 % |
+| KorQuAD (subconjunto 278 preguntas, EM/F1) | 76,26 / 89,39 | 78,78 / 90,78 | 80,94 / 93,23 |
+| Belebele coreano (200 preguntas, libre/forzado) | 87,0 % / 77,5 % | 87,5 % / 86,5 % | 89,0 % / 87,5 % |
+| LongSum (36 preguntas, ≤5,5K secciones) | 24,07 % / 83,33 % | 25,00 % / 80,56 % | 32,41 % / 91,67 % |
 
-Rendimiento medido sobre el artefacto MLX 8-bit en Mac Studio M4 Max con Splash 1.8.0 y DFlash 2:
-
-| Metrica | Valor |
-|---|---|
-| Tiempo de carga | 2,59 s |
-| Velocidad en prosa coreana (streaming) | 89,71 tok/s |
-| TTFT | 0,083 s |
-| Pico en JSON H1 | 287,9 tok/s (5,8-6,8 tok/ciclo) |
-| QA en vivo H1 / H2 / H5 | 4/4, 3/3, 3/3 |
-| Pureza de prosa | 3/4 |
+Mediciones en vivo del artefacto MLX 8-bit en Mac Studio M4 Max con Splash 1.8.0 y DFlash 2: carga en 2,59 s, streaming de prosa coreana a 89,71 tok/s con TTFT de 0,083 s, y pico de 287,9 tok/s en H1 JSON (5,8–6,8 tokens por ciclo). En QA en vivo: H1 4/4, H2 3/3, H5 3/3 y pureza de prosa 3/4. Los conjuntos ciegos `Blind-v2.0` y `Blind-Hard-v2.1` no han sido medidos.
 
 ## Requisitos de hardware
 
-- Memoria unificada: el repositorio ocupa 54,16 GiB en formato MLX 8-bit; la variante 4-bit ocupa 28,31 GiB. El autor recomienda Apple Silicon con 96 GB o mas para la version 8-bit y 48-64 GB para la 4-bit.
-- GPU recomendadas: Mac Studio M4 Max (medido por el autor). Para la variante Basalt se mencionan NVIDIA Blackwell (DGX Spark, RTX 5090, PRO 6000). No hay datos de rendimiento en GPU NVIDIA para el artefacto MLX.
-- GPU de consumo: no es ejecutable en GPU de consumo NVIDIA en formato MLX; requiere Apple Silicon. Existen variantes GGUF Q4_K_M (30,64 GiB) para Mac, Linux y Windows con `llama.cpp`.
-- Opciones de despliegue: arnes propio `splash_ko_serve.py` v4.6 con `run.sh`, expuesto como API OpenAI en `http://127.0.0.1:18480/v1`; variante GGUF con `llama.cpp`; variante Basalt para NVIDIA Blackwell.
-- Latencia y throughput: 2,59 s de carga, TTFT de 0,083 s y 89,71 tok/s en prosa coreana sobre M4 Max con DFlash 2. La variante 4-bit alcanza 122,81 tok/s (pico 362,8 tok/s en H1 JSON). En Basalt sobre DGX Spark se reportan 66,98 y 57,02 tok/s.
+- Memoria unificada estimada: el repositorio ocupa 58,2 GB y el formato MLX 8-bit se distribuye como 54,16 GiB, por lo que se recomienda Apple Silicon con 96 GB o más (Mac Studio M4 Max y similares).
+- GPU recomendadas: Apple Silicon de gama alta (M4 Max, M3 Ultra). La variante hermana Basalt MXFP8/NVFP4 está pensada para NVIDIA Blackwell (RTX 5090, DGX Spark, RTX PRO 6000); la variante GGUF Q4_K_M (30,64 GiB) es la opción para hardware con menos memoria.
+- Cabe en GPU de consumo: no en el sentido tradicional (RTX 4090 no dispone de memoria suficiente para 8 bits a este tamaño); la variante GGUF Q4_K_M de 30,64 GiB puede caber en configuraciones de 48 GB o más, y la variante Splash MLX 4-bit (28,31 GiB) está pensada para Apple Silicon de 48–64 GB.
+- Opciones de despliegue: MLX con el arnés `splash_ko_serve.py` v4.7 (servidor OpenAI en `:18480`), llama.cpp b12977+ para la variante GGUF, y Basalt para Blackwell. No se menciona soporte de vLLM, Ollama ni TGI.
+- Rendimiento estimado: 89,71 tok/s en prosa coreana y pico de 287,9 tok/s en JSON en M4 Max con DFlash 2; la variante 4-bit alcanza 122,81 tok/s en prosa y pico de 362,8 tok/s. En la variante Basalt para RTX 5090 se reportan 263,6 tok/s con pico de 896,4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Korean-v2-Splash-8bit | 35B totales / 3B activos | 32.768 | 89,71 tok/s (M4 Max); H1 verbatim 99,44% | Apache-2.0 | Hugging Face, MLX |
-| Qwen4-35B-A3B-Korean-v2-Splash-4bit | 35B totales / 3B activos | 32.768 | 122,81 tok/s (M4 Max); pico 362,8 tok/s | Apache-2.0 | Hugging Face, MLX |
-| Qwen4-35B-A3B-Korean-v2-GGUF (Q4_K_M) | 35B totales / 3B activos | no disponible | no disponible | Apache-2.0 | Hugging Face, llama.cpp |
-| Qwen4-35B-A3B-Korean-v2-Basalt (NVFP4/MXFP8) | 35B totales / 3B activos | no disponible | 66,98 / 57,02 tok/s (DGX Spark) | Apache-2.0 | Hugging Face, NVIDIA Blackwell |
+| Corpus-Lab/Qwen4-35B-A3B-Korean-v2-Splash-8bit | 35B (A3B activos) | 32.768 | Apache 2.0 | MLX 8-bit (safetensors) | Hugging Face |
+| Corpus-Lab/Qwen4-35B-A3B-Korean-v2-Splash-4bit | 35B (A3B activos) | 32.768 | Apache 2.0 | MLX 4-bit | Hugging Face |
+| Corpus-Lab/Qwen4-35B-A3B-Korean-v2-GGUF | 35B (A3B activos) | no disponible | Apache 2.0 | GGUF Q4_K_M (30,64 GiB) | Hugging Face |
+| Corpus-Lab/Qwen4-35B-A3B-Korean-v2-Basalt | 35B (A3B activos) | no disponible | Apache 2.0 | Basalt MXFP8 / NVFP4 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35B (A3B activos) | no disponible | Apache 2.0 | safetensors BF16 | Hugging Face |
 
-Las cuatro variantes comparten el mismo checkpoint BF16 `Step D-93` y difieren en formato y hardware objetivo. No se dispone de comparacion con modelos de terceros en la informacion proporcionada.
+Los cuatro artefactos de Corpus-Lab comparten los mismos pesos BF16 Step D-93 y difieren en formato y hardware objetivo. El modelo base Qwen4-35B-A3B no está ajustado para tareas documentales en coreano. No se dispone de comparación con otros modelos de la misma categoría fuera de esta familia.
 
 ## Limitaciones y advertencias
 
-- Modelo etiquetado como experimental y "pre-blind": los conjuntos de evaluacion sellados no se han abierto ni medido, por lo que las cifras publicadas provienen de conjuntos internos del autor.
-- Determinismo: con `--kv-format int8` y reutilizacion de cache de prefijo, la repetibilidad con `temp=0` se observo como FAIL en pruebas del autor.
-- El drafter DFlash 2 (`incoai/Qwen4-35B-A3B-DFlash2`) es una dependencia externa que debe descargarse por separado y configurarse con `QWEN4_DRAFT_MODEL`.
-- Idiomas limitados a coreano e ingles; no se declara soporte de otros idiomas.
-- El rendimiento en enlace de entidades H3 cae 8,75 puntos respecto a la temporada 1 (de 93,75% a 85,0%); el autor lo califica de regresion aceptada con politica subordinada al 40%.
-- El autor recomienda mantener la temporada 1 para ensayos libres y el modelo puro para programacion; la temporada 2 esta orientada a extraccion documental.
-- El recuento de parametros (35B / 3B activos) proviene del identificador del modelo y no ha sido verificado.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el drafter tienen sus propias condiciones que deben revisarse.
-- El arnes aplica `temperature=0` por defecto en el perfil `document`; el cliente puede sobrescribirlo, lo que afecta a la reproducibilidad.
-- Riesgo de alucinacion no cuantificado fuera de los conjuntos internos; la etiqueta "확인 불가" mitiga pero no elimina el riesgo en dominios no evaluados.
+- Los conjuntos ciegos `Blind-v2.0` y `Blind-Hard-v2.1` no han sido medidos; las cifras presentadas provienen de evaluaciones internas del autor.
+- La reproducibilidad determinista con `temp=0` bajo `--kv-format int8` y reutilización de caché de prefijo se reportó como FAIL en las pruebas del autor.
+- El modelo está etiquetado como experimental; el propio autor recomienda usar la temporada 1 para ensayos libres y el modelo original para programación.
+- El enlace de entidades (H3) cae 8,75 puntos porcentuales respecto a la temporada 1, hasta el 85 %.
+- El soporte de idiomas se limita a coreano e inglés; no hay datos sobre otros idiomas.
+- La cuantización MXFP8 de 8 bits puede introducir degradación respecto a BF16, aunque no se reportan métricas comparativas directas del artefacto MLX frente a la referencia GGUF.
+- El uso comercial está permitido por la licencia Apache 2.0, pero el modelo base Qwen4-35B-A3B debe verificarse por separado.
+- El arnés incluido fija `temperature=0` por defecto en el perfil `document`; los usuarios que necesiten variabilidad deben cambiar de perfil o sobrescribir el parámetro.
+- El tamaño de 58,2 GB impide su despliegue en GPUs de consumo convencionales; requiere Apple Silicon con 96 GB o más, o bien las variantes GGUF, Basalt o 4-bit.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Corpus-Lab/Qwen4-35B-A3B-Korean-v2-Splash-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Drafter DFlash 2: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2 (revision `c5a9152602aa9af9165e518f1df3aa09688217fe`)
 - Variante GGUF Q4_K_M: https://huggingface.co/Corpus-Lab/Qwen4-35B-A3B-Korean-v2-GGUF
-- Variante Basalt MXFP8 + NVFP4: https://huggingface.co/Corpus-Lab/Qwen4-35B-A3B-Korean-v2-Basalt
+- Variante Basalt MXFP8/NVFP4: https://huggingface.co/Corpus-Lab/Qwen4-35B-A3B-Korean-v2-Basalt
 - Variante Splash MLX 4-bit: https://huggingface.co/Corpus-Lab/Qwen4-35B-A3B-Korean-v2-Splash-4bit
+- Modelo borrador DFlash 2: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2 (revisión `c5a9152602aa9af9165e518f1df3aa09688217fe`)

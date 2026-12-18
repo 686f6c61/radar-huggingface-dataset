@@ -2,82 +2,79 @@
 
 ## Resumen
 
-`yolo26l-cls-ONNX` es un repositorio de grafos ONNX exportados del modelo de clasificación de imágenes `yolo26l-cls.pt` de Ultralytics. Lo publica el usuario de Hugging Face Younicorn y su propósito es ofrecer el modelo en formatos listos para inferencia con ONNX Runtime desde cualquier lenguaje (Python, C++, C#, transformers.js), sin necesidad de dependencias de PyTorch.
+yolo26l-cls-ONNX es una exportación a formato ONNX del modelo YOLO26L de clasificación de imágenes, publicado por el usuario Younicorn en Hugging Face. El repositorio empaqueta los grafos ONNX en varias precisiones (fp32 y fp16) junto con sus pesos externos, de modo que cualquier programa compatible con ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlos directamente sin necesidad de la librería original de Ultralytics. El modelo resuelve tareas de clasificación de imágenes y está pensado para despliegues ligeros en GPU, CPU y navegador (WebGPU y WASM).
 
-El repositorio agrupa varias precisiones en un mismo espacio (`onnx/{component}_{precision}.onnx`, con pesos externos en ficheros `*.onnx_data`), de modo que el desarrollador elige entre fp16 y fp32 según sus restricciones de memoria y velocidad. El modelo es una red de clasificación de imágenes (tarea `cls`), no un detector ni un modelo de lenguaje: no procesa texto ni tiene ventana de contexto.
-
-Es relevante porque simplifica el despliegue en entornos de producción y en el navegador (WebGPU, WASM) al eliminar la dependencia del framework de origen, y porque documenta métricas de fidelidad, velocidad y memoria medidas en hardware concreto (RTX 4070 Ti de 12 GB e Intel i7-8700K con ONNX Runtime 1.29).
+La relevancia de esta ficha radica en que ofrece un artefacto listo para producción con dos precisiones verificadas por el autor, con métricas de fidelidad respecto al grafo fp32 de referencia y con tamaños muy reducidos (57 MB en fp32 y 28 MB en fp16). El repositorio ocupa 0,1 GB y se publicó en diciembre de 2026. No se dispone de información sobre arquitectura interna, número de parámetros, contexto ni idiomas, ya que la model card no los detalla.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de clasificación de imágenes YOLO (variante `l`, tarea `cls`); arquitectura interna no detallada en la información disponible |
+| Arquitectura | no disponible (modelo de clasificación de imágenes exportado a ONNX; origen: yolo26l-cls.pt de Ultralytics) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | fp16 y fp32 (solo estas dos precisiones publicadas) |
-| Idiomas soportados | no disponible (modelo de clasificación de imágenes, sin capacidades lingüísticas) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | fp32 y fp16 |
+| Idiomas soportados | no disponible |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Formato de pesos | ONNX con pesos externos (*.onnx_data) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un grafo ONNX derivado del checkpoint `yolo26l-cls.pt` publicado en las releases de assets de Ultralytics. La tarea es clasificación de imágenes (etiqueta `cls`), y la variante `l` indica un tamaño grande dentro de la familia YOLO. La arquitectura interna concreta (capas, bloques, número de parámetros) no se detalla en la información proporcionada.
+No se ha publicado información sobre la arquitectura interna del modelo en la información disponible. El artefacto es una exportación a ONNX del checkpoint `yolo26l-cls.pt` distribuido en los assets de Ultralytics, con el grafo dividido en variantes de precisión fp32 y fp16. Cada variante se publica como `onnx/{component}_{precision}.onnx` junto con sus pesos externos `*.onnx_data`.
 
-No se dispone de datos sobre el conjunto de entrenamiento, número de tokens o imágenes, composición del dataset, ni sobre si hubo ajuste fino, RLHF o técnicas similares. La model card únicamente documenta el proceso de exportación a ONNX y las mediciones de fidelidad, velocidad y memoria de cada precisión. La fidelidad se define como la similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = idéntico).
+El autor indica que las variantes que perdían calidad o no aportaban ganancias fueron eliminadas, y que el grafo fp32 se publica como referencia para construir las demás. No se detallan datos de entrenamiento, número de tokens, composición del dataset ni si hubo ajuste fino con RLHF o DPO, ya que no se trata de un modelo de lenguaje.
 
 ## Capacidades
 
-- Clasificación de imágenes: asigna una clase a una imagen de entrada (tarea `cls`).
-- Inferencia multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU y WASM.
-- Ejecución en GPU con CUDA y en CPU, según la precisión elegida.
-- No dispone de generación de texto, razonamiento, código, matemáticas ni capacidades multilingües.
-- No soporta tool calling, function calling ni flujos de agentes.
-- No incluye modo de razonamiento, visión generativa ni audio.
+- Clasificación de imágenes: el pipeline declarado es `image-classification`.
+- Inferencia en múltiples precisiones: fp32 y fp16, con fidelidad medida respecto al grafo fp32 de referencia.
+- Ejecución multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js.
+- Ejecución en navegador mediante onnxruntime-web 1.30 o posterior, con proveedores WebGPU y WASM.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Clasificación de imágenes en el navegador: el grafo fp16 (28 MB) puede cargarse con ONNX Runtime Web en WebGPU o WASM, permitiendo clasificar imágenes en el cliente sin enviar datos a un servidor.
-- Servicio de clasificación en producción con backend en C++ o C#: al ser un grafo ONNX estándar, se integra en aplicaciones nativas sin dependencias de PyTorch.
-- Filtrado y moderación de contenido visual: clasificación rápida de imágenes entrantes antes de pasarlas a etapas más costosas del pipeline.
-- Clasificación por lotes en CPU: la variante fp32 (57 MB) o fp16 pueden ejecutarse en CPU con ONNX Runtime para procesos offline donde no hay GPU disponible.
-- Clasificación en dispositivos con GPU de gama media: con 315 MB de memoria en fp16 y 101,6 imágenes/s en una RTX 4070 Ti, es adecuado para servidores modestos con alta concurrencia.
-- Prototipado y evaluación de modelos de visión: el grafo fp32 sirve como referencia de fidelidad para comparar otras precisiones o exportaciones.
-- Integración en pipelines de visión dentro de aplicaciones de escritorio o móviles que ya usan ONNX Runtime como runtime único.
+- Clasificación de imágenes en servidor con GPU: cargando el grafo fp16 (28 MB) en ONNX Runtime con CUDA se obtienen 101,6 imágenes/s en una RTX 4070 Ti, adecuado para pipelines de etiquetado masivo.
+- Clasificación en CPU de bajo coste: el grafo fp32 (57 MB) se ejecuta en CPU con ONNX Runtime, útil para entornos sin GPU donde el throughput no es crítico.
+- Inferencia en navegador con WebGPU: usando onnxruntime-web 1.30 o posterior con `executionProviders: ["webgpu"]`, el modelo puede clasificar imágenes en el cliente sin enviar datos al servidor.
+- Inferencia en navegador con WASM: alternativa cuando WebGPU no está disponible, con el mismo grafo fp32 o fp16.
+- Integración en aplicaciones C++ o C#: al ser ONNX estándar, se puede incrustar en aplicaciones de escritorio o sistemas embebidos con ONNX Runtime.
+- Prototipado rápido en Python con transformers.js u ONNX Runtime: permite evaluar el modelo sin instalar la librería de Ultralytics.
+- Filtrado previo en pipelines de visión: usar la clasificación como etapa de criba antes de un detector más pesado, reduciendo el cómputo total.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card son mediciones de fidelidad, velocidad y memoria, no benchmarks de precisión de clasificación (no se aportan métricas como top-1 o top-5 en ImageNet).
+El autor publica métricas de fidelidad, velocidad y memoria medidas en una NVIDIA RTX 4070 Ti (12 GB) con un Intel i7-8700K y ONNX Runtime 1.29:
 
-| Precision | Tamano | Ejecucion | Calidad | Velocidad | Memoria |
+| Precision | Tamano | Ejecucion | Fidelidad | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 28 MB | GPU, CPU, WebGPU, WASM | vision coco-cls: fidelidad 100,00 % | 101,6 imagenes/s (GPU) | 315 MB |
-| fp32 | 57 MB | GPU, CPU, WebGPU, WASM | fidelidad a float32: referencia | 89,6 imagenes/s (GPU) | 445 MB |
+| fp32 | 57 MB | GPU, CPU, WebGPU, WASM | referencia (float32) | 89,6 imagenes/s (GPU) | 445 MB |
+| fp16 | 28 MB | GPU, CPU, WebGPU, WASM | vision coco-cls: 100,00 % | 101,6 imagenes/s (GPU) | 315 MB |
 
-Mediciones realizadas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La memoria indicada corresponde a la carga ligera del proceso; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, al no ser un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 315 MB en fp16 y 445 MB en fp32 en carga ligera (medido en el proceso completo).
-- GPU recomendadas: cualquier GPU con soporte CUDA; las mediciones publicadas usan una RTX 4070 Ti de 12 GB.
-- Cabe en cualquier GPU de consumo actual, incluidas las de gama baja, dado su tamaño reducido (28-57 MB de pesos).
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), WebGPU y WASM en navegador.
-- Latencia y throughput: 101,6 imágenes/s en fp16 y 89,6 imágenes/s en fp32 sobre RTX 4070 Ti con ONNX Runtime 1.29.
+- VRAM estimada: 445 MB de memoria de proceso en fp32 y 315 MB en fp16 con carga ligera; un batch mayor o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- GPU recomendadas: el autor midió en una NVIDIA RTX 4070 Ti (12 GB); cualquier GPU con soporte CUDA para ONNX Runtime es apta.
+- Cabe en GPU de consumo: sí, con amplio margen, dado el tamaño reducido de los grafos (57 MB y 28 MB).
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), onnxruntime-web 1.30 o posterior (WebGPU y WASM), transformers.js.
+- Latencia y throughput: 89,6 imágenes/s en fp32 y 101,6 imágenes/s en fp16 en GPU (RTX 4070 Ti); no se han publicado cifras de CPU.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia de categoría, el propio repositorio incluye el grafo fp32 como línea base frente al que se mide la fidelidad de fp16.
+No se dispone de información sobre modelos comparables en la información proporcionada. Como referencia cualitativa, el propio repositorio indica que el modelo deriva del checkpoint `yolo26l-cls.pt` de Ultralytics, pero no se aportan datos de otros modelos de clasificación para comparar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo de clasificación de imágenes: no es un modelo de lenguaje ni un detector de objetos; no debe evaluarse con benchmarks de texto.
-- No se publican métricas de precisión de clasificación (top-1, top-5), solo fidelidad frente al grafo float32.
-- Licencia AGPL-3.0: impone obligaciones de copyleft en red; su uso en servicios comerciales cerrados requiere revisión legal.
-- La información sobre arquitectura interna, parámetros y datos de entrenamiento no está disponible en la model card.
-- El modelo hereda los sesgos y limitaciones del checkpoint original `yolo26l-cls.pt` de Ultralytics, no documentados en este repositorio.
-- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de clasificaciones erróneas en clases no representadas en los datos de entrenamiento originales.
-- Las mediciones de velocidad y memoria corresponden a un hardware y versión de ONNX Runtime concretos; pueden variar en otros entornos.
+- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso en productos propietarios o servicios en red requiere revisión legal cuidadosa.
+- No se documentan sesgos conocidos ni riesgos de alucinación, al no ser un modelo de lenguaje.
+- No se especifican limitaciones de idioma ni de contexto, ya que el modelo es de visión.
+- La fidelidad de fp16 se midió únicamente en "vision coco-cls"; no se garantiza el mismo comportamiento en otros dominios de imagen.
+- En navegador, el import `onnxruntime-web` antiguo puede producir salidas incorrectas con algunos grafos fp16; se requiere onnxruntime-web 1.30 o posterior con `onnxruntime-web/webgpu` para WebGPU.
+- El consumo de memoria depende del batch y del pool de memoria de ONNX Runtime; las cifras publicadas corresponden a carga ligera.
+- No se han publicado datos de arquitectura, parámetros ni entrenamiento, lo que limita la evaluación técnica independiente.
 
 ## Enlaces
 

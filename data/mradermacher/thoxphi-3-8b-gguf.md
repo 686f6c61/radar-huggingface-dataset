@@ -2,51 +2,51 @@
 
 ## Resumen
 
-ThoxPhi-3.8B-GGUF es la version cuantizada en formato GGUF de ThoxPhi-3.8B, un modelo de lenguaje de 3.836.021.856 parametros (~3,8B) derivado de la familia Phi y publicado por el usuario mradermacher a partir del modelo base Thox-ai/ThoxPhi-3.8B. El modelo original ha sido ajustado mediante SFT (supervised fine-tuning) sobre el dataset Thox-ai/thox-factory-sft-v5 y esta orientado a despliegue local y edge-AI, con etiquetas que lo describen como "flagship", "merged", "local-first" y compatible con Ollama.
+ThoxPhi-3.8B-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo ThoxPhi-3.8B, un modelo de lenguaje de 3.836.021.856 parametros (~3,8B) desarrollado por Thox-ai y cuantizado por mradermacher. Se trata de un modelo afinado mediante SFT (supervised fine-tuning) sobre el dataset Thox-ai/thox-factory-sft-v5 y derivado de la familia Phi, orientado a despliegue local y edge AI, con soporte para Ollama y llama.cpp.
 
-El repositorio ofrece exclusivamente cuantizaciones estaticas en GGUF (desde Q2_K hasta f16), lo que permite ejecutar el modelo en hardware de consumo mediante llama.cpp, Ollama u otros runtimes compatibles con GGUF. La licencia es MIT y el unico idioma declarado es el ingles. No se dispone de informacion sobre arquitectura interna, longitud de contexto ni resultados de benchmarks en la documentacion proporcionada.
+La relevancia de esta publicacion radica en que ofrece 12 variantes de cuantizacion que van desde 1,8 GB (Q2_K) hasta 7,8 GB (f16), lo que permite ejecutar el modelo en hardware muy modesto, incluidos equipos de consumo, manteniendo la licencia MIT del modelo base. El repositorio acumula 2.675 descargas y esta etiquetado como compatible con endpoints, conversacional y local-first.
 
-La relevancia de esta ficha radica en que permite evaluar rapidamente un modelo pequeno (~3,8B) cuantizado para entornos locales, aunque la ausencia de datos tecnicos detallados y de benchmarks obliga a tratar muchas especificaciones como no disponibles.
+Al estar distribuido unicamente en ingles y sin datos publicados de benchmarks, su utilidad principal es la experimentacion local y el prototipado en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de la familia Phi, segun etiquetas) |
+| Arquitectura | Transformer (familia Phi; detalles concretos no disponibles) |
 | Parametros totales | 3.836.021.856 (~3,8B) |
-| Parametros activos | no aplica (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | ingles (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (16 bpw) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors en el modelo base Thox-ai/ThoxPhi-3.8B) |
+| Formato de pesos | GGUF (tambien disponible el modelo base en transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. Las etiquetas del repositorio indican que deriva de la familia Phi ("phi"), que es un modelo "merged" y que ha recibido ajuste supervisado (SFT) sobre el dataset Thox-ai/thox-factory-sft-v5. El modelo base es Thox-ai/ThoxPhi-3.8B, del que este repositorio es una cuantizacion estatica realizada por mradermacher.
+El modelo base ThoxPhi-3.8B pertenece a la familia Phi, lo que implica una arquitectura transformer densa de aproximadamente 3,8B de parametros. El modelo ha sido afinado mediante SFT sobre el dataset Thox-ai/thox-factory-sft-v5 y publicado como modelo fusionado (merged). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-No consta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). La cuantizacion se realizo con convert_type hf y quantize_version 2, segun los metadatos del README.
+La contribucion de esta publicacion es exclusivamente la cuantizacion: mradermacher ha generado 12 variantes GGUF estaticas (convert_type: hf) con distintos niveles de precision, desde Q2_K hasta f16, e indica que las cuantizaciones ponderadas/imatrix estan disponibles en un repositorio separado (ThoxPhi-3.8B-i1-GGUF). No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (etiqueta "conversational").
-- Ajuste mediante SFT, orientado a tareas de instruccion.
-- Despliegue local y edge-AI (etiquetas "edge-ai", "local-first", "ollama").
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
-- Soporte de tool calling / function calling: no disponible.
+- Generacion de texto conversacional en ingles (etiqueta conversational).
+- Razonamiento y generacion de codigo: capacidades esperables en la familia Phi, aunque no documentadas explicitamente en la informacion disponible.
+- Despliegue local y edge AI: etiquetas edge-ai, local-first y ollama.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles declarado.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
 - Capacidades especiales (vision, audio, modo thinking): no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en ingles: el modelo puede ejecutarse en un portatil o estacion de trabajo mediante Ollama o llama.cpp usando cuantizaciones Q4_K_M (2,6 GB), lo que permite mantener conversaciones multi-turno sin conexion a la nube.
-- Prototipado rapido de aplicaciones de IA generativa: al ser un modelo de ~3,8B con licencia MIT, es adecuado para integrar en pipelines de desarrollo y validar flujos conversacionales antes de escalar a modelos mayores.
-- Despliegue en dispositivos edge con recursos limitados: las cuantizaciones Q2_K (1,8 GB) y Q3_K_S (2,0 GB) permiten ejecutar el modelo en hardware con poca memoria, como mini-PC o dispositivos embebidos compatibles con llama.cpp.
-- Generacion de texto en entornos con requisitos de privacidad: al ejecutarse localmente, los datos no salen del dispositivo, lo que encaja en escenarios donde no se permite enviar informacion a APIs externas.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes de cuantizacion, lo que permite medir el compromiso entre calidad y tamano para un mismo modelo base en tareas de generacion.
-- Integracion en herramientas compatibles con GGUF: el formato permite usar el modelo en clientes como Ollama, llama.cpp o interfaces que consumen GGUF, facilitando su incorporacion en flujos de trabajo existentes.
-- Fine-tuning posterior o experimentacion academica: la licencia MIT y el modelo base en safetensors permiten reentrenar o adaptar el modelo para tareas especificas en ingles.
+- Prototipado local en equipos de consumo: la variante Q4_K_M (2,6 GB) permite ejecutar el modelo en portatiles con 8 GB de RAM mediante llama.cpp u Ollama, ideal para pruebas rapidas de prompts y flujos conversacionales sin depender de la nube.
+- Asistentes conversacionales en ingles para entornos sin conectividad: el modelo puede desplegarse en dispositivos edge (Raspberry Pi con 8 GB, mini-PC) usando Q3_K_M o IQ4_XS, ofreciendo respuestas en ingles sin enviar datos a servidores externos.
+- Generacion de texto en pipelines de automatizacion: al ser compatible con endpoints y con licencia MIT, puede integrarse en servicios internos que necesiten completar o resumir texto en ingles con coste cero de licencia.
+- Experimentacion academica con cuantizacion: las 12 variantes permiten estudiar el impacto de la precision (Q2_K a f16) en la calidad de salida, util para investigaciones sobre compresion de modelos.
+- Educacion y demostraciones: el tamano reducido (1,8-4,2 GB) facilita su inclusion en talleres y cursos sobre IA local, donde los asistentes pueden descargar y ejecutar el modelo en su propio hardware.
+- Evaluacion comparativa de modelos Phi: al derivar de la familia Phi y estar disponible en GGUF, sirve como punto de referencia para comparar el rendimiento de afinados SFT frente a los modelos Phi originales en tareas de generacion de texto en ingles.
+- Integracion en aplicaciones de escritorio: mediante Ollama, el modelo puede incrustarse en herramientas de escritorio que requieran un asistente de texto en ingles sin dependencias de API externas.
 
 ## Benchmarks y rendimiento
 
@@ -54,44 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,8 GB con Q2_K, 2,6 GB con Q4_K_M, 3,3 GB con Q6_K, 4,2 GB con Q8_0 y 7,8 GB con f16 (tamanos de archivo del repositorio; la VRAM real anade overhead de contexto y runtime).
-- GPU recomendadas: no disponible en la documentacion. Por tamano, el modelo cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 (8 GB) o RTX 4090 (24 GB) con cuantizaciones Q4_K_M o superiores.
-- Cabe en consumer GPU: si, en la mayoria de GPUs con 4 GB o mas de VRAM usando cuantizaciones Q4_K_M o inferiores; las cuantizaciones f16 requieren ~8 GB.
-- Opciones de despliegue: llama.cpp, Ollama (etiqueta "ollama"), y cualquier runtime compatible con GGUF. El modelo base es compatible con transformers.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1,8 GB (Q2_K) hasta 4,2 GB (Q8_0); f16 requiere ~7,8 GB. Con overhead de contexto, se recomienda sumar 1-2 GB adicionales.
+- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090) puede ejecutar las variantes Q4_K_M a Q8_0 con holgura; A100 y H100 no son necesarias para este tamano.
+- Cabe en GPU de consumo: si, en modelos como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4090 (24 GB) y en iGPU con memoria unificada suficiente. La variante Q4_K_S (2,4 GB) es la recomendada por el autor como "fast, recommended".
+- Opciones de despliegue: llama.cpp, Ollama (etiqueta ollama), y cualquier runtime compatible con GGUF; el modelo base puede usarse con transformers.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales frente a alternativas de tamano similar en la familia Phi.
-
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ThoxPhi-3.8B-GGUF | ~3,8B | no disponible | MIT | GGUF | Cuantizaciones estaticas Q2_K a f16; solo ingles |
-| Phi-3-mini (Microsoft) | ~3,8B | 128K (segun documentacion publica de Phi-3) | MIT | safetensors, GGUF | Modelo base de referencia de la familia Phi |
-| Phi-3.5-mini (Microsoft) | ~3,8B | 128K (segun documentacion publica de Phi-3.5) | MIT | safetensors, GGUF | Version posterior de la familia Phi |
+| ThoxPhi-3.8B-GGUF | ~3,8B | No disponible | MIT | GGUF | 12 cuantizaciones, solo ingles |
+| Phi-3-mini (Microsoft) | ~3,8B | 4K/128K (segun variante) | MIT | safetensors, GGUF | Modelo original de la familia Phi; benchmarks publicados |
+| Llama-3.2-3B | ~3,2B | 128K | Llama 3.2 Community | safetensors, GGUF | Multilingue, benchmarks publicados |
+| Qwen2.5-3B | ~3,1B | 32K | Apache 2.0 | safetensors, GGUF | Multilingue, benchmarks publicados |
 
-Nota: los datos de Phi-3-mini y Phi-3.5-mini provienen de conocimiento general de la familia Phi y no de la informacion proporcionada en esta busqueda; deben verificarse en las fichas oficiales. No se dispone de benchmarks de ThoxPhi-3.8B para comparar rendimiento.
+Nota: los datos de los modelos comparables provienen de conocimiento general de la familia; la informacion proporcionada no incluye comparativas directas con ThoxPhi-3.8B.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay evidencia de capacidades multilingues.
-- No se han publicado benchmarks, por lo que el rendimiento real en tareas de razonamiento, codigo o matematicas es desconocido.
-- Riesgo de alucinacion: no cuantificado; al ser un modelo pequeno (~3,8B) ajustado por SFT, es esperable una tasa de alucinacion mayor que en modelos mayores, aunque no hay datos que lo confirmen.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Longitud de contexto: no disponible, lo que impide planificar casos de uso que requieran ventanas largas.
-- Restricciones de licencia: MIT permite uso comercial, pero el modelo base y el dataset de SFT pueden tener condiciones adicionales no detalladas en esta ficha; conviene revisar las fichas de Thox-ai/ThoxPhi-3.8B y Thox-ai/thox-factory-sft-v5.
-- Las cuantizaciones Q2_K y Q3_K_S tienen calidad reducida; el propio autor recomienda Q4_K_S y Q4_K_M como opciones rapidas y recomendadas.
-- No hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion, segun el README.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion comunitaria.
-- El campo pipeline aparece como "no disponible", lo que puede complicar la integracion automatica en algunos flujos de transformers.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un afinado SFT sobre datos no documentados, pueden heredarse sesgos del dataset thox-factory-sft-v5.
+- Riesgo de alucinacion: no cuantificado; al no haber benchmarks ni evaluaciones publicadas, el riesgo es desconocido.
+- Limitaciones de contexto o idioma: el modelo solo soporta ingles; la longitud de contexto no esta documentada, lo que impide planificar tareas de contexto largo.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero conviene verificar la licencia del modelo base Thox-ai/ThoxPhi-3.8B y del dataset de entrenamiento.
+- Caveats para produccion: ausencia de benchmarks publicados, de documentacion sobre tool calling y de informacion sobre el proceso de entrenamiento; las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad. El autor marca Q3_K_M como "lower quality" y f16 como "overkill".
+- El repositorio ocupa 35,6 GB en total, aunque cada archivo individual es mucho menor; es necesario descargar solo la variante deseada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/ThoxPhi-3.8B-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/ThoxPhi-3.8B-GGUF
 - Modelo base: https://huggingface.co/Thox-ai/ThoxPhi-3.8B
-- Dataset de SFT: https://huggingface.co/datasets/Thox-ai/thox-factory-sft-v5
-- Pagina de descargas del autor: https://hf.tst.eu/model#ThoxPhi-3.8B-GGUF
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/ThoxPhi-3.8B-i1-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#ThoxPhi-3.8B-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Dataset de SFT: https://huggingface.co/datasets/Thox-ai/thox-factory-sft-v5

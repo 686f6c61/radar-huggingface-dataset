@@ -2,86 +2,98 @@
 
 ## Resumen
 
-El modelo `vishal-kumar-ai/launch-forecast-studio-gemma-3-4b` es un repositorio publicado en Hugging Face por el usuario `vishal-kumar-ai`. Por su nombre, se trata de un ajuste (fine-tuning) o derivado del modelo Gemma 3 de 4.000 millones de parametros de Google, orientado a una tarea concreta de prediccion o analisis de lanzamientos ("launch forecast studio"), presumiblemente forecasting o analisis de escenarios de lanzamiento de productos.
+Launch Forecast Studio — Gemma 3 4B es un ajuste fino (fine-tuning) del modelo google/gemma-3-4b-pt de Google, desarrollado por el usuario vishal-kumar-ai mediante la plataforma Adaption. El modelo está especializado en el análisis de lanzamientos de producto, investigación de mercado y previsión de adopción, generando previsiones estructuradas a 12 meses, clasificaciones de resultado de lanzamiento, factores impulsores de crecimiento y recomendaciones de go-to-market.
 
-El repositorio se publico el 14 de diciembre de 2026 y, en el momento de redactar esta ficha, no registra descargas ni likes, lo que indica que es un artefacto reciente o de baja difusion. La model card incluida es practicamente vacia: solo declara la licencia Apache 2.0, sin informacion sobre arquitectura, datos de entrenamiento, idiomas ni capacidades.
+Se trata de un derivado de 3.880.263.168 parámetros (aproximadamente 4.000 millones) con arquitectura transformer propia de la familia Gemma 3, orientado a generación de texto en inglés. Su relevancia radica en que ejemplifica el patrón de especialización vertical de modelos abiertos pequeños: en lugar de competir en capacidades generales, se adapta un modelo base de 4B a un dominio concreto (marketing y estrategia de producto) mediante entrenamiento adicional sobre un conjunto de datos sintético o aumentado de 54.905 registros.
 
-Su relevancia es limitada: se trata de un modelo derivado de una familia conocida (Gemma 3) con licencia permisiva, pero la ausencia total de documentacion tecnica impide validar su calidad, su comportamiento o su idoneidad para produccion sin una evaluacion independiente.
+El modelo se distribuye en formato safetensors bajo la licencia Gemma Terms of Use, con un tamaño de repositorio de 15,6 GB. Es un proyecto independiente no afiliado ni respaldado por Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (por nombre, derivado de Gemma 3) |
-| Parametros totales | 4.000 millones (inferido del nombre; no confirmado en la model card) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No disponible |
+| Arquitectura | Transformer (familia Gemma 3, tipo gemma3_text) |
+| Parametros totales | 3.880.263.168 (~4B) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; cuantizaciones derivadas como GGUF no publicadas por el autor) |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Gemma Terms of Use (license: other, license_name: gemma-terms-of-use) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura del modelo. El nombre del repositorio sugiere que se basa en Gemma 3 de 4B, un transformer decoder-only de Google, pero no se confirma en la documentacion proporcionada.
+El modelo hereda la arquitectura transformer de Gemma 3 4B de Google, identificada en los metadatos como gemma3_text. No se ha modificado la arquitectura base; el autor aplica un proceso de ajuste fino adicional sobre el modelo preentrenado google/gemma-3-4b-pt mediante la plataforma Adaption. No se detallan en la información disponible hiperparámetros de entrenamiento, número de tokens de entrenamiento, ni si se emplearon técnicas de RLHF o DPO.
 
-Tampoco se dispone de datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas. La model card solo contiene la declaracion de licencia Apache 2.0.
+El conjunto de datos de entrenamiento es un dataset aumentado denominado "product_launch_analytics (augmented) (augmented) (augmented)" con 54.905 registros, cuyo dominio principal es marketing y cuyos subdominios son product marketing y market research. El dataset contiene escenarios de lanzamiento de producto, condiciones de mercado, información de precios, análisis competitivo, previsiones de adopción, riesgos y recomendaciones. La única evaluación publicada es la del panel de Adaption, que reporta una tasa de victoria en entrenamiento del 80% para el modelo adaptado frente al 20% del modelo base; el propio autor advierte que esta métrica es específica del dataset y no debe interpretarse como precisión real de previsión.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada por su base Gemma 3, pero no documentada en la model card.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto en inglés orientada a análisis de negocio y marketing.
+- Generación de previsiones de adopción de producto a 12 meses.
+- Clasificación de resultados de lanzamiento (launch outcome classifications).
+- Identificación de factores impulsores de adopción y crecimiento.
+- Detección de riesgos de mercado y de ejecución.
+- Generación de recomendaciones prácticas de lanzamiento y go-to-market.
+- Análisis de condiciones de mercado, precios y competencia.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Prediccion de lanzamientos de producto: por el nombre del repositorio ("launch forecast studio"), el modelo podria emplearse para estimar metricas de lanzamiento (ventas, adopcion, trafico) a partir de datos historicos o descripciones de producto. No obstante, no hay documentacion que confirme esta funcion.
-- Analisis de escenarios: si el ajuste esta orientado a forecasting, podria usarse para generar hipotesis o resumenes de escenarios de lanzamiento en un flujo de trabajo interno.
-- Prototipado de asistentes de analisis de negocio: al estar bajo licencia Apache 2.0, puede integrarse en prototipos sin restricciones de uso comercial, siempre que se valide su calidad.
-- Generacion de informes estructurados: el modelo podria redactar resumenes o informes a partir de datos de entrada, aunque no hay evidencia de su rendimiento.
-- Experimentacion academica: util como base para comparar ajustes de Gemma 3 4B en tareas de prediccion.
-- Integracion en pipelines de evaluacion: puede servir como punto de partida para fine-tuning adicional, dado el formato abierto y la licencia permisiva.
-
-En todos los casos, la ausencia de documentacion obliga a realizar una evaluacion propia antes de usar el modelo en produccion.
+- Planificación de lanzamiento de producto: el modelo recibe la descripción del producto, condiciones de mercado y análisis competitivo, y devuelve una previsión de adopción a 12 meses junto con recomendaciones de go-to-market; es adecuado porque fue entrenado específicamente sobre 54.905 registros de escenarios de lanzamiento.
+- Investigación de mercado para startups: un fundador puede introducir datos de precio, competidores y segmento para obtener una clasificación de resultado de lanzamiento y una lista de riesgos de ejecución, útil como borrador inicial antes de validación humana.
+- Análisis competitivo asistido: dado un conjunto de condiciones de mercado y precios de competidores, el modelo genera factores impulsores de adopción y riesgos, acelerando la fase de research en equipos de estrategia.
+- Soporte a decisiones de pricing: el modelo puede analizar información de precios junto con condiciones de mercado para señalar riesgos de adopción asociados a una estrategia de precios concreta.
+- Generación de borradores para equipos de estrategia: los outputs estructurados (previsión, clasificación, drivers, riesgos, recomendaciones) sirven como plantilla de documento interno que los analistas revisan y completan.
+- Evaluación preliminar de oportunidades de mercado: un equipo de business intelligence puede usar el modelo para obtener una primera estimación cualitativa de adopción y riesgos antes de encargar un estudio formal.
+- Educación y formación en product marketing: el modelo puede generar escenarios ilustrativos de lanzamiento con previsiones y riesgos para materiales de formación, siempre que se etiqueten como estimaciones generadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Modelo base | Modelo adaptado |
+|---|---:|---:|
+| Training win rate (panel de Adaption) | 20% | 80% |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La única métrica reportada es la tasa de victoria en entrenamiento del panel de Adaption, que el autor advierte explícitamente que no debe interpretarse como precisión real de previsión ni como garantía de calidad predictiva. Se requiere validación independiente sobre escenarios de lanzamiento no vistos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentacion. Como referencia general para un modelo de 4B en precision bf16, se suelen requerir alrededor de 8-10 GB de VRAM; en cuantizacion de 4 bits, aproximadamente 3-4 GB. Estos valores son estimaciones genericas y no estan confirmados para este modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por tamano, un modelo de 4B suele caber en GPUs consumer como RTX 3060 12 GB, RTX 4070 o superiores, pero no hay datos del autor.
-- Opciones de despliegue: no disponible (vLLM, llama.cpp, Ollama, TGI no documentados).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa para un modelo de ~4B parámetros en safetensors, la inferencia en fp16 requiere del orden de 8 GB de VRAM; en cuantizaciones de 4 bits, del orden de 2,5-3 GB, aunque estas cifras no están confirmadas por el autor.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, el modelo es compatible con GPU consumer de gama alta (RTX 4090, RTX 3090) en fp16 y con GPU consumer de gama media en cuantizaciones reducidas.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 4090 y similares en fp16; en cuantización de 4 bits, en GPU con 4-6 GB de VRAM.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag endpoints_compatible). No se mencionan vLLM, llama.cpp ni Ollama en la información disponible, aunque al ser un modelo Gemma 3 son compatibles con el ecosistema habitual de Gemma.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| vishal-kumar-ai/launch-forecast-studio-gemma-3-4b | 4B (inferido) | No disponible | Apache 2.0 | Hugging Face |
-| Gemma 3 4B (Google) | 4B | 128K (segun documentacion publica de Google) | Gemma Terms of Use | Hugging Face, Vertex AI |
-| Qwen2.5 3B | 3B | 32K | Apache 2.0 | Hugging Face |
-| Llama 3.2 3B | 3B | 128K | Llama 3.2 Community License | Hugging Face |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Launch Forecast Studio — Gemma 3 4B | ~4B | No disponible | Prevision de lanzamiento y marketing | Gemma Terms of Use | Hugging Face (38 descargas, 1 like) |
+| google/gemma-3-4b-pt | ~4B | No disponible | Base generalista | Gemma Terms of Use | Hugging Face (modelo base oficial) |
+| Gemma 3 4B instruct | ~4B | No disponible | Instrucciones generales | Gemma Terms of Use | Hugging Face |
 
-La comparativa se basa en caracteristicas publicas de los modelos de referencia; no hay datos de rendimiento del modelo objeto de esta ficha.
+La comparativa se limita al propio modelo base y a la variante instruct de Gemma 3 4B, dado que no se dispone de información sobre otros modelos especializados en previsión de lanzamiento de producto con los que comparar directamente. Frente al modelo base, Launch Forecast Studio añade especialización de dominio a costa de perder generalidad y de no contar con benchmarks estándar publicados.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card solo declara la licencia, lo que impide conocer el proposito real, los datos de entrenamiento y las limitaciones del modelo.
-- Riesgo de alucinacion: no evaluado; en modelos de 4B sin documentacion, el riesgo de generar informacion inventada es relevante, especialmente en tareas de forecasting.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar que el modelo base (Gemma 3) no imponga restricciones adicionales derivadas de sus terminos de uso.
-- Caveat para produccion: no se recomienda su uso en produccion sin una evaluacion exhaustiva propia, dado que no hay benchmarks, ejemplos ni documentacion tecnica.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de validacion por parte de la comunidad.
+- Las previsiones son estimaciones, no resultados garantizados; el propio autor lo advierte.
+- Las predicciones dependen de la calidad y completitud de la información de entrada.
+- El modelo puede generar información inexacta o incompleta (riesgo de alucinación).
+- Los outputs deben revisarse de forma independiente antes de tomar decisiones de negocio.
+- El modelo no está establecido como sustituto de asesoramiento financiero, legal o de inversión profesional.
+- La única métrica de evaluación publicada (training win rate del 80%) es específica del dataset de entrenamiento y no constituye una medida de precisión real; falta validación independiente.
+- El modelo está orientado al inglés; no se declaran capacidades multilingües.
+- La licencia Gemma Terms of Use impone restricciones de uso comercial y una política de usos prohibidos (Gemma Prohibited Use Policy); es necesario revisar GEMMA_TERMS_OF_USE.md, TERMS_FOR_USERS.md y NOTICE antes de usar o redistribuir el modelo.
+- Es un proyecto independiente no afiliado ni respaldado por Google.
+- No se dispone de información sobre longitud de contexto, cuantizaciones publicadas ni rendimiento en benchmarks estándar.
+- El dataset de entrenamiento es aumentado (augmented), lo que puede introducir sesgos o artefactos sintéticos no documentados en detalle.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vishal-kumar-ai/launch-forecast-studio-gemma-3-4b
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/vishal-kumar-ai/launch-forecast-studio-gemma-3-4b
+- Modelo base: https://huggingface.co/google/gemma-3-4b-pt
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy

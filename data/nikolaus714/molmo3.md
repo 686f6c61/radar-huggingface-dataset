@@ -2,94 +2,110 @@
 
 ## Resumen
 
-Molmo3 es una familia de modelos multimodales de tipo image-text-to-text desarrollada por el Allen Institute for AI (Ai2). Esta ficha describe la variante publicada por el usuario nikolaus714 en Hugging Face, que consiste en cuantizaciones no oficiales de los modelos base Molmo3-4B y Molmo3-8B, distribuidas en formato Transformers con cuantizacion NF4 de bitsandbytes sobre las capas lineales del decodificador de lenguaje. No se trata de un modelo nuevo ni de un fine-tuning, sino de una conversion de pesos que reduce el uso de memoria manteniendo el computo en BF16.
+Repositorio no oficial de cuantizaciones NF4 de los modelos multimodales Molmo3-4B y Molmo3-8B de Ai2 (Allen Institute for AI), publicado por el usuario nikolaus714. El modelo original es un modelo de imagen-a-texto (image-text-to-text) pensado para razonamiento visual, grounding (localización de objetos mediante puntos) y segmentación, con un decodificador de lenguaje que en esta versión se cuantiza a 4 bits usando bitsandbytes NF4 con cómputo en BF16. El codificador visual, el conector y las cabezas de pointing y segmentación permanecen sin cuantizar.
 
-La relevancia de esta publicacion radica en que facilita el despliegue de un modelo multimodal de 4B y 8B de parametros en GPUs con memoria limitada, como una NVIDIA L4, sin necesidad de recurrir a formatos GGUF ni a runtimes de inferencia alternativos. El repositorio incluye dos variantes (4b-nf4 y 8b-nf4) con informes de validacion y sumas de comprobacion de pesos.
+La relevancia de esta publicación es práctica: reduce el peso de los checkpoints a 4,53 GB (variante 4B) y 7,41 GB (variante 8B), lo que permite ejecutar modelos multimodales de Molmo3 en GPUs de consumo con 4-8 GiB de VRAM, algo inviable con los pesos completos en BF16. Se ofrecen dos rutas de carga: exportaciones nativas para Transformers 5.26 (sin código remoto) y variantes heredadas con el código personalizado de Ai2.
 
-La informacion disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es escasa: la model card remite a las tarjetas de los modelos originales de Ai2 para esos detalles, por lo que en esta ficha se indica "no disponible" en los campos que no aparecen explicitamente en la informacion proporcionada.
+No se dispone de información sobre el número de parámetros exactos, la longitud de contexto ni los idiomas soportados en la documentación proporcionada; todos esos datos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (decodificador de lenguaje + codificador de vision), segun la model card; detalles internos no disponibles |
-| Parametros totales | Variantes de 4B y 8B (segun los modelos base Molmo3-4B y Molmo3-8B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NF4 (bitsandbytes) en capas lineales de atencion y MLP del decodificador, con computo en BF16; codificador de vision, conector y cabezas de pointing y segmentacion sin cuantizar |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (codificador visual + conector + decodificador de lenguaje); detalles internos no disponibles |
+| Parametros totales | No disponible (variantes denominadas 4B y 8B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NF4 (bitsandbytes) en capas lineales de atención y MLP del decodificador, con cómputo BF16; componentes visuales y de grounding sin cuantizar |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoints Transformers); no es GGUF |
+| Formato de pesos | Safetensors (checkpoints de Transformers); no es GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un modelo multimodal con un decodificador de lenguaje que contiene capas lineales de atencion y MLP, un codificador de vision, un conector y cabezas especificas de pointing y segmentacion. Esta variante cuantiza unicamente las capas lineales del decodificador a NF4 con bitsandbytes, manteniendo el computo en BF16; el resto de componentes (vision, conector, cabezas) permanece sin cuantizar. Los checkpoints son de tipo Transformers e incluyen el codigo personalizado de Ai2 necesario para cargarlos, con `trust_remote_code=True`.
+Molmo3 es un modelo multimodal de tipo image-text-to-text que combina un codificador visual con un decodificador de lenguaje Transformer. En esta publicación, el decodificador se cuantiza a NF4 en las proyecciones lineales de atención y MLP, mientras que el codificador visual, el conector y las cabezas de pointing y segmentación se mantienen en BF16. No se ha realizado fine-tuning: se trata de cuantizaciones directas de los checkpoints originales de allenai/Molmo3-4B y allenai/Molmo3-8B.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas de decodificacion en la informacion proporcionada. La model card indica explicitamente que no hay fine-tuning y que se trata de una conversion de pesos de los modelos base de Ai2, por lo que las caracteristicas de entrenamiento deben consultarse en las tarjetas de `allenai/Molmo3-4B` y `allenai/Molmo3-8B`.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en los modelos base. La publicación incluye dos formatos de exportación: checkpoints nativos para Transformers 5.26 (sin necesidad de código remoto, con las proyecciones NF4 en el layout nativo) y variantes heredadas que requieren el código personalizado de Ai2 con `trust_remote_code=True`. Los tests de validación se ejecutaron en Linux con PyTorch 2.11.0, CUDA 13.0, Transformers 5.26.0, Accelerate 1.16.0 y bitsandbytes 0.50.2 sobre una NVIDIA L4.
 
 ## Capacidades
 
-- Generacion de texto e inferencia multimodal image-text-to-text, segun el pipeline declarado (`image-text-to-text`).
-- Procesamiento de imagenes junto con prompts de texto mediante `AutoProcessor` y `AutoModelForImageTextToText`.
-- Soporte de salidas estructuradas de grounding: la model card remite a las tarjetas de Ai2 para prompts de imagen y decodificacion de salidas de grounding estructuradas, lo que implica capacidades de pointing y segmentacion.
-- Capacidades de razonamiento, codigo y matematicas: no disponibles en la informacion proporcionada.
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto a partir de imágenes (image-text-to-text): descripción de imágenes, respuesta a preguntas visuales y OCR.
+- Razonamiento visual y respuesta a preguntas sobre múltiples imágenes (se validó con dos imágenes en un mismo prompt).
+- Grounding mediante pointing: localización de objetos señalando coordenadas (se probó con una cuchara).
+- Segmentación: generación de máscaras de segmentación (se validó la forma y no vacuidad de las máscaras).
+- Procesamiento de vídeo: mencionado en la documentación, aunque no fue probado en los jobs de validación.
+- Salidas 3D: mencionadas en la documentación, aunque no probadas en los jobs de validación.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia multimodal en GPU de gama media: la variante 4b-nf4 ocupa 4,53 GB de pesos y alcanza un pico de 5,25 GiB de memoria asignada en una NVIDIA L4, lo que permite desplegar un modelo de vision-lenguaje en GPUs con 8-16 GB de VRAM.
-- Prototipado de aplicaciones de descripcion de imagenes: el modelo acepta pares imagen-texto y genera respuestas de texto, adecuado para entornos de investigacion y educacion segun las notas de Ai2.
-- Tareas de grounding visual: las cabezas de pointing y segmentacion, que no se cuantizan, permiten generar salidas estructuradas de localizacion de objetos descritos en el prompt.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye informes de validacion y sumas de comprobacion, util para medir el impacto de NF4 frente a los pesos originales en BF16.
-- Despliegue en pipelines de Transformers existentes: al ser checkpoints Transformers con codigo personalizado incluido, se integran en flujos que ya usan `AutoModelForImageTextToText` sin necesidad de runtimes GGUF.
-- Investigacion academica con requisitos de memoria ajustados: la variante 8b-nf4 (7,41 GB de pesos, 8,36 GiB de pico) permite trabajar con el modelo de 8B en una sola GPU L4, algo inviable en BF16 completo.
+- Atención al cliente con soporte visual: el modelo puede recibir capturas de pantalla o fotos enviadas por el usuario y responder preguntas sobre ellas en un único turno multimodal, integrándose en un chatbot que gestione incidencias con imágenes adjuntas.
+- OCR y extracción de datos de documentos: la validación incluyó pruebas de OCR; el modelo puede leer texto en imágenes (facturas, tickets, formularios) y devolver la información estructurada, ejecutándose en una GPU de consumo gracias a la cuantización NF4.
+- Grounding y localización de objetos en imágenes: las cabezas de pointing permiten señalar objetos concretos, útil en aplicaciones de robótica, inspección visual o interfaces de accesibilidad que necesiten indicar elementos dentro de una imagen.
+- Segmentación de imágenes: la generación de máscaras de segmentación habilita casos como recorte automático de objetos, análisis médico preliminar o edición de imágenes asistida, con las cabezas de segmentación sin cuantizar para preservar precisión.
+- Búsqueda visual y comparación de imágenes: la capacidad de responder preguntas sobre dos imágenes en un mismo prompt permite comparar productos, detectar diferencias entre capturas o verificar cambios entre versiones de una imagen.
+- Despliegue en portátiles y equipos de consumo: con 4,53 GB (4B) o 7,41 GB (8B) de pesos en NF4, el modelo cabe en GPUs de 8 GiB o incluso en una RTX 3050 Laptop de 4 GiB con offload, lo que permite prototipado local de aplicaciones multimodales sin infraestructura cloud.
+- Análisis de vídeo (experimental): aunque no validado en los tests publicados, el modelo declara soporte de vídeo, lo que abriría casos de resumen de clips o detección de eventos, sujeto a verificación previa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los casos de prueba (smoke cases) no constituyen un benchmark ni una afirmacion de paridad de calidad con los modelos originales.
+No se han publicado resultados de benchmarks en la información disponible. Los datos de validación publicados son pruebas de humo (smoke tests), no benchmarks de calidad:
 
-| Variante | Pesos | Pico de memoria GPU asignada | GPU de prueba |
-|---|---:|---:|---|
-| 4b-nf4 | 4,53 GB | 5,25 GiB | NVIDIA L4 |
-| 8b-nf4 | 7,41 GB | 8,36 GiB | NVIDIA L4 |
+| Variante | Safetensors | GPU de prueba | Casos superados | Memoria pico asignada |
+|---|---:|---|---:|---:|
+| 4b-nf4-transformers-5.26 | 4,53 GB | NVIDIA L4 | 6/6 | 4,71 GiB |
+| 8b-nf4-transformers-5.26 | 7,41 GB | NVIDIA L4 | 6/6 | 7,39 GiB |
+| 4b-nf4 (heredada) | 4,53 GB | NVIDIA L4 | no disponible | 5,25 GiB |
+| 8b-nf4 (heredada) | 7,41 GB | NVIDIA L4 | no disponible | 8,36 GiB |
+
+Pruebas adicionales en Windows 11 con RTX 3050 Laptop (4 GiB de VRAM dedicada):
+
+| Variante | Resultado | Memoria pico CUDA | Carga del modelo | Tiempo hasta primer token |
+|---|---|---:|---:|---:|
+| 4b-nf4-transformers-5.26 | Respondió "Red" a un PNG rojo | 4,40 GiB | no disponible | no disponible |
+| 8b-nf4-transformers-5.26 | Respondió correctamente a PNG rojo y azul | 7,16 GiB | 12,4 s | 30,5-33,6 s |
+
+Los casos de humo verificaron dos colores de imagen, OCR, pregunta sobre dos imágenes, pointing de una cuchara y forma y no vacuidad de máscaras de segmentación. El autor advierte explícitamente que no constituyen un benchmark ni una afirmación de paridad de calidad con los modelos originales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 5,25 GiB de pico para la variante 4b-nf4 y 8,36 GiB para la 8b-nf4, medidos en una NVIDIA L4.
-- GPU recomendadas: NVIDIA L4 (validada por el autor); cualquier GPU CUDA con al menos 6-9 GB de VRAM libre segun la variante.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM para la variante 4b-nf4 y con 10-12 GB o mas para la 8b-nf4, siempre que se disponga de soporte CUDA y bitsandbytes.
-- Opciones de despliegue: Transformers con `AutoModelForImageTextToText` y `AutoProcessor`, `trust_remote_code=True`, `device_map={"": 0}` y `dtype=torch.bfloat16`; requiere Python 3.11 y una build de PyTorch con CUDA. No es compatible con runtimes GGUF ni Vulkan.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota sobre ROCm: la model card senala que la ruta Windows ROCm en Radeon 860M es un objetivo de validacion futuro, no una afirmacion de compatibilidad.
+- VRAM estimada para inferencia: 4,71 GiB de asignación pico para la variante 4B y 7,39 GiB para la 8B en los prompts de prueba (medición de PyTorch, no requisito mínimo de VRAM). Las variantes heredadas registraron 5,25 GiB y 8,36 GiB respectivamente.
+- GPU recomendadas: NVIDIA L4 (validada en Linux); NVIDIA GeForce RTX 3050 Laptop de 4 GiB (validada en Windows 11 con asignación pico superior a la VRAM dedicada, es decir, con offload a memoria del sistema).
+- Cabe en GPU de consumo: sí, ambas variantes; la 4B en tarjetas de 4-6 GiB con offload y la 8B en tarjetas de 8 GiB o superiores.
+- Opciones de despliegue: Transformers 5.26 con `AutoModelForImageTextToText` y `AutoProcessor` (ruta nativa, sin código remoto); Transformers con `trust_remote_code=True` para las variantes heredadas. No es compatible con llama.cpp, Ollama ni runtimes GGUF/Vulkan.
+- Latencia y throughput: en RTX 3050 Laptop, la variante 8B registró 12,4 s de carga y 30,5-33,6 s hasta el primer token. No hay datos de throughput.
+- Requisitos de entorno: PyTorch con CUDA (2.11.0 con CUDA 13.0 en las pruebas Linux), bitsandbytes 0.50.2, Accelerate 1.16.0. ROCm en Windows (Radeon 860M) es un objetivo de validación futuro, no una compatibilidad confirmada. Vídeo, salidas 3D, Windows CUDA y ROCm no se probaron en los jobs de validación Linux.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nikolaus714/molmo3 (4b-nf4) | 4B | no disponible | NF4 + BF16 | Apache 2.0 | Hugging Face |
-| nikolaus714/molmo3 (8b-nf4) | 8B | no disponible | NF4 + BF16 | Apache 2.0 | Hugging Face |
-| allenai/Molmo3-4B | 4B | no disponible | BF16 (original) | Apache 2.0 | Hugging Face |
-| allenai/Molmo3-8B | 8B | no disponible | BF16 (original) | Apache 2.0 | Hugging Face |
+| nikolaus714/molmo3 (esta ficha) | 4B y 8B (variantes) | no disponible | NF4 (bitsandbytes) | Apache 2.0 | Hugging Face, no oficial |
+| allenai/Molmo3-4B | 4B | no disponible | pesos completos (BF16) | Apache 2.0 | Hugging Face, oficial |
+| allenai/Molmo3-8B | 8B | no disponible | pesos completos (BF16) | Apache 2.0 | Hugging Face, oficial |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
+La comparativa se limita a los modelos base oficiales, ya que no se dispone de información sobre otros modelos multimodales comparables en la documentación proporcionada. Frente a los originales de Ai2, esta publicación reduce el peso a 4,53 GB y 7,41 GB, a cambio de una posible pérdida de calidad no cuantificada (el autor no publica benchmarks comparativos).
 
 ## Limitaciones y advertencias
 
-- Cuantizacion no oficial: el autor indica que son cuantizaciones no oficiales y que los casos de prueba no demuestran paridad de calidad con los modelos originales de Ai2.
-- Restricciones de licencia: los pesos se distribuyen bajo Apache 2.0, pero Ai2 senala que los modelos estan pensados para investigacion y educacion y que algunos datasets de entrenamiento de terceros tienen restricciones academicas o no comerciales; debe consultarse la tarjeta original antes de un uso comercial.
-- Compatibilidad limitada: no son archivos GGUF y no cargan en runtimes GGUF con Vulkan; requieren Transformers con codigo personalizado y `trust_remote_code=True`.
-- Dependencia de CUDA: la ruta validada es NVIDIA CUDA; ROCm en Windows no esta validada.
-- Riesgo de alucinacion y sesgos: no se documentan en la informacion proporcionada; deben evaluarse sobre los modelos base de Ai2.
-- Idiomas soportados: no disponibles, lo que impide garantizar un rendimiento multilingue concreto.
-- Longitud de contexto: no disponible, por lo que no puede planificarse su uso en escenarios de contexto largo sin consultar las tarjetas originales.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni validacion independiente.
+- Cuantizacion no oficial: el repositorio no está mantenido por Ai2; la calidad puede degradarse respecto a los modelos originales y no se ha medido con benchmarks.
+- Pruebas de humo, no benchmarks: los resultados 6/6 y las pruebas en RTX 3050 son validaciones funcionales mínimas, no evidencia de paridad de calidad.
+- Componentes sin cuantizar: el codificador visual, el conector y las cabezas de pointing y segmentación permanecen en BF16, por lo que el ahorro de memoria es menor que en una cuantización total.
+- Sin soporte GGUF: los archivos no cargan en runtimes GGUF/Vulkan (llama.cpp, Ollama).
+- Cobertura de validación limitada: vídeo, salidas 3D, Windows CUDA y ROCm no se probaron en los jobs Linux; ROCm en Windows es solo un objetivo futuro.
+- Memoria pico superior a la VRAM en la RTX 3050: las asignaciones pico (4,40 y 7,16 GiB) exceden los 4 GiB dedicados de la tarjeta, lo que implica offload y latencias altas (30-33 s hasta el primer token en la 8B).
+- Idiomas y sesgos: no disponibles en la información proporcionada; no se puede evaluar el soporte multilingüe ni los sesgos conocidos.
+- Licencia Apache 2.0: permite uso comercial, pero al ser una cuantización no oficial conviene verificar las condiciones de los modelos base de Ai2 antes de producción.
+- Riesgo de alucinación: no cuantificado en la documentación; aplican las advertencias habituales de los modelos de visión-lenguaje.
 
 ## Enlaces
 
-- Repositorio de la cuantizacion: https://huggingface.co/nikolaus714/molmo3
-- Modelo base Molmo3-4B: https://huggingface.co/allenai/Molmo3-4B
-- Modelo base Molmo3-8B: https://huggingface.co/allenai/Molmo3-8B
-- Variante 4b-nf4: https://huggingface.co/nikolaus714/molmo3/tree/main/4b-nf4
-- Variante 8b-nf4: https://huggingface.co/nikolaus714/molmo3/tree/main/8b-nf4
+- Repositorio de la cuantización: https://huggingface.co/nikolaus714/molmo3
+- Variante 4B NF4 nativa: https://huggingface.co/nikolaus714/Molmo3-4B-NF4
+- Variante 8B NF4 nativa: https://huggingface.co/nikolaus714/Molmo3-8B-NF4
+- Modelo base 4B: https://huggingface.co/allenai/Molmo3-4B
+- Modelo base 8B: https://huggingface.co/allenai/Molmo3-8B
+- Herramienta Infernik: https://github.com/nikspence/infernik
+- Revisión de exportación probada: https://huggingface.co/nikolaus714/molmo3/tree/8a000e14ed8a3c954d7fbd9d0b80f083aee4fffc

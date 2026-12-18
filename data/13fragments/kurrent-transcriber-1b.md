@@ -2,106 +2,108 @@
 
 ## Resumen
 
-Kurrent Transcriber 1B es un modelo de visión-lenguaje de aproximadamente 1.010 millones de parámetros (1,01 B) desarrollado por 13fragments, especializado en reconocimiento de texto manuscrito histórico alemán (HTR) a nivel de página completa. Se obtiene como fusión de dos modelos base: LightOnOCR-3-1B (de LightOn, licencia Apache-2.0) y LightOnOCR-3-1B-Historic-German-Handwriting (de b-straub), y está afinado para transcribir escrituras alemanas históricas como Kurrent, Sütterlin y manos relacionadas, línea por línea y tal como aparecen escritas, sin modernización silenciosa ni traducción.
+Kurrent Transcriber 1B es un modelo de visión-lenguaje de aproximadamente 1.010 millones de parámetros (1,01 B) desarrollado por 13fragments, especializado en reconocimiento de texto manuscrito histórico alemán (Kurrent, Sütterlin y escrituras relacionadas) a nivel de página completa. Se construye como un merge de LightOnOCR-3-1B de LightOn y del modelo LightOnOCR-3-1B-Historic-German-Handwriting de b-straub, y conserva la misma arquitectura, procesador de imagen y formato de entrada (únicamente la imagen de la página).
 
-El modelo resuelve un problema concreto de las humanidades digitales y los archivos: la transcripción masiva de documentos manuscritos alemanes de los siglos XIX y XX. Acepta imágenes de página completa (sin recorte previo de líneas) a través de un procesador de imagen de 1540 px y devuelve texto con soporte opcional de salida diplomática (`--raw` / `raw_text`), que preserva la ſ larga, marcas originales y tablas HTML. La versión 1.1.1 (diciembre de 2026) refina la versión 1.1 para recuperar la transcripción de tablas HTML perdida durante el entrenamiento GRPO, manteniendo la precisión en prosa y la estabilidad sin bucles.
+El modelo resuelve un problema concreto de las humanidades digitales y los archivos: transcribir documentos manuscritos alemanes de los siglos XVIII a XX línea por línea tal como están escritos, incluyendo marcado HTML `<table>` para registros tabulares y libros parroquiales (*Kirchenbücher*), sin modernización silenciosa ni traducción. La versión 1.2 (diciembre de 2026) refina la 1.1.1 mediante un ajuste supervisado de parámetros completos de 200 pasos a doble escala (1540 px y 2044 px) sobre 3.200 vistas (2.693 imágenes únicas).
 
-Es relevante ahora porque ofrece pesos abiertos (CC BY-SA 4.0) y código de inferencia Apache-2.0, con rutas de ejecución tanto en servidores vLLM como en portátiles sin GPU NVIDIA mediante una variante GGUF publicada aparte. El modelo está pensado como generador de borradores de archivo que deben revisarse línea a línea contra el escaneo.
+Es relevante ahora porque ofrece pesos abiertos (CC BY-SA 4.0) con un tamaño de 1 B que permite ejecución local en CPU mediante GGUF, además de despliegue en servidores vLLM, lo que lo hace viable para proyectos de digitalización archivística con presupuesto de hardware limitado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (derivada de LightOnOCR-3-1B, etiqueta `mistral3` en transformers) |
-| Parámetros totales | 1.005.647.872 (~1,01 B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | BF16 (pesos principales); GGUF Q8_0 (`text-q8_0.gguf` + `mmproj-q8_0.gguf`, 1,09 GB) y `mmproj-bf16.gguf` opcional (1,47 GB) en el repositorio GGUF separado |
-| Idiomas soportados | Alemán (`de`) |
-| Licencia | CC BY-SA 4.0 (pesos); código de inferencia Apache-2.0 |
-| Formato de pesos | Safetensors (transformers); GGUF en repositorio separado |
-
-Datos adicionales: procesador de imagen de 1540 px; pipeline `image-text-to-text`; tamaño del repositorio 6,0 GB; 624 descargas y 1 like en el Hub en el momento de la consulta.
+| Arquitectura | Vision-lenguaje basada en Mistral 3 (transformers, pipeline image-text-to-text); arquitectura heredada de LightOnOCR-3-1B |
+| Parametros totales | 1.005.647.872 (~1,01 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explícita; la configuración recomendada usa 4.096 tokens de salida en modo general y 8.192 en modo tablas densas, con backend de contexto >= 16.384 para este último |
+| Tipos de cuantizacion | GGUF Q8_0 (texto y mmproj), mmproj BF16 opcional; BF16 en el repo principal (safetensors) |
+| Idiomas soportados | Alemán (de) |
+| Licencia | CC BY-SA 4.0 (pesos); CLI y código de inferencia bajo Apache 2.0 |
+| Formato de pesos | safetensors (transformers); GGUF (llama.cpp) en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un vision-language transformer con codificador visual y modelo de lenguaje, heredado de la familia LightOnOCR-3-1B (etiqueta `mistral3` en transformers). La entrada es únicamente la imagen de la página, procesada con un paso fijo de máscara de borde y un procesador de imagen de 1540 px; no requiere un cortador de líneas previo. La versión 1.1.1 se construye a partir de la versión 1.1 mediante dos ejecuciones de SFT de parámetros completos de 50 pasos con anclaje Forward-KL a nivel de token solo en prosa (`lambda = 1.0` y `lambda = 5.0`) contra la versión 1.1 congelada en BF16, sobre 600 tablas HTML alemanas sintéticas y 600 páginas de ensayo de prosa procedentes de 6 fuentes parentales A existentes. Los dos resultados se interpolaron 50/50 en float32 y se almacenaron en bfloat16.
+El modelo es un merge de dos modelos base: LightOnOCR-3-1B de LightOn y LightOnOCR-3-1B-Historic-German-Handwriting de b-straub. La arquitectura es de tipo vision-lenguaje con backbone Mistral 3, con 532 tensores en BF16, de los cuales 465 difieren respecto a la versión 1.1.1 (200 de visión y 265 del modelo de lenguaje) y 477 respecto a la 1.0. El procesador de imagen por defecto opera a 1540 px, con una escala adicional de 2044 px para tablas densas y registros de embarque.
 
-A nivel de precisión de almacenamiento bfloat16, 470 de 532 tensores difieren de la versión 1.1 (202 de visión y 268 de lenguaje; 62 idénticos) y 469 de 532 difieren de la versión 1.0 (202 de visión y 267 de lenguaje; 63 idénticos). El tokenizador y el procesador de imagen no cambian. Los datos de entrenamiento declarados incluyen los conjuntos `dh-unibe/image-text_kurrent-xix`, `dh-unibe/image-text_historisches-grundbuch-basel_xix-xx` y `dh-unibe/image-text_german-20th-century`. No se dispone de información sobre el número total de tokens de entrenamiento ni sobre el uso de RLHF o DPO más allá de la mención a GRPO en la versión 1.1.
+El entrenamiento de la versión 1.2 consistió en un ajuste supervisado (SFT) de parámetros completos de 200 pasos a doble escala (1540 px + 2044 px) sobre 3.200 vistas que corresponden a 2.693 imágenes únicas, combinando 1.000 ejemplos de prosa de Parent A y datos de tablas y libros parroquiales. Los conjuntos de datos asociados son `dh-unibe/image-text_kurrent-xix`, `dh-unibe/image-text_historisches-grundbuch-basel_xix-xx` y `dh-unibe/image-text_german-20th-century`. No se documenta en la información disponible el uso de RLHF o DPO. La innovación técnica destacable es el modo diplomático (`--raw` / `raw_text`, cliente `lg-v2`) que preserva la `ſ` larga y las marcas originales, junto con la generación de tablas HTML parseables.
 
 ## Capacidades
 
-- Transcripción de páginas completas de manuscritos alemanes históricos (Kurrent, Sütterlin y manos relacionadas) línea por línea, tal como están escritas.
-- Salida diplomática opcional (`--raw` / `raw_text`) que preserva la ſ larga y las marcas originales.
-- Recuperación de tablas HTML (`lg-v2` con cliente 1.4.0): 17/60 tablas ciegas frente a 0/60 en la versión 1.1, sin prosa espuria (0/30).
-- Procesamiento de imágenes de página completa sin recorte previo de líneas.
-- Entrada multimodal imagen-texto a texto (pipeline `image-text-to-text`).
-- Ejecución offline en portátil o CPU mediante la ruta GGUF con `llama.cpp`.
-- Estabilidad sin bucles en conjuntos de desarrollo internos (cero bucles declarados).
-- No soporta otros idiomas distintos del alemán; no se declara soporte de tool calling, agentes ni modo de razonamiento.
+- Transcripción de páginas completas de manuscritos históricos alemanes (Kurrent, Sütterlin y manos relacionadas) línea por línea, sin modernización ni traducción.
+- Generación de marcado HTML `<table>` para registros tabulares de archivo y libros parroquiales.
+- Modo diplomático (`--raw` / `raw_text`) que conserva la `ſ` larga y las marcas originales del documento.
+- Entrada de página completa sin recorte de líneas: procesa imágenes de página en bruto con un paso fijo de máscara de borde.
+- Soporte de dos escalas de imagen: 1540 px (por defecto, 4.096 tokens de salida) y 2044 px (tablas densas, 8.192 tokens de salida).
+- Capacidad conversacional declarada en los metadatos del pipeline (`conversational`).
+- Ejecución local en CPU mediante GGUF y en servidores con vLLM.
+- No soporta otros idiomas distintos del alemán; los registros parroquiales daneses regresan a 2044 px.
 
 ## Casos de uso
 
-- Digitalización masiva de archivos históricos: el modelo transcribe páginas completas de registros parroquiales, padrones y expedientes en Kurrent o Sütterlin sin necesidad de segmentar líneas, lo que reduce el preprocesamiento en pipelines de digitalización de gran volumen. El caso de estudio de los 26.325 páginas de la encuesta médica bávara de 1858-1861 ilustra este uso.
-- Borrador para transcripción genealógica: para documentos de los siglos XIX y XX, el modelo genera un borrador línea a línea que el genealogista revisa contra el escaneo, ahorrando el trabajo mecanográfico inicial.
-- Extracción de tablas de registros contables o catastrales: con la versión 1.1.1 y el cliente `lg-v2`, el modelo recupera tablas HTML (17/60 tablas ciegas) que pueden parsearse posteriormente para extraer entidades y cifras, siempre con verificación manual.
-- Procesamiento en portátil sin GPU: mediante el par GGUF Q8_0 (1,09 GB) y `llama.cpp`, un investigador puede transcribir páginas en un Apple M1 Pro (mediana de 8,2 s por página en la prueba de humo de la versión 1.1) o en una CPU x86 de 8 núcleos (21,9 s por página), sin depender de servidores.
-- Servicio de transcripción en servidor con vLLM: para instituciones que ya disponen de infraestructura vLLM, el modelo es un reemplazo directo de LightOnOCR-3-1B o LightOnOCR-HGH cambiando solo el ID del modelo, con los mismos procesadores y entrada.
-- Análisis de corpus históricos con salida diplomática: la opción `--raw` permite conservar la ſ larga y las marcas originales, útil para estudios filológicos que necesitan fidelidad gráfica en lugar de texto normalizado.
-- Revisión de expedientes policiales o administrativos: el caso de estudio "The Fourth Man" (expediente policial de 1883 a 1893) muestra el uso para obtener borradores de lectura de documentos manuscritos extensos antes de la revisión humana.
+- Digitalización de libros parroquiales (*Kirchenbücher*): el modelo transcribe registros tabulares completos generando HTML `<table>`, lo que permite alimentar bases de datos genealógicas tras revisión humana; en pruebas internas obtuvo 6/6 en tablas de *Kirchenbücher* de Wikimedia a 1540 px / 4.096 tokens.
+- Procesamiento de censos y registros administrativos históricos: con la escala de 2044 px y 8.192 tokens de salida puede abordar tablas densas como los registros de población de Basilea (siglos XIX-XX) del dataset `historisches-grundbuch-basel`.
+- Proyectos de investigación con corpus masivos: el caso de estudio del estudio médico de Baviera (1858-1861) con 26.325 páginas demuestra la viabilidad de transcribir corpus completos en hardware local con el camino GGUF.
+- Archivística con presupuesto limitado: la ruta GGUF Q8_0 (1,09 GB) permite ejecutar la transcripción en portátiles y CPU sin GPU, con un rendimiento medido de 21,9 s/página en CPU x86 de 8 núcleos y 8,2 s/página en M1 Pro.
+- Investigación histórica y policial: la transcripción diplomática con `--raw` preserva grafías originales (como la `ſ` larga), útil para expedientes judiciales y documentos legales históricos como el caso de estudio "The Fourth Man" (1883-1893).
+- Integración en pipelines de humanidades digitales: el script `transcribe.py` acepta carpetas locales o PDF, lo que facilita el procesamiento por lotes de fondos documentales completos antes de la revisión humana línea por línea.
+- Servicio de transcripción en servidor: el despliegue con vLLM permite atender solicitudes concurrentes de digitalización para instituciones archivísticas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| Kurrent Pages Benchmark (mediana `cer_norm`) | 0,070 | Corresponde a la versión 1.1, no a la 1.1.1; no se ejecutó una prueba sellada para 1.1.1 |
-| Tablas HTML ciegas (v1.1.1) | 17/60 | Frente a 0/60 en la versión 1.1; 0/30 de prosa espuria |
-| Latencia GGUF en Apple M1 Pro | 8,2 s/página (mediana) | Prueba de humo de 8 páginas de la versión 1.1; sin puntuación de benchmark sellada |
-| Latencia GGUF en CPU x86 de 8 núcleos | 21,9 s/página | Ruta Q8_0 con `llama.cpp` |
+No se ha ejecutado la Kurrent Pages Benchmark gold para las versiones 1.2 ni 1.1.1; los registros históricos de benchmarks de versiones anteriores permanecen archivados en las etiquetas `v1.1` y `v1.0`. Los datos de evaluación disponibles en la información proporcionada son:
 
-No se han publicado resultados de benchmarks en la información disponible para la versión 1.1.1 en el Kurrent Pages Benchmark. La model card advierte explícitamente de que la fila de 0,070 pertenece a la etiqueta `v1.1` y que no se realizó una ejecución sellada para 1.1.1.
+| Evaluacion | Resultado | Notas |
+|---|---|---|
+| POPP (tablas reales) | 21/21 (−17,2/−18,2 pp) | Modo `--raw` / `lg-v2` |
+| BSB-90 | 42/60 y 41/60 | 14/15 volúmenes a 8.192 tokens |
+| Tablas de *Kirchenbücher* de Wikimedia | 6/6 | A 1540 px / 4.096 tokens |
+| Tablas espurias de prosa/Standesamt | 0 | Sin falsos positivos |
+| Paridad BF16 en GGUF (tablas) | 10/12 estricto | Fallo de paridad en todas las configuraciones GGUF probadas |
+| Regresión danesa DiEm a 2044 px | Documentada | Los registros parroquiales daneses regresan |
+| Bucles HisClima a 1540 px | Documentados | Excepción Gate 1 de tablas densas autorizada por el propietario |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: no disponible de forma explícita; con 1,01 B de parámetros, los pesos en BF16 ocupan aproximadamente 2 GB, a lo que hay que sumar el codificador visual y las activaciones.
-- GPU recomendadas: no se especifican modelos concretos; la model card menciona servidores vLLM con BF16 como ruta de referencia para los resultados de benchmark.
-- Ejecución en GPU de consumo: no se declara compatibilidad explícita con RTX 4090 u otras GPU de consumo; la ruta alternativa documentada es GGUF en CPU o Apple Silicon.
-- Opciones de despliegue: vLLM (ruta de referencia para BF16), `llama.cpp` con GGUF (ruta para portátil/CPU), transformers (usada en la demo Space) y el script `transcribe.py` con `uv` para carpetas locales o PDF.
-- Latencia y throughput: 8,2 s/página (mediana) en Apple M1 Pro y 21,9 s/página en CPU x86 de 8 núcleos con Q8_0; sin datos de throughput en vLLM.
-- Tamaño de descarga GGUF: 1,09 GB por defecto (`text-q8_0.gguf` + `mmproj-q8_0.gguf`); 1,47 GB con `mmproj-bf16.gguf` opcional.
+- VRAM estimada para inferencia: el modelo tiene ~1,01 B parámetros; en BF16 ocupa aproximadamente 2 GB de pesos, más el procesador de visión y el contexto. En GGUF Q8_0 el par descargable es de 1,09 GB (texto + mmproj Q8_0) o 1,47 GB con mmproj BF16.
+- GPU recomendadas: no se especifican modelos concretos en la información disponible; por tamaño, cualquier GPU consumer con 4 GB o más de VRAM debería poder cargar el modelo en BF16 o cuantizado.
+- Cabe en GPU consumer: sí, por el tamaño de 1 B; no se detallan modelos concretos.
+- Opciones de despliegue: vLLM (servidor, con contexto >= 16.384 para el modo 2044 px / 8.192 tokens), llama.cpp (ruta GGUF, probado con `llama.cpp b12651`), transformers (usado en el demo Space), y el script `transcribe.py` con `uv` para carpetas locales o PDF.
+- Latencia y throughput estimados: 21,9 s/página en CPU x86 de 8 núcleos y 8,2 s/página en M1 Pro (prueba v1.1) con GGUF; no se proporcionan cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / salida | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kurrent Transcriber 1B v1.1.1 | ~1,01 B | No disponible | HTR alemán histórico (Kurrent/Sütterlin), página completa | CC BY-SA 4.0 (pesos) | Hugging Face, GGUF, demo Space |
-| LightOnOCR-3-1B | No disponible en la información | No disponible | OCR general (modelo base) | Apache-2.0 | Hugging Face |
-| LightOnOCR-3-1B-Historic-German-Handwriting | No disponible en la información | No disponible | HTR alemán histórico (modelo base) | No disponible | Hugging Face |
+| Kurrent Transcriber 1B v1.2 | ~1,01 B | 4.096 tokens de salida (1540 px) / 8.192 (2044 px) | HTR alemán histórico, tablas HTML | CC BY-SA 4.0 | Pesos abiertos (safetensors + GGUF) |
+| LightOnOCR-3-1B | ~1 B (base) | No disponible | OCR generalista | No disponible en la información | Pesos abiertos en Hugging Face |
+| LightOnOCR-3-1B-Historic-German-Handwriting | ~1 B (base) | No disponible | Manuscrito alemán histórico | No disponible en la información | Pesos abiertos en Hugging Face |
 
-El modelo es un reemplazo directo de LightOnOCR-3-1B y LightOnOCR-3-1B-Historic-German-Handwriting: misma arquitectura, mismo procesador y misma entrada (solo la imagen de página). No se dispone de datos de benchmarks comparativos entre estos tres modelos en la información proporcionada.
+El modelo comparte arquitectura, procesador e interfaz de entrada con LightOnOCR-3-1B y LightOnOCR-3-1B-Historic-German-Handwriting, por lo que es un reemplazo directo (*drop-in*) de ambos. No se dispone de datos comparativos de rendimiento frente a otros modelos de HTR en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El resultado es un borrador: la model card indica que debe revisarse cada línea contra el escaneo antes de usarlo.
-- Fuera de alcance: evidencia archivística, legal o genealógica sin revisión; extracción automática de entidades sin verificación; recortes de una sola línea (las líneas adyacentes se cuelan); dobles páginas sin dividir; idiomas distintos del alemán.
-- No hay ejecución sellada del Kurrent Pages Benchmark para la versión 1.1.1; la puntuación de 0,070 pertenece a la versión 1.1.
-- No se declaran afirmaciones de precisión de celdas en tablas reales sin anotar.
-- No se garantiza paridad con BF16 en las rutas GGUF/CPU; las decisiones de tabla a nivel de página pueden diferir de vLLM BF16.
-- Se declara un bucle latino de 1/200 en Bullinger y un intercambio de columnas en el pliego `confirm`.
-- Licencia CC BY-SA 4.0 en los pesos: impone atribución y compartir igual, lo que condiciona el uso comercial y la redistribución de derivados.
-- El código de inferencia (`transcribe.py` e `inference/`) es Apache-2.0, distinto de la licencia de los pesos.
-- Riesgo de alucinación no cuantificado en la información disponible; la naturaleza generativa del modelo y la advertencia de revisión manual lo hacen implícito.
-- Sesgos conocidos: no disponibles en la información proporcionada.
+- La salida es un borrador: hay que verificar cada línea contra el escaneo antes de usarla como evidencia archivística, legal o genealógica.
+- No se ha ejecutado la Kurrent Pages Benchmark gold para las versiones 1.2 ni 1.1.1; no hay puntuaciones selladas de benchmark para estas versiones.
+- Fuera de alcance: extracción automática de entidades sin verificación, recortes de línea única (se alimentan páginas completas; las líneas adyacentes se filtran), dobles páginas sin dividir, idiomas distintos del alemán (los registros parroquiales daneses regresan a 2044 px) y afirmaciones de precisión a nivel de celda en tablas de archivo sin anotar.
+- La paridad BF16 en tablas falla en todas las configuraciones GGUF probadas (10/12 estricto a 1540/4096); la parseabilidad del HTML no equivale a precisión de celda.
+- Se documentan bucles en HisClima a 1540 px y una excepción Gate 1 de tablas densas autorizada por el propietario.
+- Licencia CC BY-SA 4.0: requiere atribución y compartir igual; revisar implicaciones para uso comercial y productos derivados.
+- Riesgo de alucinación: como todo modelo generativo aplicado a OCR, puede producir texto plausible no presente en el escaneo; la verificación humana es obligatoria.
+- El demo Space ejecuta sobre transformers, por lo que su texto puede diferir ligeramente de los resultados con vLLM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/13fragments/kurrent-transcriber-1b
-- Variante GGUF: https://huggingface.co/13fragments/kurrent-transcriber-1b-GGUF
+- GGUF para llama.cpp: https://huggingface.co/13fragments/kurrent-transcriber-1b-GGUF
 - Demo Space: https://huggingface.co/spaces/13fragments/german-handwriting-ocr
 - Colección "German handwriting: Kurrent and Sütterlin": https://huggingface.co/collections/13fragments/german-handwriting-kurrent-and-sutterlin-6afdcf54bc1c33e08c19ac1b
-- Modelo base LightOnOCR-3-1B: https://huggingface.co/lightonai/LightOnOCR-3-1B
 - Caso de estudio "Reading a Kingdom's Medical Survey": https://13fragments.com/blog/bavarian-medical-survey/
-- Dataset de la encuesta médica bávara: https://huggingface.co/datasets/13fragments/bavarian-physikatsberichte
+- Dataset del estudio médico de Baviera: https://huggingface.co/datasets/13fragments/bavarian-physikatsberichte
 - Caso de estudio "The Fourth Man": https://13fragments.com/blog/the-fourth-man/
-- Artículo arXiv referenciado en los tags: arxiv:2601.14251
-- Datasets de entrenamiento: https://huggingface.co/datasets/dh-unibe/image-text_kurrent-xix, https://huggingface.co/datasets/dh-unibe/image-text_historisches-grundbuch-basel_xix-xx, https://huggingface.co/datasets/dh-unibe/image-text_german-20th-century
+- Script de transcripción: https://huggingface.co/13fragments/kurrent-transcriber-1b/resolve/main/transcribe.py
+- Modelo base LightOnOCR-3-1B: https://huggingface.co/lightonai/LightOnOCR-3-1B
+- Modelo base LightOnOCR-3-1B-Historic-German-Handwriting: https://huggingface.co/b-straub/LightOnOCR-3-1B-Historic-German-Handwriting
+- Dataset Kurrent XIX: https://huggingface.co/datasets/dh-unibe/image-text_kurrent-xix
+- Dataset Historisches Grundbuch Basel XIX-XX: https://huggingface.co/datasets/dh-unibe/image-text_historisches-grundbuch-basel_xix-xx
+- Dataset alemán del siglo XX: https://huggingface.co/datasets/dh-unibe/image-text_german-20th-century
+- Referencia arXiv: arxiv:2601.14251 (no se dispone de URL directa en la información proporcionada)

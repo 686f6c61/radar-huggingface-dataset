@@ -5,7 +5,7 @@
   "author": "GossetWorks",
   "url": "https://huggingface.co/GossetWorks/Qwen3-VL-32B-Local-16GB",
   "created_at": "2026-12-16T22:20:19.000Z",
-  "updated_at": "2026-12-16T23:40:01.000Z",
+  "updated_at": "2026-12-17T17:21:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

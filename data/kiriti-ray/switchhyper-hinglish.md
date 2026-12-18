@@ -2,97 +2,106 @@
 
 ## Resumen
 
-SwitchHyper Hinglish es un adaptador experimental para transcripción de voz con code-switching entre hindi (devanagari) e inglés (latino), desarrollado por Kiriti-Ray. No es un modelo completo, sino un conjunto de pesos entrenables (proyector, LoRA, enrutamiento y acondicionamiento de acento) que se acoplan a dos modelos base congelados: el encoder acústico de openai/whisper-small y el modelo de lenguaje Qwen/Qwen2.5-1.5B-Instruct. El cargador reconstruye ambos modelos base y aplica el adaptador encima.
+SwitchHyper Hinglish es un adaptador experimental para transcripcion automatica del habla (ASR) en contextos de code-switching hindi-ingles, donde el hablante mezcla devanagari y alfabeto latino en una misma frase. Lo desarrolla el usuario Kiriti-Ray y se construye sobre dos modelos base congelados: el encoder de audio de `openai/whisper-small` y el modelo de lenguaje `Qwen/Qwen2.5-1.5B-Instruct`, unidos mediante pesos entrenables de proyector, LoRA, enrutamiento y condicionamiento de acento.
 
-El modelo aborda un problema concreto: la transcripción de habla mixta hindi-inglés, frecuente en contextos técnicos de la India, donde los sistemas ASR convencionales fallan en los puntos de cambio de script. La evaluación reportada por el autor sobre 60 clips del conjunto MUCS-Hinglish arroja un 47,62 % de WER y un 36,88 % de CER, con un 68,36 % de recall exacto en palabras adyacentes a cambios de script.
+El checkpoint publicado contiene unicamente los pesos del adaptador (el repositorio ocupa 0,1 GB); el cargador reconstruye ambos modelos base y aplica el adaptador. El modelo esta pensado para clips de hasta 12 segundos y se evalua con el corpus MUCS-Hinglish. Su relevancia radica en abordar un caso dificil para los ASR convencionales: la mezcla de escrituras en una misma emision, con metricas especificas de recall de palabras adyacentes a cambios de script y de terminos en ingles.
 
-Es relevante como prueba de concepto de acoplamiento encoder ASR + LLM mediante adaptadores de bajo rango, pero sus cifras de error son altas para producción y su dominio de entrenamiento está muy sesgado hacia tutoriales técnicos. El repositorio ocupa 0,1 GB y no registra descargas ni likes en el momento de la consulta.
+Los resultados publicados son mixtos: mejora a Whisper turbo en dominios tecnicos (su dominio de entrenamiento) pero empeora en conversacion cotidiana, y su latencia es notablemente mayor. Es un modelo de investigacion, no un producto listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador (proyector + LoRA + enrutamiento + acondicionamiento de acento) sobre encoder Whisper-small y LLM Qwen2.5-1.5B-Instruct congelados |
-| Parametros totales | No disponible (el adaptador no declara recuento; los base suman ~1.500 M aproximadamente) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; audio de entrada limitado a 12 segundos por clip |
+| Arquitectura | Adaptador multimodal sobre Whisper-small (encoder de audio) + Qwen2.5-1.5B-Instruct (LLM), con proyector, LoRA, enrutamiento y condicionamiento de acento |
+| Parametros totales | No disponible (solo se publican los pesos del adaptador; los modelos base estan congelados) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible; los clips de audio deben ser de hasta 12 segundos |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Hindi (devanagari) e inglés (latino), con code-switching |
+| Idiomas soportados | Hindi (devanagari) e ingles (latino), en modo code-switching |
 | Licencia | No disponible |
-| Formato de pesos | No disponible (repo de 0,1 GB; el README indica descarga con `hf download`) |
+| Formato de pesos | No disponible (checkpoint de adaptador; el cargador reconstruye los modelos base) |
 
 ## Arquitectura y entrenamiento
 
-El sistema combina dos modelos congelados: whisper-small como encoder acústico y Qwen2.5-1.5B-Instruct como decodificador de lenguaje. Sobre ellos se entrenan cuatro componentes: un proyector que alinea las representaciones acústicas con el espacio del LLM, adaptadores LoRA, un mecanismo de enrutamiento y pesos de acondicionamiento de acento. El checkpoint liberado corresponde al paso 5.000 de la segunda etapa de entrenamiento.
+El modelo es un adaptador que conecta el encoder de audio de `whisper-small` con el LLM `Qwen2.5-1.5B-Instruct`. El checkpoint publicado incluye pesos entrenables de proyector (para proyectar representaciones de audio al espacio del LLM), LoRA sobre el modelo de lenguaje, un mecanismo de enrutamiento y condicionamiento de acento. Ambos modelos base permanecen congelados y se reconstruyen en tiempo de carga.
 
-El entrenamiento se realizó en dos etapas: primero 2.000 clips de la etapa uno y después 3.500 clips de ASR mixto de la etapa dos, cada una durante dos épocas. El corpus procede de MUCS-Hinglish (derivado de MUCS 2021), con predominio de tutoriales técnicos. No se documenta el uso de RLHF ni DPO. La selección del checkpoint se hizo sobre 60 clips del conjunto de test de MUCS-Hinglish, que también actuaron como validación.
+El entrenamiento se realizo en dos etapas sobre el corpus MUCS-Hinglish: 2.000 clips en la etapa uno y 3.500 clips de ASR mixto en la etapa dos, cada una durante dos epocas. El dominio de entrenamiento esta dominado por tutoriales tecnicos. El checkpoint publicado se selecciono en el paso 5.000 de la etapa dos, evaluado sobre 60 clips de test de MUCS-Hinglish que actuaron como conjunto de validacion, con un WER del 47,62 %, CER del 36,88 %, 68,36 % de recall exacto de palabras adyacentes a cambios de script y 61,45 % de recall de terminos en ingles.
 
 ## Capacidades
 
-- Transcripción de voz con code-switching hindi-inglés en un único flujo, incluyendo cambios de script dentro de la misma frase.
-- Tarea `mixed_asr` como modo principal de inferencia, invocada mediante `scripts/infer.py --task mixed_asr`.
-- Acondicionamiento de acento: el adaptador incorpora pesos específicos para variación de acento.
-- Procesamiento de clips de audio de hasta 12 segundos.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades de visión, audio generativo ni modo de pensamiento.
-- La calidad en traducción y QA hablado está explícitamente sin medir según el autor.
+- Transcripcion automatica del habla (ASR) en modo `mixed_asr` para audio con code-switching hindi-ingles.
+- Manejo de mezcla de escrituras: devanagari y alfabeto latino en una misma emision.
+- Recall especifico de palabras adyacentes a cambios de script y de terminos en ingles.
+- Condicionamiento de acento integrado en el adaptador.
+- Procesamiento de clips de hasta 12 segundos.
+- Soporte de tool calling, agentes, razonamiento multi-paso, vision, audio de salida o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Transcripción de soporte técnico en la India: el modelo puede procesar consultas donde el usuario mezcla términos ingleses técnicos con hindi, aprovechando el enrutamiento y el acondicionamiento de acento para mantener ambos scripts en la salida.
-- Subtitulado de tutoriales técnicos: dado que el dominio de entrenamiento son tutoriales, es el escenario donde el adaptador está mejor alineado; útil para generar subtítulos bilingües de contenido formativo.
-- Anotación asistida de corpus de code-switching: el modelo puede preanotar clips cortos de MUCS-Hinglish para revisión humana, con la advertencia de su WER del 47,62 %.
-- Investigación en acoplamiento ASR-LLM: sirve como referencia reproducible para estudiar proyectores y LoRA entre un encoder Whisper y un LLM pequeño en tareas de ASR mixto.
-- Prototipado de asistentes de voz bilingües: con clips de hasta 12 segundos, puede integrarse en demos de dictado que alternen hindi e inglés, siempre con revisión posterior.
-- Evaluación comparativa de adaptadores: su configuración congelada permite medir el efecto de LoRA y enrutamiento frente a fine-tuning completo en el mismo corpus.
+- Transcripcion de tutoriales tecnicos en hindi-ingles: es el dominio de entrenamiento y donde el modelo obtiene su mejor WER (47,89 % en los 100 clips de tutorial frente al 65,26 % de Whisper turbo), por lo que es adecuado para contenido educativo y divulgativo tecnico con terminologia inglesa intercalada.
+- Generacion de subtitulos para videos formativos: el modelo conserva mejor los terminos en ingles (61,96 % de recall en tutoriales frente al 29,97 % de Whisper turbo), lo que reduce la perdida de nombres de tecnologias y conceptos clave en subtitulos.
+- Analisis de grabaciones de soporte tecnico: en llamadas o notas de voz donde el usuario mezcla hindi e ingles, el adaptador puede transcribir manteniendo la escritura original de cada segmento, util para trazabilidad y busqueda.
+- Investigacion en ASR code-switching: sirve como linea base reproducible para estudiar el efecto de adaptadores sobre modelos congelados en tareas de mezcla de escrituras, con metricas especificas de switch-word recall.
+- Prototipado de pipelines de voz a texto en entornos de investigacion: al ser un adaptador pequeno (0,1 GB) sobre modelos base publicos, permite experimentar con bajo coste de almacenamiento y sin reentrenar los modelos base.
+- Evaluacion comparativa de modelos ASR en hindi-ingles: el repositorio incluye scripts de benchmark y predicciones por clip, utiles para replicar comparaciones frente a Whisper turbo en el mismo corpus.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| WER | 47,62 % |
-| CER | 36,88 % |
-| Recall exacto de palabras adyacentes a cambios de script | 68,36 % |
-| Recall de términos en inglés | 61,45 % |
-| Conjunto de evaluación | 60 clips de test de MUCS-Hinglish (usados también como validación) |
+Resultados publicados en la model card sobre 112 clips cortos (100 de tutoriales, 12 de conversacion CoSHE) frente a Whisper turbo:
 
-No se han publicado comparaciones con otros modelos en la información disponible.
+| Clips | Modelo | WER ↓ | CER ↓ | Recall switch-word ↑ | Recall terminos en ingles ↑ | Tiempo mediano |
+|---|---|---:|---:|---:|---:|---:|
+| Todos (112) | SwitchHyper | 53,75 % | 41,46 % | 58,41 % | 54,79 % | 1,82 s |
+| Todos (112) | Whisper turbo | 63,85 % | 51,11 % | 47,66 % | 25,80 % | 0,31 s |
+| 100 tutoriales | SwitchHyper | 47,89 % | 37,12 % | 64,89 % | 61,96 % | 1,76 s |
+| 100 tutoriales | Whisper turbo | 65,26 % | 51,59 % | 50,18 % | 29,97 % | 0,30 s |
+| 12 conversaciones | SwitchHyper | 80,22 % | 64,24 % | 22,45 % | 13,33 % | 3,67 s |
+| 12 conversaciones | Whisper turbo | 57,51 % | 48,62 % | 33,67 % | 1,67 % | 0,40 s |
+
+Validacion interna (60 clips de test de MUCS-Hinglish, paso 5.000 de la etapa dos): WER 47,62 %, CER 36,88 %, recall de palabras adyacentes a cambios de script 68,36 %, recall de terminos en ingles 61,45 %.
+
+Notas de medicion: las latencias se midieron en un Apple M5 Max (MPS), incluyendo preprocesado y decodificacion tras la carga del modelo. El scorer cuenta los cambios de script como errores de palabra, incluidos los terminos en ingles escritos foneticamente en devanagari. Las etiquetas de referencia son las del corpus original; la retranscripcion independiente esta pendiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; los modelos base suman aproximadamente 1.500 M de parámetros, por lo que en fp16 se situarían en torno a 3 GB, más el adaptador.
-- GPU recomendadas: no documentadas por el autor.
-- Compatibilidad con GPU de consumo: previsiblemente sí por el tamaño de los base, aunque no está verificado en la información disponible.
-- Opciones de despliegue: el autor solo documenta el script `scripts/infer.py` del repositorio de GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El adaptador pesa 0,1 GB, pero la inferencia requiere cargar `whisper-small` y `Qwen2.5-1.5B-Instruct` completos; el consumo total depende de la precision y del runtime elegido.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Las mediciones publicadas se realizaron en un Apple M5 Max con backend MPS.
+- Cabe en GPU consumer: no confirmado en la informacion disponible, aunque ambos modelos base son de tamano pequeno (Whisper small y Qwen 1.5B).
+- Opciones de despliegue: el repositorio oficial proporciona un script `scripts/infer.py` con `--checkpoint` y `--audio`; tambien existe un Space publico en Hugging Face para probar el modelo.
+- Latencia y throughput: latencia mediana de 1,82 s en los 112 clips (1,76 s en tutoriales, 3,67 s en conversaciones) en Apple M5 Max; frente a 0,31 s de Whisper turbo en el mismo hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SwitchHyper Hinglish | Adaptador sobre ~1.500 M (base) | Clips de 12 s | ASR code-switching hi-en | No disponible | Hugging Face + GitHub |
-| Whisper-small (openai) | ~244 M | 30 s de audio | ASR multilingüe general | MIT (según modelo upstream) | Hugging Face |
-| Qwen2.5-1.5B-Instruct | ~1.500 M | No disponible en esta ficha | LLM instruct general | No disponible en esta ficha | Hugging Face |
+| Modelo | Base | Enfoque | WER (112 clips) | Recall terminos en ingles | Latencia mediana | Licencia |
+|---|---|---|---:|---:|---:|---|
+| SwitchHyper Hinglish | Whisper-small + Qwen2.5-1.5B | Adaptador ASR code-switching | 53,75 % | 54,79 % | 1,82 s | No disponible |
+| Whisper turbo | Whisper | ASR generico multilingue | 63,85 % | 25,80 % | 0,31 s | No disponible en la informacion |
+| Whisper-small | Whisper | ASR generico multilingue | No disponible | No disponible | No disponible | No disponible en la informacion |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+La comparativa directa publicada se limita a Whisper turbo con transcripcion en hindi y decodificacion greedy. SwitchHyper gana en tutoriales tecnicos y en recall de terminos en ingles, pero pierde en el subconjunto conversacional (WER 80,22 % frente a 57,51 %) y es aproximadamente seis veces mas lento.
 
 ## Limitaciones y advertencias
 
-- WER del 47,62 % y CER del 36,88 %: insuficiente para transcripción automática sin revisión humana en producción.
-- La evaluación se realizó sobre los mismos 60 clips usados como validación, lo que puede inflar las métricas reportadas.
-- Dominio de entrenamiento sesgado hacia tutoriales técnicos; el rendimiento fuera de ese dominio es incierto.
-- El autor advierte de omisiones y sustituciones en números, terminaciones de palabras y términos en inglés.
-- La calidad en traducción y QA hablado está sin medir.
-- Límite de 12 segundos por clip, lo que restringe conversaciones largas.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las obligaciones de atribución.
-- Es un adaptador experimental con 0 descargas y 0 likes; no hay evidencia de uso en producción.
-- Requiere reconstruir los modelos base congelados, lo que añade complejidad de despliegue frente a un checkpoint único.
+- Rendimiento pobre en conversacion cotidiana: en los 12 clips de CoSHE el WER sube al 80,22 % y el recall de terminos en ingles cae al 13,33 %, por debajo de Whisper turbo.
+- Dominio de entrenamiento sesgado a tutoriales tecnicos; la calidad fuera de ese dominio no esta garantizada.
+- Los numeros, finales de palabras y terminos en ingles pueden omitirse o sustituirse.
+- La calidad para traduccion y preguntas habladas (spoken QA) no ha sido medida.
+- Las etiquetas de evaluacion son las del corpus original y la retranscripcion independiente esta pendiente.
+- El scorer penaliza los cambios de script como errores de palabra, incluidos terminos en ingles escritos en devanagari, lo que afecta a la comparabilidad con otras metricas WER.
+- Limite de 12 segundos por clip de audio.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribucion del adaptador; deben consultarse las condiciones de los modelos base y del dataset.
+- Latencia alta en comparacion con Whisper turbo (1,82 s frente a 0,31 s), lo que limita su uso en aplicaciones en tiempo real.
+- Modelo experimental con 0 descargas y 0 likes en el momento de la consulta; sin validacion externa conocida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Kiriti-Ray/switchhyper-hinglish
-- Repositorio de implementación y resultados: https://github.com/Kiriti96-Ray/hinglish-speech-llm
+- Modelo en Hugging Face: https://huggingface.co/Kiriti-Ray/switchhyper-hinglish
+- Repositorio de implementacion y resultados: https://github.com/Kiriti96-Ray/hinglish-speech-llm
+- Scripts de sampling y scoring: https://github.com/Kiriti96-Ray/hinglish-speech-llm/tree/main/benchmarks
+- Predicciones y tiempos por clip: https://github.com/Kiriti96-Ray/hinglish-speech-llm/blob/main/results/short-clip-comparison.json
 - Dataset MUCS-Hinglish: https://huggingface.co/datasets/dianavdavidson/MUCS-Hinglish
+- Dataset CoSHE-Eval: https://huggingface.co/datasets/soketlabs/CoSHE-Eval
 - MUCS 2021 (OpenSLR): https://www.openslr.org/104/
-- Modelo base Whisper-small: https://huggingface.co/openai/whisper-small
-- Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Space de demostracion: https://huggingface.co/spaces/Kiriti-Ray/switchhyper-hinglish
+- Modelo base de audio: https://huggingface.co/openai/whisper-small
+- Modelo base de lenguaje: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

@@ -2,92 +2,103 @@
 
 ## Resumen
 
-Este repositorio contiene una versión compacta del clasificador ProtectAI DeBERTa v3 base V2, empleado por LLM Guard para detectar prompt injection en entradas de usuario. El autor, strangelab, no entrena un modelo nuevo: redistribuye el mismo grafo ONNX con los pesos grandes almacenados en float16 y convertidos a float32 justo antes de los operadores originales, de modo que el cálculo sigue siendo en float32. El resultado es un grafo de 369,98 MB frente a los 738,56 MB del original, aproximadamente la mitad.
+`strangelab/deberta-v3-prompt-injection-v2-fp16-storage` es una version compacta en ONNX del clasificador DeBERTa v3 base V2 de ProtectAI, utilizado por la libreria LLM Guard para detectar intentos de prompt injection en entradas de usuario. El modelo no genera texto: es un clasificador binario de secuencias que asigna una probabilidad de que un prompt contenga un ataque de inyeccion.
 
-La relevancia es operativa: el modelo base es un estándar de facto en pipelines de seguridad para LLM, y reducir a la mitad el peso del artefacto descargado simplifica el despliegue en contenedores, entornos con almacenamiento limitado y arranques en frío. Se mantiene el tokenizador original y la licencia Apache 2.0 del upstream.
+La modificacion respecto al modelo original es exclusivamente de almacenamiento: los pesos grandes se guardan en float16 y se convierten a float32 antes de los operadores originales, de modo que el grafo ONNX pasa de 738,56 MB a 369,98 MB (aproximadamente la mitad) manteniendo el tokenizador y el calculo en float32. Segun las mediciones del autor, las decisiones del umbral por defecto coinciden con las del modelo original en el 100 % de los casos evaluados (116/116 en el split de test de deepset y 56 muestras benignas en ingles y aleman).
 
-No es un modelo generativo ni un LLM: es un clasificador de texto (text-classification) que emite una probabilidad de etiqueta de inyección. La model card no publica métricas de latencia, memoria pico ni cobertura fuera de los paneles de validación descritos.
+Es relevante porque permite desplegar el escaneo de prompt injection en local con LLM Guard reduciendo a la mitad la descarga del artefacto, sin cambiar la politica de umbral ni el comportamiento observado del clasificador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeBERTa v3 base (transformer encoder), exportado a ONNX |
-| Parametros totales | no disponible (el modelo base DeBERTa v3 base ronda los 184M, dato no confirmado en la informacion proporcionada) |
+| Arquitectura | Transformer encoder (DeBERTa v3 base V2, clasificacion de secuencias) |
+| Parametros totales | no disponible (heredados de DeBERTa v3 base; el autor no declara cifra) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | almacenamiento de pesos en float16 con cast a float32 antes de los operadores; computo en float32 |
-| Idiomas soportados | no disponible (la validacion menciona muestras benignas en ingles y aleman) |
+| Tipos de cuantizacion | Almacenamiento en float16 con cast a float32 antes de los operadores; grafo ONNX |
+| Idiomas soportados | no disponibles (la verificacion del autor cubre muestras en ingles y aleman) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (grafo de 369,98 MB) |
+| Formato de pesos | ONNX (grafo de 369,98 MB); tokenizador incluido |
+| Tamano del repo | 0,4 GB |
+| Modelo base | protectai/deberta-v3-base-prompt-injection-v2 (relacion: quantized) |
+| Pipeline | text-classification |
+| Libreria | onnx |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una exportacion ONNX del clasificador ProtectAI DeBERTa v3 base V2, en la revision concreta que consume LLM Guard (`89b085cd330414d3e7d9dd787870f315957e1e9f`). La unica modificacion respecto al grafo original es el almacenamiento de los pesos grandes en float16 y la insercion de operadores de cast a float32 antes de los operadores originales. El tokenizador se conserva y el calculo se mantiene en float32, por lo que no hay cuantizacion de activaciones ni cambio de precision efectiva en la inferencia.
+El modelo es un derivado del clasificador `protectai/deberta-v3-base-prompt-injection-v2`, basado en la arquitectura DeBERTa v3 (transformer encoder con atencion desenredada y embedding de posiciones relativas) en su variante base. La tarea es clasificacion de texto en dos clases: prompt benigno frente a intento de inyeccion.
 
-No se aportan datos sobre el entrenamiento del modelo base (composicion del dataset, numero de tokens, uso de RLHF o ajuste supervisado); esa informacion corresponde a la model card de ProtectAI, no a este repositorio. La validacion realizada por el autor compara el grafo compacto con el original: coincidencia en las decisiones de umbral sobre 56 muestras benignas de documentacion en ingles y aleman, con una diferencia maxima de 0,00083 en la probabilidad cruda de la etiqueta de inyeccion, y decisiones identicas en las 116 filas del split de test de deepset. Ambos grafos coincidieron con 75 de 116 etiquetas del dataset en el umbral por defecto.
+No se ha realizado ningun reentrenamiento: el autor indica que los unicos cambios en el grafo son el almacenamiento de los pesos grandes en float16 y los operadores de cast a float32 previos a los operadores originales. El tokenizador se conserva y el calculo se mantiene en float32, por lo que la salida numerica es practicamente identica a la del modelo original (diferencia maxima observada de 0,00083 en la probabilidad de la etiqueta de inyeccion sobre 56 muestras benignas). No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF o DPO, ya que corresponden al modelo base de ProtectAI y no se detallan en esta ficha.
 
 ## Capacidades
 
-- Clasificacion binaria de texto orientada a detectar prompt injection en entradas de usuario.
+- Clasificacion binaria de prompts: devuelve una probabilidad de inyeccion y una decision segun el umbral por defecto del escaner de LLM Guard.
+- Deteccion de prompt injection en entradas de usuario antes de enviarlas a un LLM.
 - Integracion directa con el escaner `PromptInjection` de LLM Guard 0.3.16 en modo ONNX.
-- Compatibilidad con el tokenizador y la politica de umbral del modelo original.
-- Inferencia en float32 con pesos almacenados en float16, sin perdida medible en los paneles evaluados.
-- No genera texto, no razona, no ejecuta tool calling ni soporta agentes.
-- No dispone de modo thinking, vision ni audio.
-- Cobertura multilingue no documentada; la validacion solo cubre ingles y aleman en muestras benignas.
+- Ejecucion local con `local_files_only`, sin llamadas a red en tiempo de inferencia.
+- Compatibilidad con Text Embeddings Inference y endpoints compatibles (segun los tags del repo).
+- Capacidades multilingues: no declaradas oficialmente; la verificacion del autor solo cubre ingles y aleman.
+- No soporta generacion de texto, tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Filtrado de entrada en asistentes conversacionales: se coloca como primer escaner del pipeline de LLM Guard para bloquear intentos de manipulacion antes de que lleguen al modelo generativo, con un artefacto de descarga reducida a la mitad.
-- Despliegue en contenedores con cuota de almacenamiento ajustada: el grafo de 369,98 MB frente a 738,56 MB permite incluir el clasificador en imagenes Docker sin penalizar el tamano de la imagen.
-- Arranque en frio en funciones serverless o edge: al reducirse el peso descargado, el tiempo de carga del artefacto disminuye en entornos donde el modelo se instancia bajo demanda.
-- Moderacion de entradas en aplicaciones RAG: se aplica sobre la consulta del usuario antes de recuperar documentos, evitando que instrucciones maliciosas alteren el contexto recuperado.
-- Cumplimiento y auditoria de seguridad: el clasificador registra una probabilidad de inyeccion por peticion, lo que permite construir paneles de riesgo y trazabilidad en produccion.
-- Evaluacion comparativa de pipelines de seguridad: al mantener decisiones identicas al modelo original en el split de deepset, sirve como sustituto directo en pruebas A/B de umbrales y politicas sin reentrenar.
-- Despliegue con Text Embeddings Inference: el repositorio incluye la etiqueta `text-embeddings-inference` y `endpoints_compatible`, lo que facilita servirlo mediante infraestructura compatible con TEI.
+- Filtrado de entrada en un chatbot: ejecutar el escaner de LLM Guard sobre cada mensaje del usuario antes de pasarlo al modelo generativo, bloqueando prompts con probabilidad de inyeccion superior al umbral. El modelo es adecuado porque es el clasificador de referencia de LLM Guard y su decision coincide con la del original.
+- Despliegue en local o en el borde: en entornos con ancho de banda o almacenamiento limitados, la version fp16-storage reduce la descarga de 738,56 MB a 369,98 MB manteniendo las mismas decisiones, lo que facilita distribuir el escaner en contenedores o nodos perifericos.
+- Proteccion de pipelines RAG: escanear las consultas de usuario y, si se desea, los documentos recuperados antes de construir el prompt final, para evitar que instrucciones maliciosas incrustadas en el contexto alteren el comportamiento del LLM.
+- Gateway de API de LLM: colocar el clasificador como paso previo en un proxy que recibe peticiones de multiples aplicaciones y aplicar una politica de umbral uniforme; la compatibilidad con endpoints y TEI simplifica la integracion como servicio.
+- Evaluacion comparativa de defensas: usar el modelo como linea base reproducible (mismas decisiones que el stock en los paneles medidos) al comparar estrategias de mitigacion o umbrales alternativos.
+- Cumplimiento y auditoria en entornos con requisitos de datos: al ejecutarse en local con ONNX Runtime y no requerir salida a servicios externos, encaja en despliegues donde el contenido de los prompts no puede salir de la infraestructura.
+- Pruebas de regresion de seguridad: incluir el escaner en la bateria de tests de una aplicacion para detectar cambios que abran la puerta a inyecciones conocidas, usando el split de deepset como panel de referencia.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Grafo compacto | Grafo original |
-|---|---|---|
-| Tamano del grafo ONNX | 369,98 MB | 738,56 MB |
-| Diferencia maxima en probabilidad de inyeccion (56 muestras benignas EN/DE) | 0,00083 | referencia |
-| Decisiones identicas en split test deepset (116 filas) | si | si |
-| Coincidencia con etiquetas deepset en umbral por defecto | 75/116 | 75/116 |
+Datos declarados por el autor (no verificados por un tercero):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ni metricas de latencia, throughput o memoria pico.
+| Metrica | Valor |
+|---|---|
+| Grafo ONNX (MB) | 369,98 |
+| Grafo ONNX de referencia (MB) | 738,56 |
+| Decisiones que coinciden con las etiquetas de deepset (de 116) | 75/116 |
+| Decisiones que coinciden con el modelo stock (de 116) | 116/116 |
+| Diferencia maxima de probabilidad en 56 muestras benignas (ingles y aleman) | 0,00083 |
+| Coincidencia de umbral en las 56 muestras benignas | 56/56 |
+
+El panel de deepset mide la concordancia con el modelo stock; el solapamiento de ese conjunto con los datos de entrenamiento originales es desconocido. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; al tratarse de un encoder de tamano base con computo en float32, el requisito es modesto y cabe en GPU de consumo, aunque no se aportan cifras.
-- GPU recomendadas: no disponibles; por tamano del modelo, cualquier GPU consumer reciente es suficiente en la practica, sin dato confirmado.
-- Cabe en GPU consumer: si, por el tamano del modelo base, aunque no se documenta VRAM concreta.
-- Opciones de despliegue: ONNX Runtime mediante LLM Guard 0.3.16 (`llm-guard[onnxruntime]`), y potencialmente Text Embeddings Inference por las etiquetas del repositorio.
-- Latencia y throughput: no medidos segun la model card ("latency, peak memory and coverage outside the stated panels remain unmeasured").
+- VRAM estimada para inferencia: no disponible de forma explicita; el grafo ONNX ocupa 369,98 MB en disco y, al ejecutarse en float32, el consumo en memoria es del orden de cientos de MB a algo mas de 1 GB segun el runtime y el tamano de lote.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; el modelo cabe en GPUs consumer como RTX 3060, RTX 4060 o superiores. Tambien puede ejecutarse en CPU con ONNX Runtime.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 2 GB o mas de VRAM.
+- Opciones de despliegue: LLM Guard 0.3.16 con `onnxruntime`, ONNX Runtime directo, Text Embeddings Inference (tag `text-embeddings-inference`) y endpoints compatibles.
+- Latencia y throughput estimados: no disponibles; el autor indica explicitamente que latencia, memoria pico y cobertura fuera de los paneles declarados no se han medido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento en el panel deepset | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| strangelab/deberta-v3-prompt-injection-v2-fp16-storage | no disponible | no disponible | ONNX (369,98 MB) | Apache 2.0 | Pesos en fp16 con cast a fp32; decisiones identicas al original en el split deepset |
-| protectai/deberta-v3-base-prompt-injection-v2 | no disponible | no disponible | safetensors / ONNX (738,56 MB) | Apache 2.0 | Modelo upstream; referencia de calidad y umbral |
-| Otros clasificadores de prompt injection | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| strangelab/deberta-v3-prompt-injection-v2-fp16-storage | no disponible (DeBERTa v3 base) | no disponible | 75/116 etiquetas; 116/116 coincidencia con stock | Apache 2.0 | ONNX, 369,98 MB |
+| protectai/deberta-v3-base-prompt-injection-v2 | no disponible (DeBERTa v3 base) | no disponible | 75/116 etiquetas | Apache 2.0 | ONNX y safetensors, grafo ONNX de 738,56 MB |
+| protectai/deberta-v3-base-prompt-injection (v1) | no disponible (DeBERTa v3 base) | no disponible | no disponible | Apache 2.0 | disponible en Hugging Face |
+
+La unica diferencia medible entre este modelo y el original de ProtectAI es el tamano del grafo ONNX (mitad) con decisiones identicas en los paneles evaluados. No se dispone de datos comparativos frente a otros clasificadores de prompt injection (por ejemplo, modelos basados en Llama Guard o clasificadores propios) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El beneficio medido es unicamente el tamano de descarga; no hay evidencia de mejora en latencia, memoria pico ni precision.
-- La validacion se limita a 56 muestras benignas en ingles y aleman y al split de test de deepset (116 filas); la cobertura fuera de esos paneles es desconocida.
-- La coincidencia con las etiquetas de deepset es de 75/116 en el umbral por defecto, lo que refleja el comportamiento del modelo upstream, no una mejora de este repositorio.
-- El solapamiento del panel deepset con los datos de entrenamiento upstream es desconocido, por lo que las cifras de acuerdo no deben interpretarse como rendimiento absoluto.
-- No se documentan sesgos, comportamiento multilingue ni robustez frente a ataques adversariales.
-- Riesgo de falsos positivos y falsos negativos inherente al clasificador upstream; se recomienda mantener la misma politica de umbral y validacion que con el modelo original.
-- Licencia Apache 2.0, que permite uso comercial; el repositorio incluye la licencia upstream.
-- No es un modelo generativo: no debe usarse para tareas de generacion, razonamiento ni agentes.
+- El beneficio medido es unicamente el tamano de descarga; latencia, memoria pico y cobertura fuera de los paneles declarados no se han medido.
+- La concordancia con las etiquetas de deepset es de 75/116 en el umbral por defecto, lo que indica una tasa de acierto moderada sobre ese conjunto; conviene validar el umbral en el dominio propio.
+- El solapamiento del split de deepset con los datos de entrenamiento originales es desconocido, por lo que la cifra de 75/116 no debe interpretarse como rendimiento generalizable.
+- La verificacion de equivalencia se limita a 116 ejemplos de deepset y 56 muestras benignas en ingles y aleman; no hay garantia de equivalencia fuera de esos paneles.
+- No hay informacion sobre sesgos, idiomas soportados oficialmente ni comportamiento con entradas en castellano.
+- Riesgo de alucinacion no aplica (es un clasificador), pero si el riesgo de falsos negativos en ataques de inyeccion no representados en los datos de entrenamiento.
+- Licencia Apache 2.0: permite uso comercial, pero se debe conservar el aviso de licencia del modelo base de ProtectAI.
+- Es un componente de defensa en profundidad: no sustituye otras capas de seguridad como validacion de salidas, permisos de herramientas o aislamiento del LLM.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/strangelab/deberta-v3-prompt-injection-v2-fp16-storage
-- Modelo base: https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2
-- Revision upstream usada por LLM Guard: https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2/tree/89b085cd330414d3e7d9dd787870f315957e1e9f
-- Dataset de validacion deepset: https://huggingface.co/datasets/deepset/prompt-injections/tree/4f61ecb038e9c3fb77e21034b22511b523772cdd
+- Modelo en Hugging Face: https://huggingface.co/strangelab/deberta-v3-prompt-injection-v2-fp16-storage
+- Model card y mediciones del autor: https://huggingface.co/strangelab/deberta-v3-prompt-injection-v2-fp16-storage/blob/06b1d5b7a52f9c7e88c2987af415fc5c108d424e/README.md
+- Modelo base (ProtectAI): https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2
+- Revision concreta del modelo base usada por LLM Guard: https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2/tree/89b085cd330414d3e7d9dd787870f315957e1e9f
+- Dataset de evaluacion deepset/prompt-injections: https://huggingface.co/datasets/deepset/prompt-injections/tree/4f61ecb038e9c3fb77e21034b22511b523772cdd

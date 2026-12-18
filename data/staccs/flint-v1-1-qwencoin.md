@@ -1,87 +1,85 @@
 # staccs/flint-v1.1-Qwencoin
 
 ## Resumen
+staccs/flint-v1.1-Qwencoin es un checkpoint derivado de RecursiveSI/flint-v1.1, publicado por el usuario staccs en Hugging Face bajo la etiqueta "open bake". El autor lo describe explicitamente como un "bake abierto" y aclara que no es Qwencoin ni Leanify: el circuito que supuestamente debia incorporar no esta probado en los pesos de este commit. La model card funciona mas como una lista de tareas pendientes y una puerta de validacion (gate) que como una ficha de capacidades.
 
-staccs/flint-v1.1-Qwencoin es un checkpoint derivado del modelo base RecursiveSI/flint-v1.1, publicado por el usuario staccs bajo licencia Apache 2.0. Segun la model card, se trata de un "open bake" (un intento de incorporar circuitos ejecutables de verificacion en los pesos del modelo) cuyo estado esta explicitamente marcado como abierto y no validado: el autor retira las afirmaciones de versiones anteriores sobre circuitos SHA-256, QWork/1 y Leanify/1 integrados en los pesos, y declara que ninguna conversion de esta familia ha pasado la puerta de validacion (gate).
+El repositorio ocupa 82,6 GB y contiene pesos en safetensors bfloat16 (74,11 GiB repartidos en 15 ficheros) con 39.785.287.456 parametros totales segun los metadatos del Hub. La familia declarada es FlintForCausalLM (model_type: flint), pero no se documenta arquitectura interna, datos de entrenamiento ni contexto. El propio autor reconoce que no se ha ejecutado una carga completa con el loader estandar y que la fila critica del gate (forward-reads-circuit) falla.
 
-El repositorio contiene unicamente pesos en precision completa (safetensors, bfloat16, 74,11 GiB repartidos en 15 ficheros) y no incluye cuantizaciones GGUF. El modelo declara 39.785.287.456 parametros totales segun los metadatos de safetensors, lo que lo situa en la categoria de aproximadamente 40B parametros, con arquitectura de la familia FlintForCausalLM (model_type: flint). No hay plantilla de chat definida en el upstream ni manifiesto de circuitos en este repositorio.
-
-La relevancia de esta ficha es fundamentalmente critica: el propio autor indica que el checkpoint no ha sido validado mediante carga completa con from_pretrained, que no existen ficheros de conformidad (SHA256-CONFORMANCE.json, LEANIFY-CONFORMANCE.json, NODE-CONFORMANCE.json) y que la fila forward-reads-circuit del gate falla. Cualquier uso en produccion debe considerar el modelo como un experimento de investigacion sin garantias de comportamiento.
+Su relevancia es limitada y de caracter experimental: sirve como ejemplo de publicacion de pesos sin validacion tecnica completa, y advierte a desarrolladores e investigadores de que un repositorio en Hugging Face no garantiza que el modelo funcione ni que las afirmaciones de su model card esten respaldadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FlintForCausalLM (model_type: flint), transformer denso segun metadatos; detalles internos no disponibles |
+| Arquitectura | FlintForCausalLM (model_type: flint); arquitectura interna no disponible |
 | Parametros totales | 39.785.287.456 |
-| Parametros activos | no disponible (no se declara MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ninguna en este repositorio (solo bfloat16) |
+| Tipos de cuantizacion | solo safetensors bfloat16; no hay GGUF ni cuantizaciones en el repositorio |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (terminos upstream preservados) |
-| Formato de pesos | safetensors (bfloat16), 74,11 GiB en 15 ficheros |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bfloat16), 74,11 GiB en 15 ficheros; tamano total del repo 82,6 GB |
 
 ## Arquitectura y entrenamiento
+La model card identifica la familia como FlintForCausalLM (model_type: flint) y menciona que el modelo base es RecursiveSI/flint-v1.1. No se aportan datos sobre el numero de capas, dimensiones, tipo de atencion, composicion del dataset, numero de tokens de entrenamiento ni si se aplico RLHF o DPO. Tampoco se documenta el proceso de "bake" mas alla de referencias a componentes denominados SHA-256, QWork/1 y Leanify/1, cuyo contenido tensorial no se describe ni se verifica.
 
-La model card identifica la familia como FlintForCausalLM (model_type: flint), con un checkpoint upstream en el commit db1fdc0fbffecf3b1df4fa2b0d44b75e5237e469 y un commit de bake 2dc020a7d36e5984fe2ba9fa65543a2bb466fd969aede0db02e09824ef2749b6. El repositorio incluye ademas un fichero separado model-qwencoin-circuits.safetensors que, segun el autor, ningun manifiesto cubre; es decir, no hay evidencia de que esos tensores se ejecuten en el forward pass estandar. La fila forward-reads-circuit del gate figura como fail porque el checkpoint preparado no tiene mapa de pesos.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF, DPO o ajuste fino adicional respecto al modelo base. El autor indica que no se ha modificado el modelo base (modo "card revision (no weights changed)" en cuanto a la revision de la tarjeta), que no hay plantilla de chat upstream y que no existe conversion de esta familia que haya pasado la puerta de validacion. Los intentos de soporte para ROCm, MLX y MPS (TensorFold) estan en pull requests abiertos y, segun la propia card, no se ha generado ningun token desde ningun checkpoint.
+El autor indica que el checkpoint se construyo sin conversion aprobada de esta familia y que no se ha ejecutado una carga completa con el loader estandar (no existe STOCK-LOAD.json). La fila `forward-reads-circuit` del gate figura como fallida porque el checkpoint no contiene un mapa de pesos y "una construccion que no produjo tensores no es un bake". Se menciona tambien un fichero `model-qwencoin-circuits.safetensors` que ningun manifiesto cubre.
 
 ## Capacidades
-
-- Generacion de texto conversacional y de proposito general, heredada del modelo base RecursiveSI/flint-v1.1.
-- Soporte declarado de tool calling mediante la sintaxis nativa qwen_hermes/qwen_hermes_json con el formato `<tool_call>{"name":...,"arguments":...}</tool_call>`, segun la seccion tool-slot de la work list.
-- Objetivo declarado (no validado) de emitir llamadas sha256(hex) y leanify(fragment) en la ranura de herramientas nativa del modelo.
-- Razonamiento multi-paso y uso de agentes: no confirmado; la card no documenta capacidades de agente mas alla del tool calling.
-- Capacidades multilingues: no disponibles.
-- Modo thinking, vision o audio: no disponibles.
-- No se declara soporte de cuantizacion en este repositorio.
+- Generacion de texto: el pipeline declarado es text-generation, pero no hay evidencia de que el checkpoint cargue o genere correctamente.
+- Razonamiento, codigo, matematicas, vision o audio: no disponible; no se documentan capacidades especificas.
+- Tool calling: la model card menciona un "tool slot" nativo con sintaxis qwen_hermes/qwen_hermes_json (`<tool_call>{"name":...,"arguments":...}</tool_call>`), pero el propio autor lo lista como trabajo pendiente (`tool-slot`), no como capacidad operativa.
+- Agentes y razonamiento multi-paso: no disponible.
+- Multilingue: no disponible; los idiomas no estan declarados.
+- Modo thinking: no disponible; no hay plantilla de chat upstream ("Chat template: none upstream").
+- Capacidades especiales declaradas pero no verificadas: ejecucion de SHA-256, QWork/1 y Leanify/1 dentro del modelo; todas figuran como pendientes o fallidas en el gate.
 
 ## Casos de uso
-
-- Investigacion sobre integracion de circuitos verificables en pesos: el repositorio sirve como artefacto de estudio para reproducir la puerta de validacion (gate) descrita en la card y comprobar si el forward pass lee los tensores de circuito.
-- Evaluacion de tool calling en formato qwen_hermes: util para probar si el modelo emite llamadas estructuradas en la ranura nativa, aunque la card no confirma que funcione en este commit.
-- Pruebas de carga con transformers y vLLM en precision completa: escenario de validacion del loader FlintForCausalLM mediante from_pretrained, paso previo imprescindible antes de cualquier uso real.
-- Benchmarking de modelos de ~40B en hardware de 128 GB (por ejemplo, Strix Halo): la card indica que el checkpoint bfloat16 cabe en 128 GB pero no en GPUs de 24 GB ni 36 GB.
-- Analisis de trazabilidad y reproducibilidad de checkpoints: el repositorio documenta commits, hashes y estados de conformidad, lo que lo hace util como caso de estudio de buenas (y malas) practicas de publicacion.
-- Desarrollo de recetas de bake (bake/recipes/flintforcausallm.json): la work list define explicitamente los pasos para cerrar la validacion, lo que permite usarlo como plantilla de trabajo en proyectos de investigacion similares.
-- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni pipelines de agentes, dado que no hay evidencia de validacion del forward pass ni de conformidad de los circuitos.
+- Auditoria de repositorios de modelos: util como caso practico para ensenar a distinguir una model card con afirmaciones no verificadas de un checkpoint realmente validado. El gate publico del autor permite revisar fila por fila que pruebas faltan.
+- Estudio de publicaciones "open bake": permite analizar el patron de repositorios que se publican antes de superar sus propias pruebas de conformidad, con ficheros de conformidad ausentes (SHA256-CONFORMANCE.json, LEANIFY-CONFORMANCE.json, NODE-CONFORMANCE.json).
+- Pruebas de infraestructura de carga: con 74,11 GiB en bfloat16, el checkpoint puede servir para probar pipelines de descarga, verificacion de integridad y carga en nodos con 128 GB de memoria unificada (Strix Halo), aunque no hay evidencia de generacion correcta.
+- Investigacion sobre integracion de kernels en pesos: el trabajo pendiente describe como colocar tensores de circuitos en una ruta residual no enrutada de un MoE, lo que puede interesar a quien estudie tecnicas de "baking" de funciones en modelos.
+- Base para experimentos de tool calling: si se completara el `tool-slot`, el modelo emitiria llamadas en sintaxis qwen_hermes; hoy es solo un objetivo declarado, no una capacidad utilizable.
+- Referencia negativa en formacion: sirve para ilustrar por que no deben desplegarse en produccion checkpoints sin pruebas de carga completas ni resultados de benchmarks.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en bfloat16: aproximadamente 74,33 GiB en total (74,11 GiB de pesos), segun la tabla de la model card.
-- GPU de 24 GB: no cabe en bfloat16.
-- GPU de 36 GB: no cabe en bfloat16.
-- Hardware de 128 GB (por ejemplo, Strix Halo): si cabe, segun la card.
-- GPU recomendadas: no especificadas por el autor; por tamano, serian necesarias configuraciones multi-GPU o GPUs de gran memoria (A100 80 GB, H100 80 GB) para inferencia en precision completa, aunque esto no esta confirmado en la informacion proporcionada.
-- Opciones de despliegue: transformers y vLLM con safetensors. No hay GGUF en el repositorio, por lo que llama.cpp y Ollama no son aplicables sin conversion previa. TensorFold (ROCm, MLX, MPS) esta en pull requests abiertos y sin validar.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 74,33 GiB en bfloat16 (pesos 74,11 GiB mas overhead); no hay versiones cuantizadas en el repositorio.
+- GPU de 24 GB (por ejemplo, RTX 4090): no cabe, segun la propia tabla del autor.
+- GPU de 36 GB: no cabe.
+- Memoria unificada de 128 GB (Strix Halo): el autor indica que si cabe.
+- GPU de datacenter (A100 80 GB, H100 80 GB): no se confirma en la informacion; con 74,33 GiB el margen en 80 GB es muy ajustado y no hay datos de latencia ni throughput.
+- Opciones de despliegue: transformers y vLLM con safetensors, segun la model card. No hay GGUF ni soporte documentado para llama.cpp u Ollama.
+- ROCm, MLX y MPS (TensorFold): anunciados como "coming", con PRs abiertos y sin ningun token generado desde ningun checkpoint.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma familia ni datos de rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Estado documentado | Disponibilidad |
+|---|---|---|---|---|---|
+| staccs/flint-v1.1-Qwencoin | 39,79 B | no disponible | apache-2.0 | Gate con filas pendientes y fallidas; sin carga completa verificada | Hugging Face, safetensors bfloat16 |
+| RecursiveSI/flint-v1.1 (base) | no disponible | no disponible | no disponible | Modelo base declarado; el autor lo referencia como metadatos remotos sin bytes locales para comparar | Hugging Face |
+| Alternativas de ~40 B | no disponible | no disponible | no disponible | No se identifican comparables fiables en la informacion proporcionada | no disponible |
+
+No se dispone de datos suficientes para comparar rendimiento con modelos de la misma categoria; la informacion disponible no incluye benchmarks ni especificaciones de contexto.
 
 ## Limitaciones y advertencias
-
-- El checkpoint no ha sido validado: la carga completa con from_pretrained no se ha ejecutado (fila stock-loader en estado pending) y no existe STOCK-LOAD.json.
-- La fila forward-reads-circuit del gate falla: el checkpoint preparado no tiene mapa de pesos y no hay evidencia de que los tensores de circuito se ejecuten en el forward pass.
-- No existen ficheros de conformidad (SHA256-CONFORMANCE.json, LEANIFY-CONFORMANCE.json, NODE-CONFORMANCE.json), por lo que las afirmaciones sobre circuitos SHA-256, QWork/1 y Leanify/1 estan retiradas para este commit.
-- El fichero model-qwencoin-circuits.safetensors no esta cubierto por ningun manifiesto, lo que impide saber si sus tensores se usan.
-- No hay plantilla de chat upstream, lo que complica el uso conversacional sin definir un formato propio.
-- Sesgos conocidos: no disponibles; al no haber informacion sobre el dataset de entrenamiento, no se pueden evaluar.
-- Riesgo de alucinacion: no evaluado en la informacion disponible.
-- Limitaciones de contexto e idioma: no disponibles.
-- Restricciones de licencia: la licencia es Apache 2.0, pero se preservan los terminos del modelo upstream RecursiveSI/flint-v1.1, incluidas sus restricciones de uso aceptable; conviene revisar dichos terminos antes de un uso comercial.
-- Caveat para produccion: el autor declara explicitamente que "una tarjeta no hace un bake; el forward pass si", por lo que no debe tratarse este repositorio como un modelo listo para produccion.
+- El propio autor declara que el circuito no esta probado en los pesos de este commit y que la fila `forward-reads-circuit` del gate falla.
+- No existe evidencia de que el checkpoint cargue correctamente con el loader estandar (sin STOCK-LOAD.json) ni de que genere texto; no hay plantilla de chat upstream.
+- No hay ficheros de conformidad (SHA256, LEANIFY, NODE) ni manifiesto de circuitos; el fichero `model-qwencoin-circuits.safetensors` no esta cubierto por ningun manifiesto.
+- Las afirmaciones de la model card anterior (circuitos generados, SHA-256 o Leanify en los pesos) estan retiradas para este commit.
+- Riesgo de alucinacion y sesgos: no se han documentado, pero la ausencia de evaluacion impide descartarlos.
+- Idiomas y contexto: no disponibles, lo que impide planificar su uso multilingue o con ventanas largas.
+- Licencia apache-2.0 en el repositorio, con la advertencia del autor de que se preservan los terminos de la licencia upstream, cuyo texto no aparece completo en la informacion disponible.
+- No apto para produccion: no hay benchmarks, no hay pruebas de carga y el tamano en bfloat16 exige hardware de al menos 128 GB de memoria unificada o GPUs de gran capacidad.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/staccs/flint-v1.1-Qwencoin
+- Repositorio en Hugging Face: https://huggingface.co/staccs/flint-v1.1-Qwencoin
 - Modelo base: https://huggingface.co/RecursiveSI/flint-v1.1
-- Pull request TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
-- Pull request TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
-- Pull request TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- Sitio del autor (radio y reproductor): https://fullstacc.fun
+- Reproductor embebido: https://fullstacc.fun/embed
+- Stream: https://fullstacc.fun/stream
+- PRs de TensorFold (ROCm, MLX, MPS): https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
+- Nota: los resultados de busqueda web sobre "STACCS" corresponden a un juego de cartas (BoardGameGeek, sticcy.cc, Amazon) y no guardan relacion con este modelo.

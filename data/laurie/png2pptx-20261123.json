@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "Laurie/png2pptx-20261123",
+  "slug": "laurie-png2pptx-20261123",
+  "author": "Laurie",
+  "url": "https://huggingface.co/Laurie/png2pptx-20261123",
+  "created_at": "2026-11-23T07:18:28.000Z",
+  "updated_at": "2026-12-18T01:58:33.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 45147108638,
+  "storage_human": "45.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Laurie (@mlle_fantazia) - TikTok",
+      "url": "https://www.tiktok.com/@mlle_fantazia",
+      "snippet": "Laurie 🦋 (@mlle_fantazia) sur TikTok |243.8M j'aime.3.8M followers.🦋 Prévention • Fictions • Imagination 🦋 💌 PRO : …"
+    },
+    {
+      "title": "Prénom Laurie (fille) : signification, origine, caractère, sainte, avis",
+      "url": "https://www.journaldesfemmes.fr/prenoms/laurie/prenom-2658",
+      "snippet": "Quelle est la signification du prénom Laurie ? La racine latine laurus dont est issu le prénom Laurie désigne \"le laurier\", un symbole …"
+    },
+    {
+      "title": "Laurie — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Laurie",
+      "snippet": "Utilisation Le prénom Laurie est utilisé surtout en français mais aussi en anglais. Il vient du latin laurus qui signifie « laurier » ou « …"
+    },
+    {
+      "title": "Laurie Gilmore (auteur de Le Pumpkin Spice Café) - Babelio",
+      "url": "https://www.babelio.com/auteur/Laurie-Gilmore/670768",
+      "snippet": "Laurie Gilmore écrit des romances dont l'intrigue se déroule dans des petites villes (small-town romance). Elle est l'auteure de la …"
+    }
+  ]
+}

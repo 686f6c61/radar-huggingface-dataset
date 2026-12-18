@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "bucks-labs/bucks-visual-qa-gemma4-e4b-v0.1",
+  "slug": "bucks-labs-bucks-visual-qa-gemma4-e4b-v0-1",
+  "author": "bucks-labs",
+  "url": "https://huggingface.co/bucks-labs/bucks-visual-qa-gemma4-e4b-v0.1",
+  "created_at": "2026-12-17T18:53:27.000Z",
+  "updated_at": "2026-12-17T21:00:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "gemma4",
+    "visual-qa",
+    "ui-testing",
+    "game-qa",
+    "unsloth",
+    "trl",
+    "dgx-spark",
+    "apache-2.0",
+    "bucks-labs",
+    "image-text-to-text",
+    "base_model:unsloth/gemma-4-E4B-it",
+    "base_model:quantized:unsloth/gemma-4-E4B-it",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7518069290,
+  "parameters_human": "7.52B",
+  "storage_bytes": 22487495582,
+  "storage_human": "22.5 GB",
+  "context_length": 131072,
+  "base_model": "unsloth/gemma-4-E4B-it",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "The Official Site of the Milwaukee Bucks - NBA.com",
+      "url": "https://www.nba.com/bucks/",
+      "snippet": "3 days ago · The official site of the Milwaukee Bucks, featuring news, scores, highlights, schedules, tickets, statistics, photos and video."
+    },
+    {
+      "title": "Bucks de Milwaukee — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Bucks_de_Milwaukee",
+      "snippet": "Les Bucks de Milwaukee (Milwaukee Bucks en anglais, « les cerfs de Milwaukee ») aussi surnommé les « Deers » sont une …"
+    },
+    {
+      "title": "Milwaukee Bucks - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Milwaukee_Bucks",
+      "snippet": "The Milwaukee Bucks are an American professional basketball team based in Milwaukee. The Bucks compete in the National …"
+    },
+    {
+      "title": "Milwaukee Bucks Scores, Stats and Highlights - ESPN",
+      "url": "https://www.espn.com/nba/team/_/name/mil/milwaukee-bucks",
+      "snippet": "Visit ESPN for Milwaukee Bucks live scores, video highlights, and latest news. Find standings and the full 2026-27 season schedule."
+    },
+    {
+      "title": "Milwaukee Bucks Team Info and News | NBA.com",
+      "url": "https://www.nba.com/team/1610612749/bucks",
+      "snippet": "1 day ago · View the Milwaukee Bucks's Official NBA Schedule, Roster & Standings. Watch Milwaukee Bucks's Games with NBA …"
+    }
+  ]
+}

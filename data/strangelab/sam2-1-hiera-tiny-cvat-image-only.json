@@ -46,6 +46,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — CVAT still-image CPU path on 48 COCO validation photos.",
+      "metric": "Weight download (MB)",
+      "value": 125.8
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — CVAT still-image CPU path on 48 COCO validation photos.",
+      "metric": "Click steps with masks identical to stock at every pixel (count out of 197)",
+      "value": 197
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — CVAT still-image CPU path on 48 COCO validation photos.",
+      "metric": "Denominator for click steps with masks identical to stock at every pixel",
+      "value": 197
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — CVAT still-image CPU path on 48 COCO validation photos.",
+      "metric": "Reference Weight download (MB)",
+      "value": 155.9
+    }
+  ],
   "sources": []
 }

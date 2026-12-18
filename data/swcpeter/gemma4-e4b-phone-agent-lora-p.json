@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "swcpeter/gemma4-e4b-phone-agent-lora-p",
+  "slug": "swcpeter-gemma4-e4b-phone-agent-lora-p",
+  "author": "swcpeter",
+  "url": "https://huggingface.co/swcpeter/gemma4-e4b-phone-agent-lora-p",
+  "created_at": "2026-12-17T15:39:37.000Z",
+  "updated_at": "2026-12-17T23:30:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "function-calling",
+    "traditional-chinese",
+    "zh",
+    "base_model:google/gemma-4-E4B-it",
+    "base_model:adapter:google/gemma-4-E4B-it",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 139602808,
+  "storage_human": "140 MB",
+  "context_length": null,
+  "base_model": "google/gemma-4-E4B-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,107 +2,111 @@
 
 ## Resumen
 
-Laya-Multilingual-Q8-mixed-GGUF es una cuantizacion en formato GGUF del modelo base convaiinnovations/laya-multilingual, publicada por el usuario strangelab. No se trata de un modelo generativo, sino de un clasificador de intenciones (intent classification) disenado para enrutamiento multilingue de decisiones, con 321.710.593 parametros totales y un peso de repositorio de 0,3 GB. Su proposito es resolver la clasificacion de intenciones en nueve idiomas (en, es, de, ja, ar, hi, fr, pt, tr) sobre dominios concretos como la programacion de citas, emitiendo una eleccion entre un conjunto cerrado de clases.
+Laya-Multilingual-Q8-mixed-GGUF es una cuantizacion en formato GGUF del modelo convaiinnovations/laya-multilingual, publicada por el usuario strangelab. Se trata de un modelo de clasificacion de texto y enrutamiento de intenciones (intent classification / decision model) multilingue, con 321.710.593 parametros y un unico archivo de pesos de aproximadamente 283 MB en su variante mixta Q8_0 / Q5_K. Su proposito principal es servir como clasificador ligero de decisiones en pipelines de enrutamiento multilingue, ejecutable con llama.cpp y Ollama en hardware de consumo.
 
-La relevancia de esta publicacion radica en su estrategia de cuantizacion mixta: combina capas en Q8_0 con embeddings en Q5_K para reducir el tamano del fichero a 283.138.496 bytes (un 20,7% menos que la version integra en Q8_0, que ocupa 356.866.496 bytes), manteniendo un rendimiento de clasificacion practicamente identico al modelo en F16. Segun los datos declarados por el autor, la version mixta acierta 412 de 810 elecciones de nueve vias, frente a 405 de la version Q8_0 integra y 407 de la F16.
+La relevancia de esta publicacion radica en que ofrece una alternativa cuantizada y compacta (menos de 300 MB) de un modelo de clasificacion multilingue, con evaluaciones declaradas sobre el dataset AmazonScience/massive en nueve idiomas (en, es, de, ja, ar, hi, fr, pt, tr) y nueve intenciones de programacion de citas. El autor compara tres variantes (F16, Q8_0 integrado y mezcla Q8_0/Q5_K) en precision, error de Brier y tamano de archivo, lo que permite evaluar el compromiso entre calidad y huella de memoria.
 
-El modelo se distribuye bajo licencia Apache 2.0 y esta pensado para su uso con llama.cpp (probado con la build b13171 sobre Apple M4). No es un modelo de chat ni de generacion de texto libre: su salida es una decision de clasificacion sobre etiquetas predefinidas, lo que lo hace adecuado para pipelines de enrutamiento de bajo coste y baja latencia.
+El modelo esta pensado para tareas de extraccion y decision estructurada (seleccion entre opciones, clasificacion de accion y objeto), no para generacion libre de texto. Su licencia Apache 2.0 y su compatibilidad con endpoints facilitan su integracion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de clasificacion de intenciones; pesos en formato GGUF para llama.cpp) |
+| Arquitectura | no disponible (modelo base convaiinnovations/laya-multilingual; no se detalla en la informacion proporcionada) |
 | Parametros totales | 321.710.593 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta Q8_0 / Q5_K (embeddings en Q5_K); tambien disponible Q8_0 integra y F16 |
+| Tipos de cuantizacion | GGUF mixto Q8_0 / Q5_K; variantes integradas Q8_0 y F16 |
 | Idiomas soportados | multilingual, en, es, de, ja, ar, hi, fr, pt, tr |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp, Ollama) |
+| Tamano del archivo | 283.138.496 bytes (mixto Q8_0/Q5_K); 356.866.496 bytes (Q8_0 integrado); 658.414.048 bytes (F16 integrado) |
+| Pipeline | text-classification |
+| Modelo base | convaiinnovations/laya-multilingual |
+| Descargas | 370 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base convaiinnovations/laya-multilingual en la informacion proporcionada. Los metadatos indican que se trata de un modelo de clasificacion de texto (pipeline text-classification) con 321.710.593 parametros, orientado a la clasificacion de intenciones y al enrutamiento multilingue de decisiones. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base convaiinnovations/laya-multilingual en la documentacion proporcionada. Los metadatos indican que se trata de un modelo de 321,7 millones de parametros orientado a clasificacion de texto y extraccion de caracteristicas (feature-extraction), con capacidad de decision entre opciones (decision-model) y enrutamiento multilingue. No se especifica si emplea un transformer estandar, una arquitectura MoE u otra variante, ni el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de RLHF o DPO.
 
-La innovacion tecnica destacable de esta publicacion concreta es la cuantizacion mixta: se mantienen los embeddings en Q5_K mientras el resto de capas se integran en Q8_0, logrando un fichero de 283.138.496 bytes frente a los 356.866.496 bytes de la version Q8_0 integra y los 658.414.048 bytes de la F16. Segun los datos del autor, esta mezcla preserva la calidad de clasificacion (412 aciertos de 810 frente a 405 en Q8_0 y 407 en F16) y coincide con la version integra en 783 de 810 elecciones (Q8_0) y 778 de 810 (F16). El modelo se evaluo con llama.cpp build b13171 sobre un Apple M4.
+La innovacion destacable de esta publicacion concreta es la cuantizacion mixta Q8_0 / Q5_K, que reduce el archivo a 283 MB frente a los 357 MB del Q8_0 integrado y los 658 MB del F16, manteniendo un rendimiento declarado muy cercano. El autor evalua el modelo con llama.cpp b13171 sobre Apple M4, lo que indica que el objetivo de despliegue es la inferencia local en hardware de consumo.
 
 ## Capacidades
 
-- Clasificacion de intenciones multilingue sobre un conjunto cerrado de clases (nueve intenciones de programacion de citas en las evaluaciones declaradas).
-- Enrutamiento de decisiones (decision-model) para seleccionar una accion entre varias opciones.
-- Soporte de nueve idiomas: ingles, espanol, aleman, japones, arabe, hindi, frances, portugues y turco.
-- Extraccion de caracteristicas (tag feature-extraction en los metadatos del Hub).
-- Clasificacion de pares de preguntas y de atributos concretos (objeto y accion) segun las metricas declaradas.
-- Inferencia de baja latencia mediante llama.cpp (mediana de 23,79 ms por pregunta simple en la configuracion mixta sobre Apple M4).
-- No es un modelo generativo: no produce texto libre ni soporta tool calling, agentes o razonamiento multi-paso.
+- Clasificacion de texto multilingue en nueve idiomas (en, es, de, ja, ar, hi, fr, pt, tr).
+- Enrutamiento de intenciones (intent classification) y seleccion entre opciones (decision model).
+- Extraccion de caracteristicas (feature-extraction) y probabilidades por clase, evaluadas mediante el error de Brier.
+- Clasificacion de acciones y objetos en tareas estructuradas (metricas action y object reportadas).
+- Ejecucion local mediante llama.cpp y Ollama, con compatibilidad de endpoints.
+- No se indica soporte de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
+- No es un modelo generativo de texto libre; su uso previsto es la clasificacion y la decision.
 
 ## Casos de uso
 
-- Enrutamiento de intenciones en asistentes de voz o chat: el modelo clasifica la peticion del usuario en una de las nueve intenciones de programacion y deriva la conversacion al flujo correspondiente, con latencias de decenas de milisegundos.
-- Clasificacion de tickets de soporte multilingue: permite etiquetar solicitudes entrantes en nueve idiomas sin desplegar un modelo por idioma, reduciendo el coste de infraestructura.
-- Preprocesado en pipelines de agentes: actua como primer clasificador que decide que herramienta o subflujo activar antes de invocar un LLM generativo, abaratando el coste total.
-- Moderacion y triaje de formularios: clasifica el proposito de un mensaje de usuario en aplicaciones de reservas, agenda o atencion al cliente.
-- Despliegue en dispositivos de borde: con 283 MB en la version mixta, cabe en moviles, Raspberry Pi o portatiles sin GPU dedicada mediante llama.cpp.
-- Investigacion en eficiencia de cuantizacion: sirve como caso de estudio de cuantizacion mixta (Q8_0 + Q5_K) para comparar perdida de calidad frente a tamano de fichero.
-- Enrutamiento de bajo coste en produccion: al no requerir GPU de gama alta, puede ejecutarse en CPU con throughput suficiente para clasificacion por lotes.
+- Enrutamiento de intenciones en asistentes conversacionales: el modelo clasifica la intencion del usuario entre un conjunto predefinido (por ejemplo, nueve intenciones de programacion de citas) en nueve idiomas, con una latencia mediana declarada de 23,79 ms por pregunta en Apple M4, lo que lo hace apto para decisiones en linea.
+- Clasificacion multilingue en atencion al cliente: permite despachar tickets o consultas a la cola adecuada segun el idioma y la intencion detectada, sin necesidad de modelos generativos de mayor tamano.
+- Extraccion estructurada de campos (objeto y accion): en formularios o dialogos, el modelo selecciona la accion y el objeto relevantes con metricas declaradas de acierto de accion y objeto, util para prellenar campos de un sistema de reservas.
+- Filtrado previo en pipelines de RAG o busqueda: al ser un modelo de 283 MB, puede actuar como primera etapa de clasificacion para decidir que subconjunto de documentos o herramientas consultar.
+- Despliegue en dispositivos de borde: su tamano reducido y su formato GGUF permiten ejecutarlo en portatiles y equipos con Apple Silicon o GPUs de consumo, sin depender de la nube.
+- Evaluacion de calidad de cuantizaciones: el propio autor lo emplea para comparar F16, Q8_0 y la mezcla Q8_0/Q5_K en precision y error de Brier, util para equipos que necesitan decidir el compromiso entre tamano y exactitud.
+- Moderacion o etiquetado por lotes: clasificacion de grandes volumenes de texto en varios idiomas con un coste de memoria bajo.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados) sobre el dataset AmazonScience/massive, con llama.cpp b13171 en Apple M4. Las metricas "correct" indican aciertos sobre el total de elecciones; Brier es el error cuadratico medio de probabilidad sumada.
+Los siguientes resultados son los declarados por el autor en el model-index de la model card (no verificados). Se evaluan sobre AmazonScience/massive, con llama.cpp b13171 en Apple M4.
 
-| Prueba | Metrica | Mixta Q8_0/Q5_K | Q8_0 integra | F16 integra |
+| Conjunto | Metrica | Mezcla Q8_0/Q5_K | Q8_0 integrado | F16 integrado |
 |---|---|---|---|---|
-| Seis locales iniciales, 9 intenciones | Aciertos / 810 | 412 | 405 | 407 |
-| Seis locales iniciales, 9 intenciones | Brier | 0,641787 | 0,642681 | 0,640865 |
-| Seis locales iniciales, 9 intenciones | Bytes del fichero | 283.138.496 | 356.866.496 | 658.414.048 |
-| Tres locales de confirmacion, 9 intenciones | Aciertos / 405 | 224 | 223 | 226 |
-| Tres locales de confirmacion, 9 intenciones | Brier | 0,584504 | 0,582428 | 0,576497 |
-| Primeros 135 IDs compartidos, 9 locales | Eleccion simple correcta / 1215 | 636 | 628 | no disponible |
-| Primeros 135 IDs compartidos, 9 locales | Ambos pares correctos / 1215 | 773 | 776 | no disponible |
-| Primeros 135 IDs compartidos, 9 locales | Atributo (objeto) correcto / 1215 | 1030 | 1034 | no disponible |
-| Primeros 135 IDs compartidos, 9 locales | Accion correcta / 1215 | 911 | 909 | no disponible |
-| Primeros 135 IDs compartidos, 9 locales | Mediana ms pregunta simple | 23,79 | 23,66 | no disponible |
-| Primeros 135 IDs compartidos, 9 locales | Mediana ms par de preguntas | 33,64 | 35,12 | no disponible |
-| 54 IDs compartidos adicionales, 9 locales | Eleccion simple correcta / 486 | 235 | 236 | no disponible |
-| 54 IDs compartidos adicionales, 9 locales | Ambos pares correctos / 486 | 284 | 284 | no disponible |
-| 54 IDs compartidos adicionales, 9 locales | Atributo (objeto) correcto / 486 | 416 | 413 | no disponible |
-| 54 IDs compartidos adicionales, 9 locales | Accion correcta / 486 | 328 | 331 | no disponible |
-| 54 IDs compartidos adicionales, 9 locales | Mediana ms pregunta simple | 25,3 | 25,2 | no disponible |
-| 54 IDs compartidos adicionales, 9 locales | Mediana ms par de preguntas | 34,39 | 34,13 | no disponible |
-| Coincidencia mixta vs Q8_0 integra | Elecciones coincidentes / 810 | 783 | — | — |
-| Coincidencia mixta vs F16 integra | Elecciones coincidentes / 810 | 778 | — | — |
+| Seis locales iniciales, nueve intenciones (810 casos) | Aciertos | 412 | 405 | 407 |
+| Seis locales iniciales, nueve intenciones (810 casos) | Error de Brier | 0,641787 | 0,642681 | 0,640865 |
+| Seis locales iniciales, nueve intenciones | Tamano (bytes) | 283.138.496 | 356.866.496 | 658.414.048 |
+| Tres locales de confirmacion, nueve intenciones (405 casos) | Aciertos | 224 | 223 | 226 |
+| Tres locales de confirmacion, nueve intenciones (405 casos) | Error de Brier | 0,584504 | 0,582428 | 0,576497 |
+| Primeros 135 IDs compartidos en nueve locales (1215 casos) | Eleccion unica correcta | 636 | 628 | no disponible |
+| Primeros 135 IDs compartidos en nueve locales (1215 casos) | Ambas elecciones correctas | 773 | 776 | no disponible |
+| Primeros 135 IDs compartidos en nueve locales (1215 casos) | Feature correcto | 1030 | 1034 | no disponible |
+| Primeros 135 IDs compartidos en nueve locales (1215 casos) | Accion correcta | 911 | 909 | no disponible |
+| Primeros 135 IDs compartidos en nueve locales (1215 casos) | Latencia mediana, pregunta unica (ms) | 23,79 | 23,66 | no disponible |
+| Primeros 135 IDs compartidos en nueve locales (1215 casos) | Latencia mediana, par de preguntas (ms) | 33,64 | 35,12 | no disponible |
+| 54 IDs adicionales compartidos en nueve locales (486 casos) | Eleccion unica correcta | 235 | 236 | no disponible |
+| 54 IDs adicionales compartidos en nueve locales (486 casos) | Ambas elecciones correctas | 284 | 284 | no disponible |
+| 54 IDs adicionales compartidos en nueve locales (486 casos) | Feature correcto | 416 | 413 | no disponible |
+| 54 IDs adicionales compartidos en nueve locales (486 casos) | Accion correcta | 328 | 331 | no disponible |
+| 54 IDs adicionales compartidos en nueve locales (486 casos) | Latencia mediana, pregunta unica (ms) | 25,3 | 25,2 | no disponible |
+| 54 IDs adicionales compartidos en nueve locales (486 casos) | Latencia mediana, par de preguntas (ms) | 34,39 | 34,13 | no disponible |
+
+Ademas, el autor declara coincidencia entre variantes: 783 de 810 elecciones coinciden entre la mezcla y el Q8_0 integrado, y 778 de 810 entre la mezcla y el F16 en el primer conjunto; 391 de 405 y 388 de 405 en el conjunto de confirmacion. No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; por el tamano del fichero (283 MB en la version mixta, 357 MB en Q8_0, 658 MB en F16), la inferencia cabe holgadamente en cualquier GPU consumer con 2 GB o mas de VRAM.
-- GPU recomendadas: no se especifican; el autor evaluo sobre Apple M4 (CPU/GPU integrada). Cualquier GPU moderna (RTX 3060 en adelante) o incluso CPU es suficiente.
-- Cabe en GPU consumer: si, en practicamente cualquier tarjeta actual e incluso en dispositivos de borde.
-- Opciones de despliegue: llama.cpp (build b13171 o superior, segun la evaluacion del autor); tambien es compatible con Ollama y otros runners basados en GGUF.
-- Latencia y throughput estimados: mediana de 23,79 ms por pregunta simple y 33,64 ms por par de preguntas en la version mixta sobre Apple M4 (datos del autor).
+- VRAM estimada para inferencia: inferior a 1 GB en todas las variantes (283 MB para la mezcla Q8_0/Q5_K, 357 MB para Q8_0, 658 MB para F16), mas el overhead del runtime de llama.cpp.
+- GPU recomendadas: no se especifican; el autor evalua en Apple M4 (Apple Silicon). Por tamano, cabe en cualquier GPU de consumo con al menos 1 GB de VRAM libre, incluidas GTX 1650, RTX 3060, RTX 4090, asi como en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna y en CPU.
+- Opciones de despliegue: llama.cpp (probado con b13171), Ollama (mencionado en la model card, con una evaluacion en Ollama 0.40.22 sobre Apple M4), y endpoints compatibles.
+- Latencia y throughput estimados: latencia mediana declarada de 23,79 ms (mezcla) y 23,66 ms (Q8_0) por pregunta unica, y 33,64 ms / 35,12 ms por par de preguntas en Apple M4. No se proporciona throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
-|---|---|---|---|---|---|
-| Laya-Multilingual-Q8-mixed-GGUF | 321.710.593 | no disponible | GGUF mixto Q8_0/Q5_K | apache-2.0 | Version mixta de 283 MB, 412/810 aciertos declarados |
-| convaiinnovations/laya-multilingual (base) | 321.710.593 | no disponible | safetensors (no confirmado) | no disponible | Modelo original sin cuantizar |
-| Version Q8_0 integra del mismo modelo | 321.710.593 | no disponible | GGUF Q8_0 | apache-2.0 | 357 MB, 405/810 aciertos declarados |
-| Version F16 integra del mismo modelo | 321.710.593 | no disponible | GGUF F16 | apache-2.0 | 658 MB, 407/810 aciertos declarados |
+No se dispone de datos de modelos comparables en la informacion proporcionada. La model card solo compara las tres variantes del propio modelo (F16, Q8_0 integrado y mezcla Q8_0/Q5_K), cuyos datos figuran en la seccion de benchmarks.
 
-No se dispone de informacion sobre modelos alternativos de la misma categoria (clasificacion de intenciones multilingue cuantizada) en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento declarado |
+|---|---|---|---|---|---|
+| Laya-Multilingual-Q8-mixed-GGUF | 321.710.593 | no disponible | apache-2.0 | GGUF mixto Q8_0/Q5_K | 412/810 aciertos en massive (seis locales) |
+| Laya-Multilingual Q8_0 integrado | 321.710.593 | no disponible | apache-2.0 | GGUF Q8_0 | 405/810 aciertos en massive (seis locales) |
+| Laya-Multilingual F16 integrado | 321.710.593 | no disponible | apache-2.0 | GGUF F16 | 407/810 aciertos en massive (seis locales) |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de clasificacion cerrada: no genera texto libre, no soporta tool calling ni razonamiento multi-paso; su uso esta limitado a etiquetar entre clases predefinidas.
-- Rendimiento modesto en la tarea evaluada: 412 aciertos de 810 (aproximadamente el 50,9%) en la prueba principal de nueve vias, lo que indica que la tarea es dificil y que el modelo no es fiable para decisiones criticas sin supervision.
-- Metricas no verificadas: todos los resultados del model-index estan marcados como `verified: false`; no han sido validados de forma independiente.
-- Sesgos desconocidos: no se documenta la composicion del dataset de entrenamiento ni posibles sesgos por idioma o dominio.
-- Riesgo de alucinacion: al ser un clasificador, el riesgo se traduce en asignaciones erroneas de clase con alta confianza; el Brier de 0,64 sugiere una calibracion mejorable.
-- Cobertura de idiomas limitada a los nueve declarados; no se garantiza comportamiento en otros idiomas.
-- Longitud de contexto no documentada: no se especifica el maximo de tokens de entrada.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar la licencia del modelo base convaiinnovations/laya-multilingual, que no se detalla en la informacion disponible.
-- Repositorio sin descargas ni likes (0/0) y creado en 2026-12-14: sin validacion de la comunidad.
+- Los resultados de benchmarks son declarados por el autor y estan marcados como no verificados; deben tratarse como indicativos.
+- El modelo esta orientado a clasificacion y decision estructurada, no a generacion de texto libre; usarlo fuera de ese ambito puede dar resultados degradados.
+- No se dispone de informacion sobre sesgos conocidos, composicion del dataset de entrenamiento ni evaluaciones de robustez fuera de AmazonScience/massive.
+- La longitud de contexto no esta documentada, lo que limita el diseno de entradas largas.
+- El rendimiento se ha medido en Apple M4 con llama.cpp b13171; la latencia en otras plataformas puede variar.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base convaiinnovations/laya-multilingual debe verificarse por si impone condiciones adicionales.
+- El modelo tiene 370 descargas y 0 likes en el momento de la consulta, por lo que su adopcion y validacion comunitaria son limitadas.
+- Riesgo de alucinacion: al ser un clasificador, el riesgo se manifiesta como clasificaciones erroneas o probabilidades mal calibradas (error de Brier declarado en torno a 0,58-0,64 en los conjuntos evaluados), no como texto inventado.
 
 ## Enlaces
 
@@ -110,3 +114,4 @@ No se dispone de informacion sobre modelos alternativos de la misma categoria (c
 - Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual
 - Dataset de evaluacion: https://huggingface.co/datasets/AmazonScience/massive
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com

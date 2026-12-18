@@ -50,5 +50,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Standard, private, or shared channels in Microsoft Teams",
+      "url": "https://support.microsoft.com/en-us/teams/teams-channels/standard-private-or-shared-channels-in-microsoft-teams",
+      "snippet": "Only team owners can create shared channels, and only shared channel owners can add members or share the channel with a …"
+    }
+  ]
 }

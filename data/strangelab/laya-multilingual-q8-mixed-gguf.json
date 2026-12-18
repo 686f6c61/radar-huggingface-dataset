@@ -327,6 +327,42 @@
       "dataset": "54 additional shared IDs in nine locales, nine scheduling intents, llama.cpp b13171, Apple M4",
       "metric": "Integrated Q8_0 both questions median milliseconds on 486",
       "value": 34.13
+    },
+    {
+      "task": null,
+      "dataset": "Ollama 0.40.22 on Apple M4, same 54 additional IDs in nine locales, nine intents",
+      "metric": "Mixed GGUF single question correct out of 486",
+      "value": 235
+    },
+    {
+      "task": null,
+      "dataset": "Ollama 0.40.22 on Apple M4, same 54 additional IDs in nine locales, nine intents",
+      "metric": "Mixed GGUF feature and action both correct out of 486",
+      "value": 283
+    },
+    {
+      "task": null,
+      "dataset": "Ollama 0.40.22 on Apple M4, same 54 additional IDs in nine locales, nine intents",
+      "metric": "Native multilingual BF16 single question correct out of 486",
+      "value": 241
+    },
+    {
+      "task": null,
+      "dataset": "Ollama 0.40.22 on Apple M4, same 54 additional IDs in nine locales, nine intents",
+      "metric": "Native multilingual BF16 feature and action both correct out of 486",
+      "value": 287
+    },
+    {
+      "task": null,
+      "dataset": "Ollama 0.40.22 on Apple M4, same 54 additional IDs in nine locales, nine intents",
+      "metric": "Mixed GGUF both choices matching llama.cpp b13171 out of 486",
+      "value": 485
+    },
+    {
+      "task": null,
+      "dataset": "Ollama 0.40.22 on Apple M4, same 54 additional IDs in nine locales, nine intents",
+      "metric": "Native multilingual BF16 model file in bytes",
+      "value": 658414976
     }
   ],
   "sources": []

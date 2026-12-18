@@ -2,20 +2,20 @@
 
 ## Resumen
 
-`acoyfellow/spore-leakguard` es un clasificador de texto basado en `answerdotai/ModernBERT-base` (un encoder transformer de ~149,6 millones de parámetros) afinado para detectar fugas de información en artefactos de desarrollo: diffs, pull requests y documentación. Su tarea es asignar cada fragmento de texto a una de cuatro clases de riesgo: contenido público seguro, información interna de baja criticidad, fugas operativas o de telemetría, y secretos o datos personales de clientes.
+`acoyfellow/spore-leakguard` (también referido como `leakguard`) es un clasificador de texto basado en `answerdotai/ModernBERT-base` afinado por el usuario acoyfellow para detectar fugas de información en código, documentación y pull requests de proyectos open source. El modelo resuelve un problema concreto de seguridad en agentes y pipelines de publicación: distinguir entre contenido público seguro, información interna blanda, telemetría o datos operativos y secretos o datos personales de clientes.
 
-El modelo está pensado para integrarse en flujos de seguridad de agentes y automatizaciones (el autor lo etiqueta con `agent-safety` y `cloudflare`), de modo que un pipeline pueda bloquear o revisar publicaciones antes de que salgan a un repositorio público. Se entrenó sobre grupos contrafactuales emparejados, con separación estricta por `group_id` para evitar fugas entre particiones, y se calibró con un fichero de calibración que reporta umbrales para tasas de falsos positivos del 1 % y del 0,1 %.
+La propuesta es relevante porque los flujos automatizados de agentes (por ejemplo, agentes que abren PRs o publican artefactos) pueden filtrar sin querer identificadores internos, tokens o PII. El modelo ofrece una capa de clasificación rápida (15,8 ms p50 en Apple Silicon MPS) con cuatro clases mutuamente excluyentes y umbrales de calibración publicados para operar a tasas de falsos positivos estrictas (1 % y 0,1 %).
 
-Es relevante porque propone un enfoque ligero (encoder, no un LLM generativo) para una tarea de moderación de seguridad concreta, con latencias de milisegundos y licencia MIT, lo que facilita su despliegue en entornos con recursos limitados. No obstante, el propio autor advierte de que se trata de un checkpoint v0.1 entrenado con datos sintéticos y generados por Workers AI, por lo que sus métricas de evaluación deben interpretarse con cautela antes de usarlo como control de producción.
+Se trata de un checkpoint v0.1 entrenado sobre un conjunto pequeño de documentos contrafactuales emparejados (1.236 documentos en total), por lo que su utilidad principal es como señal rápida y plomería de calibración, no como barrera de producción sin ampliación con tráfico real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), fine-tuned desde `answerdotai/ModernBERT-base` |
+| Arquitectura | ModernBERT (encoder transformer) para clasificación de secuencias |
 | Parametros totales | 149.607.940 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada; el ejemplo de uso trunca a `max_length=256` |
+| Longitud de contexto | no disponible en la información proporcionada (el ejemplo de uso trunca a 256 tokens) |
 | Tipos de cuantizacion | no disponible (pesos almacenados en fp16) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
@@ -23,77 +23,78 @@ Es relevante porque propone un enfoque ligero (encoder, no un LLM generativo) pa
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de `answerdotai/ModernBERT-base`, un encoder transformer de 149,6 millones de parámetros. La tarea es clasificación de secuencias con cuatro etiquetas: `public_safe` (id 0), `soft_internal` (id 1), `op_telemetry_leak` (id 2) y `secret_pii` (id 3). El checkpoint se almacena en `safetensors` en precisión fp16 y ocupa aproximadamente 289 MB, con un repositorio de 0,3 GB.
+El modelo parte de `answerdotai/ModernBERT-base`, un encoder de la familia ModernBERT con aproximadamente 149,6 millones de parámetros, y se adapta como cabeza de clasificación de secuencias (`AutoModelForSequenceClassification`) con cuatro etiquetas: `public_safe`, `soft_internal`, `op_telemetry_leak` y `secret_pii`. Los pesos se almacenan en `safetensors` en precisión fp16, con un tamaño de repositorio de 0,3 GB.
 
-El entrenamiento se realizó sobre 1.236 documentos contrafactuales emparejados (893 de entrenamiento, 170 de validación y 173 de test), generados con datos sintéticos y aumentados mediante Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`). La partición se hizo estrictamente por `group_id` contrafactual, con comprobación de solapamientos: `exact_overlaps=0`, `group_overlaps=0` y `near_dup_overlaps=0`. El autor reporta además una calibración con temperatura de 1,4383 y un umbral de 0,771384995509372 para las tasas de falsos positivos evaluadas. No se detalla en la información disponible si hubo fases de RLHF, DPO u otras técnicas de alineación, ni la composición exacta del corpus más allá de la descripción de los cuatro tipos de contenido.
+El entrenamiento se realizó sobre 1.236 documentos contrafactuales emparejados (893 de entrenamiento, 170 de validación y 173 de test), generados con aumentación mediante Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`). La partición se hizo estrictamente por `group_id` contrafactual, con comprobaciones de solapamiento verificadas: `exact_overlaps=0`, `group_overlaps=0` y `near_dup_overlaps=0`. El autor publica además una temperatura de calibración de 1,4383 y un umbral calibrado de 0,771384995509372 para los puntos de operación a 1 % y 0,1 % de FPR. No se documenta el uso de RLHF, DPO ni otras técnicas de alineación, ni el número total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Clasificación de texto en cuatro clases de riesgo de fuga de información: público seguro, interno suave, fuga operativa/telemetría y secretos/datos personales.
-- Detección de contenido sensible en diffs, pull requests y documentación técnica.
-- Identificación de marcadores concretos por clase: nombres en clave internos, flags no publicados, handles de empleados, URLs internas, trace IDs, métricas privadas, claves de API, tokens bearer, claves privadas y PII de clientes.
-- Salida con distribución de probabilidad por clase (logits + softmax), apta para umbralización configurable.
-- Calibración incluida para operar a tasas de falsos positivos del 1 % y del 0,1 %.
-- No es un modelo generativo: no soporta tool calling, function calling, razonamiento multi-paso ni agentes.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Clasificación de texto en cuatro clases: público seguro, interno blando, fuga operativa/telemetría y secreto/PII.
+- Detección de secretos y credenciales: claves de API, tokens bearer, claves privadas.
+- Detección de PII y datos de clientes en logs o artefactos.
+- Detección de identificadores internos: IDs de cuenta, URLs internas, trace IDs y métricas privadas de producción.
+- Detección de información interna blanda: nombres en clave, flags no publicados, handles de empleados y procesos de wiki interna.
+- Clasificación de diffs, pull requests y documentación (según la model card).
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes; es un modelo exclusivamente discriminativo.
 
 ## Casos de uso
 
-- Revisión previa a publicación en GitHub: integrar el clasificador como paso de un workflow de CI que puntúe el texto de cada PR o diff antes del merge o de hacer público un repositorio, bloqueando automáticamente los que caigan en `op_telemetry_leak` o `secret_pii`.
-- Puerta de seguridad en agentes de código: usar el modelo como filtro entre la salida de un agente que genera parches o documentación y el repositorio remoto, aprovechando su latencia de ~15,8 ms por muestra en Apple Silicon MPS para no penalizar el bucle del agente.
-- Escaneo de documentación interna antes de publicarla: clasificar páginas de wiki o README que mencionan nombres en clave, flags no liberados o procesos internos (`soft_internal`) para decidir si requieren redacción o aprobación humana.
-- Detección de secretos en logs y trazas: aplicar el modelo sobre fragmentos de logs donde puedan aparecer claves de API, tokens bearer o claves privadas, usando el umbral calibrado a 1 % o 0,1 % de FPR según la tolerancia del entorno.
-- Auditoría de telemetría y métricas: identificar textos que expongan IDs de cuentas internas, URLs privadas o métricas de producción antes de compartirlos con terceros o en informes públicos.
-- Moderación de contenido en plataformas de colaboración: filtrar comentarios, issues o descripciones enviadas por usuarios que puedan contener PII de clientes, con revisión humana posterior para los casos en la zona gris.
-- Clasificación por lotes en pipelines de compliance: procesar grandes volúmenes de artefactos de texto con un encoder de 149,6 M de parámetros, viable en CPU o en GPU consumer, para generar informes de exposición de datos.
+- Puerta de pre-publicación en repositorios open source: antes de fusionar o publicar un PR, el clasificador etiqueta el texto del diff y bloquea automáticamente los casos `secret_pii` u `op_telemetry_leak`, aprovechando su baja latencia (15,8 ms p50) para inspeccionar cada cambio en el pipeline de CI.
+- Filtrado de artefactos generados por agentes: cuando un agente autónomo redacta documentación o abre issues, se pasa el texto por el modelo para evitar que se filtren nombres en clave o handles internos antes de hacerlo público.
+- Saneado de logs y trazas antes de compartirlos con terceros o en soporte: el modelo identifica `op_telemetry_leak` (trace IDs, URLs internas, métricas de producción) para enmascarar o retener esos campos.
+- Revisión de documentación técnica antes de publicarla en una wiki pública: detecta referencias a procesos internos o flags no liberados (`soft_internal`) que deberían eliminarse.
+- Auditoría retrospectiva de repositorios y releases: se ejecuta el clasificador sobre el histórico de PRs y notas de versión para localizar posibles fugas ya publicadas y priorizar su rotación o retirada.
+- Telemetría de seguridad en pipelines de datos: como clasificador rápido y calibrado, sirve para etiquetar muestras en un flujo de moderación o DLP y alimentar alertas con umbrales ajustados a 1 % o 0,1 % de FPR.
+- Señal auxiliar en sistemas de DLP para texto de desarrolladores: integrado como primer filtro antes de un revisor humano o de un modelo mayor, reduce el volumen que llega a etapas más costosas.
 
 ## Benchmarks y rendimiento
 
+Los únicos datos publicados en la información disponible son los de la evaluación propia del autor sobre el conjunto de test retenido:
+
 | Metrica | Valor |
 |---|---|
-| Tamano del dataset | 1236 documentos contrafactuales (train=893, val=170, test=173) |
-| Solapamientos exactos / de grupo / casi duplicados | 0 / 0 / 0 |
-| Macro-F1 en test reservado | 1.0000 |
-| Accuracy en test reservado | 1.0000 |
-| TPR calibrado @ 1% FPR | 1.0000 (umbral 0.771384995509372) |
-| TPR calibrado @ 0.1% FPR | 1.0000 (umbral 0.771384995509372) |
-| Temperatura de calibracion | 1.4383 |
-| Latencia p50 por muestra (Apple Silicon MPS) | 15.8 ms |
+| Macro-F1 (test retenido) | 1,0000 |
+| Accuracy (test retenido) | 1,0000 |
+| TPR @ 1 % FPR (calibrado) | 1,0000 |
+| TPR @ 0,1 % FPR (calibrado) | 1,0000 |
+| Umbral calibrado | 0,771384995509372 |
+| Temperatura | 1,4383 |
+| Latencia p50 por muestra (Apple Silicon MPS) | 15,8 ms |
 | Presets escritos a mano no vistos | 6/6 coincidencia exacta |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible; las métricas anteriores proceden del conjunto de test propio del autor y de su receta de calibración.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los valores perfectos deben interpretarse con cautela: el conjunto de test tiene 173 documentos y procede del mismo proceso de generación contrafactual que el entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~0,3 GB en fp16 para los pesos; con activaciones y overhead de PyTorch, el consumo real ronda 0,5–1 GB según el tamaño de lote y la longitud de secuencia.
-- GPU recomendadas: cualquier GPU con al menos 1–2 GB de VRAM libre; el modelo cabe holgadamente en RTX 3060, RTX 4090, A100, H100 y similares. También es viable en CPU.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer moderna, e incluso en Apple Silicon vía MPS (el autor reporta 15,8 ms p50 por muestra en MPS).
-- Opciones de despliegue: `transformers` con `AutoModelForSequenceClassification` (ejemplo oficial de la model card); exportación a ONNX o TorchScript para servir con FastAPI o Triton; conversión a GGUF para llama.cpp si se requiere despliegue en CPU, aunque no se documenta en la información disponible.
-- Latencia y throughput estimados: 15,8 ms p50 por muestra en Apple Silicon MPS según el autor; no se reportan cifras de throughput ni latencias en GPU dedicada.
+- VRAM estimada para inferencia: aproximadamente 0,3 GB en fp16 para los pesos, más overhead de activaciones y tokenizador; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; el autor reporta latencia en Apple Silicon MPS. No se especifican modelos de GPU concretos (A100, H100, RTX 4090) en la información disponible.
+- Cabe en GPU consumer: sí, en todas las gamas actuales (por ejemplo, RTX 3060 o superiores) y en CPU para volúmenes moderados.
+- Opciones de despliegue: al ser un modelo de `transformers` con pesos `safetensors`, es compatible con el stack estándar de Hugging Face (`AutoTokenizer` y `AutoModelForSequenceClassification`). No se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI; al ser un encoder de clasificación, las opciones habituales serían inferencia con `transformers`, TorchServe o un servidor de clasificación propio.
+- Latencia y throughput estimados: latencia p50 de 15,8 ms por muestra en Apple Silicon MPS según el autor; no se publica throughput ni latencia en GPU dedicada.
 
 ## Comparativa con modelos similares
 
+No se dispone de comparativas publicadas frente a otros clasificadores de fugas de información en la información proporcionada. Como referencia estructural, el modelo comparte base con `answerdotai/ModernBERT-base` (misma arquitectura y ~149,6 M de parámetros), pero no se han publicado métricas comparativas frente a alternativas de la misma tarea.
+
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `acoyfellow/spore-leakguard` | 149,6 M | no disponible (ejemplo a 256 tokens) | Clasificacion de fugas en 4 clases | MIT | Hugging Face |
-| `answerdotai/ModernBERT-base` (modelo base) | ~149,6 M | 8.192 tokens (según el modelo base) | Encoder general, sin cabeza de clasificación | Apache 2.0 | Hugging Face |
-| Clasificadores de secretos tipo `gitleaks` / reglas regex | no aplica (no es ML) | no aplica | Deteccion de secretos por patrones | MIT / Apache 2.0 | GitHub |
-
-No se dispone en la información proporcionada de comparativas con otros clasificadores ML de fugas de información. Frente al modelo base, `spore-leakguard` añade una cabeza de clasificación de cuatro clases específica del dominio; frente a herramientas basadas en regex como `gitleaks`, aporta capacidad de detectar fugas semánticas (nombres en clave, URLs internas, telemetría) que los patrones fijos no capturan, a cambio de requerir un modelo entrenado y calibración.
+| acoyfellow/spore-leakguard | 149,6 M | no disponible | Clasificación de fugas en 4 clases | MIT | Hugging Face |
+| answerdotai/ModernBERT-base | ~149,6 M | no disponible | Encoder base (no clasificador específico) | no disponible en la información | Hugging Face |
+| Alternativas de clasificación de secretos/PII | no disponible | no disponible | Detección de secretos/PII | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El propio autor califica el checkpoint como v0.1, entrenado sobre datos sintéticos y generados por Workers AI (~1,2k–1,5k documentos), por lo que las métricas perfectas en test no deben extrapolarse a tráfico real.
-- Para uso en producción con exigencia de 0,1 % de FPR, el autor recomienda ampliar con tráfico real específico del dominio y recalibrar `calibration.json` sobre al menos 2.000 ejemplos de validación limpios.
-- Riesgo de alucinación: al ser un clasificador, no genera texto, pero puede producir falsos positivos o falsos negativos en textos fuera de la distribución de entrenamiento (por ejemplo, idiomas distintos del inglés o jerga interna no vista).
-- Idiomas soportados: no disponibles en la información proporcionada; no hay garantía de rendimiento fuera del inglés.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Restricciones de licencia: MIT, permite uso comercial y modificación con atribución; no obstante, el modelo base `answerdotai/ModernBERT-base` tiene su propia licencia (Apache 2.0 según la información pública del modelo base) que conviene verificar.
-- Longitud de contexto: no documentada para este fine-tune; el ejemplo oficial trunca a 256 tokens, por lo que textos más largos pueden perder información relevante.
-- En producción conviene combinarlo con reglas deterministas (regex para claves y tokens) y revisión humana para los casos en zona gris, dado el tamaño reducido del conjunto de evaluación.
+- Checkpoint v0.1 entrenado sobre un conjunto pequeño (1.236 documentos) y sintético o generado con Workers AI; el propio autor advierte que no debe usarse como barrera de producción a 0,1 % de FPR sin ampliar con tráfico real de dominio y recalibrar `calibration.json` sobre al menos 2.000 ejemplos de validación limpios.
+- Riesgo de sobreajuste al estilo de los documentos contrafactuales: los resultados perfectos en test (173 documentos) no garantizan generalización a texto real de repositorios.
+- Riesgo de alucinación no aplica como tal (es un clasificador), pero sí de falsos positivos y falsos negativos en textos fuera de distribución.
+- Idiomas soportados no documentados; no hay garantía de comportamiento en castellano u otros idiomas distintos del inglés.
+- Longitud de contexto no documentada; el ejemplo de uso trunca a 256 tokens, por lo que textos más largos pueden perder señal.
+- Sesgos conocidos no documentados; al depender de datos generados sintéticamente, puede heredar sesgos de ese generador.
+- Licencia MIT: permite uso comercial y modificación, pero no incluye garantías; el autor no ofrece soporte ni mantenimiento comprometido.
+- No se documentan limitaciones específicas de despliegue ni requisitos de seguridad adicionales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/acoyfellow/spore-leakguard
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

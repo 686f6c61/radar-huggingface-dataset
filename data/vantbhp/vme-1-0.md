@@ -2,119 +2,98 @@
 
 ## Resumen
 
-VME-1.0 (Vietnamese Multimodal Education 1.0) es un ajuste fino del modelo base `google/gemma-4-12B` desarrollado por Van Le (`vantbhp`, investigador independiente) y orientado a educación K-12 en vietnamita. La innovación principal no está en el dataset sino en la arquitectura: el autor reconvierte el transformer plano de Gemma-4-12B en un transformer con bucle (looped transformer) con estructura 12-24-12, donde el bloque central de 24 capas puede ejecutarse una o dos veces según una compuerta de profundidad adaptativa. El resultado es un modelo multimodal (hereda la codificación sin encoder de Gemma-4) con 12 000 millones de parámetros efectivos que reutiliza cómputo en lugar de añadir pesos.
+VME-1.0 (Vietnamese Multimodal Education 1.0) es un modelo derivado de `google/gemma-4-12B` (en su variante Base, no instruct) desarrollado por el investigador independiente Van Le (`vantbhp`). El modelo transforma el transformer estándar de Gemma-4 en una arquitectura "looped" de tres segmentos: un preludio de 12 capas (L0-L11), un núcleo recurrente de 24 capas (L12-L35) que puede ejecutarse en una o dos pasadas, y una coda de 12 capas (L36-L47). Está orientado a educación multimodal en vietnamita, con soporte secundario de inglés.
 
-El modelo se distribuye en cuatro variantes de empaquetado: BF16 completa (22,31 GB), NF4 de 4 bits (7,19 GB), una mezcla QAT de 16 GB (10,19 GB) y una variante con caché KV TurboQuant de 3 bits. El autor reporta experimentos en una RTX PRO 6000 Blackwell de 96 GB y afirma que la variante NF4 cabe en GPUs de consumo como la RTX 3060 de 12 GB o la RTX 4060 de 8 GB. La licencia es la Gemma Terms of Use para los pesos derivados, con los arneses de entrenamiento y cuantización bajo Apache-2.0.
+La relevancia del modelo radica en su enfoque de eficiencia computacional: introduce un Adaptive Depth Gate que enruta aproximadamente el 27,5 % de las consultas a una segunda pasada del núcleo recurrente, junto con una caché KV cuantizada TurboQuant de 3 bits y un aislamiento específico de la caché KV entre pasadas para evitar colapso por repetición autoregresiva. Todo ello está empaquetado para ejecutarse en GPUs de consumo de 16 GB (RTX 5060, RTX 4060 Ti) o en una Google Colab T4 gratuita.
 
-Es relevante ahora porque combina tres tendencias activas: transformers con bucle para ganar profundidad efectiva sin multiplicar parámetros, cuantización consciente de topología para desplegar modelos de 12B en GPUs de consumo, y compresión de caché KV (TurboQuant) para contextos largos. No obstante, el modelo tiene cero descargas y cero likes en Hugging Face en el momento de redactar esta ficha, y todos los resultados provienen del propio autor sin validación independiente.
+El repositorio ocupa 42,6 GB e incluye checkpoints en bf16, 4-bit NF4 y una variante mixta QAT de 16 GB, además de un repositorio GGUF separado para llama.cpp, Ollama y LM Studio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con bucle (12-24-12): preludio de 12 capas, núcleo recurrente de 24 capas (1 o 2 pasadas) y coda de 12 capas; puerta residual con inicialización a cero |
-| Parametros totales | 12 000 millones (heredados de Gemma-4-12B; el bucle no añade parámetros) |
-| Parametros activos | No aplica (no es MoE; el cómputo efectivo varía con la profundidad adaptativa) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | BF16, NF4 de 4 bits, mezcla QAT de 16 GB (núcleo y cola en 8 bits, pasada 1 en 4 bits), caché KV TurboQuant de 3 bits |
+| Arquitectura | Looped transformer multimodal sobre Gemma-4 (12-24-12: preludio, núcleo recurrente, coda) |
+| Parametros totales | 12B (heredados de google/gemma-4-12B; no se detalla recuento tras el upcycling) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 262 144 tokens (configuración verificada en llama-server con caché KV compartida) |
+| Tipos de cuantizacion | bf16, 4-bit NF4, mixed-16gb-qat, GGUF Q8_0/Q4_K_M, caché KV TurboQuant 3-bit y q8_0/q4_0 |
 | Idiomas soportados | Vietnamita (vi) e inglés (en) |
-| Licencia | Gemma Terms of Use para los pesos; Apache-2.0 para código, arneses y datasets |
-| Formato de pesos | safetensors (repo de 42,6 GB con cuatro subdirectorios de variantes) |
+| Licencia | Gemma Terms of Use para los pesos derivados; Apache-2.0 para código, harnesses, TurboQuant KV y datasets |
+| Formato de pesos | safetensors (en subcarpetas `vme-1.0-bf16/`, `vme-1.0-4bit-nf4/`, `vme-1.0-mixed-16gb-qat/`) y GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de `google/gemma-4-12B` en su variante estrictamente Base (el autor insiste en que nunca usó la versión `-it`). Sobre esa base se define una estructura en tres tramos: un preludio de 12 capas, un núcleo recurrente de 24 capas que puede ejecutarse una o dos veces, y una coda de 12 capas. La conexión entre pasadas usa una puerta residual con inicialización a cero, de modo que en el paso 0 la salida es matemáticamente idéntica a la del modelo base (el autor reporta `abs_loss_diff = 0.0` y `max_logit_abs_diff = 0.0`). Para evitar el colapso por repetición en generación autorregresiva, el núcleo mantiene cachés KV separadas para la pasada 1 y la pasada 2 (`_vme_pass1_core_cache`). Una compuerta de profundidad adaptativa en la etapa 4 decide qué consultas pasan a la segunda pasada: según el autor, el 27,5 % de las consultas, con un umbral de 0,002045 y una retención del 100 % en la pasada 2.
+VME-1.0 parte del modelo base `google/gemma-4-12B`, un modelo multimodal sin encoder separado (encoder-free), y lo convierte en un transformer con recurrencia en profundidad. La estructura divide las 48 capas en tres bloques: preludio (L0-L11), núcleo recurrente (L12-L35, ejecutable en una o dos pasadas) y coda (L36-L47). La segunda pasada del núcleo se controla mediante una puerta residual con inicialización a cero (`h_2 = h_1 + tanh(alpha) * (Core(RMSNorm_loop(h_1)) - h_1)`), verificada con identidad matemática exacta en el paso 0 (`abs_loss_diff = 0.0`, `max_logit_abs_diff = 0.0`). El Adaptive Depth Gate enruta el 27,5 % de las consultas a la segunda pasada con un umbral de 0,002045.
 
-El entrenamiento se organiza en cuatro etapas: SFT, DPO (que el autor llama Core-RPO), RFT con GRPO (Core-GRPO) y una etapa final con la compuerta de profundidad calibrada. Los datasets citados son `vantbhp/VME-1.0-STEM-Socratic-VN`, `vantbhp/vn-sovereignty-eval`, `ura-hcmut/Vietnamese-MATH`, `hllj/vi_gsm8k` y `vilm/OpenOrca-Viet`. No se especifica el número de tokens de entrenamiento ni la composición exacta del corpus. La innovación técnica destacable es la caché KV TurboQuant, que combina rotación de Hadamard aleatorizada, cuantización Gaussiana Lloyd-Max y un sketch de signo QJL de 1 bit; el autor mide una compresión de 5,175× (de 164,39 MB a 31,76 MB) sobre las 48 capas más la caché aislada de la pasada 1 del núcleo.
+Una innovación destacable es el aislamiento de la caché KV del núcleo entre la pasada 1 y la pasada 2 (`_vme_pass1_core_cache`), que evita el colapso por repetición autoregresiva (verificado con `step0_max_diff = 0.0000` y `top1_match = True`). Además, incorpora una caché KV cuantizada TurboQuant de 3 bits basada en rotación de Hadamard aleatorizada, orientada a reducir el consumo de memoria en GPUs de 16 GB.
+
+Los datasets utilizados incluyen `vantbhp/VME-1.0-STEM-Socratic-VN`, `vantbhp/vn-sovereignty-eval`, `ura-hcmut/Vietnamese-MATH`, `hllj/vi_gsm8k` y `vilm/OpenOrca-Viet`. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en vietnamita e inglés, con foco declarado en educación K-12.
-- Capacidades multimodales heredadas de Gemma-4 (el autor describe el modelo base como "encoder-free multimodal"); no se detalla qué modalidades concretas conserva tras el ajuste.
-- Razonamiento matemático y resolución de problemas STEM, con datasets específicos de matemáticas vietnamitas y GSM8K traducido.
-- Modo de profundidad adaptativa: las consultas que superan el umbral se procesan con dos pasadas del núcleo, lo que en la práctica equivale a un modo de razonamiento extendido interno.
-- Estilo socrático en las respuestas educativas, según el dataset `VME-1.0-STEM-Socratic-VN`.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; la profundidad adaptativa es un mecanismo interno, no un framework de agentes.
-- Capacidades multilingües limitadas a vietnamita e inglés; el autor reporta cero fugas de caracteres CJK en las evaluaciones.
+- Generación de texto en vietnamita e inglés, con orientación educativa (STEM, matemáticas, razonamiento socrático).
+- Razonamiento matemático de varios pasos, respaldado por datasets como Vietnamese-MATH y vi_gsm8k.
+- Capacidades multimodales heredadas de Gemma-4 (el modelo base es multimodal; se incluye `mmproj-VME-1.0-bf16.gguf` para llama.cpp).
+- Ejecución en modo de profundidad adaptativa: el Adaptive Depth Gate decide dinámicamente si una consulta requiere una o dos pasadas del núcleo recurrente.
+- Soporte de plantillas de chat: formato nativo VME (`vme_prompt.jinja`) y ChatML (`chatml.jinja`, requiere stop string `<|im_end|>`).
+- Servidor compatible con OpenAI (`/v1/chat/completions`) mediante `scripts.serve_vme_openai`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el modo de profundidad adaptativa está orientado a razonamiento.
 
 ## Casos de uso
 
-- Tutoría de matemáticas y STEM en vietnamita: el modelo se entrenó con `ura-hcmut/Vietnamese-MATH` y `hllj/vi_gsm8k`, y el estilo socrático del dataset SFT lo hace adecuado para guiar al alumno paso a paso en lugar de dar la respuesta directa.
-- Preparación de exámenes de secundaria en Vietnam: el ajuste sobre el currículo GDPT-2018 (etiqueta `gdpt-2018`) permite generar ejercicios y explicaciones alineados con el programa oficial.
-- Despliegue en aulas con hardware modesto: la variante NF4 de 7,15 GB de VRAM cabe en una RTX 3060 de 12 GB o una RTX 4060 de 8 GB, lo que permite montar un asistente educativo local sin depender de la nube.
-- Servicio de inferencia con contexto largo: la caché KV TurboQuant de 3 bits reduce la memoria de caché 5,175×, útil para conversaciones multi-turno o documentos largos en servidores con VRAM limitada.
-- Investigación sobre transformers con bucle: el código de `modeling_gemma4_loop.py` y la puerta residual con inicialización a cero sirven como referencia reproducible para experimentar con profundidad recurrente sobre modelos abiertos.
-- Evaluación de soberanía lingüística: el dataset `vn-sovereignty-eval` y la métrica de fugas CJK permiten medir si un modelo mantiene el vietnamita sin contaminación de otros idiomas asiáticos en producción.
-- Generación de material didáctico bilingüe vi/en: el soporte de ambos idiomas permite producir glosarios y explicaciones paralelas para estudiantes que aprenden inglés técnico.
+- Tutoría STEM en vietnamita: el modelo está entrenado sobre datasets educativos vietnamitas (STEM-Socratic-VN, Vietnamese-MATH) y puede gestionar explicaciones paso a paso de problemas matemáticos, aprovechando el modo de profundidad adaptativa para consultas complejas.
+- Atención al cliente en vietnamita: con una ventana de contexto de hasta 262 144 tokens y 12 slots concurrentes en 16 GB de VRAM, puede mantener conversaciones multi-turno largas con historial extenso.
+- Generación de código y asistencia técnica en inglés: al heredar el conocimiento de Gemma-4-12B y soportar ChatML, puede integrarse en pipelines de desarrollo, aunque no se documenta soporte explícito de tool calling.
+- Evaluación educativa automatizada: el dataset `vn-sovereignty-eval` sugiere capacidad para evaluar respuestas en contexto vietnamita; el modelo puede usarse para corregir y puntuar ejercicios.
+- Despliegue en entornos con recursos limitados: las variantes GGUF Q4_K_M (12 GB) y mixed-16GB-QAT (16 GB) permiten ejecutar el modelo en RTX 4060, RTX 5060 o Colab T4 gratuita, con throughput de 249-404 tok/s agregados según configuración.
+- Procesamiento multimodal educativo: al conservar la naturaleza multimodal de Gemma-4 y el proyector `mmproj`, puede analizar imágenes en contextos educativos (diagramas, figuras matemáticas), aunque la información disponible no detalla las capacidades de visión específicas.
+- Servidor API de bajo coste: el script `serve_vme_openai` expone un endpoint compatible con OpenAI en el puerto 8000, adecuado para prototipado e integración en aplicaciones existentes.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en una NVIDIA RTX PRO 6000 Blackwell de 96 GB. No hay validación independiente.
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Etapa / checkpoint | alpha | tridm/VMLU (P1 / P2) | anvo25/vmmu (P1 / P2) | STEM held-out (P1) | vn-sovereignty-eval | Fugas CJK |
-|---|---|---|---|---|---|---|
-| Stage 0: gemma-4-12B | 0,0000 | 62,5 % / 62,5 % | 21,0 % / 21,0 % | — | 60,0 % | 0 |
-| Stage 1: VME-1.0-SFT | 0,0223 | 64,5 % / 65,0 % | 34,0 % / 35,0 % | 6,7 % | 70,0 % | 0 |
-| Stage 2: VME-1.0-DPO | 0,0223 | 64,0 % / 63,0 % | 30,0 % / 33,0 % | 20,0 % | 90,0 % | 0 |
-| Stage 3: VME-1.0-RFT | 0,0981 | 64,5 % / 64,0 % | 32,0 % / 30,0 % | 53,3 % | 100,0 % | 0 |
-| Stage 4: VME-1.0-Final | 0,0450 | 64,5 % / 64,5 % | 32,0 % / 28,0 % | 20,0 % (384 tok) | 100,0 % | 0 |
-
-Ablación de cuantización y TurboQuant:
-
-| Variante | VRAM | Disco | VMLU (P1 / P2) | VMMU (P1 / P2) | vn-sovereignty-eval | Caché KV |
-|---|---|---|---|---|---|---|
-| BF16 | 22,28 GB | 22,31 GB | 64,5 % / 64,5 % | 32,0 % / 28,0 % | 100,0 % | 164,39 MB |
-| Mixed-16GB-PTQ | 10,11 GB | — | 64,0 % / 64,5 % | 30,0 % / 30,0 % | — | BF16 |
-| Mixed-16GB-QAT | 10,23 GB | 10,19 GB | 63,5 % / 62,5 % | 27,0 % / 29,0 % | 90,0 % | BF16 |
-| Mixed-16GB-QAT + TurboQuant-3bit | 10,23 GB | — | 63,5 % / 62,5 % | 27,0 % / 29,0 % | — | 31,76 MB (5,175×) |
-| All-4bit-NF4 | 7,15 GB | 7,19 GB | 61,0 % / 60,5 % | 27,0 % / 31,0 % | 70,0 % | BF16 |
+La model card únicamente reporta métricas de verificación interna de la arquitectura: `abs_loss_diff = 0.0`, `max_logit_abs_diff = 0.0`, `alpha_step0_grad_norm = 0.1953125`, `step0_max_diff = 0.0000`, `top1_match = True`, umbral del gate `0.002045`, retención de pass-2 del 100 % y enrutamiento del 27,5 % de consultas a la segunda pasada. También se reportan métricas de rendimiento en inferencia: 249 tok/s agregados con 12 slots y 262K de KV compartida (15,5 GB VRAM), 377 tok/s con 32 slots (15,3 GB VRAM) y 404 tok/s con Q4_K_M y 24 slots (14,7 GB VRAM).
 
 ## Requisitos de hardware
 
-- VRAM para BF16: 22,28 GB en inferencia; requiere GPU profesional o de gama alta (A100 40 GB, H100, RTX PRO 6000, RTX 4090 24 GB justo al límite).
-- VRAM para mezcla QAT de 16 GB: 10,23 GB; encaja en RTX 4080, RTX 4070 Ti Super, RTX 3080 Ti y similares.
-- VRAM para NF4 de 4 bits: 7,15 GB (pico de 7,21 GB); cabe en RTX 3060 12 GB y RTX 4060 8 GB según el autor.
-- Caché KV: 164,39 MB en BF16, reducible a 31,76 MB con TurboQuant de 3 bits.
-- Opciones de despliegue: el repo incluye `modeling_gemma4_loop.py` y `turboquant_kv_cache.py`, lo que sugiere carga con `transformers` y pesos safetensors; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La segunda pasada del núcleo duplica el cómputo en el 27,5 % de las consultas, según la compuerta adaptativa.
+- VRAM estimada para inferencia: ~7,15 GB en 4-bit NF4; ~10,23 GB en mixed-16gb-qat; ~22,28 GB en bf16.
+- GPU recomendadas: RTX 5060 Ti 16GB, RTX 4060 Ti 16GB, Google Colab T4 16GB; para bf16 se requiere una GPU de 24 GB o superior (no especificada en la información).
+- Cabe en GPU de consumo: sí, en RTX 4060/5060 de 16 GB con cuantización 4-bit o GGUF Q4_K_M (12 GB); también en RTX 4060 de 12 GB con Q4_K_M.
+- Opciones de despliegue: llama.cpp / llama-server, Ollama, LM Studio (vía repositorio GGUF), transformers >= 5.0.0 con bitsandbytes, y servidor OpenAI-compatible propio (`scripts.serve_vme_openai`).
+- Latencia y throughput: 249 tok/s agregados (12 slots, mixed-16GB-QAT, Q8_0/Q4_K_M, 15,5 GB VRAM); 377 tok/s (32 slots, KV q4_0, 15,3 GB VRAM); 404 tok/s (24 slots, Q4_K_M, 14,7 GB VRAM). No se reporta latencia por token individual.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VME-1.0 | 12B (12-24-12 con bucle) | no disponible | Educación K-12 en vietnamita, multimodal | Gemma Terms of Use | Hugging Face, repo de 42,6 GB |
-| google/gemma-4-12B | 12B | no disponible | Modelo base multimodal generalista | Gemma Terms of Use | Hugging Face (oficial) |
-| Qwen2.5-14B | 14B | 32 768 tokens (versión estándar) | LLM generalista multilingüe | Apache-2.0 (mayoría de variantes) | Hugging Face, amplio ecosistema |
-| Llama 3.1 8B | 8B | 128 000 tokens | LLM generalista multilingüe | Llama 3.1 Community License | Hugging Face, amplio ecosistema |
+| VME-1.0 | 12B | 262 144 | Looped transformer multimodal (Gemma-4) | Gemma Terms of Use | Hugging Face (safetensors + GGUF) |
+| google/gemma-4-12B | 12B | No disponible | Transformer multimodal encoder-free | Gemma Terms of Use | Hugging Face |
+| Alternativas de 12B en vietnamita | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación con Qwen2.5-14B y Llama 3.1 8B es orientativa: no hay benchmarks comunes publicados para VME-1.0 frente a esos modelos, y el soporte de vietnamita de VME-1.0 está específicamente ajustado mientras que los generalistas lo cubren de forma parcial. La ventaja diferencial de VME-1.0 es la combinación de bucle con cuantización para 16 GB y caché KV comprimida; su desventaja es la ausencia de validación externa y de ecosistema de despliegue.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de VME-1.0 con alternativas de la misma categoría. La comparación con `google/gemma-4-12B` es estructural (modelo base), no de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Todos los benchmarks proceden del autor; no hay evaluación independiente ni reproducción por terceros.
-- El modelo tiene cero descargas y cero likes en Hugging Face, lo que indica que no ha sido probado por la comunidad.
-- El rendimiento en STEM held-out es inestable entre etapas: 53,3 % en Stage 3 frente a 20,0 % en Stage 4, lo que sugiere que la calibración final de la compuerta de profundidad degradó esa métrica.
-- El contexto máximo no está documentado; no se puede asumir la ventana de Gemma-4 sin verificación.
-- Idiomas limitados a vietnamita e inglés; el uso en castellano no está soportado ni evaluado.
-- La licencia Gemma Terms of Use impone restricciones de uso comercial y de redistribución que deben revisarse antes de producción.
-- La segunda pasada del núcleo duplica el cómputo en una fracción de consultas, lo que introduce latencia variable difícil de presupuestar.
-- El autor describe el modelo base como "encoder-free multimodal", pero no detalla qué capacidades de visión sobreviven al ajuste ni cómo se activan.
-- La cuantización NF4 reduce la métrica de soberanía lingüística del 100 % al 70 %, un descenso de 30 puntos que puede afectar a la calidad del vietnamita en producción.
-- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, lo que limita las opciones de despliegue escalable.
+- Sesgos conocidos: no se documentan en la información disponible; al derivar de Gemma-4 y entrenarse con datasets vietnamitas específicos, puede heredar sesgos del modelo base y de los datasets.
+- Riesgo de alucinación: no se reporta evaluación específica; el modelo está orientado a educación, donde la precisión factual es crítica, por lo que se recomienda validación humana en producción.
+- Limitaciones de contexto o idioma: solo se declaran vietnamita e inglés; el rendimiento en otros idiomas no está documentado. El contexto máximo verificado es de 262 144 tokens en configuración específica de llama-server.
+- Restricciones de licencia: los pesos derivados están sujetos a Gemma Terms of Use, que imponen restricciones de uso comercial y obligaciones de atribución; el código y los datasets son Apache-2.0.
+- Caveat de plantilla de chat: el GGUF no incluye `chat_template` embebido; con ChatML es obligatorio pasar `-r "<|im_end|>"` como stop string, ya que `<|im_end|>` son 6 tokens ordinarios de Gemma y no `<eos>`.
+- Caveat de ejecución: llama-server estándar ejecuta VME-1.0 en modo de una sola pasada de 48 capas; para la ejecución completa de 2 pasadas de 72 capas con Adaptive Depth Gate y TurboQuant 3-bit es necesario usar el loader de 16 GB del repositorio GitHub.
+- Los checkpoints están en subcarpetas; es obligatorio especificar `subfolder=...` en transformers.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- No se documenta soporte de tool calling ni de agentes multi-paso, lo que limita su uso en pipelines agénticos sin trabajo adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vantbhp/VME-1.0
-- Repositorio de código: https://github.com/vantbhp/VME-1.0
-- DOI en Zenodo: https://doi.org/10.5281/zenodo.24903721
-- Colección en Hugging Face: https://huggingface.co/collections/vantbhp/vme-10-6b15b750bc9b1f1290e1ac14
+- Hugging Face: https://huggingface.co/vantbhp/VME-1.0
+- Repositorio GGUF: https://huggingface.co/vantbhp/VME-1.0-GGUF
+- Código y loader 16GB (GitHub): https://github.com/vantbhp/VME-1.0
+- Notebook Colab T4 16GB: https://colab.research.google.com/github/vantbhp/VME-1.0/blob/main/notebooks/vme1_quickstart_colab_t4_16gb.ipynb
+- Colección HF: https://huggingface.co/collections/vantbhp/vme-10-6b15b750bc9b1f1290e1ac14
 - Portal de investigación: https://vantbhp.github.io
+- DOI Zenodo: https://doi.org/10.5281/zenodo.24903721
 - ORCID del autor: https://orcid.org/0009-0005-3514-106X
-- Términos de la licencia Gemma: https://ai.google.dev/gemma/terms
-- Modelo base: https://huggingface.co/google/gemma-4-12B
-- Dataset STEM socrático: https://huggingface.co/datasets/vantbhp/VME-1.0-STEM-Socratic-VN
-- Dataset de soberanía lingüística: https://huggingface.co/datasets/vantbhp/vn-sovereignty-eval
-- Dataset de matemáticas vietnamitas: https://huggingface.co/datasets/ura-hcmut/Vietnamese-MATH
-- Dataset GSM8K vietnamita: https://huggingface.co/datasets/hllj/vi_gsm8k
-- Dataset OpenOrca-Viet: https://huggingface.co/datasets/vilm/OpenOrca-Viet
+- Términos de uso de Gemma: https://ai.google.dev/gemma/terms

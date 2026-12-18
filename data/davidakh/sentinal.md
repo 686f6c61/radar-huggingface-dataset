@@ -2,51 +2,55 @@
 
 ## Resumen
 
-Sentinal es un modelo de clasificación de texto de 5,2 millones de parámetros desarrollado por David Akhmedbayev (DavidAkh) que supervisa comandos de terminal de larga duración y determina si su estado actual es Healthy, Failing o Stuck, además de estimar un ETA aproximado. Está diseñado para leer únicamente los últimos 1.024 bytes de salida junto con tres métricas temporales (tiempo transcurrido, duración cubierta por la salida reciente y tiempo desde la última salida nueva), lo que lo hace lo bastante pequeño para comprobar cada panel de terminal activo cada segundo en un portátil.
+Sentinal es un modelo de clasificación de texto de 5,2 millones de parámetros desarrollado por David Akhmedbayev (DavidAkh) que monitoriza la salida de comandos de terminal de larga duración y predice su estado actual: sano (Healthy), fallando (Failing) o atascado (Stuck), junto con una estimación aproximada del tiempo restante (ETA). Está diseñado para ejecutarse en local, con una latencia de unos 10,5 ms por comprobación en una Apple M2 Max, lo que permite evaluar cada panel de terminal activo cada segundo en un portátil.
 
-El modelo emplea una arquitectura transformer a nivel de byte con 6 bloques, anchura 256, 4 cabezas de atención y MLP de 1.024, con embeddings posicionales aprendidos y una ventana de 1.024 bytes. Se entrenó en dos fases: preentrenamiento con enmascaramiento de bytes sobre 6,5 millones de ventanas de terminal extraídas de trayectorias de agentes en Nemotron-Terminal-Corpus y SWE-ZERO-12M, y ajuste fino sobre unas 140.000 ejecuciones de GitHub Actions del dataset GHALogs.
+El modelo aborda un problema concreto de los flujos de trabajo de CI/CD y de los agentes que ejecutan comandos: detectar pronto que un build o una instalación está fallando o bloqueado sin recurrir a búsquedas de palabras clave, que generan falsos positivos. Es relevante porque combina un tamaño muy reducido (5,2M parámetros) con una ventana de 1.024 bytes y tres señales temporales (tiempo transcurrido, ventana de salida reciente y tiempo desde la última salida), lo que lo hace viable para monitorización continua en el propio dispositivo.
 
-Su relevancia radica en que aborda un problema práctico de los flujos de CI y de los agentes autónomos que ejecutan comandos: detectar fallos y bloqueos en tiempo real sin depender de búsquedas de palabras clave, que generan falsos positivos. Al ser un modelo on-device de 5,2M de parámetros, puede ejecutarse localmente sin enviar datos a servicios externos.
+La arquitectura es un transformer byte-level de 6 bloques con anchura 256, entrenado en dos fases: preentrenamiento enmascarado de bytes sobre 6,5 millones de ventanas de terminal procedentes de trayectorias de agentes, y ajuste fino sobre unas 140.000 ejecuciones de GitHub Actions. La licencia es CC BY-SA 4.0, heredada del conjunto de datos de ajuste fino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer a nivel de byte, 6 bloques, anchura 256, 4 cabezas, MLP 1.024, pre-LayerNorm |
-| Parametros totales | 5,2 millones |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1.024 bytes UTF-8 de salida de terminal |
+| Arquitectura | Transformer byte-level (6 bloques, anchura 256, 4 cabezas, MLP 1024, pre-LayerNorm) |
+| Parametros totales | 5.194.500 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1.024 bytes (ventana de salida UTF-8) |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Ingles (en) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | Safetensors (libreria PyTorch; entrenado con MLX) |
+| Formato de pesos | PyTorch / safetensors |
+| Entrada adicional | Tres escalares float: elapsed, span, gap |
+| Salidas | Probs [B, 3] (healthy, failing, stuck) y eta_seconds [B] |
+| Libreria | PyTorch (entrenado con MLX) |
+| Pipeline | text-classification |
 
 ## Arquitectura y entrenamiento
 
-Sentinal es un transformer a nivel de byte con vocabulario de 256 bytes más padding, embeddings posicionales aprendidos y una ventana fija de 1.024 bytes. La representación de entrada combina un mean pooling y la última posición con una proyección de log(1 + elapsed, span, gap), es decir, de las tres variables temporales. Sobre esa representación se montan dos cabezas: un clasificador de tres clases (healthy, failing, stuck) y un regresor log-ETA.
+Sentinal es un transformer byte-level con vocabulario de 256 bytes más padding y embeddings posicionales aprendidos sobre una ventana fija de 1.024 bytes. Consta de 6 bloques transformer con anchura 256, 4 cabezas de atención, MLP de 1.024 y pre-LayerNorm. La representación final combina un mean pooling con la última posición y una proyección de log(1 + elapsed, span, gap) que incorpora las tres señales temporales. Sobre esa representación se aplican dos cabezas: un clasificador de 3 clases y un regresor de log-ETA.
 
-El entrenamiento consta de dos fases. La primera es un preentrenamiento con enmascaramiento de bytes durante 26.000 pasos sobre 6,5 millones de ventanas de terminal construidas a partir de trayectorias de agentes en Nemotron-Terminal-Corpus (NVIDIA, CC BY 4.0) y SWE-ZERO-12M (Apache 2.0). La segunda es un ajuste fino de 40.000 pasos sobre ventanas extraídas de aproximadamente 140.000 ejecuciones de GitHub Actions del dataset GHALogs (CC BY-SA 4.0), con etiquetas derivadas del resultado y las marcas de tiempo de cada ejecución y una partición por repositorio (90% entrenamiento, 5% validación, 5% test). Todo el entrenamiento se realizó con MLX en un MacBook Pro con chip M2 Max.
+El entrenamiento se realizó en dos fases. Primero, un preentrenamiento con enmascarado de bytes durante 26.000 pasos sobre 6,5 millones de ventanas de terminal construidas a partir de trayectorias de agentes en Nemotron-Terminal-Corpus (NVIDIA, CC BY 4.0) y SWE-ZERO-12M (Apache 2.0). Después, un ajuste fino de 40.000 pasos sobre ventanas extraídas de aproximadamente 140.000 ejecuciones de GitHub Actions del conjunto GHALogs (CC BY-SA 4.0), con etiquetas derivadas del resultado y las marcas de tiempo de cada ejecución. La partición se hizo por repositorio: 90% entrenamiento, 5% validación y 5% test. Todo el entrenamiento se llevó a cabo con MLX en un MacBook Pro con M2 Max.
 
 ## Capacidades
 
-- Clasificación de estado de un comando de terminal en tres clases: Healthy, Failing y Stuck.
-- Detección de errores en la salida reciente (Failing) con menor tasa de falsos positivos que una búsqueda por palabras clave.
-- Detección de bloqueos (Stuck) definidos por silencio de 5 minutos o más, refinando la regla de silencio para reducir falsos positivos.
-- Estimación de tiempo restante (ETA) mediante una cabeza de regresión log-ETA.
-- Procesamiento a nivel de byte, lo que permite manejar salidas con caracteres arbitrarios, códigos de escape y binarios sin tokenizador.
-- Inferencia on-device: no envía datos a ningún servicio externo.
-- Soporte de procesamiento por lotes (tensores con dimensión B).
-- No dispone de generación de texto, tool calling, capacidades multimodales ni razonamiento multi-paso.
+- Clasificación de estado de comandos de terminal en tres clases: Healthy, Failing y Stuck, con probabilidades por clase.
+- Regresión de ETA aproximada (segundos restantes estimados) para trabajos sanos.
+- Procesamiento byte-level, lo que permite manejar salida arbitraria de terminal sin tokenizador específico.
+- Detección temprana de errores en logs de build, tests e instalaciones (por ejemplo, errores de enlazador o fallos de compilación).
+- Detección de procesos atascados combinada con la regla de silencio (gap ≥ 300 s).
+- Ejecución local en el dispositivo, sin envío de datos a servicios externos.
+- Integración mediante una API Python sencilla (`Sentinal.from_pretrained` y `check`).
+- No dispone de generación de texto, tool calling, capacidades de agente ni soporte multilingüe más allá del inglés.
 
 ## Casos de uso
 
-- Supervisión de pipelines de CI en tiempo real: integrar Sentinal en un runner o en un panel de control para clasificar cada trabajo en ejecución cada segundo y alertar de fallos antes de que termine el proceso, aprovechando su coste computacional mínimo (unos 10,5 ms por comprobación en Neural Engine de M2 Max).
-- Detección temprana de fallos de compilación: en trabajos de build, el modelo identifica errores como "error: linker `cc` not found" en la salida reciente y marca el estado como Failing, permitiendo cancelar el trabajo antes de agotar el tiempo asignado.
-- Gestión de trabajos bloqueados en agentes autónomos: cuando un agente ejecuta comandos de terminal y no produce salida durante 5 minutos o más, Sentinal confirma o descarta el bloqueo, reduciendo los falsos positivos de la regla de silencio (0,48% frente a 0,72%).
-- Estimación de tiempos de finalización en paneles de operaciones: mostrar un rango de ETA (eta/2 a eta×2) para trabajos saludables, con una precisión dentro de 2x en el 41% de los casos y una mediana de desviación de 2,55x, frente al 20-21% de la línea base.
-- Monitorización local de sesiones de desarrollo: al ejecutarse en el portátil del desarrollador, puede vigilar todos los paneles de terminal abiertos sin exponer la salida a terceros, algo relevante cuando los logs contienen secretos.
-- Filtrado de alertas en sistemas de observabilidad de logs: usar la probabilidad de Failing como señal para priorizar alertas y descartar falsos positivos generados por coincidencias de palabras clave en salidas de tests o instalaciones.
-- Análisis posterior de ejecuciones de GitHub Actions: aplicar el modelo sobre logs almacenados de GHALogs para etiquetar estados intermedios y construir series temporales de salud de los trabajos.
+- Monitorización de builds de CI/CD en tiempo real: el modelo lee los últimos 1.024 bytes de la salida de cada job y clasifica su estado cada segundo, permitiendo abortar builds fallidos antes de que consuman minutos de ejecución, con una tasa de detección de fallos del 85,7% a la tasa de falsos positivos de una búsqueda por palabras clave (8,6%).
+- Detección de trabajos atascados en pipelines largos: combinado con la regla de silencio de 5 minutos, reduce los falsos positivos de esa regla del 0,72% al 0,48% manteniendo el 100% de detección en el conjunto de test.
+- Paneles de terminal para desarrolladores: una herramienta local que muestre el estado y el ETA de cada pestaña de terminal abierta, con una latencia de 10,5 ms por comprobación en M2 Max.
+- Supervisión de agentes que ejecutan comandos: al estar entrenado con trayectorias de agentes (Nemotron-Terminal-Corpus y SWE-ZERO-12M), puede señalar cuándo una sesión de agente está fallando o bloqueada para que el orquestador decida reintentar o cancelar.
+- Estimación de tiempos de finalización en tareas de instalación o test: el ETA, presentado como rango (eta/2 a eta×2), permite dar al usuario una previsión razonable; el 41% de las estimaciones en trabajos sanos caen dentro de un factor 2 del valor real, frente al 20-21% de la línea base.
+- Filtrado de logs para alertas: usar la probabilidad de Failing como señal de alerta en sistemas de monitorización existentes, ajustando el umbral según la tolerancia a falsos positivos (al 1% de falsos positivos detecta el 63% de los fallos).
+- Ejecución en entornos con requisitos de privacidad: al procesar los logs localmente y no enviar nada fuera, es adecuado para máquinas con salidas que puedan contener secretos.
 
 ## Benchmarks y rendimiento
 
@@ -54,49 +58,49 @@ Conjunto de test formado por repositorios nunca vistos en entrenamiento.
 
 | Metrica | Sentinal | Baseline |
 |---|---|---|
-| Failing detectado a la tasa de falsos positivos de la busqueda por palabras clave (8,6%) | 85,7% | 73,2% (busqueda por palabras clave) |
+| Failing detectado a la tasa de falsos positivos de la búsqueda por palabras clave (8,6%) | 85,7% | 73,2% (keyword search) |
 | Failing detectado con ~1% de falsos positivos | 63% | No disponible |
-| AUROC failing / stuck | 0,960 / 0,9985 | No disponible |
-| Stuck: silencio >= 5 min y Sentinal de acuerdo, falsos positivos | 0,48% (100% detectados) | 0,72% (regla de silencio sola) |
-| ETA dentro de 2x del valor real (trabajos saludables) | 41% (mediana 2,55x de desviacion) | 20-21% (mediana 5,6-6,1x de desviacion) |
-
-Velocidad: aproximadamente 10,5 ms por comprobacion en el Neural Engine de un Apple M2 Max.
+| AUROC failing | 0,960 | No disponible |
+| AUROC stuck | 0,9985 | No disponible |
+| Stuck: silencio ≥ 5 min y Sentinal de acuerdo, falsos positivos | 0,48% (100% detectados) | 0,72% (regla de silencio sola) |
+| ETA dentro de un factor 2 del valor real (trabajos sanos) | 41% (mediana 2,55x de desviación) | 20-21% (mediana 5,6-6,1x de desviación) |
+| Latencia por comprobación | ~10,5 ms en Apple M2 Max Neural Engine | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 5,2 millones de parametros en precision completa (FP32) los pesos ocupan aproximadamente 21 MB, y en FP16 unos 10,4 MB, mas el estado de activaciones para la ventana de 1.024 bytes.
-- GPU recomendadas: no se especifican; el autor reporta ejecucion en el Neural Engine de un Apple M2 Max a unos 10,5 ms por comprobacion.
-- Cabe en cualquier GPU de consumo e incluso en CPU: el tamano de 5,2M de parametros lo permite en tarjetas integradas y en portatiles sin GPU dedicada.
-- Opciones de despliegue: PyTorch (libreria declarada) y safetensors; el entrenamiento se realizo con MLX. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: unos 10,5 ms por comprobacion en M2 Max Neural Engine; no se reportan cifras de throughput por lotes.
+- VRAM estimada para inferencia: inferior a 100 MB en precisión completa (5,2M parámetros); no se han publicado cifras de cuantización.
+- GPU recomendadas: no se especifican; el modelo se entrenó y evaluó en Apple M2 Max usando MLX y Neural Engine.
+- Cabe holgadamente en cualquier GPU de consumo, e incluso en CPU, dado su tamaño.
+- Opciones de despliegue: PyTorch con safetensors y huggingface_hub; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 10,5 ms por comprobación en Apple M2 Max Neural Engine; no hay datos de throughput en otras plataformas.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables publicados en la informacion proporcionada. La linea base incluida en la model card es una busqueda por palabras clave (keyword search), no un modelo de aprendizaje automatico, con los resultados recogidos en la tabla de benchmarks.
+No se han publicado comparativas con modelos de la misma categoría en la información disponible. El único baseline reportado es una búsqueda por palabras clave (keyword search) y una regla de silencio, cuyos resultados se recogen en la tabla de benchmarks.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sentinal | 5,2M | 1.024 bytes | Failing 85,7% a 8,6% FPR; AUROC 0,960/0,9985 | CC BY-SA 4.0 | Hugging Face (DavidAkh/Sentinal) |
-| Busqueda por palabras clave (baseline) | No aplica | No aplica | Failing 73,2% a 8,6% FPR | No aplica | No aplica |
-| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Sentinal | 5,2M | 1.024 bytes | Clasificación de estado de terminal + ETA | CC BY-SA 4.0 | Hugging Face |
+| Keyword search (baseline) | No aplica | No aplica | Detección de fallos por palabras clave | No aplica | No aplica |
+| Regla de silencio (baseline) | No aplica | No aplica | Detección de atascos por inactividad | No aplica | No aplica |
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre logs de CI y sesiones de terminal de agentes; funciona mejor en builds, tests e instalaciones. Los programas interactivos y las TUI a pantalla completa quedan fuera del alcance.
-- El conjunto de test contiene solo unos 23 trabajos bloqueados, por lo que los resultados de Stuck deben considerarse prometedores pero no probados.
+- Entrenado con logs de CI y sesiones de terminal de agentes; funciona mejor en builds, tests e instalaciones. Los programas interactivos y las TUI a pantalla completa quedan fuera de alcance.
+- El conjunto de test contiene solo unos 23 trabajos atascados, por lo que los resultados de Stuck deben considerarse prometedores pero no probados.
 - El ETA es aproximado; se recomienda mostrarlo como rango (eta/2 a eta×2).
-- Stuck esta parcialmente definido por el silencio: la afirmacion del modelo es que reduce los falsos positivos de la regla de silencio, no que detecte bloqueos por si solo. Solo debe confiarse en Stuck cuando `gap` sea 300 o mayor.
-- Las etiquetas describen el estado actual, no el resultado final; Failing indica que ha aparecido un error.
-- La salida de terminal puede contener secretos. Sentinal se ejecuta localmente y no envia nada, pero conviene tenerlo en cuenta si se registran sus entradas.
-- Restriccion de licencia: CC BY-SA 4.0 exige atribucion y compartir bajo la misma licencia las obras derivadas; conviene revisar las implicaciones para uso comercial y distribucion de productos derivados.
-- Solo soporta ingles.
-- Sesgos conocidos: no disponibles.
+- La clase Stuck está parcialmente definida por el silencio; la afirmación es que Sentinal reduce los falsos positivos de la regla de silencio, no que detecte atascos por sí solo. Solo debe confiarse en Stuck cuando gap ≥ 300 s.
+- Las etiquetas describen el estado actual, no el resultado final: Failing significa que ya ha aparecido un error.
+- La salida puede contener secretos; el modelo se ejecuta localmente y no envía nada, pero hay que tenerlo en cuenta si se registran sus entradas.
+- Licencia CC BY-SA 4.0: impone atribución y compartir igual, lo que puede condicionar el uso comercial y la redistribución de derivados.
+- Solo soporta inglés y una ventana de 1.024 bytes, insuficiente para logs con contexto más amplio.
+- No se han publicado datos de cuantización ni de despliegue en GPUs convencionales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/DavidAkh/Sentinal
+- Modelo en Hugging Face: https://huggingface.co/DavidAkh/Sentinal
 - Dataset Nemotron-Terminal-Corpus: https://huggingface.co/datasets/nvidia/Nemotron-Terminal-Corpus
-- Dataset SWE-ZERO-12M: https://huggingface.co/datasets/AlienKevin/SWE-ZERO-12M-trajectories
+- Dataset SWE-ZERO-12M trajectories: https://huggingface.co/datasets/AlienKevin/SWE-ZERO-12M-trajectories
 - Dataset GHALogs: https://zenodo.org/records/10154920
-- Web del autor: https://davidakh.com
+- Web del autor: https://akhmedbayev.com
 - GitHub del autor: https://github.com/davidakh

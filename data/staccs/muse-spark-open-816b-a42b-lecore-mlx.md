@@ -2,97 +2,88 @@
 
 ## Resumen
 
-Muse-Spark-Open-816B-A42B-lecore-mlx es una cuantizacion en formato MLX del modelo base meta-models/Muse-Spark-Open-816B-A42B, publicada por el usuario staccs. Se trata de un transformer de tipo mezcla de expertos (MoE) con 819.990.552.064 parametros totales, de los que aproximadamente 42.000 millones estarian activos por token segun la nomenclatura A42B del nombre. El repositorio ocupa 263,3 GB y distribuye los pesos en 33 shards safetensors cuantizados a 4 bits afines, con una tecnica de precision mixta que el autor denomina lecore.
+`staccs/Muse-Spark-Open-816B-A42B-lecore-mlx` es una cuantización en 4 bits (formato MLX affine, etiqueta `lecore`) del modelo base `meta-models/Muse-Spark-Open-816B-A42B`, publicada por el usuario `staccs`. El nombre del repositorio indica una arquitectura de mezcla de expertos (MoE) con 816B parámetros totales y 42B activos, aunque la model card no documenta explícitamente estos datos y la propia ficha advierte de que el recuento de parámetros no está verificado.
 
-El modelo base pertenece a la familia MuseSparkForConditionalGeneration (model_type: muse_spark) y esta publicado bajo la licencia Muse Model License, con un Usage Policy adjunto como Exhibit A. La model card del autor es inusualmente critica con su propio artefacto: declara el estado de "bake" como abierto y reconoce explicitamente que no se ha ejecutado una carga completa con from_pretrained ni una generacion de tokens verificada desde este checkpoint. Es decir, la publicacion es un artefacto de pesos cuantizados sin validacion funcional documentada.
+El repositorio se presenta como un "open bake" en estado abierto: la model card indica explícitamente que la construcción no ha superado las pruebas de verificación (gate) y que no se ha generado ningún token a partir de estos pesos. El único modo de ejecución declarado es `mlx-lm` sobre Apple Silicon, con un fichero `muse_spark.py` que debe copiarse manualmente en `mlx_lm/models/` porque la librería no incluye todavía esta familia.
 
-La relevancia de esta ficha es doble: por un lado, documenta un modelo de escala frontera (816B) disponible en un formato ejecutable en Apple Silicon via mlx-lm; por otro, sirve como caso de estudio de publicaciones de cuantizaciones con trazabilidad incompleta, algo cada vez mas frecuente en el ecosistema open weight. Cualquier evaluacion en produccion debe tratar este checkpoint como no verificado hasta que se reproduzca una generacion real.
+Su relevancia es limitada y experimental: se trata de un artefacto de cuantización no validado, con 356 descargas y 1 like, orientado a experimentación en hardware Apple, no a producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), familia MuseSparkForConditionalGeneration (model_type: muse_spark) |
-| Parametros totales | 819.990.552.064 (aproximadamente 816B) |
-| Parametros activos | aproximadamente 42B (inferido de la nomenclatura A42B; no confirmado en la informacion disponible) |
+| Arquitectura | MoE (según el nombre del modelo; `model_type: muse_spark`, familia `MuseSparkForConditionalGeneration`); no detallada en la model card |
+| Parametros totales | 816B (según el nombre del repositorio; recuento no verificado) |
+| Parametros activos | 42B (según el nombre del repositorio; no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 4-bit affine con precision mixta (lecore); solo 4-bit disponible en este repo |
-| Idiomas soportados | en (ingles) |
-| Licencia | other (Muse Model License, con Usage Policy como Exhibit A) |
-| Formato de pesos | safetensors (MLX), 33 shards, 242,4 GiB de pesos, 263,3 GB de repo |
-| Libreria | mlx (probado con mlx-lm 0.32.1 y mlx 0.32.4) |
-| Plantilla de chat | chat_template.jinja incluida (16,3 KB); la model card indica "none upstream" |
-| Estado de validacion | bake abierto; carga completa y forward no verificados |
+| Tipos de cuantizacion | MLX 4-bit affine, etiqueta `lecore`, precisión mixta |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | other (Muse Model License + Usage Policy, Exhibit A) |
+| Formato de pesos | safetensors (MLX), 33 shards, 242,4 GiB de pesos / 242,9 GiB totales; repo de 263,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible confirma que el modelo base es un transformer con mezcla de expertos de 816B parametros totales y aproximadamente 42B activos por token, implementado en la clase MuseSparkForConditionalGeneration. La model card menciona explicitamente un "Mixture-of-experts host" con un router aprendido, lo que confirma el mecanismo de enrutamiento por token hacia expertos especializados. No se dispone de datos sobre el numero de expertos, la dimension oculta, el numero de capas ni la estrategia de atencion (completa, lineal o hibrida).
+La model card no describe la arquitectura interna, los datos de entrenamiento, el número de tokens ni si hubo RLHF o DPO. Lo único que se puede afirmar es que la familia se declara como `MuseSparkForConditionalGeneration` con `model_type: muse_spark`, que el nombre del repositorio sugiere una MoE de 816B totales y 42B activos, y que el modelo base es `meta-models/Muse-Spark-Open-816B-A42B`. La ficha menciona un "host de mezcla de expertos" con un router aprendido, pero sin detalles de capas, dimensiones ni configuración de expertos.
 
-Respecto al entrenamiento, la informacion proporcionada no incluye el volumen de tokens, la composicion del dataset ni si se aplicaron fases de RLHF, DPO o similares. La model card del autor de la cuantizacion no reproduce esos datos del modelo base. Tampoco hay informacion sobre innovaciones tecnicas especificas del modelo base mas alla de la propia arquitectura MoE.
-
-La innovacion documentada en este repositorio es la cuantizacion: 4 bits afines en formato MLX con una tecnica de precision mixta llamada lecore, que reduce los pesos a 242,4 GiB. El autor incluye un fichero muse_spark.py (11,7 KB) con la implementacion MLX necesaria, ya que mlx-lm no incluye aun la familia muse_spark. La model card menciona tambien un fichero model-qwencoin-circuits.safetensors sin manifiesto asociado, y un trabajo pendiente para integrar circuitos SHA-256, QWork/1 y Leanify/1 en los pesos, cuyo estado es "fail" en la puerta de validacion del propio autor. Estos elementos deben considerarse no funcionales.
+El repositorio es una cuantización, no un entrenamiento nuevo: la model card indica "mode: card revision (no weights changed)" y que no se ha ejecutado ninguna conversión de esta familia que pase el gate. Se incluye un fichero `muse_spark.py` (11,7 KB) con la implementación MLX, probada con `mlx-lm 0.32.1` y `mlx 0.32.4`. También se menciona un fichero `model-qwencoin-circuits.safetensors` sin manifiesto asociado y una lista de trabajo abierta (host-forward, circuit-site, circuit-coverage, tool-slot, trace-return, base-integrity) que describe componentes de "circuito" (SHA-256, QWork/1, Leanify/1) no verificados.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (text-generation, conversational).
-- Razonamiento y respuesta a instrucciones en ingles, asumiendo el comportamiento estandar de un modelo base de escala frontera; no verificado en este checkpoint.
-- Soporte de tool calling: la model card menciona un "tool channel" nativo y sintaxis generica de herramientas openai_tools_jinja, aunque el trabajo de integracion figura como pendiente.
-- Capacidades de agente y razonamiento multi-paso: mencionadas en el trabajo pendiente del autor, no verificadas.
-- Multilingue: limitado a ingles segun el campo language del repositorio.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
-- Ejecucion en Apple Silicon mediante mlx-lm, previa copia manual del fichero muse_spark.py en mlx_lm/models/.
+- Generación de texto conversacional en inglés (pipeline `text-generation`, tag `conversational`).
+- Plantilla de chat incluida (`chat_template.jinja`, 16,3 KB), aunque la ficha indica "Chat template: none upstream".
+- Soporte de tool calling: la lista de trabajo menciona un "tool slot" nativo con sintaxis `generic_openai_tools` / `openai_tools_jinja`, pero está marcado como pendiente y no verificado.
+- Capacidades de razonamiento, código, matemáticas, visión o audio: no disponibles o no documentadas.
+- Multilingüismo: solo inglés.
+- Modo "thinking" o etiquetas think: no disponible.
+- Ejecución en Apple Silicon vía MLX; TensorFold (ROCm, MLX, MPS) anunciado como "coming" con PRs abiertos y sin tokens generados todavía.
 
 ## Casos de uso
 
-- Evaluacion de modelos frontera en hardware Apple: el checkpoint permite cargar un MoE de 816B en un Mac con memoria unificada suficiente (por encima de 256 GB), algo inviable con pesos en BF16. Adecuado para laboratorios que quieran estudiar el comportamiento de modelos de esta escala sin infraestructura de datacenter.
-- Investigacion sobre cuantizacion de precisión mixta: el esquema lecore a 4 bits sobre un MoE de gran tamano es un objeto de estudio directo para medir la degradacion de calidad frente al modelo base en tareas de razonamiento y codigo.
-- Generacion de texto asistida en ingles: con la plantilla de chat incluida, puede emplearse para redaccion, resumen y reescritura de documentos en ingles, siempre que se valide previamente la calidad de la cuantizacion.
-- Prototipado de pipelines de agentes con tool calling: la sintaxis openai_tools_jinja permite integrarlo en frameworks que esperan el formato OpenAI, util para probar flujos multi-paso antes de migrar a infraestructura GPU.
-- Reproduccion y auditoria de publicaciones: el repositorio documenta commits, hashes y una lista de trabajo concreta, lo que lo convierte en un caso practico para estudiar como auditar un checkpoint publicado y detectar afirmaciones no verificadas.
-- Formacion y docencia sobre ecosistema MLX: sirve para ilustrar el flujo completo de cuantizar, publicar y cargar un modelo grande en mlx-lm, incluida la necesidad de anadir implementaciones de arquitecturas no soportadas.
+- Experimentación con cuantización MLX en Apple Silicon: el modelo se puede cargar con `mlx-lm` tras copiar `muse_spark.py` en `mlx_lm/models/`, lo que permite evaluar el comportamiento de una MoE de gran tamaño en hardware Apple con pesos de 4 bits.
+- Investigación sobre cuantización de precisión mixta: el repositorio sirve como caso de estudio de una cuantización MLX 4-bit affine con etiqueta `lecore` sobre un modelo base de 816B, útil para comparar técnicas de compresión.
+- Evaluación de tool calling en modelos abiertos: si se completa el "tool-slot" pendiente, el modelo podría emitir llamadas a herramientas en sintaxis OpenAI, aunque hoy no está verificado.
+- Reproducción y auditoría de artefactos: la ficha incluye commits de upstream y de bake, y una tabla de gate con estados, lo que permite auditar qué se ha verificado y qué no.
+- Desarrollo de loaders alternativos: los PRs de TensorFold (ROCm, MLX, MPS) convierten este repositorio en un banco de pruebas para portar la familia `muse_spark` a otras plataformas.
+- Docencia y divulgación sobre MoE: el nombre 816B-A42B y la estructura de shards permiten ilustrar cómo se organiza una MoE de gran escala en safetensors, siempre con la advertencia de que los pesos no están validados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica de calidad, y tampoco documenta latencia o throughput medidos. El autor indica explicitamente que no se ha generado ningun token desde el checkpoint en el momento de la publicacion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 242,4 GiB solo de pesos, mas overhead de activaciones y cache KV; en la practica se necesita un equipo con al menos 256 GB de memoria unificada.
-- GPU dedicadas: la model card indica que el checkpoint no cabe en 24 GB ni en 36 GB; tampoco en una RTX 4090 (24 GB) ni en una A100 de 40 GB. Una A100 de 80 GB o una H100 de 80 GB tampoco albergarian los pesos completos sin offloading o sharding multi-GPU.
-- Consumer GPU: no cabe en ninguna GPU de consumo actual por si sola.
-- Apple Silicon: es la via soportada (mlx-lm); requiere un Mac con memoria unificada de 256 GB o superior (Mac Studio M3 Ultra con 512 GB, por ejemplo).
-- Strix Halo (128 GB): descartado explicitamente en la tabla del autor.
-- Opciones de despliegue: mlx-lm 0.32.1 con mlx 0.32.4 y el fichero muse_spark.py copiado en mlx_lm/models/. vLLM, llama.cpp, Ollama y TGI no estan soportados para este formato segun la informacion disponible. TensorFold (ROCm, MLX, MPS) figura como "coming" con PRs abiertos y sin tokens generados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: los pesos en 4 bits ocupan 242,4 GiB (242,9 GiB totales), según la tabla de la model card. La propia ficha indica que no cabe en 24 GB, ni en 36 GB, ni en 128 GB Strix Halo.
+- GPU recomendadas: no disponibles. El único modo de ejecución declarado es `mlx-lm` sobre Apple Silicon (memoria unificada), sin cifras de memoria recomendada.
+- Cabe en GPU de consumo: no, según la tabla de la model card (24 GB y 36 GB marcados como "no").
+- Opciones de despliegue: `mlx-lm` (con `muse_spark.py` copiado manualmente); TensorFold (ROCm, MLX, MPS) en desarrollo; vLLM, llama.cpp, Ollama y TGI no están soportados ni mencionados.
+- Latencia y throughput: no disponibles. La ficha indica que no se ha generado ningún token a partir de ningún checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Spark-Open-816B-A42B-lecore-mlx | 816B | aproximadamente 42B | no disponible | Muse Model License (other) | MLX 4-bit, 263 GB, solo Apple Silicon |
-| meta-models/Muse-Spark-Open-816B-A42B (base) | 816B | aproximadamente 42B | no disponible | Muse Model License (other) | Pesos originales, disponibilidad no detallada |
-| Alternativas MoE de escala similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones verificadas de modelos comparables en la información proporcionada. La única referencia es el modelo base `meta-models/Muse-Spark-Open-816B-A42B`, del que este repositorio es una cuantización 4-bit MLX.
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparacion se limita a parametros, formato y licencia.
+| Modelo | Parametros | Contexto | Licencia | Formato | Estado |
+|---|---|---|---|---|---|
+| `staccs/Muse-Spark-Open-816B-A42B-lecore-mlx` | 816B / 42B activos (no verificado) | no disponible | other (Muse Model License) | safetensors MLX 4-bit | cuantización no validada |
+| `meta-models/Muse-Spark-Open-816B-A42B` | 816B / 42B activos (según nombre) | no disponible | other | no disponible | modelo base |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Checkpoint no verificado: el autor declara que la carga completa con from_pretrained no se ha ejecutado y que no se ha generado ningun token desde este commit. No debe usarse en produccion sin una validacion propia.
-- Puerta de validacion en estado "fail": la fila forward-reads-circuit falla porque el checkpoint no incluye un mapa de pesos que permita trazar la construccion. Las demas filas estan pendientes.
-- Artefactos sin manifiesto: el fichero model-qwencoin-circuits.safetensors no esta cubierto por ningun manifiesto, lo que genera ambiguedad sobre su contenido y proposito.
-- Idiomas: solo ingles declarado; el rendimiento en castellano no esta garantizado ni documentado.
-- Licencia restrictiva: Muse Model License con Usage Policy adjunta; es responsabilidad del usuario revisar ambas antes de cualquier uso comercial.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de esta escala; no hay evaluaciones publicadas que lo cuantifiquen.
-- Sesgos: no documentados en la informacion disponible.
-- Requisitos de hardware extremos: 242,4 GiB de pesos implican equipos de gama muy alta; no es desplegable en infraestructura convencional sin cuantizaciones adicionales o sharding.
-- Integracion manual: requiere copiar muse_spark.py en mlx_lm/models/, lo que anade friccion y riesgo de incompatibilidad con futuras versiones de mlx-lm.
-- Longitud de contexto desconocida: no se puede planificar su uso en tareas de contexto largo sin medirla empiricamente.
+- Los pesos no están validados: la tabla de gate marca `forward-reads-circuit` como "fail" y el resto de filas como "pending"; la ficha afirma que no se ha generado ningún token a partir de estos checkpoints.
+- El recuento de parámetros (816B totales, 42B activos) procede del nombre del repositorio y no está verificado; la propia plataforma advierte de que no se infiera tamaño de pesos ni VRAM a partir de él.
+- La cuantización 4-bit puede degradar la calidad respecto al modelo base; no hay evaluaciones que lo cuantifiquen.
+- Solo inglés: no hay soporte multilingüe documentado.
+- Licencia "other" (Muse Model License con Usage Policy, Exhibit A): es obligatorio incluir copias de `LICENSE.md` y `USE_POLICY.md`; las restricciones comerciales concretas no están detalladas en la información disponible.
+- Requiere copiar manualmente `muse_spark.py` en `mlx_lm/models/`; no hay soporte nativo en `mlx-lm` ni en otros motores de inferencia.
+- El repositorio incluye un fichero `model-qwencoin-circuits.safetensors` sin manifiesto y componentes de "circuito" (SHA-256, QWork/1, Leanify/1) no verificados; la ficha retira afirmaciones previas sobre ellos.
+- Tamaño de 263,3 GB en disco y 242,4 GiB de pesos: inviable en GPU de consumo y en configuraciones de 128 GB.
+- Riesgo de alucinación y sesgos: no evaluados ni documentados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/Muse-Spark-Open-816B-A42B-lecore-mlx
 - Modelo base: https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B
-- Pull request TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
-- Pull request TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
-- Pull request TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
-- Papers, blogs y demos adicionales: no disponibles en la informacion proporcionada.
+- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
+- Radio del autor (enlace promocional de la model card): https://fullstacc.fun
+- Resultados de búsqueda web: no relevantes (corresponden al juego de cartas STACCS, sin relación con el modelo).

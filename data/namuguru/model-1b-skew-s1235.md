@@ -2,85 +2,89 @@
 
 ## Resumen
 
-`namuguru/model-1b-skew-s1235` es un checkpoint de un modelo de lenguaje de aproximadamente 1.000 millones de parámetros publicado por el usuario namuguru en Hugging Face. Por sus etiquetas (`pretraining`, `training-dynamics`, `checkpoints`) y su nombre, se trata de un punto de control intermedio de un experimento de dinámica de entrenamiento, concretamente de una variante denominada "skew" con semilla 1235, no de un modelo afinado para uso en producción.
+`namuguru/model-1b-skew-s1235` es un checkpoint de preentrenamiento de aproximadamente 1.010 millones de parámetros (1B) publicado por el usuario `namuguru` en Hugging Face. Por las etiquetas del repositorio (`pretraining`, `training-dynamics`, `checkpoints`, `tensorboard`) y por el nombre del identificador (`skew-s1235`), se trata de un experimento de dinámica de entrenamiento: un punto de control intermedio de una serie de entrenamientos que estudian el efecto de distintos sesgos o condiciones de inicialización/optimización sobre el aprendizaje de un modelo tipo Llama.
 
-El modelo está entrenado sobre el dataset `namuguru/canopy`, únicamente en inglés, y se distribuye bajo una licencia de tipo "other" con acceso restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de la descarga. El repositorio ocupa 4029 GB, un tamaño desproporcionado para un modelo de 1B parámetros que sugiere que contiene múltiples checkpoints o estados de entrenamiento completos, no solo los pesos finales.
+El modelo está orientado a investigación, no a uso en producción. El repositorio es de acceso restringido (gated), pesa 4.084,5 GB y solo declara inglés como idioma. La información pública disponible es muy escasa: no se documentan detalles de arquitectura, dataset, hiperparámetros ni resultados de evaluación, más allá de la etiqueta `llama` y la referencia al dataset `namuguru/canopy`.
 
-Su relevancia es fundamentalmente de investigación: permite estudiar la evolución de la dinámica de entrenamiento de un transformer de escala 1B bajo una configuración experimental concreta. No hay información pública sobre arquitectura detallada, longitud de contexto ni resultados de evaluación.
+Su relevancia es, por tanto, metodológica: permite a investigadores reproducir o analizar la trayectoria de entrenamiento de un transformer de escala 1B bajo condiciones experimentales concretas, siempre que soliciten acceso al repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla la variante) |
-| Parametros totales | ~1.000 millones (según el nombre del modelo) |
+| Arquitectura | Transformer tipo Llama (según etiqueta `llama`; detalles no disponibles) |
+| Parametros totales | 1.009.659.904 (metadatos del Hub) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (solo se publican pesos en safetensors) |
 | Idiomas soportados | inglés (`en`) |
-| Licencia | other (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | no disponible (el repo de 4029 GB sugiere checkpoints de entrenamiento, posiblemente en formatos de framework como PyTorch) |
+| Licencia | other (condiciones no especificadas; acceso gated) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 4.084,5 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Dataset asociado | `namuguru/canopy` |
+| Descargas / likes | 23 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de tratarse de un modelo de lenguaje de tipo transformer de aproximadamente 1B parámetros. Las etiquetas `pretraining`, `training-dynamics` y `checkpoints` indican que el artefacto procede de un proceso de preentrenamiento monitorizado, con guardado de estados intermedios para analizar la dinámica del entrenamiento. El sufijo `skew-s1235` apunta a una configuración experimental concreta ("skew") y a la semilla aleatoria 1235.
+La única información estructural disponible es la etiqueta `llama`, que indica una arquitectura transformer decoder-only con las convenciones habituales de la familia Llama (atención con RoPE, normalización RMSNorm y MLP con activación SwiGLU, aunque estos detalles no se confirman en la información proporcionada). El número de parámetros totales, 1.009.659.904, es coherente con un modelo de escala 1B.
 
-El dataset de entrenamiento declarado es `namuguru/canopy`, de composición y número de tokens no disponibles. No se documenta si hubo fases de ajuste fino supervisado, RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. El tamaño del repositorio (4029 GB) es coherente con el almacenamiento de múltiples checkpoints intermedios junto con estados del optimizador, algo habitual en experimentos de dinámica de entrenamiento.
+Las etiquetas `pretraining`, `training-dynamics` y `checkpoints` sugieren que este artefacto es un checkpoint intermedio de un estudio sobre dinámica de entrenamiento, y el sufijo `skew-s1235` apunta a una condición experimental concreta (posiblemente un sesgo de inicialización o de datos con semilla 1235). No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset `namuguru/canopy`, uso de RLHF/DPO ni innovaciones técnicas como decodificación especulativa o atención lineal. El repositorio incluye ficheros de TensorBoard, lo que permitiría inspeccionar curvas de pérdida y métricas de entrenamiento tras obtener acceso.
 
 ## Capacidades
 
-- Generación de texto en inglés, como capacidad básica derivada del preentrenamiento.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte para agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al inglés según la etiqueta de idioma.
-- No se documentan capacidades especiales (modo de razonamiento, visión, audio).
-- Al ser un checkpoint intermedio de preentrenamiento, es probable que no esté alineado para instrucciones ni conversación.
+- Generación de texto en inglés, condicionada al estado de un checkpoint de preentrenamiento intermedio.
+- Razonamiento y código: no hay evidencia publicada de capacidades específicas; al ser un checkpoint de preentrenamiento sin ajuste posterior documentado, no cabe esperar un rendimiento fiable en tareas de instrucción.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés según los metadatos.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigación en dinámica de entrenamiento: el modelo permite analizar cómo evolucionan los pesos, la pérdida y las representaciones internas a lo largo del preentrenamiento, comparando checkpoints de la misma ejecución con semilla 1235.
-- Estudios de reproducibilidad: la semilla explícita en el nombre facilita replicar experimentos y comparar configuraciones "skew" frente a configuraciones baseline en condiciones controladas.
-- Análisis de escalado a 1B parámetros: sirve como punto de referencia para estudiar fenómenos de entrenamiento (inestabilidades, cambios de régimen) en modelos de escala media.
-- Extracción de representaciones para investigación: los checkpoints intermedios permiten estudiar qué capas y estados capturan qué información en cada fase del entrenamiento.
-- Evaluación de datasets: al estar entrenado sobre `namuguru/canopy`, permite analizar el impacto de ese corpus en el comportamiento del modelo frente a otros datasets.
-- Docencia y formación: como ejemplo práctico de artefacto de preentrenamiento con checkpoints intermedios y acceso controlado, útil para explicar flujos de trabajo de entrenamiento a gran escala.
+- Investigación en dinámica de entrenamiento: el checkpoint permite analizar cómo evolucionan las métricas de pérdida y los pesos en la condición `skew-s1235` frente a otras ejecuciones de la misma serie, usando los ficheros de TensorBoard incluidos.
+- Reproducibilidad de experimentos de preentrenamiento a escala 1B: sirve como punto de partida para comparar curvas de aprendizaje bajo distintas semillas o sesgos de inicialización.
+- Estudio de estabilidad numérica y convergencia: al tratarse de un checkpoint intermedio, es útil para diagnosticar inestabilidades (picos de gradiente, divergencias) en modelos de ~1.000 millones de parámetros.
+- Análisis de sesgos inducidos por datos: si el dataset `namuguru/canopy` introduce sesgos controlados, el modelo permite medir su efecto en las representaciones aprendidas.
+- Evaluación de técnicas de continuación de entrenamiento: se puede reanudar el preentrenamiento desde este checkpoint para probar recetas de ajuste o currículos de datos.
+- Docencia y formación: como ejemplo práctico de artefacto de investigación con acceso gated, ilustra el flujo de solicitud de acceso, descarga de safetensors y carga con bibliotecas tipo `transformers`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de ~1B parámetros en precisión FP16 se requerirían aproximadamente 2-3 GB de VRAM, y en cuantización de 4 bits alrededor de 1 GB, aunque estos valores son estimaciones genéricas no confirmadas por el autor.
-- GPU recomendadas: no disponible; por tamaño, cualquier GPU consumer con 4-8 GB de VRAM podría alojar los pesos en FP16, pero no hay confirmación de que el checkpoint sea directamente cargable para inferencia.
-- Cabe en GPU consumer: probablemente sí por tamaño, siempre que el checkpoint se exporte a un formato de inferencia estándar.
-- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
-- Nota práctica: el repositorio de 4029 GB requiere espacio de almacenamiento muy superior al de los pesos de inferencia, ya que contiene checkpoints de entrenamiento.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 2 GB de pesos más overhead de activaciones y KV cache (del orden de 2,5-4 GB según longitud de contexto).
+- VRAM estimada en cuantización de 8 bits: alrededor de 1,1-1,5 GB; en 4 bits, alrededor de 0,7-1 GB (estimaciones teóricas a partir del número de parámetros; no hay cuantizaciones publicadas).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 con contexto moderado (RTX 3060 Ti, RTX 4070, RTX 4090); A100/H100 no son necesarias para inferencia, pero sí útiles para reanudar entrenamiento.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en precisión completa y en tarjetas de 4-6 GB con cuantización.
+- Opciones de despliegue: `transformers` (carga directa de safetensors); vLLM, llama.cpp, Ollama o TGI requerirían conversión previa, ya que no se publican pesos GGUF ni configuraciones de servidor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| namuguru/model-1b-skew-s1235 | ~1B | no disponible | other (gated) | Restringida | Checkpoint de investigación en dinámica de entrenamiento |
-| Modelos de ~1B de código abierto (p. ej. familias tipo Llama/TinyLlama/Qwen de 1B) | ~1B | 2K-32K según modelo | Apache 2.0 / MIT / otras | Pública | Orientados a inferencia y despliegue; benchmarks publicados |
-| no disponible | - | - | - | - | No se han identificado comparables directos de la misma serie experimental |
+| `namuguru/model-1b-skew-s1235` | 1,01B | no disponible | other (gated) | Restringida | Checkpoint de investigación |
+| Llama 3.2 1B | 1,24B | 128K | Llama 3.2 Community License | Pública | Modelo instruido y base, ampliamente evaluado |
+| Qwen2.5 1.5B | 1,54B | 32K | Apache 2.0 | Pública | Buen rendimiento en código y multilingüe |
+| SmolLM2 1.7B | 1,71B | 8K | Apache 2.0 | Pública | Entrenado con datos abiertos, orientado a eficiencia |
 
-La comparación con modelos de ~1B de propósito general es solo orientativa: este artefacto es un checkpoint de investigación con acceso restringido, sin benchmarks ni documentación de inferencia, por lo que no es directamente intercambiable con modelos listos para producción.
+La comparación es únicamente estructural: no existen datos de benchmarks del modelo de `namuguru`, por lo que no puede establecerse una comparación de rendimiento con las alternativas.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint intermedio de preentrenamiento: es probable que no siga instrucciones ni mantenga conversaciones coherentes sin ajuste posterior.
-- Solo inglés: no hay soporte documentado de otros idiomas.
-- Riesgo de alucinación: no evaluado; al no haber benchmarks ni alineación documentada, el riesgo es desconocido y potencialmente alto para uso directo.
-- Sesgos conocidos: no documentados; dependen del dataset `namuguru/canopy`, cuya composición no se detalla.
-- Licencia "other" con acceso restringido: es imprescindible revisar las condiciones antes de cualquier uso, especialmente comercial; no se garantiza permiso de uso comercial.
-- Tamaño del repositorio (4029 GB): la descarga y el almacenamiento requieren infraestructura considerable.
-- Longitud de contexto desconocida: no se puede planificar su uso en tareas de contexto largo.
-- Sin pipeline declarado ni formato de pesos confirmado: la integración en herramientas estándar (vLLM, llama.cpp) no está garantizada.
-- Fecha de creación en 2026 y escasa tracción (21 descargas, 0 likes): ecosistema y soporte comunitario mínimos.
+- Es un checkpoint de preentrenamiento intermedio: no se ha documentado ajuste por instrucciones, RLHF ni DPO, por lo que su uso conversacional directo producirá salidas poco alineadas.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar; la licencia `other` no detalla términos de uso comercial.
+- Tamaño del repositorio de 4.084,5 GB: probablemente incluye múltiples checkpoints y artefactos de TensorBoard, lo que exige espacio de almacenamiento considerable y descargas selectivas.
+- Idioma limitado al inglés según los metadatos.
+- Sin información sobre longitud de contexto, tokenizador, datos de entrenamiento ni evaluación: cualquier uso en producción conlleva riesgo elevado de comportamiento impredecible.
+- Riesgo de alucinación y sesgos: no evaluados ni documentados.
+- No se publican pesos cuantizados ni recetas de despliegue optimizadas (vLLM, GGUF), lo que complica la integración en pipelines estándar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/namuguru/model-1b-skew-s1235
+- Repositorio en Hugging Face: https://huggingface.co/namuguru/model-1b-skew-s1235
 - Dataset asociado: https://huggingface.co/datasets/namuguru/canopy
+- Perfil del autor: https://huggingface.co/namuguru

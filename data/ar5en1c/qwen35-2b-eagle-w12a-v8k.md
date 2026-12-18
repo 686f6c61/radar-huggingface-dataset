@@ -2,99 +2,110 @@
 
 ## Resumen
 
-El modelo `Ar5en1c/qwen35-2b-eagle-w12a-v8k` no es un modelo de lenguaje completo, sino una cabeza drafter de decodificación especulativa de estilo EAGLE para el modelo Qwen3.5-2B, diseñada para ejecutarse en el navegador mediante WebGPU. Lo desarrolla el usuario Ar5en1c dentro del proyecto youxai-webgpu y se distribuye bajo licencia Apache-2.0. Su función es acelerar la generación de tokens del modelo objetivo Qwen3.5-2B sin alterar la salida exacta del decodificado voraz.
+`Ar5en1c/qwen35-2b-eagle-w12a-v8k` es una cabeza borrador (drafter) de tipo EAGLE para decodificación especulativa sobre el modelo base Qwen/Qwen3.5-2B, desarrollada por YouxAI Labs y publicada bajo licencia Apache-2.0. No es un modelo generativo completo: es un componente auxiliar de 27,19 MB (25,93 MiB) que predice tokens candidatos para que el modelo objetivo los verifique en paralelo, acelerando la inferencia en el motor WebGPU `youxai-webgpu`.
 
-El drafter se entrena sobre los estados ocultos de los pesos cuantizados a 4 bits que el motor WebGPU ejecuta realmente, no sobre características en bf16, lo que alinea el entrenamiento con la inferencia en producción. El artefacto pesa 25,93 MiB (27.190.992 bytes) y ocupa 30,2 MB de VRAM tras la carga. Según las mediciones del autor en un Apple M1 con Chrome 158, ofrece una aceleración media de 1,54x sobre seis prompts, con un máximo de 1,93x en tareas de autocompletado JSON.
+El repo contiene dos ficheros binarios en formato propietario EAGL1 con la misma forma y tamano: `qwen35-2b-w19a-bal-v8k.eagl1` (el recomendado actualmente por el autor) y `qwen35-2b-eagle-w12a-v8k.eagl1` (la versión anterior que da nombre al repo). Ambos se entrenaron sobre los estados ocultos de los pesos cuantizados a 4 bits que ejecuta el motor WebGPU, no sobre features en bf16, lo que alinea el drafter con la distribución real de activaciones en producción.
 
-Es relevante porque demuestra decodificación especulativa práctica en el navegador sobre hardware de consumo, un escenario donde el ancho de banda de memoria es el cuello de botella principal. La verificación de paridad (72 de 72 ejecuciones con los mismos token ids que el decodificado voraz simple) refuerza su utilidad como acelerador sin coste de calidad.
+Su relevancia radica en que permite acelerar entre 1,18x y 2,04x la generación en un Apple M1 con Chrome 158 manteniendo exactitud bit a bit respecto a la decodificación greedy (12 de 12 pares con el mismo SHA-256), algo poco habitual en drafteres publicados abiertamente para entornos de navegador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza drafter EAGLE (decodificación especulativa) sobre Qwen3.5-2B; hidden 2048, intermediate 1024, activación SiLU, fusión fc de estado oculto y embedding de token |
-| Parametros totales | no disponible (el autor no publica el recuento; el artefacto pesa 27.190.992 bytes) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible para el drafter; el motor de ejemplo usa `maxContext: 4096` |
-| Tipos de cuantizacion | Exportación 4-bit con group size 32 y escalas f16; formato propietario EAGL1 |
-| Idiomas soportados | no disponible (heredados del modelo objetivo Qwen3.5-2B) |
+| Arquitectura | EAGLE drafter (cabeza especulativa sobre Qwen3.5-2B, con Gated DeltaNet en el objetivo) |
+| Parametros totales | No disponible (fichero de 27.190.992 bytes en 4-bit group-32) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible para el drafter; el motor de ejemplo usa `maxContext: 4096` |
+| Tipos de cuantizacion | 4-bit group-32 con escalas f16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.eagl1` (cabecera de 12 bytes `EAGL1\0\0\0` + longitud u32 JSON, cabecera JSON y payload alineado a 16 bytes) |
+| Formato de pesos | EAGL1 (cabecera de 12 bytes `EAGL1\0\0\0` + longitud JSON u32, cabecera JSON y payload alineado a 16 bytes) |
+
+Dimensiones internas declaradas: hidden 2048, intermediate 1024, vocabulario de borrador caliente de 8.192 tokens, hasta 4 pasos de borrador. El mapeo draft-to-target usa los 248.320 ids originales de Qwen3.5, por lo que es compatible sin remapeo con los pesos de vocabulario de 140K de `Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU`.
 
 ## Arquitectura y entrenamiento
 
-El drafter sigue el paradigma EAGLE: una red pequeña que predice varios tokens futuros a partir del estado oculto del modelo objetivo y del embedding del último token, con fusión fc de ambas señales. La configuración concreta incluye hidden de 2048, intermediate de 1024, vocabulario de borrador de 8.192 tokens "calientes" mapeados sobre el vocabulario objetivo de 248.320 tokens, hasta 4 pasos de borrador, group size 32, escalas f16 y activación SiLU. El formato EAGL1 se lee y escribe con `decodeEagleModel`/`encodeEagleModel` en `src/neuralDraft.ts` y con `read_eagl1`/`write_eagl1` en `research/quant-drift/w12a_common.py`.
+El drafter sigue el esquema EAGLE: una cabeza ligera que, condicionada a los estados ocultos del modelo objetivo, predice varios tokens hacia adelante que el modelo grande verifica después en una sola pasada. El objetivo Qwen3.5-2B emplea Gated DeltaNet (atención lineal con decaimiento), y el drafter se entrena específicamente sobre los estados ocultos producidos por los pesos cuantizados a 4 bits que ejecuta el motor WebGPU, no sobre features en bf16, lo que reduce el desajuste entre entrenamiento e inferencia.
 
-El entrenamiento utiliza transcripciones auto-destiladas del objetivo sim4 (los pesos del motor ya desquantizados dentro del modelo de Hugging Face), con una pérdida de rollout K=1..4 que combina KL, 0,5 de entropía cruzada y 0,3 de pérdida coseno sobre características. Los prompts de entrenamiento fueron sintéticos y públicos en 8 dominios, sin datos de usuario. El drafter está calibrado para el objetivo `qwen3.5-2b-g32-d8-v64k-w8e`, la exportación del motor de Qwen/Qwen3.5-2B con GPTQ 4-bit g32, `down_proj` en int8 y recorte de vocabulario a 64K; contra otros pesos sigue funcionando y mantiene la exactitud de salida, pero la tasa de aceptación baja.
+El linaje de entrenamiento es explícito: `w19a-bal` se inicializó en caliente desde `w12a_v8k`, que a su vez se entrenó en la Wave 12A contra un objetivo afinado anterior (`v64k-w8e`). Para `w19a-bal`, los 6.399 ids calientes compartidos con `w12a_v8k` partieron de sus filas, y el drafter se entrenó después sobre 1.914.476 tokens de transcripciones autodestiladas del objetivo zero-LoRA `v140k-broad` (los 8.100 prompts de entrenamiento, sin límite temporal), con una lista caliente equilibrada por dominio y muestreo uniforme entre JSON, matemáticas, código y prosa.
+
+La función de pérdida combina rollout loss para K=1..4 (KL + 0,5 CE + 0,3 cosine feature loss), seguida de exportación a 4-bit group-32. Las features del profesor provienen de los pesos desquantizados del motor en fp32. El checkpoint se seleccionó por media macro de tau en un split de test reservado, elegido antes de la ejecución en M1 y nunca sobre los prompts del benchmark. Los prompts de entrenamiento fueron sintéticos y públicos en 8 dominios, sin datos de usuario.
 
 ## Capacidades
 
-- Decodificación especulativa de estilo EAGLE para acelerar la generación de Qwen3.5-2B en el navegador vía WebGPU.
-- Borrador de hasta 4 pasos (K=1..4) con configuración ajustable de K (en el ejemplo, K fijo a 2 con mínimo y máximo 2).
-- Preservación exacta de la salida: 72 de 72 ejecuciones produjeron los mismos token ids que el decodificado voraz simple.
-- Integración con el motor `gemma4-webgpu-engine` mediante `attachEagle` y el parámetro `drafter: 'eagle'`.
-- Paridad numérica entre WGSL y CPU en 8 de 8 cadenas, con error relativo máximo en estados ocultos de 2,7e-6.
-- No es un modelo generativo autónomo: no responde prompts por sí mismo, solo propone tokens para el modelo objetivo.
+- Decodificación especulativa para Qwen3.5-2B en el motor `youxai-webgpu` (WebGPU, navegador).
+- Predicción de hasta 4 tokens de borrador por paso (K configurable, K=2 recomendado en M1).
+- Vocabulario caliente de 8.192 tokens con mapeo directo a los 248.320 ids originales de Qwen3.5.
+- Compatibilidad sin remapeo con los pesos de vocabulario de 140K de `YouxAI-Qwen3.5-2B-WebGPU`.
+- Reutilización de estados ocultos (`reuseHidden: true`) y ejecución GPU-resident (`gpuResident: 2, gpuResidentDepth: 2`).
+- Verificación exacta: en las pruebas del autor, 12 de 12 pares drafter vs. greedy produjeron el mismo SHA-256.
+- No es un modelo generativo autónomo: no tiene capacidades de chat, tool calling, visión ni agentes por sí mismo; hereda las del objetivo Qwen3.5-2B.
 
 ## Casos de uso
 
-- Autocompletado de JSON en el navegador: el mayor incremento medido (1,93x) se da en `json_autofill`, por lo que encaja en formularios y editores que generan estructuras JSON de forma interactiva.
-- Asistentes de código en el navegador: la edición de código alcanza 1,50x; útil en entornos IDE web donde el usuario espera respuestas rápidas sobre fragmentos concretos.
-- Razonamiento matemático interactivo: `cold_math` logra 1,76x, adecuado para calculadoras o tutores que resuelven problemas paso a paso en el cliente.
-- Redacción de textos estructurados: cartas de presentación (1,53x) y ensayos (1,26x); el primero se beneficia de la naturaleza predecible del formato.
-- Despliegue de demos de IA sin backend: al ejecutarse en WebGPU, permite ofrecer generación de texto en páginas estáticas sin servidor GPU.
-- Investigación en decodificación especulativa: sirve como referencia reproducible de entrenamiento de drafters sobre pesos cuantizados, con scripts y verificación de paridad incluidos.
-- Evaluación de latencia en hardware de consumo: con una llamada mediana al drafter de 1,5 ms en M1, permite medir el impacto de la decodificación especulativa en portátiles.
+- Aceleración de inferencia en navegador: integrar el drafter en `youxai-webgpu` para reducir la latencia percibida en demos WebGPU sobre portátiles sin GPU dedicada, donde el autor mide 1,70x de media en M1.
+- Generación de JSON estructurado: el drafter acepta más borradores en salida estructurada (1,85x, tau 2,18 en el prompt JSON del benchmark), útil en formularios, extracción de campos y respuestas de API desde el cliente.
+- Razonamiento matemático en cliente: en el prompt Math del benchmark se alcanza 2,04x (tau 2,38), adecuado para asistentes educativos o calculadoras conversacionales que corren íntegramente en el navegador.
+- Autocompletado de código en editores web: con 1,73x en el prompt Code y verificación exacta, encaja en complementos de IDE basados en WebGPU donde la latencia de red no es aceptable.
+- Redacción de prosa asistida: aunque la ganancia es menor (1,18x, tau 1,43), sigue siendo positiva y mantiene la exactitud, útil en editores de texto con autocompletado de párrafos.
+- Pipelines de CI/CD de evaluación de drafteres: el formato EAGL1 y las receipts públicas permiten reproducir benchmarks (SHA-256, tau, tok/s) como test de regresión de cambios en el motor.
+- Investigación en decodificación especulativa: caso de estudio reproducible de entrenamiento de drafter sobre features cuantizadas a 4 bits en lugar de bf16, con código Apache-2.0 en `src/neuralDraft.ts`.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en Apple M1, Chrome 158, alimentación por red, K=2 y decodificado voraz:
+Mediciones del autor en Apple M1, Chrome 158, K=2, greedy, con `qwen3.5-2b-g32-d8-v140k-broad` y rondas GPU-resident (`gpuResident: 2, gpuResidentDepth: 2`), cuatro prompts de demo, 3 rondas, con batería y Low Power Mode desactivado:
 
-| Prompt | Sin drafter (tok/s) | Con drafter (tok/s) | Aceleración |
-|---|---:|---:|---:|
-| json_autofill | 50,44 | 97,47 | 1,93x |
-| cold_math | 53,00 | 93,22 | 1,76x |
-| code_edit | 52,77 | 79,31 | 1,50x |
-| cover_letter | 49,47 | 75,50 | 1,53x |
-| essay | 52,98 | 66,73 | 1,26x |
-| cold_general | 50,32 | 62,94 | 1,25x |
-| Media | 51,50 | 79,20 | 1,54x |
+| Prompt | Plain tok/s | Con `w19a-bal` tok/s | Speedup | tau |
+|---|---:|---:|---:|---:|
+| JSON | 46,83 | 86,63 | 1,85x | 2,18 |
+| Math | 46,81 | 95,32 | 2,04x | 2,38 |
+| Code | 48,37 | 83,84 | 1,73x | 2,11 |
+| Prose | 48,32 | 57,15 | 1,18x | 1,43 |
+| Media | 47,58 | 80,73 | 1,70x | no disponible |
 
-Datos adicionales: llamada mediana al drafter de 1,5 ms en K=2; 72 de 72 ejecuciones con los mismos token ids que el decodificado voraz simple; paridad WGSL vs CPU en 8 de 8 cadenas con error relativo máximo de 2,7e-6. El autor advierte que son 6 prompts en una sola máquina y que la aceleración depende del texto: las salidas copiosas y estructuradas aceptan más borradores que la prosa abierta.
+El fichero anterior `w12a` midió 76,05 tok/s de media (47,71 plain, 1,59x) sobre los mismos pesos en una sesión separada con corriente alterna, también con 12 de 12 exactos. El autor señala que K=3 fue más lento que K=2 en M1 con el fichero anterior, y que la ganancia depende del texto: las salidas estructuradas y con mucha copia aceptan más borradores que la prosa abierta.
 
 ## Requisitos de hardware
 
-- VRAM del drafter tras la carga: 30.203.904 bytes (30,2 MB), independiente del modelo objetivo.
-- El modelo objetivo indicado (`qwen3.5-2b-g32-d8-v64k-w8e`) tiene un `model.safetensors` de 999.099.472 bytes (unos 953 MiB) en la exportación del autor.
-- GPU: el motor requiere WebGPU; las mediciones se realizaron en Apple M1 con Chrome 158. No se publican datos para A100, H100, RTX 4090 ni otras GPU de consumo.
-- Cabe en hardware de consumo con soporte WebGPU (integrada Apple Silicon y presumiblemente otras GPU compatibles), aunque no se documentan pruebas fuera del M1.
-- Despliegue: exclusivamente mediante el motor `gemma4-webgpu-engine` (librería `gemma4-webgpu-engine`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: llamada mediana al drafter de 1,5 ms en K=2; throughput medio de 79,20 tok/s frente a 51,50 tok/s sin drafter en el conjunto medido.
+- VRAM: el fichero del drafter ocupa 25,93 MiB; se suma a la memoria del objetivo Qwen3.5-2B en 4-bit group-32 (tamano exacto del objetivo no disponible en la información proporcionada).
+- GPU recomendadas: el autor solo aporta mediciones en Apple M1 (GPU integrada). No hay datos publicados para A100, H100 ni RTX 4090.
+- GPU de consumo: el caso medido es un SoC Apple M1, que entra en la categoría de hardware de consumo. No hay datos para GPUs NVIDIA de consumo.
+- Despliegue: `youxai-webgpu` (WebGPU, navegador, librería `gemma4-webgpu-engine`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato EAGL1 es específico del motor.
+- Latencia y throughput: 80,73 tok/s de media con `w19a-bal` en M1 frente a 47,58 tok/s sin drafter (1,70x). El fichero `w12a` alcanzó 76,05 tok/s (1,59x) en otra sesión.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros drafters EAGLE para Qwen3.5-2B ni de mediciones comparables en la información proporcionada. La siguiente tabla recoge únicamente los datos disponibles de este artefacto frente a su modelo objetivo, sin cifras inventadas para terceros:
+No se dispone de datos comparativos publicados frente a otros drafteres EAGLE en la información proporcionada. Como referencia estructural, se compara con el objetivo y con el fichero hermano del mismo repo:
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia |
-|---|---|---|---|---|---|
-| qwen35-2b-eagle-w12a-v8k | Drafter EAGLE 4-bit | no disponible (25,93 MiB) | no disponible | 1,54x media sobre Qwen3.5-2B en M1 | Apache-2.0 |
-| Qwen/Qwen3.5-2B (objetivo) | LLM denso | 2B (según nombre) | no disponible (motor de ejemplo: 4096) | 51,50 tok/s sin drafter en M1 | no disponible |
-| Alternativas EAGLE para Qwen3.5-2B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `qwen35-2b-eagle-w12a-v8k` (este repo) | Drafter EAGLE | No disponible (25,93 MiB en 4-bit) | No disponible | 76,05 tok/s en M1 (1,59x) | Apache-2.0 | Hugging Face |
+| `qwen35-2b-w19a-bal-v8k` (mismo repo) | Drafter EAGLE | No disponible (25,93 MiB en 4-bit) | No disponible | 80,73 tok/s en M1 (1,70x) | Apache-2.0 | Hugging Face |
+| `Qwen/Qwen3.5-2B` (objetivo) | LLM (Gated DeltaNet) | 2B (según nombre) | No disponible | 47,58 tok/s en M1 sin drafter | No disponible | Hugging Face |
+
+No se han identificado en la información proporcionada otros drafteres EAGLE comparables de código abierto para Qwen3.5-2B en WebGPU.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje autónomo: solo genera borradores para Qwen3.5-2B; no puede usarse para responder prompts por sí solo.
-- La tasa de aceptación óptima requiere el objetivo exacto `qwen3.5-2b-g32-d8-v64k-w8e`; con otros pesos la salida sigue siendo exacta pero la aceleración se reduce.
-- Las mediciones proceden de 6 prompts en un único Apple M1 con Chrome 158; la extrapolación a otros textos y hardware es limitada.
-- El autor reconoce que la prosa abierta acepta menos borradores que las salidas estructuradas, con aceleraciones tan bajas como 1,25x.
-- El repo de Hugging Face figura con 0,0 GB y 0 descargas, lo que sugiere que el artefacto podría no estar efectivamente alojado o que la métrica no se ha actualizado; conviene verificar la descarga con el SHA-256 indicado.
-- El formato EAGL1 es propietario y solo lo lee el motor `gemma4-webgpu-engine`; no hay soporte en ecosistemas estándar como llama.cpp o vLLM.
-- No se documentan sesgos, idiomas soportados ni evaluación de alucinación del drafter; estos dependen del modelo objetivo.
-- La licencia Apache-2.0 permite uso comercial, pero el motor y el modelo objetivo pueden tener condiciones propias que deben revisarse por separado.
-- El uso está atado a WebGPU; navegadores o dispositivos sin soporte no pueden ejecutarlo.
+- No es un modelo autónomo: requiere el motor `youxai-webgpu` y los pesos objetivo `YouxAI-Qwen3.5-2B-WebGPU`; no funciona con vLLM, llama.cpp, Ollama ni TGI.
+- Dependencia del formato EAGL1: es un contenedor propietario con cabecera JSON y payload alineado a 16 bytes, no safetensors ni GGUF; cualquier consumidor debe implementar `decodeEagleModel`.
+- Dependencia de la cuantización: el drafter se entrenó sobre los estados ocultos de los pesos en 4-bit group-32 del motor; cambiar la cuantización del objetivo o usar bf16 puede degradar la tasa de aceptación (tau) y el speedup.
+- Ganancia dependiente del dominio: en prosa abierta el speedup cae a 1,18x; en K=3 el rendimiento fue peor que con K=2 en M1.
+- Solo hay mediciones en Apple M1 con Chrome 158; no hay datos publicados para otras GPUs, navegadores o sistemas operativos.
+- La lista de idiomas soportados no está declarada; hereda los del objetivo Qwen3.5-2B, no disponibles en esta ficha.
+- El repo tiene 0 descargas y 1 like en el momento de la consulta, y la fecha de creación es 2026-12-05: es un artefacto muy reciente y poco validado por terceros.
+- El nombre del repo (`w12a`) no coincide con el fichero recomendado por el autor (`w19a-bal`); el README indica que el repo se renombró y la URL antigua redirige, pero conviene fijar el SHA-256 al integrar.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo objetivo y el motor tienen sus propias licencias que deben revisarse por separado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Ar5en1c/qwen35-2b-eagle-w12a-v8k
-- Repositorio del proyecto: https://github.com/Ar5en1c/youxai-webgpu
+- Hugging Face del drafter: https://huggingface.co/Ar5en1c/qwen35-2b-eagle-w12a-v8k
+- Pesos objetivo: https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU
+- Repo del motor (Apache-2.0): https://github.com/Ar5en1c/youxai-webgpu
+- Demo en vivo: https://ar5en1c.github.io/youxai-webgpu/demo/
+- Receipts de benchmarks: https://ar5en1c.github.io/ai-receipts/
+- Receipt wave 0 (w19a-bal, M1): https://github.com/Ar5en1c/youxai-webgpu/blob/main/demo/public/receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json
+- Receipt lane 17a (w12a, M1): https://github.com/Ar5en1c/youxai-webgpu/blob/main/demo/public/receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json
+- YouxAI: https://youxai.app
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Repo del drafter referenciado en el snippet: https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-Drafter-EAGL1

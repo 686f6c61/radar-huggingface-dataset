@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "At1uri/hrp-tail-cvar-allocation-engine",
+  "slug": "at1uri-hrp-tail-cvar-allocation-engine",
+  "author": "At1uri",
+  "url": "https://huggingface.co/At1uri/hrp-tail-cvar-allocation-engine",
+  "created_at": "2026-12-18T03:37:25.000Z",
+  "updated_at": "2026-12-18T03:37:34.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-regression",
+  "library": "numpy",
+  "languages": [],
+  "tags": [
+    "numpy",
+    "safetensors",
+    "hrp_tail_cvar_allocation",
+    "quantitative-finance",
+    "hierarchical-risk-parity",
+    "risk-parity",
+    "cvar",
+    "portfolio-optimization",
+    "tabular-regression",
+    "dataset:At1uri/hrp-multi-asset-risk-benchmarks",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2581,
+  "parameters_human": "2581",
+  "storage_bytes": 11100,
+  "storage_human": "11100 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "HRP Out-of-Sample Utility Edge Prediction (bps)",
+      "dataset": "At1uri/hrp-multi-asset-risk-benchmarks",
+      "metric": "Out-of-Sample Information Coefficient (Pearson IC)",
+      "value": 0.997
+    },
+    {
+      "task": "HRP Out-of-Sample Utility Edge Prediction (bps)",
+      "dataset": "At1uri/hrp-multi-asset-risk-benchmarks",
+      "metric": "Regime Selection Hit Rate (HRP > Min-Var)",
+      "value": 97.47
+    },
+    {
+      "task": "HRP Out-of-Sample Utility Edge Prediction (bps)",
+      "dataset": "At1uri/hrp-multi-asset-risk-benchmarks",
+      "metric": "Prediction MSE (bps^2)",
+      "value": 7.8269
+    },
+    {
+      "task": "HRP Out-of-Sample Utility Edge Prediction (bps)",
+      "dataset": "At1uri/hrp-multi-asset-risk-benchmarks",
+      "metric": "Mean Utility Edge (bps)",
+      "value": 52.247
+    }
+  ],
+  "sources": []
+}

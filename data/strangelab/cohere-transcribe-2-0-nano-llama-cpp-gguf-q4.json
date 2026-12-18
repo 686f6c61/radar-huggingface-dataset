@@ -1,0 +1,180 @@
+{
+  "schema": 2,
+  "id": "strangelab/Cohere-Transcribe-2.0-Nano-llama.cpp-GGUF-Q4",
+  "slug": "strangelab-cohere-transcribe-2-0-nano-llama-cpp-gguf-q4",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Cohere-Transcribe-2.0-Nano-llama.cpp-GGUF-Q4",
+  "created_at": "2026-12-18T02:20:56.000Z",
+  "updated_at": "2026-12-18T02:27:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "gguf",
+  "languages": [
+    "ar",
+    "de",
+    "el",
+    "en",
+    "es",
+    "fr",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "vi",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "llama-server",
+    "cohere-transcribe",
+    "transcription",
+    "speech-recognition",
+    "audio",
+    "apple-silicon",
+    "automatic-speech-recognition",
+    "ar",
+    "de",
+    "el",
+    "en",
+    "es",
+    "fr",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "vi",
+    "zh",
+    "base_model:CohereLabs/cohere-transcribe-2.0-nano",
+    "base_model:quantized:CohereLabs/cohere-transcribe-2.0-nano",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 83901440,
+  "parameters_human": "83.9M",
+  "storage_bytes": 258938592,
+  "storage_human": "259 MB",
+  "context_length": 4096,
+  "base_model": "CohereLabs/cohere-transcribe-2.0-nano",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "FLEURS test, 60 clips each in English, Spanish, Polish and German on llama-server b13368",
+      "metric": "Clips",
+      "value": 240
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, 60 clips each in English, Spanish, Polish and German on llama-server b13368",
+      "metric": "Reference words",
+      "value": 5613
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, 60 clips each in English, Spanish, Polish and German on llama-server b13368",
+      "metric": "Nano Q4_K decoder and projector bytes",
+      "value": 258938592
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, 60 clips each in English, Spanish, Polish and German on llama-server b13368",
+      "metric": "Nano Q4_K median warm request time on Apple M4 (ms)",
+      "value": 215.21
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, 60 clips each in English, Spanish, Polish and German on llama-server b13368",
+      "metric": "Nano Q4_K word edits",
+      "value": 239
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, 60 clips each in English, Spanish, Polish and German on llama-server b13368",
+      "metric": "Nano Q4_K word error rate (%)",
+      "value": 4.26
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, 60 clips each in English, Spanish, Polish and German on llama-server b13368",
+      "metric": "Nano Q8_0 decoder and projector bytes",
+      "value": 437836384
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, 60 clips each in English, Spanish, Polish and German on llama-server b13368",
+      "metric": "Nano Q8_0 median warm request time on Apple M4 (ms)",
+      "value": 211.22
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, 60 clips each in English, Spanish, Polish and German on llama-server b13368",
+      "metric": "Nano Q8_0 word edits",
+      "value": 228
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, 60 clips each in English, Spanish, Polish and German on llama-server b13368",
+      "metric": "Nano Q8_0 word error rate (%)",
+      "value": 4.06
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task, 24 mono excerpts from 12 English dialogues on llama-server b13368",
+      "metric": "Clips",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task, 24 mono excerpts from 12 English dialogues on llama-server b13368",
+      "metric": "Reference words",
+      "value": 1753
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task, 24 mono excerpts from 12 English dialogues on llama-server b13368",
+      "metric": "Nano Q4_K word edits",
+      "value": 397
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task, 24 mono excerpts from 12 English dialogues on llama-server b13368",
+      "metric": "Nano Q4_K word error rate (%)",
+      "value": 22.65
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task, 24 mono excerpts from 12 English dialogues on llama-server b13368",
+      "metric": "Nano Q8_0 word edits",
+      "value": 395
+    },
+    {
+      "task": null,
+      "dataset": "HCRC Map Task, 24 mono excerpts from 12 English dialogues on llama-server b13368",
+      "metric": "Nano Q8_0 word error rate (%)",
+      "value": 22.53
+    }
+  ],
+  "sources": []
+}

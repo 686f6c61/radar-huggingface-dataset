@@ -2,92 +2,91 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-StyleTune-GGUF es una recopilación de cuantizaciones GGUF publicada por el usuario nsrag2030 a partir de un merge de dos modelos derivados de la familia Qwen4: nokeepai/Qwen4-35B-A3B-Unbound (v1.4) y Gryphe/Qwen4-35B-A3B-StyleTune. El merge aplica un blend del 0,80 sobre la matriz `lm_head` del segundo modelo sobre el primero, una técnica habitual para trasladar el estilo de escritura de un fine-tune sin alterar el resto de los pesos. El resultado se orienta a escritura creativa, roleplay y generación de texto sin censura, y se distribuye exclusivamente en formato GGUF con shards divididos y proyectores de visión separados.
+Qwen4-35B-A3B-Unbound-StyleTune-GGUF es una distribucion cuantizada en formato GGUF de un merge de dos variantes del modelo Qwen4-35B-A3B: nokeepai/Qwen4-35B-A3B-Unbound (v1.4) y Gryphe/Qwen4-35B-A3B-StyleTune. El merge combina el modelo base con un blend del 0,80 del `lm_head` de StyleTune, orientado a mejorar el estilo de escritura creativa y roleplay. Lo publica el usuario nsrag2030 en Hugging Face bajo licencia Apache 2.0.
 
-El modelo sigue una arquitectura MoE (Mixture of Experts) con 35B de parámetros totales y 3B activos por token, según la nomenclatura del identificador, aunque los metadatos del Hub registran 56.376.690.560 parámetros en los pesos completos. El repositorio ocupa 268,5 GB e incluye múltiples niveles de cuantización (IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0), tablas de engram independientes y proyectores multimodales `mmproj` para entrada de imagen. La licencia declarada es Apache 2.0.
+El modelo pertenece a la familia Qwen4 en su variante MoE (Mixture of Experts) con 35B de parametros totales y 3B activos, segun la nomenclatura A3B. Los metadatos del Hub indican 56.376.690.560 parametros en los pesos completos, cifra superior a los 35B nominales, lo que sugiere que el conteo del Hub incluye componentes adicionales como tablas de engram o el proyector de vision. El pipeline declarado es image-text-to-text, por lo que soporta entrada multimodal con imagenes.
 
-Su relevancia radica en que permite ejecutar un modelo de 35B con activación de 3B en hardware de consumo mediante cuantización agresiva y offloading de la tabla de engram a SSD, algo poco habitual en modelos de este tamaño. No obstante, la información pública disponible es muy limitada: no hay datos de entrenamiento, benchmarks ni idiomas declarados.
+La relevancia de esta ficha radica en que ofrece cuantizaciones listas para usar en hardware de consumo (desde IQ4_XS de ~28,5 GB hasta Q8_0 de ~60 GB), con soporte de offloading a SSD mediante mmap y tablas de engram independientes, lo que facilita el despliegue local de un modelo MoE grande en equipos con VRAM limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer; nomenclatura Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (metadatos Hub); 35B segun nomenclatura del modelo |
+| Arquitectura | MoE (Mixture of Experts), familia Qwen4; transformer con tablas de engram |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); 35B nominales segun nomenclatura |
 | Parametros activos | 3B (segun nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0; engram independientes IQ4_NL, Q5_0, Q8_0; proyectores mmproj BF16 y Q8_0 |
+| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0; engram independientes en IQ4_NL, Q5_0, Q8_0; proyector de vision en BF16 y Q8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (shards divididos en dos partes) y mmproj GGUF para visión |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (shards divididos en dos ficheros por cuantizacion) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un merge de dos derivados de Qwen4-35B-A3B. La receta combina nokeai/Qwen4-35B-A3B-Unbound v1.4 con un blend del 0,80 de la matriz `lm_head` de Gryphe/Qwen4-35B-A3B-StyleTune. Este tipo de merge de cabeza de salida transfiere el sesgo estilístico del modelo StyleTune (orientado a prosa y roleplay) manteniendo intacto el cuerpo del modelo Unbound (orientado a respuestas sin censura). La arquitectura subyacente es MoE con 35B totales y 3B activos por token, lo que reduce el coste computacional por token frente a un modelo denso equivalente.
+El modelo es un merge de dos variantes de Qwen4-35B-A3B: la version Unbound v1.4 de nokeepai y la version StyleTune de Gryphe. La fusion aplica un blend del 0,80 del `lm_head` de StyleTune sobre el modelo Unbound, lo que modifica la capa de salida para sesgar el estilo de generacion hacia escritura creativa y roleplay. No se dispone de informacion detallada sobre el entrenamiento original de Qwen4-35B-A3B, el numero de tokens utilizados, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO en los modelos base. La model card menciona una tabla de engram cuantizada separada (el segundo shard), lo que sugiere el uso de mecanismos de memoria o lookup tipo engram propios de la familia Qwen4, pero no se detalla su funcionamiento. Tampoco se documenta decodificación especulativa ni atención lineal.
+La arquitectura es MoE con 35B de parametros totales y 3B activos, lo que permite inferencia con un coste computacional cercano al de un modelo de 3B pese a la capacidad de representacion de un modelo de 35B. El modelo incluye tablas de engram cuantizadas por separado (en el shard `-00002-of-00002.gguf`), que actuan como tablas de busqueda de tokens por capa y pueden descargarse a CPU o SSD mediante `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU`. Ademas, se distribuye un proyector de vision (`mmproj`) para entradas multimodales imagen-texto.
 
 ## Capacidades
 
-- Generación de texto orientada a escritura creativa y roleplay, con estilo afinado mediante el merge de `lm_head`.
-- Modo de razonamiento con etiquetas think, recomendado en esfuerzo bajo para roleplay y escritura creativa según la model card.
-- Entrada multimodal imagen-texto mediante los proyectores `mmproj` incluidos (BF16 y Q8_0).
-- Conversación multi-turno con plantilla ChatML.
-- Preset de SillyTavern incluido (`sillytavern_qwen4_unbound_v1_4.json`) y plantilla de Ollama (`Modelfile`).
-- Comportamiento "uncensored" heredado del modelo Unbound, orientado a reducir rechazos en contenido creativo.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; no se declaran idiomas.
+- Generacion de texto conversacional con plantilla ChatML.
+- Escritura creativa y roleplay, con ajuste de estilo mediante el blend del `lm_head` de StyleTune.
+- Modo de razonamiento (thinking) configurable; la model card recomienda esfuerzo bajo para roleplay y escritura creativa.
+- Entrada multimodal imagen-texto mediante el proyector de vision incluido (`mmproj-BF16.gguf` o `mmproj-Q8_0.gguf`).
+- Soporte de cuantizacion flexible con tablas de engram independientes intercambiables mediante `--ple`.
+- Compatibilidad con backends de inferencia local: llama.cpp, KoboldCpp y LM Studio.
+- No se documenta soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Roleplay conversacional en local: el modelo está afinado específicamente para roleplay y escritura creativa, con preset de SillyTavern incluido. Se usaría con el shard Q4_K_M en una GPU de 12-16 GB más RAM del sistema, aprovechando la plantilla ChatML y el modo think en esfuerzo bajo.
-- Escritura creativa asistida: generación de ficción, diálogos y narrativa con estilo transferido por el merge de `lm_head`. La cuantización Q5_K_M o Q6_K en 24 GB de VRAM ofrece calidad cercana a la original para textos largos.
-- Despliegue con presupuesto de VRAM reducido: la variante IQ4_XS (~28,5 GB) con 8-10 GB de VRAM y 32 GB de RAM permite ejecutar el modelo en equipos de consumo, usando offloading de la tabla de engram a SSD mediante `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU`.
-- Análisis de imágenes con texto: los proyectores `mmproj-BF16.gguf` (~882 MB) o `mmproj-Q8_0.gguf` (~600 MB) permiten entrada de imagen en llama.cpp, útil para describir imágenes o mantener conversaciones sobre contenido visual.
-- Experimentación con merges y cuantizaciones: el repositorio incluye tablas de engram independientes (IQ4_NL, Q5_0, Q8_0) para combinar con `--ple`, lo que lo convierte en una base para probar configuraciones híbridas de precisión.
-- Integración en KoboldCpp o LM Studio: al apuntar el backend al primer shard, la carga del segundo es automática, lo que simplifica el despliegue en entornos de escritorio sin configuración manual de shards.
+- Roleplay conversacional local: el modelo esta ajustado para personajes y narrativa interactiva; con la plantilla ChatML y el preset de SillyTavern incluido se puede desplegar en un equipo con 12-16 GB de VRAM usando Q4_K_M y 32-64 GB de RAM.
+- Escritura creativa asistida: el blend del `lm_head` de StyleTune sesga la generacion hacia un estilo literario concreto, adecuado para redaccion de ficcion, dialogos y descripciones.
+- Despliegue en hardware de consumo con VRAM limitada: la cuantizacion IQ4_XS (~28,5 GB) permite ejecutar el modelo con 8-10 GB de VRAM y 32 GB de RAM, descargando la tabla de engram a CPU o SSD.
+- Procesamiento de imagenes con descripcion textual: el proyector de vision permite pasar imagenes junto con prompts de texto, util para tareas de captioning o analisis visual conversacional.
+- Inferencia en Apple Silicon: la cuantizacion Q5_K_M (~41,5 GB) esta recomendada para memoria unificada de Apple Silicon con 24 GB de VRAM equivalentes y 64 GB de RAM.
+- Experimentacion con merges y cuantizaciones: el repositorio incluye engram independientes en varias precisiones y un Modelfile de Ollama, lo que facilita probar combinaciones de precision del engram con distintos niveles de cuantizacion del modelo principal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada según cuantización (datos de la model card):
+- VRAM estimada para inferencia segun cuantizacion (datos de la model card):
   - IQ4_XS (~28,5 GB): 8-10 GB de VRAM + 32 GB de RAM.
-  - Q4_K_M (~36,1 GB, opción por defecto): 12-16 GB de VRAM + 32-64 GB de RAM.
+  - Q4_K_M (~36,1 GB): 12-16 GB de VRAM + 32-64 GB de RAM (opcion por defecto).
   - Q5_K_M (~41,5 GB): 24 GB de VRAM + 64 GB de RAM o Apple Silicon.
-  - Q6_K (~51,5 GB): 24-32 GB de VRAM + 64 GB de RAM (casi sin pérdida).
-  - Q8_0 (~60,0 GB): 64 GB o más de memoria unificada o multi-GPU.
-- Proyector de visión adicional: ~882 MB (BF16) o ~600 MB (Q8_0).
-- GPU recomendadas: no se especifican modelos concretos; las cifras de VRAM permiten inferir RTX 3060/4060 Ti de 16 GB para Q4_K_M, RTX 3090/4090 de 24 GB para Q5_K_M y Q6_K, y configuraciones multi-GPU o Apple Silicon con memoria unificada de 64 GB para Q8_0.
-- Cabe en GPU de consumo: sí, desde IQ4_XS en 8-10 GB de VRAM con apoyo de RAM del sistema.
-- Opciones de despliegue: llama.cpp, KoboldCpp, LM Studio y Ollama (con Modelfile incluido).
-- Latencia y throughput: no disponibles.
+  - Q6_K (~51,5 GB): 24-32 GB de VRAM + 64 GB de RAM (casi sin perdida).
+  - Q8_0 (~60,0 GB): 64 GB o mas de memoria unificada o multi-GPU.
+- Proyector de vision adicional: `mmproj-BF16.gguf` (~882 MB) o `mmproj-Q8_0.gguf` (~600 MB).
+- GPU recomendadas: no se especifican modelos concretos; las recomendaciones se expresan en terminos de VRAM y RAM. Con Q4_K_M cabe en GPUs consumer de 12-16 GB (por ejemplo, RTX 4070 Ti o RTX 4080) siempre que se acompanen de 32-64 GB de RAM del sistema.
+- Opciones de despliegue: llama.cpp, KoboldCpp, LM Studio y Ollama (incluye Modelfile). Se menciona compatibilidad con endpoints.
+- Offloading a SSD: con `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU` se puede transmitir la tabla de engram desde un NVMe sin consumir VRAM.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-StyleTune-GGUF | 35B (3B activos) | no disponible | Apache 2.0 | GGUF | Merge de Unbound v1.4 y StyleTune; orientado a roleplay |
-| nokeepai/Qwen4-35B-A3B-Unbound | 35B (3B activos) | no disponible | no disponible | no disponible | Modelo base sin merge; orientado a respuestas sin censura |
-| Gryphe/Qwen4-35B-A3B-StyleTune | 35B (3B activos) | no disponible | no disponible | no disponible | Modelo base con estilo de escritura afinado |
+| nsrag2030/Qwen4-35B-A3B-Unbound-StyleTune-GGUF | 35B nominales (56,4B en metadatos Hub), 3B activos | no disponible | apache-2.0 | GGUF | Merge de Unbound v1.4 y StyleTune; cuantizaciones de 28,5 a 60 GB |
+| nokeepai/Qwen4-35B-A3B-Unbound | 35B nominales, 3B activos | no disponible | no disponible | no disponible | Modelo base del merge, orientado a generacion sin censura |
+| Gryphe/Qwen4-35B-A3B-StyleTune | 35B nominales, 3B activos | no disponible | no disponible | no disponible | Modelo base del merge, orientado a estilo de escritura |
 
-No se dispone de datos de benchmarks ni de contexto para establecer una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de benchmarks ni de contexto para comparar el rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el ajuste "uncensored" puede producir contenido sensible sin filtros, lo que exige moderación en producción.
-- Riesgo de alucinación: no cuantificado; al ser un merge de fine-tunes orientados a creatividad, la fidelidad factual puede degradarse respecto al modelo base original.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están declarados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los modelos base podrían tener condiciones adicionales no documentadas en esta ficha.
-- Caveats para producción: el repositorio ocupa 268,5 GB y requiere descargar shards emparejados; el segundo shard debe cargarse automáticamente o mediante offloading a SSD. La model card recomienda esfuerzo de razonamiento bajo para roleplay, lo que puede limitar tareas que requieran razonamiento profundo.
-- El modelo se distribuye solo en GGUF; no hay pesos safetensors en este repositorio, lo que limita su uso con frameworks que no soporten GGUF (vLLM, TGI).
+- El modelo esta etiquetado como `uncensored`, lo que implica que puede generar contenido sin filtros de seguridad; es responsabilidad del desplegador aplicar las salvaguardas adecuadas.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados que permitan estimar la fiabilidad factica.
+- No se dispone de informacion sobre los idiomas soportados ni sobre la longitud de contexto, lo que limita la planificacion de despliegues multilingues o de contexto largo.
+- El merge modifica solo el `lm_head` con un blend de 0,80; el efecto sobre el rendimiento en tareas no creativas no esta documentado.
+- La licencia Apache 2.0 permite uso comercial, pero los modelos base (Unbound y StyleTune) no tienen licencia explicitada en la informacion disponible; conviene verificar sus terminos antes de uso comercial.
+- El tamano del repositorio (268,5 GB) y los shards divididos requieren descargar dos ficheros por cuantizacion y apuntar el backend al primero (`-00001-of-00002.gguf`).
+- El modo de razonamiento (thinking) se recomienda en esfuerzo bajo para roleplay y escritura creativa; su comportamiento en otros esfuerzos no esta documentado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/nsrag2030/Qwen4-35B-A3B-Unbound-StyleTune-GGUF
-- Modelo base 1: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Modelo base 2: https://huggingface.co/Gryphe/Qwen4-35B-A3B-StyleTune
-- Versión sin cuantizar del merge: https://huggingface.co/nsrag2030/Qwen4-35B-A3B-Unbound-StyleTune
+- Modelo fuente del merge (Unbound): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Modelo fuente del merge (StyleTune): https://huggingface.co/Gryphe/Qwen4-35B-A3B-StyleTune
+- Repositorio del modelo sin cuantizar: https://huggingface.co/nsrag2030/Qwen4-35B-A3B-Unbound-StyleTune

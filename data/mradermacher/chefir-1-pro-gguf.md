@@ -2,47 +2,48 @@
 
 ## Resumen
 
-`mradermacher/chefir-1-pro-GGUF` es un repositorio de cuantizaciones estáticas en formato GGUF generadas por el usuario mradermacher a partir del modelo original `vnillix/chefir-1-pro`. No se trata de un modelo entrenado por sí mismo, sino de una conversión del checkpoint original a distintos niveles de precisión para facilitar su ejecución en entornos con recursos limitados, principalmente mediante llama.cpp y derivados como Ollama o LM Studio.
+chefir-1-pro-GGUF es la colección de cuantizaciones en formato GGUF publicada por mradermacher a partir del modelo base vnillix/chefir-1-pro, un modelo conversacional afinado mediante LoRA sobre una arquitectura de la familia Qwen (etiquetada como qwen3_5 en los metadatos). El repositorio ofrece versiones estáticas en múltiples niveles de compresión, desde Q2_K hasta f16, además de suplementos multimodales mmproj, lo que permite ejecutar el modelo en hardware de consumo mediante llama.cpp u Ollama.
 
-La información pública disponible es mínima: la model card se limita a listar los tipos de cuantización generados y a enlazar el modelo base. No se especifican arquitectura, número de parámetros, longitud de contexto, idioma ni licencia, por lo que cualquier evaluación detallada debe remitirse al repositorio original `vnillix/chefir-1-pro`.
+El modelo está orientado a generación de texto conversacional y declara soporte para 33 idiomas, entre ellos inglés, ruso, chino, coreano, japonés, árabe, francés, alemán, español, portugués, hindi, bengalí y la práctica totalidad de las lenguas europeas. Se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en productos.
 
-El repositorio ocupa aproximadamente 1,0 GB, lo que sugiere un modelo de tamaño reducido, pero este dato no debe interpretarse como una medición fiable del número de parámetros ni del uso de VRAM, ya que el recuento de parámetros no está verificado y el tamaño del repo incluye múltiples archivos de cuantización.
+Su relevancia radica en que combina un modelo base de la familia Qwen con un ajuste LoRA sobre el dataset BredDialogs, y lo pone a disposición en cuantizaciones ligeras (1,1-2,2 GB en Q2 a Q8) que caben en GPU de consumo y en equipos con poca VRAM. El tamaño del repositorio completo es de 19,7 GB, pero cada fichero individual es manejable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (recuento sin verificar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas derivadas de un checkpoint Hugging Face) |
+| Arquitectura | Transformer de la familia Qwen (etiqueta qwen3_5), con adaptador LoRA fusionado |
+| Parametros totales | No disponible (el recuento del repositorio no está verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, además de mmproj Q8_0 y f16 |
+| Idiomas soportados | 33 idiomas: en, ru, zh, ko, ja, ar, fr, de, es, bg, cs, da, el, et, fi, ga, hr, hu, is, it, lt, lv, nl, no, pl, pt, ro, sk, sl, sv, uk, hi, bn |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas), con suplementos mmproj para multimodal |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo original `vnillix/chefir-1-pro` en la documentación proporcionada. La model card del repositorio GGUF únicamente indica que se trata de cuantizaciones estáticas del checkpoint original, con `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que la conversión se realizó desde un checkpoint en formato Hugging Face mediante la herramienta de cuantización de llama.cpp.
+El modelo base vnillix/chefir-1-pro se construye sobre una arquitectura de la familia Qwen (la etiqueta qwen3_5 sugiere una variante de Qwen 3.5), ajustada mediante LoRA sobre el dataset vnillix/BredDialogs, un corpus orientado a diálogo conversacional. El repositorio de cuantizaciones no documenta el número exacto de parámetros, la longitud de contexto nativa ni el volumen de tokens de entrenamiento; tampoco se especifica si hubo fases de RLHF o DPO.
 
-No hay datos sobre número de tokens de entrenamiento, composición del dataset, técnicas de alineación (RLHF, DPO) ni innovaciones técnicas. Toda esta información, si existe, estaría en la model card del repositorio `vnillix/chefir-1-pro`, que no forma parte de la información proporcionada.
+La innovación práctica de esta publicación no está en el entrenamiento sino en la distribución: mradermacher genera cuantizaciones estáticas en todos los niveles habituales de GGUF, incluyendo variantes IQ (IQ4_XS) y suplementos multimodales mmproj en Q8_0 y f16. No hay cuantizaciones ponderadas con imatrix disponibles en el momento de la publicación, según indica la propia model card. La etiqueta lora en los metadatos confirma que el ajuste se realizó con Low-Rank Adaptation y se fusionó en los pesos finales.
 
 ## Capacidades
 
-- Generación de texto en el formato GGUF estándar, ejecutable con llama.cpp y runtimes compatibles.
-- Disponibilidad de múltiples niveles de cuantización (desde Q2_K hasta x-f16), lo que permite ajustar el equilibrio entre calidad y consumo de memoria.
-- Capacidades específicas (razonamiento, código, matemáticas, tool calling, agentes, multilingüismo, visión, audio) no disponibles en la información proporcionada.
-- No se documenta soporte de function calling ni de modo de razonamiento explícito.
+- Generación de texto conversacional multi-turno, con etiqueta conversational en los metadatos.
+- Capacidad multimodal: la presencia de ficheros mmproj (Q8_0 y f16) indica soporte de entrada de imagen en el modelo base, aunque la model card no detalla la arquitectura de visión.
+- Soporte multilingüe amplio: 33 idiomas declarados, incluyendo español, catalán no listado pero sí gaélico, islandés, búlgaro, hindi y bengalí.
+- Compatibilidad con endpoints text-generation-inference (etiqueta endpoints_compatible).
+- No se documentan capacidades de tool calling, function calling, agentes o modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Ejecución local en equipos de sobremesa: las cuantizaciones Q4_K_M o Q5_K_M permiten cargar el modelo en GPUs de consumo o incluso en CPU con llama.cpp, útil para prototipos y pruebas sin conexión a la nube.
-- Despliegue en portátiles y edge devices: las variantes Q2_K y Q3_K_S reducen el peso a costa de calidad, adecuadas para entornos con memoria muy limitada donde solo se necesita generación básica de texto.
-- Integración en Ollama o LM Studio: al estar en GGUF, el modelo puede importarse directamente en estos runtimes para experimentación rápida con interfaces conversacionales.
-- Evaluación comparativa de cuantizaciones: el repositorio reúne todos los niveles en un mismo lugar, lo que facilita medir la degradación de calidad entre Q2_K y x-f16 en tareas concretas.
-- Servido en pipelines de inferencia con llama.cpp server: la variante x-f16 o Q8_0 puede usarse como referencia de máxima fidelidad dentro de una arquitectura de servicio basada en llama.cpp.
-- Investigación sobre cuantización: útil como caso de estudio para analizar el impacto de las distintas técnicas (K-quants, IQ4_XS) en un modelo concreto.
-- Uso educativo: permite a desarrolladores familiarizarse con el flujo de conversión HF a GGUF y con la nomenclatura de cuantizaciones de llama.cpp.
+- Asistente conversacional multilingüe en local: con cuantizaciones Q4_K_M de 1,4 GB, el modelo puede ejecutarse en portátiles con GPU integrada o en CPU y atender conversaciones en cualquiera de los 33 idiomas declarados, útil para prototipos de atención al cliente en mercados europeos.
+- Chatbot de soporte en entornos sin conexión: al distribuirse en GGUF, puede desplegarse con llama.cpp u Ollama en equipos sin acceso a internet, adecuado para entornos industriales o sanitarios con requisitos de privacidad.
+- Generación de texto en aplicaciones de escritorio: la versión Q8_0 (2,2 GB) ofrece la mejor calidad dentro de un presupuesto de memoria reducido, integrable en aplicaciones Electron o nativas mediante bindings de llama.cpp.
+- Procesamiento de documentos con imagen: los suplementos mmproj permiten alimentar imágenes al modelo junto con texto, habilitando tareas de descripción o extracción de información en pipelines locales.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye 12 niveles de cuantización, lo que permite medir el impacto de la compresión en perplejidad y calidad conversacional para calibrar despliegues en producción.
+- Fine-tuning posterior sobre el modelo cuantizado: aunque el fine-tuning completo requiere los pesos f16, las variantes GGUF sirven para validar prompts y flujos antes de invertir en entrenamiento sobre el modelo original.
+- Despliegue en servidores con TGI: la etiqueta endpoints_compatible indica que el modelo base puede servirse con Text Generation Inference si se dispone de los pesos originales en safetensors.
 
 ## Benchmarks y rendimiento
 
@@ -50,26 +51,40 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma fiable. El tamaño del repositorio (1,0 GB) incluye todas las cuantizaciones, por lo que no permite inferir el peso de un archivo individual ni la VRAM necesaria.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; dependerá del tamaño real del modelo original, que no se ha especificado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF (vLLM con soporte GGUF, text-generation-webui).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 1,1 GB (Q2_K) y 4,0 GB (f16) solo para los pesos, más overhead de contexto (habitualmente 0,5-2 GB adicionales según longitud de secuencia).
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM para Q4_K_M; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para versiones f16 y contextos largos.
+- Cabe en GPU de consumo: sí, en todas las cuantizaciones hasta Q8_0 (2,2 GB); f16 (4,0 GB) cabe en GTX 1660 Super, RTX 3050 o superiores.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y TGI si se usan los pesos originales del modelo base.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos sobre arquitectura, parámetros ni rendimiento del modelo base, por lo que no es posible establecer una comparación rigurosa con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| chefir-1-pro-GGUF | No disponible | No disponible | Apache 2.0 | GGUF | 33 idiomas, multimodal vía mmproj, 12 cuantizaciones |
+| Qwen 2.5 (7B) GGUF | 7,6B | 128K | Apache 2.0 | GGUF | Referencia de la familia Qwen, ampliamente cuantizado |
+| Llama 3.2 3B GGUF | 3,2B | 128K | Llama 3.2 Community | GGUF | Multilingüe, sin multimodal en la variante 3B |
+| Gemma 2 2B GGUF | 2,6B | 8K | Gemma Terms | GGUF | Contexto más corto, licencia más restrictiva |
+
+La comparación con Qwen 2.5 es la más directa por familia arquitectónica, pero no se dispone de datos de parámetros ni de benchmarks del modelo chefir que permitan una comparación cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- La información pública del repositorio es mínima: no se documentan licencia, idiomas, arquitectura ni contexto, lo que impide verificar su idoneidad para uso comercial o producción.
-- El recuento de parámetros no está verificado; no debe asumirse un tamaño concreto a partir del tamaño del repositorio.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) degradan la calidad de generación de forma notable en la mayoría de modelos; su uso en producción debe validarse empíricamente.
-- Riesgo de alucinación y sesgos: no evaluables sin documentación del modelo base.
-- La licencia del modelo original no está disponible en este repositorio; es imprescindible consultar `vnillix/chefir-1-pro` antes de cualquier uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de calidad frente a modelos de referencia.
+- El número de parámetros no está verificado; el tamaño del repositorio (19,7 GB) incluye todas las cuantizaciones y no permite inferir el tamaño del modelo base.
+- La model card no documenta sesgos conocidos, riesgo de alucinación ni limitaciones específicas de idioma más allá de la lista de 33 lenguas.
+- No hay cuantizaciones ponderadas con imatrix disponibles; las cuantizaciones estáticas de baja precisión (Q2_K, Q3_K_S) pueden degradar la calidad de forma notable.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base vnillix/chefir-1-pro debe verificarse por separado para confirmar que no impone restricciones adicionales.
+- El ajuste LoRA sobre un dataset conversacional (BredDialogs) puede sesgar el estilo de respuesta hacia el dominio del corpus de entrenamiento.
+- La etiqueta qwen3_5 no corresponde a una versión oficial publicada por Alibaba; conviene verificar la arquitectura real antes de asumir compatibilidad con herramientas específicas de Qwen.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/chefir-1-pro-GGUF
-- Modelo original: https://huggingface.co/vnillix/chefir-1-pro
+- Modelo base: https://huggingface.co/vnillix/chefir-1-pro
+- Dataset de entrenamiento: https://huggingface.co/datasets/vnillix/BredDialogs
+- Página de descargas del cuantizador: https://hf.tst.eu/model#chefir-1-pro-GGUF
+- FAQ de solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica de perplejidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -2,102 +2,83 @@
 
 ## Resumen
 
-`punctuate-all-ONNX` es una conversión a formato ONNX del modelo `kredor/punctuate-all`, un modelo basado en arquitectura XLM-RoBERTa orientado a la tarea de puntuación automática (restauración de signos de puntuación en texto sin puntuar o mal puntuado). Lo publica el usuario Younicorn y su aportación principal no es el modelo en sí, sino empaquetar en un único repositorio varias precisiones (fp16, fp8, int16 y q4f16) listas para cargar directamente en cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js, WebGPU, WASM, TensorRT).
+`punctuate-all-ONNX` es la conversión a formato ONNX del modelo `kredor/punctuate-all`, un clasificador de tokens basado en XLM-RoBERTa cuya tarea es restaurar la puntuación en texto sin puntuar. El repositorio, publicado por el usuario Younicorn, reúne en un único espacio varias precisiones de los grafos ONNX (fp16, fp8, int16 y q4f16) junto con sus pesos externos, de modo que cualquier programa compatible con ONNX Runtime pueda cargarlos directamente.
 
-El problema que resuelve es el de desplegar un modelo de puntuación multilingüe en entornos heterogéneos sin depender de PyTorch: desde servidores con GPU NVIDIA hasta navegadores o dispositivos con NPU. El repositorio ocupa 2,9 GB e incluye pesos externos (`*.onnx_data`) junto a cada grafo. La licencia es MIT, heredada del modelo base.
+El interés de esta ficha radica en que ofrece una alternativa lista para producción y para navegador (WebGPU y WASM) de un modelo multilingüe de puntuación, con métricas de fidelidad y rendimiento medidas sobre hardware concreto. La licencia MIT del modelo base se mantiene, lo que facilita su integración en pipelines comerciales.
 
-Por su naturaleza (XLM-RoBERTa base, encoder), no es un modelo generativo: no produce texto libre ni razonamiento, sino etiquetas de puntuación por token. Su relevancia actual radica en la variedad de precisiones publicadas y en las métricas de fidelidad y rendimiento medidas por el autor sobre hardware concreto.
+No se dispone de información sobre el número de parámetros, la longitud de contexto ni los idiomas soportados más allá de los datos de evaluación que mencionan inglés y francés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (encoder transformer), exportado a ONNX |
+| Arquitectura | XLM-RoBERTa (transformer encoder) para clasificación de tokens |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q4f16 (pesos 4 bits, computo fp16) |
-| Idiomas soportados | no disponible (el modelo base se evalua en fleurs-en y fleurs-fr) |
+| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q4f16 (pesos 4-bit, cómputo fp16) |
+| Idiomas soportados | no disponible (evaluado en inglés y francés según la model card) |
 | Licencia | MIT |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
-Precisiones publicadas y su tamano en disco segun la model card:
-
-| Precision | Tamano | Ejecuta en |
-|---|---|---|
-| fp16 | 555 MB | GPU, CPU, WebGPU, WASM |
-| fp8 | 279 MB | TensorRT, CUDA |
-| int16 | 856 MB | NPU, CPU, WebNN, WASM |
-| q4f16 | 433 MB | GPU, CPU, WebGPU, WASM |
-
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `kredor/punctuate-all`, un encoder XLM-RoBERTa adaptado a una tarea de etiquetado por token (prediccion de signos de puntuacion). Esta ficha se centra en la conversion ONNX, no en el entrenamiento original: la model card no documenta el dataset, el numero de tokens de entrenamiento ni si hubo ajuste fino con RLHF o DPO. Tampoco se detalla si el modelo base emplea una cabeza de clasificacion token a token o alguna variante; lo unico que se indica es que existen componentes separados (la card menciona "a merged decoder, or its split pair"), lo que sugiere que el grafo exportado puede dividirse en dos componentes.
+El modelo base `kredor/punctuate-all` es un XLM-RoBERTa configurado como `token-classification`, es decir, un encoder transformer que asigna una etiqueta de puntuación a cada token de entrada. Esta conversión no altera la arquitectura: genera grafos ONNX equivalentes en distintas precisiones numéricas, manteniendo los pesos externos junto a cada grafo (`onnx/{componente}_{precision}.onnx`).
 
-La innovacion tecnica de este repositorio es la exportacion a multiples precisiones con pesos externos y la publicacion de metricas de fidelidad (similitud coseno frente al grafo float32 de referencia, que no se publica). Segun el autor, las variantes que perdian calidad o no aportaban nada fueron eliminadas.
+La model card indica que los grafos en float32 son la referencia a partir de la cual se construyen las demás precisiones y no se publican. Las variantes que perdían calidad o no aportaban ganancias fueron eliminadas. No se detallan datos de entrenamiento, número de tokens, composición del dataset ni si hubo ajuste con RLHF o DPO.
 
 ## Capacidades
 
-- Restauracion de signos de puntuacion en texto sin puntuar o mal puntuado (tarea principal).
-- Ejecucion en multiplos backends via ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, WASM, TensorRT, WebNN.
-- Soporte de precisiones para GPU (fp16, fp8), CPU/NPU (int16) y entornos web (fp16, q4f16 via WASM/WebGPU).
-- Multilingue en la medida en que lo sea el modelo base; la evaluacion publicada cubre ingles y frances (fleurs-en, fleurs-fr).
-- No dispone de generacion de texto libre, tool calling, agentes, vision ni audio: es un encoder de etiquetado.
+- Restauración de puntuación en texto sin puntuar mediante clasificación de tokens.
+- Ejecución en múltiples backends: Python, C++, C#, transformers.js, WebGPU y WASM a través de ONNX Runtime.
+- Soporte de precisión reducida (fp16, fp8, int16, q4f16) para despliegue en GPU, CPU, NPU y navegador.
+- Capacidad multilingüe heredada de XLM-RoBERTa, aunque la model card solo reporta métricas en inglés y francés.
+- No se documentan capacidades de generación de texto, tool calling, agentes ni razonamiento multi-paso; la tarea es exclusivamente de etiquetado de tokens.
 
 ## Casos de uso
 
-- Normalizacion de transcripciones ASR: tras un sistema de reconocimiento de voz que produce texto sin puntuacion, el modelo inserta signos y mayusculas. La variante q4f16 (433 MB) permite ejecutarlo en el mismo dispositivo o servidor que el ASR.
-- Limpieza de corpus para entrenamiento de LLM: textos extraidos de fuentes sin puntuar (subtitulos, foros) se procesan en lote; con 1660-1709 textos/s en GPU sobre RTX 4070 Ti, un millon de textos se procesa en minutos.
-- Puntuacion en navegador con transformers.js: la precision fp16 o q4f16 corre en WebGPU/WASM y permite ofrecer correccion de puntuacion en una aplicacion web sin backend.
-- Procesamiento en dispositivos con NPU: la variante int16 (A16W8) esta pensada para NPU, CPU y WebNN, util en portatiles o edge con acelerador neuronal.
-- Servicio de alta concurrencia con TensorRT: la variante fp8 (279 MB) alcanza 2140,6 textos/s sobre RTX 4070 Ti, adecuada para APIs de normalizacion de texto a gran escala.
-- Integracion en pipelines de datos en C# o C++: al ser ONNX, se carga directamente desde aplicaciones de escritorio o servicios empresariales sin stack de Python.
-- Post-procesado de OCR: documentos escaneados que pierden puntuacion se restauran antes de indexarlos o enviarlos a un LLM.
+- Normalización de transcripciones automáticas: aplicar el modelo sobre salidas de ASR sin puntuación para insertar comas y puntos antes de mostrarlas al usuario o almacenarlas en una base de datos.
+- Preprocesado para pipelines de NLP: añadir puntuación a corpus de texto plano para mejorar el rendimiento de modelos posteriores de resumen, traducción o análisis sintáctico.
+- Procesamiento en navegador: usar la variante q4f16 o fp16 con `onnxruntime-web` (WebGPU o WASM) para puntuar texto localmente sin enviar datos a un servidor, útil en editores web o herramientas de accesibilidad.
+- Despliegue en dispositivos con NPU: emplear la variante int16 (A16W8) en plataformas con aceleradores de inferencia para tareas de edición de texto en tiempo real.
+- Servicio de alto rendimiento en GPU: usar fp8 en TensorRT o CUDA para procesar lotes grandes de textos a más de 2000 textos por segundo, según las mediciones del autor.
+- Limpieza de datasets históricos: puntuar automáticamente grandes volúmenes de texto extraído de fuentes sin formato para su publicación o análisis.
 
 ## Benchmarks y rendimiento
 
-Metricas publicadas en la model card (similitud coseno 1 = identico al grafo float32 de referencia; velocidad y memoria medidas con ONNX Runtime 1.29 sobre NVIDIA RTX 4070 Ti 12 GB e Intel i7-8700K):
+La model card reporta métricas de fidelidad (similitud coseno frente al grafo float32) y de calidad de puntuación (punct_f1) sobre los conjuntos fleurs-en y fleurs-fr. Las mediciones se realizaron en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29.
 
-| Precision | Tamano | Calidad (punct_f1 fleurs-en) | Calidad (punct_f1 fleurs-fr) | Velocidad | Memoria |
+| Precisión | Tamaño | punct_f1 fleurs-en | punct_f1 fleurs-fr | Velocidad | Memoria |
 |---|---|---|---|---|---|
 | fp16 | 555 MB | 80,14 % | 87,81 % | 1709,3 textos/s (GPU) | 809 MB |
 | fp8 | 279 MB | 80,38 % | 87,12 % | 2140,6 textos/s | 740 MB |
-| int16 | 856 MB | 80,14 % | 87,81 % | no disponible | no disponible |
+| int16 | 856 MB | 80,14 % | 87,81 % | no medida | no medida |
 | q4f16 | 433 MB | 80,22 % | 87,25 % | 1660,0 textos/s (GPU) | 631 MB |
 
-Notas del autor: la velocidad y memoria de fp8 son la mejora sobre fp16 en TensorRT aplicada a la fila de fp16; la memoria corresponde a carga ligera del proceso; un lote mayor o el pool de memoria por defecto de ONNX Runtime consume mas.
+La velocidad y memoria de fp8 corresponden a la ganancia sobre fp16 en TensorRT aplicada a la fila de fp16. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 631 MB (q4f16) y 809 MB (fp16) en carga ligera; int16 y fp8 sin medicion publicada propia (fp8 con 740 MB segun la extrapolacion del autor).
-- GPU recomendadas: NVIDIA RTX 4070 Ti (12 GB) es el hardware de referencia; fp8 requiere CUDA o TensorRT; fp16 y q4f16 funcionan en GPU, CPU, WebGPU y WASM.
-- Cabe en GPU de consumo: si, con margen amplio; cualquier GPU con al menos ~1 GB de VRAM libre puede ejecutar fp16 o q4f16.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, WebGPU, WASM, WebNN), TensorRT para fp8, transformers.js para navegador.
-- Latencia y throughput: 1709,3 textos/s (fp16, GPU), 2140,6 textos/s (fp8, TensorRT), 1660,0 textos/s (q4f16, GPU). No se publican latencias por texto ni throughput en CPU.
+- VRAM estimada: entre 631 MB (q4f16) y 809 MB (fp16) en carga ligera según las mediciones del autor; el pool de memoria por defecto de ONNX Runtime o lotes mayores incrementan el consumo.
+- GPU recomendadas: NVIDIA RTX 4070 Ti (12 GB) fue el hardware de referencia; fp8 requiere TensorRT o CUDA; int16 está orientado a NPU, CPU, WebNN y WASM.
+- Cabe en GPU de consumo: sí, con menos de 1 GB de memoria en las precisiones medidas.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, onnxruntime-web 1.30 o superior para WebGPU y WASM, TensorRT para fp8.
+- Latencia y throughput: 1709,3 textos/s en fp16 (GPU), 2140,6 textos/s en fp8 y 1660,0 textos/s en q4f16, según las mediciones del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Younicorn/punctuate-all-ONNX | XLM-RoBERTa (ONNX) | no disponible | MIT | ONNX (fp16, fp8, int16, q4f16) | Conversion del modelo base con metricas propias |
-| kredor/punctuate-all | XLM-RoBERTa | no disponible | MIT | no disponible | Modelo base original; pesos float32 de referencia no publicados |
-| Otros modelos de puntuacion (p. ej. basados en RoBERTa/XLM-R) | encoder transformer | no disponible | variable | PyTorch/ONNX | No se dispone de datos comparativos en la informacion proporcionada |
-
-No hay datos publicados en la informacion disponible para comparar con alternativas concretas en parametros, contexto o rendimiento.
+No se dispone de datos suficientes en la información proporcionada para comparar con modelos alternativos de puntuación (parámetros, contexto, rendimiento y licencia de terceros). No disponible.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de etiquetado, no generativo: no responde preguntas ni genera texto; solo inserta signos de puntuacion.
-- Las metricas de calidad se limitan a fleurs-en y fleurs-fr; el rendimiento en otros idiomas (incluido el castellano) no esta documentado.
-- La similitud coseno de fidelidad frente al float32 no se publica como numero por precision; solo se ofrecen las metricas punct_f1.
-- El grafo float32 de referencia no se publica, por lo que no es posible reproducir la comparacion de fidelidad.
-- La memoria indicada es en carga ligera; lotes grandes o el pool por defecto de ONNX Runtime incrementan el consumo.
-- fp8 solo es utilizable en CUDA/TensorRT; en otros backends hay que usar fp16, q4f16 o int16.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base `kredor/punctuate-all`, del que se hereda.
-- No se documentan sesgos, tasa de alucinacion (no aplica en sentido generativo) ni limite de longitud de secuencia del encoder.
-- El repositorio ocupa 2,9 GB porque incluye todas las precisiones; en despliegue conviene descargar solo los archivos de la precision elegida.
+- No se documentan sesgos conocidos ni tasas de alucinación; al ser un clasificador de tokens, el riesgo de alucinación es bajo, pero puede asignar puntuación incorrecta en dominios atípicos.
+- La model card solo reporta evaluación en inglés y francés; el comportamiento en otros idiomas de XLM-RoBERTa no está verificado.
+- En navegador, la precisión fp16 con el proveedor WebGPU antiguo (importación `onnxruntime-web` sin `/webgpu`) puede dar salidas incorrectas; se requiere onnxruntime-web 1.30 o superior con `executionProviders: ["webgpu"]`.
+- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la fidelidad exacta sin reconstruirlos.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base `kredor/punctuate-all`.
+- El repositorio ocupa 2,9 GB en total; descargar todas las precisiones puede ser innecesario si solo se necesita una.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Younicorn/punctuate-all-ONNX
+- Repositorio Hugging Face: https://huggingface.co/Younicorn/punctuate-all-ONNX
 - Modelo base: https://huggingface.co/kredor/punctuate-all

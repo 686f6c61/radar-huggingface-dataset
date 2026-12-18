@@ -1,106 +1,103 @@
 # tetiai/euphon-vad-r
 
 ## Resumen
+Euphon VAD-R es un detector de actividad de voz (VAD) en streaming desarrollado por TetiAI S.r.l. (Milan) que amplía la detección clásica de voz con gestión de turnos de conversación y reacciones del oyente. Cada 20 ms emite un frame sin look-ahead que el runtime convierte en eventos: inicio y fin de habla, fin de turno (`end_of_turn`), interrupción (`barge_in`), respuesta breve del oyente (`user_backchannel`), punto donde encaja una reacción del agente (`backchannel`), relleno (`filler`) y señales acústicas como risa, voz elevada, susurro o pausa rellena.
 
-Euphon VAD-R es un modelo compacto de detección de actividad de voz (VAD) y gestión de turnos diseñado específicamente para agentes de voz en tiempo real. Lo desarrolla TetiAI S.r.l. (Milán) y se distribuye en formato ONNX bajo licencia Apache 2.0. A diferencia de un VAD clásico, que solo detecta si hay voz, este modelo emite cada 20 ms un conjunto de señales orientadas al diálogo: inicio y fin de habla, fin de turno, interrupción (barge-in), respuestas breves de escucha (backchannel), y señales acústicas como risa o voz elevada.
+El modelo lee simultáneamente el micrófono del usuario (tras cancelación de eco) y la reproducción del agente, ambos a 16 kHz mono, y no recibe ni emite información de idioma. Con 6,52 M de parámetros, se distribuye en ONNX int8 (9,4 MB) y fp32 (27,9 MB) con umbrales de decisión incluidos, y está pensado para ejecutarse en CPU (3,3 ms por cada 20 ms de audio en int8 con un hilo).
 
-Con 6,52 millones de parámetros, el modelo procesa dos flujos de audio simultáneos (micrófono del usuario tras cancelación de eco y reproducción del agente) a 16 kHz mono, y no requiere conocer el idioma. Su relevancia actual reside en que resuelve el problema del "turn-taking" en agentes de voz full-duplex: decidir cuándo el usuario ha terminado de hablar, cuándo una interrupción es real y cuándo solo es un "mm-hm" que no debe cortar al agente. El modelo se publica con pesos int8 (9,4 MB) y fp32 (27,9 MB), umbrales de decisión incluidos, y un informe técnico en Zenodo.
+Su relevancia actual radica en resolver el problema de la toma de turno en agentes de voz full-duplex: distinguir una interrupción real de una reacción breve del oyente, decidir cuándo responder y cuándo callar, y hacerlo en 29 idiomas sin modelo de idioma explícito. La versión 1.1 reduce las pausas cortadas erróneamente del 17,3% al 9,5% con la misma espera media (0,86 s).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de streaming para audio (detalles internos no disponibles en la información proporcionada) |
+| Arquitectura | no disponible (modelo en streaming, salida por frame cada 20 ms, sin look-ahead) |
 | Parametros totales | 6,52 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; procesamiento en streaming con salida cada 20 ms sin look-ahead |
-| Tipos de cuantizacion | int8 y fp32 |
-| Idiomas soportados | 29 idiomas: ar, bn, da, de, en, es, fi, fr, he, hi, id, it, ja, ka, kk, ko, mr, nl, no, pl, pt, ru, sw, tr, uk, vi, xh, zh, zu |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesamiento por frames de 20 ms en streaming) |
+| Tipos de cuantizacion | ONNX int8 (9,4 MB) y fp32 (27,9 MB) |
+| Idiomas soportados | 29 idiomas en metadatos: ar, bn, da, de, en, es, fi, fr, he, hi, id, it, ja, ka, kk, ko, mr, nl, no, pl, pt, ru, sw, tr, uk, vi, xh, zh, zu (sin entrada de idioma) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (int8: 9,4 MB; fp32: 27,9 MB) |
+| Formato de pesos | ONNX (int8 y fp32) |
+| Entrada | micrófono del usuario (tras cancelación de eco) y reproducción del agente, 16 kHz mono, cualquier tamaño de chunk |
+| Salida | un frame cada 20 ms, convertido en eventos por el runtime |
+| Desarrollador | TetiAI S.r.l., Milan |
+| Tamano del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
+No se detalla la arquitectura interna del modelo en la información disponible; se describe como un modelo compacto de streaming que emite una salida por frame cada 20 ms sin look-ahead, con umbrales de decisión incluidos en los ficheros ONNX. El runtime convierte esos frames en eventos discretos (`speech_start`, `speech_end`, `end_of_turn`, `barge_in`, `user_backchannel`, `backchannel`, `filler`, `user_laugh`, `raised_voice`, `whisper`, `filled_pause`).
 
-La información disponible no detalla la arquitectura interna del modelo (tipo de capas, mecanismo de atención o diseño de la red). Sí se especifica que opera en streaming con una resolución temporal de 20 ms, sin look-ahead, y que recibe dos entradas de audio simultáneas: el micrófono del usuario (tras cancelación de eco) y la reproducción del agente. La salida es un frame cada 20 ms que el runtime convierte en eventos discretos. Los umbrales de decisión están incluidos en el modelo y se eligieron simulando el runtime sobre llamadas de validación.
-
-El entrenamiento utilizó exclusivamente datos cuya licencia permite entrenamiento comercial, según una auditoría documentada en `DATA_SOURCES.md`. Las fuentes incluyen FLEURS (CC BY 4.0, habla leída en 102 idiomas), Smart Turn v3.2 data (CC BY 4.0, fin de turno en 23 idiomas, excluyendo subconjuntos de Orpheus TTS), Basis Conversations 1500 (Basis Data License 1.0, llamadas reales en 22 idiomas con etiquetas humanas de turn-taking) y Basis Global Emotions (Basis Data License 1.0, estilos de habla). No se indica en la información proporcionada si hubo fases de RLHF, DPO u otro ajuste por preferencias.
+El entrenamiento utiliza múltiples datasets de conversaciones y audio multilingüe: `google/fleurs`, `pipecat-ai/smart-turn-data-v3.2-train`, `basis-ai/basis-conversations-1500`, `basis-ai/basis-global-emotions`, varias muestras de conversaciones de `datahiveai` (inglés, inglés US, italiano, árabe, ruso, hindi, indonesio, vietnamita y multilingüe) y `TheAgenticDataCompany/open-yap-1k`. No se especifican el número de tokens, la composición exacta del dataset ni si se aplicó RLHF o DPO. La versión 1.1 corrige un sesgo de entrenamiento de la 1.0: en las conversaciones de entrenamiento y test el canal del agente se abría 150 ms antes de que el agente hablase, una señal inexistente en llamadas reales; al medir sin ella, el AUC de fin de turno en llamadas reales es 0,672 en lugar de 0,692.
 
 ## Capacidades
-
-- Detección de actividad de voz (VAD) en streaming con resolución de 20 ms.
-- Detección de fin de turno (end-of-turn) para decidir cuándo el agente debe responder.
-- Detección de interrupciones reales (barge-in) frente a respuestas breves del oyente (backchannel), evitando cortes innecesarios al agente.
-- Emisión de eventos discretos: `speech_start`, `speech_end`, `end_of_turn`, `barge_in`, `user_backchannel`, `backchannel {concept}`, `filler`, `user_laugh`, `raised_voice`, `whisper`, `filled_pause`.
-- Señales de concepto de reacción para backchannels: `continuer`, `agreement`, `understanding`, `surprise`, `empathy`, `laugh_along`, `thinking`, que la aplicación renderiza en su idioma y voz.
-- Procesamiento de dos flujos de audio simultáneos (usuario y agente) para soportar diálogo full-duplex.
-- Operación independiente del idioma: no recibe ni emite identificador de idioma.
-- Funcionamiento con cualquier tamaño de chunk de audio a 16 kHz mono float32.
-- No es un reconocedor de emociones: no produce salida de emoción ni se entrenó con etiquetas emocionales.
+- Detección de actividad de voz (VAD) en streaming con salida cada 20 ms y sin look-ahead.
+- Detección de fin de turno (`end_of_turn`) para decidir cuándo debe responder el agente.
+- Detección de interrupción (`barge_in`) cuando el usuario toma la palabra mientras el agente habla.
+- Distinción entre interrupción real y respuesta breve del oyente (`user_backchannel`) para que el agente siga hablando.
+- Señalización de puntos donde encaja una reacción breve del agente (`backchannel`), sin elegir las palabras.
+- Evento `filler` cuando la respuesta se retrasa 700 ms tras `end_of_turn`.
+- Señales acústicas del habla del usuario: risa (`user_laugh`), voz elevada (`raised_voice`), susurro (`whisper`) y pausa rellena (`filled_pause`).
+- Procesamiento conjunto de dos canales: micrófono del usuario y reproducción del agente.
+- Multilingüe sin entrada de idioma explícita; resultados reportados para 29 idiomas.
+- Ejecución en CPU con latencia baja (3,3 ms por 20 ms de audio en int8, un hilo).
+- Integración mediante paquete Python (`euphon_vadr.listener.Listener`) y línea de comandos (`euphon-vad-r user.wav --agent agent.wav`).
+- No incluye generación de texto, razonamiento, código, visión ni tool calling: es un modelo de audio especializado.
 
 ## Casos de uso
-
-- Agentes de voz en atención al cliente: el modelo decide si el usuario ha terminado su turno (`end_of_turn`) o si solo ha hecho una pausa, permitiendo respuestas con latencia mediana de 600 ms con el umbral por defecto y sin cortar más del 10% de las pausas del usuario.
-- Sistemas de voz full-duplex con barge-in: cuando el usuario interrumpe mientras el agente habla, el modelo distingue una interrupción real (detecta el 71% en llamadas reales) de un "sí" o "mm-hm" (`user_backchannel`), evitando que el agente se detenga ante reacciones breves.
-- Asistentes de voz con reacciones naturales: el evento `backchannel {concept}` indica momentos adecuados para que el agente emita una reacción breve (confirmación, empatía, risa compartida) mientras el usuario habla, mejorando la percepción de escucha activa.
-- Gestión de latencia en pipelines de voz: el evento `filler` se dispara 700 ms después de `end_of_turn` si la respuesta del LLM aún no está lista, permitiendo emitir un "hmm..." para mantener la naturalidad de la conversación.
-- Integración en frameworks de agentes de voz (por ejemplo, Pipecat): el modelo se instala como paquete Python (`pip install "git+https://huggingface.co/tetiai/euphon-vad-r"`) y expone una clase `Listener` con `push(user_chunk, agent_chunk)` que devuelve eventos en JSON, facilitando su inserción en pipelines existentes.
-- Despliegue en dispositivos con recursos limitados: con 6,52 M de parámetros y un modelo int8 de 9,4 MB, cabe en CPU de un solo hilo con 3,3 ms de cómputo por cada 20 ms de audio, lo que permite ejecutarlo en edge o en servidores sin GPU.
-- Detección de señales acústicas para moderación o análisis: los eventos `raised_voice`, `whisper`, `user_laugh` y `filled_pause` pueden alimentar sistemas de análisis de conversaciones o ajustes dinámicos del comportamiento del agente.
-- Soporte multilingüe en agentes globales: al no requerir idioma de entrada y estar evaluado en 29 idiomas, puede desplegarse en un mismo pipeline para usuarios en árabe, hindi, japonés, español, alemán, etc., sin modelos separados por idioma.
+- Agentes de voz full-duplex en atención al cliente: el modelo decide cuándo el usuario ha terminado su turno (`end_of_turn`) y cuándo una superposición es una interrupción real (`barge_in`) frente a un "sí" o "mm-hm" (`user_backchannel`), evitando que el agente se calle o responda antes de tiempo.
+- Sistemas de barge-in en asistentes de voz: con una tasa de captura del 71% de interrupciones y un 12% de paradas falsas en llamadas reales, permite cortar la reproducción del agente solo cuando el usuario toma la palabra de verdad.
+- Reacciones naturales del agente: el evento `backchannel` indica dónde encaja una reacción breve ("mm-hm", "ya") mientras el usuario sigue hablando; la aplicación elige las palabras con un transcript en vivo, un modelo de decisión pequeño o un LLM rápido.
+- Gestión de latencia en pipelines de voz: el evento `filler` a los 700 ms tras `end_of_turn` permite emitir un relleno ("hmm...") cuando la respuesta del LLM tarda, manteniendo la naturalidad de la conversación.
+- Análisis de llamadas y control de calidad: las señales acústicas (`user_laugh`, `raised_voice`, `whisper`, `filled_pause`) permiten detectar emociones o estados del hablante en grabaciones o en tiempo real para enrutar llamadas o marcar incidencias.
+- Detección de voz robusta en entornos ruidosos: con AUC 0,983 en 20 idiomas en condiciones limpias, con ruido, música y eco del agente, es adecuado como VAD previo a pipelines de ASR en aplicaciones multilingües.
+- Integración en frameworks de agentes de voz: al aceptar cualquier tamaño de chunk a 16 kHz mono y ejecutarse en CPU, se puede insertar en pipelines existentes (por ejemplo, basados en Pipecat) sin GPU dedicada.
+- Demos y prototipos en navegador: el modelo se ejecuta en ONNX y la demo pública procesa audio en el navegador sin enviar el audio fuera del dispositivo, útil para validar experiencias de voz antes de desplegar.
 
 ## Benchmarks y rendimiento
 
 | Prueba held-out | Euphon VAD-R | Referencia |
 |---|---|---|
 | Actividad de voz, 20 idiomas, limpio / ruido / música / eco del agente (AUC) | 0,983 | Silero VAD v6.3: 0,963 |
-| Fin de turno en llamadas reales (AUC) | 0,692 | Smart Turn v3.2: 0,589 |
-| Fin de turno en clips de test propios de Smart Turn, 23 idiomas (AUC) | 0,902 | Smart Turn v3.2: 0,967 |
-| Barge-in detectado mientras el agente habla / falsos cortes (llamadas reales) | 71% / 12% | No disponible |
-| CPU por 20 ms de audio (int8, un hilo) | 3,3 ms | No disponible |
-
-Tabla de umbral de fin de turno (`eot_threshold`) y su efecto sobre la responsividad:
-
-| `eot_threshold` | Pausas cortadas | Cambios de turno cerrados por el modelo | Latencia mediana |
-|---|---|---|---|
-| 0,67 | ≤ 5% | 32% | 760 ms |
-| 0,57 (por defecto) | ≤ 10% | 45% | 600 ms |
-| 0,47 | ≤ 20% | 61% | 480 ms |
-| 0,40 | ≤ 30% | 70% | 360 ms |
+| Fin de turno en llamadas reales (AUC) | 0,672 | Smart Turn v3.2: 0,589 |
+| Pausas cortadas erróneamente / espera media, ajustes por defecto, 14 idiomas (eot-bench) | 9,5% / 0,86 s | versión 1.0: 17,3% / 0,89 s |
+| Fin de turno en los clips de test propios de Smart Turn, 23 idiomas (AUC) | 0,902 | Smart Turn v3.2: 0,967 |
+| Barge-in capturado mientras habla el agente / paradas falsas (llamadas reales) | 71% / 12% | no disponible |
+| Reacciones a menos de un segundo de las de un oyente real, mismo número de reacciones (inglés) | 12,1% | aleatorio con las mismas reglas: 6,5% |
+| CPU por 20 ms de audio (int8, un hilo) | 3,3 ms | no disponible |
 
 ## Requisitos de hardware
-
-- VRAM estimada: no requiere GPU; el modelo int8 ocupa 9,4 MB y el fp32 27,9 MB en memoria.
-- GPU recomendadas: no se especifican; el modelo está pensado para ejecución en CPU. Cualquier GPU moderna puede ejecutarlo, pero no es necesario.
-- Cabe en cualquier equipo consumer: con 3,3 ms de CPU por cada 20 ms de audio en int8 y un solo hilo, funciona en portátiles, Raspberry Pi y servidores sin aceleración.
-- Opciones de despliegue: paquete Python oficial (`euphon_vadr.listener.Listener`), línea de comandos (`euphon-vad-r user.wav --agent agent.wav`), y el formato ONNX permite integración con runtimes ONNX Runtime, vLLM/TGI no aplican (no es un LLM), y no se menciona soporte para llama.cpp u Ollama.
-- Latencia y throughput: latencia mediana de fin de turno de 600 ms con el umbral por defecto (rango de 360 ms a 760 ms según umbral); 3,3 ms de CPU por frame de 20 ms en int8 con un hilo.
+- Inferencia en CPU: 3,3 ms por cada 20 ms de audio en int8 con un solo hilo, lo que deja margen amplio para tiempo real en CPU convencional.
+- VRAM: no requiere GPU; el modelo int8 ocupa 9,4 MB y el fp32 27,9 MB en disco/memoria.
+- GPU recomendadas: no aplica; no se reportan requisitos de GPU. Cualquier GPU puede ejecutar ONNX Runtime, pero no es necesaria.
+- Cabe en cualquier equipo consumer, incluidos dispositivos de borde y navegadores (la demo oficial funciona en el navegador).
+- Opciones de despliegue: ONNX Runtime a través del paquete Python `euphon_vadr` (instalable con `pip install "git+https://huggingface.co/tetiai/euphon-vad-r"`) y línea de comandos `euphon-vad-r`. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo de audio de este tipo.
+- Latencia y throughput: 3,3 ms de CPU por cada 20 ms de audio (int8, un hilo); el modelo emite una salida cada 20 ms sin look-ahead. No se reporta throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / resolución | Rendimiento VAD (AUC) | Fin de turno (AUC, llamadas reales) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Euphon VAD-R | 6,52 M | Streaming, frame de 20 ms | 0,983 | 0,692 | Apache 2.0 | Hugging Face (ONNX) |
-| Silero VAD v6.3 | No disponible | Streaming | 0,963 | No disponible | No disponible en la información | No disponible en la información |
-| Smart Turn v3.2 | No disponible | Streaming | No disponible | 0,589 (0,967 en sus propios clips) | No disponible en la información | No disponible en la información |
+| Modelo | Parámetros | Contexto / ventana | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Euphon VAD-R | 6,52 M | streaming por frames de 20 ms | VAD AUC 0,983 (20 idiomas); fin de turno en llamadas reales AUC 0,672; barge-in 71% / 12% | Apache 2.0 | Hugging Face, ONNX int8/fp32, demo en navegador |
+| Silero VAD v6.3 | no disponible | no disponible | VAD AUC 0,963 (referencia en la prueba de 20 idiomas) | no disponible | no disponible en la información proporcionada |
+| Smart Turn v3.2 | no disponible | no disponible | Fin de turno AUC 0,967 en sus propios clips (23 idiomas); 0,589 en llamadas reales | no disponible | no disponible en la información proporcionada |
+
+Euphon VAD-R se diferencia de los VAD clásicos como Silero por añadir gestión de turnos, barge-in, backchannel y señales acústicas, y de modelos de fin de turno como Smart Turn por combinar esas funciones en un único modelo compacto con salida en streaming cada 20 ms y ejecución en CPU.
 
 ## Limitaciones y advertencias
-
-- No es un reconocedor de emociones: no produce salida de emoción ni se entrenó con etiquetas emocionales. Bajo el Reglamento de IA de la UE, inferir emociones está prohibido en el trabajo y en la educación (Art. 5(1)(f)).
-- Fin de turno: con la configuración por defecto, aproximadamente la mitad de los cambios de turno los cierra el modelo; el resto se cierran por el timeout de silencio.
-- Barge-in: se detectan aproximadamente siete de cada diez interrupciones reales mientras el agente sigue hablando; el 12% de los cortes son falsos.
-- Conceptos de reacción: solo se predicen parcialmente, con precisión balanceada de 0,32 a 0,42 frente a un azar de 0,14.
-- Idiomas fuera de los 29 listados no están medidos.
-- El rendimiento en fin de turno sobre los clips de test propios de Smart Turn (0,902) es inferior al de Smart Turn v3.2 (0,967), aunque superior en llamadas reales.
-- Requiere cancelación de eco previa en la señal del micrófono para funcionar correctamente en modo full-duplex.
-- La información disponible no detalla la arquitectura interna ni el proceso de entrenamiento (fases de ajuste, número de tokens), lo que limita la reproducibilidad.
+- Riesgo de alucinación no aplica en el sentido habitual (no genera texto), pero sí hay errores de decisión: con los ajustes por defecto se corta erróneamente el 9,5% de las pausas del usuario y la espera media hasta responder es de 0,86 s; no se responde antes de 0,6 s de silencio.
+- En llamadas reales, el AUC de fin de turno es 0,672, inferior al 0,902 obtenido en los clips de test de Smart Turn; el rendimiento depende del dominio y del tipo de conversación.
+- El evento `backchannel` solo indica dónde encaja una reacción, no qué decir; con el mismo número de reacciones que un oyente real, solo el 12,1% cae a menos de un segundo de una reacción real (6,5% al azar). La elección de palabras requiere un componente adicional (transcript en vivo, modelo de decisión o LLM).
+- En la versión 1.0 los tipos de reacción (siete categorías) no eran fiables y se sustituyeron por un único evento `backchannel`; no deben usarse los tipos de la 1.0.
+- La corrección de la 1.0 indica que los resultados de reacción de esa versión estaban inflados por una señal de entrenamiento inexistente en llamadas reales (apertura del canal del agente 150 ms antes); conviene no mezclar métricas de ambas versiones.
+- Requiere cancelación de eco previa en el canal del micrófono del usuario; la entrada debe ser 16 kHz mono.
+- No se especifican sesgos conocidos, número de tokens de entrenamiento ni composición detallada del dataset.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; no se indican restricciones adicionales.
+- No es un modelo de propósito general: no genera texto, no hace razonamiento, código, visión ni tool calling.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/tetiai/euphon-vad-r
-- Informe técnico (Zenodo): https://doi.org/10.5281/zenodo.25216456
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- Dataset Smart Turn v3.2: https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.2-train
-- Dataset Basis Conversations 1500: https://huggingface.co/datasets/basis-ai/basis-conversations-1500
-- Dataset Basis Global Emotions: https://huggingface.co/datasets/basis-ai/basis-global-emotions
-- Repositorio de evaluación: `evaluation/report.md` (referenciado en la model card)
-- Auditoría de datos: `DATA_SOURCES.md` (referenciado en la model card)
+- Demo en vivo (Hugging Face Space): https://huggingface.co/spaces/tetiai/euphon-vad-r
+- Informe técnico (Zenodo): https://doi.org/10.5281/zenodo.25344354
+- Licencia: https://huggingface.co/tetiai/euphon-vad-r/blob/main/LICENSE
+- eot-bench (LiveKit): https://github.com/livekit/eot-bench
+- Instalación del paquete: `pip install "git+https://huggingface.co/tetiai/euphon-vad-r"`

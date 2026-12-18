@@ -2,100 +2,97 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF es una coleccion de cuatro builds GGUF cuantizados del modelo multimodal DeepSeek-V4.1-Flash-1214, publicado por el usuario aimlapi y construido por el equipo Atomic Chat. El modelo base es una arquitectura MoE multimodal (pipeline image-text-to-text) desarrollada por DeepSeek, y esta version la redistribuye cuantizada para su uso con llama.cpp mediante los layouts GSQ-RCO de ISTA-DASLab.
+DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF es una recopilación de cuantizaciones GGUF del modelo multimodal DeepSeek-V4.1-Flash-1214, publicado por el agregador AI/ML API (aimlapi) a partir de los pesos originales de DeepSeek y de los layouts de cuantización de ISTA-DASLab. El modelo base es un transformer de tipo mixture-of-experts (MoE) con capacidad de entrada image-text-to-text, es decir, acepta texto e imágenes y genera texto. Los pesos completos declarados en los metadatos del Hub suman 748.494.643.824 parámetros, lo que lo sitúa en la categoría de modelos de varios cientos de miles de millones de parámetros.
 
-El modelo resuelve el problema de ejecutar un MoE multimodal de gran escala en entornos locales o autoalojados: los builds van desde 222,88 GB (IQ2_XXS con tabla Engram Q3_K) hasta 303,70 GB (Q2_K-Fast con Engram IQ4_NL), cada uno repartido en siete shards. La relevancia actual radica en que permite inferencia de un modelo de la familia DeepSeek V4.1 con cuantizacion agresiva manteniendo una concordancia con el modelo de referencia del 85,2% al 89,6% en top-1 de texto y del 90,1% al 93,4% en codigo.
+El repositorio ofrece cuatro builds GGUF de siete shards cada uno, con tamaños que van de 222,88 GB a 303,70 GB, pensados para ejecución local con llama.cpp en configuraciones multi-GPU. Cada build combina un nivel de cuantización para los pesos principales con un nivel distinto para el módulo "Engram", y el autor publica métricas de fidelidad (top-1 de texto y de código frente a la referencia en precisión completa). La relevancia actual radica en que permite desplegar un MoE multimodal de gran escala en hardware propio sin depender de una API, manteniendo entre el 85 % y el 89,6 % de coincidencia top-1 en texto y entre el 90 % y el 93,4 % en código según el build elegido.
 
-La licencia declarada es MIT y el unico idioma listado es ingles. El modelo incluye soporte de entrada de imagen mediante un proyector de vision BF16 opcional de 972 MB.
+La ficha se centra en el artefacto GGUF distribuido por aimlapi, no en el modelo base original de DeepSeek, cuyos detalles de entrenamiento y arquitectura interna no se documentan en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) multimodal, transformer; 120 tensores de expertos enrutados |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer mixture-of-experts (MoE) multimodal; detalles internos no disponibles |
+| Parametros totales | 748.494.643.824 (según metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (los ejemplos de ejecucion usan `-c 8192`) |
-| Tipos de cuantizacion | IQ2_XXS, IQ2_XS, Q2_K-Fast; tablas Engram en Q3_K, Q2_K e IQ4_NL |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | 1.000.000 de tokens en el endpoint de API de AI/ML API; en local, el ejemplo de llama.cpp usa `-c 8192` |
+| Tipos de cuantizacion | IQ2_XXS (pesos) + Engram Q3_K; IQ2_XS + Engram Q2_K; IQ2_XS + Engram IQ4_NL; Q2_K-Fast + Engram IQ4_NL; proyector de visión BF16 |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (7 shards por build); proyector de vision BF16 en GGUF |
+| Formato de pesos | GGUF (llama.cpp), siete shards por build; proyector multimodal GGUF BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE multimodal de DeepSeek con 120 tensores de expertos enrutados. En esta version cuantizada, los expertos provienen de los pesos MXFP4 originales y se cuantizaron con `llama-quantize` usando una matriz de importancia de 1214 ventanas de 4096 tokens (456 ventanas en total), con datos de calibracion para cada experto. Las tablas de embedding usan redondeo estandar y los pesos del router se mantienen en F32.
+El modelo base es un mixture-of-experts multimodal de DeepSeek, con más de 748.000 millones de parámetros totales según los metadatos del Hub. La información disponible no detalla el número de parámetros activos por token, el número de expertos, la dimensión de las capas ni la ventana de atención nativa. El pipeline declarado es image-text-to-text, y la inferencia de imágenes requiere un proyector de visión separado en BF16 (`mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf`), lo que confirma una arquitectura con torre de visión acoplada al modelo de lenguaje.
 
-La asignacion de bits parte de las asignaciones RCO por tensor de ISTA-DASLab. Cada build incluye su propia tabla Engram. El reparto de bits por peso varia entre builds: el backbone va de 2,006 a 2,799 bits por peso y el total de 2,382 a 3,246 bits por peso. La cuantizacion de expertos se realizo a partir de pesos MXFP4, lo que condiciona la fidelidad respecto al modelo original. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO u otras técnicas de alineación. El autor indica que estos builds contienen "los pesos originales con los rechazos habituales" (refusals), lo que sugiere que el modelo conserva el comportamiento de rechazo del modelo base.
+
+La innovación técnica destacable en este repositorio es el esquema de cuantización GSQ-RCO con un módulo "Engram" cuantizado de forma independiente. El autor publica métricas de fidelidad top-1 frente a la referencia en precisión completa: el build más pequeño (IQ2_XXS + Engram Q3_K, 222,88 GB) logra 85,153 % en texto y 90,063 % en código; el de 246,09 GB sube a 88,536 % y 91,300 %; el de 292,17 GB alcanza 88,980 % y 93,372 %; y el Q2_K-Fast de 303,70 GB obtiene 89,611 % y 93,344 %. El salto de mayor rendimiento por gigabyte se produce en el primer escalón (+23 GB), y el autor recomienda el build de 292,17 GB para uso intensivo en código.
 
 ## Capacidades
 
-- Generacion de texto en ingles con modo chat (plantilla Jinja incluida).
-- Entrada multimodal de imagen y texto mediante el proyector de vision BF16 opcional (972 MB); los prompts solo de texto funcionan sin el.
-- Concordancia con el modelo de referencia medida en top-1 de siguiente token: 85,2%-89,6% en texto multilingue y 90,1%-93,4% en codigo.
-- Inferencia con llama.cpp y llama-server, con soporte de `--jinja` para plantillas de chat.
-- Soporte de offload completo a GPU (`-ngl 99`) y flash attention (`-fa on`).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo thinking en la informacion disponible.
+- Generación de texto conversacional en inglés, con etiquetas think implícitas en el modelo base según la nomenclatura habitual de la familia DeepSeek (no confirmado en la información disponible).
+- Entrada multimodal image-text-to-text: acepta imágenes junto con texto mediante el proyector BF16 y genera respuestas de texto.
+- Razonamiento y generación de código: las métricas top-1 de código (90,06 % a 93,37 %) son sistemáticamente superiores a las de texto en todos los builds, lo que indica un buen comportamiento en tareas de programación.
+- Capacidad MoE de gran escala: 748.494.643.824 parámetros totales, lo que habilita conocimiento amplio y razonamiento complejo.
+- Contexto largo en el endpoint de API: 1.000.000 de tokens según la documentación de AI/ML API; en local, el contexto depende de la memoria disponible y del parámetro `-c`.
+- Compatibilidad con endpoints OpenAI: la familia se sirve en AI/ML API con una interfaz compatible con `/v1/chat/completions`.
+- Soporte de llama.cpp con `--jinja` para plantillas de chat y `-fa on` para atención flash.
+- No se documenta en la información disponible soporte explícito de tool calling, function calling, agentes o audio.
 
 ## Casos de uso
 
-- Inferencia local de un MoE multimodal de gran escala: desplegar el build IQ2_XXS (222,88 GB) en un nodo con 8 x A100 80 GB usando llama-server, adecuado cuando el espacio en disco es limitado y se acepta una concordancia del 85,2% en texto.
-- Generacion de codigo autoalojada: el build IQ2_XS con Engram IQ4_NL alcanza un 93,4% de concordancia top-1 en codigo, lo que lo hace apto para asistentes de programacion en entornos con requisitos de privacidad.
-- Procesamiento de documentos con imagen: usando el proyector de vision BF16 se pueden enviar imagenes junto con texto para tareas de descripcion o extraccion, aunque la entrada de imagen se probo en un build distinto (AD-MXFP4).
-- Evaluacion comparativa de cuantizaciones: los cuatro builds permiten medir el compromiso entre tamano en disco (222,88 a 303,70 GB) y fidelidad al modelo de referencia para elegir el punto de operacion.
-- Servicio de chat en ingles con contexto de 8192 tokens: la configuracion de ejemplo de llama-server con `-c 8192 -np 1` sirve para atender peticiones de chat en un servidor local.
-- Integracion via API gestionada: para casos sin infraestructura propia, el autor ofrece acceso al modelo a traves de AI/ML API, incluida una variante sin censura.
+- Asistente de código en local: el build de 292,17 GB (IQ2_XS + Engram IQ4_NL) mantiene un 93,372 % de coincidencia top-1 en código frente a la referencia en precisión completa, lo que lo hace adecuado para autocompletado, revisión de parches y generación de tests en un entorno aislado sin salida a internet. Se serviría con `llama-server` y se consumiría mediante la API compatible con OpenAI.
+- Análisis de documentos con imágenes: al aceptar entrada image-text-to-text con el proyector BF16, el modelo puede extraer información de capturas de pantalla, diagramas o documentos escaneados y resumirlos en texto, integrándose en un pipeline de extracción de datos.
+- Procesamiento de repositorios completos: con el contexto de 1M tokens disponible en el endpoint de AI/ML API, es posible pasar ficheros o conjuntos de ficheros extensos para tareas de resumen, búsqueda semántica o detección de vulnerabilidades en una sola llamada, sin trocear el contexto.
+- Investigación sobre cuantización extrema: los cuatro builds con métricas top-1 publicadas permiten estudiar el compromiso entre tamaño en disco (222,88 GB a 303,70 GB) y fidelidad de generación, útil para trabajos académicos sobre cuantización de MoE y para validar el esquema GSQ-RCO.
+- Generación aumentada por recuperación (RAG) multilingüe limitada al inglés: el modelo está etiquetado solo en inglés, por lo que es adecuado para bases de conocimiento en ese idioma; se combinaría con un recuperador y el endpoint compatible con OpenAI para respuestas con citas.
+- Despliegue on-premise en clústeres de 8 × A100 80 GB: el autor ha probado los builds en esa configuración con llama.cpp, lo que permite ofrecer un servicio interno de chat y análisis de imágenes sin enviar datos a terceros.
+- Evaluación comparativa de modelos abiertos: con licencia MIT y pesos GGUF descargables, sirve como referencia en benchmarks internos de razonamiento y código frente a otros MoE de escala similar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son las metricas de concordancia top-1 con el modelo de referencia:
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica métricas de fidelidad top-1 frente a la referencia en precisión completa para cada build:
 
-| Build | Engram | Tamano | Backbone bits/peso | Total bits/peso | Texto top-1 | Codigo top-1 |
-|---|---|---:|---:|---:|---:|---:|
-| IQ2_XXS | Q3_K | 222,88 GB | 2,006 | 2,382 | 85,153% | 90,063% |
-| IQ2_XS | Q2_K | 246,09 GB | 2,632 | 2,630 | 88,536% | 91,300% |
-| IQ2_XS | IQ4_NL | 292,17 GB | 2,632 | 3,123 | 88,980% | 93,372% |
-| Q2_K-Fast | IQ4_NL | 303,70 GB | 2,799 | 3,246 | 89,611% | 93,344% |
+| Build | Engram | Tamano | Text top-1 | Code top-1 |
+|---|---|---:|---:|---:|
+| IQ2_XXS | Q3_K | 222,88 GB | 85,153 % | 90,063 % |
+| IQ2_XS | Q2_K | 246,09 GB | 88,536 % | 91,300 % |
+| IQ2_XS | IQ4_NL | 292,17 GB | 88,980 % | 93,372 % |
+| Q2_K-Fast | IQ4_NL | 303,70 GB | 89,611 % | 93,344 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el tamano en disco de los builds (222,88 a 303,70 GB) da una referencia del peso de los parametros, y el uso de memoria depende de la longitud de contexto y del offload.
-- GPU recomendadas: el equipo autor probo generacion de texto en 8 x A100 80 GB con llama.cpp (commit a1029209).
-- No cabe en GPU de consumo: incluso el build mas pequeno supera los 220 GB.
-- Opciones de despliegue: llama.cpp / llama-server con CUDA (`-ngl 99 -fa on -c 8192 -np 1 --jinja`), y descarga via `hf download` con verificacion SHA-256.
-- Latencia y throughput: no disponibles; la model card indica que la velocidad de decodificacion no se midio.
+- VRAM estimada para inferencia: entre 222,88 GB y 303,70 GB solo para los pesos GGUF, más el proyector de visión BF16 y la caché KV. Con contexto de 8192 tokens y `-np 1`, la memoria adicional es moderada, pero el total sigue por encima de los 220 GB.
+- GPU recomendadas: el autor ha probado los builds en 8 × A100 80 GB (640 GB de VRAM agregada) con llama.cpp a1029209. Configuraciones equivalentes con 4 × H100 80 GB o 8 × H100 80 GB son razonables por capacidad de memoria, aunque no están verificadas en la información disponible.
+- No cabe en GPU de consumo: ni siquiera el build más pequeño (222,88 GB) entra en una RTX 4090 (24 GB) ni en una RTX 5090. Requiere un servidor multi-GPU.
+- Opciones de despliegue: llama.cpp (`llama-server`), con `-ngl 99` para descargar todas las capas a GPU, `-fa on` para atención flash y `--jinja` para plantillas de chat. No se documenta compatibilidad con vLLM, TGI u Ollama en la información disponible. También está disponible como API gestionada en AI/ML API con endpoint compatible con OpenAI.
+- Latencia y throughput: no disponibles. El autor no publica tokens por segundo ni latencias medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | MIT (segun este repo) | Hugging Face (deepseek-ai) | Pesos originales sin cuantizar |
-| DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-GGUF | no disponible | no disponible | no disponible | Hugging Face (aimlapi) | Variante sin censura de la generacion 1017 |
-| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de alternativas de misma categoria |
+No se dispone de datos de modelos comparables en la información proporcionada. La única referencia cruzada es el propio modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` (en precisión completa, sin cuantizar) y los layouts de cuantización de `ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF`, que sirven como punto de partida de estos builds. No se han encontrado en la información disponible alternativas de la misma categoría (MoE multimodal de ~750.000 millones de parámetros en GGUF) con las que comparar parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Solo ingles declarado como idioma soportado; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; la cuantizacion agresiva (hasta 2,006 bits/peso en el backbone) puede degradar la fidelidad respecto al modelo original.
-- Los pesos son los originales de DeepSeek "con las negativas habituales" (refusals); para una version sin censura hay que recurrir a otra variante del autor.
-- La entrada de imagen se probo en un build distinto (AD-MXFP4); las pruebas de los builds GSQ-RCO cubrieron solo texto.
-- Cada build requiere descargar los siete shards completos; el espacio en disco minimo es de 222,88 GB.
-- La velocidad de decodificacion no se midio; "Fast" en Q2_K-Fast describe la receta de cuantizacion, no el rendimiento.
-- La licencia MIT se declara en este repositorio; conviene verificar la licencia del modelo base antes de uso comercial.
-- No hay informacion sobre sesgos, longitud de contexto maxima ni parametros activos del MoE.
+- Sesgos conocidos: no se documentan en la información disponible; al tratarse de un modelo entrenado principalmente en inglés, es previsible un sesgo hacia contenidos y contextos anglófonos.
+- Riesgo de alucinación: no cuantificado en la información disponible. Las métricas top-1 publicadas miden fidelidad frente a la referencia en precisión completa, no corrección factual; un 85 % de coincidencia top-1 en el build más pequeño implica divergencias apreciables respecto al modelo original.
+- Limitaciones de idioma: el modelo está etiquetado únicamente en inglés (`en`). No hay evidencia de soporte multilingüe en la información disponible.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, con la obligación habitual de conservar el aviso de copyright. El autor menciona una versión "Uncensored" separada en AI/ML API; esta ficha se refiere solo al artefacto GGUF con los rechazos originales.
+- Caveat de producción: los builds requieren más de 220 GB de VRAM, lo que excluye hardware de consumo y obliga a clústeres multi-GPU. El contexto local de ejemplo es de 8192 tokens; el contexto de 1M tokens solo está confirmado en el endpoint de API, no en la ejecución local con llama.cpp.
+- El repositorio ocupa 772,7 GB en total al incluir los cuatro builds y el proyector; la descarga selectiva por carpeta es necesaria para no superar el espacio disponible.
+- No se documenta soporte de tool calling ni de agentes; si se necesita, debe verificarse empíricamente antes de diseñar flujos de producción basados en llamadas a funciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aimlapi/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
-- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Repositorio del cuantizador: https://huggingface.co/AtomicChat
-- Asignaciones RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GS
-- Variante sin censura (GGUF): https://huggingface.co/aimlapi/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-GGUF
-- API gestionada: https://aimlapi.com/deepseek-v4-1-flash-1214-uncensored
-- Documentacion de AI/ML API: https://docs.aimlapi.com
-- llama.cpp (commit de referencia): https://github.com/ggml-org/llama.cpp/tree/a10292098171621ff1daae85e880f6db0c0aeea4
-- Discord del autor: https://discord.gg/pnv9K7D3Dg
-- Perfil en X: https://x.com/aimlapi
-- Ejemplos de peticion: ./examples.md
-- Plantilla de chat: ./chat_template.jinja
-- Checksums SHA-256: ./SHA256SUMS
-- Asignacion de tensores: ./tensor-allocation
+- Repositorio Hugging Face: https://huggingface.co/aimlapi/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Layouts de cuantización de referencia: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF
+- Página del modelo en AI/ML API: https://aimlapi.com/models/deepseek-deepseek-v4-1-flash-1214
+- Versión uncensored en AI/ML API: https://aimlapi.com/deepseek-v4-1-flash-1214-uncensored
+- Documentación de AI/ML API: https://docs.aimlapi.com
+- Repositorio llama.cpp (commit probado a1029209): https://github.com/ggml-org/llama.cpp/tree/a10292098171621ff1daae85e880f6db0c0aeea4
+- Proyector de visión BF16: https://huggingface.co/aimlapi/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/resolve/main/mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf
+- Métricas detalladas: https://huggingface.co/aimlapi/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/blob/main/metrics.json
+- Comunidad Discord de AI/ML API: https://discord.gg/pnv9K7D3Dg
+- Perfil en X de AI/ML API: https://x.com/aimlapi

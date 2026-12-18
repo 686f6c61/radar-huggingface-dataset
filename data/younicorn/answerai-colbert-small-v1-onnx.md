@@ -2,91 +2,100 @@
 
 ## Resumen
 
-`Younicorn/answerai-colbert-small-v1-ONNX` es una exportación a ONNX del modelo de recuperación y reranking `answerdotai/answerai-colbert-small-v1`, publicado por el usuario Younicorn. Se trata de un modelo basado en BERT (arquitectura ColBERT de interacción tardía) distribuido en varias precisiones cuantizadas para su uso en ONNX Runtime desde Python, C++, C#, WebGPU, WASM, TensorRT o WebNN. El repositorio empaqueta todos los grafos en un único espacio (`onnx/{component}_{precision}.onnx` con pesos externos `*.onnx_data`), de modo que cualquier programa compatible con ONNX Runtime puede cargarlos directamente.
+`Younicorn/answerai-colbert-small-v1-ONNX` es una conversión a formato ONNX del modelo de recuperación y reranking `answerdotai/answerai-colbert-small-v1`, publicado por el usuario Younicorn. El modelo original es un ColBERT de tipo multi-vector basado en una arquitectura BERT pequeña, orientado a passage retrieval y text ranking, y se distribuye aquí en múltiples precisiones numéricas dentro de un único repositorio (fp16, fp8, int16, q8, q4f16 y mxfp4), con los pesos externos en ficheros `*.onnx_data` adyacentes.
 
-El modelo resuelve la tarea de reranking y búsqueda semántica de pasajes: dado un conjunto de candidatos, puntúa su relevancia frente a una consulta. Su relevancia práctica radica en que ofrece versiones desde `fp16` hasta `q8` en un mismo repositorio, con métricas de fidelidad frente al grafo float32 de referencia, lo que facilita desplegar búsqueda semántica en entornos con recursos limitados (CPU, NPU, WebGPU, WASM) sin reentrenar ni reconvertir el modelo.
-
-La ficha se basa únicamente en la información disponible en la model card y en los metadatos del repositorio de Hugging Face; el autor no publica detalles sobre el entrenamiento del modelo base, el número de parámetros ni el contexto máximo.
+La relevancia de esta versión reside en que permite ejecutar el modelo con cualquier runtime compatible con ONNX (Python, C++, C#, transformers.js, onnxruntime-web) sin depender de PyTorch, lo que facilita el despliegue en entornos de producción ligeros, en el navegador (WebGPU y WASM con onnxruntime-web 1.30 o superior) y en aceleradores como NPU o TensorRT. El repositorio ocupa 0,7 GB e incluye todas las precisiones en un solo lugar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (modelo ColBERT de interacción tardía, según el modelo base `answerai-colbert-small-v1`) |
-| Parametros totales | no disponible |
+| Arquitectura | BERT (ColBERT, representaciones multi-vector) |
+| Parametros totales | no disponible (modelo base "small"; repo de 0,7 GB con todas las precisiones) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), mxfp4 (4-bit float, bloques de 32), q4f16 (pesos 4-bit, cómputo fp16), q8 (int8 dinámico) |
-| Idiomas soportados | no disponible (la model card no los declara) |
+| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q8 (int8 dinámico), q4f16 (pesos 4 bits, cómputo fp16), mxfp4 (MXFP4, bloques de 32) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | apache-2.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
-| Tamano del repositorio | 0,7 GB |
-| Libreria | onnx |
-| Modelo base | `answerdotai/answerai-colbert-small-v1` |
+| Formato de pesos | ONNX (grafos `onnx/{component}_{precision}.onnx` con pesos externos `*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado desde cero, sino una conversión del modelo base `answerdotai/answerai-colbert-small-v1` a grafos ONNX en múltiples precisiones. La arquitectura subyacente es BERT con el esquema ColBERT de interacción tardía, orientado a reranking y recuperación de pasajes. La model card no proporciona información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO; esos datos corresponden al modelo base y no se detallan aquí.
+El modelo subyacente es un ColBERT de tipo multi-vector construido sobre una arquitectura BERT pequeña, pensado para passage retrieval y text ranking. En lugar de producir un único vector por documento, ColBERT genera representaciones multi-vector que se puntúan mediante MaxSim, lo que mejora la calidad de recuperación frente a modelos bi-encoder densos de tamaño comparable. La versión publicada en este repositorio no aporta detalles adicionales sobre el entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF o DPO); esa información correspondería a la model card de `answerdotai/answerai-colbert-small-v1`, no disponible en la información proporcionada.
 
-La innovación técnica de esta publicación es la exportación unificada: cada componente y precisión se distribuye como un grafo ONNX independiente con sus pesos externos, y el autor midió la fidelidad de cada variante como similitud coseno de sus salidas frente al grafo float32 de referencia sobre entradas reales. Las variantes que perdían calidad o no aportaban ganancia fueron eliminadas y no se listan. El grafo float32 de referencia no se publica.
+La innovación técnica de esta publicación es la conversión a ONNX con múltiples precisiones y su validación empírica: el autor midió la fidelidad (similitud coseno frente al grafo float32 de referencia), el tamaño, la velocidad y el consumo de memoria de cada precisión en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. Las variantes que perdían calidad o no aportaban ganancia fueron eliminadas. Los grafos float32 de referencia no se publican.
 
 ## Capacidades
 
-- Reranking de pasajes y documentos: puntuación de relevancia consulta-pasaje, evaluada en la model card con `reranking squad-en, ndcg10` (valores entre 95,66 % y 96,11 % según precisión).
-- Búsqueda semántica y recuperación de información en pipelines de RAG.
-- Ejecución multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, WASM, TensorRT, WebNN y NPU.
-- Selección de precisión según el entorno: `fp16` para GPU/CPU/WebGPU/WASM, `fp8` para TensorRT/CUDA, `int16` para NPU/CPU/WebNN/WASM, `mxfp4` para TensorRT/CPU, `q4f16` para GPU/CPU/WebGPU/WASM y `q8` para CPU/WASM.
-- No se documentan capacidades de generación de texto, tool calling, agentes, visión, audio ni modo de razonamiento; el modelo es un codificador para reranking, no un modelo generativo.
+- Recuperación de pasajes (passage retrieval) y reranking de documentos mediante representaciones multi-vector ColBERT.
+- Puntuación de relevancia consulta-documento con MaxSim sobre múltiples vectores por texto.
+- Integración con RAGatouille y con pipelines de RAG (Retrieval-Augmented Generation).
+- Ejecución en múltiples runtimes ONNX: Python, C++, C#, transformers.js y onnxruntime-web.
+- Ejecución en navegador mediante WebGPU (onnxruntime-web 1.30 o superior, importando `onnxruntime-web/webgpu`) y WASM.
+- Ejecución en CPU, GPU (CUDA, TensorRT), NPU, WebNN y WASM según la precisión elegida.
+- Compatibilidad con text-embeddings-inference y endpoints compatibles.
+- Soporte multilingüe: no, el modelo está etiquetado únicamente para inglés.
+- Tool calling, agentes, visión, audio o modo thinking: no disponibles; es un modelo de ranking, no generativo.
 
 ## Casos de uso
 
-- Reranking en pipelines de RAG: tras una primera recuperación con un índice vectorial o BM25, el modelo reordena los candidatos por relevancia real consulta-pasaje antes de pasarlos al LLM generador, mejorando la precisión de las respuestas.
-- Búsqueda semántica en navegador o edge: la variante `q4f16` o `fp16` puede ejecutarse con ONNX Runtime Web en WebGPU/WASM, permitiendo búsqueda local en aplicaciones web sin backend dedicado.
-- Servicio de reranking en CPU de bajo coste: la variante `q8` ocupa 68 MB y 94 MB de memoria en carga ligera, con 0,92 queries/s en un Intel i7-8700K, adecuada para cargas moderadas en servidores sin GPU.
-- Despliegue en TensorRT con aceleración FP8: la variante `fp8` alcanza 35,9 queries/s en una RTX 4070 Ti (12 GB) con 301 MB de memoria, útil para servicios de búsqueda de alta concurrencia.
-- Inferencia en NPU o dispositivos embebidos: la variante `int16` (A16W8) está pensada para NPU, CPU, WebNN y WASM, cubriendo escenarios de hardware especializado.
-- Evaluación y prototipado multiplataforma: al incluir todas las precisiones en un solo repositorio, permite comparar calidad y rendimiento entre precisiones en el mismo entorno sin reconvertir el modelo.
-- Integración en aplicaciones .NET o C++: los grafos ONNX con pesos externos se cargan directamente desde C# o C++ con ONNX Runtime, sin dependencias de Python.
+- Reranking en pipelines RAG: el modelo puntúa los pasajes recuperados por un retriever inicial y reordena los candidatos antes de pasarlos al LLM generador, mejorando la precisión de la respuesta final gracias a las representaciones multi-vector ColBERT.
+- Búsqueda semántica en navegador: con la precisión `q8` (68 MB) o `fp16` (134 MB) y onnxruntime-web 1.30+, se puede ejecutar el reranking íntegramente en el cliente vía WASM o WebGPU, sin enviar consultas ni documentos a un servidor.
+- Búsqueda documental en servidores sin GPU: la precisión `q8` funciona en CPU y WASM con 94 MB de memoria, lo que permite desplegar reranking en máquinas modestas o contenedores ligeros.
+- Atención al cliente con base de conocimiento: el modelo ordena los artículos o fragmentos de documentación más relevantes para cada consulta antes de que un modelo generativo redacte la respuesta, reduciendo alucinaciones al fundamentar la respuesta en pasajes bien rankeados.
+- Búsqueda interna empresarial (enterprise search): integrado con RAGatouille, permite indexar y recuperar pasajes de corpus internos con calidad superior a un bi-encoder denso del mismo tamaño.
+- Despliegue en TensorRT con `fp8`: en entornos con GPU NVIDIA y TensorRT, la variante `fp8` (68 MB, 35,9 queries/s según la medición del autor) ofrece el mayor rendimiento con una fidelidad de 96,02 % en ndcg10 sobre squad-en.
+- Evaluación de relevancia en pipelines de datos: uso como componente de scoring para filtrar o priorizar grandes volúmenes de documentos antes de procesos de anotación o entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card, medidos en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La calidad es la puntuación `reranking squad-en, ndcg10` en porcentaje; la fidelidad es la similitud coseno frente al grafo float32.
+El autor publica métricas de calidad (reranking squad-en, ndcg10 en %) y de rendimiento medidas en una RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precisión | Tamaño | Ejecuta en | Calidad (ndcg10, %) | Velocidad | Memoria |
+| Precision | Tamano | Ejecuta en | Calidad (ndcg10, %) | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| `fp16` | 134 MB | GPU, CPU, WebGPU, WASM | 96,04 | 29,2 queries/s (GPU) | 371 MB |
-| `fp8` | 68 MB | TensorRT, CUDA | 96,02 | 35,9 queries/s | 301 MB |
-| `int16` | 140 MB | NPU, CPU, WebNN, WASM | 96,07 | no disponible | no disponible |
-| `mxfp4` | 71 MB | TensorRT, CPU | 95,66 | no disponible | no disponible |
-| `q4f16` | 73 MB | GPU, CPU, WebGPU, WASM | 95,70 | 27,4 queries/s (GPU) | 309 MB |
-| `q8` | 68 MB | CPU, WASM | 96,11 | 0,92 queries/s | 94 MB |
+| fp16 | 134 MB | GPU, CPU, WebGPU, WASM | 96,04 | 29,2 queries/s (GPU) | 371 MB |
+| fp8 | 68 MB | TensorRT, CUDA | 96,02 | 35,9 queries/s | 301 MB |
+| int16 | 140 MB | NPU, CPU, WebNN, WASM | 96,07 | no disponible | no disponible |
+| q8 | 68 MB | CPU, WASM | 96,11 | 0,92 queries/s | 94 MB |
+| q4f16 | 73 MB | GPU, CPU, WebGPU, WASM | 95,70 | 27,4 queries/s (GPU) | 309 MB |
+| mxfp4 | 71 MB | TensorRT, CPU | 95,66 | no disponible | no disponible |
 
-Notas de la model card: la velocidad y memoria de `fp8` son su ganancia sobre `fp16` en TensorRT aplicada a la fila `fp16`. Las celdas vacías no se midieron en las condiciones propias de esa precisión. La memoria corresponde a carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
+Notas del autor: la fidelidad es la similitud coseno frente al grafo float32 de referencia; la memoria es la del proceso en carga ligera; la velocidad y memoria de `fp8` son su ganancia sobre `fp16` en TensorRT aplicada a la fila `fp16`; `mxfp4` se midió decodificando los pesos a float16 porque ONNX Runtime 1.29 no dispone de kernel para cómputo FP4 en la máquina de pruebas. No se han publicado resultados de benchmarks del modelo base frente a otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 94 MB (`q8`, CPU/WASM) y 371 MB (`fp16`, GPU) en carga ligera; la model card no publica cifras de VRAM para lotes grandes.
-- GPU recomendadas: el autor midió con una NVIDIA RTX 4070 Ti (12 GB); `fp8` requiere TensorRT o CUDA; `fp16` y `q4f16` funcionan en GPU, WebGPU y WASM.
-- GPU de consumo: sí, cabe ampliamente en cualquier GPU de consumo moderna; el modelo completo en `fp16` ocupa 134 MB y 371 MB de memoria en carga ligera.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), TensorRT, CUDA, WebGPU, WASM, WebNN y NPU.
-- Latencia y throughput: 29,2 queries/s (`fp16` en GPU), 35,9 queries/s (`fp8` en TensorRT), 27,4 queries/s (`q4f16` en GPU) y 0,92 queries/s (`q8` en CPU i7-8700K).
+- VRAM estimada: entre 94 MB (q8 en CPU) y 371 MB (fp16 en GPU) según la precisión y el modo de ejecución medidos por el autor; el repositorio completo ocupa 0,7 GB en disco.
+- GPU recomendadas: el autor validó en una NVIDIA RTX 4070 Ti (12 GB) con CUDA; `fp8` requiere TensorRT o CUDA; `mxfp4` está pensado para GPUs con cómputo FP4.
+- Cabe en GPU de consumo: sí, con márgenes amplios (menos de 400 MB de memoria en las precisiones medidas), por lo que funciona en cualquier GPU consumer reciente con CUDA o en WebGPU.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, onnxruntime-web (WebGPU y WASM, versión 1.30 o superior), TensorRT, NPU, WebNN y text-embeddings-inference.
+- Latencia y throughput: 29,2 queries/s con `fp16` en GPU, 35,9 queries/s con `fp8` en TensorRT, 27,4 queries/s con `q4f16` en GPU y 0,92 queries/s con `q8` en CPU (mediciones del autor).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos en la información proporcionada. Como referencia estructural, el modelo base `answerdotai/answerai-colbert-small-v1` es la alternativa directa en formato PyTorch/safetensors; esta publicación aporta las variantes ONNX cuantizadas, pero no se han publicado comparativas de rendimiento frente a otros rerankers (por ejemplo, modelos cross-encoder de la familia BERT) en la model card.
+No se dispone de datos comparativos frente a otros modelos en la información proporcionada. Como referencia de categoría, el modelo base `answerdotai/answerai-colbert-small-v1` es un ColBERT pequeño de recuperación y reranking; las alternativas habituales de la misma familia serían otros modelos ColBERT o bi-encoders pequeños, pero no hay resultados de benchmarks comparativos publicados en la información disponible.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Younicorn/answerai-colbert-small-v1-ONNX | no disponible (base small) | no disponible | apache-2.0 | ONNX, múltiples precisiones |
+| answerdotai/answerai-colbert-small-v1 | no disponible | no disponible | apache-2.0 | pesos originales (formato no indicado) |
+| Otras alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un modelo de reranking/recuperación, no un modelo generativo: no produce texto, no soporta tool calling ni agentes.
-- La model card no declara los idiomas soportados; la evaluación de calidad se limita a `squad-en`, por lo que el rendimiento en castellano u otros idiomas no está verificado.
-- No se documentan sesgos conocidos ni tasas de alucinación; al ser un codificador de puntuación, el riesgo principal es el ranking incorrecto de pasajes, no la generación de contenido falso.
-- No se publica la longitud máxima de contexto del modelo base; debe consultarse en la model card de `answerdotai/answerai-colbert-small-v1`.
-- Las cifras de velocidad y memoria corresponden a carga ligera y a un hardware concreto (RTX 4070 Ti, i7-8700K); en producción con lotes grandes o pools de memoria por defecto de ONNX Runtime el consumo será mayor.
-- El grafo float32 de referencia no se publica, por lo que no es posible reproducir la medición de fidelidad desde este repositorio.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base `answerdotai/answerai-colbert-small-v1`, que comparte licencia según la model card.
-- El repositorio tiene 31 descargas y 0 likes en el momento de la consulta; es una conversión de terceros, no una publicación oficial de Answer.AI.
+- Idioma: el modelo está entrenado y etiquetado únicamente para inglés; su rendimiento en castellano u otros idiomas no está garantizado.
+- No es un modelo generativo: no produce texto, solo puntuaciones de relevancia; no soporta tool calling, agentes ni razonamiento multi-paso.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero el ranking puede priorizar pasajes incorrectos si la consulta está fuera de dominio; conviene combinarlo con un retriever inicial y validación posterior.
+- Restricciones de licencia: apache-2.0, permisiva para uso comercial, con las obligaciones habituales de atribución y aviso de licencia.
+- `mxfp4`: sin kernel de cómputo FP4 en ONNX Runtime 1.29 en la máquina de pruebas; la calidad se midió decodificando a float16 y no hay datos de velocidad ni memoria.
+- WebGPU: la precisión `fp16` puede dar salidas incorrectas con el proveedor WebGPU antiguo del import `onnxruntime-web`; es necesario importar `onnxruntime-web/webgpu` (1.30 o superior).
+- Memoria: las cifras publicadas corresponden a carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
+- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la fidelidad frente a la referencia desde el repositorio.
+- Longitud de contexto no disponible: no se puede planificar el tamaño máximo de pasaje sin consultar la model card del modelo base.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/answerai-colbert-small-v1-ONNX
 - Modelo base: https://huggingface.co/answerdotai/answerai-colbert-small-v1
+- RAGatouille (mencionado en las etiquetas del modelo): no disponible en la información proporcionada
+- ONNX Runtime: no disponible en la información proporcionada
+- onnxruntime-web: no disponible en la información proporcionada

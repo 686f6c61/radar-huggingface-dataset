@@ -2,102 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-REAP-GGUF es una versión podada y cuantizada del modelo multimodal Qwen4-35B-A3B de Qwen, publicada por el usuario tmiland. Se trata de un modelo de arquitectura Mixture of Experts (MoE) al que se le ha aplicado una poda de expertos del 50 % mediante la técnica REAP (layerwise, 128 de 256 expertos retenidos en las 40 capas MoE), manteniendo el enrutado top-8 original. El resultado conserva el codificador de visión del modelo base (exportado como `mmproj-BF16.gguf`) y el cabezal MTP (Multi-Token Prediction) para decodificación especulativa.
+Qwen4-35B-A3B-REAP-GGUF es una version podada del modelo multimodal Qwen4-35B-A3B de Qwen, distribuida en formato GGUF por el usuario tmiland para su uso con llama.cpp. La poda se ha realizado con la tecnica REAP (CerebrasResearch/reap) a nivel de capa, eliminando el 50 % de los expertos: se retienen 128 de los 256 expertos en cada una de las 40 capas MoE, manteniendo el enrutamiento top-8 original. Ademas, se conserva la cabeza MTP (multi-token prediction) para decodificacion especulativa y se reincorpora el codificador visual del modelo base como proyector `mmproj` en BF16, F16 y F32.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de ~40 000 millones de parámetros totales (con ~3 000 millones activos por token, según la nomenclatura A3B) en GPUs de consumo mediante cuantización GGUF, con variantes desde 17,46 GB (UD-IQ1_S) hasta 79,75 GB (BF16). El repositorio incluye una tabla "engram" por capa (n-gram) que se empaqueta como segundo shard en cada cuantización, y sigue las convenciones de empaquetado de Unsloth.
-
-El modelo está pensado para inferencia local con llama.cpp / llama-server, con soporte de visión (image-text-to-text), decodificación especulativa MTP y tool calling heredado del modelo base. La licencia es Apache-2.0.
+El modelo mantiene el pipeline image-text-to-text del original, por lo que acepta entradas de texto e imagen, y se distribuye en 23 variantes de cuantizacion (desde BF16 de 79,75 GB hasta UD-IQ1_S de 17,46 GB), cada una dividida en dos ficheros: pesos + MTP y tabla n-grama por capa (engram). La licencia es Apache-2.0, heredada del modelo base. Es relevante porque permite ejecutar un MoE multimodal de aproximadamente 40 000 millones de parametros totales en GPUs de consumo de 16-24 GB mediante cuantizacion agresiva y decodificacion especulativa con MTP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), 40 capas MoE, enrutado top-8, con codificador de visión y cabezal MTP |
-| Parametros totales | 39 857 162 112 (~39,86 B) segun metadatos del Hub; tras poda REAP al 50 % de expertos |
-| Parametros activos | ~3 B (denominacion A3B del modelo base; no se detalla el computo exacto tras la poda) |
-| Longitud de contexto | 128k tokens (mencionado en las mediciones de referencia) |
+| Arquitectura | Transformer MoE (40 capas MoE, enrutamiento top-8) con torre de vision y cabeza MTP |
+| Parametros totales | 39 857 162 112 (~39,9 B) en el modelo base; el podado retiene 128 de 256 expertos por capa |
+| Parametros activos | No disponible (el modelo base se denomina 35B-A3B, pero no se detalla el numero exacto de parametros activos tras la poda) |
+| Longitud de contexto | No disponible en la informacion proporcionada (se menciona una medicion con contexto de 128k) |
 | Tipos de cuantizacion | BF16, Q8_0, UD-Q8_K_XL, UD-Q6_K_XL, UD-Q6_K, UD-Q5_K_XL, UD-Q5_K_M, UD-Q5_K_S, UD-Q4_K_XL, UD-Q4_K_M, UD-Q4_K_S, UD-Q3_K_XL, UD-IQ4_XS, UD-IQ4_NL, UD-IQ3_S, UD-IQ3_XXS, UD-Q2_K_XL, UD-IQ2_M, UD-IQ2_S, UD-IQ2_XS, UD-IQ2_XXS, UD-IQ1_M, UD-IQ1_S |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (heredada de Qwen/Qwen4-35B-A3B) |
-| Formato de pesos | GGUF (dos shards por variante: pesos + MTP, y tabla engram); proyector de visión `mmproj-BF16.gguf`; cabezal MTP separado opcional `MTP/mtp-Qwen4-35B-A3B-REAP-Q8_0.gguf` |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (dos shards por variante: pesos + MTP y tabla engram); proyector visual `mmproj-BF16.gguf`, `mmproj-F16.gguf`, `mmproj-F32.gguf`; cabeza MTP separada opcional en `MTP/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas MoE y 256 expertos por capa, enrutado top-8. La variante REAP aplica poda layerwise del 50 % de expertos (128 de 256 retenidos en las 40 capas) usando la herramienta CerebrasResearch/reap, con renormalización del router activada y enrutado top-8 sin cambios. La calibración se realizó con una mezcla compuesta de 256 muestras de `theblackcat102/evol-codealpaca-v1`, 256 de `open-r1/Mixture-of-Thoughts` (código, matemáticas, ciencia) y 256 de `SWE-bench/SWE-smith-trajectories` (herramientas), totalizando 1280 muestras con longitud máxima de 2048 tokens y semilla 42.
+El modelo es una version podada del Qwen4-35B-A3B original. La poda se aplico con REAP a nivel de capa con una tasa de esparsidad del 50 %: las 40 capas MoE se redujeron de 256 a 128 expertos, manteniendo el enrutamiento top-8 sin cambios. La calibracion se realizo con una mezcla compuesta de 1280 muestras (256 de `theblackcat102/evol-codealpaca-v1`, 256 de `open-r1/Mixture-of-Thoughts` y 256 de `SWE-bench/SWE-smith-trajectories`, con 2048 tokens maximos, semilla 42 y renormaliacion del router activada). La cabeza MTP original de 31 tensores se conserva, con su propio MoE de 256 expertos recortado a 128 mediante el subconjunto top-128 por norma de fila del router, lo que permite decodificacion especulativa con `--spec-type draft-mtp`.
 
-El bloque MTP original de 31 tensores se conserva; su propio MoE de 256 expertos se recortó a 128 mediante el subconjunto top-128 por norma de fila del router, habilitando `--spec-type draft-mtp`. El codificador de visión del modelo base (333 tensores `model.visual.*`) se reincorpora y se exporta como `mmproj-BF16.gguf` con `clip.has_vision_encoder`, coincidiendo con la configuración multimodal del base. La tabla engram (n-gram por capa) no se ve afectada por la poda y se incluye como segundo shard en cada cuantización, con versiones alternativas en `engram/`.
-
-Las variantes `UD-*` son mezclas dinámicas por tensor construidas con la imatrix incluida y una receta de mayor precisión para atención, router, expertos compartidos, bloque MTP, embeddings y salida; siguen la nomenclatura y el layout de buckets de Unsloth, pero no son idénticas byte a byte a las mezclas UD de Unsloth.
+La torre de vision del modelo base (333 tensores `model.visual.*`) se reincorpora y se exporta como proyector `mmproj` en tres precisiones. La tabla engram (n-grama por capa) no se ve afectada por la poda y se incluye en el segundo shard de cada cuantizacion, con versiones alternativas en el directorio `engram/`. Las variantes `UD-*` son mezclas dinamicas por tensor construidas con el fichero `imatrix_reap.gguf_file` (400 fragmentos de calibracion de 512 tokens) y una receta de mayor precision para atencion, router, expertos compartidos, bloque MTP, embeddings y salida; siguen la nomenclatura de Unsloth pero no son identicas byte a byte a sus mezclas UD.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional (pipeline `image-text-to-text`, tag `conversational`).
-- Procesamiento de imagen y texto (visión) gracias al codificador de visión restaurado y exportado como `mmproj-BF16.gguf`.
-- Decodificación especulativa mediante cabezal MTP integrado (`--spec-type draft-mtp`), con aceptación de draft de 0,90 en prompts cortos y 0,40 en texto novel según mediciones del autor.
-- Soporte de tool calling / function calling heredado del modelo base (se menciona calibración con trayectorias de herramientas de SWE-smith).
-- Razonamiento multi-paso y agentes (el modelo base se calibra con Mixture-of-Thoughts y trayectorias SWE-bench).
-- Capacidades multilingües: no disponible (no se especifican idiomas).
-- Tabla engram por capa (n-gram) para memoria asociativa, con precisión intercambiable (BF16, Q8_0, Q5_1, IQ4_NL según variante).
+- Generacion de texto conversacional multi-turno.
+- Razonamiento, codigo y matematicas (la calibracion de poda incluye code-alpaca, Mixture-of-Thoughts y trayectorias SWE-bench).
+- Capacidades multimodales de imagen a texto mediante la torre de vision reincorporada y el proyector `mmproj`.
+- Decodificacion especulativa mediante la cabeza MTP integrada (`--spec-type draft-mtp`).
+- Uso de tabla engram por capa para modelado n-grama, con posibilidad de mantenerla en RAM del sistema (`-ot per_layer_token_embd=CPU`).
+- Compatible con endpoints de llama.cpp (`llama-server -hf`).
+- Soporte de tool calling y agentes: no se detalla explicitamente en la informacion disponible, aunque la calibracion incluye trayectorias de herramientas de SWE-bench.
 
 ## Casos de uso
 
-- Asistente de código en local: el modelo puede integrarse en editores o CLI mediante llama-server con tool calling, aprovechando la ventana de 128k tokens para mantener contexto de repositorio y la decodificación especulativa MTP para reducir latencia en generación de parches.
-- Atención al cliente multimodal: al aceptar imagen y texto, puede gestionar conversaciones multi-turno con capturas o documentos escaneados, con contexto largo para historial de tickets.
-- Agentes de automatización de tareas (SWE-bench-like): la calibración con trayectorias de herramientas y el soporte de function calling lo hacen apto para pipelines que ejecutan comandos, editan ficheros y consultan APIs en varios pasos.
-- Análisis de documentos con imágenes: extracción y razonamiento sobre capturas, diagramas o tablas mediante el proyector de visión `mmproj-BF16.gguf`, útil en back-office y revisión de facturas.
-- Inferencia en estación de trabajo con GPU de consumo: las variantes UD-Q4_K_XL (24,07 GB) o UD-Q5_K_M (29,63 GB) permiten desplegar el modelo en GPUs de 16-32 GB, con la tabla engram en RAM del sistema (`-ot per_layer_token_embd=CPU`) para tarjetas de 16 GiB.
-- Generación aumentada por recuperación (RAG) local: con 128k de contexto y cuantizaciones de 20-24 GB, se puede servir como motor de resumen y QA sobre corpus extensos sin salir a la nube.
-- Evaluación de razonamiento matemático y científico: la calibración incluye Mixture-of-Thoughts, lo que lo hace adecuado para prototipos de resolución de problemas con trazas de razonamiento.
+- Asistente multimodal en local: el modelo acepta texto e imagen mediante `mmproj-BF16.gguf`, por lo que puede responder preguntas sobre capturas, diagramas o documentos escaneados en un entorno sin conexion con llama.cpp.
+- Generacion de codigo asistida en estaciones de trabajo: con la variante UD-Q4_K_XL (24,07 GB) y decodificacion especulativa MTP, se obtienen velocidades de decodificacion de ~114 t/s en dos RX 9070 XT, adecuadas para autocompletado y revision de codigo interactiva.
+- Agentes de resolucion de incidencias: la calibracion con trayectorias SWE-bench sugiere capacidad para seguir pasos de herramientas; se puede integrar en pipelines de CI/CD con `llama-server` como backend compatible con la API de chat.
+- Razonamiento matematico y cientifico: la inclusion de `Mixture-of-Thoughts` en la calibracion preserva el comportamiento en tareas de matematicas y ciencia, util para tutoria o generacion de explicaciones paso a paso.
+- Despliegue en GPU de consumo de 16 GB: con UD-Q5_K_M (29,63 GB) en una RX 6900 XT de 16 GB se midieron ~84 t/s de decodificacion y ~1 900 t/s de prefill, lo que permite prototipado y demos locales.
+- Procesamiento de documentos con contexto largo: las mediciones de referencia usan 128k de contexto con ~3 000 t/s de prefill a 16k tokens, adecuado para resumen y extraccion sobre documentos extensos.
+- Evaluacion comparativa de poda MoE: el repositorio sirve como referencia reproducible (semilla 42, mezcla de calibracion documentada, `imatrix_reap.gguf_file` incluido) para estudiar el impacto de REAP en modelos multimodales.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-El autor sí reporta mediciones de rendimiento de inferencia en una caja de referencia (2× RX 9070 XT, 32 GiB VRAM, Ryzen 9 9950X3D, variante Q8_0, MTP n=3, contexto 128k):
+Las unicas mediciones proporcionadas son de rendimiento de inferencia en hardware de referencia:
 
-| Metrica | Valor |
-|---|---|
-| Decode (texto largo nuevo) | ~114 t/s |
-| Decode (prompts cortos en caliente) | ~190 t/s |
-| Aceptacion de draft (corto / novel) | 0,90 / 0,40 |
-| Prefill a 16k tokens | ~3 000 t/s |
-| Decode en RX 6900 XT (16 GiB, UD-Q5_K_M) | ~84 t/s |
-| Prefill en RX 6900 XT (16 GiB, UD-Q5_K_M) | ~1 900 t/s |
+| Escenario | Hardware | Variante | Decodificacion | Prefill |
+|---|---|---|---|---|
+| Contexto 128k, MTP n=3 | 2x RX 9070 XT (32 GiB) + Ryzen 9 9950X3D | Q8_0 | ~114 t/s texto largo nuevo; ~190 t/s prompts cortos en caliente | ~3 000 t/s a 16k tokens |
+| Contexto no especificado | 1x RX 6900 XT (16 GiB) | UD-Q5_K_M | ~84 t/s | ~1 900 t/s |
+
+Tasa de aceptacion del borrador MTP: 0,90 en prompts cortos y 0,40 en texto nuevo.
 
 ## Requisitos de hardware
 
-- VRAM estimada según variante: desde 17,46 GB (UD-IQ1_S) hasta 79,75 GB (BF16); las variantes intermedias van de 18,44 GB (UD-IQ2_XXS) a 42,29 GB (Q8_0 / UD-Q8_K_XL). La variante recomendada para 16 GiB es UD-Q5_K_M (29,63 GB) con la tabla engram en CPU, o variantes IQ4/IQ3/IQ2 de 18-24 GB.
-- GPU recomendadas: RX 9070 XT (16 GB) en pareja para Q8_0; RX 6900 XT (16 GB) para UD-Q5_K_M; GPUs de 24 GB o más para UD-Q4_K_XL/M y superiores; BF16 requiere ~80 GB (A100 80 GB, H100 80 GB o multi-GPU).
-- Cabe en GPU de consumo: sí, en tarjetas de 16 GB con cuantizaciones IQ4/IQ3/IQ2 y la tabla engram en RAM del sistema (`-ot per_layer_token_embd=CPU`); en 24 GB caben UD-Q4_K_XL/M (24,07 GB) y UD-Q3_K_XL (21,95 GB).
-- Opciones de despliegue: llama.cpp / llama-server (soporte nativo de `-hf`, `--mmproj`, `--spec-type draft-mtp`, `-md` para cabezal MTP separado), llama.cpp Studio; el repo está etiquetado `endpoints_compatible`. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: ~114-190 t/s de decode y ~3 000 t/s de prefill a 16k en 2× RX 9070 XT con Q8_0 y MTP n=3; ~84 t/s decode y ~1 900 t/s prefill en RX 6900 XT con UD-Q5_K_M.
+- VRAM estimada segun variante: BF16 79,75 GB; Q8_0 y UD-Q8_K_XL 42,29 GB; UD-Q6_K 37,85 GB; UD-Q5_K_M 29,63 GB; UD-Q4_K_XL 24,07 GB; UD-Q3_K_XL 21,95 GB; UD-IQ2_M 19,49 GB; UD-IQ1_S 17,46 GB. A estos tamanos hay que sumar el proyector `mmproj` (BF16/F16/F32) y el contexto KV.
+- GPU recomendadas: para BF16 o Q8_0, A100/H100 de 80 GB o dos GPUs de 24 GB; para UD-Q4_K_XL, RTX 4090/5090 de 24 GB; para UD-Q5_K_M, se midio en una RX 6900 XT de 16 GB.
+- Cabe en GPU de consumo: si, desde 16 GB con cuantizaciones UD-Q5_K_M o inferiores; en tarjetas de 16 GiB se recomienda mover la tabla engram a RAM del sistema con `-ot per_layer_token_embd=CPU`.
+- Opciones de despliegue: llama.cpp (`llama-server -hf tmiland/Qwen4-35B-A3B-REAP-GGUF:VARIANTE`), llama.cpp Studio; descarga automatica del proyector visual con `-hf`; cabeza MTP separada opcional en `MTP/`.
+- Latencia y throughput: ~114 t/s de decodificacion y ~3 000 t/s de prefill a 16k tokens en 2x RX 9070 XT con Q8_0 y MTP n=3; ~84 t/s y ~1 900 t/s en una RX 6900 XT con UD-Q5_K_M.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-REAP-GGUF (este) | ~39,86 B (MoE, 128/256 expertos tras poda) | 128k | Apache-2.0 | GGUF en HF, 23 variantes cuantizadas |
-| Qwen/Qwen4-35B-A3B (base) | ~39,86 B (MoE, 256/256 expertos) | no disponible en la informacion | Apache-2.0 | Pesos originales en HF |
-| unsloth/Qwen4-35B-A3B-GGUF | no disponible | no disponible | Apache-2.0 (heredada) | GGUF con convenciones Unsloth |
-
-La ventaja de la variante REAP frente al base es el menor tamaño de pesos (al retener 128 de 256 expertos) manteniendo el enrutado top-8 y el codificador de visión; frente a los GGUF de Unsloth, comparte layout y nomenclatura pero usa una receta UD propia y añade la tabla engram como shard separado. No se dispone de datos de benchmarks comparativos.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| tmiland/Qwen4-35B-A3B-REAP-GGUF | ~39,9 B totales, 128/256 expertos por capa | No disponible (medido a 128k) | Apache-2.0 | GGUF (23 variantes) | Poda REAP 50 %, MTP y vision reincorporados |
+| Qwen/Qwen4-35B-A3B | No disponible en la informacion | No disponible | Apache-2.0 | Pesos originales | Modelo base sin podar; 256 expertos por capa |
+| unsloth/Qwen4-35B-A3B-GGUF | Igual que el base | No disponible | Apache-2.0 | GGUF | Misma convencion de empaquetado y nomenclatura UD, pero sin poda REAP |
 
 ## Limitaciones y advertencias
 
-- La poda del 50 % de expertos puede degradar capacidades en dominios poco representados en la mezcla de calibración (código, matemáticas, ciencia y trayectorias de herramientas); no hay benchmarks publicados que cuantifiquen la pérdida.
-- Las variantes UD-* no son idénticas a las de Unsloth pese a compartir nomenclatura; no deben tratarse como equivalentes.
-- Las cuantizaciones IQ2/IQ1 (17-20 GB) implican pérdida de precisión significativa y no son recomendables para tareas sensibles a la exactitud.
-- Riesgo de alucinación inherente a modelos generativos; no se han publicado evaluaciones de fiabilidad ni de sesgos.
-- Idiomas soportados no disponibles: no se puede confirmar cobertura multilingüe más allá de lo que herede el modelo base.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base y la herramienta REAP tienen sus propias condiciones que conviene revisar.
-- El repositorio ocupa 516,8 GB por incluir todas las variantes; la descarga selectiva de una sola variante es necesaria en la práctica.
-- La tabla engram en el segundo shard debe mantenerse accesible; en tarjetas de 16 GiB se recomienda moverla a RAM del sistema para evitar OOM.
-- El soporte de visión depende de pasar `--mmproj mmproj-BF16.gguf` en uso con ficheros locales; `llama-server -hf` lo descarga automáticamente.
+- La poda del 50 % de expertos puede degradar el rendimiento respecto al modelo base; no se publican benchmarks que cuantifiquen esa perdida.
+- Las variantes UD-* siguen la nomenclatura de Unsloth pero son recetas propias del autor; no son intercambiables byte a byte con las de Unsloth.
+- La tabla engram se incluye en el segundo shard de cada variante; usar una precision distinta requiere consultar `engram/README.md` y puede afectar al rendimiento o a la memoria.
+- En GPUs de 16 GiB es necesario mover la tabla engram a RAM del sistema para evitar problemas de memoria.
+- La tasa de aceptacion del borrador MTP cae a 0,40 en texto nuevo, por lo que la ganancia de la decodificacion especulativa es menor en generacion creativa que en prompts repetitivos.
+- No se dispone de informacion sobre idiomas soportados, sesgos conocidos ni riesgo de alucinacion especifico de esta variante podada.
+- El repositorio ocupa 604,7 GB en total por las 23 variantes; conviene descargar solo la variante necesaria.
+- La licencia Apache-2.0 permite uso comercial, pero se hereda del modelo base y de las herramientas de poda (REAP); revisar las condiciones de los modelos de calibracion empleados si se requiere trazabilidad completa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tmiland/Qwen4-35B-A3B-REAP-GGUF
+- Repositorio Hugging Face: https://huggingface.co/tmiland/Qwen4-35B-A3B-REAP-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio REAP (CerebrasResearch): https://github.com/CerebrasResearch/reap
-- GGUF de referencia de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Tabla engram (README interno): `engram/README.md` dentro del repositorio
+- Repositorio de REAP: https://github.com/CerebrasResearch/reap
+- Repositorio de referencia de empaquetado GGUF: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Tabla engram (instrucciones): `engram/README.md` dentro del repositorio
+- Fichero de calibracion imatrix: `imatrix_reap.gguf_file` dentro del repositorio

@@ -2,87 +2,87 @@
 
 ## Resumen
 
-staccs/Qwen3-4B-Instruct-2507-Leanify es un repositorio derivado de Qwen/Qwen3-4B-Instruct-2507, el modelo denso de 4.000 millones de parametros publicado por Alibaba Qwen en julio de 2025. El autor, staccs, lo presenta como un "open bake": un intento de incorporar en los pesos del modelo una supuesta "circuito" de verificacion (funciones sha256, QWork/1 y Leanify/1) que el modelo podria invocar mediante tool calling. La model card, sin embargo, es explicita al afirmar que ese circuito no esta probado en los pesos de este commit y que el repositorio no merece ni el nombre "Qwencoin" ni el nombre "Leanify".
+`staccs/Qwen3-4B-Instruct-2507-Leanify` es un repositorio experimental publicado en Hugging Face por el usuario staccs que toma como base el modelo `Qwen/Qwen3-4B-Instruct-2507` (arquitectura Qwen3ForCausalLM, 4.022.468.096 parámetros en bfloat16). El autor lo etiqueta como "open bake" y, en la propia model card, reconoce que se trata de un estado de trabajo abierto: no se ha demostrado que los pesos contengan ningún circuito funcional y el repositorio no reclama los nombres "Qwencoin" ni "Leanify" hasta que se superen las pruebas de conformidad descritas en la tarjeta.
 
-En la practica, el repositorio contiene los pesos stock del modelo base en bfloat16 (4.022.468.096 parametros, 7,49 GiB en tres ficheros safetensors) mas un fichero adicional `model-qwencoin-circuits.safetensors` que ninguna manifestacion cubre. La tabla de "gate" de la model card marca como pendientes o fallidos los controles de carga, identidad con el modelo base, lectura del circuito en el forward pass, conformidad SHA-256, conformidad Leanify y conformidad de nodo. Solo el control de la propia tarjeta pasa.
+El interés del repositorio es más documental que práctico: la model card describe un andamiaje de verificación (gate de filas como `stock-loader`, `forward-reads-circuit`, `sha256-trace`, `leanify-trace`) y una lista de trabajo pendiente. En el commit actual no hay pesos modificados respecto al modelo base; el autor indica explícitamente "card revision (no weights changed)". Por tanto, a efectos de uso real, el modelo se comporta como el Qwen3-4B-Instruct-2507 original siempre que los tensores sean idénticos, algo que el propio autor no ha verificado localmente.
 
-Por tanto, esta ficha describe un artefacto experimental sin validacion tecnica publicada. Es relevante para quien quiera auditar el proceso de "bake" o reutilizar los pesos stock de Qwen3-4B-Instruct-2507 desde este repositorio, pero no como un modelo con capacidades de verificacion demostradas. La licencia Apache 2.0 del modelo base se preserva.
+La relevancia ahora mismo es limitada: se trata de un experimento de investigación personal con 822 descargas y 0 likes, sin benchmarks publicados ni validación independiente. Resulta útil como ejemplo de documentación rigurosa de fallos y de buenas prácticas de trazabilidad, pero no como modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, familia Qwen3ForCausalLM (model_type: qwen3) |
+| Arquitectura | Qwen3ForCausalLM (transformer decoder-only, `model_type: qwen3`) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | ninguno incluido en el repositorio; solo bfloat16 safetensors |
-| Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | Apache 2.0 (terminos upstream preservados) |
-| Formato de pesos | safetensors (bfloat16), 3 ficheros, 7,49 GiB de pesos, 8,62 GiB totales |
+| Tipos de cuantizacion | ninguno en este repo; solo safetensors en bfloat16 |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bfloat16), 7,49 GiB en 3 ficheros; tamano del repo 13,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-4B-Instruct-2507, un transformer denso de la familia Qwen3 con 4.000 millones de parametros. La model card del repositorio derivado no aporta detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; solo indica que el checkpoint upstream es `cdbee75f17c01a7cc42f958dc650907174af0554` y que el commit del bake es `4291ec6425bba9ce826554d75ee8bc2d7102875788661aaff560ebe5e5aaec1d`.
+El modelo hereda la arquitectura del Qwen3-4B-Instruct-2507: un transformer decoder-only de la familia `Qwen3ForCausalLM`. La model card del repositorio no detalla datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO; toda esa información corresponde al modelo base y no se reproduce aquí.
 
-La innovacion que declara el autor es la incorporacion de un "circuito" de verificacion con tres componentes (sha256, QWork/1 y Leanify/1) que el modelo deberia invocar en el slot nativo de tool calling de la familia Qwen (`qwen_hermes`/`qwen_hermes_json`, con sintaxis `<tool_call>{"name":...,"arguments":...}</tool_call>`). Sin embargo, el propio autor reconoce en la tabla de gate que la construccion no produjo tensores (`forward-reads-circuit: fail`), que no existe mapa de pesos del checkpoint staged y que no se ha ejecutado una carga completa con `from_pretrained`. No hay evidencia publicada de que el circuito funcione.
+El elemento diferencial que describe el autor es un supuesto "bake" que añadiría circuitos ejecutables (SHA-256, QWork/1 y Leanify/1) dentro de los pesos, expuestos mediante llamadas a herramientas en la sintaxis nativa `qwen_hermes`/`qwen_hermes_json` (`<tool_call>{"name":...,"arguments":...}</tool_call>`). Sin embargo, la propia gate del repositorio marca `forward-reads-circuit` como **fail** y el resto de filas como **pending**, con la construcción descrita como "none: no conversion of this family has passed the gate". No hay, por tanto, innovación técnica verificada en este commit.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de instrucciones, heredada del modelo base Qwen3-4B-Instruct-2507.
-- Razonamiento y matematicas a nivel de modelo de 4B, sin datos de benchmark publicados en este repositorio.
-- Generacion de codigo, sujeta a la capacidad del modelo base.
-- Soporte de tool calling mediante la sintaxis nativa qwen_hermes/qwen_hermes_json, segun la model card.
-- Capacidad declarada (no demostrada) de emitir llamadas `sha256(hex)` y `leanify(fragment)` en el slot de herramientas.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking: no confirmado para este checkpoint; la model card no lo menciona.
+- Generación de texto conversacional, heredada del Qwen3-4B-Instruct-2507 base.
+- Razonamiento y matemáticas básicas propias de un modelo de 4B, sin datos verificados en este repositorio.
+- Generación de código, sujeta a las capacidades del modelo base.
+- Soporte de tool calling en el formato nativo de Qwen (`qwen_hermes`), según la model card, pero el "tool-slot" para SHA-256 y Leanify figura como trabajo pendiente.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Auditoria del proceso de "bake": el repositorio permite inspeccionar como se intento anadir un circuito de verificacion a un modelo Qwen3 y que controles fallaron, util para investigadores que estudien tecnicas de edicion de pesos.
-- Punto de partida para reimplementar la verificacion: un equipo puede partir de los pesos stock y disenar su propio pipeline de conformidad SHA-256 o Leanify, usando la work list del autor como checklist.
-- Inferencia base con Qwen3-4B-Instruct-2507: al conservar los pesos stock en bfloat16, el repositorio sirve para desplegar el modelo base con transformers o vLLM sin modificaciones.
-- Experimentos de tool calling: probar la sintaxis qwen_hermes en un entorno controlado para validar si el modelo emite llamadas bien formadas antes de anadir logica de verificacion.
-- Docencia sobre reproducibilidad: la tabla de gate y los "non-claims" son un ejemplo didactico de como documentar (y no documentar) un artefacto experimental.
-- Evaluacion de riesgos en produccion: util para decidir si conviene o no adoptar checkpoints derivados sin conformidad publicada, comparando con el modelo base oficial.
+- Evaluación de andamiajes de verificación de pesos: el repositorio sirve como ejemplo práctico de cómo documentar un bake fallido con una gate explícita y una work list priorizada; útil para equipos que diseñen sus propios pipelines de auditoría de checkpoints.
+- Estudio de reproducibilidad en Hugging Face: los commits de upstream y bake están registrados (`cdbee75f...` y `4291ec64...`), lo que permite reproducir el estado exacto del repositorio en un análisis forense de artefactos.
+- Base para experimentos de circuitos en pesos: si un investigador quiere continuar el trabajo descrito, este repo define el contrato (nombres de tensores, tool slot, conformidad SHA-256/Leanify/Node) que habría que satisfacer.
+- Chat conversacional genérico: al no haberse modificado los pesos, puede usarse como el Qwen3-4B-Instruct-2507 estándar en tareas de asistente, siempre que el usuario verifique la integridad de los tensores frente al upstream.
+- Referencia docente sobre licencias y atribución: el repo ilustra cómo mantener la licencia Apache 2.0 del upstream y cómo declarar no-claims explícitos.
+- Pruebas de carga en `transformers`/vLLM: útil para validar que un checkpoint etiquetado como "open bake" carga correctamente con el loader estándar antes de invertir en pipelines más complejos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, y la tabla de gate marca como pendientes o fallidos los controles de conformidad que podrian servir como evidencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 8,62 GiB totales en bfloat16 (7,49 GiB de pesos), segun la tabla de la model card.
-- Cabe en GPU de consumo con 24 GB (RTX 3090, RTX 4090) y en GPU de 36 GB; tambien en el Strix Halo de 128 GB.
-- GPU recomendadas para produccion: A100, H100 o L40S si se quiere margen para contexto largo y batching.
-- Despliegue: transformers y vLLM con safetensors. No hay GGUF ni cuantizaciones en el repositorio.
-- TensorFold (ROCm, MLX, MPS): anunciado como "coming"; los loaders estan en PRs abiertos y, segun el autor, no se ha generado ningun token desde ningun checkpoint.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el autor reporta 7,49 GiB de pesos y 8,62 GiB totales en bfloat16.
+- GPU recomendadas: el autor indica compatibilidad con GPUs de 24 GB, 36 GB y 128 GB (Strix Halo).
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB (por ejemplo RTX 3090/4090) en bfloat16; en GPUs de 12-16 GB requeriría cuantización, que este repo no incluye.
+- Opciones de despliegue: `transformers` y vLLM con safetensors; no hay GGUF en el repositorio. Los loaders para ROCm, MLX y MPS están en PRs abiertos del proyecto TensorFold (PRs #4, #5 y #6) y, según el autor, aún no han generado tokens desde ningún checkpoint.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Estado |
 |---|---|---|---|---|
-| staccs/Qwen3-4B-Instruct-2507-Leanify | 4,02 B | no disponible | Apache 2.0 | Experimental, gate fallido |
-| Qwen/Qwen3-4B-Instruct-2507 | 4,02 B | no disponible en esta ficha | Apache 2.0 | Oficial, mantenido por Qwen |
-| Otros derivados de Qwen3-4B | no disponible | no disponible | variable | no disponible |
+| staccs/Qwen3-4B-Instruct-2507-Leanify | 4,02 B | no disponible | apache-2.0 | experimental, sin validar |
+| Qwen/Qwen3-4B-Instruct-2507 | 4,02 B | no disponible | apache-2.0 | modelo base oficial |
+| Qwen3-4B (versión previa) | 4 B aprox. | no disponible | apache-2.0 | oficial |
 
-La comparativa se limita al modelo base porque la informacion proporcionada no incluye datos de rendimiento ni de contexto que permitan contrastar con alternativas de la misma categoria.
+No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- El circuito de verificacion (sha256, QWork/1, Leanify/1) no esta probado en los pesos: el control `forward-reads-circuit` figura como `fail` en la model card.
-- No existe `qwencoin-circuits.json` ni mapa de pesos del checkpoint staged; el fichero `model-qwencoin-circuits.safetensors` no esta cubierto por ninguna manifestacion.
-- Los controles de conformidad SHA-256, Leanify y nodo estan pendientes; sin ellos no hay evidencia de que las funciones declaradas se ejecuten.
-- El autor retira explicitamente las afirmaciones de tarjetas anteriores sobre "fleet bookends" y circuitos generados.
-- Riesgo de alucinacion: no evaluado en este repositorio; se hereda el del modelo base, sin datos publicados aqui.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Idiomas soportados: no disponibles en la informacion proporcionada.
-- Uso comercial: la licencia Apache 2.0 se preserva del upstream, pero el estado experimental del artefacto desaconseja su uso en produccion sin auditoria propia.
-- No es un decisor sobre que axiomas son correctos, ni un compilador de Mathlib, ni una cadena de consenso; la model card lo declara en sus "non-claims".
+- Los pesos no han sido verificados frente al modelo base: el autor indica "no local bytes to compare" y la fila `base-identity` está en `pending`.
+- La fila `forward-reads-circuit` está en `fail`: no hay evidencia de que los circuitos SHA-256, QWork/1 o Leanify/1 existan en los tensores.
+- La model card retira explícitamente afirmaciones de revisiones anteriores sobre "fleet bookends", secciones de circuitos generadas y la presencia de circuitos en los pesos; no deben citarse como vigentes.
+- El repositorio incluye un fichero `model-qwencoin-circuits.safetensors` que ningún manifiesto cubre, lo que complica la reproducibilidad.
+- No hay plantilla de chat definida en el upstream según la model card ("Chat template: none upstream"), lo que puede afectar al comportamiento conversacional si se usa directamente con `transformers`.
+- No se han publicado benchmarks, idiomas soportados ni contexto; cualquier afirmación sobre rendimiento sería especulativa.
+- La licencia Apache 2.0 del upstream se mantiene, pero el uso comercial de un checkpoint no validado conlleva riesgo de comportamiento inesperado.
+- El autor declara no-claims explícitos: no es un buscador de demostraciones, no es un clasificador filosófico, no es una decisión sobre axiomas, no es Mathlib ni un elaborador compilado en pesos, y no es una cadena ni un sistema de custodia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/staccs/Qwen3-4B-Instruct-2507-Leanify
+- Repositorio en Hugging Face: https://huggingface.co/staccs/Qwen3-4B-Instruct-2507-Leanify
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
+- PRs de TensorFold (ROCm, MLX, MPS): https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
+- Radio del autor (enlace promocional de la model card): https://fullstacc.fun
+- Resultados de búsqueda web sobre "STACCS": corresponden a un juego de cartas (BoardGameGeek, STICCY, Amazon) sin relación con este modelo.

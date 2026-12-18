@@ -2,86 +2,91 @@
 
 ## Resumen
 
-`sanggusti/gsm8k-min-s01c_language_medium-qwen35-2b-discopop-r5` es un modelo de generación de texto publicado en Hugging Face por el usuario `sanggusti`. Por el identificador del repositorio se deduce que se trata de un ajuste fino (fine-tuning) del modelo base Qwen 3.5 de 2.000 millones de parámetros, entrenado sobre el conjunto de datos GSM8K (problemas matemáticos de primaria) y sometido a una etapa de optimización por preferencias mediante DPO (Direct Preference Optimization), según las etiquetas `trl` y `dpo` de la model card y los metadatos del Hub.
+`gsm8k-min-s01c_language_medium-qwen35-2b-discopop-r5` es un checkpoint de ajuste fino por preferencias desarrollado por el usuario `sanggusti` sobre el modelo base `Qwen/Qwen3.5-2B`. Se trata de un adaptador LoRA entrenado con el metodo DiscOpop (una combinacion de DPO y perdida SFT sobre la respuesta elegida) para mejorar el rendimiento en razonamiento matematico en lengua min (una lengua de Indonesia), usando el conjunto de datos `sanggusti/gsm8k-min-rft-pairs` de 329 filas.
 
-El modelo está orientado a tareas de razonamiento matemático de nivel escolar, probablemente como parte de un experimento de ablación (los sufijos `min-s01c_language_medium` y `discopop-r5` sugieren una variante concreta dentro de una familia de ejecuciones). Es relevante únicamente como artefacto de investigación: la model card está generada automáticamente y no contiene información sustantiva sobre entrenamiento, datos, licencia o evaluación.
+El modelo pertenece a un estudio de investigacion sobre ajuste fino con preferencias nativas para lenguas de bajos recursos (`s01c_language_medium`, semilla 55). Su relevancia radica en que documenta de forma reproducible el efecto de este tipo de ajuste sobre un modelo pequeno de 2B parametros: la evaluacion reportada muestra una mejora marginal de +0.23 puntos de exactitud en min respecto al modelo base (0.2798 frente a 0.2775) y un mantenimiento exacto del rendimiento en ingles (0.7908 en ambos casos).
 
-La información disponible es muy escasa. La mayoría de los campos técnicos (arquitectura exacta, contexto, cuantizaciones, licencia, idiomas) no están documentados y se indican como "no disponible" a lo largo de esta ficha.
+El checkpoint se publica como artefacto de investigacion, con licencia MIT, en formato safetensors y compatible con la libreria `transformers`. No esta pensado como modelo de produccion, sino como evidencia empirica de una linea de experimentos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen3_5_text` (familia Qwen 3.5, transformer de texto; detalles no disponibles) |
-| Parametros totales | 2B (según el identificador del repositorio; recuento no verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican variantes GGUF/quantizadas) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (tamaño del repo: 3,9 GB) |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-2B), con modulos de atencion y proyecciones tipo `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` e `in_proj_*` |
+| Parametros totales | No disponible (el recuento del repo no esta verificado; no se infiere del tamano de pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (la longitud maxima de entrenamiento fue 3072 tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Min (lengua de Indonesia); el modelo base soporta multiples idiomas, pero no se detallan en la model card |
+| Licencia | MIT |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia `qwen3_5_text` de Qwen, según el campo `model_type` de los metadatos. Se trata, por tanto, de un transformer decoder-only de texto con aproximadamente 2.000 millones de parámetros, aunque la model card no documenta ni el número exacto de capas, ni la dimensión de los estados ocultos, ni la longitud de contexto nativa.
+El modelo parte de `Qwen/Qwen3.5-2B` y aplica un ajuste fino con LoRA (`lora_r` 16, `lora_alpha` 32, `lora_dropout` 0.05) sobre todos los modulos lineales, incluyendo las proyecciones de atencion y las proyecciones de las capas de estado (`in_proj_z`, `in_proj_b`, `in_proj_qkv`, `in_proj_a`, `out_proj`), lo que sugiere una arquitectura hibrida con componentes de espacio de estado en el modelo base. El metodo de entrenamiento es DiscOpop, una variante de preferencia nativa que combina DPO con una perdida SFT sobre la respuesta elegida (`loss_types: ['discopop', 'sft']`, pesos `[1.0, 1.0]`, `beta` 0.1, `discopop_tau` 0.05).
 
-El proceso de entrenamiento incluye, según las etiquetas del Hub, una etapa de ajuste supervisado con TRL y una etapa posterior de DPO (Direct Preference Optimization). El nombre del repositorio (`gsm8k-min-...`) sugiere que el ajuste se realizó sobre el dataset GSM8K, probablemente en una configuración reducida (`min`). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, hiperparámetros, ni sobre si se aplicaron técnicas adicionales como RLHF, decodificación especulativa o atención lineal.
+El entrenamiento se realizo sobre 329 filas del dataset `sanggusti/gsm8k-min-rft-pairs` (revision `1294e188...`), con 3 epocas, `batch_size` 4, `gradient_accumulation_steps` 4, `learning_rate` 5e-06, scheduler coseno con `warmup_ratio` 0.03, `max_length` 3072 y truncamiento `keep_end`. Se entreno sobre las entradas (`train_on_inputs: True`). No se proporcionan datos sobre el numero total de tokens de entrenamiento ni sobre la composicion detallada del dataset.
 
 ## Capacidades
 
-- Generación de texto conversacional (etiqueta `conversational` en el Hub).
-- Razonamiento matemático de nivel escolar, presumiblemente orientado a problemas tipo GSM8K por el nombre del repositorio.
-- Ajuste por preferencias mediante DPO, lo que en principio alinea las respuestas con preferencias humanas, aunque no hay evaluación publicada que lo confirme.
-- Compatibilidad con la librería `transformers` y con endpoints compatibles (`endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto y razonamiento matematico en lengua min, orientado a problemas de tipo GSM8K.
+- Razonamiento aritmetico de varios pasos (el dataset de entrenamiento deriva de GSM8K).
+- Capacidad multilingue heredada del modelo base Qwen3.5-2B, aunque el ajuste se centra en min.
+- Conversacion multi-turno (tag `conversational` en la model card).
+- Compatible con endpoints (`endpoints_compatible`), lo que permite servir el modelo mediante infraestructura de inferencia estandar.
+- No se documenta soporte explicito de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Experimentación académica con DPO sobre modelos pequeños: el modelo sirve como punto de partida para reproducir o comparar experimentos de ajuste por preferencias en modelos de 2B, dado que el nombre del repositorio indica una ejecución concreta (`discopop-r5`) dentro de una familia de ablaciones.
-- Evaluación de razonamiento matemático en modelos compactos: puede emplearse para medir la degradación o mejora de la capacidad aritmética tras el ajuste con GSM8K y DPO, comparando contra el modelo base Qwen 3.5 2B.
-- Investigación sobre alineación de preferencias: útil para estudiar cómo afecta DPO a un modelo pequeño cuando el conjunto de preferencias se deriva de un dataset matemático, analizando posibles efectos colaterales en otras tareas.
-- Prototipado de asistentes educativos de matemáticas: con las debidas cautelas por la falta de evaluación, podría integrarse en un prototipo que resuelva problemas aritméticos de primaria paso a paso.
-- Generación de datos sintéticos de problemas matemáticos: el modelo podría emplearse para producir variantes de problemas GSM8K en pipelines de aumento de datos, siempre que se valide la corrección de las soluciones.
-- Base para fine-tuning posterior: al estar en formato `transformers`/safetensors y ser compatible con endpoints, puede servir como punto de partida para ajustes adicionales en dominios específicos mediante LoRA o ajuste completo.
+- Investigacion sobre ajuste fino por preferencias en lenguas de bajos recursos: el checkpoint sirve como punto de comparacion reproducible frente al modelo base y a otras variantes de la serie `s01c_language_medium`, con datos de evaluacion y semilla fijados.
+- Evaluacion de metodos DPO/DiscOpop en modelos pequenos: permite medir el efecto de la combinacion de perdidas DPO y SFT sobre un modelo de 2B parametros en una tarea concreta (GSM8K en min).
+- Experimentos de regresion en ingles: el checkpoint mantiene exactamente la exactitud en ingles (0.7908), por lo que puede usarse para estudiar el equilibrio entre mejora en la lengua objetivo y olvido catastrofico.
+- Generacion de respuestas matematicas en min para prototipos: aunque la exactitud es baja (0.2798), puede integrarse en demostraciones de sistemas de tutoria o resolucion de problemas en min con supervision humana.
+- Base para nuevos ciclos de ajuste: al ser un adaptador LoRA sobre Qwen3.5-2B, puede servir como punto de partida para experimentos adicionales con otros datasets o hiperparametros.
+- Analisis de robustez de metodos de preferencia: la documentacion de hiperparametros y revisiones de datos permite replicar el entrenamiento y auditar el impacto de cada componente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los resultados publicados en la model card usan el scorer `numeric_match_locale` con temperatura 0.0, `max_tokens` 2048 e intervalos de confianza Wilson al 95%. La referencia base es el modelo base evaluado en el mismo split.
+
+| Evaluacion | Condicion | Exactitud | n | Base | Delta | Datos de evaluacion |
+|---|---|---|---|---|---|---|
+| en | Regresion en ingles, checkpoint DiscOpop | 0.7908 [0.768, 0.812] | 1319 | 0.7908 | +0.00 | `sanggusti/gsm8k-en@7b1298ef` |
+| min | Checkpoint DiscOpop nativo | 0.2798 [0.256, 0.305] | 1319 | 0.2775 | +0.23 | `sanggusti/gsm8k-min@d468efb6` |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 2B en safetensors (probablemente bf16/fp16), se necesitarían del orden de 4-5 GB de VRAM en precisión completa; en cuantización de 8 bits, aproximadamente 2-3 GB; en 4 bits, alrededor de 1,5-2 GB. Estas cifras son estimaciones generales y no están confirmadas por el autor.
-- GPU recomendadas: no disponible. Por tamaño, cabría en GPUs de consumo como RTX 3060 12 GB, RTX 4070, RTX 4090, así como en A100/H100 para despliegues de mayor throughput.
-- Cabe en consumer GPU: probablemente sí, en GPUs con 6 GB o más de VRAM, aunque no está verificado.
-- Opciones de despliegue: `transformers` (confirmado por la librería declarada); vLLM, llama.cpp, Ollama o TGI no están documentados, aunque al ser un modelo de la familia Qwen 3.5 es plausible que exista soporte en herramientas habituales, sin confirmación oficial.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el tamano del repo es de 3.9 GB, pero no se especifica el tamano real de los pesos ni la cuantizacion.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: compatible con `transformers` y con endpoints (`endpoints_compatible`); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `sanggusti/gsm8k-min-s01c_language_medium-qwen35-2b-discopop-r5` | 2B (no verificado) | no disponible | no disponible | no disponible | Hugging Face (0 descargas, 0 likes) |
-| Qwen 3.5 2B (modelo base) | 2B | no disponible en esta ficha | no disponible | no disponible | Hugging Face (familia oficial Qwen) |
-| Otros fine-tunes de GSM8K sobre modelos de 2B | ~2B | variable | no disponible | variable | Hugging Face |
+| `sanggusti/gsm8k-min-s01c_language_medium-qwen35-2b-discopop-r5` | No disponible (base Qwen3.5-2B) | No disponible | GSM8K min: 0.2798; GSM8K en: 0.7908 | MIT | Hugging Face |
+| `Qwen/Qwen3.5-2B` (modelo base) | 2B (segun nombre del modelo) | No disponible | GSM8K min: 0.2775; GSM8K en: 0.7908 | No disponible en la informacion | Hugging Face |
+| Otras variantes de la serie `s01c_language_medium` | No disponible | No disponible | No disponible | MIT (segun la serie) | Hugging Face |
 
-No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparativa es meramente estructural.
+No se dispone de datos de benchmarks de modelos comparables de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card está generada automáticamente y no contiene información sobre sesgos, riesgos ni usos fuera de alcance.
-- Riesgo de alucinación: no evaluado; en modelos pequeños ajustados con DPO sobre un dataset matemático, es habitual que aparezcan respuestas plausibles pero incorrectas en problemas aritméticos.
-- Limitaciones de contexto e idioma: no documentadas; se desconoce la longitud de contexto nativa y los idiomas soportados.
-- Restricciones de licencia: la licencia no está disponible, por lo que no puede asumirse uso comercial sin consultar al autor o al modelo base.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
-- El modelo tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
-- Al proceder de un ajuste sobre GSM8K, es probable que el rendimiento fuera de tareas matemáticas se haya degradado respecto al modelo base; no hay evaluación que lo confirme.
-- No se recomienda su uso en producción sin una evaluación propia y sin aclarar la licencia.
+- Artefacto de investigacion: la propia model card lo declara como tal y remite a los informes del estudio para conocer su alcance.
+- Exactitud baja en la lengua objetivo: 0.2798 en GSM8K min, muy por debajo del rendimiento en ingles (0.7908), lo que limita su uso en aplicaciones reales.
+- Mejora marginal: el delta de +0.23 puntos sobre el modelo base queda dentro del intervalo de confianza, por lo que no se puede afirmar una mejora significativa.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Riesgo de alucinacion: no se documenta, pero al tratarse de un modelo de 2B parametros ajustado con datos limitados (329 filas), el riesgo en tareas abiertas es relevante.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada; el ajuste se limita a la lengua min y no se detallan otros idiomas soportados.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, pero el caracter de investigacion del checkpoint desaconseja su uso en produccion sin validacion adicional.
+- Caveat de produccion: no se proporcionan datos de cuantizacion, latencia ni requisitos de hardware, lo que impide planificar un despliegue sin evaluacion adicional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sanggusti/gsm8k-min-s01c_language_medium-qwen35-2b-discopop-r5
-- Paper de referencia sobre impacto medioambiental citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Dataset de entrenamiento: https://huggingface.co/datasets/sanggusti/gsm8k-min-rft-pairs
+- Dataset de evaluacion en ingles: https://huggingface.co/datasets/sanggusti/gsm8k-en
+- Dataset de evaluacion en min: https://huggingface.co/datasets/sanggusti/gsm8k-min

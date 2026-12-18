@@ -2,98 +2,97 @@
 
 ## Resumen
 
-El repositorio `wind342/pythia-1b-append-only-capability-paths` es el banco oficial de rutas de capacidad (capability paths) asociado al articulo *Continual Learning by Append-Only Capability Paths* de Mian Wang (2026), construido sobre el marco Training-Learning-Inference (TLI, arXiv:2611.01345). No se trata de un modelo nuevo con pesos propios: es un conjunto de transformaciones de entrada y salida indexadas por tarea que se acoplan a un backbone Pythia completamente congelado (160M, 410M o 1B) para resolver tareas de clasificacion sin modificar un solo parametro del modelo base.
+Este repositorio no contiene un modelo de lenguaje entrenado desde cero, sino un banco de "rutas de capacidad" (capability paths) de tipo append-only para modelos Pythia congelados (160M, 410M y 1B) y GPT-2, publicado por el autor wind342 (Mian Wang) como material oficial del artículo *Continual Learning by Append-Only Capability Paths* (arXiv:2611.01345). La idea central es mantener el backbone preentrenado completamente congelado y añadir transformaciones de entrada y salida indexadas por tarea, de modo que el aprendizaje continuo no modifique los pesos compartidos.
 
-La propuesta central es convertir el aprendizaje continuo en una construccion de rutas de capacidad desconectables. Cada tarea recibe una ruta ultraligera (1.028 parametros entrenables, unos 4 KB a escala 1B) que envuelve la computacion congelada mediante una proyeccion de entrada y una lectura funcional de salida. Al mantener el backbone intacto (Δθ = 0), se elimina el olvido catastrofico: los logits de tareas anteriores y la generacion nativa de texto permanecen identicos bit a bit tras anadir o retirar rutas.
-
-El modelo es relevante ahora porque ofrece una alternativa empirica al fine-tuning completo y al LoRA interno secuencial, que degradan entre un 16 % y un 26 % la retencion de generacion nativa del modelo. Las rutas comprimidas superan ademas al LoRA secuencial en exactitud en las tres tareas evaluadas (AG News, SST-2, QNLI) con dos ordenes de magnitud menos de parametros entrenables.
+Cada ruta comprimida en Pythia-1B ocupa solo 1.028 parámetros entrenables (unos 4 KB), frente a los 262.144 parámetros de un LoRA interno de rango 4, y el autor reporta una precisión superior a dicho LoRA en AG News, SST-2 y QNLI, con deriva de logits nula en tareas antiguas y retención exacta de la generación nativa. El repositorio está orientado a investigación en continual learning y olvido catastrófico, no a despliegue generativo general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone transformer decoder-only (Pythia) congelado + rutas de capacidad append-only (proyeccion de entrada P y lectura funcional H) |
-| Parametros totales | Backbone Pythia-1B: 1.011.781.632; rutas comprimidas: 1.028 por tarea (3.084 en total para tres tareas); rutas completas P+H: 36.904 para tres tareas |
-| Parametros activos | No aplica (no es MoE); entrenables por ruta: 1.028 (comprimida) o ~12.298 (ruta completa P+H) |
-| Longitud de contexto | No disponible (heredada del backbone Pythia; no se especifica en la model card) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoints PyTorch `.pt` (rutas) cargados via `capability_bank.py`; backbone en safetensors de Hugging Face |
+| Arquitectura | Transformer decoder-only de Pythia (backbone congelado) con rutas de capacidad de entrada/salida append-only |
+| Parametros totales | 1.011.781.632 (Pythia-1B) más 1.028 parámetros entrenables por ruta comprimida; 3.084 en total para tres tareas |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada de Pythia-1B) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | checkpoints PyTorch (`.pt`) cargados con `capability_bank.py`; pesos del backbone en safetensors vía Transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se articula en torno a la ecuacion Y_k(x) = H_ψk(F_θ(P_φk(x))), donde F_θ es la computacion preentrenada de Pythia, mantenida 100 % congelada, P_φk es una proyeccion de entrada especifica de tarea y H_ψk es una lectura funcional de salida que decide el limite de capacidad sobre la representacion continua. La capacidad no se almacena en bloques de pesos, sino que se define como una decision de frontera sobre la lectura de una computacion completa. El repositorio incluye rutas para Pythia-160M, Pythia-410M y Pythia-1B, ademas de un backbone GPT-2 como referencia.
+El enfoque, denominado Training–Learning–Inference (TLI), define la capacidad como una decisión de frontera específica de tarea sobre la lectura continua de un cómputo completo, no como un bloque de pesos. El backbone $F_\theta$ permanece congelado ($\Delta\theta = 0$) y cada tarea $k$ se implementa como $Y_k(x) = H_{\psi_k}(F_\theta(P_{\phi_k}(x)))$, donde $P$ y $H$ son transformaciones ligeras de entrada y salida. El repositorio incluye rutas completas ($P$, $H$, $P+H$) para los tres tamaños de Pythia y GPT-2, además de rutas comprimidas de 1.028 parámetros por tarea para AG News, SST-2 y QNLI en Pythia-1B, con semillas 101, 202 y 303.
 
-El entrenamiento se realiza por tarea de forma incremental: cada ruta se entrena sobre el backbone congelado y se anade al banco sin tocar las rutas previas ni el backbone. Los datasets empleados son AG News, SST-2, QNLI (GLUE) y CoLA como cuarta tarea para validar el hot-plug. Se publican tres semillas (101, 202, 303) para las rutas comprimidas y completas. La innovacion tecnica principal es la verificacion de invariancia: el SHA-256 del backbone y los logits por ejemplo de tareas anteriores permanecen identicos bit a bit tras acoplar o desacoplar rutas, lo que permite una desinstalacion sin residuo.
+Los datos de entrenamiento de las rutas son los conjuntos de las tareas: `ag_news` y `nyu-mll/glue` (SST-2, QNLI, CoLA). No se especifica en la información disponible el número de tokens, la composición completa del dataset ni si se empleó RLHF o DPO. La innovación destacable es la ausencia total de interferencia: añadir una cuarta ruta (CoLA, +12.298 parámetros) deja el SHA-256 del backbone, cada logit por ejemplo de las tareas previas y las 128 predicciones nativas de siguiente token bit a bit idénticas, permitiendo hot-plug y desinstalación sin residuo.
 
 ## Capacidades
 
-- Clasificacion de texto en tareas especificas: analisis de sentimiento (SST-2), inferencia de lenguaje natural (QNLI), clasificacion de noticias (AG News) y aceptabilidad gramatical (CoLA).
-- Aprendizaje continuo sin olvido catastrofico: anadir nuevas rutas no altera el rendimiento en tareas previas.
-- Hot-plug y desinstalacion sin residuo: las rutas se acoplan y desacoplan en tiempo de ejecucion con invariancia SHA-256 del backbone.
-- Preservacion de la generacion nativa: la retencion de next-token del modelo base se mantiene exacta (128/128 predicciones identicas en la evaluacion reportada).
-- Escalado por eje de tamano: rutas disponibles para Pythia-160M, 410M y 1B con el mismo protocolo.
-- No soporta tool calling, function calling, agentes multi-paso, vision, audio ni modo thinking: es un banco de rutas de clasificacion, no un modelo conversacional.
+- Clasificación de texto por tarea mediante rutas dedicadas: AG News (4 clases), SST-2 (sentimiento), QNLI (inferencia de lenguaje natural) y CoLA (aceptabilidad gramatical).
+- Aprendizaje continuo sin olvido: las rutas se añaden y eliminan sin alterar el backbone ni las rutas hermanas.
+- Preservación exacta de la generación autorregresiva nativa de Pythia (128/128 predicciones exactas en la evaluación reportada).
+- Separación controlada de atributos mediante rutas de entrada (recall E2E 0.812, BLEU 25.19 con 8.192 parámetros) frente a rutas de salida (0.434 y 14.54).
+- Soporte multilingüe: no; el modelo está etiquetado únicamente para inglés.
+- Tool calling, function calling, agentes y modo de razonamiento: no disponibles en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Clasificacion de noticias en produccion: la ruta de AG News (1.028 parametros) permite etiquetar titulares por categoria sobre un Pythia-1B congelado, con la ventaja de que actualizar el clasificador no degrada ninguna otra capacidad del modelo base.
-- Moderacion de opiniones y sentimiento: la ruta SST-2 clasifica polaridad en resenas o comentarios; al ser desconectable, se puede retirar si cambia la politica de moderacion sin dejar rastro en el backbone.
-- Filtrado de pares pregunta-respuesta: la ruta QNLI evalua si una frase responde a una pregunta, util en pipelines de RAG para descartar pasajes irrelevantes antes de la generacion.
-- Correccion gramatical previa a generacion: la ruta CoLA actua como filtro de aceptabilidad sobre textos de entrada, integrandose como preprocesado sin modificar el modelo generativo.
-- Investigacion en aprendizaje continuo: el banco sirve como referencia reproducible (tres semillas, checkpoints completos) para comparar metodos de mitigacion del olvido catastrofico frente a LoRA secuencial o fine-tuning completo.
-- Despliegue multi-tenant con aislamiento: en un servicio que atiende varias tareas con un unico backbone congelado, cada cliente recibe su ruta; retirar un cliente equivale a un `detach_path` con invariancia verificable del resto del sistema.
-- Auditoria de linaje de modelos: la verificacion SHA-256 del backbone permite demostrar que un clasificador desplegado no ha alterado el modelo base, requisito util en entornos regulados.
+- Investigación en olvido catastrófico: usar el banco para comparar rutas append-only frente a LoRA secuencial interno en un backbone congelado, midiendo deriva de logits y retención de generación nativa con las métricas del artículo.
+- Clasificación de noticias en producción con múltiples dominios: adjuntar la ruta de AG News (1.028 parámetros) a un Pythia-1B congelado y clasificar titulares sin tocar el modelo base, lo que simplifica el versionado y el rollback.
+- Análisis de sentimiento en reseñas: cargar la ruta SST-2 y ejecutar `bank.predict("sst2", texto)` para obtener la etiqueta con 0.9062 de precisión reportada, manteniendo intactas las demás rutas.
+- Inferencia de pares pregunta-respuesta (QNLI): desplegar la ruta QNLI (0.6211 de precisión reportada) junto a las anteriores para un pipeline de QA ligero sobre corpus en inglés.
+- Aceptabilidad gramatical en herramientas de edición: añadir y retirar la ruta CoLA (+12.298 parámetros) según demanda, sin residuo en el backbone, para corregir o filtrar frases.
+- Aprendizaje continuo en entornos con memoria limitada: almacenar cada ruta en ~4 KB y distribuirlas como plugins separados, permitiendo actualizar tareas sin redistribuir el modelo de 1B parámetros.
+- Auditoría de reproducibilidad: verificar con `demo_quickstart.py` que el SHA-256 del backbone y los logits de tareas previas permanecen idénticos tras adjuntar y desadjuntar rutas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre EleutherAI/pythia-1b (tres tareas: AG News, SST-2, QNLI):
+Resultados reportados por el autor en Pythia-1B (precisión por tarea):
 
-| Sistema | Parametros de tarea | AG News | SST-2 | QNLI | Deriva de logits en tareas previas | Retencion next-token nativa |
-|---|---:|---:|---:|---:|:---:|:---:|
-| Zero-shot Pythia-1B congelado | 0 | 0,6055 | 0,6602 | 0,5195 | 0 | 1,0000 |
-| LoRA interno secuencial compartido | 262.144 | 0,8203 | 0,7852 | 0,5898 | No nula | 0,7422–0,8438 (16–26 % corrupto) |
-| Rutas completas append-only (P+H) | 36.904 | 0,8750 | 0,8945 | 0,5977 | 0,0 (exacta) | 1,0000 (128/128 exactas) |
-| Rutas comprimidas append-only | 3.084 | 0,8281 | 0,9062 | 0,6211 | 0,0 (exacta) | 1,0000 (128/128 exactas) |
+| Sistema (EleutherAI/pythia-1b) | Estado (3 tareas) | AG News | SST-2 | QNLI | Deriva logits tareas antiguas | Retención next-token nativa |
+|---|---:|---:|---:|---:|---|---|
+| Zero-shot Pythia-1B congelado | 0 | 0.6055 | 0.6602 | 0.5195 | 0 | 1.0000 |
+| LoRA interno secuencial compartido | 262.144 | 0.8203 | 0.7852 | 0.5898 | No nula | 0.7422–0.8438 (16–26 % corrompida) |
+| Rutas append-only completas (P+H) | 36.904 | 0.8750 | 0.8945 | 0.5977 | 0.0 (exacta) | 1.0000 (128/128 exactas) |
+| Rutas append-only comprimidas (1.028 p/tarea) | 3.084 | 0.8281 | 0.9062 | 0.6211 | 0.0 (exacta) | 1.0000 (128/128 exactas) |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni comparaciones con modelos de la misma categoria distintos de los citados.
+En generación autorregresiva libre con 8.192 parámetros de estado, la ruta de entrada alcanza recall E2E mediano de 0.812 y BLEU 25.19, mientras la ruta de salida obtiene 0.434 y 14.54; una ruta de salida de 209.408 parámetros solo llega a 0.476 y 15.16. Las 15 ejecuciones formales de colocación preservan exactamente las generaciones greedy y los logits de siguiente token.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: dominada por el backbone Pythia-1B (aproximadamente 2 GB en fp16, 4 GB en fp32); las rutas anaden unos 4 KB por tarea, por lo que el coste adicional es despreciable.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para Pythia-1B en fp16; RTX 3060, RTX 4090, A100 o H100 son suficientes. Para Pythia-160M basta con CPU o GPUs de gama baja.
-- Cabe en GPU de consumo: si, tanto Pythia-160M como Pythia-410M y Pythia-1B en cuantizacion fp16 en tarjetas consumer modernas.
-- Opciones de despliegue: el repositorio proporciona `capability_bank.py` (PyTorch + Transformers) y `demo_quickstart.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; como referencia, un backbone Pythia-1B en fp16 ocupa aproximadamente 2 GB de pesos, y las rutas añaden unos pocos KB.
+- GPU recomendadas: no especificadas en la información proporcionada; el tamaño de 1B permite ejecución en GPU de consumo tipo RTX 3090/4090, aunque el autor no lo indica.
+- Cabe en GPU de consumo: previsiblemente sí para el backbone de 1B en cuantización o fp16, pero no hay confirmación en la información disponible.
+- Opciones de despliegue: el repositorio proporciona `capability_bank.py` (PyTorch + Transformers) y `demo_quickstart.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Append-only capability paths (este repo) | 1.028 por tarea sobre backbone de 1B congelado | No disponible | Rutas desconectables, backbone intacto | Apache 2.0 | Hugging Face |
-| LoRA interno secuencial (referencia del paper) | 262.144 por conjunto de tareas | No disponible | Adaptadores de bajo rango sobre pesos compartidos | Segun implementacion | No incluido en este repo |
-| Fine-tuning completo de Pythia-1B | 1.011.781.632 | No disponible | Modificacion total de pesos | Apache 2.0 (Pythia) | Hugging Face (EleutherAI) |
+| Pythia-1B congelado (zero-shot) | 1.011.781.632 | no disponible | AG News 0.6055; SST-2 0.6602; QNLI 0.5195 | Apache-2.0 | Hugging Face |
+| Pythia-1B + LoRA interno secuencial | 1.011.781.632 + 262.144 | no disponible | AG News 0.8203; SST-2 0.7852; QNLI 0.5898; retención 0.7422–0.8438 | Apache-2.0 | Hugging Face |
+| Este repositorio (rutas comprimidas) | 1.011.781.632 + 3.084 | no disponible | AG News 0.8281; SST-2 0.9062; QNLI 0.6211; retención 1.0000 | Apache-2.0 | Hugging Face |
 
-La comparativa se limita a las alternativas evaluadas en la propia model card; no se dispone de datos de otros metodos de aprendizaje continuo en la informacion proporcionada.
+No se dispone de comparativas con otros métodos de aprendizaje continuo (por ejemplo, EWC o adaptadores modulares alternativos) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ambito restringido: el banco cubre exclusivamente tareas de clasificacion (AG News, SST-2, QNLI, CoLA); no es un modelo generativo ni conversacional por si mismo.
-- Solo ingles: los datasets y las rutas estan entrenados en ingles; no hay soporte multilingue documentado.
-- Dependencia del backbone: el rendimiento esta acotado por la calidad de Pythia-1B congelado; las rutas no mejoran capacidades que el backbone no posea.
-- Resultados de un unico preprint: las cifras provienen de la model card del autor y del articulo arXiv:2611.01345, sin replicacion independiente conocida en la informacion disponible.
-- Sin datos de cuantizacion ni de latencia: no se documenta comportamiento en fp8, int8 ni int4, ni throughput en produccion.
-- Riesgo de alucinacion: no aplica a la clasificacion, pero el backbone subyacente conserva los sesgos y riesgos de Pythia si se usa para generacion.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la licencia del backbone Pythia y de los datasets (AG News, GLUE) por separado.
-- Repositorio de 0,0 GB y sin descargas ni likes en el momento de la consulta: ecosistema de validacion practicamente inexistente.
+- El modelo está etiquetado solo para inglés; no hay soporte multilingüe declarado.
+- Las rutas están entrenadas para tareas concretas (AG News, SST-2, QNLI, CoLA); no son un modelo generativo general ni un asistente conversacional.
+- El tamaño del repositorio es de 0.0 GB y no se especifica la cuantización ni el formato de pesos del backbone; el despliegue depende de cargar `EleutherAI/pythia-1b` por separado.
+- Los resultados de benchmarks proceden del propio autor y del preprint arXiv:2611.01345; no hay validación independiente en la información disponible.
+- El paquete de código (`capability_bank.py`) no se describe como publicado en PyPI; la integración requiere copiar el script del repositorio.
+- Riesgo de alucinación y sesgos: no evaluados en la información proporcionada; al heredar el backbone Pythia, el modelo arrastra los sesgos del corpus de entrenamiento original de EleutherAI.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del backbone Pythia y de los datasets GLUE/AG News empleados.
+- La fecha de creación del repositorio (2026-12-06) y el arXiv asociado (2611.01345) deben verificarse antes de citar el trabajo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wind342/pythia-1b-append-only-capability-paths
-- Dataset de reproducibilidad y checkpoints: https://huggingface.co/datasets/wind342/append-only-capability-paths-evidence
-- Preprint (arXiv): https://arxiv.org/abs/2611.01345
-- Backbone Pythia-1B: https://huggingface.co/EleutherAI/pythia-1b
-- Backbone Pythia-410M: https://huggingface.co/EleutherAI/pythia-410m
-- Backbone Pythia-160M: https://huggingface.co/EleutherAI/pythia-160m
-- Backbone GPT-2: https://huggingface.co/openai-community/gpt2
+- Repositorio de evidencia y checkpoints: https://huggingface.co/datasets/wind342/append-only-capability-paths-evidence
+- Paquete anónimo de paper y revisión: https://huggingface.co/datasets/wind342/append-only-capability-paths
+- Preprint: https://arxiv.org/abs/2611.01345
+- Backbone base: https://huggingface.co/EleutherAI/pythia-1b
+- Backbones adicionales: https://huggingface.co/EleutherAI/pythia-410m y https://huggingface.co/EleutherAI/pythia-160m
+- Modelo GPT-2 base: https://huggingface.co/openai-community/gpt2

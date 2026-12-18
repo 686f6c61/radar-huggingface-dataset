@@ -2,53 +2,50 @@
 
 ## Resumen
 
-GigaAM v2 ONNX es una exportación a formato ONNX del modelo de reconocimiento automático del habla (ASR) GigaAM v2, desarrollado originalmente por Salute Developers (Sber) y empaquetado por el usuario istupakov para su uso con la librería `onnx-asr`. El modelo realiza transcripción de voz en ruso con dos variantes de decodificación: CTC y RNN-T, lo que permite elegir entre simplicidad y precisión según el caso de uso.
+GigaAM v2 ONNX es la exportación a formato ONNX del modelo de reconocimiento automático del habla (ASR) GigaAM v2, desarrollado originalmente por Sber (salute-developers) para transcripción de ruso. Este repositorio, mantenido por istupakov, empaqueta los pesos en ONNX para su uso con la librería `onnx-asr`, facilitando el despliegue en CPU, CUDA, TensorRT, WebGPU, MLX y otros backends sin necesidad de framework de deep learning completo.
 
-La relevancia de esta ficha radica en que ofrece una alternativa lista para producción de un modelo ASR ruso de calidad, ejecutable en CPU, CUDA, TensorRT, WebGPU o MLX sin necesidad de framework de deep learning completo, gracias al formato ONNX. El repositorio ocupa 2,3 GB e incluye pesos en FP32 y exportaciones cuantizadas a INT8.
+El modelo resuelve transcripción de voz en ruso con dos variantes de decodificación: CTC (Connectionist Temporal Classification) y RNN-T (Recurrent Neural Network Transducer), seleccionables mediante el ID de modelo (`gigaam-v2-ctc` o `gigaam-v2-rnnt`). Se distribuye en FP32 por defecto y con exportación INT8 pre-cuantizada para reducir huella de memoria. El repositorio ocupa 2,3 GB y está bajo licencia MIT, lo que permite uso comercial sin restricciones.
 
-La arquitectura subyacente corresponde a GigaAM v2 (Conformer/Transducer según la documentación del proyecto original), aunque la model card no detalla el número de parámetros ni los datos de entrenamiento. La licencia MIT facilita su integración comercial.
+La relevancia actual radica en que ofrece una alternativa ligera y portable para ASR en ruso, un idioma con menos opciones open source de calidad que el inglés, y con soporte de VAD (detección de actividad de voz) para grabaciones largas de hasta 199 segundos por segmento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GigaAM v2 (modelo ASR; detalles de arquitectura interna no disponibles en la model card) |
+| Arquitectura | Red neuronal para ASR con decodificación CTC o RNN-T (arquitectura base de GigaAM v2; detalles internos no disponibles) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Hasta 3.199.999 muestras a 16 kHz por segmento (aproximadamente 200 segundos de audio) |
+| Longitud de contexto | Segmentos de audio de hasta 199 segundos |
 | Tipos de cuantizacion | FP32 (por defecto) e INT8 pre-cuantizado |
 | Idiomas soportados | Ruso (ru) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Variantes de decodificacion | CTC (`gigaam-v2-ctc`) y RNN-T (`gigaam-v2-rnnt`) |
-| Libreria | onnx-asr |
-| Tamano del repositorio | 2,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportación ONNX del proyecto GigaAM v2 de Salute Developers, generada con el exportador oficial de GigaAM y empaquetada para `onnx-asr`. La model card no proporciona detalles sobre la arquitectura interna (número de capas, dimensión de embeddings, tipo de encoder), el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste como RLHF o DPO.
+El modelo es una exportación ONNX del modelo GigaAM v2 original, orientado a reconocimiento automático del habla en ruso. Ofrece dos cabezas de decodificación: CTC, que produce alineamientos carácter a carácter de forma no autorregresiva, y RNN-T, que modela dependencias secuenciales mediante un transductor recurrente. La model card no detalla la arquitectura interna (número de capas, dimensión de embeddings, tipo de encoder), el número de tokens de entrenamiento ni la composición del dataset; esos datos deben consultarse en el repositorio oficial de GigaAM.
 
-La innovación técnica destacable en esta distribución es la doble opción de decodificación: CTC, más rápida y sencilla, y RNN-T, habitualmente más precisa en transcripción continua. Ambas variantes están disponibles en FP32 e INT8. El encoder admite segmentos de audio de hasta casi 200 segundos a 16 kHz, y para grabaciones más largas se recomienda combinar el modelo con un VAD (por ejemplo, Silero VAD) para segmentar y obtener marcas temporales de inicio y fin.
+La innovación práctica de este repositorio es el empaquetado en ONNX con soporte de cuantización INT8 y la integración con `onnx-asr`, que abstrae la carga del modelo y la inferencia con una API mínima (`load_model` y `recognize`). También se documenta el uso de VAD (Silero VAD) para segmentar grabaciones largas y obtener marcas temporales de inicio y fin en segundos. El exportador oficial de GigaAM se referencia para reproducir la conversión a ONNX.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en ruso con dos modos de decodificación (CTC y RNN-T).
-- Transcripción de audio de hasta aproximadamente 200 segundos por segmento sin segmentación previa.
-- Integración con VAD para transcripción de grabaciones largas con marcas temporales (inicio y fin en segundos).
-- Ejecución en múltiples backends: CPU, CUDA, TensorRT, WebGPU y MLX (disponibilidad según variante de exportación).
-- Cuantización INT8 pre-empaquetada para reducir huella de memoria y acelerar inferencia.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
-- Capacidad multilingüe limitada al ruso.
+- Reconocimiento automático del habla en ruso con dos modos de decodificación: CTC y RNN-T.
+- Transcripción de segmentos de audio de hasta 199 segundos por fragmento.
+- Integración con VAD (Silero VAD) para detectar segmentos de voz y devolver tiempos de inicio y fin en segundos.
+- Inferencia en CPU por defecto, con aceleración opcional mediante CUDA, TensorRT, WebGPU, MLX y otros backends (disponibilidad según variante de exportación).
+- Cuantización INT8 para reducir memoria y acelerar inferencia.
+- API Python sencilla mediante la librería `onnx-asr`.
+- No se documentan capacidades de traducción, diarización de hablantes, tool calling ni razonamiento multi-paso; es un modelo especializado exclusivamente en ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones y llamadas en ruso: el modelo puede procesar segmentos de hasta casi 200 segundos directamente, y con un VAD integrado (Silero VAD) segmentar grabaciones largas y devolver marcas temporales por intervención, lo que facilita la generación de actas o subtítulos.
-- Subtitulado automático de vídeo en ruso: la variante RNN-T ofrece mayor precisión en habla continua, y la salida por segmentos con timestamps permite alinear los subtítulos con la línea de tiempo del vídeo.
-- Atención al cliente y análisis de calidad: transcripción de grabaciones de call center para alimentar sistemas de análisis de sentimiento, detección de incidencias o cumplimiento normativo, ejecutándose en CPU con la variante INT8 para reducir costes de infraestructura.
-- Integración en aplicaciones de escritorio o navegador: al estar en formato ONNX con soporte de WebGPU y MLX, puede desplegarse en clientes ligeros sin servidor GPU dedicado, por ejemplo en herramientas de dictado o notas de voz.
-- Procesamiento por lotes de archivos de audio en pipelines de datos: la librería `onnx-asr` permite cargar el modelo con `load_model("gigaam-v2-ctc")` y transcribir ficheros WAV de forma programática, adecuado para indexación de archivos de audio o generación de corpus.
-- Sistemas de accesibilidad para personas con discapacidad auditiva: transcripción en tiempo casi real de conversaciones en ruso en entornos con recursos limitados (CPU o GPU consumer), gracias a las variantes cuantizadas INT8.
-- Investigación en ASR para ruso: como baseline reproducible y de licencia MIT, útil para comparar técnicas de decodificación (CTC frente a RNN-T) o para fine-tuning sobre dominios específicos.
+- Transcripción de reuniones y llamadas en ruso: el modelo procesa audio segmentado con VAD, devolviendo texto y marcas temporales por segmento, lo que permite generar actas con referencias de tiempo.
+- Subtitulado automático de vídeo en ruso: la salida de tiempos de inicio y fin por segmento facilita la generación de ficheros de subtítulos sincronizados.
+- Atención al cliente con grabaciones telefónicas: la cuantización INT8 y la inferencia en CPU permiten desplegar transcripción en servidores sin GPU para auditar llamadas.
+- Indexación y búsqueda de archivos de audio: transcribir grandes volúmenes de grabaciones para hacerlas buscables por texto en sistemas de gestión documental.
+- Pipelines de accesibilidad: generación de transcripciones para contenido audiovisual en ruso dirigido a personas con discapacidad auditiva.
+- Procesamiento embebido o en el navegador: la exportación ONNX con soporte WebGPU permite ejecutar transcripción en cliente sin enviar audio a servidores, útil por privacidad.
+- Análisis de contenido radiofónico o podcast: segmentación con VAD y transcripción por lotes para monitorización de medios.
 
 ## Benchmarks y rendimiento
 
@@ -56,42 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa 2,3 GB, por lo que la variante FP32 requerirá del orden de 1-2 GB de memoria en inferencia y la INT8 aproximadamente la mitad, aunque estos valores son estimaciones y no cifras publicadas.
-- GPU recomendadas: no disponibles en la model card. El modelo soporta aceleración por CUDA, TensorRT, WebGPU y MLX según la variante de exportación.
-- Compatibilidad con GPU consumer: sí, es plausible en GPU consumer (por ejemplo, RTX 3060 o superiores) dado el tamaño moderado del modelo, aunque no hay cifras oficiales de VRAM.
-- Opciones de despliegue: `onnx-asr` (con backends CPU, CUDA, TensorRT, WebGPU y MLX); también es posible usar ONNX Runtime directamente.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Segmentación: para audio largo, combinar con Silero VAD mediante `model.with_vad(vad)`.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 2,3 GB en FP32, por lo que la huella en memoria es del orden de gigabytes en FP32 y aproximadamente la mitad en INT8.
+- GPU recomendadas: no se especifican modelos concretos; la documentación menciona aceleración mediante CUDA, TensorRT, WebGPU y MLX, con disponibilidad dependiente de la variante de exportación.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con varios GB de VRAM, aunque no se dan cifras exactas; también funciona en CPU por defecto.
+- Opciones de despliegue: librería `onnx-asr` (instalación con `pip install "onnx-asr[cpu,hub]"`), con backends CPU, CUDA, TensorRT, WebGPU y MLX; integración con Silero VAD.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| GigaAM v2 ONNX (este) | no disponible | Hasta ~200 s por segmento | Ruso | MIT | Hugging Face (istupakov/gigaam-v2-onnx) |
-| GigaAM v2 original (Salute Developers) | no disponible | no disponible | Ruso | no disponible en esta ficha | GitHub salute-developers/GigaAM |
-| Whisper (OpenAI, familia) | no disponible en esta ficha | 30 s por ventana | Multilingüe | MIT (según variante) | Hugging Face / OpenAI |
-| Silero VAD | no disponible | Segmentación de voz | Independiente del idioma | no disponible en esta ficha | onnx-asr / Hugging Face |
+| GigaAM v2 ONNX (este) | ASR (CTC/RNN-T) | Ruso | MIT | ONNX | Exportación ligera, cuantización INT8, VAD |
+| GigaAM v3 ONNX | ASR | Ruso | no disponible | ONNX | Versión más reciente referenciada en la model card |
+| Whisper (OpenAI) | ASR | Multilingüe | MIT | Varios | Mayor cobertura de idiomas, mayor tamaño típico |
+| Silero VAD | VAD (no ASR) | Independiente | no disponible | ONNX | Complementario, usado junto a este modelo |
 
-Nota: los datos de modelos comparables no proceden de la información proporcionada en esta búsqueda y se incluyen solo como referencia de categoría; verificar sus especificaciones en sus respectivas fichas.
+No se dispone de datos de benchmarks que permitan comparar rendimiento numérico con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta ruso; no es adecuado para otros idiomas.
-- No se han publicado benchmarks oficiales en la información disponible, por lo que el rendimiento real frente a alternativas debe validarse empíricamente.
-- La longitud máxima por segmento es de aproximadamente 200 segundos a 16 kHz; grabaciones más largas requieren VAD o segmentación manual.
+- Solo soporta ruso; no está entrenado para otros idiomas.
+- Segmentos limitados a 199 segundos; grabaciones más largas requieren VAD o segmentación manual.
 - La memoria disponible puede obligar a usar segmentos más cortos que el máximo teórico.
-- La cuantización INT8 puede degradar ligeramente la precisión respecto a FP32; no hay cifras publicadas de dicha degradación.
-- Riesgo de alucinación en ASR: en audio con ruido, música o silencios prolongados, los modelos ASR pueden generar texto espurio; se recomienda combinar con VAD y validación posterior.
-- Sesgos: no se documentan sesgos específicos, pero al entrenarse presumiblemente con datos en ruso, el rendimiento puede variar según acento, dialecto o dominio.
-- Licencia MIT: permite uso comercial, modificación y redistribución con atribución; revisar las obligaciones de la licencia del proyecto GigaAM original por si hubiera condiciones adicionales no reflejadas en esta model card.
-- La model card no detalla la arquitectura interna ni el proceso de entrenamiento, lo que limita la reproducibilidad y el análisis técnico en profundidad.
+- No se documentan sesgos específicos, pero al ser un modelo entrenado en ruso puede presentar sesgos dialectales o de dominio.
+- Riesgo de alucinación en transcripción: como todo ASR, puede producir texto plausible en audio ruidoso o silencioso; se recomienda validación en producción.
+- La model card indica una versión más reciente (`istupakov/gigaam-v3-onnx`), por lo que este repositorio puede quedar desactualizado.
+- Licencia MIT: permite uso comercial sin restricciones, pero conviene verificar la licencia del modelo base GigaAM original.
+- La disponibilidad de aceleración (CUDA, TensorRT, WebGPU, MLX) depende de la variante de exportación concreta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/istupakov/gigaam-v2-onnx
-- Proyecto GigaAM (Salute Developers): https://github.com/salute-developers/GigaAM#gigaam-overview
-- Exportador ONNX oficial de GigaAM: https://github.com/salute-developers/GigaAM#onnx-export-and-inference
+- Repositorio GigaAM oficial: https://github.com/salute-developers/GigaAM
 - Librería onnx-asr: https://github.com/istupakov/onnx-asr
-- Guía de uso de onnx-asr: https://istupakov.github.io/onnx-asr/usage/
-- Opciones de VAD: https://istupakov.github.io/onnx-asr/usage/#vad-voice-activity-detection
-- Aceleración por hardware: https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration
+- Documentación onnx-asr: https://istupakov.github.io/onnx-asr/
+- Guía de uso: https://istupakov.github.io/onnx-asr/usage/
+- Opciones VAD: https://istupakov.github.io/onnx-asr/usage/#vad-voice-activity-detection
+- Aceleración hardware: https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration
+- Exportador ONNX de GigaAM: https://github.com/salute-developers/GigaAM#onnx-export-and-inference
+- Versión más reciente: https://huggingface.co/istupakov/gigaam-v3-onnx

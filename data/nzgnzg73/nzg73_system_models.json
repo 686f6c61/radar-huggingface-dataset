@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "nzgnzg73/NZG73_System_Models",
+  "slug": "nzgnzg73-nzg73_system_models",
+  "author": "nzgnzg73",
+  "url": "https://huggingface.co/nzgnzg73/NZG73_System_Models",
+  "created_at": "2026-12-18T02:52:40.000Z",
+  "updated_at": "2026-12-18T02:56:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1197831189,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

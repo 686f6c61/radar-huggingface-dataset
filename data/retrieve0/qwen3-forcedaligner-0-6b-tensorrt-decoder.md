@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Qwen3-ForcedAligner-0.6B-TensorRT-Decoder es una exportacion ONNX del decodificador de texto del modelo Qwen/Qwen3-ForcedAligner-0.6B, un alineador forzado de audio y transcripcion desarrollado originalmente por el equipo Qwen de Alibaba. La exportacion la mantiene el usuario Retrieve0 y su objetivo es preparar el decodificador para su compilacion con TensorRT, de modo que el pipeline completo de alineamiento pueda ejecutarse con baja latencia sobre GPU NVIDIA. No se trata de un modelo nuevo ni de un fine-tuning, sino de una conversión de infraestructura del modelo base.
+Qwen3-ForcedAligner-0.6B-TensorRT-Decoder es una exportacion a ONNX del decodificador de texto del modelo Qwen3-ForcedAligner-0.6B de Qwen, preparada especificamente para su compilacion y ejecucion con TensorRT. El modelo original es un alineador forzado ("forced aligner") orientado a tareas de reconocimiento automatico del habla (ASR), que permite asignar marcas temporales precisas a palabras o tokens dentro de un audio transcrito. Esta variante ha sido publicada por el usuario Retrieve0 y no por el equipo oficial de Qwen.
 
-El grafo ONNX recibe los `inputs_embeds` ya construidos (con las embeddings de audio fusionadas) y las posiciones de los timestamps (`ts_positions`), extrae los estados ocultos en esas posiciones y aplica una cabeza de clasificacion de 5.000 filas. El resultado es un unico forward pass sin cache KV, lo que simplifica el despliegue y reduce el coste computacional por ventana de alineamiento. El perfil `window` admite hasta 1.024 tokens y 256 slots de timestamp, equivalentes a 36 segundos de audio y 128 palabras.
+La aportacion tecnica de esta exportacion es que el grafo ONNX recibe directamente los `inputs_embeds` (embeddings de audio ya fusionados) junto con las posiciones temporales `ts_positions`, de modo que el decodificador recolecta los estados ocultos en esas posiciones y aplica una cabeza de clasificacion de 5.000 filas. Todo el decodificador se ejecuta en un unico forward pass sin cache KV, lo que simplifica el despliegue y reduce la latencia en pipelines de alineacion.
 
-La relevancia de esta ficha es practica: para quien necesite alineamiento forzado (sincronizar transcripciones con audio a nivel de palabra) en produccion sobre GPU, esta exportacion elimina la dependencia de PyTorch en el camino de inferencia y permite generar motores TensorRT especificos para cada arquitectura de GPU. Se publica bajo licencia Apache-2.0, igual que el modelo base.
+El modelo base tiene 0,6B de parametros y se publica bajo licencia Apache-2.0. Es relevante ahora porque facilita integrar alineacion forzada de alta precision en produccion sobre GPU NVIDIA usando TensorRT, con exportaciones separadas en BF16 y FP16 y un perfil de ventana que admite hasta 1.024 tokens y 256 slots de timestamp (aproximadamente 36 segundos de audio y 128 palabras).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador transformer (derivado de Qwen3) exportado a ONNX; forward unico sin cache KV, con cabeza de clasificacion de 5.000 filas aplicada en posiciones de timestamp |
-| Parametros totales | 0,6 mil millones (modelo base Qwen3-ForcedAligner-0.6B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Hasta 1.024 tokens y 256 slots de timestamp en el perfil `window` (36 s de audio, 128 palabras) |
-| Tipos de cuantizacion | BF16 y FP16 (exportaciones separadas); no se documentan otras precisiones |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (decodificador de text del alineador Qwen3-ForcedAligner), exportado como grafo ONNX de un solo forward pass sin cache KV |
+| Parametros totales | 0,6B (heredados del modelo base Qwen/Qwen3-ForcedAligner-0.6B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Perfil `window`: hasta 1.024 tokens y 256 slots de timestamp (aprox. 36 s de audio y 128 palabras) |
+| Tipos de cuantizacion | BF16 y FP16 (exportaciones ONNX); no se documentan cuantizaciones INT8/INT4 |
+| Idiomas soportados | no disponible (la model card no detalla idiomas; el modelo base es multilingue segun Qwen, pero no se especifica aqui) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`.onnx` + `.onnx.data`) para BF16 y FP16; los `.engine` de TensorRT se generan localmente |
+| Formato de pesos | ONNX (`.onnx` + `.onnx.data`), compilable a TensorRT `.engine` localmente |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-ForcedAligner-0.6B, un alineador forzado construido sobre la familia Qwen3 que combina un codificador de audio con un decodificador de texto. Esta exportacion cubre unicamente el decodificador: el grafo ONNX toma `inputs_embeds` (con las embeddings de audio ya integradas por el codificador) y `ts_positions`, recoge los estados ocultos en las posiciones marcadas como timestamps y aplica sobre ellas una cabeza de clasificacion de 5.000 clases. Al no emplear cache KV, cada ventana de alineamiento se resuelve con un solo forward pass, lo que simplifica el grafo y facilita su compilacion con TensorRT.
+El modelo es una exportacion ONNX del decodificador de texto del alineador forzado Qwen3-ForcedAligner-0.6B. El grafo recibe `inputs_embeds` (embeddings de audio ya fusionados por el encoder) y `ts_positions` (posiciones de los timestamps a predecir). Internamente recolecta los estados ocultos en esas posiciones y aplica una cabeza de clasificacion de 5.000 filas, produciendo la prediccion de alineacion en un unico forward pass sin cache KV. Esta decision de diseno elimina la necesidad de gestionar estado autoregresivo y simplifica la integracion en TensorRT.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base; la model card de esta exportacion no los detalla. La innovacion tecnica destacable de esta publicacion no esta en el entrenamiento sino en el empaquetado: dos exportaciones ONNX (BF16 para GPU con soporte nativo y FP16 para GPUs NVIDIA mas antiguas), un perfil `window` de dimensiones fijas y la posibilidad de compilar motores especificos para la GPU objetivo mediante `build-engine.exe` o el comando `qwen3-asr build-aligner --preset window`. Los `.engine` no se distribuyen porque dependen de la arquitectura de GPU y del entorno de TensorRT.
+La exportacion se ofrece en dos precisiones: BF16 (para GPU con soporte BF16) y FP16 (para GPU NVIDIA mas antiguas). El runtime nativo `qwen3-asr-native.exe --align` exige la exportacion FP16, ya que sus kernels de timestamp y su tabla de embeddings son FP16 y rechazan un decodificador BF16; el alineador en Python acepta cualquiera de las dos precisiones. No se proporcionan detalles sobre el dataset de entrenamiento, el numero de tokens vistos ni si hubo etapas de RLHF o DPO, ya que esta ficha describe una exportacion y no el entrenamiento del modelo base.
 
 ## Capacidades
 
-- Alineamiento forzado de transcripciones con audio: asigna marcas temporales a nivel de palabra o token sobre una transcripcion dada.
-- Procesamiento por ventanas de hasta 36 segundos de audio y 128 palabras por forward pass.
-- Clasificacion sobre 5.000 clases en las posiciones de timestamp, lo que permite resolver la correspondencia texto-audio de forma directa.
-- Inferencia sin cache KV: cada ventana se resuelve en un unico paso, adecuado para procesamiento por lotes.
-- Integracion con el codificador correspondiente (Qwen3-ForcedAligner-0.6B-TensorRT-Encoder) para formar el pipeline completo de alineamiento.
-- Compilacion a TensorRT para GPUs NVIDIA, con variantes BF16 y FP16.
-- No se documentan capacidades de generacion libre de texto, razonamiento, codigo, vision, tool calling ni agentes; el modelo esta especializado en alineamiento.
+- Alineacion forzada de texto sobre audio: asigna marcas temporales a palabras o tokens de una transcripcion dada.
+- Reconocimiento automatico del habla (pipeline `automatic-speech-recognition`), en combinacion con el encoder correspondiente.
+- Ejecucion en un unico forward pass sin cache KV, adecuada para inferencia de baja latencia.
+- Integracion con TensorRT mediante compilacion local de engines para la GPU objetivo.
+- Exportaciones en BF16 y FP16 para cubrir GPU modernas y antiguas.
+- Perfil `window` con limites definidos: hasta 1.024 tokens y 256 slots de timestamp (aprox. 36 s de audio y 128 palabras).
+- No se documentan capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Subtitulado automatico con marcas temporales por palabra: dado un audio y su transcripcion, el decodificador produce los tiempos de cada palabra, lo que permite generar subtitulos estilo karaoke o resaltados sincronizados.
-- Sincronizacion de transcripciones en herramientas de edicion de video: al conocer el instante exacto de cada palabra, se pueden cortar clips o insertar capitulos automaticamente a partir del texto.
-- Auditoria y control de calidad de transcripciones ASR: comparar la transcripcion de un sistema ASR con el audio y detectar desalineaciones u omisiones mediante las marcas temporales generadas.
-- Entrenamiento de modelos de voz (TTS) con alineamiento a nivel de fonema o palabra: las marcas temporales sirven para construir datasets de duracion y prosodia.
-- Busqueda y navegacion dentro de archivos de audio largos: indexar palabras con sus tiempos permite saltar a la posicion exacta de una mencion en una grabacion.
-- Pipelines de produccion de bajo coste en GPU NVIDIA: al compilarse a TensorRT y ejecutarse sin cache KV, encaja en servicios de procesamiento por lotes donde la latencia y el throughput importan, con soporte de BF16 en GPUs modernas y FP16 en generaciones anteriores.
-- Procesamiento en local o en el borde con GPUs de consumo: el tamano de 0,6 mil millones de parametros y las exportaciones FP16 permiten desplegarlo en estaciones de trabajo con GPU NVIDIA sin depender de un servicio en la nube.
+- Subtitulado y sincronizacion de transcripciones: dado un audio y su transcripcion, el alineador asigna timestamps por palabra para generar subtitulos SRT/VTT precisos; el perfil `window` cubre segmentos de hasta 36 segundos, adecuado para dividir audios largos en ventanas.
+- Generacion de karaoke y resaltado de texto: al disponer de marcas temporales por palabra, se puede resaltar en tiempo real la palabra que se esta pronunciando en una interfaz de reproduccion.
+- Anotacion de corpus para entrenamiento de ASR: el alineador permite etiquetar automaticamente audios con timestamps a nivel de palabra, acelerando la creacion de datasets supervisados.
+- Control de calidad de transcripciones: comparar los timestamps predichos con los esperados ayuda a detectar desalineaciones, omisiones o inserciones en transcripciones producidas por otro sistema ASR.
+- Busqueda y recuperacion sobre audio indexado: con timestamps por palabra se pueden construir indices que permitan saltar al instante exacto de una consulta dentro de un archivo de audio o video.
+- Integracion en pipelines de produccion con TensorRT: al compilar el engine localmente para la GPU objetivo y combinarlo con el encoder exportado, se obtiene un pipeline de alineacion de baja latencia desplegable en servidores NVIDIA con CUDA 12.8 y TensorRT 11.4.0.106.
+- Procesamiento por lotes en Windows: el runtime nativo `qwen3-asr-native.exe --align` (con la exportacion FP16) permite ejecutar la alineacion desde linea de comandos en entornos Windows.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 0,6 mil millones de parametros, las exportaciones BF16 y FP16 ocupan del orden de 1,2 GB de pesos, mas el consumo del codificador y de las activaciones. El repositorio completo ocupa 1,8 GB.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte de CUDA y TensorRT; BF16 requiere GPUs con soporte nativo (Ampere o posteriores), mientras que FP16 amplia la compatibilidad a generaciones anteriores.
-- GPU de consumo: si, cabe en GPUs NVIDIA de consumo con soporte de TensorRT, aunque no se especifican modelos concretos ni minimos.
-- Opciones de despliegue: TensorRT mediante motores compilados localmente con `build-engine.exe` o `qwen3-asr build-aligner --preset window`; integracion a traves del repositorio Qwen3-ASR-TensorRT; el formato ONNX tambien permite ejecucion con ONNX Runtime.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 1,8 GB en total, por lo que la huella en VRAM del decodificador en BF16/FP16 sera del orden de unos pocos GB incluyendo el encoder y los buffers de TensorRT, pero no se documenta una cifra concreta.
+- GPU recomendadas: NVIDIA con soporte CUDA; BF16 requiere GPU con soporte BF16 (por ejemplo, arquitecturas Ampere o posteriores), FP16 para GPU NVIDIA mas antiguas.
+- Cabe en consumer GPU: si, previsiblemente en GPU NVIDIA consumer con soporte CUDA y suficiente VRAM para el encoder y el engine compilado, aunque no se especifica un modelo concreto.
+- Opciones de despliegue: ONNX Runtime, TensorRT (compilacion local de `.engine` con `build-engine.exe` o `qwen3-asr build-aligner --preset window`), runtime nativo `qwen3-asr-native.exe` y el repositorio Qwen3-ASR-TensorRT para la integracion encoder/decoder.
 - Entorno de referencia: CUDA 12.8, TensorRT 11.4.0.106, Python 3.10-3.13; Windows probado y soportado, Linux deberia funcionar con paquetes compatibles de CUDA, TensorRT y PyTorch.
-- Latencia y throughput: no disponibles.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto / ventana | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3-ForcedAligner-0.6B-TensorRT-Decoder (este) | 0,6 B | 1.024 tokens, 256 slots (36 s, 128 palabras) | ONNX (BF16/FP16) | Apache-2.0 | Solo decodificador; requiere exportacion del codificador y compilacion local de motores |
-| Qwen/Qwen3-ForcedAligner-0.6B | 0,6 B | no disponible | safetensors (modelo base) | Apache-2.0 | Modelo original completo; referencia de precision y comportamiento |
-| Retrieve0/Qwen3-ForcedAligner-0.6B-TensorRT-Encoder | no disponible | no disponible | ONNX | Apache-2.0 | Exportacion complementaria del codificador para el mismo pipeline |
-| Alternativas de alineamiento forzado (p. ej., Montreal Forced Aligner, WhisperX) | no disponible | no disponible | varios | varias | No se dispone de datos comparativos en la informacion proporcionada |
+| Retrieve0/Qwen3-ForcedAligner-0.6B-TensorRT-Decoder | 0,6B | Hasta 1.024 tokens y 256 slots de timestamp (aprox. 36 s de audio, 128 palabras) | ONNX (BF16/FP16), compilable a TensorRT | Apache-2.0 | Exportacion del decodificador para TensorRT, sin cache KV |
+| Qwen/Qwen3-ForcedAligner-0.6B | 0,6B | no disponible | no disponible | Apache-2.0 (segun el modelo base) | Modelo original del que deriva esta exportacion |
+| Retrieve0/Qwen3-ForcedAligner-0.6B-TensorRT-Encoder | no disponible | no disponible | ONNX | Apache-2.0 | Exportacion complementaria del encoder para el mismo pipeline |
+
+No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: necesita el codificador correspondiente y el repositorio Qwen3-ASR-TensorRT para funcionar; sin ellos no produce alineamientos.
-- Los motores TensorRT no se distribuyen; hay que compilarlos localmente para cada arquitectura de GPU y version de TensorRT, lo que anade un paso de build al despliegue.
-- La ventana esta limitada a 1.024 tokens y 256 slots de timestamp (36 s de audio, 128 palabras); audios mas largos requieren segmentacion.
-- No se documentan los idiomas soportados; no se puede asumir cobertura multilingue sin verificacion.
-- No se publican benchmarks de precision de alineamiento ni de robustez ante ruido, acentos o solapamientos de habla.
-- Al derivar del modelo base Qwen3-ForcedAligner, hereda los sesgos y errores de este, aunque no se detallan en la informacion disponible.
-- La licencia Apache-2.0 permite uso comercial, pero exige mantener la atribucion y la licencia del modelo original y citar el trabajo de Qwen3-ASR y el proyecto de runtime.
-- Entorno probado en Windows; el soporte en Linux es esperado pero no verificado por el autor.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
+- El perfil `window` limita la entrada a 1.024 tokens y 256 slots de timestamp (aprox. 36 s de audio y 128 palabras); audios mas largos deben dividirse en ventanas.
+- El runtime nativo `qwen3-asr-native.exe --align` solo acepta la exportacion FP16; usar BF16 con el provoca rechazo.
+- Los archivos `.engine` de TensorRT no se incluyen porque dependen de la arquitectura de la GPU objetivo y del entorno de compilacion; es necesario compilarlos localmente.
+- Requiere GPU NVIDIA con CUDA y TensorRT; no es un modelo ejecutable en CPU ni en GPU sin soporte CUDA.
+- Windows esta probado y soportado; en Linux se espera compatibilidad pero no se garantiza.
+- No se documentan idiomas soportados ni sesgos conocidos en la informacion disponible.
+- Al ser una exportacion derivada, debe conservarse la atribucion y la licencia del modelo base Qwen/Qwen3-ForcedAligner-0.6B (Apache-2.0).
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia publica de uso en produccion.
+- No se documentan resultados de benchmarks que permitan evaluar la precision de la alineacion frente a alternativas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Retrieve0/Qwen3-ForcedAligner-0.6B-TensorRT-Decoder
+- Hugging Face: https://huggingface.co/Retrieve0/Qwen3-ForcedAligner-0.6B-TensorRT-Decoder
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B
-- Exportacion del codificador: https://huggingface.co/Retrieve0/Qwen3-ForcedAligner-0.6B-TensorRT-Encoder
-- Repositorio de runtime: https://github.com/lost0427/Qwen3-ASR-TensorRT
+- Exportacion del encoder: https://huggingface.co/Retrieve0/Qwen3-ForcedAligner-0.6B-TensorRT-Encoder
+- Repositorio del runtime: https://github.com/lost0427/Qwen3-ASR-TensorRT

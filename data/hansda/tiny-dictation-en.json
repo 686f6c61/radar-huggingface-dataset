@@ -27,8 +27,8 @@
     "dataset:openslr/librispeech_asr",
     "dataset:speechbrain/LoquaciousSet",
     "dataset:facebook/voxpopuli",
-    "base_model:OpenVoiceOS/stt_en_citrinet_256_gamma_0_25_onnx",
-    "base_model:finetune:OpenVoiceOS/stt_en_citrinet_256_gamma_0_25_onnx",
+    "base_model:OpenVoiceOS-Model-Exports/stt_en_citrinet_256_gamma_0_25_onnx",
+    "base_model:finetune:OpenVoiceOS-Model-Exports/stt_en_citrinet_256_gamma_0_25_onnx",
     "license:cc-by-4.0",
     "model-index",
     "region:us"

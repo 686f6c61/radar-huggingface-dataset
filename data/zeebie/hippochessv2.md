@@ -2,86 +2,89 @@
 
 ## Resumen
 
-HiPPOChessV2 es un modelo publicado en Hugging Face por el usuario zeebie bajo licencia Apache 2.0. La model card asociada al repositorio no contiene ninguna descripcion tecnica: se limita a declarar la licencia, sin especificar arquitectura, tamano, datos de entrenamiento ni capacidades. El pipeline declarado en los metadatos aparece como no disponible, y el repositorio no registra descargas ni interacciones en el momento de la consulta.
+HiPPOChessV2 es un modelo de ajedrez de aproximadamente 42,4 millones de parámetros desarrollado por el usuario zeebie. Se trata de un modelo híbrido de espacio de estados (SSM, concretamente Mamba-2) combinado con atención RoPE, que opera a nivel de bytes (byte-level) y juega al ajedrez de extremo a extremo a partir de secuencias brutas de movimientos en notación UCI. El modelo incorpora una cabeza de evaluación WDL (Win/Draw/Loss), una cabeza auxiliar de estado del tablero de 64 casillas y aprende cuándo rendirse mediante tokens específicos (`RW`/`RB`).
 
-Por el nombre del repositorio puede inferirse una orientacion hacia el ajedrez (el sufijo "Chess" y la referencia a "HiPPO", posiblemente alusiva a los operadores de memoria de largo plazo HiPPO empleados en modelos de espacio de estados), pero esta interpretacion no esta respaldada por ningun contenido verificable en la informacion disponible. No debe asumirse ninguna arquitectura ni dominio de aplicacion concreto a partir del nombre.
-
-La relevancia actual del modelo es limitada desde un punto de vista practico: sin documentacion, sin benchmarks y sin ejemplos de uso publicados, no es posible evaluar su calidad ni su idoneidad para tareas concretas. Esta ficha recoge unicamente los datos verificables y marca explicitamente como no disponible todo aquello que la model card no documenta.
+La relevancia de este modelo radica en su enfoque arquitectónico poco habitual: en lugar de usar transformers puros, emplea un backbone SSM con bucles (looped hybrid) y decodificación incremental byte a byte. Además, se distribuye como un paquete autónomo en PyTorch puro que no requiere dependencias como `mamba-ssm`, `causal-conv1d`, `triton` ni `numpy`, funcionando en CPU, Apple Silicon (MPS) y GPU CUDA. El checkpoint publicado corresponde a la etapa 2 de un entrenamiento de 4 etapas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Hibrida SSM (Mamba-2) + atencion RoPE, con bucles (looped hybrid), SwiGLU MLP por capa |
+| Parametros totales | ~42,4 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en bf16 y parametros 1D/SSM/norm en fp32) |
+| Idiomas soportados | No disponible (modelo especifico de ajedrez, tokenizacion byte-level ASCII) |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.pt` (PyTorch, `weights_only=True`), ~81 MB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura de espacio de estados o un modelo hibrido.
+El modelo utiliza una tokenización a nivel de byte sobre secuencias ASCII puras con el formato `\n<WhiteEloBucket> <BlackEloBucket> <Speed>|<uci_move_1> <uci_move_2> ... <RW|RB|DW|DB>`. El backbone tiene `d_model=768` y `n_layer=6`, con la siguiente disposición: capa 0 como Mamba-2, un bloque repetido `[Mamba2, RoPE-Attn, Mamba2, RoPE-Attn]` ejecutado en bucle (con `loop_emb` aprendido y reinyección de preludio), y capa 5 como Mamba-2. Cada capa incorpora un MLP SwiGLU. Las cabezas de salida son tres: una cabeza de lenguaje de bytes (256), una cabeza de evaluación neural WDL `(Loss, Draw, Win)` y una cabeza auxiliar de estado del tablero de 64 casillas.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion lineal. Toda esta informacion debe considerarse no disponible.
+El modelo se decodifica byte a byte de forma incremental (`IncLM`) y combina la evaluación neural con búsqueda minimax con lookahead (`tree`, con WDL y mezcla de quiescence search para capturas y promociones) y rendición híbrida byte+WDL. El checkpoint publicado corresponde a la etapa 2 de un entrenamiento de 4 etapas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación técnica destacable es el uso de un SSM híbrido con bucles y decodificación incremental byte-level, junto con la reinyección de preludio entre bucles.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad especifica en la model card.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay informacion sobre tool calling o function calling.
-- No hay informacion sobre uso en agentes o razonamiento multi-paso.
-- No se declaran capacidades multilingues ni idiomas soportados.
-- No se mencionan modos especiales como modo de razonamiento explicito, vision o audio.
+- Juego de ajedrez de extremo a extremo a partir de movimientos en notación UCI y SAN.
+- Evaluación de posiciones mediante cabeza WDL neural integrada.
+- Búsqueda con lookahead (modos `tree`, `puct` y `none`) y quiescence search para capturas y promociones.
+- Rendición aprendida mediante tokens `RW`/`RB` (rendirse con blancas/negras).
+- Decodificación incremental byte a byte con caché de estado SSM.
+- Interfaz de usuario web integrada (GUI en navegador), modo CLI de terminal y modo motor UCI.
+- Soporte de búsqueda PUCT con número de simulaciones configurable.
+- Capacidad de operar en CPU, Apple Silicon (MPS) y CUDA (usando `mamba-ssm` si está instalado).
+- No dispone de capacidades multilingües, de visión, audio ni de tool calling genérico; su dominio es exclusivamente el ajedrez.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin documentacion tecnica que permita verificar las capacidades del modelo. Cualquier aplicacion practica requeriria primero una evaluacion empirica del repositorio y de los pesos publicados. Los siguientes escenarios son genericos y quedan condicionados a que el modelo resulte funcional tras dicha evaluacion:
-
-- Evaluacion interna de modelos experimentales: cargar los pesos en un entorno aislado para comprobar si el modelo genera texto coherente y en que idiomas.
-- Investigacion sobre modelos de dominio especifico: si el nombre del repositorio refleja una orientacion al ajedrez, podria explorarse su comportamiento en tareas de notacion algebraica o analisis de posiciones, previa validacion.
-- Pruebas de integracion en pipelines de inferencia: verificar compatibilidad con librerias como transformers o llama.cpp una vez identificado el formato de pesos.
-- Comparativas academicas: incluir el modelo como linea base en estudios sobre modelos poco documentados o de nueva publicacion.
-- Analisis de licencias y reutilizacion: al ser Apache 2.0, el modelo puede estudiarse como ejemplo de publicacion permisiva, aunque su utilidad practica dependera de los resultados de la evaluacion.
-- Docencia sobre evaluacion de modelos: usar el repositorio como caso practico de model card incompleta y de los riesgos de adoptar modelos sin documentacion.
+- Motor de ajedrez en GUI de escritorio: el modelo se registra como motor UCI mediante `python hippo_play.py --uci` en CuteChess, Arena, En Croissant o PyChess, ofreciendo opciones configurables de profundidad, anchura, ramificación y modo de búsqueda.
+- Análisis de posiciones con evaluación WDL: la cabeza WDL integrada permite mostrar barras de evaluación en tiempo real en la GUI web, útil para estudiar posiciones y comparar líneas.
+- Entrenamiento y experimentación en investigación de SSM: al ser un modelo Mamba-2 híbrido con bucles y decodificación byte-level, sirve como banco de pruebas para estudiar arquitecturas SSM en tareas de razonamiento secuencial acotado como el ajedrez.
+- Aplicaciones educativas de ajedrez: el modo CLI con comandos `hint`, `eval`, `undo`, `moves` y `pgn` permite a jugadores noveles practicar con sugerencias y evaluación de posiciones.
+- Integración en pipelines de análisis de partidas: el soporte de PGN y la evaluación WDL facilitan el procesamiento automatizado de partidas para extraer momentos críticos o errores.
+- Despliegue ligero en entornos sin GPU: al no requerir `mamba-ssm`, `triton` ni `numpy`, el modelo puede ejecutarse en CPU o Apple Silicon para demostraciones, pruebas o prototipos sin infraestructura especializada.
+- Investigación sobre rendición y gestión de recursos en juegos: el mecanismo aprendido de rendición (`RW`/`RB`) es un caso de estudio para modelos que deciden cuándo abandonar una tarea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica resultados de fuerza verificada (`v2_distill`, `loops=2`) frente a Stockfish 19 con `UCI_LimitStrength`, `0.1s/move` y 4 plies de apertura aleatorizados compartidos:
+
+| Modo de busqueda | 1320 / 1500 / 1700 / 1900 / 2100 | Elo MLE (IC 95%) |
+|---|---|---|
+| Red neuronal cruda (`--search none`) | 50,0% / 42,5% / 15,0% / — / — | 1386 [1284, 1483] |
+| PUCT por lotes (`--search puct --sims 128`) | — / — / 46,9% / 53,1% / 21,9% | 1820 [1708, 1928] |
+| Tree lookahead (`--search tree`, por defecto) | — / — / 68,8% / 59,4% / 37,5% | 1944 [1836, 2054] |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, al tratarse de un modelo especializado en ajedrez.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no consta el formato de pesos ni la compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el checkpoint pesa ~81 MB (bf16 + fp32 en parámetros 1D/SSM/norm), por lo que la huella de memoria es muy reducida; no se dispone de cifras exactas de VRAM en inferencia con búsqueda.
+- GPU recomendadas: funciona en CUDA (usando `mamba-ssm` si está instalado), Apple Silicon (MPS) y CPU. No se especifican modelos concretos de GPU (A100, H100, RTX 4090, etc.) en la información disponible.
+- Cabe en GPU de consumo: sí, dado el tamaño reducido del modelo (~42,4M parámetros y ~81 MB de pesos).
+- Opciones de despliegue: paquete PyTorch autónomo (`hippo_play.py`) con GUI web integrada, modo CLI (`--cli`) y modo motor UCI (`--uci`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen el tamano, la arquitectura y el dominio del modelo. La siguiente tabla recoge los unicos datos verificables frente a alternativas genericas de referencia, sin que ello implique equivalencia funcional:
-
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| HiPPOChessV2 | no disponible | no disponible | Apache 2.0 | Solo licencia |
-| Alternativa de referencia (p. ej. Llama 3.1 8B) | 8B | 128k | Llama 3.1 Community License | Model card completa y benchmarks |
-| Alternativa de referencia (p. ej. Mistral 7B) | 7,3B | 32k | Apache 2.0 | Model card completa y benchmarks |
-
-La comparativa con modelos concretos queda marcada como no disponible hasta que el autor publique especificaciones tecnicas.
+No se dispone en la información proporcionada de datos sobre modelos comparables de la misma categoría (motores de ajedrez neuronales o SSM aplicados al ajedrez). Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar arquitectura, tamano, contexto ni calidad del modelo.
-- Riesgo elevado de alucinacion y de comportamiento impredecible al desconocerse los datos de entrenamiento y los ajustes aplicados.
-- Sesgos desconocidos: sin informacion sobre la composicion del dataset no es posible evaluar sesgos de genero, idioma o dominio.
-- Idiomas soportados no declarados: no se garantiza un rendimiento aceptable en castellano ni en ningun otro idioma.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo.
-- Sin descargas ni validacion comunitaria: no existen senales externas de que los pesos sean funcionales o correctos.
-- No apto para produccion sin una evaluacion previa completa, incluida la inspeccion de los archivos del repositorio y pruebas de inferencia controladas.
+- El checkpoint publicado corresponde a la etapa 2 de un entrenamiento de 4 etapas, por lo que no representa el modelo final ni su máximo rendimiento potencial.
+- Es un modelo especializado exclusivamente en ajedrez; no es un modelo de lenguaje general y no soporta tareas fuera de ese dominio.
+- La tokenización es byte-level ASCII, por lo que no maneja idiomas naturales ni texto fuera del formato de secuencia de ajedrez esperado.
+- Riesgo de alucinación en el sentido de movimientos ilegales o evaluaciones erróneas fuera de la distribución de entrenamiento; el autor mitiga esto con búsqueda y quiescence search, pero no se documentan tasas de error.
+- No se especifican sesgos conocidos ni limitaciones de contexto en la información disponible.
+- La licencia Apache 2.0 permite uso comercial con las obligaciones habituales de atribución y aviso de cambios.
+- Para producción conviene validar el comportamiento del motor en condiciones de tiempo y hardware reales, ya que no se publican latencias ni throughput.
+- El uso de `mamba-ssm` en CUDA es opcional; sin él, el rendimiento puede diferir del reportado en los benchmarks.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/zeebie/HiPPOChessV2
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Hugging Face: https://huggingface.co/zeebie/HiPPOChessV2
+- Archivo de pesos: https://huggingface.co/zeebie/HiPPOChessV2/blob/main/hippo_chess_v2.pt
+- Script de juego: https://huggingface.co/zeebie/HiPPOChessV2/blob/main/hippo_play.py
+- Requisitos: https://huggingface.co/zeebie/HiPPOChessV2/blob/main/requirements.txt

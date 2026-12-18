@@ -2,95 +2,100 @@
 
 ## Resumen
 
-`Younicorn/monot5-base-msmarco-ONNX` es una conversion a formato ONNX del modelo de reranking `castorini/monot5-base-msmarco`, publicado por el usuario Younicorn. Se trata de un modelo T5-base (alrededor de 220 millones de parametros, segun la arquitectura estandar de T5-base) afinado para la tarea de reranking de pasajes en recuperacion de informacion, originalmente entrenado sobre el conjunto MS MARCO. El repositorio no contiene un modelo nuevo, sino los grafos ONNX del modelo base distribuidos en varias precisiones de cuantizacion.
+`Younicorn/monot5-base-msmarco-ONNX` es una conversion a ONNX del modelo de reranking `castorini/monot5-base-msmarco`, un T5-base afinado para la tarea de *text-ranking* (reordenacion de pasajes candidatos dada una consulta). El autor, Younicorn, publica en un unico repositorio los grafos ONNX en multiples precisiones (fp16, fp8, int16, q8, q4bf16, mxfp4 y una variante propietaria denominada yd-q4sbf16), con pesos externos en ficheros `*.onnx_data` adyacentes.
 
-La relevancia de esta publicacion radica en que empaqueta todas las precisiones en un unico repositorio con una nomenclatura uniforme (`onnx/{componente}_{precision}.onnx`), de modo que cualquier programa basado en ONNX Runtime (Python, C++, C#, transformers.js, entre otros) puede cargar los grafos directamente sin necesidad de convertir el modelo. El autor publica metricas de fidelidad y rendimiento medidas sobre una RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29.
+El objetivo es facilitar el despliegue del reranker en entornos heterogeneos: GPU con CUDA/TensorRT, CPU, NPU, WebNN, WebGPU y WASM, cargandolo directamente desde ONNX Runtime en Python, C++, C# o transformers.js. La relevancia actual radica en que el reranking es una pieza critica en pipelines RAG y de busqueda, y disponer de variantes cuantizadas de 183-317 MB permite ejecutarlo en hardware modesto o incluso en el navegador.
 
-El modelo resuelve el problema de puntuar y reordenar candidatos recuperados por un sistema de busqueda (por ejemplo, un retriever BM25 o denso) para mejorar el ranking final. Es un componente tipico de pipelines de busqueda y RAG, donde el coste de inferencia y el tamano del modelo importan en produccion.
+El repositorio ocupa 2.4 GB, tiene 82 descargas y 0 likes en el momento de la consulta, y se publico en diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | T5 (transformer encoder-decoder), segun el modelo base `castorini/monot5-base-msmarco` |
-| Parametros totales | no disponible en la informacion proporcionada (T5-base estandar: aproximadamente 220 M) |
+| Arquitectura | T5 (encoder-decoder transformer) |
+| Parametros totales | no disponible (modelo base T5-base, ~220M en el original; no confirmado en la ficha) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (FP8 E4M3 W8A8), int16 (A16W8), mxfp4 (bloques de 32), q4bf16, q8 (int8 dinamico), yd-q4sbf16 (Youni Dynamic, 4,5 bits de media) |
+| Tipos de cuantizacion | fp16, fp8 (E4M3 W8A8), int16 (A16W8), q8 (int8 dinamico), yd-q4sbf16 (4.5 bits medios, compute bf16), q4bf16 (4 bits, compute bf16), mxfp4 (MXFP4, bloques de 32) |
 | Idiomas soportados | no disponibles |
-| Licencia | other (`base-model-licence`, la del modelo base `castorini/monot5-base-msmarco`) |
+| Licencia | other (base-model-licence, heredada de castorini/monot5-base-msmarco) |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `castorini/monot5-base-msmarco`, un T5-base afinado para reranking sobre MS MARCO. La arquitectura es un transformer encoder-decoder estandar de T5; en la practica se usa como modelo de secuencia a secuencia que produce una puntuacion de relevancia para un par consulta-pasaje. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo subyacente es `castorini/monot5-base-msmarco`, un T5-base adaptado a la tarea de ranking mediante formulacion text2text: dado un par consulta-pasaje se genera una puntuacion de relevancia como texto ("true"/"false" o similar segun la formulacion original de monoT5). Esta variante ONNX no modifica la arquitectura ni el entrenamiento del original; unicamente exporta los grafos y aplica distintos esquemas de cuantizacion. Los grafos en float32 que sirven de referencia no se publican.
 
-La aportacion de este repositorio es la conversion a ONNX en multiples precisiones. El autor indica que los grafos float32 son la referencia a partir de la cual se construyen las demas precisiones y que no se publican. Las variantes que perdian calidad o no aportaban ganancia fueron eliminadas. La fidelidad se mide como similitud coseno entre las salidas de cada grafo y las del grafo float32 sobre entradas reales (1 = identico). Para `fp8` se reporta una fidelidad de 1.000; para el resto de precisiones se reporta la metrica de reranking ndcg10 sobre squad-en, que se mantiene en el rango 95,22-95,99 % frente al 95,74 % de `fp16`.
+Las precisiones se generaron y midieron con ONNX Runtime 1.29 sobre una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K. La fidelidad se reporta como similitud coseno frente al grafo float32 sobre entradas reales. La variante `mxfp4` almacena pesos como floats de 4 bits en bloques de 32 con una escala compartida (OCP Microscaling); en la maquina de pruebas no habia kernel para computar FP4, por lo que su calidad se midio decodificando los pesos a float16. La variante `yd-q4sbf16` es una cuantizacion dinamica propia del autor con 4.5 bits de media y computo en bfloat16.
 
 ## Capacidades
 
-- Reranking de pasajes para recuperacion de informacion: puntua pares consulta-pasaje y reordena candidatos.
-- Generacion de texto secuencia a secuencia propia de T5, aunque el uso previsto es el reranking.
-- Ejecucion en ONNX Runtime en multiples backends: GPU CUDA, CPU, TensorRT, WebGPU, WASM, NPU y WebNN segun la precision.
-- Compatibilidad con programas en Python, C++, C# y transformers.js al cargar los grafos ONNX directamente.
-- Seleccion de precision segun el compromiso calidad/tamano/velocidad: desde `yd-q4sbf16` (183 MB) hasta `fp16` (772 MB).
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Reranking de pasajes: puntua la relevancia de un pasaje respecto a una consulta, en el pipeline `text-ranking`.
+- Generacion de texto text2text: heredada de la formulacion T5 del modelo base.
+- Ejecucion multiplataforma via ONNX Runtime: Python, C++, C#, transformers.js, WebGPU (onnxruntime-web 1.30+) y WASM.
+- Soporte de multiples precisiones en un mismo repositorio, seleccionables segun el hardware destino.
+- No dispone de tool calling, modo agente, vision ni audio (no documentado).
+- Capacidades multilingues: no disponibles (el modelo base es principalmente ingles, pero no se confirma en la informacion proporcionada).
 
 ## Casos de uso
 
-- Reranking en pipelines de busqueda web o corporativa: el modelo reordena los candidatos devueltos por un retriever (BM25 o denso) para mejorar la precision del top-k; su tamano reducido en cuantizacion (`q8` de 273 MB o `yd-q4sbf16` de 183 MB) permite desplegarlo en servidores modestos.
-- Segunda etapa en sistemas RAG: tras la recuperacion inicial de fragmentos, el modelo puntua cada fragmento frente a la consulta del usuario para seleccionar el contexto que se pasa al modelo generador, reduciendo ruido en el prompt.
-- Busqueda en dispositivos con recursos limitados: las variantes `q8`, `int16` y `mxfp4` estan pensadas para CPU, WASM, NPU o WebNN, lo que permite ejecutar el reranker en navegador o en hardware sin GPU.
-- Servicio de reranking de baja latencia en GPU: con `fp16` o `q4bf16` sobre CUDA se obtienen del orden de 10 consultas por segundo en una RTX 4070 Ti (12 GB), adecuado para APIs de busqueda con trafico moderado.
-- Evaluacion y prototipado de sistemas de recuperacion: al estar todas las precisiones en un mismo repositorio, se puede comparar el impacto de la cuantizacion en la calidad del ranking (ndcg10) antes de fijar una configuracion de produccion.
-- Integracion en aplicaciones .NET o C++: al distribuirse como grafos ONNX con pesos externos, se carga directamente desde ONNX Runtime en entornos donde no se dispone de PyTorch.
+- Reranking en pipelines RAG: tras una recuperacion inicial con un retriever (BM25 o embeddings), el modelo reordena los pasajes candidatos para mejorar la precision del contexto entregado al LLM. La variante `fp16` ofrece ~10.3 queries/s en GPU con ndcg10 de 95.74 % en squad-en.
+- Busqueda empresarial en CPU: la variante `q8` (273 MB, 291 MB de memoria) permite desplegar el reranker en servidores sin GPU, a costa de ~0.25 queries/s.
+- Reranking en el navegador: las variantes `fp16` (WebGPU/WASM) e `int16` (WebNN/WASM) permiten ejecutar el modelo en cliente con onnxruntime-web 1.30+, util para busqueda local o privacidad por diseno.
+- Servicio de alta concurrencia en GPU: `fp8` en TensorRT/CUDA reduce el tamano a 206 MB con fidelidad 1.000 frente a float32 y ~10.8 queries/s, adecuado para despliegues con muchas consultas.
+- Despliegue en NPU: la variante `int16` esta orientada a NPU y WebNN, con ndcg10 de 95.92 %, para dispositivos edge con acelerador neuronal.
+- Evaluacion de relevancia en pipelines de datos: usar el modelo para puntuar y filtrar pares consulta-documento en la construccion de datasets o en la validacion de resultados de busqueda.
+- Integracion en aplicaciones .NET o C++: al ser grafos ONNX estandar, se cargan directamente desde el runtime nativo sin dependencias de Python.
 
 ## Benchmarks y rendimiento
 
-Las metricas publicadas corresponden a la calidad del reranking (ndcg10 sobre squad-en) y a la fidelidad respecto al grafo float32, medidas por el autor del repositorio:
+Datos publicados en la model card (medidos en RTX 4070 Ti 12 GB e i7-8700K con ONNX Runtime 1.29; calidad = ndcg10 en squad-en o fidelidad coseno frente a float32):
 
-| Precision | Tamano | Calidad (ndcg10 squad-en) | Velocidad | Memoria |
-|---|---|---|---|---|
-| fp16 | 772 MB | 95,74 % | 10,3 consultas/s (GPU) | 1.045 MB |
-| fp8 | 206 MB | fidelidad a float32: 1.000 | 10,8 consultas/s | 843 MB |
-| int16 | 423 MB | 95,92 % | no disponible | no disponible |
-| mxfp4 | 317 MB | 95,71 % | no disponible | no disponible |
-| q4bf16 | 225 MB | 95,59 % | 10,0 consultas/s | 461 MB |
-| q8 | 273 MB | 95,99 % | 0,25 consultas/s | 291 MB |
-| yd-q4sbf16 | 183 MB | 95,22 % | 10,0 consultas/s | 417 MB |
+| Precision | Tamano | Ejecuta en | Calidad | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 772 MB | GPU, CPU, WebGPU, WASM | ndcg10 95.74 % | 10.3 queries/s (GPU) | 1,045 MB |
+| fp8 | 206 MB | TensorRT, CUDA | fidelidad 1.000 | 10.8 queries/s | 843 MB |
+| int16 | 423 MB | NPU, CPU, WebNN, WASM | ndcg10 95.92 % | no disponible | no disponible |
+| q8 | 273 MB | CPU, WASM | ndcg10 95.99 % | 0.25 queries/s | 291 MB |
+| yd-q4sbf16 | 183 MB | CUDA | ndcg10 95.22 % | 10.0 queries/s | 417 MB |
+| q4bf16 | 225 MB | CUDA | ndcg10 95.59 % | 10.0 queries/s | 461 MB |
+| mxfp4 | 317 MB | TensorRT, CPU | ndcg10 95.71 % | no disponible | no disponible |
 
-Notas del autor: las mediciones se realizaron en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29; la GPU con CUDA y la CPU para las precisiones disenadas para ella. La velocidad y memoria de `fp8` son su ganancia sobre `fp16` en TensorRT aplicada a la fila de `fp16`. No existe `encoder_model` en `fp8`: debe usarse el de `fp16`. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Notas de la model card: la velocidad y memoria de `fp8` son su ganancia sobre `fp16` en TensorRT aplicada a la fila `fp16`; la memoria medida es la del proceso en carga ligera. No hay `encoder_model` en `fp8` (usar el de `fp16`).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 291 MB (`q8`) y 1.045 MB (`fp16`) de memoria de proceso a carga ligera, segun las mediciones del autor; un lote mayor o el pool de memoria por defecto de ONNX Runtime consume mas.
-- GPU recomendadas: el autor midio sobre una RTX 4070 Ti (12 GB); por el tamano de los grafos, cabe holgadamente en cualquier GPU consumer con CUDA (por ejemplo, RTX 3060 o superiores).
-- Cabe en GPU consumer: si, en todas las precisiones; las variantes `q8`, `int16`, `mxfp4` y `fp16` tambien estan pensadas para CPU, WASM, NPU o WebNN.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js) en CUDA, CPU, TensorRT, WebGPU, WASM, NPU y WebNN. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: aproximadamente 10,0-10,8 consultas/s en GPU (RTX 4070 Ti) para `fp16`, `fp8`, `q4bf16` y `yd-q4sbf16`; 0,25 consultas/s en CPU para `q8`.
+- VRAM/memoria segun precision: desde 183 MB (`yd-q4sbf16`) hasta 772 MB (`fp16`) de pesos; memoria de proceso medida entre 291 MB (`q8`) y 1,045 MB (`fp16`).
+- GPU recomendadas: RTX 4070 Ti (usada en las mediciones); cualquier GPU con CUDA para `fp16`, `fp8`, `yd-q4sbf16` y `q4bf16`; TensorRT para `fp8` y `mxfp4`.
+- Consumer GPU: si, cabe holgadamente en cualquier GPU consumer moderna (12 GB o menos) e incluso en iGPU via WebGPU/WASM.
+- CPU: `q8` (0.25 queries/s) e `int16` son las opciones para CPU; `fp16` tambien puede ejecutarse en CPU.
+- NPU/WebNN: `int16` es la variante disenada para estos aceleradores.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), onnxruntime-web 1.30+ (WebGPU/WASM), transformers.js, TensorRT.
+- Latencia/throughput: ~10 queries/s en GPU para las variantes de 4-16 bits; ~0.25 queries/s en CPU con `q8`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Reranking | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad (squad-en ndcg10) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/monot5-base-msmarco-ONNX | no disponible (T5-base, aprox. 220 M) | no disponible | ndcg10 95,22-95,99 % (squad-en) | other (`base-model-licence`) | ONNX, 7 precisiones |
-| castorini/monot5-base-msmarco | no disponible (T5-base, aprox. 220 M) | no disponible | modelo de referencia del anterior | other (`base-model-licence`) | pesos originales |
-| Otras alternativas de reranking | no disponible | no disponible | no disponible | no disponible | no disponible |
+| monot5-base-msmarco-ONNX (este) | T5-base (~220M, no confirmado) | no disponible | 95.22-95.99 % segun precision | other (base-model-licence) | ONNX, multiples precisiones |
+| castorini/monot5-base-msmarco (base) | T5-base | no disponible | referencia float32 (no publicada) | base-model-licence | PyTorch/Transformers |
+| Otros rerankers comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La informacion proporcionada no incluye datos de modelos comparables de la misma categoria; la unica comparacion posible es con el modelo base del que deriva, `castorini/monot5-base-msmarco`, que es la referencia float32 no publicada en este repositorio.
+No se dispone de datos de benchmarks de modelos alternativos en la informacion proporcionada, por lo que la comparativa se limita al modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo entrenado nuevo: es una conversion a ONNX del modelo base, por lo que hereda sus sesgos y limitaciones.
-- Riesgo de alucinacion: al ser un modelo de reranking, su salida es una puntuacion de relevancia; no debe usarse como generador de texto sin evaluar su calidad en esa tarea.
-- La licencia es `other` (`base-model-licence`), la del modelo base; debe revisarse el enlace de licencia de `castorini/monot5-base-msmarco` antes de cualquier uso comercial.
-- No se documentan idiomas soportados; las metricas de calidad publicadas son sobre squad-en (ingles), por lo que el rendimiento en castellano no esta verificado.
-- No se publica el grafo float32 de referencia, solo las precisiones cuantizadas; no existe `encoder_model` en `fp8` y debe usarse el de `fp16`.
-- Las mediciones de velocidad y memoria son del autor en un hardware concreto (RTX 4070 Ti e i7-8700K) y a carga ligera; en produccion con lotes mayores o pools de memoria por defecto seran superiores.
-- El modelo tiene 31 descargas y 0 likes en el momento de la consulta; es una publicacion reciente y poco validada por la comunidad.
+- Licencia heredada del modelo base (`base-model-licence`, enlazada a castorini/monot5-base-msmarco): es necesario revisar los terminos del modelo base antes de uso comercial.
+- La calidad se ha medido unicamente en squad-en (ndcg10); no hay datos de otros dominios ni idiomas.
+- El modelo base es principalmente para ingles; no se confirma soporte multilingue.
+- `fp8` no incluye `encoder_model`: hay que usar el de `fp16`.
+- `mxfp4` no tiene kernel de computo FP4 en ONNX Runtime 1.29 en la maquina de pruebas; su velocidad y memoria no estan medidas y esta pensado para GPUs con computo FP4.
+- En navegador, la importacion `onnxruntime-web` estandar usa el proveedor WebGPU antiguo y puede dar salidas incorrectas con algunos grafos `fp16`; hay que importar `onnxruntime-web/webgpu` (1.30+) y usar `executionProviders: ["webgpu"]`.
+- La memoria medida corresponde a carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas.
+- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la fidelidad coseno localmente sin generarlos.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; al ser un reranker, el riesgo se manifiesta como puntuaciones erroneas en pares consulta-pasaje.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/monot5-base-msmarco-ONNX
 - Modelo base: https://huggingface.co/castorini/monot5-base-msmarco
-- Licencia del modelo base: https://huggingface.co/castorini/monot5-base-msmarco
+- Licencia (enlazada en la model card): https://huggingface.co/castorini/monot5-base-msmarco

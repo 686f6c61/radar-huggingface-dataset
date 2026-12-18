@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "samiakiran/esm2_t12_35M_UR50D-finetuned-localization",
+  "slug": "samiakiran-esm2_t12_35m_ur50d-finetuned-localization",
+  "author": "samiakiran",
+  "url": "https://huggingface.co/samiakiran/esm2_t12_35M_UR50D-finetuned-localization",
+  "created_at": "2026-12-17T02:38:52.000Z",
+  "updated_at": "2026-12-18T02:51:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "esm",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 3,
+  "trending_score": 0,
+  "parameters": 33501375,
+  "parameters_human": "33.5M",
+  "storage_bytes": 536123826,
+  "storage_human": "536 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

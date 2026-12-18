@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "modelcracker/Accord-211B-Base",
+  "slug": "modelcracker-accord-211b-base",
+  "author": "modelcracker",
+  "url": "https://huggingface.co/modelcracker/Accord-211B-Base",
+  "created_at": "2026-12-18T03:07:08.000Z",
+  "updated_at": "2026-12-18T03:07:13.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "safetensors",
+    "mixture-of-experts",
+    "sglang",
+    "custom-code",
+    "glm",
+    "text-generation",
+    "en",
+    "zh",
+    "base_model:zai-org/GLM-4.5-Air-Base",
+    "base_model:finetune:zai-org/GLM-4.5-Air-Base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 220959915827,
+  "storage_human": "221.0 GB",
+  "context_length": null,
+  "base_model": "zai-org/GLM-4.5-Air-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,93 +2,84 @@
 
 ## Resumen
 
-`loom-draft/soyaakinohara-Spark-X2.5-4B-Heretic-jp-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado por `loom-port` a partir del checkpoint GGUF `soyaakinohara/Spark-X2.5-4B-Heretic-jp-gguf`, en su variante cuantizada Q4_K_M. El modelo subyacente es un transformer de 4.000 millones de parámetros orientado a japonés, publicado originalmente por el usuario `soyaakinohara` bajo licencia MIT.
+`loom-draft/soyaakinohara-Spark-X2.5-4B-Heretic-jp-loom` es un paquete de despliegue para el runtime Loom de AMD (ROCm/hrx-system), no un modelo entrenado desde cero. Empaqueta el checkpoint GGUF sin modificar `soyaakinohara/Spark-X2.5-4B-Heretic-jp-gguf` (variante Q4_K_M) como programas `.loom` y un `model.json`, generados automaticamente con la herramienta `loom-port` a partir de un commit concreto (`c78994a957`). El modelo subyacente es un transformer de 4B de parametros, orientado aparentemente al idioma japones (sufijo `-jp`), aunque la model card no aporta detalles de arquitectura ni de entrenamiento.
 
-El paquete no modifica los pesos: traduce el GGUF a programas Loom que `loom-serve` ejecuta sobre GPUs AMD mediante la pila ROCm/hrx-system, con especial atención a la APU Ryzen AI Max+ 395 («Strix Halo», gfx1151). Es relevante porque demuestra una vía alternativa a llama.cpp para servir modelos GGUF en hardware AMD integrado, aunque se trata de un runtime en estado de borrador: las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade todavía no pueden ejecutarlo sin compilar desde un commit concreto.
-
-El paquete expone una API compatible con OpenAI (`/v1/chat/completions`), ventana de contexto de 40.960 tokens por petición, un máximo de 4.096 tokens de salida y una sola petición concurrente. No hay mediciones de rendimiento ni evidencias de las puertas de corrección registradas para Strix Halo.
+Su relevancia es de nicho pero concreta: permite ejecutar un LLM cuantizado en GPUs AMD integradas tipo Strix Halo (gfx1151, Ryzen AI Max+ 395) mediante el stack Loom, con una API compatible con OpenAI (`/v1/chat/completions`), contexto de 40.960 tokens por peticion y hasta 4.096 tokens de salida. Es un paquete en estado de borrador ("draft runtime"): requiere compilar `loom-serve` desde un commit especifico de `loom-port`, ya que las versiones publicadas de hrx-loom 0.3.0 y Lemonade aun no pueden servirlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (deducida del nombre y del formato GGUF; no detallada en la información disponible) |
-| Parametros totales | 4B (según el nombre del modelo) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | 40.960 tokens por petición (límite del preset Loom) |
-| Tipos de cuantizacion | Q4_K_M (GGUF de origen) |
-| Idiomas soportados | No disponible (el sufijo `-jp` sugiere japonés, sin confirmación en la ficha) |
+| Arquitectura | no disponible (checkpoint GGUF de 4B; detalles de arquitectura no publicados en la informacion disponible) |
+| Parametros totales | 4B (segun el nombre del modelo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 40.960 tokens por peticion |
+| Tipos de cuantizacion | Q4_K_M (unica variante empaquetada) |
+| Idiomas soportados | no disponible (el sufijo `-jp` sugiere japones, sin confirmacion en la informacion) |
 | Licencia | MIT |
-| Formato de pesos | GGUF de origen; empaquetado como programas `.loom` y `weights.loom` |
+| Formato de pesos | GGUF (empaquetado como programas `.loom` y `weights.loom`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo base ni su proceso de entrenamiento: no se indican número de tokens, composición del dataset, técnicas de alineación (RLHF, DPO) ni innovaciones como decodificación especulativa o atención lineal. El nombre `Spark-X2.5-4B-Heretic-jp` apunta a un transformer de 4.000 millones de parámetros con especialización en japonés, pero estos extremos no están confirmados en la documentación proporcionada.
+La informacion disponible no describe la arquitectura interna del modelo base `Spark-X2.5-4B-Heretic-jp`: no se indican tipo de transformer, atencion, numero de capas, dimensiones ni datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO). Lo unico verificable es que se trata de un checkpoint de 4B de parametros en formato GGUF, cuantizado en Q4_K_M, del que este repositorio solo redistribuye una conversion al formato de ejecucion de Loom.
 
-Lo que sí documenta el paquete es la capa de ejecución: `loom-port` (commit `40c6eb6cf9`) genera programas Loom a partir del GGUF sin intervención de un LLM en el bucle, compilados contra ROCm/hrx-system (`4804a0259e`) con backports de runtime. El paquete incluye `model.json` con hashes sha256 de los ficheros de origen, `tokenizer.json`, `llm_config.json`, `info.json` con las mediciones y evidencias de las puertas, y `REPORT.md` con la metodología. La tarjeta declara el esquema `loom-card/3`.
+El componente diferencial no es el modelo sino el pipeline de conversion: `loom-port` genera codigo de kernels y programas `.loom` a partir del GGUF y de `llm_config.json`, sin intervencion de un LLM en el bucle de generacion. El paquete fija las versiones exactas (commit de `loom-port`, revision `4804a0259e` de ROCm/hrx-system, revision `f01809e` del GGUF) y verifica los ficheros fuente mediante SHA-256 en `loom-fetch`. La card incluye un esquema de compuertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `sampling`, `logits`, `decision`) frente a llama.cpp, pero ninguna tiene mediciones registradas en Strix Halo: todas figuran como "not yet re-measured".
 
 ## Capacidades
 
-- Generación de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Ventana de contexto de 40.960 tokens por petición, suficiente para documentos largos en una sola llamada.
-- Límite de 4.096 tokens de salida por respuesta (preset `max_tokens`).
-- Concurrencia de una única petición simultánea.
-- Tool calling: estado «no determinado» en la tarjeta; no hay evidencia registrada.
-- Razonamiento o modo thinking: estado «no determinado»; el campo de esfuerzo de razonamiento figura como no aplicable.
-- Decodificación especulativa: no aplicable en este paquete.
-- Entrada de imagen y entrada/salida de audio: no aplicables.
-- Muestreo (temperature, top_k, seed, penalizaciones): estado «no determinado».
+- Generacion de texto mediante API compatible con OpenAI (`/v1/chat/completions`), con 40.960 tokens de contexto por peticion y 4.096 tokens maximos de salida (preset `max_tokens`).
+- Concurrencia limitada a 1 peticion simultanea.
+- Tool calling: estado "not determined" en la card; no hay evidencia publicada.
+- Razonamiento / modo thinking: estado "not determined"; el campo de "reasoning effort" figura como no aplicable.
+- Sampling (temperature, top_k, seed): estado "not determined".
+- Decodificacion especulativa: no aplicable en este paquete.
+- Entrada de imagen y audio: no aplicable.
+- Capacidades multilingues: no disponibles en la informacion proporcionada; el nombre sugiere orientacion al japones, sin datos que lo confirmen.
 
 ## Casos de uso
 
-- Asistente conversacional en japonés sobre hardware AMD integrado: el paquete está pensado para ejecutarse en una APU Strix Halo con `loom-serve`, de modo que un equipo de sobremesa sin GPU discreta pueda servir un chat de 4B con 40.960 tokens de contexto.
-- Procesamiento de documentos largos en una sola pasada: la ventana de 40.960 tokens permite resumir o extraer información de informes extensos sin troceado, siempre que la salida quepa en 4.096 tokens.
-- Evaluación de la pila Loom frente a llama.cpp: el paquete incluye puertas de corrección (`golden`, `compare`, `kl`, `sampling`, `logits`) diseñadas para comparar token a token la salida de Loom con la referencia de llama.cpp sobre el mismo GGUF; es un caso de uso de ingeniería de runtime más que de aplicación final.
-- Prototipado de servicios compatibles con OpenAI en local: al exponer `/v1/chat/completions`, puede conectarse a clientes y frameworks que ya hablan el protocolo de OpenAI sin adaptadores propios.
-- Integración con Lemonade: el flujo `lemonade pull loom-draft/soyaakinohara-Spark-X2.5-4B-Heretic-jp-loom` está documentado para gestores de modelos locales, útil en entornos de desarrollo que ya usan Lemonade.
-- Pruebas de regresión de kernels generados: las puertas `kernel_tests` comparan los kernels generados contra implementaciones de referencia, lo que sirve para validar cambios en `loom-port` antes de publicar paquetes.
-- Despliegue en un único hilo de inferencia para demos y pruebas internas: con concurrencia 1 y sin datos de throughput, encaja en escenarios de un solo usuario, no en servicios con tráfico concurrente.
+- Inferencia local en equipos con GPU AMD Strix Halo (gfx1151): el paquete esta disenado especificamente para el Ryzen AI Max+ 395, lo que permite ejecutar un modelo de 4B en cuantizacion Q4_K_M sin GPU dedicada NVIDIA, usando el stack ROCm/hrx-system.
+- Asistentes conversacionales de contexto largo: con 40.960 tokens por peticion, el modelo puede mantener conversaciones multi-turno o procesar documentos extensos (hasta 32k tokens, segun las pruebas de referencia que la card describe para las compuertas `golden` y `kl`), aunque con una sola peticion concurrente.
+- Prototipado de integraciones OpenAI-compatible: el endpoint `/v1/chat/completions` permite conectar clientes existentes (SDKs de OpenAI, frameworks de orquestacion) cambiando solo la URL base, sin adaptar el codigo.
+- Evaluacion del runtime Loom frente a llama.cpp: el repositorio esta pensado como banco de pruebas de kernels generados, con compuertas de correccion definidas (comparacion token a token, KL de probabilidades, consistencia concurrente), lo que lo hace util para equipos que validan backends de inferencia en AMD.
+- Despliegue en entornos con requisitos de licencia permisiva: la licencia MIT del paquete facilita su redistribucion e integracion en productos internos, siempre que se respete la licencia del modelo base (no detallada en la informacion).
+- Experimentacion con modelos japoneses cuantizados: si se confirma la orientacion al japones del checkpoint base, serviria para tareas de generacion de texto en japones en hardware AMD, aunque la falta de benchmarks impide garantizar calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La tarjeta indica explícitamente que los resultados para Strix Halo (gfx1151) «no se han vuelto a medir» y que todas las puertas de corrección (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran sin ejecución registrada. Tampoco hay comparativa de rendimiento frente a llama.cpp para este paquete.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las mediciones de rendimiento frente a llama.cpp en Strix Halo "are not yet re-measured", y que todas las compuertas de correccion estan pendientes de re-medicion. Tampoco hay datos de MMLU, HumanEval, GSM8K ni de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. Un modelo de 4B en Q4_K_M ocupa del orden de 2,5-3 GB de pesos, pero la tarjeta no publica cifras de memoria del paquete Loom.
-- GPU objetivo: AMD Ryzen AI Max+ 395 «Strix Halo» (gfx1151) mediante `--device=amdgpu://`. No se documentan otras GPU.
-- GPU consumer: no se confirma compatibilidad con GPU NVIDIA ni con GPU AMD discretas; el runtime es específico de ROCm/hrx-system.
-- Opciones de despliegue: `loom-serve` (instalado con `pipx install "hrx-loom[hf]==0.3.0"`) y Lemonade. La tarjeta advierte de que las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servir estos programas todavía: hay que compilar `loom-serve` desde el commit `40c6eb6cf9625d77c28349cc395771493739cc54` de `loom-port` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
-- Opciones de ejecución recomendadas en la tarjeta: `--pool_backing=fixed` (reserva el pool de memoria por adelantado) y `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, consume CPU mientras hay trabajo en vuelo).
-- Latencia y throughput: no disponibles; las mediciones para Strix Halo no se han vuelto a realizar.
+- VRAM estimada: no disponible de forma explicita. Por tamano (4B en Q4_K_M, aproximadamente 2,5-3 GB de pesos) cabe previsiblemente en la memoria unificada de una GPU integrada Strix Halo, aunque la card no publica cifras de consumo.
+- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), unica plataforma mencionada.
+- Compatibilidad con GPU consumer NVIDIA: no disponible; el paquete esta generado para el backend ROCm/hrx-system y no se documenta soporte en otras plataformas.
+- Despliegue: `lemonade pull` (Lemonade) o `loom-serve` mediante `pipx install "hrx-loom[hf]==0.3.0"` y `loom-fetch`. Importante: las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas; es necesario compilar `loom-serve` desde el commit `c78994a957` de `loom-port` con Bazel (`bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`).
+- Opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI): no documentadas para este paquete; el GGUF original podria usarse con llama.cpp, pero no se aportan datos al respecto.
+- Latencia y throughput: no disponibles; la card menciona que las mediciones de rendimiento se hicieron con `completion_spin_ns=4294967295` y `--pool_backing=fixed`, pero no publica valores.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni comparaciones con otros modelos, y no se han encontrado referencias externas al modelo base `Spark-X2.5-4B-Heretic-jp` en la búsqueda web (los resultados obtenidos corresponden a productos homónimos sin relación: Loom de grabación de vídeo y la marca de ropa Loom).
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Spark-X2.5-4B-Heretic-jp-loom (este) | 4B | 40.960 tokens | MIT | Loom (.loom) | Runtime en borrador, solo AMD Strix Halo documentado |
-| Spark-X2.5-4B-Heretic-jp-gguf (base) | 4B | No disponible | MIT | GGUF Q4_K_M | Checkpoint de origen, ejecutable con llama.cpp |
-| Alternativas de 4B | No disponible | No disponible | No disponible | No disponible | Sin datos en la información proporcionada |
+No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria (4B cuantizados para hardware AMD) ni cifras de rendimiento que permitan una comparacion rigurosa. Como referencia estructural, el propio paquete se compara en la card con llama.cpp, pero sin resultados registrados.
 
 ## Limitaciones y advertencias
 
-- Runtime en estado de borrador: las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servir estos programas; es necesario compilar `loom-serve` desde un commit concreto de `loom-port`.
-- Ausencia total de evidencias de corrección: ninguna de las doce puertas (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) tiene ejecución registrada para Strix Halo, por lo que no hay garantía publicada de que la salida coincida con la referencia de llama.cpp.
-- Sin mediciones de rendimiento: no hay latencia ni throughput publicados para este paquete.
-- Concurrencia limitada a una petición simultánea, lo que impide su uso en servicios con varios usuarios concurrentes.
-- Tool calling, razonamiento y muestreo figuran como «no determinado»: no deben asumirse en producción sin verificación previa.
-- Idiomas no declarados en la ficha de Hugging Face; el sufijo `-jp` sugiere japonés, pero no hay confirmación ni evaluación multilingüe.
-- Riesgo de alucinación y sesgos: no hay información específica sobre el modelo base; al tratarse de un modelo de 4B, la precisión en tareas de razonamiento y conocimiento factual será limitada en comparación con modelos de mayor tamaño.
-- Licencia MIT: permite uso comercial y modificación, pero conviene conservar el aviso de copyright y verificar la licencia del checkpoint de origen (`soyaakinohara/Spark-X2.5-4B-Heretic-jp-gguf`), que la tarjeta declara también MIT.
-- Dependencia de hardware muy concreta: la documentación solo cubre AMD Strix Halo (gfx1151); no hay evidencia de funcionamiento en otras GPU.
+- Estado de borrador: el paquete requiere compilar `loom-serve` desde un commit concreto de `loom-port`; las versiones publicadas de hrx-loom 0.3.0 y Lemonade no lo sirven. No es apto para produccion sin ese paso de compilacion.
+- Sin evidencia de correccion: todas las compuertas de correccion (kernel_tests, golden, compare, kl, consistency, agent, sampling, logits, decision) figuran como "not yet re-measured" en Strix Halo; no hay garantia publicada de que la salida coincida con llama.cpp.
+- Tool calling, razonamiento y sampling sin determinar: la card marca estos campos como "not determined", por lo que no se debe asumir soporte de function calling ni de modo thinking.
+- Concurrencia limitada a 1 peticion: no apto para cargas con multiples usuarios simultaneos sin replicar instancias.
+- Idiomas no documentados: no hay lista de idiomas soportados; el sufijo `-jp` sugiere japones, pero no se confirma ni se detalla el nivel de competencia en castellano u otros idiomas.
+- Riesgo de alucinacion y sesgos: no evaluados ni documentados en la informacion disponible.
+- Licencia: el paquete es MIT, pero la licencia y condiciones del checkpoint base `soyaakinohara/Spark-X2.5-4B-Heretic-jp-gguf` no se detallan en la informacion; conviene verificarla antes de uso comercial.
+- Descargas y adopcion minimas (66 descargas, 0 likes en el momento de la consulta), lo que reduce la probabilidad de soporte comunitario.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/loom-draft/soyaakinohara-Spark-X2.5-4B-Heretic-jp-loom
-- Checkpoint base: https://huggingface.co/soyaakinohara/Spark-X2.5-4B-Heretic-jp-gguf (revisión `f01809e`)
-- Repositorio loom-port (commit usado): https://github.com/loom-fun/loom-port/tree/40c6eb6cf9625d77c28349cc395771493739cc54
+- Repositorio en Hugging Face: https://huggingface.co/loom-draft/soyaakinohara-Spark-X2.5-4B-Heretic-jp-loom
+- Modelo base (GGUF): https://huggingface.co/soyaakinohara/Spark-X2.5-4B-Heretic-jp-gguf
 - ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Lemonade (servidor): https://lemonade-server.ai/docs/guide/install/
+- Nota: las busquedas web sobre "Loom" devolvieron resultados de la herramienta de grabacion de pantalla de Loom (loom.com) y de la marca de ropa Loom (loom.fr), no relacionados con este paquete; no se han incluido por no ser relevantes.

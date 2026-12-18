@@ -189,6 +189,12 @@
       "dataset": "JevBench hard",
       "metric": null,
       "value": 0.342
+    },
+    {
+      "task": "General decision",
+      "dataset": "Decision Index 0.3 (public index)",
+      "metric": "Public index, self-reported",
+      "value": 6.51
     }
   ],
   "sources": []

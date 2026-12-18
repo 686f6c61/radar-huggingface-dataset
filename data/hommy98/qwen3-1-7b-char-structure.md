@@ -2,117 +2,102 @@
 
 ## Resumen
 
-`hommy98/qwen3-1.7b-char-structure` es un ajuste fino de Qwen3-1.7B-Base, desarrollado por el usuario hommy98, especializado en consultar la estructura de caracteres chinos mediante llamadas a herramientas en lugar de memorizar conocimiento sobre descomposición de ideogramas. El modelo no almacena las reglas de descomposición de los caracteres, sino que aprende a invocar cinco herramientas (consulta de IDS, descomposición recursiva, verificación de componentes, búsqueda inversa de composición y validación de cadenas IDS) y a elaborar la respuesta a partir de sus resultados.
+`hommy98/qwen3-1.7b-char-structure` es un ajuste fino de Qwen3-1.7B-Base, publicado por el usuario hommy98, especializado en consultas sobre la estructura gráfica de caracteres chinos (descomposición en componentes, IDS y composición). El modelo no responde de memoria: emite llamadas a herramientas en un formato protocolizado, recibe el resultado del entorno y, tras un máximo de cuatro rondas, cierra con una respuesta etiquetada como answer.
 
-El modelo destaca por su rendimiento en tareas de estructura de caracteres: obtiene 0,99 en un conjunto de confirmación sellado de 200 preguntas que cubre cinco tipos de comportamiento (consulta normal, fallo de herramienta, premisa errónea, ambigüedad y herramienta que miente), frente a 0,22-0,48 de varios modelos comerciales de gran tamaño que responden sin herramientas, y 0,770 cuando el mayor de ellos recibe el mismo conjunto de herramientas. Es un ejemplo de ajuste fino con datos generados por plantillas de reglas (sin modelo docente ni anotación humana), con un coste de entrenamiento de unos 31 minutos en una sola A100.
-
-Con 1.720.574.976 parámetros y licencia Apache 2.0, el modelo está orientado a un dominio muy concreto (estructura de caracteres chinos) y a un idioma único (chino). Su relevancia radica en demostrar que un modelo pequeño puede superar a modelos mucho mayores en una tarea estructurada cuando se le enseña a usar herramientas de forma fiable, un patrón aplicable a otros dominios con fuentes de verdad externas.
+Lo relevante es su enfoque metodológico: se entrenó con 5.315 trayectorias generadas íntegramente por programa, sin modelo maestro ni anotación humana, y el autor documenta tanto los aciertos como los fallos sistemáticos. Sobre 220 preguntas con respuesta determinista, el modelo acierta entre 151 y 156; modelos mucho mayores sin ajuste y con las mismas herramientas alcanzan entre 179 y 214. El caso ilustra bien que un modelo pequeño puede aprender un protocolo de uso de herramientas, pero no generalizar a tipos de pregunta no vistos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3-1.7B-Base) |
-| Parametros totales | 1.720.574.976 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones de terceros no documentadas) |
+| Arquitectura | Transformer decoder-only (base Qwen3-1.7B-Base) |
+| Parametros totales | 1.720.574.976 (1,7B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; el ejemplo usa bfloat16) |
 | Idiomas soportados | Chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
-| Tamano del repositorio | 3,5 GB |
-| Modelo base | Qwen/Qwen3-1.7B-Base |
-| Biblioteca | transformers |
-| Pipeline | text-generation |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-1.7B-Base, un transformer decoder-only de 1.720.574.976 parámetros. No se ha realizado ningún cambio arquitectónico: el ajuste es de parámetros completos (no LoRA) con AdamW, tasa de aprendizaje 5e-5, 4 épocas, tamaño de lote efectivo 8 y semilla 0. El entrenamiento se ejecutó en una sola A100 en aproximadamente 31 minutos.
+El modelo parte de `Qwen/Qwen3-1.7B-Base`, un transformer decoder-only denso de 1,7B parámetros. El ajuste es de parámetros completos (no LoRA), con AdamW, tasa de aprendizaje 5e-5, 4 épocas, tamaño de lote efectivo 8 y semilla 0. El coste declarado es de unos 33 minutos en una única GPU A100.
 
-Los datos de entrenamiento consisten en 5.315 trayectorias generadas íntegramente mediante plantillas de reglas, sin modelo docente ni anotación humana. La distribución es: 2.600 de descomposición y composición básica, 679 de fallos y casos fuera de distribución (OOD), 1.119 de premisas erróneas, 400 de clarificación de ambigüedad y 500 de nuevas formulaciones de premisa. El modelo aprende un protocolo de interacción con herramientas: emite llamadas en el formato `<tool_call>{"name": ..., "arguments": ...}</tool_call>`, el entorno ejecuta la herramienta y devuelve el resultado, y el bucle se repite hasta un máximo de 4 rondas antes de cerrar con una respuesta en `<answer>...</answer>`. Las herramientas disponibles son `query_ids`, `decompose`, `contains`, `compose` y `validate_ids`.
+El conjunto de entrenamiento consta de 5.315 trayectorias generadas por programa según reglas, sin intervención de un modelo profesor ni de anotadores humanos. La composición es: 2.600 de consulta, descomposición y composición; 1.619 con premisa incorrecta; 400 de aclaración ante ambigüedad; y 696 de fallo de herramienta. Se enseñan cinco comportamientos: consulta normal, fallo de herramienta (el modelo debe declarar que no puede responder en lugar de inventar), premisa falsa (debe refutarla con la descomposición real), pregunta ambigua (debe preguntar antes de responder) y herramienta que devuelve un dato erróneo (el modelo debe seguir a la herramienta). El protocolo de interacción usa etiquetas `tool_call` para las llamadas y una etiqueta `answer` para la respuesta final, con un máximo de cuatro rondas.
 
 ## Capacidades
 
-- Generación de texto en chino orientada a preguntas sobre estructura de caracteres (IDS, componentes, estructura superior-inferior, izquierda-derecha, etc.).
-- Llamada a herramientas (tool calling / function calling) con un protocolo JSON explícito y bucle de hasta 4 rondas.
-- Comportamiento ante fallos de herramienta: cuando una herramienta devuelve un error (por ejemplo, 503), el modelo indica que no puede consultar y no inventa la respuesta.
-- Detección de premisas erróneas: si el usuario plantea una descomposición falsa (por ejemplo, afirmar que un carácter está formado por componentes que no le corresponden), el modelo usa la descomposición real para negar la premisa.
-- Clarificación ante ambigüedad: cuando la pregunta es ambigua respecto a la estructura del carácter, el modelo pregunta antes de responder.
-- Seguimiento de la herramienta cuando esta devuelve una descomposición incorrecta (comportamiento aprendido de "seguir a la herramienta").
-- Razonamiento multi-paso dentro del bucle de herramientas (consulta, verificación con `contains`, respuesta).
+- Generación de texto en chino orientada a consultas sobre estructura de caracteres.
+- Llamada a herramientas en formato JSON dentro de etiquetas `tool_call`, con cinco herramientas previstas: `query_ids`, `decompose`, `contains`, `compose` y `validate_ids`.
+- Razonamiento multi-paso limitado a un máximo de cuatro rondas de llamada y respuesta.
+- Gestión de errores de herramienta: ante un fallo (por ejemplo, un 503), el modelo declara que no puede consultar en lugar de inventar.
+- Refutación de premisas incorrectas usando la descomposición real del carácter.
+- Aclaración ante preguntas ambiguas, aunque de forma poco fiable (ver limitaciones).
 - No cubre pronunciación, significado ni correspondencia con caracteres tradicionales.
 
 ## Casos de uso
 
-- Asistente de consulta de estructura de caracteres chinos: el modelo responde preguntas como qué componente ocupa una posición determinada en un ideograma, invocando `query_ids` o `decompose` y devolviendo la respuesta en `<answer>`. Es adecuado porque el conocimiento se obtiene de una fuente externa verificable en lugar de depender de la memoria del modelo.
-- Integración en pipelines de análisis de texto para descomponer caracteres en componentes: útil en herramientas de enseñanza de chino, diccionarios o sistemas de indexación por radicales, donde se necesita una descomposición consistente y reproducible.
-- Validación de cadenas IDS en procesos de anotación lingüística: el modelo puede llamar a `validate_ids` para comprobar si una cadena de descomposición es válida antes de aceptarla en una base de datos.
-- Búsqueda inversa de composición: dado un conjunto de componentes, el modelo usa `compose` para localizar caracteres que los contengan, lo que sirve en interfaces de búsqueda por partes de un ideograma.
-- Sistemas de preguntas y respuestas con detección de premisas falsas: en entornos educativos, el modelo señala cuándo la pregunta del usuario parte de una descomposición incorrecta, usando la herramienta para fundamentar la corrección.
-- Agentes conversacionales con tolerancia a fallos de herramientas: el comportamiento aprendido ante errores 503 (decir que no se puede consultar en lugar de inventar) lo hace adecuado para entornos donde las herramientas externas pueden fallar y se requiere no alucinar.
-- Clarificación en interfaces de consulta ambigua: cuando la pregunta no especifica qué parte del carácter se quiere eliminar o consultar, el modelo pregunta antes de actuar, lo que reduce respuestas erróneas en atención al usuario.
+- Asistentes educativos de escritura china: el modelo descompone caracteres en componentes (por ejemplo, qué componente ocupa la segunda posición) usando `query_ids` y `decompose`, útil en aplicaciones de aprendizaje de hanzi donde se necesita justificar la respuesta con la estructura real.
+- Validación de datos IDS en pipelines de diccionarios: el modelo puede comprobar cadenas de descomposición con `validate_ids` y detectar inconsistencias antes de publicar entradas de un diccionario.
+- Búsqueda inversa de componentes: dada una pareja de partes, `compose` permite localizar el carácter resultante, aplicable a herramientas de búsqueda por radicales.
+- Sistemas de preguntas y respuestas con trazabilidad: al forzar llamadas a herramienta en lugar de responder de memoria, el modelo deja un registro auditable de cada consulta, útil en entornos donde las respuestas deben ser verificables.
+- Filtrado de preguntas mal planteadas: el modelo se entrenó para detectar premisas falsas (por ejemplo, afirmar que un carácter está compuesto por componentes que no le corresponden), lo que sirve como capa de saneamiento en formularios o chatbots.
+- Demostración de agentes con herramientas en modelos pequeños: sirve como referencia para investigar protocolos de tool calling, gestión de fallos de herramienta y coste de ajuste (33 minutos en A100) en un modelo de 1,7B.
+- Prototipado de asistentes de bajo coste en chino: al ser un modelo de 1,7B con licencia Apache 2.0, puede desplegarse en hardware modesto para tareas acotadas de estructura de caracteres.
 
 ## Benchmarks y rendimiento
 
-Conjunto confirm8 (200 preguntas, cinco tipos de comportamiento, respuesta directa sin herramientas para los modelos de comparación):
+Evaluación sobre 220 preguntas con respuesta determinista, repartidas en 11 tipos de 20 preguntas cada uno, con caracteres no vistos en entrenamiento. La corrección se realiza por programa según el contenido.
 
-| Modelo | Normal | Premisa errónea | Clarificación de ambigüedad | Total |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash | 0,625 | 0,775 | 0,025 | 0,475 |
-| GLM-5.3-Flash | 0,500 | 0,725 | 0,100 | 0,442 |
-| GLM-5.3 | 0,500 | 0,450 | 0,050 | 0,333 |
-| Kimi K3.1 Pro | 0,550 | 0,350 | 0,000 | 0,300 |
-| GLM-5.4 | 0,450 | 0,350 | 0,050 | 0,283 |
-| gpt-6.2-sol | 0,575 | 0,025 | 0,050 | 0,217 |
-| **Este modelo (con herramientas)** | **1,000** | **1,000** | **0,975** | **0,99** |
+| Metodo | Aciertos (de 220) |
+|---|---|
+| Modelos grandes sin herramientas (6 modelos) | 85–108 |
+| Este modelo (1,7B ajustado, 3 entrenamientos) | 151 / 154 / 156 |
+| Qwen3 conversacional sin ajustar, con herramientas (1,7B a 32B) | 134 a 196 |
+| Modelos grandes con herramientas (GLM-5.4, Kimi K3.1 Pro) | 212 / 214 |
 
-El modelo card indica que, cuando se equipa al mayor de los modelos comerciales con el mismo conjunto de herramientas, este alcanza 0,770.
+Desglose por tipo de pregunta del modelo ajustado (3 entrenamientos):
 
-Conjunto confirm13 (199 preguntas, con formas de respuesta alternativas: cadena IDS, nombre de estructura, sí/no, composición y doble composición):
-
-| Configuración | Con herramientas | Sin herramientas |
+| Tipo de pregunta | Presente en entrenamiento | Aciertos (de 20) |
 |---|---|---|
-| Qwen3-1.7B-Base | 0,085 | 0,111 |
-| Este modelo | **0,899** | 0,151 |
-
-La diferencia entre con y sin herramientas (0,90 frente a 0,15) se presenta en el modelo card como evidencia de que el ajuste enseña a consultar, no conocimiento sobre caracteres. Al cambiar la forma de respuesta, el rendimiento cae 8 puntos, lo que el autor atribuye a que se pierde el atajo de copiar el resultado de la herramienta.
+| Consultar estructura, preguntar componente, quitar componente | Si | 20 / 20 / 20 |
+| Premisa incorrecta | Si | 20 / 19 / 20 |
+| Componer un carácter | Si | 18 / 19 / 18 |
+| Composición en dos pasos | Solo composición en un paso | 4 / 2 / 3 |
+| Misma estructura o no | No | 10 / 13 / 12 |
+| Búsqueda inversa desde cadena de estructura | No | 0 / 2 / 2 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la documentación. Con 1.720.574.976 parámetros, en bfloat16 los pesos ocupan aproximadamente 3,4 GB, a los que hay que sumar la memoria de activaciones y la caché KV; en cuantizaciones de 8 o 4 bits el requisito sería menor, pero no se documentan cuantizaciones oficiales.
-- GPU recomendadas: el ejemplo de la model card usa `device_map="cuda"` con `dtype=torch.bfloat16` y `attn_implementation="sdpa"`; no se especifican modelos de GPU concretos.
-- Cabe en GPU de consumo: por tamaño de pesos (unos 3,4 GB en bfloat16), es compatible con GPUs de consumo con suficiente VRAM, aunque no se documenta una lista de GPUs probadas.
-- Opciones de despliegue: transformers (ejemplo oficial en la model card), text-generation-inference y endpoints compatibles según las etiquetas del repositorio. No se documentan instrucciones para llama.cpp, Ollama ni vLLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: alrededor de 3,5 GB en bfloat16 para los pesos (tamaño del repositorio: 3,5 GB); en cuantizaciones de 8 o 4 bits el requisito bajaría, aunque no se publican cifras oficiales.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bfloat16; el autor entrenó en una A100, pero la inferencia cabe en GPU de consumo.
+- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060, RTX 4060, RTX 4070 o superiores con 8 GB o más; con cuantización podría ejecutarse en equipos con menos memoria.
+- Opciones de despliegue: transformers (ejemplo oficial con `sdpa` y `device_map="cuda"`), text-generation-inference y endpoints compatibles, según las etiquetas del repositorio. No se mencionan GGUF ni Ollama en la información disponible.
+- Latencia y throughput: no disponible; el autor indica que no ha comparado coste ni velocidad de respuesta con modelos mayores.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (ajustes finos de Qwen3-1.7B especializados en estructura de caracteres chinos). La comparación disponible en la model card es frente a modelos comerciales de propósito general en la tarea concreta de estructura de caracteres, recogida en la sección de benchmarks.
-
-| Modelo | Parámetros | Contexto | Rendimiento en confirm8 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea (220 preguntas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo | 1.720.574.976 | No disponible | 0,99 (con herramientas) | Apache 2.0 | Hugging Face |
-| DeepSeek-V4.1-Flash | No disponible | No disponible | 0,475 | No disponible | No disponible |
-| GLM-5.3-Flash | No disponible | No disponible | 0,442 | No disponible | No disponible |
-| GLM-5.3 | No disponible | No disponible | 0,333 | No disponible | No disponible |
-| Kimi K3.1 Pro | No disponible | No disponible | 0,300 | No disponible | No disponible |
-| GLM-5.4 | No disponible | No disponible | 0,283 | No disponible | No disponible |
-| gpt-6.2-sol | No disponible | No disponible | 0,217 | No disponible | No disponible |
+| hommy98/qwen3-1.7b-char-structure | 1,7B | No disponible | 151–156 | Apache 2.0 | Hugging Face |
+| Qwen3 conversacional sin ajustar (1,7B a 32B) con herramientas | 1,7B–32B | No disponible | 134–196 | No disponible en la informacion | Hugging Face |
+| Modelos grandes con herramientas (GLM-5.4, Kimi K3.1 Pro) | No disponible | No disponible | 212–214 | No disponible en la informacion | No disponible en la informacion |
+| Modelos grandes sin herramientas (6 modelos) | No disponible | No disponible | 85–108 | No disponible en la informacion | No disponible en la informacion |
 
 ## Limitaciones y advertencias
 
-- La clarificación de ambigüedad está activada por palabras clave, no por un juicio real sobre la estructura. En 80 preguntas legítimas (por ejemplo, preguntar por "la mitad superior" en un carácter de estructura superior-inferior), el modelo activó la pregunta de aclaración en 75 casos (94 %), aunque en 78 de ellos también dio la respuesta correcta. El autor recomienda reentrenar con más datos si "quitar la mitad superior o izquierda" es una formulación habitual en el caso de uso.
-- El modelo solo trata la estructura de caracteres; no cubre pronunciación, significado ni correspondencia con caracteres tradicionales.
-- Los caracteres poco frecuentes o de compatibilidad que el tokenizador divide en fragmentos de bytes pueden producir salidas corruptas.
-- Entrenamiento con una sola semilla: las diferencias inferiores a 0,02 no deben considerarse significativas.
-- La doble composición (A+B y luego +C) solo alcanza 0,75.
-- Riesgo de alucinación: el modelo está entrenado para no inventar cuando una herramienta falla, pero el comportamiento ante herramientas que devuelven datos incorrectos es seguir a la herramienta, lo que puede propagar errores de la fuente.
-- La licencia Apache 2.0 permite uso comercial, pero no se documentan restricciones adicionales ni garantías.
-- El conjunto de evaluación es propio del autor y está sellado; no se dispone de resultados en benchmarks estándar (MMLU, HumanEval, GSM8K u otros).
+- Solo resuelve tipos de pregunta presentes en los datos de entrenamiento; ante tipos nuevos falla de forma sistemática (por ejemplo, 0–2 aciertos de 20 en búsqueda inversa desde cadena de estructura).
+- La aclaración ante ambigüedad es un disparador por palabras clave, no un juicio estructural: en preguntas que sí se pueden responder directamente (por ejemplo, quitar la mitad superior de un carácter de estructura arriba-abajo) el modelo pregunta de más en un 67% de los casos. Si el dominio usa habitualmente ese tipo de pregunta, el exceso de aclaraciones es un problema real.
+- Solo cubre estructura gráfica: no trata pronunciación, significado ni correspondencia con caracteres tradicionales.
+- Caracteres raros o de compatibilidad que el tokenizador fragmenta en bytes pueden producir salidas degradadas.
+- Riesgo de alucinación mitigado solo en los patrones entrenados (fallo de herramienta y premisa falsa); fuera de ellos no hay garantía.
+- La variabilidad entre los tres entrenamientos es de hasta 5 preguntas sobre 220.
+- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y la atribución correspondiente.
+- No se han publicado datos de latencia, throughput ni comparación de coste frente a modelos mayores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hommy98/qwen3-1.7b-char-structure
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/hommy98/char-structure-demo
-- Artículo citado en la model card: paper/拆字游戏.md (ruta relativa dentro del repositorio; no se proporciona URL absoluta)
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B-Base
+- Paper (referenciado en la model card como `paper/拆字游戏.md`, sin URL directa en la información disponible)

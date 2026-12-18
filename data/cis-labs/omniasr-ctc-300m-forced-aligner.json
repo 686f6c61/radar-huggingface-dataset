@@ -258,8 +258,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "SajayR/omniasr-ctc-300m-forced-aligner",
+  "renamed_at": "2026-12-18T03:29:52.273Z",
   "benchmarks": [],
   "sources": []
 }

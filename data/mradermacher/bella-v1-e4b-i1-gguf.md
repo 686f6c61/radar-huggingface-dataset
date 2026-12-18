@@ -2,91 +2,88 @@
 
 ## Resumen
 
-`mradermacher/bella-v1-e4b-i1-GGUF` es un repositorio de cuantizaciones GGUF, generadas con el método imatrix (importancia ponderada), del modelo base `juiceb0xc0de/bella-v1-e4b`. No se trata de un modelo original, sino de una redistribución optimizada para inferencia local en formatos de baja precisión, publicada por el usuario mradermacher, conocido por producir versiones GGUF de modelos de la comunidad.
+bella-v1-e4b-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base juiceb0xc0de/bella-v1-e4b, un modelo de lenguaje conversacional de aproximadamente 7.500 millones de parametros segun los metadatos del Hub (7.518.069.290). El sufijo "e4b" del nombre sugiere una arquitectura de tipo MoE con unos 4.000 millones de parametros activos, aunque no hay confirmacion oficial en la informacion disponible. El modelo esta etiquetado como conversacional y en ingles.
 
-El modelo base aparentemente tiene aproximadamente 7.518 millones de parámetros según los metadatos del Hub, lo que lo sitúa en la categoría de modelos de ~7-8B. El sufijo "e4b" sugiere una posible arquitectura MoE (expertos), pero no se dispone de información confirmada en la documentación proporcionada. El repositorio incluye un amplio abanico de cuantizaciones, desde IQ1_S hasta Q6_K, lo que permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo hasta estaciones de trabajo.
+El valor practico de este repositorio no reside en el modelo original, sino en el trabajo de cuantizacion: mradermacher publica 25 variantes GGUF con cuantizacion por imatrix (metodo i1), desde IQ1_S de 3,4 GB hasta Q6_K de 6,3 GB, lo que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados. El repositorio acumula 5.374 descargas y ocupa 111,7 GB en total.
 
-La relevancia de este repositorio radica en que facilita el uso local del modelo base sin necesidad de infraestructura de servidor, algo crítico para desarrolladores que quieren evaluar o integrar modelos de la comunidad en entornos con recursos limitados. Sin embargo, la ausencia de model card detallada, licencia explícita y benchmarks publicados limita seriamente su evaluabilidad rigurosa.
+Es relevante ahora porque las cuantizaciones imatrix de baja precision (IQ2, IQ3) permiten desplegar modelos de ~7,5B en GPUs de 8 GB o incluso en CPU con RAM limitada, manteniendo una calidad razonablemente superior a las cuantizaciones estaticas equivalentes. No obstante, la ausencia de model card del modelo base, licencia y datos de entrenamiento limita seriamente su evaluacion para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (sufijo "e4b" sugiere posible MoE, sin confirmar) |
-| Parametros totales | 7.518.069.290 (~7,52B) |
+| Arquitectura | no disponible (el sufijo "e4b" sugiere MoE con ~4B activos, sin confirmar) |
+| Parametros totales | 7.518.069.290 (~7,5B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | GGUF i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, Q2_K_S, Q2_K, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; mas archivo imatrix |
+| Idiomas soportados | ingles (segun metadatos de la model card) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones imatrix) |
+| Formato de pesos | GGUF (cuantizaciones del base en formato transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura del modelo base `juiceb0xc0de/bella-v1-e4b`. Los metadatos del Hub indican 7.518.069.290 parámetros totales, lo que encaja con un transformer de escala ~7-8B, posiblemente con arquitectura MoE dado el sufijo "e4b", pero esto no está confirmado en la documentación proporcionada.
+No se dispone de informacion sobre la arquitectura del modelo base juiceb0xc0de/bella-v1-e4b: la model card del repositorio de cuantizacion no la describe, y no se ha proporcionado documentacion adicional. Los metadatos del Hub indican 7.518.069.290 parametros totales y la etiqueta "conversational", lo que apunta a un modelo ajustado para dialogo. El sufijo "e4b" es consistente con una arquitectura MoE de ~4B parametros activos, pero es una inferencia no verificada.
 
-El repositorio en sí es un conjunto de cuantizaciones generadas con el método imatrix (importance matrix), que pondera los tensores según su importancia para reducir la pérdida de calidad en cuantizaciones agresivas. El proceso de conversión parte de pesos en formato Hugging Face (`convert_type: hf`) y produce archivos GGUF compatibles con llama.cpp y derivados. No hay información sobre datos de entrenamiento, tokens procesados, técnicas de alineación (RLHF, DPO) ni innovaciones técnicas del modelo base.
+Tampoco hay datos sobre el dataset de entrenamiento, numero de tokens, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas. La unica informacion tecnica concreta es el proceso de cuantizacion: mradermacher aplica cuantizacion ponderada por imatrix (i1) sobre el modelo convertido a GGUF, un metodo que calibra la importancia de cada tensor con un dataset de calibracion para reducir el error de cuantizacion frente a las cuantizaciones estaticas. El repositorio incluye el archivo imatrix (0,1 GB) para que terceros generen sus propias cuantizaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional (el tag `conversational` está presente en el repositorio).
-- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere que puede servirse mediante APIs compatibles con OpenAI.
-- Capacidades multilingües: no disponibles.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
-- Razonamiento, código y matemáticas: no disponible (sin benchmarks ni documentación).
+- Generacion de texto conversacional en ingles, segun la etiqueta "conversational" del modelo.
+- No hay informacion sobre capacidades de razonamiento, codigo o matematicas.
+- No hay informacion sobre soporte de tool calling o function calling.
+- No hay informacion sobre capacidades de agentes o razonamiento multi-paso.
+- Multilingue: no disponible; solo se declara ingles.
+- No hay informacion sobre modo de pensamiento, vision, audio u otras capacidades especiales.
 
 ## Casos de uso
 
-- Evaluación local de modelos de la comunidad: el repositorio permite descargar cuantizaciones ligeras (Q4_K_M, IQ4_XS) y probar el modelo en una GPU de consumo sin necesidad de infraestructura de servidor, útil para desarrolladores que quieren comparar modelos antes de comprometerse con uno.
-- Prototipado de chatbots conversacionales: el tag `conversational` indica que el modelo está orientado a diálogo; puede integrarse en prototipos con llama.cpp u Ollama para validar flujos conversacionales antes de pasar a modelos más grandes.
-- Despliegue en entornos con VRAM limitada: las cuantizaciones IQ1_S, IQ2_XXS o Q2_K permiten ejecutar el modelo en GPUs con 4-6 GB de VRAM, aunque con pérdida de calidad significativa, lo que puede servir para pruebas de concepto o entornos educativos.
-- Inferencia en CPU: los formatos GGUF son compatibles con llama.cpp, lo que permite ejecutar el modelo en CPU con cuantizaciones bajas (Q4_0, Q4_1) para entornos sin GPU.
-- Servicio de API local compatible con OpenAI: el tag `endpoints_compatible` sugiere que puede exponerse mediante servidores como llama.cpp server o vLLM con adaptador GGUF, integrándose en pipelines existentes que esperan una API OpenAI-like.
-- Experimentación con cuantización imatrix: el repositorio incluye múltiples variantes (IQ1 a Q6) generadas con importance matrix, lo que permite estudiar el impacto de la cuantización en la calidad de salida comparando variantes sobre el mismo modelo base.
-- Fine-tuning posterior sobre GGUF: aunque no es el flujo habitual, algunas herramientas permiten adaptar modelos cuantizados; el repositorio ofrece puntos de partida en distintos niveles de precisión.
+- Chat local en hardware de consumo: con las variantes Q4_K_M (5,4 GB) o IQ4_XS (5,2 GB) el modelo cabe en GPUs de 8 GB y permite ejecutar un asistente conversacional en ingles sin conexion mediante llama.cpp u Ollama.
+- Prototipado rapido de aplicaciones conversacionales: las cuantizaciones IQ3_S o Q3_K_M (~4,8-5,0 GB) permiten levantar un endpoint de chat en portatiles con GPU de 6-8 GB para validar prompts y flujos antes de pasar a un modelo mayor.
+- Despliegue en CPU con RAM limitada: las variantes IQ2_M (3,9 GB) o IQ3_XXS (4,1 GB) permiten inferencia en equipos sin GPU dedicada, utiles para demos offline o entornos aislados.
+- Generacion de cuantizaciones propias: el archivo imatrix incluido (0,1 GB) permite a desarrolladores crear sus propias cuantizaciones GGUF calibradas con llama.cpp, ajustando el equilibrio tamano/calidad a su hardware.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 25 variantes del mismo modelo, lo que permite medir el impacto de la precision (de IQ1_S a Q6_K) en perplejidad y calidad de salida para un modelo de ~7,5B.
+- Integracion en pipelines de inferencia local: al ser GGUF compatible con llama.cpp, Ollama y servidores compatibles con endpoints, puede integrarse en herramientas de escritorio o scripts de automatizacion que requieran un modelo conversacional ligero en ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización y parámetros ~7,5B):
-  - Q6_K: ~6,5-7 GB de VRAM.
-  - Q5_K_M: ~5,5-6 GB.
-  - Q4_K_M: ~4,5-5 GB.
-  - Q4_0 / Q4_1: ~4-4,5 GB.
-  - Q3_K_M: ~3,5-4 GB.
-  - IQ2_XXS / Q2_K: ~2,5-3 GB.
-  - IQ1_S: ~2 GB (calidad muy degradada).
-- GPU recomendadas:
-  - Consumer: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 (cualquier cuantización Q4-Q6).
-  - Profesional: A100 40/80 GB, H100 (sobredimensionadas para este tamaño; útiles para batch grande).
-  - GPUs con 6-8 GB (RTX 2060, GTX 1660 Ti): cuantizaciones Q3-Q4.
-- Cabe en consumer GPU: sí, en la mayoría de GPUs con 6 GB o más usando Q4_K_M; en GPUs de 4 GB con Q2_K o IQ3.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, llama-cpp-python, servidores compatibles con GGUF (llama.cpp server). vLLM y TGI no soportan GGUF de forma nativa en la mayoría de versiones, por lo que requerirían conversión a safetensors.
-- Latencia y throughput estimados: no disponibles (dependen del hardware y la cuantización; sin datos publicados).
+- VRAM estimada para inferencia (tamano del archivo GGUF mas overhead de contexto): IQ1_S ~3,4 GB; IQ2_M ~3,9 GB; IQ3_S ~4,8 GB; IQ4_XS ~5,2 GB; Q4_K_M ~5,4 GB; Q5_K_M ~5,9 GB; Q6_K ~6,3 GB. Anadir aproximadamente 1-2 GB para la cache KV segun longitud de contexto.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para las variantes Q4-Q6; GPUs de 8 GB (RTX 3060 Ti, RTX 4060) para IQ3/IQ4 con contexto moderado.
+- Cabe en GPU de consumo: si, en todas las variantes hasta Q6_K en GPUs de 8 GB o superiores; las variantes IQ2/IQ3 caben incluso en GPUs de 6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores GGUF compatibles con endpoints; el modelo base en transformers puede servirse con vLLM o TGI, pero las cuantizaciones GGUF requieren runtimes GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de información sobre el modelo base (arquitectura, licencia, benchmarks) impide establecer una comparativa rigurosa con alternativas de la misma categoría (por ejemplo, Llama 3.1 8B, Mistral 7B, Qwen2.5 7B). El repositorio es una redistribución GGUF de un modelo de la comunidad sin documentación pública suficiente para compararlo.
+No se dispone de datos de rendimiento del modelo base ni de modelos comparables verificados en la informacion proporcionada, por lo que no es posible establecer una comparativa rigurosa.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| bella-v1-e4b-i1-GGUF | ~7,5B totales | no disponible | no disponible | GGUF (25 cuantizaciones) |
+| Modelos comparables de ~7-8B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible consultar la licencia del modelo base `juiceb0xc0de/bella-v1-e4b` antes de cualquier uso en producción.
-- Model card inexistente o mínima: no hay información sobre datos de entrenamiento, sesgos, idiomas ni capacidades verificadas.
-- Riesgo de alucinación: desconocido; sin benchmarks ni evaluaciones publicadas.
-- Cuantizaciones agresivas (IQ1_S, IQ2_XXS, Q2_K) degradan significativamente la calidad; no se recomiendan para producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
-- Sin información sobre longitud de contexto: no se puede planificar su uso en tareas que requieran ventanas largas.
-- El sufijo "e4b" sugiere MoE, pero no está confirmado; si lo fuera, el rendimiento real podría diferir del esperado para un modelo denso de 7,5B.
-- Fecha de creación futura (2026-12-14) en los metadatos: posible inconsistencia o error de registro; conviene verificar la integridad del repositorio.
-- No hay garantía de que las cuantizaciones hayan sido validadas con pruebas de perplejidad o benchmarks; el método imatrix reduce la pérdida, pero no la elimina.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es un riesgo critico para produccion.
+- Model card del modelo base no disponible: se desconoce la arquitectura exacta, el dataset de entrenamiento y los sesgos conocidos.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta verificado.
+- Riesgo de alucinacion: no evaluado; al no haber benchmarks ni evaluaciones publicadas, no hay evidencia de fiabilidad.
+- Las cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" y "mostly desperate".
+- El repositorio ocupa 111,7 GB; descargar todas las variantes no es practico, conviene seleccionar una o dos.
+- No hay informacion sobre soporte de tool calling, agentes o contexto largo, lo que limita su uso en aplicaciones agenticas.
+- El modelo base tiene 0 likes y no hay senales de mantenimiento o comunidad; el soporte a largo plazo es incierto.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/bella-v1-e4b-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/bella-v1-e4b-i1-GGUF
 - Modelo base: https://huggingface.co/juiceb0xc0de/bella-v1-e4b
-- Perfil del autor: https://huggingface.co/mradermacher
+- Cuantizaciones estaticas del mismo modelo: https://huggingface.co/mradermacher/bella-v1-e4b-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#bella-v1-e4b-i1-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

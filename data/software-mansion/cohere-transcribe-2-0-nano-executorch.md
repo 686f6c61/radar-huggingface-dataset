@@ -2,102 +2,87 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 nano en formato ExecuTorch es la exportación del modelo de reconocimiento automático del habla (ASR) `cohere-transcribe-2.0-nano` de CohereLabs, publicada por Software Mansion para su uso en dispositivos mediante la librería React Native ExecuTorch. El repositorio contiene un programa `.pte` cuantizado (8da4w/8da8w) de 307 MiB junto con los tokenizadores necesarios, pensado para ejecutarse en el runtime de ExecuTorch v1.6.0 sin depender de servidores externos.
+Cohere Transcribe 2.0 nano es un modelo de reconocimiento automatico del habla (ASR) desarrollado por CohereLabs, aqui distribuido en formato ExecuTorch por Software Mansion para su ejecucion en dispositivo (on-device) a traves de la libreria React Native ExecuTorch. El modelo base es `CohereLabs/cohere-transcribe-2.0-nano`, y esta exportacion proporciona programas `.pte` listos para ejecutarse en moviles, con variantes para distintos backends de aceleracion (XNNPACK, Vulkan, QNN y MLX).
 
-El modelo resuelve transcripción de voz multilingüe en 14 idiomas (árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino) con soporte de marcas de tiempo a nivel de palabra mediante el método `align`. Su relevancia actual radica en que permite ASR de calidad cercana a fp32 en móviles y dispositivos de borde, con una huella de disco de unos 300 MiB y procesamiento de hasta 35 segundos de audio por pasada.
+La relevancia de esta ficha radica en que ofrece una alternativa cuantizada (8da4w, a16w4 y 4-bit weights) de un modelo ASR multilingue de 14 idiomas que cabe en ~300 MiB por fichero, permitiendo transcripcion en tiempo real en dispositivos sin GPU dedicada. El modelo procesa hasta 35 segundos de audio por pasada y expone dos metodos (`encode` y `decode`), donde `encode` devuelve tambien las salidas de las cabezas de alineamiento para generar timestamps a nivel de palabra.
 
-La información disponible no detalla la arquitectura interna ni el número de parámetros del modelo base; esta ficha se limita a los datos publicados en la model card y en los metadatos del repositorio.
+No se dispone de informacion sobre arquitectura interna, numero de parametros totales ni datos de entrenamiento en la informacion proporcionada; la ficha refleja unicamente los datos disponibles en el repositorio y la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ASR base CohereLabs/cohere-transcribe-2.0-nano; exportado a ExecuTorch con métodos `encode`, `decode` y `align`) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 35 s por pasada) |
-| Tipos de cuantizacion | 8da4w (grupo 32) en lineales generales; 8da8w en decoder, projector y cabeza de salida |
+| Arquitectura | No disponible (modelo base ASR de CohereLabs; exportado a ExecuTorch) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (ventana de audio: 35 s por pasada) |
+| Tipos de cuantizacion | 8da4w (XNNPACK, Vulkan); a16w4 (QNN); 4-bit weights fp16 (MLX) |
 | Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ExecuTorch `.pte` (runtime v1.6.0), backend xnnpack; tokenizadores en JSON |
-| Tamano del repositorio | 0,3 GB (programa `.pte` de 307 MiB) |
-| Backend de ejecucion | XNNPACK |
-| Libreria | executorch / react-native-executorch |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ExecuTorch `.pte` (programas compilados); tokenizadores JSON |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base `CohereLabs/cohere-transcribe-2.0-nano`, ni el volumen o composición de los datos de entrenamiento, ni si se aplicaron técnicas de ajuste como RLHF o DPO. Lo que sí se documenta es la exportación: un único programa ExecuTorch con tres métodos (`encode`, `decode` y `align`) que cubren la codificación del audio, la decodificación del texto y la alineación para marcas de tiempo por palabra.
+No se ha publicado en la informacion disponible la arquitectura interna del modelo base (tipo de encoder/decoder, atencion, numero de capas o dimensiones). Lo que si se detalla es la estructura de la exportacion a ExecuTorch: cada variante `.pte` expone dos metodos, `encode` (que tambien devuelve las salidas de las cabezas de alineamiento para timestamps de palabra) y `decode`. La variante XNNPACK emplea cuantizacion 8da4w con el decoder, projector y cabeza de salida en 8da8w y el resto de lineales en 8da4w (grupo 32). Las variantes QNN usan activaciones de 16 bits y pesos de 4 bits, y las variantes MLX usan fp16 con pesos de 4 bits.
 
-La cuantización aplicada es mixta: los lineales generales usan 8da4w con grupo 32, mientras que el decoder, el projector y la cabeza de salida se mantienen en 8da8w para preservar precisión en las partes más sensibles. Según la tabla publicada, esta configuración iguala o mejora ligeramente al modelo fp32 en WER (CER para coreano y japonés) en varios idiomas, con una degradación mínima en coreano (5,1 fp32 frente a 5,6 cuantizado). El tokenizador de alineación (`alignment_tokenizer.json`) es necesario únicamente para generar marcas de tiempo.
+No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset, ni si se aplico RLHF/DPO. El exportador utilizado esta disponible en el repositorio `executorch-export-recipes` de software-mansion-labs.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en 14 idiomas: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino.
-- Transcripción con idioma especificado (la evaluación se realizó con el idioma dado, en modo limpio).
-- Generación de marcas de tiempo a nivel de palabra mediante el método `align` y el tokenizador de alineación.
-- Procesamiento de hasta 35 segundos de audio por pasada.
-- Ejecución en dispositivo (on-device) mediante ExecuTorch y React Native ExecuTorch, sin conexión a red.
-- Tres métodos expuestos en un único programa: `encode`, `decode` y `align`.
-- No se documentan capacidades de traducción, diarización de hablantes, tool calling ni razonamiento multi-paso.
+- Reconocimiento automatico del habla (ASR) multilingue en 14 idiomas: arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino.
+- Transcripcion de audio de hasta 35 segundos por pasada.
+- Generacion de timestamps a nivel de palabra mediante las cabezas de alineamiento devueltas por `encode` (requiere `alignment_tokenizer.json`).
+- Ejecucion on-device en dispositivos moviles mediante React Native ExecuTorch.
+- Soporte de multiples backends de aceleracion: XNNPACK (CPU), Vulkan (encoder en GPU), QNN (Hexagon NPU, arquitecturas v73, v75, v79, v81) y MLX (encoder en Apple Silicon).
+- No se indica soporte de tool calling, agentes, vision ni audio mas alla de la transcripcion.
 
 ## Casos de uso
 
-- Transcripción de notas de voz en aplicaciones móviles: el programa `.pte` de 307 MiB se integra en React Native ExecuTorch y permite transcribir grabaciones de hasta 35 s por pasada directamente en el dispositivo, sin enviar audio a servidores, lo que reduce latencia y cumple requisitos de privacidad.
-- Subtitulado con marcas de tiempo: usando el método `align` junto con `alignment_tokenizer.json` se obtienen timestamps por palabra, adecuados para generar subtítulos sincronizados en apps de edición de vídeo o reproductores.
-- Asistentes de voz offline: en entornos sin conectividad (aulas, vehículos, zonas rurales), el modelo transcribe comandos o dictado en cualquiera de los 14 idiomas soportados en el propio terminal.
-- Actas y resúmenes de reuniones en el borde: dividiendo el audio en segmentos de hasta 35 s y encadenando pasadas, se puede transcribir una reunión localmente en un portátil o móvil de gama alta antes de pasar el texto a un LLM.
-- Accesibilidad para personas con discapacidad auditiva: transcripción en tiempo casi real de conversaciones presenciales en aplicaciones de asistencia, con la ventaja de no requerir conexión.
-- Procesamiento por lotes de archivos de audio en dispositivos de borde: en kioscos, grabadoras o dispositivos IoT con NPU/CPU capaces de ejecutar XNNPACK, se puede transcribir audio almacenado localmente en varios idiomas sin infraestructura cloud.
-- Evaluación de calidad de audio o centros de contacto: transcripción de llamadas cortas en varios idiomas para análisis posterior, con marcas de tiempo que facilitan la localización de fragmentos.
+- Transcripcion de notas de voz en aplicaciones moviles: el modelo cabe en ~300 MiB y se ejecuta on-device con XNNPACK, permitiendo transcribir grabaciones de hasta 35 s sin enviar audio a la nube y preservando la privacidad.
+- Subtitulado y generacion de transcripciones con marcas de tiempo: usando `encode` con las cabezas de alineamiento y `alignment_tokenizer.json` se obtienen timestamps por palabra, utiles para subtitulos o indexacion de audio.
+- Asistentes de voz offline en Android de gama alta: la variante QNN a16w4 aprovecha el NPU Hexagon (v73/v75/v79/v81) para reducir consumo energetico y latencia en tareas de dictado.
+- Aplicaciones iOS/macOS con aceleracion MLX: la variante MLX 4w ejecuta el encoder en Apple Silicon con pesos de 4 bits, adecuada para apps nativas que requieren transcripcion local.
+- Procesamiento por lotes de audio corto en servidores edge: las variantes Vulkan o XNNPACK permiten desplegar transcripcion multilingue en dispositivos sin GPU dedicada, con throughput adecuado para colas de audio de hasta 35 s.
+- Accesibilidad y dictado multilingue: soporte de 14 idiomas con una unica exportacion, util para apps de accesibilidad que necesitan cambiar de idioma sin descargar modelos adicionales.
 
 ## Benchmarks y rendimiento
 
-La model card publica WER (CER para coreano y japonés) con idioma conocido y modo limpio, comparando fp32 frente al archivo cuantizado:
+Datos de WER (CER para ko/ja) con greedy decoding, idioma conocido y modo limpio, segun la model card:
 
-| Idioma | fp32 | Este archivo (8da4w/8da8w) |
-|---|---|---|
-| en | 11,3 | 11,1 |
-| fr | 6,6 | 6,3 |
-| de | 8,4 | 8,4 |
-| ko (CER) | 5,1 | 5,6 |
-| ja (CER) | 4,2 | 4,2 |
+| Precision | en | fr | de | ko | ja |
+|---|---|---|---|---|---|
+| fp32 | 11.3 | 6.6 | 8.4 | 5.1 | 4.2 |
+| Fichero XNNPACK | 11.1 | 6.3 | 8.4 | 5.6 | 4.2 |
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU, HumanEval o GSM8K, no aplicables a un modelo ASR) en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo es exclusivamente ASR.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: no disponible de forma explícita; el programa `.pte` ocupa 307 MiB en disco, por lo que se espera un consumo de memoria del mismo orden más los buffers de activación de XNNPACK.
-- GPU recomendadas: no se especifican; el backend publicado es XNNPACK, orientado a CPU y aceleradores de borde en móviles y dispositivos embebidos.
-- Cabe en GPU de consumo: no disponible; el diseño apunta a ejecución en dispositivo (móvil, tablet, portátil) más que a GPU de escritorio.
-- Opciones de despliegue: runtime ExecuTorch v1.6.0 (no hay garantía de compatibilidad hacia adelante con versiones anteriores) y React Native ExecuTorch mediante la constante de modelo del registro de la librería. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada; solo se indica que cada pasada procesa hasta 35 s de audio.
+- VRAM/RAM estimada para inferencia: los ficheros `.pte` ocupan entre ~301 MiB (MLX) y ~343 MiB (Vulkan); el repo completo pesa 2.7 GB. El consumo en ejecucion depende del backend y del runtime ExecuTorch, pero el modelo esta disenado para caber en memoria de moviles.
+- GPU recomendadas: no aplica GPU de escritorio; los backends objetivo son CPU (XNNPACK), GPU movil via Vulkan, NPU Hexagon (QNN v73/v75/v79/v81) y Apple Silicon (MLX).
+- Cabe en GPU consumer: no es el objetivo; el modelo esta pensado para ejecucion on-device en moviles y portatiles Apple.
+- Opciones de despliegue: React Native ExecuTorch (runtime ExecuTorch v1.6.0); tambien puede cargarse en un runtime ExecuTorch propio siguiendo la nota de compatibilidad del repositorio de PyTorch.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Nota importante: los ficheros se publican para ExecuTorch v1.6.0 y no hay garantia de compatibilidad hacia adelante con runtimes anteriores.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada (ni parámetros, ni benchmarks de alternativas ASR como Whisper o similares). La comparativa queda, por tanto, como no disponible.
-
-| Modelo | Parametros | Contexto / audio por pasada | Licencia | Formato |
-|---|---|---|---|---|
-| Cohere Transcribe 2.0 nano (ExecuTorch) | no disponible | 35 s por pasada | Apache 2.0 | `.pte` (ExecuTorch) |
-| Alternativas ASR | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas concretas (parametros, contexto, rendimiento, licencia y disponibilidad de otros modelos ASR). Se indica expresamente "no disponible".
 
 ## Limitaciones y advertencias
 
-- La evaluación publicada asume el idioma conocido y modo limpio; el rendimiento en detección automática de idioma o audio ruidoso no está documentado.
-- El coreano muestra una degradación de WER/CER al cuantizar (5,1 a 5,6), mayor que en el resto de idiomas evaluados.
-- La ventana de audio es de 35 s por pasada; audios más largos requieren segmentación y ensamblado manual de transcripciones y marcas de tiempo.
-- Compatibilidad estricta con ExecuTorch v1.6.0: versiones anteriores del runtime pueden fallar al cargar el `.pte`, y no hay garantía de compatibilidad hacia adelante.
-- No se documentan sesgos, pero al tratarse de un modelo ASR multilingüe es esperable variabilidad según acento, dialecto y calidad de micrófono; no hay datos publicados al respecto.
-- Riesgo de alucinación en transcripciones con audio muy ruidoso o silencios largos: no se documentan mecanismos específicos de mitigación.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base `CohereLabs/cohere-transcribe-2.0-nano` por si añade restricciones adicionales.
-- El tokenizador de alineación es imprescindible para `align`; sin él no se pueden generar marcas de tiempo por palabra.
-- No se especifican requisitos mínimos de memoria ni de CPU/NPU para móviles, por lo que el rendimiento real en dispositivo debe validarse empíricamente.
+- No se dispone de informacion sobre sesgos del modelo base ni sobre su comportamiento en dominios especificos (acentos, ruido, audio de baja calidad).
+- Riesgo de alucinacion en transcripciones: no se documenta en la model card; el WER de referencia (11.3 en ingles en fp32) indica errores no despreciables en condiciones limpias.
+- Ventana de audio limitada a 35 segundos por pasada; audios mas largos requieren segmentacion manual.
+- Los ficheros QNN son especificos por arquitectura Hexagon y no existe variante para v69.
+- Compatibilidad restringida a ExecuTorch v1.6.0; runtimes anteriores pueden fallar al cargar los `.pte`.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base `CohereLabs/cohere-transcribe-2.0-nano` por si impone restricciones adicionales.
+- El modelo es exclusivamente ASR; no soporta generacion de texto, razonamiento, codigo ni vision.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/software-mansion/cohere-transcribe-2.0-nano-ExecuTorch
+- Hugging Face: https://huggingface.co/software-mansion/cohere-transcribe-2.0-nano-ExecuTorch
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
 - React Native ExecuTorch (npm): https://www.npmjs.com/package/react-native-executorch
-- Documentación de descarga de modelos: https://docs.swmansion.com/react-native-executorch/docs/fundamentals/downloading-models
+- Documentacion de descarga de modelos: https://docs.swmansion.com/react-native-executorch/docs/fundamentals/downloading-models
 - Nota de compatibilidad de ExecuTorch: https://github.com/pytorch/executorch/blob/main/runtime/COMPATIBILITY.md
-- Recetas de exportación: https://github.com/software-mansion-labs/executorch-export-recipes/tree/main/exporter_models/cohere_transcribe
+- Exportador (executorch-export-recipes): https://github.com/software-mansion-labs/executorch-export-recipes/tree/main/exporter_models/cohere_transcribe

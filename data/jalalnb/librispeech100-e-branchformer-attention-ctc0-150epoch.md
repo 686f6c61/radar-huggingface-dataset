@@ -2,89 +2,94 @@
 
 ## Resumen
 
-El modelo `jalalnb/librispeech100-e-branchformer-attention-ctc0-150epoch` es un checkpoint de investigación de reconocimiento automático del habla (ASR) entrenado desde cero con ESPnet sobre el subconjunto `train-clean-100` de LibriSpeech. Lo desarrolla el usuario de Hugging Face `jalalnb` y emplea un encoder E-Branchformer junto con un decoder de atención, sin peso CTC auxiliar (CTC weight = 0.0), a diferencia del modelo de referencia `pyf98/librispeech_100_e_branchformer`, que utiliza un peso CTC de 0.3.
+`jalalnb/librispeech100-e-branchformer-attention-ctc0-150epoch` es un checkpoint de investigación de reconocimiento automático del habla (ASR) entrenado desde cero con la herramienta ESPnet. Lo desarrolla el usuario de Hugging Face jalalnb y emplea un encoder E-Branchformer junto con un decoder de atención pura sobre el subconjunto LibriSpeech train-clean-100, durante 150 épocas. La particularidad del experimento es que el peso de la pérdida CTC auxiliar se fijó en 0.0, de modo que el modelo se entrena únicamente con el objetivo de atención.
 
-El objetivo del checkpoint es servir como encoder congelado para tareas posteriores de investigación (downstream probing) y para comparar el efecto de eliminar la rama CTC frente al modelo híbrido de referencia. El entrenamiento se realizó durante 150 épocas con una única RTX 5090 en precisión mixta, y el checkpoint final (`epoch_150.pth`) alcanzó un 87.4 % de precisión de token en validación (métrica teacher-forced). No es un modelo de Transformers ni está pensado para uso en producción: el WER decodificado de forma independiente no ha sido establecido.
+No es un modelo de lenguaje ni un modelo de pesos en formato Transformers: se trata de pesos completos de un sistema ASR de ESPnet (encoder, decoder y tokenizador), orientados a investigación y a la extracción de características de audio mediante el encoder congelado. El encoder produce representaciones de 256 dimensiones a partir de audio mono a 16 kHz. El repositorio ocupa 0.3 GB y tiene un uso muy reducido (30 descargas, 0 likes), lo que refleja su carácter experimental.
+
+Su relevancia es acotada: sirve como referencia reproducible para estudiar el efecto de eliminar el término CTC en arquitecturas E-Branchformer con decoder de atención, y como encoder de características para tareas posteriores (downstream probing), que el autor indica que aún no se han evaluado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | E-Branchformer (encoder) + decoder de atención, framework ESPnet |
+| Arquitectura | E-Branchformer (encoder) + decoder de atencion (ESPnet ASR) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de audio mono a 16 kHz; features de 256 dimensiones por frame) |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch `.pth`, sin versiones GGUF ni safetensors) |
-| Idiomas soportados | ingles (en) |
-| Licencia | no disponible (el autor remite a la licencia del modelo de referencia `pyf98/librispeech_100_e_branchformer`) |
-| Formato de pesos | PyTorch serialization (`.pth`); tamano del repo 0.3 GB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; ventana dependiente del segmento de entrada) |
+| Tipos de cuantizacion | no disponible (pesos PyTorch en precision mixta durante entrenamiento) |
+| Idiomas soportados | en (ingles) |
+| Licencia | no disponible |
+| Formato de pesos | PyTorch (.pth), serializacion de ESPnet |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura E-Branchformer de ESPnet, un encoder híbrido que combina atención global con convoluciones locales y branching, acoplado a un decoder de atención. A diferencia del modelo de referencia, el peso de la pérdida CTC es 0.0, por lo que el entrenamiento es puramente seq2seq con atención. Se entrenó desde cero sobre LibriSpeech `train-clean-100` durante 150 épocas con semilla 2022, optimizador Adam (lr 0.0005, betas [0.9, 0.98], epsilon 1e-9, weight decay 1e-6), warmup de 10.000 pasos, acumulación de gradiente de 8, batch bins de 8.000.000, precisión mixta y una sola RTX 5090. Los datos se pre-tokenizaron en manifiestos FLAC con speed perturbation.
+El modelo sigue el esquema de ESPnet para ASR: un encoder E-Branchformer, que combina bloques de atención con ramas convolucionales y de atención en paralelo, y un decoder autorregresivo basado en atención. La dimensión de las características de salida del encoder es 256, según el helper de carga incluido en el repositorio. El entrenamiento se realizó desde cero sobre LibriSpeech train-clean-100 durante 150 épocas, con semilla 2022, usando una única GPU RTX 5090, precisión mixta, manifiestos FLAC pre-tokenizados y speed perturbation como aumentación de datos.
 
-El autor advierte explícitamente que, al haberse modificado varios hiperparámetros respecto al híbrido de referencia (objetivo, optimizador, filtros de duración, batch), las comparaciones entre ambos modelos no aíslan el efecto de eliminar CTC. El checkpoint final (`epoch_150.pth`) reporta 87.4 % de precisión de token en validación y 8.9 % de CER en entrenamiento, ambas métricas teacher-forced y no equivalentes a una evaluación ASR independiente. El mejor checkpoint por precisión de token en validación fue `best_epoch_142.pth`.
+Los hiperparámetros difieren del modelo de referencia `pyf98/librispeech_100_e_branchformer` (que usa un peso CTC auxiliar de 0.3): Adam con learning rate 0.0005, betas [0.9, 0.98], epsilon 1e-9, weight decay 1e-6, warmup de 10.000 pasos, acumulación de gradientes de 8, batch bins de 8.000.000 y máximo de 150 épocas. El peso CTC de este run es 0.0, por lo que el objetivo es puramente de atención. El autor advierte que, al haber cambiado varias configuraciones, las comparaciones con el modelo híbrido de referencia no aíslan el efecto de eliminar CTC. La validación usó filtro por duración y batch size 1. Se incluyen `training_config.yaml`, `config_changes.json` y `duration_filter_report.json` con los detalles.
 
 ## Capacidades
 
-- Codificación de audio de habla (speech encoder): extrae features de 256 dimensiones por frame con sus longitudes válidas mediante `model.encode`, que incluye frontend y normalización.
-- Reconocimiento automático del habla en inglés (pipeline `automatic-speech-recognition`), con decoder de atención para transcripción.
-- Entrada restringida a audio mono a 16 kHz.
-- Uso como encoder congelado para downstream probing (no evaluado todavía según el autor).
-- No soporta tool calling, agentes, visión, audio multimodal ni modo de razonamiento extendido.
-- Multilingüe: no; únicamente inglés.
+- Reconocimiento automático del habla en inglés sobre audio mono a 16 kHz.
+- Extracción de características de audio con el encoder congelado mediante `model.encode`, que incluye frontend, normalización y encoder, devolviendo features de dimensión 256 y sus longitudes válidas.
+- Decodificación autorregresiva con decoder de atención (sin rama CTC activa en el objetivo de entrenamiento).
+- No soporta tool calling, function calling ni uso como agente: es un modelo ASR, no un modelo generativo de propósito general.
+- Capacidad multilingüe: no; solo inglés.
+- No dispone de modo de razonamiento, visión ni audio generativo.
 
 ## Casos de uso
 
-- Investigación en arquitecturas E-Branchformer: comparar el efecto de eliminar la pérdida CTC frente al modelo híbrido de referencia `pyf98/librispeech_100_e_branchformer`, usando el mismo dataset y semilla.
-- Downstream probing de representaciones de habla: cargar el encoder congelado con `load_frozen_encoder` y extraer features de 256 dimensiones para entrenar clasificadores de tareas auxiliares (por ejemplo, identificación de hablante o emoción), aunque el autor indica que esta evaluación aún no se ha realizado.
-- Reproducción de experimentos ASR: reentrenar o continuar el entrenamiento con los ficheros `training_config.yaml`, `config_changes.json` y `duration_filter_report.json` incluidos en el repo.
-- Estudio de métricas teacher-forced frente a WER decodificado: el checkpoint es útil para analizar la brecha entre precisión de token y CER de entrenamiento (87.4 % y 8.9 %) y el WER real, que no está establecido.
-- Benchmarking interno de decodificación: probar distintos decodificadores (greedy, beam search) sobre el checkpoint para medir WER independiente en LibriSpeech `dev-clean`/`test-clean`.
-- Docencia y formación: ejemplo práctico de pipeline ESPnet completo con manifests FLAC pre-tokenizados y speed perturbation en una sola GPU consumer.
+- Investigación sobre objetivos de entrenamiento en ASR: comparar este run (CTC weight 0.0) con el híbrido de referencia para estudiar el papel de la pérdida CTC en E-Branchformer con decoder de atención.
+- Extracción de embeddings de audio para downstream probing: usar el encoder congelado vía `load_frozen_encoder` y `encode_audio` para obtener representaciones de 256 dimensiones que alimenten clasificadores de tareas como identificación de hablante o emoción.
+- Reproducción de experimentos: el repositorio incluye configuración, cambios, informe de filtro de duración, curvas de pérdida y precisión por época, lo que permite replicar el entrenamiento con la revisión fijada de ESPnet.
+- Estudio de métricas teacher-forced frente a WER decodificado: el modelo sirve para ilustrar por qué la precisión de tokens con teacher forcing (87.4% en la época final) no equivale a WER independiente.
+- Base para fine-tuning en dominios acotados en inglés: al ser un checkpoint LibriSpeech-100, puede partirse de él para adaptar a vocabulario o acento específicos con datos propios.
+- Docencia y formación en ASR con ESPnet: ejemplo práctico de configuración completa de un sistema E-Branchformer con decoder de atención y peso CTC nulo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta métricas de entrenamiento y validación teacher-forced:
+No se han publicado resultados de benchmarks independientes en la información disponible. El autor indica explícitamente que el WER decodificado de forma independiente no se ha establecido y que el WER del log de entrenamiento no es fiable para esta configuración BPE.
+
+Datos reportados por el autor (métricas teacher-forced, no equivalentes a WER):
 
 | Metrica | Valor | Nota |
 |---|---|---|
-| Precisión de token en validación (epoch 150) | 87.4 % | Teacher-forced, no es evaluación ASR independiente |
-| CER en entrenamiento | 8.9 % | Teacher-forced |
-| WER decodificado independiente | no disponible | El autor indica que no está establecido |
-| Downstream probing | no disponible | No evaluado |
+| Precision de tokens en validacion (epoca 150) | 87.4% | Teacher-forced |
+| CER en entrenamiento (epoca 150) | 8.9% | Teacher-forced |
+| Mejor epoca por precision de tokens en validacion | 142 (`best_epoch_142.pth`) | Teacher-forced |
+| WER decodificado independiente | no disponible | No establecido por el autor |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repo ocupa 0.3 GB, por lo que la inferencia en CPU es viable (el helper fue probado en CPU con Python 3.12 y PyTorch 2.11.0+cpu).
-- GPU recomendadas: no especificadas para inferencia; el entrenamiento se realizó en una RTX 5090 con precisión mixta.
-- Cabe en GPU consumer: sí, por el tamaño del repo (0.3 GB); cualquier GPU con unos pocos GB de VRAM es suficiente.
-- Opciones de despliegue: ESPnet (revisión fijada `26f432bc859e5e40cac1a86042d498ba7baffbb0`), con PyTorch y dependencias compatibles; no hay soporte para vLLM, llama.cpp, Ollama ni TGI al no ser un modelo de Transformers.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio pesa 0.3 GB, por lo que la inferencia en CPU es viable para el encoder congelado (el autor hizo smoke test en CPU con Python 3.12 y PyTorch 2.11.0+cpu).
+- GPU recomendadas: no disponible. El entrenamiento se realizó en una RTX 5090 con precisión mixta.
+- Cabe en GPU consumer: sí, dado el tamano del repositorio (0.3 GB); no se detallan requisitos exactos de VRAM.
+- Opciones de despliegue: ESPnet (revisión fijada `26f432bc859e5e40cac1a86042d498ba7baffbb0`), con PyTorch y dependencias compatibles. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este formato).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Dataset | Peso CTC | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `jalalnb/librispeech100-e-branchformer-attention-ctc0-150epoch` | E-Branchformer + atención | LibriSpeech train-clean-100, 150 épocas | 0.0 | Audio mono 16 kHz, features 256-dim | no disponible | Hugging Face (ESPnet) |
-| `pyf98/librispeech_100_e_branchformer` | E-Branchformer + atención | LibriSpeech train-clean-100 | 0.3 | Audio mono 16 kHz | según su model card | Hugging Face (ESPnet) |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| jalalnb/librispeech100-e-branchformer-attention-ctc0-150epoch | no disponible | no disponible | 87.4% precision de tokens teacher-forced; WER no establecido | no disponible | Hugging Face (ESPnet) |
+| pyf98/librispeech_100_e_branchformer | no disponible | no disponible | no disponible en esta ficha (referencia con CTC weight 0.3) | consultar su card | Hugging Face (ESPnet) |
 
-No se dispone de más modelos comparables en la información proporcionada.
+No se dispone de datos suficientes para comparar con otras alternativas de la misma categoría (ASR inglés sobre LibriSpeech-100) en parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de producción: el WER decodificado de forma independiente no está establecido y el WER del log de entrenamiento no es fiable para esta configuración BPE.
-- Las métricas reportadas (87.4 % de precisión de token, 8.9 % de CER) son teacher-forced y no equivalen a una evaluación ASR real.
-- Solo soporta inglés y audio mono a 16 kHz.
-- Licencia no disponible en la model card; el autor remite a la licencia del modelo de referencia, por lo que el uso comercial queda sin definir.
-- Los pesos usan serialización PyTorch (`.pth`): solo deben cargarse ficheros de confianza.
-- La compatibilidad de dependencias solo se probó en CPU con Python 3.12, PyTorch 2.11.0+cpu y una revisión concreta de ESPnet; en otros entornos no está garantizada.
-- Las comparaciones con el modelo de referencia no aíslan el efecto de eliminar CTC, porque se cambiaron varios hiperparámetros (optimizador, filtros de duración, batch).
-- El downstream probing no ha sido evaluado.
-- Sesgos conocidos: no disponibles; el modelo se entrenó únicamente con LibriSpeech `train-clean-100`, un corpus de habla inglesa leída y relativamente limpia.
+- El WER decodificado de forma independiente no está establecido; las métricas reportadas (87.4% de precisión de tokens y 8.9% de CER) son teacher-forced y no se pueden convertir directamente en WER.
+- El WER del log de entrenamiento no es fiable para esta configuración BPE, según el propio autor.
+- El downsteam probing no se ha evaluado todavía.
+- Solo inglés; no hay soporte multilingüe.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor y al modelo de referencia `pyf98/librispeech_100_e_branchformer`, del que se heredan tokenizador y estadísticas de normalización global.
+- Los pesos están en serialización PyTorch: solo deben cargarse archivos de confianza (riesgo de ejecución de código arbitrario con pickle).
+- La compatibilidad de dependencias solo se verificó en un entorno concreto (Python 3.12, PyTorch 2.11.0+cpu, revisión fijada de ESPnet); en otros entornos no está garantizada.
+- Al haberse cambiado varias configuraciones respecto al modelo de referencia, las comparaciones no aíslan el efecto de eliminar CTC.
+- Es un checkpoint de investigación con 30 descargas y 0 likes; no hay evidencia de validación en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jalalnb/librispeech100-e-branchformer-attention-ctc0-150epoch
+- Hugging Face: https://huggingface.co/jalalnb/librispeech100-e-branchformer-attention-ctc0-150epoch
 - Modelo de referencia: https://huggingface.co/pyf98/librispeech_100_e_branchformer
 - Dataset LibriSpeech (OpenSLR): https://www.openslr.org/12/
+- ESPnet (repositorio y documentación): no disponible como enlace en la información proporcionada; revisión citada `26f432bc859e5e40cac1a86042d498ba7baffbb0`.

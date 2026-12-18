@@ -2,91 +2,88 @@
 
 ## Resumen
 
-Bull-senuna-nemotron-3.5-lightning-cssk es un ajuste fino (fine-tune) del modelo NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 de NVIDIA, publicado por el usuario BullAIDestiny en Hugging Face. Se trata de un modelo de generacion de texto orientado a conversacion, entrenado mediante continued pretraining y refinamiento (RFT) sobre el modelo base, con el objetivo de mejorar el rendimiento en checo (cs), eslovaco (sk) e ingles (en). El modelo emplea la arquitectura nemotron_h, una variante hibrida de transformer propia de la familia Nemotron de NVIDIA.
+Bull Senuna Nemotron 3.5 Lightning CSSK es un ajuste fino (fine-tune) del modelo base `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` publicado por BullAIDestiny. El modelo está orientado a generación de texto conversacional en checo (`cs`), eslovaco (`sk`) e inglés (`en`), e incorpora técnicas de entrenamiento continuado (continued pretraining), un "chat vector" y ajuste por refuerzo supervisado (RFT, rejection fine-tuning). La arquitectura declarada en los metadatos es `nemotron_h`, lo que apunta a una familia de modelos híbridos de NVIDIA.
 
-El modelo cuenta con aproximadamente 31.580 millones de parametros totales, lo que sugiere una arquitectura de mezcla de expertos (MoE) dado el sufijo A3B del modelo base (unos 3.000 millones de parametros activos). Esta orientado a tareas conversacionales y generacion de texto, y su interes reside en ser un ejemplo de adaptacion linguistica de un modelo grande de NVIDIA a lenguas eslavas occidentales, un nicho poco cubierto por los modelos generalistas.
+El modelo parte de un backbone de tipo Mixture-of-Experts con 30B parámetros totales y 3B parámetros activos por token (según el sufijo `30B-A3B` del modelo base), lo que permite un coste de inferencia cercano al de un modelo de 3B pese a mantener la capacidad de un modelo de 30B. Su relevancia radica en cubrir el hueco de modelos abiertos con buen rendimiento en lenguas eslavas occidentales (checo y eslovaco), un nicho poco atendido por los grandes modelos generalistas.
 
-Cabe destacar que el modelo tiene acceso restringido (gated) en Hugging Face, requiere aceptar condiciones y su licencia es openmdw-1.1. La informacion publica disponible es limitada, por lo que muchos datos tecnicos se indican como no disponibles.
+El repositorio ocupa 65,8 GB, lo que concuerda con pesos en precisión BF16 del modelo base de 30B, y su acceso está restringido (gated) en Hugging Face, requiriendo la aceptación de condiciones antes de la descarga. La licencia declarada es OpenMDW 1.1.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | nemotron_h (hibrida, familia Nemotron de NVIDIA) |
-| Parametros totales | 31.577.937.344 (~31,58 mil millones) |
-| Parametros activos | no disponible (el sufijo A3B del base sugiere ~3 mil millones, sin confirmar) |
+| Arquitectura | `nemotron_h` (familia Nemotron, transformer híbrido según metadatos) |
+| Parámetros totales | 30B (según sufijo `30B` del modelo base) |
+| Parámetros activos | 3B (según sufijo `A3B` del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | cs (checo), sk (eslovaco), en (ingles) |
-| Licencia | openmdw-1.1 |
-| Formato de pesos | safetensors |
-| Libreria | transformers |
-| Modelo base | nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 |
-| Tamano del repo | 65,8 GB |
-| Acceso | restringido (gated) |
+| Tipos de cuantización | no disponible (pesos publicados en BF16, según el nombre del modelo base) |
+| Idiomas soportados | cs (checo), sk (eslovaco), en (inglés) |
+| Licencia | OpenMDW 1.1 (`openmdw-1.1`) |
+| Formato de pesos | safetensors (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura nemotron_h, una variante hibrida desarrollada por NVIDIA dentro de su familia Nemotron. El sufijo "A3B" del modelo base indica una arquitectura de mezcla de expertos (MoE) con aproximadamente 3.000 millones de parametros activos por token, sobre un total de unos 30.000 millones. La naturaleza hibrida de nemotron_h combina mecanismos de atencion con otros componentes (posiblemente capas de estado o atencion lineal, segun la denominacion de la familia), aunque los detalles exactos no estan disponibles en la informacion proporcionada.
+El modelo hereda la arquitectura `nemotron_h` del modelo base de NVIDIA, identificada en los metadatos de Hugging Face. El sufijo `30B-A3B` indica una configuración Mixture-of-Experts con 30.000 millones de parámetros totales y 3.000 millones activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso de tamaño equivalente. No se dispone de detalles oficiales sobre el número de expertos, la dimensión de las capas de atención ni el mecanismo exacto de enrutamiento en la información proporcionada.
 
-El entrenamiento consistio en continued pretraining sobre el modelo base, seguido de un proceso de refinamiento (RFT, probablemente rejection fine-tuning o reinforcement fine-tuning) orientado a tareas conversacionales. El modelo incorpora un "chat-vector" segun las etiquetas, lo que sugiere un formato de conversacion propio. Los datos de entrenamiento especificos (numero de tokens, composicion del dataset) no estan disponibles. El enfasis esta en checo, eslovaco e ingles, lo que indica un esfuerzo de adaptacion linguistica a lenguas eslavas occidentales.
+El entrenamiento del ajuste se realizó sobre el checkpoint `NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` mediante continued pretraining, la aplicación de un chat vector y RFT (rejection fine-tuning), según las etiquetas del repositorio. Estas técnicas buscan adaptar el modelo base a un registro conversacional y a los idiomas checo y eslovaco sin degradar las capacidades originales en inglés. No se han publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en checo, eslovaco e ingles.
-- Razonamiento y respuesta a instrucciones en el formato de chat del modelo.
-- Capacidades multilingues limitadas a los tres idiomas declarados (cs, sk, en).
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles en la informacion; el modelo es exclusivamente de texto.
+- Generación de texto y conversación multi-turno en checo, eslovaco e inglés.
+- Razonamiento y respuesta a instrucciones en formato de chat (etiquetas de chat propias del modelo base).
+- Capacidad inferida de seguir el formato conversacional gracias al chat vector aplicado durante el ajuste.
+- Soporte multilingüe limitado a los tres idiomas declarados: checo, eslovaco e inglés.
+- No se documentan en la información disponible capacidades de visión, audio, tool calling, function calling ni modo de razonamiento extendido (thinking mode).
+- No se documenta soporte explícito de agentes o razonamiento multi-paso.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en checo y eslovaco: el modelo puede gestionar conversaciones multi-turno en estas lenguas, un nicho donde los modelos generalistas suelen tener menor calidad; adecuado para empresas que operan en Republica Checa y Eslovaquia.
-- Asistentes conversacionales regionales: despliegue de chatbots para mercados centroeuropeos con calidad linguistica nativa, aprovechando el ajuste especifico sobre cs y sk.
-- Traduccion asistida checo/eslovaco-ingles: el modelo puede emplearse como motor de traduccion o post-edicion en flujos de localizacion, dado su entrenamiento en los tres idiomas.
-- Generacion de contenido editorial en checo y eslovaco: redaccion de articulos, resumenes y textos corporativos en lenguas eslavas occidentales.
-- Procesamiento de documentos y correspondencia en contextos administrativos o legales de la Republica Checa y Eslovaquia, donde la terminologia local es critica.
-- Investigacion en adaptacion linguistica de modelos MoE: sirve como caso de estudio de continued pretraining sobre un modelo grande de NVIDIA para lenguas de bajos recursos relativos.
-- Prototipado de asistentes conversacionales con formato de chat propio (chat-vector) en entornos de desarrollo que usen transformers.
+- Atención al cliente en checo y eslovaco: el modelo puede gestionar conversaciones multi-turno en ambos idiomas, un nicho donde la oferta de modelos abiertos es reducida. Adecuado por su ajuste específico a `cs` y `sk` frente a modelos generalistas que suelen degradar en lenguas eslavas.
+- Asistentes virtuales para administración pública checa o eslovaca: generación de respuestas y resúmenes de documentos en la lengua local, aprovechando el ajuste conversacional y el continued pretraining sobre el modelo base.
+- Traducción asistida checo/eslovaco ↔ inglés: el modelo maneja los tres idiomas declarados y puede usarse como base para tareas de traducción o parafraseo, aunque sin garantías de calidad profesional sin evaluación adicional.
+- Generación de contenido editorial en checo y eslovaco: redacción de borradores, resúmenes y reescritura de textos, con la ventaja de un coste de inferencia de 3B parámetros activos.
+- Chatbots de soporte técnico interno en empresas centroeuropeas: despliegue en infraestructura propia (el modelo es abierto y gated) para entornos con requisitos de soberanía de datos.
+- Investigación en NLP para lenguas eslavas occidentales: punto de partida para estudios de fine-tuning, evaluación de chat vectors o comparativas de modelos MoE en idiomas de bajos recursos.
+- Prototipado de asistentes conversacionales en inglés con coste reducido: al ser MoE con 3B activos, permite experimentación en GPUs de gama media-alta sin renunciar a la capacidad del backbone de 30B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 63 GB solo para pesos (31,58 mil millones de parametros a 2 bytes), mas overhead de activaciones y cache KV; se recomienda al menos 80 GB.
-- En cuantizacion de 8 bits: ~32 GB de VRAM, viable en una A100 40GB o H100.
-- En cuantizacion de 4 bits: ~16-18 GB, potencialmente viable en una RTX 4090 (24 GB) o RTX 3090.
-- GPU recomendadas: A100 80GB, H100 80GB para BF16; A100 40GB o similar para 8 bits; RTX 4090/3090 para cuantizacion agresiva.
-- Cabe en GPU de consumo: si, en cuantizacion de 4 bits en RTX 4090 o superiores; ajustado en GPUs de 16 GB.
-- Opciones de despliegue: transformers (libreria declarada); otras opciones como vLLM, llama.cpp, Ollama o TGI no estan confirmadas en la informacion disponible, y su compatibilidad dependera del soporte de la arquitectura nemotron_h.
-- Latencia y throughput: no disponibles en la informacion.
+- VRAM estimada para inferencia en BF16: aproximadamente 60 GB de pesos (30B parámetros × 2 bytes), más overhead de activaciones y KV cache; se recomienda al menos 80 GB para contexto largo.
+- VRAM estimada en cuantización de 8 bits: en torno a 30-35 GB.
+- VRAM estimada en cuantización de 4 bits: en torno a 16-20 GB.
+- GPU recomendadas para BF16: NVIDIA H100 (80 GB), A100 (80 GB) o múltiples A100 de 40 GB.
+- GPU consumer: posible en RTX 4090 (24 GB) únicamente con cuantización de 4 bits y contexto reducido; no cabe en BF16 en ninguna GPU consumer actual.
+- Opciones de despliegue: al ser un modelo `transformers` con arquitectura `nemotron_h`, requiere soporte específico en el runtime; vLLM, TGI o llama.cpp solo son viables si han incorporado la arquitectura `nemotron_h`. No se confirma en la información disponible.
+- Latencia y throughput estimados: no disponibles. Al ser MoE con 3B activos, se espera un throughput notablemente superior a un modelo denso de 30B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Activos | Contexto | Idiomas | Licencia | Acceso |
-|---|---|---|---|---|---|---|
-| bull-senuna-nemotron-3.5-lightning-cssk | ~31,58 B | no disponible (~3 B estimado) | no disponible | cs, sk, en | openmdw-1.1 | gated |
-| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 (base) | ~30 B | ~3 B | no disponible | no disponible | no disponible | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros totales / activos | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Bull Senuna Nemotron 3.5 Lightning CSSK | 30B / 3B (MoE) | no disponible | cs, sk, en | OpenMDW 1.1 | Gated en HF |
+| NVIDIA Nemotron 3.5 Lightning 30B-A3B BF16 (base) | 30B / 3B (MoE) | no disponible | no disponible | no disponible | HF |
+| Mistral Small 3 (referencia de tamaño similar) | 24B denso | 32K (según versión) | multilingüe | Apache 2.0 | Abierto |
+| Qwen2.5-32B (referencia de tamaño similar) | 32B denso | 128K | multilingüe (incluye cs/sk parcialmente) | Apache 2.0 | Abierto |
 
-No se dispone de datos de rendimiento comparativo ni de modelos alternativos especificos en la informacion proporcionada. La comparativa mas directa es con su modelo base, del que hereda arquitectura y tamano, diferenciandose por el ajuste linguistico a cs/sk.
+Nota: los datos de los modelos de referencia se incluyen a título orientativo; no se dispone de benchmarks comparativos publicados para este ajuste concreto.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo.
-- Licencia openmdw-1.1: es necesario revisar los terminos exactos para uso comercial, ya que puede imponer restricciones adicionales.
-- Sesgos conocidos: no disponibles en la informacion; al ser un ajuste sobre un modelo base grande, hereda los sesgos del mismo, no documentados aqui.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; no hay evaluaciones publicadas que lo cuantifiquen.
-- Limitaciones de idioma: el modelo esta orientado a cs, sk y en; el rendimiento en otros idiomas puede degradarse.
-- Limitaciones de contexto: la longitud de contexto no esta documentada, lo que dificulta planificar su uso en tareas de contexto largo.
-- Datos tecnicos incompletos: no se dispone de informacion sobre cuantizaciones, benchmarks, tool calling ni detalles de entrenamiento, lo que limita la evaluacion rigurosa para produccion.
-- Popularidad muy baja (3 descargas, 3 likes): escasa validacion por parte de la comunidad.
+- Sesgos conocidos: no documentados en la información disponible; al derivar de un modelo base de NVIDIA, hereda los sesgos del corpus original de entrenamiento.
+- Riesgo de alucinación: no evaluado; el ajuste por RFT y chat vector no garantiza reducción de alucinaciones en dominios especializados.
+- Limitaciones de contexto: la longitud de contexto no está documentada en la ficha del repositorio; debe consultarse la model card del modelo base antes de usarlo en producción con ventanas largas.
+- Restricciones de licencia: OpenMDW 1.1 es una licencia de pesos abiertos con condiciones; no equivale a Apache 2.0 ni MIT. Es imprescindible revisar los términos antes de uso comercial. Además, el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- Caveat de producción: el modelo tiene solo 3 descargas y 3 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada. No hay benchmarks publicados ni evaluación independiente.
+- Arquitectura `nemotron_h`: el soporte en runtimes de inferencia (vLLM, llama.cpp, Ollama) no está confirmado en la información disponible; verificar compatibilidad antes de desplegar.
+- Idiomas: fuera de checo, eslovaco e inglés el rendimiento no está garantizado y probablemente sea pobre.
+- Tamaño del repositorio (65,8 GB): requiere espacio en disco considerable y descarga lenta; el acceso gated añade fricción al despliegue automatizado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BullAIDestiny/bull-senuna-nemotron-3.5-lightning-cssk
+- Hugging Face: https://huggingface.co/BullAIDestiny/bull-senuna-nemotron-3.5-lightning-cssk
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.
+- Licencia OpenMDW 1.1: https://openmdw.ai/ (referencia de la licencia declarada en los metadatos)

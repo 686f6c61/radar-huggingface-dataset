@@ -2,90 +2,82 @@
 
 ## Resumen
 
-EfficientNet-b0 es un modelo de clasificación de imágenes basado en redes convolucionales puras, desarrollado originalmente por Mingxing Tan y Quoc V. Le (Google) y publicado en el artículo "EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks" (arXiv:1905.11946). Propone un método de escalado compuesto que ajusta de forma uniforme las dimensiones de profundidad, anchura y resolución mediante un coeficiente simple, lo que permite obtener modelos más precisos con menos parámetros que las arquitecturas convolucionales convencionales.
+EfficientNet-B0 es un modelo de clasificacion de imagenes puramente convolucional (ConvNet) disenado para entornos con recursos limitados, como dispositivos moviles. Fue introducido por Mingxing Tan y Quoc V. Le en el articulo "EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks" (2019) y entrenado sobre ImageNet-1k a una resolucion de 224x224. Su principal aportacion es un metodo de escalado compuesto que ajusta de forma uniforme las dimensiones de profundidad, anchura y resolucion mediante un coeficiente unico, logrando un equilibrio entre precision y eficiencia computacional.
 
-El repositorio analizado, `ExclusiveMoviesOfficial/efficientnet-b0`, es una copia sin modificaciones de los pesos de `google/efficientnet-b0` republicada por EXCLUSIVE MOVIES LTD. Según la propia model card, todos los ficheros de pesos son idénticos byte a byte a los del repositorio original (verificados por sha256 y LFS object id). No se ha entrenado, ajustado ni evaluado nada nuevo en este repositorio: la licencia Apache 2.0 y las afirmaciones de entrenamiento y benchmarks pertenecen a los autores originales.
+El repositorio analizado, `ExclusiveMoviesOfficial/efficientnet-b0`, es una copia sin modificaciones de los pesos de `google/efficientnet-b0` (revision `3d8d75d0812b65064f0151b456f869c6344bf20c`), republicada por EXCLUSIVE MOVIES LTD. Segun la propia model card, los archivos de pesos son identicos byte a byte a los del repositorio original y la organizacion no ha entrenado, ajustado ni evaluado el modelo. La licencia Apache-2.0 se mantiene desde el origen.
 
-El modelo está entrenado sobre ImageNet-1k a resolución 224x224 y se distribuye para la tarea de clasificación de imágenes en 1.000 clases. Su relevancia radica en ser una arquitectura móvil y ligera, adecuada para despliegue en dispositivos con recursos limitados.
+Es relevante como referencia de un backbone convolucional ligero y bien establecido para clasificacion de imagenes, util como linea base en tareas de vision o como punto de partida para ajuste fino en dominios especificos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientNet (ConvNet con escalado compuesto) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Arquitectura | EfficientNet (ConvNet pura, escalado compuesto) |
+| Parametros totales | no disponible (la model card no indica la cifra; EfficientNet-B0 se publica habitualmente con unos 5,3 millones, dato no confirmado en la informacion proporcionada) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 224x224) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | apache-2.0 |
-| Formato de pesos | no disponible (repositorio con pesos en formato PyTorch/LFS; tamaño del repo 0.0 GB) |
+| Formato de pesos | no disponible de forma explicita (repositorio PyTorch; la model card muestra carga con `EfficientNetForImageClassification` de Transformers) |
 
 ## Arquitectura y entrenamiento
 
-EfficientNet es una red convolucional pura (ConvNet) diseñada para ser ligera y apta para dispositivos móviles. Su innovación principal es el escalado compuesto: en lugar de escalar por separado profundidad, anchura o resolución, utiliza un coeficiente compuesto que escala las tres dimensiones de forma uniforme y equilibrada. La variante b0 es la configuración base de la familia, entrenada sobre ImageNet-1k a 224x224.
+EfficientNet es una red neuronal convolucional pura (sin componentes de atencion ni transformers) que propone un escalado compuesto: en lugar de escalar por separado profundidad, anchura o resolucion, utiliza un coeficiente compuesto que escala las tres dimensiones de forma uniforme. La variante B0 es la version base de la familia y esta pensada para ser "mobile friendly".
 
-La model card indica que el modelo fue introducido en el artículo de Tan y Le (2019) y liberado inicialmente en el repositorio de Keras. No se detallan en la información disponible el número de tokens de entrenamiento (no aplica a visión), la composición exacta del dataset más allá de ImageNet-1k, ni si hubo técnicas de ajuste como RLHF o DPO (no aplicables a un modelo de clasificación de imágenes). Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
+El modelo fue entrenado sobre ImageNet-1k a resolucion 224x224. La model card no detalla el numero de tokens ni la composicion exacta del dataset mas alla de la referencia a ImageNet-1k, ni menciona si hubo RLHF, DPO u otras tecnicas de alineacion (no aplicables a un clasificador de imagenes). El articulo original fue publicado en ArXiv (1905.11946) y el modelo se libero inicialmente en el repositorio de Keras. La model card de este repositorio es una copia de la escrita por el equipo de Hugging Face a partir del modelo original.
 
 ## Capacidades
 
-- Clasificación de imágenes en 1.000 clases de ImageNet-1k.
-- Extracción de características visuales mediante la red convolucional.
-- Procesamiento de imágenes a resolución 224x224.
-- Inferencia en modo evaluación con `torch.no_grad()` mediante `EfficientNetForImageClassification`.
-- Preprocesado integrado mediante `EfficientNetImageProcessor`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo exclusivamente de visión).
-- No dispone de modo de razonamiento (thinking) ni capacidades de audio.
+- Clasificacion de imagenes en las 1.000 clases de ImageNet-1k.
+- Extraccion de caracteristicas visuales como backbone convolucional.
+- Inferencia ligera apta para dispositivos con recursos limitados.
+- Entrada de imagen a resolucion 224x224.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues ni de generacion de texto.
+- No dispone de modo de razonamiento, vision generativa ni audio.
 
 ## Casos de uso
 
-- Clasificación automática de imágenes en aplicaciones móviles: el modelo b0 es la variante más ligera de la familia EfficientNet, pensada para dispositivos con recursos limitados, por lo que puede ejecutarse en smartphones para etiquetar fotos en 1.000 categorías.
-- Moderación de contenido visual: como clasificador de imágenes preentrenado en ImageNet-1k, puede servir como base o punto de partida para filtrar contenido en pipelines de subida de imágenes.
-- Etiquetado y organización de bibliotecas de imágenes: clasificación automática de fotos en categorías para sistemas de gestión documental o galerías.
-- Base para fine-tuning en tareas específicas: el modelo se puede ajustar en dominios concretos (por ejemplo, clasificación de productos, defectos industriales o especies) partiendo de los pesos preentrenados en ImageNet.
-- Extracción de características para búsqueda visual: usar las representaciones intermedias de la red como embeddings para sistemas de búsqueda por similitud de imágenes.
-- Prototipado rápido de pipelines de visión: al ser un modelo pequeño y con integración directa en `transformers`, permite validar rápidamente flujos de clasificación antes de escalar a arquitecturas mayores.
-- Clasificación en entornos con GPU consumer o CPU: su tamaño reducido facilita el despliegue en hardware modesto para tareas de clasificación en tiempo casi real.
+- Clasificacion de imagenes en produccion: el modelo devuelve logits sobre las 1.000 clases de ImageNet, util para etiquetado automatico rapido en pipelines de vision.
+- Backbone para ajuste fino: al ser un ConvNet ligero, se puede reentrenar la cabeza de clasificacion para dominios especificos (por ejemplo, defectos de fabricacion o clasificacion de productos) con coste computacional bajo.
+- Clasificacion en dispositivos moviles o edge: su diseno "mobile friendly" y su tamano reducido permiten ejecutarlo en entornos con poca memoria y sin GPU dedicada.
+- Filtrado y moderacion de contenido basica: como primer filtro para categorizar imagenes antes de un modelo mas costoso.
+- Linea base en investigacion: referencia para comparar tecnicas de escalado o nuevas arquitecturas de vision.
+- Extraccion de embeddings visuales: usar las representaciones intermedias como caracteristicas para tareas de recuperacion o clustering de imagenes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio no incluye métricas de precisión (top-1/top-5) ni comparativas numéricas; únicamente remite al artículo original (arXiv:1905.11946) y al repositorio de Keras para verificar las afirmaciones de los autores originales.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de precision (top-1/top-5) ni comparativas numericas; solo remite al articulo original y al repositorio de origen para verificar las afirmaciones de los autores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; al ser la variante b0 (la más pequeña de la familia) y un modelo de clasificación de imágenes, se espera un consumo reducido, pero no se aportan cifras concretas.
-- GPU recomendadas: no disponible. Por su naturaleza móvil, es apto para GPU consumer y CPU, aunque no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Cabe en GPU consumer: sí, previsiblemente, al tratarse de la variante base de EfficientNet, aunque no se confirma con datos de la ficha.
-- Opciones de despliegue: integración con la librería `transformers` de Hugging Face (`EfficientNetImageProcessor` y `EfficientNetForImageClassification`). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de visión de este tipo).
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser un modelo convolucional pequeno (B0), la inferencia cabe holgadamente en GPU consumer, aunque la cifra exacta no se proporciona.
+- GPU recomendadas: no disponible en la informacion; por su diseno "mobile friendly" es apto para GPUs de gama baja y para CPU.
+- Cabe en GPU consumer: si, segun el diseno del modelo, aunque la model card no detalla modelos concretos.
+- Opciones de despliegue: la model card muestra uso con la libreria `transformers` de Hugging Face (`EfficientNetImageProcessor` y `EfficientNetForImageClassification`) en PyTorch. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de imagenes).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones numéricas en la información proporcionada para establecer una comparativa rigurosa con alternativas como ResNet-50, MobileNetV2/V3 o EfficientNet-b1..b7. La única referencia cualitativa es que EfficientNet-b0 es la variante base de la familia EfficientNet y está orientada a dispositivos móviles.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| EfficientNet-b0 (este repo) | no disponible | no aplica | no disponible | apache-2.0 | Hugging Face (copia de google/efficientnet-b0) |
-| Alternativas (ResNet, MobileNet, etc.) | no disponible | no aplica | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones comparativas en la informacion proporcionada para establecer una comparativa rigurosa con alternativas como ResNet, MobileNet o variantes mayores de EfficientNet. La model card solo menciona que existen versiones ajustadas en el model hub de Hugging Face (`huggingface.co/models?search=efficientnet`). Por tanto, la comparativa se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- Este repositorio es una copia no modificada de `google/efficientnet-b0`; no añade mejoras ni correcciones respecto al original.
-- El modelo está entrenado exclusivamente en ImageNet-1k a 224x224; su rendimiento fuera de ese dominio o resolución puede degradarse.
-- Riesgo de clasificación errónea en imágenes fuera de las 1.000 clases de ImageNet o con condiciones de iluminación, ángulo o calidad distintas a las del entrenamiento.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible, pero al derivar de ImageNet-1k hereda los sesgos de dicho dataset.
-- No es un modelo de lenguaje: no procesa texto, no soporta idiomas ni tareas de generación.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y cumplimiento de sus condiciones; la licencia pertenece al publicador original (Google), no a Exclusive Movies LTD.
-- Para producción se recomienda verificar el repositorio original `google/efficientnet-b0` y consultar el artículo para confirmar métricas y condiciones de uso.
-- El tamaño del repositorio figura como 0.0 GB, lo que puede indicar que los pesos se gestionan mediante LFS; conviene comprobar la integridad al descargar.
+- Este repositorio es una copia no modificada de `google/efficientnet-b0`; la organizacion que lo publica no ha entrenado, ajustado ni evaluado el modelo, y no respalda las afirmaciones de la model card original.
+- La model card original fue escrita por el equipo de Hugging Face, no por los autores de EfficientNet, que no publicaron una model card propia.
+- El modelo esta entrenado exclusivamente para clasificacion en las 1.000 clases de ImageNet-1k; no generaliza a otras tareas sin ajuste fino.
+- Riesgo de alucinacion y sesgos: no se documentan sesgos especificos en la informacion disponible, pero al entrenarse sobre ImageNet puede heredar los sesgos de dicho dataset.
+- No es un modelo de lenguaje: no tiene capacidades de generacion de texto, contexto largo ni multilingues.
+- Restricciones de licencia: Apache-2.0, que permite uso comercial con las condiciones de la licencia (atribucion y aviso de cambios); el texto completo se incluye en el repositorio como `LICENSE-APACHE-2.0.txt`.
+- Caveat para produccion: al ser un espejo, conviene verificar la integridad de los pesos frente al repositorio original (`google/efficientnet-b0`) antes de desplegar.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/efficientnet-b0
 - Repositorio original: https://huggingface.co/google/efficientnet-b0
-- Artículo (arXiv): https://arxiv.org/abs/1905.11946
+- Articulo (ArXiv): https://arxiv.org/abs/1905.11946
 - Repositorio de Keras: https://github.com/keras-team/keras
-- Documentación de Transformers: https://huggingface.co/docs/transformers/master/en/model_doc/efficientnet
-- Imagen de arquitectura: https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/efficientnet_architecture.png
-- Dataset de ejemplo (cats-image): https://huggingface.co/datasets/huggingface/cats-image
-- Imágenes de ejemplo del widget: https://huggingface.co/datasets/mishig/sample_images/resolve/main/tiger.jpg , https://huggingface.co/datasets/mishig/sample_images/resolve/main/teapot.jpg , https://huggingface.co/datasets/mishig/sample_images/resolve/main/palace.jpg
+- Documentacion de Transformers: https://huggingface.co/docs/transformers/master/en/model_doc/efficientnet
+- Busqueda de modelos EfficientNet: https://huggingface.co/models?search=efficientnet

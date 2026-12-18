@@ -2,91 +2,85 @@
 
 ## Resumen
 
-FrogNano-4B es un modelo de generacion de texto de 4.326.350.848 parametros (~4,3B) desarrollado por Microsoft, derivado de Qwen3.5-4B y entrenado como agente de programacion con enfasis inicial en ingles y Python. El modelo base es `microsoft/FrogNano-4B-2609` y se distribuye bajo licencia Apache 2.0. Esta ficha se centra en la conversion publicada por el usuario `bonsaiai`, que adapta el modelo para ejecutarse en unidades de procesamiento neuronal (NPU) de distintos fabricantes.
+FrogNano-4B es un modelo de generacion de texto de 4.000 millones de parametros derivado de `microsoft/FrogNano-4B-2609` (a su vez basado en Qwen3.5-4B, segun la model card) y adaptado por bonsaiai para ejecutarse en unidades de procesamiento neuronal (NPU) de distintos fabricantes. El modelo original fue entrenado por Microsoft como agente de programacion, con enfasis en ingles y Python, y esta version redistribuye los pesos cuantizados en formatos especificos para aceleradores de AMD, Apple y Qualcomm.
 
-La relevancia de esta publicacion radica en que no es un checkpoint convencional para transformers o llama.cpp, sino un paquete de artefactos precompilados y cuantizados para aceleradores especificos: NPU AMD XDNA2 (Ryzen AI, Strix Point y posteriores), Apple Neural Engine (via Core AI en macOS 27 y posteriores), Qualcomm Hexagon NPU (Snapdragon X y X2 en Windows on Arm) y Hexagon via ggml. El repositorio ocupa 42,8 GB en total y contiene exportaciones en 4 y 8 bits, tablas de embeddings compartidas y tokenizer.
+La relevancia de esta ficha radica en que no se trata de un checkpoint estandar de transformers ni de un GGUF convencional para llama.cpp: los ficheros solo funcionan con la libreria `bonsaiai`, que selecciona automaticamente el formato adecuado para la NPU de la maquina. El repositorio ocupa 42,8 GB e incluye exportaciones para AMD XDNA2 (Ryzen AI), Apple Neural Engine (Core AI), Qualcomm Hexagon (QNN v73 y v81) y ggml sobre Hexagon, con contextos de hasta 32.768 tokens y cuantizacion en 4 y 8 bits.
 
-El modelo esta pensado para inferencia local en portatiles y equipos de escritorio con NPU integrada, con una ventana de contexto declarada de 32768 tokens en la exportacion para AMD y capacidades de decodificacion especulativa mediante drafter DFlash2 y capa de prediccion multi-token.
+La licencia es Apache 2.0, heredada del modelo base, lo que permite uso comercial sin restricciones adicionales siempre que se respeten las condiciones de atribucion de dicha licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5-4B (no se detallan capas ni dimensiones en la informacion disponible) |
-| Parametros totales | 4.326.350.848 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32768 tokens (declarado para la exportacion AMD XDNA2); no disponible para el resto |
-| Tipos de cuantizacion | 4 bits y 8 bits (tablas LUT de 4 y 6 bits en Core AI; Q8 en exportaciones Core AI) |
-| Idiomas soportados | ingles y Python como idiomas principales; no se especifica el resto |
+| Arquitectura | Transformer (derivada de Qwen3.5-4B, segun la model card); incluye capa de prediccion multi-token (MTP) y drafter DFlash2 en AMD |
+| Parametros totales | 4B (segun el nombre del modelo; no verificado en la informacion disponible) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32768 tokens (segun la model card) |
+| Tipos de cuantizacion | 4 bits y 8 bits (tablas LUT4/LUT6/LUT8 en Core AI; Q8 en capas finales; 4 bits en AMD y ggml) |
+| Idiomas soportados | no disponible (la model card menciona ingles y Python como prioridad del entrenamiento) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tablas), GGUF, IRON (AMD NPU), Core AI (Apple), QNN (Qualcomm), ggml-hexagon |
-| Libreria de ejecucion | bonsaiai (no compatible con transformers, llama.cpp ni ONNX) |
-| Modelo base | microsoft/FrogNano-4B-2609 (commit 1844d06083df631f634e417938b3b8feda5f9f48) |
-| Tamano del repositorio | 42,8 GB |
+| Formato de pesos | Exportaciones propietarias de bonsaiai: IRON (AMD NPU), Core AI (Apple), QNN (Qualcomm), GGUF (ggml-hexagon), tablas safetensors en `any/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B, una arquitectura transformer, y ha sido entrenado adicionalmente por Microsoft como agente de programacion, con prioridad inicial en ingles y Python. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
+El modelo base `microsoft/FrogNano-4B-2609` es, segun la model card de bonsaiai, un Qwen3.5-4B entrenado adicionalmente como agente de programacion, con ingles y Python como idiomas prioritarios. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovacion tecnica mas destacable de esta publicacion es el empaquetado para NPU. Para AMD se usa una exportacion IRON con overlays de AMD FastFlowLM derivados de Qwen3.5-4B en 4 bits y un drafter DFlash2 que genera borradores para decodificacion especulativa. Para Apple Neural Engine se emplean exportaciones Core AI con tablas de 8 bits (y de 6 y 4 bits en un M1) y borradores de la capa de prediccion multi-token. Para Qualcomm Hexagon se ofrecen paquetes QNN precompilados para las arquitecturas v73 (Snapdragon X) y v81 (Snapdragon X2), ademas de una variante GGUF ejecutada sobre grafos ggml con backend Hexagon. Las tablas de embeddings y el tokenizer se comparten en la carpeta `any` para evitar descargar el checkpoint completo.
+La innovacion tecnica destacable de esta distribucion no esta en el modelo en si, sino en el proceso de conversion: bonsaiai exporta los pesos a formatos especificos para cada NPU, incluyendo tablas de cuantizacion (LUT4, LUT6, LUT8) para Core AI, grafos IRON para AMD XDNA2, paquetes QNN precompilados para Hexagon y grafos ggml para el backend Hexagon. Ademas, se incluye una capa de prediccion multi-token (MTP) y un drafter DFlash2 que permiten decodificacion especulativa en AMD, y variantes con y sin prefill para Qualcomm.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles, con enfasis en tareas de programacion en Python.
-- Comportamiento de agente de codigo: el modelo base fue entrenado como coding agent, lo que sugiere soporte para razonamiento multi-paso y edicion de codigo, aunque la model card no detalla tool calling ni function calling.
-- Decodificacion especulativa mediante drafter DFlash2 (AMD) y capa de prediccion multi-token (Apple), orientada a reducir latencia en NPU.
-- Ejecucion local en NPU sin necesidad de convertir el modelo: los artefactos estan precompilados por arquitectura.
-- Contexto de 32768 tokens en la exportacion AMD, adecuado para conversaciones multi-turno y ficheros de codigo extensos.
-- Capacidades multilingues: no disponibles; la model card solo menciona ingles y Python.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito con etiquetas think.
+- Razonamiento y generacion de codigo como agente (la model card describe el modelo base como "coding agent").
+- Decodificacion especulativa mediante capa MTP y drafter DFlash2 (en la exportacion para AMD).
+- Ejecucion en NPU con contextos de hasta 32.768 tokens.
+- Soporte de cuantizacion en 4 y 8 bits segun el acelerador.
+- No se documentan capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de programacion local en portatiles con NPU AMD Ryzen AI: el modelo se ejecuta en 4 bits con 4,9 GB de memoria y contexto de 32768 tokens, lo que permite mantener el contexto de un proyecto Python completo sin salir del equipo.
-- Autocompletado y edicion de codigo en macOS: las exportaciones Core AI para Apple Neural Engine (6,1 GB en memoria) permiten ejecutar el modelo en Macs con M1 en adelante, integrandolo en editores o flujos de desarrollo sin GPU dedicada.
-- Agente de codigo en Windows on Arm: los paquetes QNN v73 y v81 para Snapdragon X y X2 (2,62 GB de descarga en la variante ggml-hexagon) habilitan asistentes de programacion en equipos Copilot+ PC con NPU Hexagon.
-- Revision de codigo en pipelines de integracion continua: al soportar contexto de 32768 tokens y ejecutarse en NPU de bajo consumo, el modelo puede analizar diffs y ficheros completos en un runner local sin coste de API.
-- Generacion de scripts y utilidades Python en entornos sin conexion: la licencia Apache 2.0 y la ejecucion local permiten desplegar el modelo en entornos aislados o con requisitos de privacidad estrictos.
-- Chat tecnico multi-turno en ingles: el modelo base esta entrenado como agente conversacional de codigo, adecuado para sesiones de depuracion con historial largo gracias a la ventana de 32768 tokens.
-- Evaluacion comparativa de NPUs: el repositorio incluye exportaciones para cuatro backends distintos (XDNA2, Core AI, QNN, ggml-Hexagon), lo que permite medir rendimiento y latencia del mismo modelo en hardware heterogeneo.
+- Asistente de programacion en portatiles con NPU AMD Ryzen AI: el modelo se ejecuta en la XDNA2 con 4,9 GB de memoria y descarga de 4,42 GB, permitiendo autocompletado y generacion de codigo Python sin GPU dedicada.
+- Agente de codigo en Mac con Apple Silicon: mediante la exportacion Core AI (2,79-4,25 GB segun variante), se puede integrar en flujos de edicion de codigo en macOS 27 o superior aprovechando el Neural Engine.
+- Asistente conversacional en dispositivos Windows on Arm: los paquetes QNN v73/v81 (2,62-10,71 GB) permiten desplegar el modelo en Snapdragon X y X2 con contexto de 32.768 tokens.
+- Generacion de codigo en entornos con restricciones de privacidad: al ejecutarse localmente en NPU, los datos no salen del dispositivo, lo que resulta adecuado para entornos corporativos con codigo sensible.
+- Prototipado de agentes de programacion en Linux con Ryzen AI: la exportacion IRON es identica en Linux y Windows, facilitando pipelines de desarrollo reproducibles.
+- Evaluacion de modelos en hardware heterogeneo: el repositorio permite comparar el mismo modelo base en NPU de AMD, Apple y Qualcomm sin reconvertir pesos, util para estudios de rendimiento y portabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la ficha del modelo base (`microsoft/FrogNano-4B-2609`) para conocer su rendimiento, pero no incluye cifras propias.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- AMD Ryzen AI NPU (XDNA2, Strix Point y posteriores): 4,9 GB de memoria en ejecucion, 4,42 GB de descarga. Sistema operativo Linux comprobado; Windows via XRT no comprobado.
-- Apple Neural Engine (cualquier Mac con Core AI): 6,1 GB de memoria en ejecucion, 5,64 GB de descarga. Requiere macOS 27 o posterior.
-- Qualcomm Hexagon NPU (qnn-v73 para Snapdragon X, qnn-v81 para Snapdragon X2): 5,7 GB de memoria en ejecucion, 2,62 GB de descarga en la variante ggml-hexagon; los paquetes QNN completos ocupan entre 6,42 y 10,71 GB.
-- No cabe en GPU consumer convencional en el sentido habitual: el modelo no se distribuye como checkpoint para CUDA, sino como artefactos para NPU. No se proporcionan requisitos de VRAM para GPU NVIDIA o AMD.
-- Opciones de despliegue: exclusivamente `bonsaiai` (cliente `bonsaiai-chat -m FrogNano-4B`). No es compatible con vLLM, llama.cpp, Ollama, TGI ni transformers.
-- Latencia y throughput: no disponibles. La decodificacion especulativa con drafter DFlash2 y la prediccion multi-token estan orientadas a mejorar la velocidad, pero no se publican cifras.
+- AMD Ryzen AI NPU (XDNA2, Strix Point y posteriores): 4,9 GB de memoria en ejecucion, 4,42 GB de descarga; carpetas `amd-xdna2`. Linux verificado; Windows mediante XRT no verificado.
+- Apple Neural Engine (cualquier Mac con Core AI, macOS 27 o superior): 6,1 GB de memoria, 5,64 GB de descarga; carpetas `coreai` y `coreai-<chip>` (h13g M1, h14g M2, h15g M3, h16g M4, h17g M5 y variantes c/s/d).
+- Qualcomm Hexagon NPU (qnn-v73 en Snapdragon X, qnn-v81 en Snapdragon X2): 5,7 GB de memoria, 2,62 GB de descarga; carpetas `qnn-v73`, `qnn-v81`.
+- Qualcomm Hexagon via ggml (cualquier HTP): 5,7 GB de memoria, 2,62 GB de descarga; carpeta `ggml-hexagon`.
+- Despliegue: exclusivamente mediante la libreria `bonsaiai` (`bonsaiai-chat -m FrogNano-4B`). No es compatible con transformers, llama.cpp ni ONNX.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
-|---|---|---|---|---|---|
-| bonsaiai/FrogNano-4B | 4,33B | 32768 (AMD) | Apache 2.0 | NPU via bonsaiai | Conversion para XDNA2, Core AI, QNN y ggml-Hexagon |
-| microsoft/FrogNano-4B-2609 | 4,33B | no disponible | Apache 2.0 | transformers y otros | Modelo base original de Microsoft; no optimizado para NPU |
-| Qwen3.5-4B | ~4B | no disponible | no disponible | amplio | Arquitectura de origen del modelo; no se detallan diferencias de entrenamiento |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| bonsaiai/FrogNano-4B | 4B | 32768 | Apache 2.0 | NPU AMD, Apple, Qualcomm via bonsaiai |
+| microsoft/FrogNano-4B-2609 | 4B | no disponible | Apache 2.0 | Hugging Face (checkpoint original) |
+| Qwen3.5-4B | 4B | no disponible | no disponible | Hugging Face (modelo base citado) |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo se ejecuta con la libreria `bonsaiai`; no es compatible con transformers, llama.cpp ni ONNX, lo que limita su portabilidad fuera del ecosistema previsto.
-- La model card no documenta sesgos conocidos ni evaluaciones de seguridad; el modelo base es de Microsoft y se recomienda consultar su ficha para esos detalles.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados en esta publicacion.
-- Idiomas: solo se mencionan ingles y Python; el soporte multilingue no esta garantizado.
-- La ventana de contexto de 32768 tokens solo esta declarada para la exportacion AMD XDNA2; para Apple, Qualcomm y ggml no se especifica.
-- La licencia Apache 2.0 permite uso comercial, pero los artefactos derivados deben mantener la misma licencia y atribucion al modelo base.
-- Las exportaciones para Windows via XRT en AMD no estan comprobadas; el soporte en macOS requiere macOS 27 o posterior.
-- El tamano del repositorio (42,8 GB) puede ser un obstaculo para entornos con almacenamiento limitado, aunque la descarga por maquina es menor (2,62 a 5,64 GB segun NPU).
+- Los ficheros solo funcionan con la libreria `bonsaiai`; no son compatibles con transformers, llama.cpp ni ONNX, y `config.json` no es un config de transformers.
+- El modelo esta orientado a ingles y Python; el soporte de otros idiomas no esta documentado.
+- No se han publicado benchmarks, por lo que el rendimiento real frente a otros modelos de 4B no puede verificarse.
+- La cuantizacion en 4 bits puede degradar la calidad respecto al checkpoint original en tareas de razonamiento o codigo complejo.
+- Riesgo de alucinacion inherente a modelos de 4B sin datos de evaluacion publicados.
+- La exportacion para Windows en AMD XDNA2 mediante XRT no ha sido verificada por el autor.
+- El uso comercial esta permitido por Apache 2.0, pero se deben mantener las atribuciones y avisos de la licencia.
+- El repositorio ocupa 42,8 GB en total; la descarga efectiva depende de la NPU de la maquina (2,62-5,64 GB).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/bonsaiai/FrogNano-4B
 - Modelo base: https://huggingface.co/microsoft/FrogNano-4B-2609
 - Libreria bonsaiai: https://github.com/shibukawa/bonsaiai
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

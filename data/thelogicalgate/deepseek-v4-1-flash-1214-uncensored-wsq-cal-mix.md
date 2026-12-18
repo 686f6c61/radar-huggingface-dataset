@@ -2,116 +2,112 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Uncensored-WSQ-Cal-Mix es una build cuantizada del checkpoint OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored, un modelo MoE de 763.000 millones de parametros totales, publicada por el usuario thelogicalgate. No es un modelo entrenado desde cero, sino un empaquetado de inferencia en formato MLX-Serve que combina cuantizacion calibrada WSQ-Cal-Mix para los expertos enrutados con formatos sin perdida (MXFP8, BF16) para atencion, expertos compartidos, embeddings, torre de vision y tablas Engram. El objetivo es ejecutar el modelo completo, sin poda de expertos, en Macs de Apple Silicon de 128 GB mediante un esquema hibrido de cache GPU-LRU y streaming NVMe asincrono.
+DeepSeek-V4.1-Flash-1214-Uncensored-WSQ-Cal-Mix es una compilación cuantizada del checkpoint OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored (763B parámetros totales según la model card), publicada por el usuario thelogicalgate. Se trata de una cuantización calibrada con la técnica propietaria WaveSpine Quantization (WSQ-Cal-Mix) orientada exclusivamente a Apple Silicon mediante el runtime MLX-Serve y un plugin nativo (`wsq.dylib`).
 
-La relevancia de esta ficha es doble: por un lado muestra una tecnica de despliegue de un MoE de gran escala en hardware de consumo profesional (Apple M5 Max), y por otro documenta una variante "uncensored" (sin filtros de rechazo) del modelo base. Los pesos se distribuyen en safetensors y binarios propietarios de MLX-Serve, con un tamano de repositorio de 222,5 GB en el Hub y aproximadamente 369 GiB en disco segun la model card. La licencia declarada es MIT.
+El objetivo del pack es hacer viable la inferencia de un modelo MoE de 763B parámetros en Macs de 128 GB sin swap, combinando cuantización agresiva de los expertos enrutados (2,53 bits por peso de media) con residencia híbrida en GPU y streaming asíncrono desde NVMe. El repositorio ocupa unos 369 GiB en disco y conserva sin poda los 384 expertos de las 40 capas, además de la torre de visión, las tablas Engram y las etapas de borrador DSpark.
+
+Es relevante ahora porque demuestra una vía práctica de ejecutar modelos de escala frontera en hardware de consumo (Apple M5 Max de 128 GB), con métricas de fidelidad publicadas frente al checkpoint original de 763B y velocidades de decodificación de decenas de tokens por segundo. Su utilidad está, sin embargo, muy condicionada por la dependencia de un plugin de terceros y de una licencia de decodificador propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (deepseek_v41) con 40 capas y 384 expertos enrutados por capa, expertos compartidos, torre de vision, tablas Engram y 3 etapas de borrador DSpark (MTP) |
-| Parametros totales | 763.000 millones (checkpoint de referencia); 6.785.043.154 parametros reportados en metadatos del Hub para este repo cuantizado |
-| Parametros activos | No disponible |
-| Longitud de contexto | 32.768 tokens en la configuracion de ejemplo; verificaciones de contexto de 512 a 16K y recuperacion Needle-in-a-Haystack exacta a 17K+ tokens |
-| Tipos de cuantizacion | WSQ-Cal-Mix calibrada (2,53 bpw de media en expertos enrutados), MXFP8 sin perdida, MXFP4 sin perdida (borradores DSpark), BF16/F32 sin perdida, embeddings en affine de 8 bits |
-| Idiomas soportados | No disponible |
-| Licencia | MIT |
-| Formato de pesos | Safetensors, binarios propietarios MLX-Serve (experts.bin, engram-records-v1, engram-token-map.u32) |
-| Libreria de inferencia | mlx-serve (requiere MLX-Serve v26.12.4+ y plugin wsq.dylib v1.1.0+, recomendado v1.1.1+) |
-| Plataforma | Apple Silicon (macOS arm64) |
-| Tamano en disco | ~369 GiB (161,65 GiB expertos enrutados + 188,85 GiB tablas Engram + ~18,4 GiB resto) |
-| Modelo base | OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored |
+| Arquitectura | Transformer MoE (familia deepseek_v41), con torre de visión, tablas Engram y etapas de borrador DSpark (MTP 0..2) |
+| Parametros totales | 763B según la model card del pack; los metadatos del Hub reportan 6.785.043.154 parámetros de pesos completos |
+| Parametros activos | no disponible |
+| Longitud de contexto | No especificada de forma explícita; pruebas publicadas de 512 a 16K tokens y recuperación exacta más allá de 17K; el ejemplo de uso arranca con `--ctx-size 32768` |
+| Tipos de cuantizacion | Expertos enrutados: WSQ-Cal mixta a 2,53 bpw de media. Atención, expertos compartidos y `engram.wkv`: MXFP8 sin pérdida (`wo_a` en BF16). Borradores DSpark: expertos MXFP4 y atención/compartidos MXFP8. Embeddings: afín de 8 bits. Cabeza, visión, aligner, normas y routers: BF16/F32 sin pérdida. Tablas Engram: `engram-records-v1` sin pérdida |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (modelo); el decodificador de referencia WSQ se distribuye bajo la WSQ Reference Decoder License |
+| Formato de pesos | safetensors y ficheros binarios propios (`experts.bin`, `engram/`, `engram-token-map.u32`); librería `mlx-serve` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 763.000 millones de parametros con 40 capas y 384 expertos enrutados por capa, complementado con expertos compartidos, una torre de vision, tablas de hash Engram (almacenadas en layer-01.bin y layer-14.bin) y tres etapas de borrador DSpark (mtp.0 a mtp.2) que actuan como decodificacion especulativa multi-token. Esta build no reentrena el modelo: aplica cuantizacion calibrada WSQ-Cal sobre los expertos enrutados (2,53 bits por peso de media, con mayor precision asignada a capas sensibles y proyecciones down) y mantiene el resto de componentes en precision sin perdida (MXFP8, BF16, F32). La calibracion se realizo con un conjunto disjunto de los tokens de evaluacion.
+El modelo base es un transformer MoE de 763B parámetros con 40 capas y 384 expertos enrutados por capa, sin poda en esta compilación. Sobre esa base, el pack introduce tres componentes adicionales: una torre de visión con su aligner, tablas de hash Engram (dos capas, `layer-01.bin` y `layer-14.bin`, más un mapa de tokens de 32 bits) y tres etapas de borrador DSpark (`mtp.0..2`) para decodificación especulativa. La cuantización WSQ-Cal asigna precisión mixta por capa y por proyección, con mayor precisión en capas sensibles y proyecciones down; la calibración se realizó con un conjunto disjunto de los tokens de evaluación.
 
-No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, la composicion del corpus ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documenta el proceso de "uncensoring" aplicado por OpenUncensored. La innovacion tecnica destacable de esta build es el esquema de ejecucion hibrida: los expertos enrutados residen parcialmente en VRAM (entre 145 y 200 de 384 filas calientes con 128 GB) y las filas frias se transmiten de forma asincrona desde NVMe con F_NOCACHE, mientras las tablas Engram (188,85 GiB) se consultan por streaming y no ocupan VRAM.
+No se dispone de información sobre el entrenamiento del modelo base: número de tokens, composición del dataset, uso de RLHF o DPO, ni detalles del proceso de destilación o ajuste. El pack en sí no es un modelo entrenado, sino una cuantización calibrada del checkpoint OpenUncensored. La innovación técnica destacable es el esquema de residencia híbrida: las filas de expertos calientes se fijan en VRAM mediante LRU y las frías se transmiten de forma asíncrona desde NVMe con `F_NOCACHE`, lo que permite mantener 145-200 de las 384 filas por capa en GPU en un Mac de 128 GB con un límite de memoria cableada de Metal elevado.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de dominio general, con evaluacion reportada en MMLU dev y GSM8K test.
-- Generacion de codigo (evaluada en Python held-out).
-- Capacidades de vision mediante torre de vision y aligner en BF16.
-- Recuperacion de contexto largo: Needle-in-a-Haystack con 100% de exactitud a 17K+ tokens.
-- Decodificacion especulativa multi-token mediante DSpark (3 etapas de borrador), con rondas de verificacion de 6 tokens.
-- Memoria externa tipo hash mediante tablas Engram consultadas por streaming.
-- Modo "uncensored": el checkpoint base elimina filtros de rechazo, lo que afecta al comportamiento en prompts sensibles.
-- Soporte de tool calling, function calling y agentes multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
+- Generación de texto y razonamiento en dominios técnicos, con métricas de fidelidad publicadas en código, STEM y prosa.
+- Generación de código: la evaluación de fidelidad incluye Python mantenido fuera de calibración con 93,31% de acuerdo top-1 frente al modelo de 763B.
+- Razonamiento matemático y STEM: la evaluación cubre MMLU dev y GSM8K test con 90,12% de acuerdo top-1.
+- Capacidades de visión: la torre de visión y el aligner se conservan en BF16 sin pérdida.
+- Decodificación especulativa integrada mediante las tres etapas DSpark, con rondas de verificación de 6 tokens.
+- Recuperación de contexto largo: 100% de acierto exacto en Needle-in-a-Haystack más allá de 17K tokens y 6/6 comprobaciones de contexto entre 512 y 16K.
+- Soporte de tool calling y agentes: la model card incluye recomendaciones específicas para frameworks de agentes (Hermes, agentes de código), aunque no detalla el formato de llamada a herramientas.
+- Multilingüismo: no disponible.
 
 ## Casos de uso
 
-- Inferencia local de un MoE de 763B en un Mac de 128 GB: el empaquetado permite ejecutar el modelo completo sin poda de expertos usando MLX-Serve con wsq.dylib, con ~70-95 GiB de RSS y cero swap, lo que resulta adecuado para laboratorios o desarrolladores que quieren probar modelos de frontera sin infraestructura de centro de datos.
-- Evaluacion de tecnicas de cuantizacion: la model card publica KLD y perplejidad frente al checkpoint de 763B, por lo que este repo sirve como referencia reproducible para comparar WSQ-Cal-Mix con otras estrategias de cuantizacion (GPTQ, AWQ, MXFP) sobre el mismo modelo.
-- Investigacion sobre decodificacion especulativa: las tres etapas DSpark con rondas de verificacion de 6 tokens permiten medir aceptacion y ganancia de throughput (25-31 tok/s en prompts tecnicos densos, hasta 50+ tok/s en rondas de alta aceptacion) en Apple Silicon.
-- Procesamiento de documentos largos con recuperacion: la ventana de 32K tokens y la exactitud del 100% en Needle-in-a-Haystack a 17K+ tokens lo hacen util para tareas de extraccion y resumen sobre corpus extensos en local.
-- Analisis de codigo y generacion asistida en Python: la evaluacion held-out en codigo (KLD 0,0567, acuerdo top-1 del 93,31%) respalda su uso para autocompletado, revision y generacion de scripts en entornos sin conexion.
-- Experimentacion con modelos sin filtros: al tratarse de una variante uncensored, es relevante para estudios de seguridad, red teaming y analisis de sesgos, siempre con las advertencias legales y eticas correspondientes.
-- Prototipado de pipelines multimodales: la torre de vision y el aligner en BF16 permiten tareas de descripcion de imagenes y razonamiento visual en local, aunque no se publican benchmarks especificos de vision.
+- Asistente de código en local para desarrolladores con Mac de 128 GB: el modelo puede mantener sesiones de programación con contexto de 32K tokens y decodificación de 25-31 tok/s en prompts técnicos densos, sin depender de la nube ni de GPUs dedicadas.
+- Agentes autónomos de múltiples pasos: las etapas DSpark aceleran la generación de planes y llamadas a herramientas, y el soporte de contexto largo permite arrastrar el historial completo de la tarea. La model card advierte de que peticiones laterales al mismo servidor pueden expulsar la caché KV de prefijo.
+- Análisis de documentos extensos con recuperación exacta: con 100% en Needle-in-a-Haystack más allá de 17K tokens, es adecuado para resumir o consultar contratos, informes técnicos y bases de código de gran tamaño en una sola pasada.
+- Investigación en seguridad y alineamiento: al tratarse de una variante "uncensored", sirve para estudiar comportamientos sin filtros de rechazo y comparar la fidelidad de la cuantización frente al checkpoint original.
+- Evaluación de técnicas de cuantización extrema: el pack publica KLD, perplejidad y acuerdo top-1 frente al modelo de 763B, por lo que es un caso de estudio reproducible de cuantización a 2,53 bpw en expertos MoE.
+- Pipelines de visión y lenguaje en local: la torre de visión preservada permite tareas de descripción de imágenes o extracción de información de capturas y documentos escaneados sin salir del equipo.
+- Prototipado de aplicaciones MLX: al estar integrado en MLX-Serve, sirve para validar flujos de inferencia en Apple Silicon antes de migrar a despliegues en servidor.
 
 ## Benchmarks y rendimiento
 
-La model card publica evaluacion de fidelidad frente al checkpoint de 763B sobre 9.198 tokens estrictamente held-out (18 x 512, disjuntos de la calibracion):
+La model card publica métricas de fidelidad frente al checkpoint upstream de 763B sobre 9.198 tokens estrictamente fuera de calibración (18×512):
 
-| Dominio | Tokens | KLD medio | KLD mediano | Acuerdo top-1 | PPL 763B | PPL WSQ-Cal-Mix |
+| Dominio | Tokens | KLD medio | KLD mediano | Acuerdo top-1 | PPL upstream 763B | PPL WSQ-Cal-Mix |
 |---|---:|---:|---:|---:|---:|---:|
-| Codigo (Python held-out) | 3.066 | 0,0567 | 0,0045 | 93,31% | 6,46 | 6,11 |
+| Código (Python) | 3.066 | 0,0567 | 0,0045 | 93,31% | 6,46 | 6,11 |
 | STEM / razonamiento (MMLU dev + GSM8K test) | 3.066 | 0,1403 | 0,0021 | 90,12% | 4,49 | 4,16 |
 | Prosa (WikiText-103 test) | 3.066 | 0,1553 | 0,0047 | 90,25% | 2,40 | 2,57 |
 | Global | 9.198 | 0,1174 | 0,0037 | 91,23% | 4,12 | 4,03 |
 
-Rendimiento de inferencia reportado en Apple M5 Max (40-GPU, 128 GB, MLX-Serve v26.12.4 + wsq.dylib v1.1.1):
+El autor advierte de que la perplejidad bruta en turnos de plantilla de chat puede reflejar colas de probabilidad más suaves en tokens de cambio de rol, y que las métricas primarias de fidelidad son la KLD directa y el acuerdo top-1.
 
-| Metrica | Valor |
+Rendimiento medido en Apple M5 Max de 40 núcleos GPU y 128 GB con MLX-Serve v26.12.4 y `wsq.dylib` v1.1.1:
+
+| Métrica | Valor |
 |---|---|
-| Tiempo de carga | ~24 s en frio, ~5 s en caliente |
-| Swap | 0,00 MB (145/384 filas calientes en prompt, 165/384 en decode a 32K) |
-| Prefill ~1K tokens | 366 tok/s (TTFT 3,36 s) |
-| Prefill ~4,8K tokens | 942 tok/s (TTFT 5,08 s) |
-| Prefill ~19K tokens | 1.223 tok/s (TTFT 15,5 s) |
-| Decode (DSpark activado) | 25-31+ tok/s en prompts tecnicos densos, hasta 50+ tok/s en picos |
-| Ronda de verificacion DSpark | ~123 ms por 6 tokens en las 40 capas |
-| Verificaciones de contexto | 6/6 superadas (512 a 16K) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; solo se reportan metricas de fidelidad frente al checkpoint de referencia y metricas de rendimiento de inferencia.
+| Tiempo de carga | ~24 s en frío, ~5 s en caliente; 0,00 MB de swap |
+| Prefill a ~1K tokens | 366 tok/s (TTFT 3,36 s) |
+| Prefill a ~4,8K tokens | 942 tok/s (TTFT 5,08 s) |
+| Prefill a ~19K tokens | 1.223 tok/s (TTFT 15,5 s) |
+| Decodificación con DSpark | 25-31+ tok/s en prompts técnicos densos, hasta 50+ tok/s en rondas de alta aceptación |
+| Ronda de verificación DSpark | ~123 ms por 6 tokens en las 40 capas |
+| Comprobaciones de contexto | 6/6 superadas entre 512 y 16K; 100% exacto en Needle-in-a-Haystack a 17K+ |
+| Memoria residente | ~70-95 GiB RSS; 145/384 filas calientes en prompt y 165/384 en decodificación a 32K |
 
 ## Requisitos de hardware
 
-- VRAM/RAM: ~70-95 GiB de RSS en un Mac de 128 GB con cero swap; el repositorio ocupa ~369 GiB en disco.
-- GPU recomendada: Apple M5 Max con 40 nucleos GPU y 128 GB de memoria unificada (configuracion verificada). No se documentan otras configuraciones.
-- GPU de consumo: no aplica; el empaquetado es exclusivo para Apple Silicon mediante MLX-Serve y el plugin wsq.dylib (binario arm64 de macOS). No hay soporte documentado para CUDA ni para GPUs NVIDIA.
-- Ajuste recomendado en macOS: elevar el limite Metal con sudo sysctl iogpu.wired_limit_mb=114688 para fijar mas filas de expertos en VRAM y mejorar la tasa de acierto de cache.
-- Opciones de despliegue: MLX-Serve v26.12.4+ con wsq.dylib v1.1.0+ (recomendado v1.1.1+) y almacenamiento NVMe para el streaming de expertos frios y tablas Engram. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 366 a 1.223 tok/s segun longitud; decode de 25-31+ tok/s en prompts tecnicos densos y hasta 50+ tok/s en picos con DSpark.
+- VRAM estimada: el pack requiere un Mac con al menos 128 GB de memoria unificada; la residencia en GPU es de ~70-95 GiB RSS con 145-200 de las 384 filas de expertos fijadas en VRAM.
+- GPU recomendadas: Apple Silicon de la familia M5 (medido en M5 Max de 40 núcleos GPU); el plugin `wsq.dylib` v1.1.2+ declara compatibilidad universal M1-M5.
+- No cabe en GPU de consumo convencionales (RTX 4090, etc.): el diseño depende del streaming NVMe y de la memoria unificada de Apple Silicon.
+- Disco: ~369 GiB de espacio libre para el repositorio completo, con streaming asíncrono `F_NOCACHE` desde NVMe.
+- Ajuste del sistema: se recomienda elevar el límite de memoria cableada de Metal con `sudo sysctl iogpu.wired_limit_mb=114688`.
+- Despliegue: exclusivamente MLX-Serve v26.12.4+ con el plugin `wsq.dylib` v1.1.0+ (v1.1.2+ recomendado). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver la tabla de benchmarks; TTFT de ~5 s en contexto de 5K y ~15,5 s a 19K, con decodificación de 25-50+ tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Uncensored-WSQ-Cal-Mix (esta build) | 763B totales (MoE, 40 capas x 384 expertos) | 32K (verificado hasta 17K+) | MLX-Serve + wsq.dylib, Apple Silicon | MIT | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored (modelo base) | 763B totales | No disponible | Checkpoint sin comprimir, ~369 GiB+ | No disponible | Hugging Face |
-| Otras builds cuantizadas del mismo modelo base | No disponible | No disponible | No disponible | No disponible | No disponible |
+| DeepSeek-V4.1-Flash-1214-Uncensored-WSQ-Cal-Mix | 763B (MoE, 40 capas × 384 expertos) | 32K en el ejemplo de uso; pruebas hasta 17K+ | MIT (modelo) + WSQ Reference Decoder License (decodificador) | Hugging Face, 492 descargas, 1 like | Solo Apple Silicon con MLX-Serve y plugin propietario |
+| OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored | 763B | no disponible | no disponible | Hugging Face (modelo base) | Checkpoint sin cuantizar; requiere hardware de servidor |
+| Otros modelos de la familia DeepSeek-V4.1 | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la información proporcionada |
 
-No se dispone de datos de benchmarks estandar ni de modelos comparables de la misma categoria (MoE de ~700B) en la informacion proporcionada, por lo que la comparativa se limita al modelo base y a builds alternativas no documentadas.
+No se dispone de información sobre modelos comparables alternativos en la documentación facilitada.
 
 ## Limitaciones y advertencias
 
-- El modelo base es una variante "uncensored": no aplica filtros de rechazo, lo que incrementa el riesgo de generar contenido sensible, ilegal o danino. No es apto para despliegues en produccion orientados al publico sin una capa de moderacion externa.
-- Riesgo de alucinacion no cuantificado: no se publican evaluaciones de factualidad ni de tasas de alucinacion.
-- La cuantizacion WSQ-Cal-Mix introduce degradacion medible: KLD medio global de 0,1174 y acuerdo top-1 del 91,23% frente al checkpoint de 763B, con mayor desviacion en prosa (KLD 0,1553) que en codigo (0,0567).
-- El plugin wsq.dylib se distribuye como binario compilado arm64 de macOS; el autor recomienda verificar el hash SHA-256 y el informe de VirusTotal, e instalar binarios compilados bajo responsabilidad del usuario.
-- Dependencia estricta de MLX-Serve v26.12.4+ y de Apple Silicon: no hay soporte documentado para CUDA, ROCm ni GPUs de consumo NVIDIA.
-- El rendimiento depende del almacenamiento NVMe y de la tasa de acierto de la cache GPU-LRU; con menos de 128 GB de memoria unificada el esquema de streaming puede degradarse o requerir swap.
-- El repositorio ocupa ~369 GiB en disco, lo que exige almacenamiento NVMe de gran capacidad.
-- No se documentan idiomas soportados, sesgos conocidos ni restricciones adicionales de licencia mas alla de MIT.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria independiente de su funcionamiento.
-- La fecha de creacion del repositorio (2026-12-14) y los identificadores deepseek_v41 y MLX-Serve v26.12.4 no se corresponden con versiones publicas conocidas de DeepSeek ni de MLX-Serve; conviene verificar la procedencia antes de usarlo en entornos reales.
+- Dependencia crítica de un plugin de terceros (`wsq.dylib`) con licencia propia de decodificador y patente pendiente; sin él el pack no es utilizable.
+- El modelo base es una variante "uncensored", por lo que no incorpora filtros de rechazo y puede generar contenido sensible; requiere controles propios en producción.
+- Riesgo de alucinación: no se han publicado evaluaciones de veracidad o seguridad; las métricas disponibles son de fidelidad a la cuantización, no de calidad factual.
+- Idiomas soportados no disponibles: no se puede garantizar el rendimiento multilingüe.
+- La caché KV de prefijo de `deepseek_v41` en MLX-Serve es de una sola ranura (`max-concurrent=1`); peticiones laterales al mismo servidor pueden expulsar la caché y degradar el TTFT.
+- El rendimiento medido corresponde a un M5 Max de 128 GB con ajuste del límite de memoria cableada; en equipos con menos memoria o sin el ajuste, la tasa de acierto de caché y la velocidad caerán.
+- El tamaño del repositorio (~369 GiB) y el streaming desde NVMe implican requisitos de almacenamiento y latencia de disco que pueden afectar al rendimiento en frío.
+- Los metadatos del Hub reportan 6.785.043.154 parámetros de pesos completos, en contradicción con los 763B de la model card; conviene verificar la cifra antes de planificar recursos.
+- La licencia MIT del modelo no cubre necesariamente el decodificador WSQ, que se rige por su propia licencia; revisar antes de uso comercial.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/thelogicalgate/DeepSeek-V4.1-Flash-1214-Uncensored-WSQ-Cal-Mix
+- Hugging Face: https://huggingface.co/thelogicalgate/DeepSeek-V4.1-Flash-1214-Uncensored-WSQ-Cal-Mix
 - Modelo base: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
-- Repositorio del plugin wsq.dylib: https://github.com/thelogicalgate/wsq-mlx-serve
-- Paper, blog o demo adicionales: no disponible
+- Repositorio del plugin WSQ para MLX-Serve: https://github.com/thelogicalgate/wsq-mlx-serve

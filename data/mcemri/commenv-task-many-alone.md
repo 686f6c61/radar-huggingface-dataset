@@ -2,97 +2,107 @@
 
 ## Resumen
 
-Este repositorio contiene un checkpoint de investigación, no un producto listo para producción. Se trata de Qwen3-4B afinado mediante aprendizaje por refuerzo (GRPO) durante 30 pasos para resolver tareas de respuesta múltiple sobre QAMPARI, un benchmark en el que cada pregunta admite entre 5 y 15 respuestas correctas distintas, cada una enunciada en un pasaje de Wikipedia diferente. El modelo actúa como un único agente que emite una sola respuesta, y sirve como control experimental frente a `mcemri/commenv-task-many`, que entrena tres copias del mismo modelo como equipo.
+`mcemri/commenv-task-many-alone` es un checkpoint de investigación derivado de Qwen/Qwen3-4B, publicado por el usuario mcemri, en el que se ha aplicado un ajuste fino con aprendizaje por refuerzo (GRPO) durante 30 pasos para entrenar al modelo como un único agente que responde a preguntas con múltiples respuestas correctas. La tarea procede del benchmark QAMPARI (Amouyal et al., 2023), donde cada pregunta tiene entre 5 y 15 respuestas válidas repartidas en distintos pasajes de Wikipedia, y el agente debe listar todas las que pueda a partir de un conjunto de 108 pasajes que excede la ventana de lectura de 8.192 tokens por llamada.
 
-La tarea plantea un escenario de contexto limitado: cada pregunta llega con 108 pasajes candidatos que exceden la ventana de 8.192 tokens por llamada, de modo que el agente solo accede a unos 56 pasajes en orden aleatorio, que contienen en promedio el 56% de las respuestas. La recompensa es la F1 de la lista de nombres devuelta. El interés de esta ficha reside en su valor metodológico para estudiar comunicación multiagente y asignación de contexto bajo restricciones, más que en su utilidad como modelo generalista.
+El modelo funciona como control experimental de `mcemri/commenv-task-many`, que entrena tres copias del mismo modelo como equipo sobre el mismo tipo de pregunta. La recompensa es la F1 de la lista de respuestas emitida. Sobre 800 preguntas reservadas (400 de dev y 400 de test), el ajuste mejora la F1 de 28,2 a 39,5 (+11,3 puntos) y la precisión de 29,0 a 45,6, aunque el recall solo sube de 36,3 a 40,9: el agente entrenado lista menos nombres erróneos (8,0 frente a 12,3), pero no encuentra más respuestas.
 
-El modelo base es Qwen3-4B (Apache-2.0), un transformer denso de 4.000 millones de parámetros con modo de razonamiento. Este checkpoint hereda esa arquitectura y añade un ajuste RL específico de tarea, con una mejora medible de F1 de 28,2 a 39,5 sobre 800 preguntas reservadas.
+Es relevante como evidencia empírica sobre cómo el RL con GRPO afecta al comportamiento de un agente único en tareas de recuperación multi-respuesta con contexto truncado, y como línea base para comparar con configuraciones multi-agente. No es un modelo de producto: el propio autor lo etiqueta como checkpoint de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-4B) |
-| Parametros totales | 4.000 millones (aproximado, segun modelo base) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 8.192 tokens por llamada del agente (limite de la tarea); contexto nativo del modelo base no indicado |
-| Tipos de cuantizacion | no disponible (solo se publican pesos en safetensors) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (Transformers); checkpoint del entrenador en `ckpt/global_step_30` |
+| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3-4B) |
+| Parametros totales | 4B (modelo base Qwen3-4B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens por llamada en la tarea de entrenamiento; límite de respuesta de 2.048 tokens |
+| Tipos de cuantizacion | no disponible (solo se publican pesos en safetensors en precisión de entrenamiento; no hay GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | no disponible (no se declaran idiomas en la model card; el modelo base Qwen3-4B es multilingüe) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (Transformers), 8,8 GB en `export/global_step_30/policy`; checkpoint del entrenador de 22,5 GB en `ckpt/global_step_30` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B, un transformer denso de 4.000 millones de parámetros, y se afina con GRPO (Group Relative Policy Optimization) durante 30 pasos, comenzando desde el modelo sin entrenar. Cada paso emplea 96 preguntas con 8 repeticiones por pregunta, tomadas del split de entrenamiento de QAMPARI (Amouyal et al., 2023). La recompensa es la F1 de la lista de respuestas, donde un nombre se considera correcto si coincide con alguno de los nombres aceptados para una respuesta.
+El modelo parte de Qwen/Qwen3-4B, un transformer decoder-only de 4.000 millones de parámetros con licencia Apache-2.0, y se ajusta con aprendizaje por refuerzo mediante GRPO (Group Relative Policy Optimization) durante 30 pasos, partiendo del modelo sin entrenar. Cada paso utiliza 96 preguntas con 8 muestreos por pregunta, extraídas del split de entrenamiento de QAMPARI.
 
-La innovación metodológica no está en la arquitectura, sino en el protocolo experimental: el agente recibe solo la porción del montón de 108 pasajes que cabe en 8.192 tokens (unos 56 pasajes en orden aleatorio), lo que cubre de media el 56% de las respuestas. Este diseño aísla el efecto del RL sobre la capacidad de extraer y listar respuestas dispersas bajo restricción de contexto, y establece la línea base contra la que se compara la variante multiagente. No se documentan detalles sobre datos de RLHF adicionales, composición del dataset más allá de QAMPARI ni innovaciones de decodificación.
+La tarea se construye así: cada pregunta viene acompañada de 108 pasajes (los que contienen las respuestas y los mejores resultados de una búsqueda por palabras clave). Como el conjunto supera los 8.192 tokens que el agente puede leer en una llamada, se le entrega la parte que cabe, en orden aleatorio mientras el prompt lo permita: aproximadamente 56 pasajes, que contienen de media el 56 % de las respuestas. El agente debe listar las respuestas y la recompensa es la F1 de su lista (2 × precisión × recall / (precisión + recall)), considerando correcto un nombre que coincide con una de las respuestas aceptadas. No se menciona en la información disponible el uso de RLHF, DPO ni datos adicionales de preentrenamiento.
 
 ## Capacidades
 
-- Generación de listas de respuestas a preguntas con múltiples respuestas correctas (tarea QAMPARI).
-- Extracción de información dispersa en un conjunto de pasajes de Wikipedia bajo ventana de contexto limitada.
-- Razonamiento de un solo paso: el agente emite una única respuesta, sin iteración ni llamadas múltiples.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes multi-paso (precisamente es el control de un solo paso frente a la variante multiagente).
-- Capacidades multilingües: no disponibles (la tarea es en inglés, según QAMPARI).
-- No se documenta modo de razonamiento explícito, visión ni audio en este checkpoint.
+- Generación de texto y listado de entidades en respuesta a preguntas de tipo multi-respuesta (QAMPARI).
+- Recuperación de respuestas a partir de un contexto documental truncado a 8.192 tokens por llamada.
+- Comportamiento de agente único con una sola respuesta por pregunta; no está entrenado para uso en equipo.
+- Capacidad observada de procesar el conjunto de pasajes por partes con notas propias en 6 llamadas (F1 40,9 frente a 37,7 del modelo sin entrenar).
+- Capacidad observada de aprovechar el conjunto completo de 108 pasajes cuando se le proporciona fuera de las condiciones de entrenamiento (F1 44,8 frente a 26,6 del modelo sin entrenar).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Modo de razonamiento extendido (etiquetas think): no disponible en la información proporcionada (el modelo base Qwen3-4B lo soporta, pero no se documenta su comportamiento tras el ajuste).
+- Capacidades multilingües: no evaluadas ni documentadas en esta ficha.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por refuerzo: sirve como línea base controlada para medir el efecto de GRPO sobre una tarea de recuperación y listado, comparándolo con la variante multiagente `commenv-task-many`.
-- Estudio de comunicación multiagente: al ser el contrapunto de un equipo de tres agentes, permite cuantificar cuánto aporta la colaboración frente a un único agente con el mismo presupuesto de contexto.
-- Evaluación de asignación de contexto: útil para experimentos sobre qué porción de un corpus grande conviene mostrar a un modelo cuando no cabe entero, usando la cobertura de respuestas (56% de media) como variable.
-- Reproducción de experimentos: el repositorio incluye código, archivos de resultados y conversaciones puntuadas, lo que facilita replicar el protocolo y verificar las métricas.
-- Análisis de precisión frente a exhaustividad: el modelo mejora sobre todo en precisión (de 29,0 a 45,6) y reduce el número de nombres listados (de 12,3 a 8,0), lo que lo hace útil para estudiar el equilibrio precision-recall en generación de listas.
-- Docencia y formación: ejemplo práctico de fine-tuning con GRPO sobre un benchmark existente, con métricas e intervalos de confianza publicados.
+- Evaluación de investigación en recuperación multi-respuesta: el modelo sirve como línea base de agente único para comparar con configuraciones multi-agente (como `commenv-task-many`) sobre el mismo benchmark QAMPARI, midiendo F1, precisión y recall.
+- Estudio de efectos del RL con GRPO sobre calibración de respuestas: al reducir el número de nombres listados de 12,3 a 8,0 y aumentar la precisión de 29,0 a 45,6, permite analizar si el ajuste enseña al modelo a abstenerse de respuestas dudosas.
+- Análisis de robustez ante truncado de contexto: el modelo puede usarse para medir cómo degrada el rendimiento cuando el contexto disponible contiene solo el 56 % de las respuestas, un escenario habitual en sistemas RAG con presupuesto de tokens limitado.
+- Reproducción de experimentos de razonamiento multi-paso: la evaluación con 6 llamadas y notas propias (F1 40,9) permite estudiar estrategias de lectura por partes frente a lectura única.
+- Investigación sobre cooperación entre agentes: el modelo puede desplegarse como una de las tres copias que comparten un tablero en el experimento multi-agente descrito por el autor, con F1 35,1 frente a 30,9 sin entrenar.
+- Desarrollo de pipelines de extracción de entidades con presupuesto de contexto: como demostración técnica de un agente que debe listar todas las entidades relevantes de un corpus documental acotado, aunque no está pensado para producción.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 800 preguntas reservadas (400 del split dev y 400 del test), escala 0-100:
+Resultados sobre 800 preguntas reservadas (400 de dev y 400 de test), escala 0 a 100, agente único con la parte del conjunto de pasajes que cabe en una llamada:
 
-| Metrica | Sin entrenar | Este modelo | Diferencia (IC 95%) |
+| Métrica | Sin entrenar | Este modelo | Diferencia (intervalo 95 %) |
 |---|---|---|---|
 | F1 | 28,2 | 39,5 | +11,3 (9,7 a 12,9) |
 | Recall (respuestas encontradas) | 36,3 | 40,9 | +4,6 (2,8 a 6,3) |
-| Precision (nombres listados correctos) | 29,0 | 45,6 | +16,6 (14,6 a 18,7) |
-| Nombres en la lista | 12,3 | 8,0 | no indicado |
+| Precisión (nombres listados correctos) | 29,0 | 45,6 | +16,6 (14,6 a 18,7) |
+| Nombres en la lista | 12,3 | 8,0 | no disponible |
 
-Comparativas internas del autor con el modelo sin entrenar: un equipo de tres agentes que comparte el montón obtiene F1 30,9; un agente que lee el montón por partes en 6 llamadas con notas propias obtiene F1 37,7. Los intervalos se obtuvieron remuestreando las 800 preguntas 10.000 veces. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
+Sobre las 723 preguntas en las que ninguna respuesta alcanzó el límite de 2.048 tokens: F1 +8,7 (7,2 a 10,2), recall +1,2 (-0,4 a 2,8), precisión +14,1 (12,0 a 16,2).
+
+Usos fuera de las condiciones de entrenamiento (F1; sin entrenar entre paréntesis):
+
+| Configuración | Este modelo | Sin entrenar |
+|---|---|---|
+| Agente único que lee el conjunto por partes, un tercio por llamada con notas propias, 6 llamadas | 40,9 | 37,7 |
+| Agente único con los 108 pasajes completos (más de lo que cabe en una llamada de entrenamiento) | 44,8 | 26,6 |
+| Agente en equipo de tres copias con 36 pasajes cada una y tablero compartido | 35,1 | 30,9 |
+
+Como equipo, el modelo queda 4,4 puntos por debajo de sí mismo en una sola llamada (intervalo 95 % de 2,9 a 5,8). Los intervalos se obtienen remuestreando las 800 preguntas 10.000 veces.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8,8 GB en precisión nativa (tamaño del export en safetensors); en fp16/bf16 ronda los 8-9 GB, y en cuantización de 4 bits podría situarse en torno a 2,5-3 GB, aunque no se publican pesos cuantizados.
-- GPU recomendadas: una RTX 4090 (24 GB) o A100/H100 para inferencia en precisión completa; tarjetas consumer de 12-16 GB pueden alojar el modelo en bf16 con margen ajustado.
-- Cabe en GPU consumer: sí, en tarjetas con 12 GB o más en bf16, y en 8 GB con cuantización (no publicada, habría que generarla).
-- Opciones de despliegue: Transformers (carga documentada con `AutoModelForCausalLM` y subcarpeta `export/global_step_30/policy`); vLLM, llama.cpp u Ollama requerirían conversión a GGUF no incluida en el repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precisión de entrenamiento (safetensors, 8,8 GB de pesos): aproximadamente 9 GB solo para pesos; en la práctica, 10-12 GB con caché KV para contextos de 8.192 tokens.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S para inferencia con contexto completo; RTX 4090 (24 GB) suficiente para el modelo en precisión de entrenamiento con contextos de 8.192 tokens.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y RTX 3090 (24 GB) en precisión de entrenamiento; en GPU de 12-16 GB requeriría cuantización (no publicada oficialmente).
+- Opciones de despliegue: Transformers (código de carga documentado en la model card con `AutoModelForCausalLM` y `AutoTokenizer` apuntando al subdirectorio `export/global_step_30/policy`); vLLM, llama.cpp, Ollama y TGI son compatibles en teoría con el formato safetensors de Qwen3-4B, pero no se documentan en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 en QAMPARI (protocolo del autor) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | F1 en QAMPARI (agente único) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (un agente, 1 llamada) | 4.000 M | 8.192 tokens/llamada | 39,5 | Apache-2.0 | Hugging Face |
-| commenv-task-many (equipo de 3) | 3 x 4.000 M | 8.192 tokens/llamada | 30,9 (sin entrenar) | Apache-2.0 | Hugging Face |
-| Qwen3-4B sin entrenar (1 llamada) | 4.000 M | 8.192 tokens/llamada | 28,2 | Apache-2.0 | Hugging Face |
-| Qwen3-4B sin entrenar (6 llamadas con notas) | 4.000 M | 8.192 tokens/llamada | 37,7 | Apache-2.0 | Hugging Face |
+| `mcemri/commenv-task-many-alone` (este modelo) | 4B | 8.192 tokens por llamada | 39,5 | Apache-2.0 | Hugging Face, checkpoint de investigación |
+| Qwen/Qwen3-4B sin ajustar (base) | 4B | 8.192 tokens por llamada en esta tarea | 28,2 | Apache-2.0 | Hugging Face |
+| `mcemri/commenv-task-many` (equipo de tres copias) | 3 × 4B | 8.192 tokens por llamada | no disponible para agente único; 35,1 como equipo en la evaluación descrita | Apache-2.0 | Hugging Face, checkpoint de investigación |
 
-La comparación se limita al ecosistema del propio autor; no se dispone de datos de otros modelos en esta tarea concreta.
+No se dispone de datos comparativos con otros modelos de la misma categoría (agentes de recuperación multi-respuesta) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigación, no un producto: el autor lo describe explícitamente como "research checkpoints, not a product".
-- Entrenamiento muy corto (30 pasos de GRPO), lo que limita la generalización fuera de la tarea QAMPARI.
-- Solo accede a la porción del montón que cabe en 8.192 tokens (unos 56 de 108 pasajes, 56% de las respuestas de media), por lo que el recall está acotado por diseño.
-- Riesgo de alucinación: al generar listas de nombres, puede incluir entidades no presentes en los pasajes; la precisión de 45,6 indica que más de la mitad de los nombres listados no son correctos.
-- Idiomas soportados no documentados; la tarea y el benchmark son en inglés.
-- Sin datos publicados sobre sesgos, seguridad o comportamiento fuera de distribución.
-- Licencia Apache-2.0 permite uso comercial, pero la naturaleza experimental y las métricas limitadas desaconsejan su uso en producción.
-- El checkpoint del entrenador (22,5 GB) no incluye `trainer_state.pt`, lo que puede complicar la reanudación exacta del entrenamiento.
+- Es un checkpoint de investigación, no un producto: el autor lo declara explícitamente y no está pensado para uso en producción.
+- El ajuste mejora la precisión pero no el recall: el agente entrenado encuentra solo un 4,6 % más de respuestas que el modelo sin entrenar, por lo que no resuelve el problema de recuperación incompleta cuando el contexto está truncado.
+- El modelo se entrena con solo el 56 % de las respuestas presentes en el contexto (56 pasajes de 108), lo que introduce una limitación estructural de cobertura.
+- En la evaluación, 77 de las 800 preguntas alcanzaron el límite de 2.048 tokens de respuesta, lo que puede sesgar las métricas en esos casos.
+- El comportamiento como miembro de un equipo (F1 35,1) es inferior al de agente único (39,5), por lo que no debe usarse en configuraciones multi-agente sin reentrenamiento.
+- No se documentan sesgos conocidos, idiomas soportados ni evaluación de alucinación más allá de las métricas de precisión y recall de QAMPARI.
+- La licencia Apache-2.0 permite uso comercial, pero al derivar de Qwen3-4B conviene verificar las condiciones del modelo base.
+- No se publican cuantizaciones oficiales ni datos de latencia o throughput, lo que dificulta estimar costes de despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mcemri/commenv-task-many-alone
-- Variante multiagente: https://huggingface.co/mcemri/commenv-task-many
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Modelo base Qwen/Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Modelo de control multi-agente: https://huggingface.co/mcemri/commenv-task-many
 - Benchmark QAMPARI: https://github.com/samsam3232/qampari
-- Código, resultados y conversaciones: https://github.com/mert-cemri/mas_research (carpeta `marl`)
+- Código, resultados y conversaciones evaluadas: https://github.com/mert-cemri/mas_research (carpeta `marl`)

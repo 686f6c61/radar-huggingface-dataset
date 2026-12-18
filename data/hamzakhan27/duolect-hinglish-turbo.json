@@ -5,7 +5,7 @@
   "author": "Hamzakhan27",
   "url": "https://huggingface.co/Hamzakhan27/duolect-hinglish-turbo",
   "created_at": "2026-12-16T22:33:23.000Z",
-  "updated_at": "2026-12-16T22:45:11.000Z",
+  "updated_at": "2026-12-17T10:54:53.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 14,
   "trending_score": 0,
   "parameters": 808878080,
   "parameters_human": "808.9M",

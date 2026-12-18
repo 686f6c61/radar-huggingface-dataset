@@ -2,100 +2,102 @@
 
 ## Resumen
 
-KVLink Think-Loop Micro-Detector v1 es un micromodelo desarrollado por MATLOWAI que detecta en tiempo real bucles de razonamiento no literales (denominados "doubt-spirals") dentro de flujos de pensamiento delimitados por etiquetas think. No es un modelo generativo: es un clasificador MLP de 1.345 parametros FP32 (5,25 KiB) que se integra como capa de seguridad en motores de inferencia para interrumpir trazas de razonamiento que se han estancado, sin recortar razonamientos largos que siguen siendo productivos.
+KVDeck Think-Loop Micro-Detector v1 es un micromodelo de 1.345 parámetros en FP32 (5,25 KiB) desarrollado por MATLOWAI que detecta en tiempo real bucles de razonamiento no verbatim ("doubt-spirals") dentro de flujos de etiquetas think, sin truncar trazas de razonamiento largas y productivas. Se trata de un MLP de tres capas (24 → 32 → 16 → 1) que opera sobre estadísticas de logprobs, es agnóstico al tokenizador, al modelo y al motor de inferencia, y no consume FLOPs de GPU.
 
-El modelo aborda un problema concreto de los modelos de razonamiento modernos: los rompebucles basados en repeticion literal de n-gramas fallan porque, una vez corregidos los bugs de tokenizacion, los modelos casi nunca repiten secuencias exactas. El autor reporta que en mas de 140 trayectorias limpias de Qwen4-35B-A3B sobre SWE-bench Verified la repeticion literal de 24-gramas ocurre en el 0% de los casos. En su lugar, las espirales patologicas muestran una firma conjunta de novedad lexica alta y entropia de logits colapsada, que este detector captura con 24 caracteristicas calculadas sobre una ventana deslizante de 2.048 tokens y los logprobs top-20 de cada paso.
+El proyecto nació en diciembre de 2026 con el nombre KVLink y se renombró a KVDeck para evitar colisiones con el trabajo de Yang et al. (NeurIPS 2025, arXiv:2502.16002); el slug del repositorio en Hugging Face conserva el nombre antiguo por compatibilidad. Es un prototipo de investigación temprano, explícitamente no listo para producción: los pesos v1 se calibraron únicamente sobre Qwen4-35B-A3B en trayectorias SWE-bench de Python (196 ejecuciones sobre django, sympy y requests), y la generalización a otras familias de modelos, lenguajes o cargas de producción no está demostrada.
 
-La relevancia actual reside en su coste: 4,15 microsegundos por token en Rust puro, cero FLOPs en GPU y cero asignaciones de heap en el forward del MLP, lo que permite desplegarlo como guardia en vLLM, SGLang, llama-server o cualquier API compatible con OpenAI que exponga logprobs. El repositorio tiene 0 descargas y 0 likes en el momento de la ficha, y el tamano del repo es de 0,0 GB.
+Su relevancia actual radica en que los modelos de razonamiento modernos rara vez caen en repeticiones verbatim una vez corregidos los bugs de tokenización, pero sí pueden entrar en espirales de duda especulativas que agotan la ventana de contexto. Este detector ofrece una red de seguridad en tiempo de ejecución (4,15 µs/token amortizado en Rust puro) que complementa una capa preventiva basada en LoRA/DPO.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MLP: 24 -> 32 (ReLU) -> 16 (ReLU) -> 1 (Sigmoide) |
-| Parametros totales | 1.345 parametros FP32 (5.380 B; 5.572 B incluyendo 48 estadisticos z-score) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventana deslizante de 2.048 tokens de razonamiento |
-| Tipos de cuantizacion | no disponible (pesos FP32; el forward usa solo enteros para features) |
-| Idiomas soportados | agnostico al idioma (no lee cadenas de vocabulario ni reglas linguisticas) |
+| Arquitectura | MLP: 24 → 32 (ReLU) → 16 (ReLU) → 1 (Sigmoid) |
+| Parámetros totales | 1.345 (FP32) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (opera sobre ventanas de logprobs, no sobre contexto de modelo) |
+| Tipos de cuantización | no disponible (pesos en FP32, 5.380 B; 5.572 B con estadísticas z-score) |
+| Idiomas soportados | no disponible (agnóstico al tokenizador) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 0,0 GB; el autor menciona referencias en Rust puro y hook C++ para llama.cpp) |
+| Formato de pesos | no disponible (implementación custom; referencia en Rust y Python) |
 
 ## Arquitectura y entrenamiento
 
-El detector es un perceptron multicapa de tres capas (24 entradas, 32 y 16 unidades ocultas con ReLU, salida sigmoide) con 1.345 pesos FP32. Las 24 caracteristicas se calculan exclusivamente con igualdad y hashing de IDs enteros de token sobre un buffer circular de 2.048 tokens, mas cuatro escalares de logprobs por paso (entropia top-20, logprob elegido, probabilidad top-1 y margen top-1). No lee cadenas de vocabulario, expresiones regulares, reglas de idioma ni ficheros de tokenizador, lo que lo hace agnostico a tokenizador, modelo y motor.
+El modelo es un perceptrón multicapa de tres capas con activaciones ReLU y salida sigmoide, con 1.345 pesos FP32 (5,25 KiB) más 48 estadísticas z-score en FP32 (5.572 B en total). La inferencia está implementada en Rust puro con cero asignaciones en heap en el forward pass del MLP y cero FLOPs de GPU, con un coste amortizado de 4,15 µs/token a partir de 12.288 tokens de razonamiento.
 
-El autor reporta un analisis de 24 caracteristicas con d de Cohen sobre 196 trayectorias de entrenamiento calificadas por ejecucion (21.459 pasos etiquetados), que revela una inversion de signo contraintuitiva: las espirales desbocadas presentan mayor diversidad lexica y menor repeticion literal que las ejecuciones correctas. La validacion incluye 54 pliegues de leave-one-task-out (0/109 falsos positivos), un conjunto held-out zero-shot eval12 (0/20) y una prueba A/B pareada en vivo sobre 28 tareas OOD (0/16 falsos positivos en ejecuciones correctas). Detecta 15 de 18 cortes offline a 65k tokens (83,3%) y reduce los cortes en vivo de 4/28 a 0/28 con 100% de aplicacion de parches. No se detalla el procedimiento exacto de ajuste de los pesos mas alla de estas cifras.
+Los pesos v1 se ajustaron exclusivamente sobre Qwen4-35B-A3B en trayectorias SWE-bench de Python: 196 ejecuciones de django, sympy y requests, con un conjunto eval12 de 12 tareas y un conjunto ood28 de 28 tareas no vistas a una sola semilla. El autor indica que la calibración actual es estrecha y poco probada, y que está investigando cabezas intercambiables en caliente por lenguaje de 5,25 KiB (Python, JS/TS, Rust), comprobaciones entre modelos (como el denso Qwen3.8-27B) y suites agénticas de mayor tamaño (FeatureBench-Lite, Terminal-Bench 2.1, Aider Polyglot). No se detalla la composición del dataset de entrenamiento ni si hubo RLHF o DPO en este detector.
 
 ## Capacidades
 
-- Deteccion en tiempo real de bucles de razonamiento no literales dentro de flujos con etiquetas think.
-- Clasificacion binaria por token con salida sigmoide calibrada (probabilidad de espiral).
-- Calculo de 24 caracteristicas lexicas y de logits: unicidad de n-gramas a multiples escalas, Jaccard de bloques de 256 tokens, tasa de tokens nuevos, entropia top-20 y su pendiente, margen top-1/top-2 y probabilidad top-1.
-- Red de seguridad verbatim endurecida, siempre activa incluso sin logprobs.
-- Integracion nativa en Rust dentro de Flare/Helios, guardia Python puro para SSE de OpenAI (vLLM, SGLang, llama-server) y hook de sampler en C++ para llama.cpp.
-- No genera texto, no razona, no responde preguntas: es exclusivamente un detector de politicas de parada.
-- Coste de 4,15 microsegundos por token amortizado a partir de 12.288 tokens de razonamiento, sin FLOPs en GPU.
+- Detección en tiempo real de espirales de razonamiento no verbatim dentro de flujos de etiquetas think.
+- Agnóstico al tokenizador, al modelo y al motor de inferencia.
+- Integración nativa en Rust dentro de Flare/Helios, guardia SSE puro en Python sin dependencias para vLLM, SGLang, llama-server y cualquier API OpenAI que exponga logprobs=true y top_logprobs=20.
+- Referencia independiente en Rust sin crates y hook de sampler en C++ para llama.cpp.
+- Recalibración en menos de 10 segundos en CPU mediante script incluido.
+- Verificación por tarea incluida (vectores de verificación por tarea).
+- No realiza generación de texto, razonamiento, código, matemáticas, visión ni tool calling: es un clasificador binario de bucle.
 
 ## Casos de uso
 
-- Guardia de inferencia en produccion con vLLM o SGLang: se conecta al stream SSE compatible con OpenAI y consulta logprobs top-20 por token para cortar espirales antes de agotar el presupuesto de 65.536 tokens, sin modificar el modelo servido.
-- Ahorro de coste en agentes de codificacion: en las rescatadas en vivo el autor reporta aceleraciones de 2,50x a 2,57x y ahorros de 27,6k a 40,0k tokens desperdiciados por traza, lo que reduce directamente la factura de tokens de salida.
-- Integracion en llama.cpp mediante el hook de sampler en C++: permite aplicar la politica de parada en despliegues locales y en CPU sin dependencias de Python.
-- Ajuste de presupuestos de razonamiento en pipelines de evaluacion: sustituye los cortes fijos por longitud (24k, 32k) que destruyen tareas dificiles como sympy__sympy-24443 (58,4k tokens) y django__django-17084 (46,8k tokens), ambos correctos con razonamiento profundo.
-- Capa 2 de una defensa en dos niveles junto al adaptador DPO kvlink-glue-dpo-qwen4-35b-a3b: el DPO reduce preventivamente la tendencia al sobre-razonamiento y este detector actua como red de seguridad en tiempo de ejecucion para la cola larga.
-- Telemetria y monitorizacion de calidad de razonamiento: la probabilidad de bucle por token sirve como metrica operativa para detectar regresiones de prompt, cambios de sampling o degradacion del modelo servido.
-- Investigacion sobre dinamica de razonamiento: las 24 caracteristicas (entropia top-20, pendiente, margen) permiten estudiar cuando un modelo pasa de pensar productivamente a estancarse, con coste despreciable.
+- Guardia en tiempo de ejecución para agentes de código: el detector se inserta en el bucle de decodificación de un agente que resuelve tareas SWE-bench y corta la generación cuando detecta una espiral de duda, evitando timeouts de 65.536 tokens. En las pruebas del autor eliminó los cortes en vivo OOD (4/28 → 0/28) manteniendo Pass@1 en 16/28 frente a 15/28.
+- Ahorro de tokens en razonamiento largo: en espirales no verbatim de 65k tokens, el detector permitió rescates entre 2,50× y 2,57× más rápidos, ahorrando entre 27,6k y 40,0k tokens desperdiciados y produciendo parches limpios en lugar de timeouts vacíos.
+- Protección de trazas productivas: con 145/145 trayectorias pasantes preservadas y 0 falsos disparos en la validación LOTO, eval12 y OOD emparejado A/B, el modelo puede usarse como red de seguridad sin penalizar razonamientos largos legítimos (incluida una traza de 58,3k tokens en django__django-15930).
+- Despliegue en servidores OpenAI-compatibles: mediante el guardia SSE en Python puro se puede monitorizar cualquier endpoint que exponga logprobs con top_logprobs=20, sin modificar el servidor de inferencia ni consumir GPU.
+- Integración en llama.cpp: el hook de sampler en C++ permite aplicar la política de corte directamente en el muestreo local, útil para despliegues en CPU o en entornos con GPU limitada.
+- Auditoría e investigación reproducible: el repositorio incluye todos los tensores de pesos, la implementación de referencia, el script de recalibración y los vectores de verificación por tarea, lo que permite reproducir y auditar los resultados sobre trazas propias.
+- Capa 2 de una pila de eficiencia de razonamiento: combinado con la capa preventiva LoRA/DPO (kvlink-glue-dpo-qwen4-35b-a3b), el detector cubre la cola larga de sobre-razonamiento que la capa preventiva no elimina.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado reportado por el autor |
+| Métrica | Resultado |
 |---|---|
-| Falsos positivos en trayectorias correctas (LOTO 54 pliegues) | 0/109 (0,00%) |
-| Falsos positivos zero-shot held-out eval12 | 0/20 (0,00%) |
-| Falsos positivos en prueba A/B pareada OOD en vivo (28 tareas) | 0/16 (0,00%) |
-| Deteccion de cortes offline a 65k | 15/18 (83,3%) |
-| Cortes en vivo OOD | 4/28 -> 0/28 (100% de parches aplicados) |
-| Aceleracion en espirales rescatadas | 2,50x - 2,57x |
-| Tokens desperdiciados ahorrados por traza | 27,6k - 40,0k |
-| Coste por token (Rust) | 4,15 microsegundos, amortizado tras 12.288 tokens |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el modelo no es generativo.
+| Trayectorias pasantes preservadas (LOTO 54 folds + eval12 + OOD A/B) | 145/145 (100%), 0 falsos disparos |
+| Trayectorias pasantes preservadas en OOD en vivo (28 tareas) | 16/16, incluida traza de 58,3k tokens |
+| Cortes offline de 65k detectados | 15/18 (83,3%) |
+| Cortes en vivo OOD | 4/28 → 0/28 |
+| Pass@1 en OOD en vivo | 16/28 frente a 15/28 del baseline |
+| Aplicación de parches | 28/28 |
+| Rescates en espirales no verbatim de 65k | 2,50×–2,57× más rápidos, 27,6k–40,0k tokens ahorrados |
+| Recall de espirales lentas | 19/42 (conservador con una sola cabeza global) |
+| Coste de inferencia | 4,15 µs/token amortizado en Rust puro, 0 FLOPs de GPU |
+| Cero disparos en 5 stacks (Paper #2) | 212/213 (99,5%) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente nula; 5,25 KiB de pesos FP32 y cero FLOPs en GPU.
-- GPU recomendadas: cualquiera; el detector corre en CPU junto al motor de inferencia. En el ejemplo del autor se ejecuta en una GPU H20 junto a Helios, pero no la requiere.
-- Cabe en cualquier GPU consumer e incluso en entornos sin GPU.
-- Opciones de despliegue: Rust nativo en Flare/Helios, guardia Python puro para APIs compatibles con OpenAI (vLLM, SGLang, llama-server) que expongan logprobs=true y top_logprobs=20, referencia Rust sin crates y hook de sampler para llama.cpp.
-- Latencia: 4,15 microsegundos por token amortizado a partir de 12.288 tokens de razonamiento, con cero asignaciones de heap en el forward del MLP.
-- Throughput: no disponible mas alla de la cifra por token.
+- VRAM estimada: 0 bytes en GPU (el forward pass del MLP corre en CPU con 0 FLOPs de GPU; 5,25 KiB de pesos en memoria).
+- GPU recomendadas: no aplica para el detector; puede ejecutarse en cualquier CPU junto al modelo de razonamiento que se esté monitorizando (los demos del autor usan GPU Blackwell y H20 para el sistema completo KVDeck).
+- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU, al ser un micromodelo de 1.345 parámetros.
+- Opciones de despliegue: Flare/Helios (Rust nativo), guardia SSE en Python puro para vLLM, SGLang, llama-server y APIs OpenAI con logprobs, referencia Rust sin crates y hook de sampler en C++ para llama.cpp.
+- Latencia y throughput: 4,15 µs/token amortizado a partir de 12.288 tokens de razonamiento; recalibración en menos de 10 segundos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Funcion | Licencia |
-|---|---|---|---|---|---|
-| KVLink Think-Loop Micro-Detector v1 | MLP clasificador | 1.345 | ventana de 2.048 tokens | Deteccion de bucles de razonamiento | Apache 2.0 |
-| kvlink-glue-dpo-qwen4-35b-a3b (mismo autor) | Adaptador LoRA/DPO | 36,91 MiB GGUF / 62,24 MiB PEFT | el del modelo base | Reduccion preventiva del sobre-razonamiento | no disponible en la informacion |
-| Rompebucles verbatim por n-gramas | Heuristico | 0 | n-grama repetido | Deteccion de repeticion literal | no aplica |
-| Limite fijo de tokens | Heuristico | 0 | presupuesto fijo | Corte por longitud | no aplica |
+No se han identificado modelos comparables directos en la información disponible. El detector se posiciona frente a los rompe-bucles basados en n-gramas repetidos (que buscan tramos verbatim idénticos, por ejemplo 24 tokens repetidos 6 veces), que según el autor fallan ante espirales de duda no verbatim. La única referencia cercana es el trabajo de Yang et al. (NeurIPS 2025, arXiv:2502.16002), que motivó el renombrado del proyecto y con el que no se ofrece comparación de rendimiento.
 
-No se dispone de comparativas con detectores aprendidos de terceros en la informacion proporcionada.
+| Modelo | Tipo | Parámetros | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| KVDeck Think-Loop Micro-Detector v1 | MLP detector de bucles | 1.345 | Apache 2.0 | Hugging Face + GitHub (prototipo) |
+| Rompe-bucles por n-gramas verbatim | Heurística | no aplica | no aplica | Implementaciones diversas |
+| Yang et al. (arXiv:2502.16002) | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo es un detector binario, no un generador: no puede sustituir al modelo de razonamiento ni producir texto.
-- Depende de logprobs top-20 para las caracteristicas de entropia y margen; sin ellos solo opera la red de seguridad verbatim, con menor cobertura.
-- Las cifras de rendimiento (0/145 falsos positivos, 15/18 detecciones, 2,50x de aceleracion) proceden exclusivamente de la model card del autor y no han sido verificadas de forma independiente.
-- El repositorio registra 0 descargas y 0 likes y un tamano de 0,0 GB, lo que sugiere que los artefactos de pesos podrian no estar publicados o ser externos; conviene verificar la disponibilidad real antes de integrarlo.
-- El ajuste se realizo sobre trayectorias de Qwen4-35B-A3B en SWE-bench Verified; su generalizacion a otros modelos, dominios o idiomas no esta cuantificada en la informacion disponible.
-- La deteccion se basa en umbrales calibrados con estadisticos z-score; cambios en el sampling (temperatura, top-p, top-k) pueden alterar la distribucion de logprobs y la calibracion.
-- Licencia Apache 2.0, que permite uso comercial, pero al no haber validacion externa conviene tratarlo como componente experimental en produccion.
+- Estado experimental: prototipo de investigación temprano, explícitamente no listo para producción.
+- Calibración estrecha: los pesos v1 se ajustaron solo sobre Qwen4-35B-A3B y trayectorias SWE-bench de Python; no está probado en otras familias de modelos, lenguajes distintos de Python ni cargas de producción.
+- Recall conservador en espirales lentas: 19/42 con una sola cabeza global.
+- Riesgo de falsos negativos fuera del dominio de calibración; el autor está evaluando cabezas por lenguaje y comprobaciones entre modelos.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no aplica al no generar texto; el riesgo es de clasificación errónea (falso positivo o falso negativo).
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso.
+- Dependencia de logprobs: el guardia SSE requiere que el endpoint exponga logprobs=true y top_logprobs=20.
+- El repositorio en Hugging Face conserva el slug kvlink pese al renombrado a KVDeck; los identificadores internos kvlink se mantienen por compatibilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MATLOWAI/kvlink-think-loop-detector-v1
-- Adaptador DPO complementario: https://huggingface.co/MATLOWAI/kvlink-glue-dpo-qwen4-35b-a3b
-- Repositorio GitHub del proyecto: https://github.com/matlowai/KVLink
-- Showcase interactivo: https://matlowai.github.io/KVLink/
-- Paper del autor: paper/PAPER.md dentro del repositorio
+- Hugging Face: https://huggingface.co/MATLOWAI/kvlink-think-loop-detector-v1
+- Repositorio GitHub: https://github.com/matlowai/KVDeck
+- Showcase del proyecto: https://matlowai.github.io/KVDeck/
+- Notebook Colab: https://colab.research.google.com/github/matlowai/KVDeck/blob/main/examples/kvlink_midbus_yoink_playground.ipynb
+- Modelo complementario (capa preventiva LoRA/DPO): https://huggingface.co/MATLOWAI/kvlink-glue-dpo-qwen4-35b-a3b
+- Paper de referencia (Yang et al., NeurIPS 2025): https://arxiv.org/abs/2502.16002
+- Modelo auxiliar de dirección local: https://huggingface.co/MATLOWAI/H3-Dials

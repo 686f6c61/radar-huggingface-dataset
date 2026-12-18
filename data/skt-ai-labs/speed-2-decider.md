@@ -2,99 +2,81 @@
 
 ## Resumen
 
-Speed-2-Decider es un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) entrenado desde cero por sKT-Ai-Labs, disenado especificamente para tomar decisiones tipadas: dado un estado y un conjunto de opciones etiquetadas, el modelo elige una de ellas y devuelve probabilidades calibradas. Con aproximadamente 740 millones de parametros (881 millones incluyendo embeddings), 12 capas, atencion GQA con 4 cabezas de consulta y 1 de clave, y 32 expertos con enrutamiento top-2, el modelo se posiciona como una alternativa ligera y especializada frente a modelos generativos generalistas para tareas de clasificacion y enrutamiento.
+Speed 2 Decider es un modelo de lenguaje ligero de tipo Mixture-of-Experts (MoE) desarrollado por sKT-Ai-Labs y entrenado desde cero para una tarea muy concreta: tomar decisiones tipadas (typed decisions). Dado un estado actual y un conjunto de opciones etiquetadas, el modelo selecciona la opcion optima y devuelve probabilidades calibradas sobre todas las alternativas. Con 880.507.392 parametros de pesos completos y un repositorio de 3,5 GB, se posiciona como un modelo pequeno orientado a inferencia rapida y a la integracion en pipelines de decision automatizada.
 
-El modelo se entrena mediante un pipeline completo: preentrenamiento base, SFT de decisiones con 500.000 ejemplos, fine-tune especialista, objetivo de ajuste de distribucion y calibracion de temperatura. Su relevancia actual radica en que aborda un problema practico muy comun en sistemas de produccion (enrutamiento de tickets, clasificacion de intenciones, decisiones binarias o multietiqueta) con un modelo pequeno que puede desplegarse en hardware modesto, y con artefactos de evaluacion publicados que permiten reproducir las puntuaciones.
+A diferencia de un modelo conversacional generalista, Speed 2 Decider esta disenado para clasificar y elegir entre alternativas discretas con una interfaz de prompt estructurada (`### User:` / `Options:` / `### Assistant:`). Esto lo hace relevante para sistemas de enrutamiento, triaje y automatizacion de decisiones donde se requiere tanto la opcion elegida como una distribucion de probabilidad interpretable.
 
-La licencia Apache 2.0 y el formato safetensors con codigo remoto personalizado facilitan su integracion en pipelines existentes, aunque su naturaleza de modelo de decision de un solo turno y la necesidad de ejecucion con batch size 1 limitan su uso a escenarios muy concretos.
+El modelo se publica bajo licencia Apache 2.0, se distribuye en formato safetensors con libreria transformers y requiere `trust_remote_code=True` por su arquitectura personalizada. Los idiomas soportados no estan declarados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion GQA (4 query heads / 1 KV head, head_dim 128, RoPE), 12 capas, hidden 512, 32 expertos top-2 con SwiGLU (intermediate 1024) |
-| Parametros totales | ~740M (~881M con embeddings) |
+| Arquitectura | Mixture-of-Experts (MoE) de arquitectura personalizada (custom-architecture) |
+| Parametros totales | 880.507.392 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16 en el ejemplo de uso) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; no se documentan cuantizaciones precomputadas) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 3,5 GB) |
+| Formato de pesos | safetensors |
+| Libreria | transformers (requiere trust_remote_code=True) |
+| Tamano del repositorio | 3,5 GB |
+| Pipeline | text-generation |
+| Descargas / likes | 311 descargas, 2 likes |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer de tipo Mixture-of-Experts con 12 capas y dimension oculta de 512. La atencion usa Grouped Query Attention con 4 cabezas de consulta y 1 de clave, head_dim de 128 y codificacion posicional rotatoria (RoPE). La capa MoE cuenta con 32 expertos con enrutamiento top-2 y expertos SwiGLU de dimension intermedia 1024. El vocabulario es de 262.162 tokens con embeddings atados (tied embeddings), lo que explica la diferencia entre los ~740M de parametros del cuerpo y los 881M totales del checkpoint.
+Speed 2 Decider es un modelo MoE entrenado desde cero, segun la model card, especificamente para decisiones tipadas. La arquitectura es personalizada (tag `custom-architecture`), lo que implica que la carga del modelo depende de codigo remoto del repositorio y no de una implementacion estandar de transformers. No se dispone de informacion sobre el numero de expertos, la estrategia de enrutamiento, el numero de capas, la dimension de los embeddings ni el mecanismo de atencion empleado.
 
-El entrenamiento se realizo integramente desde cero con un bucle de entrenamiento propio: preentrenamiento base, SFT de decisiones con 500.000 ejemplos, fine-tune especialista, un objetivo de ajuste de distribucion (distribution-matching) y calibracion de temperatura. El formato de prompt es `### User:` / `### Assistant:`, y las respuestas terminan en `###`. El modelo incluye un metodo `generate()` personalizado con cadenas de parada en `###` dentro del codigo remoto. Se proporciona un fichero `calibration_params.json` con temperaturas por flujo de trabajo y pregunta, ajustadas sobre el split de entrenamiento, para aplicar `softmax(logprobs / T)` y obtener la distribucion calibrada.
+Tampoco se han publicado datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion. La model card unicamente describe el formato de prompt y el procedimiento de calculo de probabilidades calibradas, que consiste en evaluar la log-probabilidad de cada opcion candidata bajo el mismo prefijo y normalizar con softmax sobre las opciones. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Toma de decisiones tipadas: dado un estado y un conjunto de opciones etiquetadas, selecciona una opcion y devuelve probabilidades calibradas.
-- Generacion de etiquetas cortas, no prosa: el modelo esta disenado para emitir respuestas breves (por ejemplo, `true`, `false`, `billing`).
-- Clasificacion multietiqueta y enrutamiento: soporta decisiones con dos o mas opciones y devuelve una distribucion de probabilidad sobre todas ellas.
-- Razonamiento de un solo turno: no esta pensado para conversaciones multi-turno ni para razonamiento extendido.
-- Capacidades multilingues: no disponible.
-- Tool calling / function calling: no disponible.
+- Seleccion de decisiones tipadas: dado un estado y una lista de opciones etiquetadas, devuelve la opcion optima y probabilidades normalizadas sobre todas las alternativas.
+- Calculo de probabilidades calibradas: la model card proporciona una funcion auxiliar que evalua la log-probabilidad de cada opcion y aplica softmax para obtener una distribucion interpretable.
+- Generacion de texto estructurada: el modelo sigue el formato de prompt `### User:` / `Options:` / `### Assistant:` y genera la etiqueta de la opcion elegida.
+- Enrutamiento y clasificacion: adecuado para tareas de asignacion de categoria, departamento o accion entre un conjunto cerrado de opciones.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponibles.
+- Capacidades multilingues: no disponibles (no se declaran idiomas soportados).
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el mensaje del cliente y una lista de equipos o categorias, y devuelve la probabilidad de cada uno. Es adecuado porque su salida calibrada permite umbralizar y derivar automaticamente a un humano cuando la confianza es baja.
-- Clasificacion de intenciones en chatbots: dado un mensaje y un conjunto de intenciones predefinidas, el modelo elige la mas probable. Su tamano reducido permite ejecutarlo en CPU o GPU consumer con latencia baja.
-- Decisiones binarias en pipelines de moderacion: por ejemplo, aprobar o rechazar contenido, con probabilidad asociada para auditar casos limite.
-- Enrutamiento de consultas en sistemas RAG: decidir si una pregunta debe ir a busqueda web, a base de datos interna o a un modelo generativo, usando las probabilidades como senal de confianza.
-- Triaje en flujos de atencion al cliente: clasificar solicitudes de reembolso, incidencias tecnicas o consultas de envio con etiquetas cortas y probabilidades calibradas.
-- Automatizacion de decisiones en formularios: seleccionar la opcion correcta entre alternativas etiquetadas en encuestas o formularios estructurados, aprovechando la calibracion de temperatura incluida en el repo.
-- Evaluacion de sistemas de decision: el repositorio incluye artefactos `.eval` con predicciones y resultados que permiten reproducir puntuaciones y comparar variantes del modelo en un benchmark propio.
+- Triaje de tickets de soporte: el modelo recibe el mensaje del cliente como estado y una lista de departamentos (billing, shipping, technical) como opciones, y devuelve el departamento asignado junto con la probabilidad de cada uno. Es adecuado porque el formato de prompt y la salida probabilistica encajan directamente con el flujo de enrutamiento.
+- Enrutamiento de consultas en un chatbot: ante una pregunta del usuario, el modelo elige entre opciones como "responder con FAQ", "escalar a humano" o "solicitar mas informacion", usando las probabilidades para aplicar umbrales de confianza.
+- Clasificacion de intenciones en pipelines de automatizacion: el modelo puede actuar como clasificador de intencion entre un conjunto cerrado de acciones, sustituyendo a un modelo generativo mayor cuando la tarea es puramente de seleccion.
+- Decisiones binarias en logica de negocio: con opciones `true`/`false`, el modelo puede evaluar condiciones como "should we refund?" y devolver la decision con su probabilidad asociada, integrable en reglas de negocio.
+- Moderacion y politicas de contenido: dado un texto y un conjunto de categorias de politica, el modelo selecciona la categoria aplicable y ofrece una distribucion de probabilidad para revision humana.
+- Sistemas de recomendacion de accion siguiente: en un flujo de atencion al cliente, el modelo elige la siguiente accion entre opciones predefinidas (reenviar pedido, emitir reembolso, escalar), aprovechando su bajo coste computacional para ejecutarse en linea.
+- Evaluacion de alternativas en entornos de simulacion: el modelo puede seleccionar entre acciones discretas en un entorno controlado, siempre que las opciones se presenten en el formato esperado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en el benchmark LocalLLaMA/typed-decisions (400 casos de test, 2.000 decisiones):
-
-| Version | Accuracy | KL ↓ | Brier ↓ | ECE ↓ |
-|---|---|---|---|---|
-| Zero-shot SFT | 0,233 | 1,558 | 0,447 | 0,323 |
-| Specialist v1 (argmax FT) | 0,513 | 0,961 | 0,310 | 0,151 |
-| Specialist v2 (+3 epochs) | 0,560 | 0,851 | 0,272 | 0,119 |
-| v2 + calibration | 0,587 | 0,272 | 0,152 | 0,067 |
-| Final (v3 dist-match + temp cal) | 0,5955 | 0,286 | 0,156 | 0,084 |
-
-Notas del autor: la fila "Specialist" esta ajustada sobre el split de entrenamiento del benchmark (1.200 casos) y no es comparable con las filas zero-shot. Como referencia, el suelo de la leaderboard (Prior floor) es 0,470, la auto-coincidencia del teacher es 0,735 y el mejor especialista (9B) alcanza 0,8305.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con ~881M parametros en bfloat16 el checkpoint ocupa aproximadamente 1,8 GB, por lo que la inferencia cabe en GPUs con 4-8 GB de VRAM.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia ser suficiente.
-- Cabe en GPU consumer: si, dado el tamano del modelo.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (unica opcion documentada); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. El autor indica que la generacion debe hacerse con batch size 1 (sin mascara de atencion; el right-padding solo es seguro en posiciones de respuesta).
+- VRAM estimada para inferencia: con 880.507.392 parametros en bfloat16, el peso del modelo ocupa aproximadamente 1,76 GB; sumando overhead de activaciones y contexto, se estima un rango de 2 a 4 GB de VRAM para inferencia en bfloat16. No se documentan cuantizaciones oficiales.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, el modelo es compatible con GPU de consumo como RTX 3060, RTX 4070 o RTX 4090, y con GPU de datacenter como A100 o H100.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con al menos 4 GB de VRAM en bfloat16, aunque no hay datos oficiales de requisitos.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es el unico metodo documentado. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y la arquitectura personalizada puede limitar su compatibilidad con esos runtimes.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Speed-2-Decider | ~740M (~881M con embeddings) | no disponible | 0,5955 accuracy en typed-decisions (specialist) | Apache 2.0 | Hugging Face |
-| SPEED-2-DECISION-SFT (hermano zero-shot) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Mejor especialista 9B (referencia del benchmark) | 9B | no disponible | 0,8305 accuracy | no disponible | no disponible |
-
-No se dispone de datos suficientes para comparar con modelos genericos de tamano similar (por ejemplo, Qwen, Llama o Mistral en el rango 1B-3B), ya que el benchmark empleado es especifico de decisiones tipadas.
+No se dispone de informacion sobre modelos comparables de la misma categoria (modelos MoE ligeros para decisiones tipadas) en la informacion proporcionada. La comparativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de decision de un solo turno: no esta disenado para prosa ni para conversaciones multi-turno.
-- Generacion con batch size 1 obligatoria: no usa mascara de atencion y el right-padding solo es seguro en posiciones de respuesta.
-- Requiere `trust_remote_code=True` para cargar el modelo y su `generate()` personalizado, lo que implica ejecutar codigo del autor.
-- El modo "Specialist" esta ajustado sobre el split de entrenamiento del benchmark, por lo que sus metricas no son comparables con las de zero-shot.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; al tratarse de un modelo de etiquetas cortas, el riesgo se limita a elegir una opcion incorrecta.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles; el ejemplo de uso esta en ingles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; no se indican restricciones adicionales.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, lo que sugiere una validacion comunitaria muy limitada.
+- Sesgos conocidos: no se documentan sesgos en la model card; al ser un modelo entrenado desde cero sin datos publicos de entrenamiento, no es posible evaluar su comportamiento fuera del dominio previsto.
+- Riesgo de alucinacion: el modelo esta disenado para elegir entre opciones cerradas, pero no se documenta su comportamiento cuando la opcion correcta no esta en la lista ni cuando el estado es ambiguo.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta disponible y los idiomas soportados no estan declarados; no se recomienda asumir soporte multilingue.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, con las obligaciones habituales de atribucion y aviso de cambios.
+- Caveats para produccion: el modelo requiere `trust_remote_code=True`, lo que implica ejecutar codigo remoto del repositorio; es necesario auditar ese codigo antes de desplegarlo en produccion. La arquitectura personalizada puede no ser compatible con runtimes de inferencia estandar como vLLM o llama.cpp. El modelo es muy reciente (creado en diciembre de 2026) y cuenta con pocas descargas (311) y likes (2), por lo que no hay evidencia amplia de robustez en produccion. No se han publicado benchmarks que permitan validar su rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sKT-Ai-Labs/Speed-2-Decider
-- Modelo hermano zero-shot: https://huggingface.co/Shrijanagain/SPEED-2-DECISION-SFT
-- Carpeta de evaluacion: https://huggingface.co/sKT-Ai-Labs/Speed-2-Decider/tree/main/.eval
-- Resultado de busqueda web (no relacionado con el modelo): https://decider.com/2014/10/20/netflix-original-series/
+- Modelo en Hugging Face: https://huggingface.co/sKT-Ai-Labs/Speed-2-Decider
+- Banner del modelo: https://cdn-uploads.huggingface.co/production/uploads/6970b3cd48a639796bf613ac/ZpfUFLChp7grUM07AUuro.png

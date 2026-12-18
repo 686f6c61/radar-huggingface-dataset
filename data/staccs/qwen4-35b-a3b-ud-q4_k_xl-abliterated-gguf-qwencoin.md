@@ -2,91 +2,90 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización GGUF de tipo Q4_K_XL del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) con 35 mil millones de parámetros nominales y aproximadamente 3 mil millones activos por token, según indica el nombre del modelo. La versión ha sido modificada mediante la técnica conocida como "abliteration", que elimina o atenúa los mecanismos de rechazo aprendidos durante el alineamiento, dando lugar a un modelo "uncensored" que responde a peticiones que el modelo base rechazaría. El autor del artefacto es el usuario de Hugging Face `staccs`, que parte de la cuantización GGUF publicada por Unsloth (`unsloth/Qwen4-35B-A3B-GGUF`) y aplica ediciones sobre un subconjunto de tensores.
+`staccs/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF-Qwencoin` es una cuantización GGUF en formato Q4_K_XL (Unsloth Dynamic) de un modelo MoE de la familia Qwen4, con 35B de parámetros nominales y 3B activos según el nombre del repositorio, derivada de `unsloth/Qwen4-35B-A3B-GGUF`. El autor, `staccs`, la publica como una "open bake" experimental con edición de 78 tensores para producir una variante "abliterated" (eliminación de la dirección de rechazo) y sin censura, orientada a ejecución local con llama.cpp.
 
-La model card es inusual: no documenta el modelo en sí, sino un proceso de "open bake" con una lista de tareas abiertas y una tabla de comprobaciones (gate) que en su mayoría aparecen como fallidas o pendientes. El autor retira explícitamente afirmaciones anteriores sobre circuitos SHA-256, QWork/1 o Leanify/1 incrustados en los pesos, y reconoce que ninguna conversión de esta familia (`DflashForCausalLM`) ha pasado el control de calidad. El repositorio incluye, además de los dos shards GGUF del modelo, un proyector de visión en dos cuantizaciones (Q8_0 y F16), una plantilla de chat Jinja y binarios precompilados de llama.cpp para Windows y Linux.
+La model card es inusual: el propio autor retira explícitamente las afirmaciones de versiones anteriores sobre circuitos SHA-256, QWork/1 y Leanify/1 incrustados en los pesos, y declara el estado de la "bake" como abierta, con varios criterios de verificación en estado `fail` o `pending`. El repositorio incluye los dos shards GGUF del modelo, dos proyectores de visión (`mmproj-Q8_0` y `mmproj-F16`), una plantilla de chat Jinja personalizada y binarios precompilados de llama.cpp para Windows x64 y Linux x64 con lanzadores.
 
-La relevancia práctica es limitada pero concreta: se trata de un artefacto listo para ejecutar con llama.cpp en hardware de consumo, con soporte de visión y sin las restricciones de rechazo del modelo base, lo que interesa a quienes investigan comportamiento de modelos sin alinear o necesitan inferencia local. Sin embargo, la documentación técnica del propio modelo base es escasa en este repositorio y las afirmaciones del autor sobre modificaciones estructurales no están verificadas.
+Es relevante ahora porque ilustra un patrón creciente en el ecosistema open source: cuantizaciones comunitarias de modelos MoE recientes con modificaciones de comportamiento (abliteration) y empaquetado "todo en uno" con runtime incluido, lo que facilita el despliegue local pero introduce riesgos de trazabilidad y de calidad que conviene evaluar antes de usar en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia declarada `DflashForCausalLM`, `model_type: dflash`; sin confirmar en el loader estándar) |
-| Parámetros totales | 56.376.690.560 (dato de safetensors del modelo base); nominal 35B-A3B según el nombre |
-| Parámetros activos | ~3B (según el sufijo A3B del nombre; no verificado) |
+| Arquitectura | MoE (mezcla de expertos) de la familia Qwen4; el campo `model_type` declarado en la card es `dflash` y la clase `DflashForCausalLM`, no disponible en transformers estándar |
+| Parametros totales | 56.376.690.560 según metadatos del Hub (nombre del repo: 35B) |
+| Parametros activos | 3B (según el nombre del repositorio, "A3B") |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_XL (GGUF); proyector de visión en Q8_0 y F16 |
+| Tipos de cuantizacion | Q4_K_XL (Unsloth Dynamic); proyectores de visión en Q8_0 y F16 |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (dos shards), más mmproj GGUF para visión |
-| Tamaño del repositorio | 88,7 GB |
-| Descargas | 2.018 |
-| Fecha de creación | 2026-12-06 |
+| Formato de pesos | GGUF (dos shards, `-00001-of-00002` y `-00002-of-00002`), más `mmproj` GGUF para visión |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con atención densa y capas MoE, según la convención de nombres de la familia Qwen. El nombre "35B-A3B" indica 35 mil millones de parámetros totales con aproximadamente 3 mil millones activos por token, aunque el campo de safetensors del modelo base reporta 56,4 mil millones de parámetros, discrepancia que el repositorio no aclara. La model card declara la familia `DflashForCausalLM` con `model_type: dflash`, y la propia tabla de comprobaciones reconoce que el loader estándar de `transformers` no reconoce esa clase ("DflashForCausalLM does not exist in transformers"), lo que sugiere que el modelo solo es ejecutable mediante el binario precompilado de llama.cpp incluido en el repositorio.
+La arquitectura es una mezcla de expertos (MoE) de la familia Qwen4, con 35B de parámetros nominales y 3B activos por token según la nomenclatura del repositorio. No se dispone de detalles sobre número de capas, dimensión oculta, número de expertos ni mecanismo de enrutamiento. La card declara el `model_type` como `dflash` y la clase `DflashForCausalLM`, que no existe en transformers estándar; el propio autor marca como `fail` la fila `stock-loader` del gate de verificación por este motivo.
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base dentro de la información proporcionada. La modificación "abliterated" consiste en la edición de 78 tensores del primer shard (el resto de bytes son los originales de Unsloth), una intervención típica de abliteration que proyecta fuera las direcciones de rechazo. El segundo shard contiene la tabla de n-gram y es idéntico al de Unsloth. El autor incluye además una plantilla de chat propia ("Arrow 4.2.2 para Qwen4") y binarios de llama.cpp modificados (`llama-q4-cp4`) para Windows y Linux.
+No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF, DPO o cualquier otra etapa de alineamiento. La modificación "abliterated" consiste, según la card, en la edición de 78 tensores en el primer shard; el segundo shard (la tabla n-gram) es idéntico al de Unsloth. El autor indica que la construcción no ha pasado el gate de verificación y que la "bake" está en estado abierto. Se incluye una plantilla de chat Jinja personalizada (`chat_template_sharp-v22.5.0-arrow4.2.2-qwen4.jinja`, "Arrow 4.2.2 for Qwen4"), aunque el gate marca que no se detectó plantilla de chat upstream ni slot nativo de herramientas.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con plantilla de chat Jinja incluida.
-- Razonamiento y respuesta sin los rechazos del modelo alineado (comportamiento "uncensored").
-- Capacidad de visión mediante el proyector `mmproj` en Q8_0 o F16 (procesamiento de imágenes junto a texto).
-- Ejecución local mediante llama.cpp con los binarios precompilados incluidos.
-- Soporte de servidor HTTP en el puerto 8080 mediante `llama-server`.
-- No se documenta soporte de tool calling ni de function calling en la información disponible.
-- No se documenta modo de razonamiento extendido ni capacidades de audio.
-- Capacidades multilingües: no disponibles.
+- Generación de texto conversacional en formato GGUF compatible con llama.cpp.
+- Soporte de visión mediante los proyectores `mmproj-Q8_0.gguf` y `mmproj-F16.gguf` incluidos en el repositorio.
+- Capacidad de razonamiento y matemáticas: no disponible (no hay datos en la información proporcionada).
+- Soporte de tool calling / function calling: no disponible; el gate marca `tool-slot` como bloqueante y señala que no se detectó slot nativo de herramientas upstream.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (el campo de idiomas del Hub está vacío).
+- Comportamiento "uncensored" / "abliterated": el autor declara la edición de 78 tensores para eliminar la dirección de rechazo, pero no aporta métricas de evaluación de este comportamiento.
+- Modo de pensamiento (thinking mode): no disponible.
 
 ## Casos de uso
 
-- Inferencia local sin censura: el modelo permite generar respuestas que el Qwen4 alineado rechazaría, útil para investigación sobre comportamiento de modelos abliterated y evaluación de robustez de alineamiento.
-- Procesamiento de imágenes en local: con el proyector `mmproj-Q8_0.gguf` (610 MB) se puede describir, clasificar o extraer información de imágenes en un equipo de escritorio, sin depender de APIs externas.
-- Despliegue de servidor conversacional en red local: el launcher arranca `llama-server` en el puerto 8080, lo que permite integrar el modelo en aplicaciones internas mediante HTTP.
-- Análisis de documentos largos con contexto amplio: si el modelo base mantiene la ventana de contexto de la familia Qwen4, puede usarse para resumir y extraer información de textos extensos, aunque la longitud exacta no está documentada en este repositorio.
-- Experimentación con cuantizaciones Q4_K_XL: el artefacto sirve para medir la degradación de calidad frente a cuantizaciones mayores en un MoE de este tamaño, comparando con los shards originales de Unsloth.
-- Reproducción de entornos Windows/Linux con llama.cpp: los binarios y scripts incluidos permiten montar un entorno de pruebas reproducible sin compilar llama.cpp manualmente.
-- Generación de contenido creativo sin restricciones temáticas: escritura de ficción o guiones que el modelo base filtraría, con la advertencia de que la calidad y coherencia pueden degradarse respecto al original.
+- **Ejecución local en estación de trabajo con llama.cpp**: el repositorio incluye binarios precompilados de llama.cpp para Windows x64 y Linux x64, lanzadores `.ps1` y `.sh`, plantilla de chat Jinja y los dos shards GGUF. El usuario descomprime, coloca los ficheros en una carpeta y arranca `llama-server` en el puerto 8080, con `$Threads` configurable (16 por defecto para un i7-12700H). Es adecuado para pruebas de inferencia local sin dependencias de nube.
+- **Investigación sobre abliteration y edición de pesos**: los 78 tensores editados respecto al base de Unsloth permiten estudiar el efecto de la eliminación de la dirección de rechazo en un MoE de 35B. Adecuado para experimentos académicos de seguridad y alineamiento, no para producción.
+- **Prototipado de asistentes conversacionales sin filtros**: la variante "uncensored" permite explorar respuestas en dominios donde los modelos alineados rechazan peticiones (por ejemplo, análisis de seguridad ofensiva o redacción creativa con contenido sensible). Requiere revisión humana y políticas de uso claras.
+- **Evaluación de cuantizaciones Q4_K_XL en MoE**: permite medir la pérdida de calidad de una cuantización de 4 bits con imatrix frente al modelo base en tareas de generación y razonamiento. Adecuado para benchmark internos de cuantización.
+- **Despliegue con visión en local**: los proyectores `mmproj-Q8_0` y `mmproj-F16` permiten usar el modelo como asistente multimodal en llama.cpp para tareas de descripción de imágenes o extracción de información de capturas, siempre que el runtime soporte el pipeline multimodal.
+- **Reproducción de entornos de desarrollo con runtime incluido**: el empaquetado con llama.cpp precompilado y lanzadores simplifica la creación de entornos reproducibles para demostraciones o formación, sin necesidad de compilar el runtime.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente una tabla de comprobaciones de integridad del proceso de "bake" (stock-loader, base-identity, forward-reads-circuit, sha256-trace, leanify-trace, node-invariant, card), con estados mayoritariamente `fail` o `pending`, que no constituyen métricas de rendimiento del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los dos shards GGUF suman aproximadamente 36,2 GB (24,7 GB + 11,5 GB), por lo que se necesita al menos 40 GB de VRAM para cargar el modelo completo en GPU, o bien descarga parcial a CPU.
-- El proyector de visión añade 610 MB (Q8_0) o 899 MB (F16).
-- GPU recomendadas: A100 40/80 GB, H100, o configuraciones multi-GPU con 2×RTX 4090 (24 GB cada una) mediante offload parcial.
-- No cabe en una única GPU de consumo de 24 GB a cuantización Q4_K_XL completa; sí podría ejecutarse con offload de capas a RAM del sistema.
-- El launcher de referencia está pensado para un i7-12700H con 16 hilos, lo que indica que el autor espera ejecución híbrida CPU/GPU o íntegramente en CPU.
-- Opciones de despliegue: llama.cpp mediante los binarios `llama-q4-cp4` incluidos; llama-server en el puerto 8080; también debería funcionar con Ollama o llama.cpp estándar si el formato GGUF es compatible, aunque no está verificado.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada para inferencia**: los dos shards GGUF suman 24.719.106.144 + 11.520.258.240 bytes ≈ 36,2 GB en disco. Con Q4_K_XL, la inferencia completa requiere aproximadamente 36-40 GB de VRAM si se cargan todos los pesos en GPU; con offload parcial a CPU (mixto) puede ejecutarse con menos VRAM a costa de latencia.
+- **Proyectores de visión**: `mmproj-Q8_0.gguf` ocupa 610.655.360 bytes (≈ 0,61 GB) y `mmproj-F16.gguf` 899.283.200 bytes (≈ 0,90 GB); se suman a la VRAM si se usa visión.
+- **GPU recomendadas**: para carga completa en GPU, A100 40/80 GB, H100 80 GB o dos RTX 4090 (24 GB cada una) con tensor parallelism. Una sola RTX 4090 de 24 GB no cabe con carga completa en Q4_K_XL; requeriría offload parcial a CPU.
+- **Consumer GPU**: no cabe en una GPU consumer de 24 GB con carga completa; sí es viable con offload parcial (por ejemplo, RTX 4090 con `-ngl` limitado) o en configuraciones con 48 GB o más (RTX A6000, dos 4090).
+- **Opciones de despliegue**: llama.cpp (binarios incluidos en el repo, `llama-server` en puerto 8080), Ollama (importando el GGUF), y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa para este formato; se requeriría el modelo en safetensors, no disponible en este repo.
+- **Latencia y throughput estimados**: no disponible. El lanzador por defecto usa 16 hilos en un i7-12700H, lo que sugiere ejecución mayoritariamente en CPU en el entorno de referencia del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| staccs/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated | ~35B (3B activos) | no disponible | apache-2.0 | GGUF Q4_K_XL | Abliterated, visión, binarios incluidos |
-| unsloth/Qwen4-35B-A3B-GGUF | ~35B (3B activos) | no disponible | apache-2.0 | GGUF | Modelo base sin abliterar, cuantizaciones oficiales de Unsloth |
-| Qwen4-35B-A3B (original) | ~35B (3B activos) | no disponible | apache-2.0 (según este repo) | safetensors | Modelo alineado de referencia, sin modificar |
+| staccs/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF-Qwencoin | 56,4B totales / 3B activos (según nombre) | no disponible | apache-2.0 | GGUF Q4_K_XL | Variante abliterated con 78 tensores editados; gate de verificación incompleto |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B / 3B activos (según nombre) | no disponible | no disponible | GGUF | Modelo base del que deriva; sin edición abliterated |
+| Qwen4-35B-A3B (familia Qwen4) | 35B / 3B activos | no disponible | no disponible | safetensors / GGUF | Modelo original de la familia; no disponible en la información proporcionada |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks ni de contexto para establecer una comparativa cuantitativa con alternativas de la misma categoría. La comparativa se limita a parámetros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- La model card reconoce que el loader estándar de `transformers` no soporta la familia `DflashForCausalLM`, por lo que el modelo depende de los binarios modificados incluidos y no es portable a vLLM, TGI u otras pilas estándar sin trabajo adicional.
-- Las afirmaciones anteriores del autor sobre circuitos SHA-256, QWork/1 o Leanify/1 incrustados en los pesos han sido retiradas; no deben asumirse capacidades criptográficas o de verificación en el modelo.
-- La abliteration degrada la coherencia y la seguridad: el modelo puede generar contenido dañino, ilegal o incorrecto sin filtros, lo que exige supervisión humana en cualquier despliegue.
-- Riesgo elevado de alucinación, agravado por la cuantización Q4_K_XL y por la modificación de 78 tensores.
-- No hay información sobre sesgos específicos ni sobre idiomas soportados; la plantilla de chat propia puede alterar el comportamiento respecto al modelo base.
-- La licencia apache-2.0 permite uso comercial, pero el modelo base Qwen4 puede tener condiciones adicionales que este repositorio no detalla; conviene verificar la licencia del modelo original antes de producción.
-- La discrepancia entre los 35B nominales del nombre y los 56,4B reportados en safetensors no está explicada y debe verificarse antes de dimensionar hardware.
-- El repositorio incluye binarios ejecutables (`.tar.xz`, `.ps1`, `.sh`) que conviene auditar antes de ejecutar en entornos de producción.
+- **Trazabilidad y verificación incompleta**: el propio autor declara el gate de verificación con filas en `fail` (`stock-loader`, `forward-reads-circuit`) y `pending` (`base-identity`, `sha256-trace`, `leanify-trace`, `node-invariant`). La card retira afirmaciones de versiones anteriores sobre circuitos SHA-256, QWork/1 y Leanify/1 incrustados en los pesos. No hay evidencia de que la construcción haya producido tensores ejecutables.
+- **Clase de modelo no estándar**: el `model_type` `dflash` y la clase `DflashForCausalLM` no existen en transformers estándar, lo que impide cargar el modelo con el loader convencional y limita su interoperabilidad.
+- **Plantilla de chat y tool calling no verificados**: el gate marca `tool-slot` como bloqueante y señala que no se detectó slot nativo de herramientas upstream; la plantilla Jinja incluida es personalizada ("Arrow 4.2.2 for Qwen4") y no está validada por el autor.
+- **Abliteration sin evaluación**: no hay métricas de calidad, seguridad ni de tasa de rechazo tras la edición de 78 tensores. El comportamiento "uncensored" puede degradar la coherencia, aumentar alucinaciones o producir contenido inapropiado.
+- **Riesgo de alucinación**: no disponible (sin benchmarks ni evaluaciones publicadas).
+- **Idiomas**: el campo de idiomas del Hub está vacío; no se garantiza soporte multilingüe.
+- **Contexto**: no disponible; no se puede planificar su uso en tareas de contexto largo.
+- **Licencia**: apache-2.0 en el repo, pero el modelo base `unsloth/Qwen4-35B-A3B-GGUF` no declara licencia en la información proporcionada; conviene verificar la licencia del modelo original antes de uso comercial.
+- **Tamaño real vs. nombre**: los metadatos del Hub indican 56,4B parámetros totales, mientras que el nombre del repositorio indica 35B; esta discrepancia debe resolverse antes de dimensionar hardware.
+- **Repositorio pesado**: 88,7 GB de tamaño total, incluyendo binarios de llama.cpp para Windows y Linux; la descarga completa es costosa y puede no ser necesaria si ya se dispone de llama.cpp.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF-Qwencoin
-- Modelo base (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Radio del autor (enlace promocional en la card): https://fullstacc.fun
+- Resultados de búsqueda web no relacionados con el modelo (juego de cartas "STACCS"): https://boardgamegeek.com/boardgame/449465/staccs, https://sticcy.cc/products/staccs-card-game-3d-energy, https://sticcy.cc/

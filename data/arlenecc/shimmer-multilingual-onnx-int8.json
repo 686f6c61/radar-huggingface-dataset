@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "arlenecc/shimmer-multilingual-onnx-int8",
+  "slug": "arlenecc-shimmer-multilingual-onnx-int8",
+  "author": "arlenecc",
+  "url": "https://huggingface.co/arlenecc/shimmer-multilingual-onnx-int8",
+  "created_at": "2026-12-18T04:33:09.000Z",
+  "updated_at": "2026-12-18T04:34:06.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 31438076,
+  "storage_human": "31 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

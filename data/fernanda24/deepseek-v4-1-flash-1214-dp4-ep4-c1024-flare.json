@@ -35,12 +35,12 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 12,
+  "downloads_30d": 24,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 538671553216,
-  "storage_human": "538.7 GB",
+  "storage_bytes": 851156516788,
+  "storage_human": "851.2 GB",
   "context_length": null,
   "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
   "formats": [],
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ember-inference-engine/DeepSeek-V4.1-Flash-1214-DP4-EP4-C1024-FLARE",
+  "renamed_at": "2026-12-18T04:24:33.251Z",
   "benchmarks": [],
   "sources": []
 }

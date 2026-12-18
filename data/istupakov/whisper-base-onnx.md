@@ -2,94 +2,91 @@
 
 ## Resumen
 
-`istupakov/whisper-base-onnx` es una exportación a formato ONNX Runtime del modelo de reconocimiento automático del habla (ASR) `openai/whisper-base`, publicada por el desarrollador istupakov para su uso con la librería `onnx-asr`. El modelo original de OpenAI es un transformer encoder-decoder de 74 millones de parámetros entrenado para transcribir audio en 99 idiomas con detección automática de idioma. Esta versión ONNX conserva la arquitectura y los pesos, pero sustituye el backend de PyTorch por ONNX Runtime, lo que permite ejecución en CPU, CUDA, TensorRT, WebGPU, MLX y otras plataformas de aceleración.
+`istupakov/whisper-base-onnx` es una exportación a ONNX Runtime del modelo de reconocimiento automático del habla OpenAI Whisper Base, publicada por el desarrollador istupakov para su uso con la librería `onnx-asr`. El modelo original es un transformer encoder-decoder de unos 74 millones de parámetros, entrenado por OpenAI para transcripción de audio en múltiples idiomas y detección automática del idioma.
 
-La relevancia de esta ficha radica en que `whisper-base` es uno de los modelos ASR más ligeros y multilingües disponibles bajo licencia Apache 2.0, y su exportación a ONNX facilita el despliegue en entornos de producción sin dependencias de PyTorch, incluyendo dispositivos de borde y servidores con hardware heterogéneo. El repositorio ocupa aproximadamente 1,0 GB e incluye variantes en FP32 (por defecto) e INT8 pre-cuantizada, además de soporte para VAD (detección de actividad de voz) que permite transcribir grabaciones de más de 30 segundos.
+La relevancia de esta ficha radica en que ofrece una versión optimizada para inferencia en producción sin dependencias de PyTorch: pesos en formato ONNX con soporte de cuantización INT8 (recomendada para CPU) y FP16 (para CUDA), lo que reduce el tamaño del repo a 1,2 GB y facilita el despliegue en entornos con recursos limitados. La versión de diciembre de 2026 incorpora mejoras en transcripción y detección de idioma, además de soporte FP16 en CUDA.
+
+El modelo cubre 99 idiomas, incluyendo castellano, catalán, euskera y gallego, y está publicado bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper) |
-| Parametros totales | 74 millones (modelo base original) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 30 segundos de audio por segmento (480.000 muestras a 16 kHz) |
-| Tipos de cuantizacion | FP32 (por defecto) e INT8 pre-cuantizado |
-| Idiomas soportados | 99 idiomas, incluyendo espanol, ingles, chino, aleman, frances, portugues, italiano, ruso, japones, coreano, arabe, hindi, turco, polaco, catalan, neerlandes, sueco, indonesio, finlandes, vietnamita, hebreo, ucraniano, griego, malayo, checo, rumano, danes, hungaro, tamil, noruego, tailandes, urdu, croata, bulgaro, lituano, latin, maori, malayalam, gales, eslovaco, telugu, persa, letras, bengali, serbio, azerbaiyano, esloveno, kannada, estonio, macedonio, breton, euskera, islandes, armenio, nepalí, mongol, bosnio, kazajo, albanes, swahili, gallego, marathi, punjabi, cingales, jemer, shona, yoruba, somali, afrikaans, occitano, georgiano, bielorruso, tayiko, sindhi, gujarati, amharico, yiddish, lao, uzbeco, feroes, criollo haitiano, pashto, turcomano, nynorsk, maltes, sanscrito, luxemburgues, birmano, tibetano, tagalo, malgache, asamés, tatar, hawaiano, lingala, hausa, baskir, javanes, sundanés |
+| Arquitectura | Transformer encoder-decoder (Whisper Base) |
+| Parametros totales | ~74 millones (modelo base original) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | Segmentos de audio de hasta 30 segundos por ventana |
+| Tipos de cuantizacion | FP32 (por defecto), INT8 (recomendada para CPU), FP16 (CUDA) |
+| Idiomas soportados | 99 idiomas, incluyendo es, ca, eu, gl, en, zh, de, ru, fr, ja, pt, ar, hi, etc. |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (con tokenizador asociado) |
+| Formato de pesos | ONNX (exportado con onnx-asr / onnxruntime) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `openai/whisper-base`, un transformer encoder-decoder con 74 millones de parámetros. El encoder procesa espectrogramas log-Mel de 80 canales extraídos de audio a 16 kHz, y el decoder genera tokens de texto de forma autorregresiva. Whisper fue entrenado por OpenAI con 680.000 horas de audio etiquetado de forma débil procedente de múltiples fuentes, con una combinación de datos multilingües y tareas auxiliares (detección de idioma, traducción, marcas de tiempo). No se dispone de información detallada sobre el proceso de entrenamiento específico de esta exportación ONNX, que consiste únicamente en la conversión del modelo original.
+El modelo subyacente es OpenAI Whisper Base, un transformer encoder-decoder con aproximadamente 74 millones de parámetros. El encoder procesa espectrogramas mel de audio de hasta 30 segundos y el decoder genera tokens de texto autoregresivamente en modo beam search. La exportación a ONNX mantiene esta arquitectura y añade optimizaciones específicas para ONNX Runtime: cuantización INT8 para CPU y FP16 para CUDA (con KV cache en FP16 en el decoder).
 
-La innovación técnica de esta ficha no está en el entrenamiento sino en la exportación: el autor ha generado un grafo ONNX con búsqueda beam y `forced decoder input IDs`, junto con los archivos de tokenizador correspondientes, para que `onnx-asr` pueda ejecutar la inferencia sin PyTorch. El paquete admite cuantización INT8 pre-calculada y la integración con Silero VAD para segmentar grabaciones largas en fragmentos de hasta 30 segundos.
+No se dispone de información detallada sobre el proceso de entrenamiento del modelo original en la información proporcionada (número de tokens, composición del dataset, uso de RLHF/DPO). La model card indica que la versión de diciembre de 2026 incluye mejoras en transcripción y detección de idioma respecto a la versión anterior `onnx-asr-v0.13`. La exportación no soporta TensorRT en el modo beam search.
 
 ## Capacidades
 
 - Transcripción automática de voz a texto en 99 idiomas.
-- Detección automática del idioma del audio (sin especificar `language`).
-- Forzado del idioma de transcripción mediante el parámetro `language`.
-- Procesamiento de segmentos de audio de hasta 30 segundos (480.000 muestras a 16 kHz).
-- Integración con VAD (Silero VAD) para transcribir grabaciones largas y obtener marcas de tiempo de inicio y fin por segmento.
-- Ejecución en CPU por defecto y aceleración opcional mediante CUDA, TensorRT, WebGPU, MLX y otros backends de ONNX Runtime.
-- Carga de variante cuantizada INT8 mediante `quantization="int8"`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; es un modelo exclusivamente ASR.
-- No incluye capacidades de visión, audio generativo ni modo de razonamiento explícito.
+- Detección automática del idioma del audio (`recognize()` sin especificar idioma).
+- Transcripción forzada en un idioma concreto (`recognize(..., language="en")`).
+- Segmentación de grabaciones largas mediante integración con VAD (por ejemplo, `silero-vad`), devolviendo marcas de inicio y fin en segundos.
+- Procesamiento de segmentos de audio de hasta 30 segundos por ventana.
+- Inferencia en CPU (FP32 o INT8) y en GPU CUDA (FP16).
+- No dispone de capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes: es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones y llamadas: el modelo puede transcribir audio en tiempo casi real en CPU gracias a su tamaño reducido (74 M de parámetros) y a la exportación ONNX; para grabaciones de más de 30 segundos se combina con Silero VAD para segmentar y obtener marcas temporales.
-- Subtitulado automático multilingüe: con detección automática de idioma y soporte para 99 lenguas, es adecuado para generar subtítulos en vídeos o podcasts sin configurar el idioma manualmente.
-- Atención al cliente basada en voz: integrado en pipelines de telefonía o VoIP, transcribe las llamadas en el idioma del cliente y alimenta sistemas de análisis de sentimiento o búsqueda posterior.
-- Procesamiento en dispositivos de borde: al ejecutarse con ONNX Runtime en CPU, WebGPU o MLX, permite transcripción local en portátiles, móviles o dispositivos embebidos sin conexión a la nube.
-- Indexación y búsqueda de archivos de audio: transcripción por lotes de grabaciones archivadas para construir índices de texto searchable, aprovechando la cuantización INT8 para reducir el consumo de memoria.
-- Accesibilidad y dictado: integración en aplicaciones de escritorio o navegador para dictado por voz y generación de actas, con la ventaja de no requerir GPU dedicada.
-- Análisis de contenido audiovisual: extracción de transcripciones con marcas de tiempo para pipelines de moderación, resumen o clasificación de vídeos y pódcast.
+- Transcripción de reuniones y videollamadas: el modelo puede procesar grabaciones largas combinado con un VAD que divide el audio en segmentos de hasta 30 segundos, devolviendo texto con marcas temporales de inicio y fin, útil para generar actas o subtítulos sincronizados.
+- Subtitulado automático de vídeo en múltiples idiomas: la detección automática de idioma permite procesar contenido sin conocer previamente la lengua del audio, y la cuantización INT8 facilita ejecutarlo en servidores sin GPU.
+- Atención al cliente con transcripción de llamadas: al ser un modelo de 74 millones de parámetros y licencia Apache 2.0, puede desplegarse en instancias CPU para transcribir llamadas en tiempo casi real y alimentar sistemas de análisis de calidad.
+- Dictado y entrada de voz en aplicaciones: la inferencia en CPU con INT8 permite integrar el modelo en aplicaciones de escritorio o móviles con requisitos moderados de memoria (el repo completo ocupa 1,2 GB, y la versión INT8 es aún menor).
+- Generación de actas y búsqueda sobre archivos de audio: combinado con VAD, se pueden transcribir archivos extensos y almacenar el texto con timestamps para búsqueda posterior.
+- Pipelines de accesibilidad: transcripción de contenido audiovisual para personas con discapacidad auditiva, con soporte para 99 idiomas y sin coste de licencia para uso comercial.
+- Análisis de contenido multilingüe a escala: el soporte de 99 idiomas y la detección automática permiten procesar corpus de audio heterogéneos sin preprocesamiento manual del idioma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base en FP32 ocupa aproximadamente 290 MB de pesos (74 M de parámetros); en INT8 se reduce a unos 75 MB. El consumo real de memoria incluye buffers de activación y el grafo ONNX, por lo que en CPU el uso de RAM es del orden de cientos de MB.
-- GPU recomendadas: cualquier GPU con soporte de ONNX Runtime (CUDA o TensorRT), incluyendo NVIDIA A100, H100, RTX 4090, RTX 3090 y GPUs de gama media; también se puede ejecutar en Apple Silicon mediante MLX y en navegadores con WebGPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer con unos pocos cientos de MB de VRAM libres, incluidas GTX 1060, RTX 2060, RTX 3060 y superiores.
-- Opciones de despliegue: `onnx-asr` (librería principal), ONNX Runtime (CPU, CUDA, TensorRT, WebGPU, MLX), y cualquier runtime compatible con grafos ONNX. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, ya que son herramientas orientadas a modelos de lenguaje.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un modelo de ~74 millones de parámetros, la huella es reducida. En FP32 los pesos ocupan aproximadamente 300 MB; en INT8, alrededor de 75-100 MB; en FP16, unos 150 MB. A esto hay que sumar el espacio de activaciones y el KV cache del decoder.
+- GPU recomendadas: cualquier GPU compatible con CUDA Execution Provider de ONNX Runtime; el modelo es lo suficientemente pequeño para ejecutarse en GPUs consumer como RTX 3060, RTX 4090 o superiores. En entornos de servidor, A100 o H100 son válidas pero sobredimensionadas para este tamaño.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos ~1-2 GB de VRAM libre en FP16 o FP32.
+- Opciones de despliegue: `onnx-asr` (librería oficial de la exportación), ONNX Runtime con `CPUExecutionProvider` o `CUDAExecutionProvider`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a LLM, no a ASR). TensorRT no está soportado en el modo beam search.
 - Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| istupakov/whisper-base-onnx | 74 M | 30 s por segmento | 99 | Apache 2.0 | ONNX |
-| openai/whisper-base | 74 M | 30 s por segmento | 99 | Apache 2.0 | PyTorch (safetensors/bin) |
-| openai/whisper-small | 244 M | 30 s por segmento | 99 | Apache 2.0 | PyTorch |
-| Whisper-Base (Qualcomm AI Hub) | 74 M | 30 s por segmento | 99 | Apache 2.0 | Optimizado para edge (Qualcomm) |
+| istupakov/whisper-base-onnx | ~74 M | 30 s por segmento | 99 | Apache 2.0 | ONNX |
+| openai/whisper-base | ~74 M | 30 s por segmento | 99 | Apache 2.0 | PyTorch (safetensors/bin) |
+| openai/whisper-small | ~244 M | 30 s por segmento | 99 | Apache 2.0 | PyTorch |
+| openai/whisper-tiny | ~39 M | 30 s por segmento | 99 | Apache 2.0 | PyTorch |
 
-La diferencia principal frente a `openai/whisper-base` es el formato y el runtime: la versión ONNX elimina la dependencia de PyTorch y habilita aceleración multiplataforma. Frente a `whisper-small`, esta ficha ofrece menor precisión pero menor huella de memoria y mayor velocidad en CPU. La versión de Qualcomm AI Hub está optimizada para dispositivos con NPU de Qualcomm, mientras que esta exportación es genérica para ONNX Runtime.
+La diferencia principal frente a `openai/whisper-base` es el formato: la versión ONNX elimina la dependencia de PyTorch y añade cuantización INT8/FP16 para inferencia optimizada. Frente a `whisper-small` y `whisper-tiny`, el modelo base ofrece un equilibrio entre precisión y tamaño, aunque no se dispone de datos de benchmarks comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: hereda los sesgos del modelo original `openai/whisper-base`, entrenado con datos web débilmente etiquetados; puede presentar peor rendimiento en acentos, dialectos o audio con ruido de fondo.
-- Riesgo de alucinación: Whisper puede generar texto plausible en segmentos de silencio o audio ininteligible; se recomienda usar VAD para filtrar segmentos sin voz.
-- Limitaciones de contexto: solo procesa 30 segundos por segmento; para grabaciones largas es obligatorio segmentar con VAD o dividir el audio manualmente.
-- Limitaciones de idioma: aunque soporta 99 idiomas, la precisión varía considerablemente entre lenguas; los idiomas con menos datos de entrenamiento (por ejemplo, maorí, hawaiiano o yiddish) tienen menor calidad.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no hay restricciones adicionales conocidas.
-- Caveats para producción: el modelo base es el de menor tamaño de la familia Whisper; para aplicaciones con requisitos altos de precisión conviene evaluar `whisper-small`, `whisper-medium` o `whisper-large`. La cuantización INT8 reduce memoria pero puede degradar ligeramente la precisión; conviene validar en el dominio concreto.
-- No es un modelo de lenguaje: no admite instrucciones, tool calling ni razonamiento; su única función es la transcripción de audio.
+- Riesgo de alucinación: como todos los modelos Whisper, puede generar texto inventado en segmentos con silencio, ruido o audio ininteligible; se recomienda usar VAD para filtrar silencios.
+- Límite de contexto: cada segmento de audio no puede superar los 30 segundos; para grabaciones largas es obligatorio segmentar con VAD u otro mecanismo.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada, pero el modelo hereda los sesgos del entrenamiento original de Whisper.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no hay restricciones adicionales documentadas.
+- Caveats para producción: el modo beam search no soporta TensorRT; para CUDA se debe usar FP16 con `CUDAExecutionProvider`; la cuantización INT8 puede degradar ligeramente la precisión frente a FP32.
+- Idiomas de bajos recursos: aunque se listan 99 idiomas, la calidad en idiomas con poca representación en el entrenamiento de Whisper puede ser inferior; no se proporcionan métricas por idioma.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/istupakov/whisper-base-onnx
-- Modelo base: https://huggingface.co/openai/whisper-base
+- Modelo base original: https://huggingface.co/openai/whisper-base
 - Repositorio onnx-asr: https://github.com/istupakov/onnx-asr
-- Guía de instalación y aceleración por hardware: https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration
+- Documentación de onnx-asr: https://istupakov.github.io/onnx-asr/
 - Guía de uso: https://istupakov.github.io/onnx-asr/usage/
 - Opciones de VAD: https://istupakov.github.io/onnx-asr/usage/#vad-voice-activity-detection
 - Guía de conversión a ONNX: https://istupakov.github.io/onnx-asr/conversion/#openai-whisper-with-onnxruntime-export
-- Whisper-Base en Qualcomm AI Hub: https://aihub.qualcomm.com/compute/models/whisper_base
-- README en Hugging Face: https://huggingface.co/istupakov/whisper-base-onnx/blob/main/README.md
-- Estadísticas del modelo: https://openmodelstats.com/models/istupakov/whisper-base-onnx
-- Ficha en free2aitools: https://free2aitools.com/model/istupakov/whisper-base-onnx
+- Aceleración por hardware: https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration
+- Versión anterior: https://huggingface.co/istupakov/whisper-base-onnx/tree/onnx-asr-v0.13

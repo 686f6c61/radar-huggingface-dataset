@@ -41,5 +41,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Younicorn/rtdetr-x-ONNX · Hugging Face",
+      "url": "http://go/v1/AcfRCLqdERCPaySi3AERsH0i14Wy6L5pQdGwZvQRgB0Z_MqC0EILTj71VV0q6GEQ-obO-X7bx0JUMJquHSkEcJAPsWHTNuJIhmoWMiCOrFHtYcr8h5zYk15gGs8C_pAxr31Dy3dTx8tcvcdS6NhepNCi3Sf4LZelhrelTXpomRWYnYYq_OzZgvbDHIhDnBp-ETY-cj4f2i3pj9iZmzcV9wI",
+      "snippet": "fp16: float16 weights and compute · int16: int16 activations, int8 weights (A16W8) · yd-q8mf16: Youni Dynamic: 8.4 bits on average; float16 compute"
+    },
+    {
+      "title": "Younicorn/rtdetr-l-ONNX · Hugging Face",
+      "url": "http://go/v1/AcfRCLqdERCPaySi3AERsH0i14Wy6L5pQdGwZvQRgTCOL17-YFhp-8MRYFlXuhY-4Sk4MsfodRmlmn8711O40K26YBMAgSbYIkZ-LtvDFzquPBwu-dYNQu-qJ-0rXAAfNmej8Qm9Ii-82NHT4VDglFEJjfjaz5NX8L3PcwDkqdHJ5FIyqdZKkZRuI8KbqOBp8d-IiaOmXJO15RMUJMe1DQ8",
+      "snippet": "Any ONNX Runtime program loads them directly (Python, C++, C#, transformers.js...)."
+    },
+    {
+      "title": "rtdetr-x/model.onnx · deepghs/yolos at main",
+      "url": "http://go/v1/AcfRCLqdERCPaySi3AERsH0i14Wy6L5pQdGwZvQRgpDwYaPEzWhQQvgKOXYX2ERqqg96V8RcqsHCmTSOSh2qXZOrm96a7Eh5ekkI8EYz8jCllhM3GWJc7kukNGcPWV15rkiWqMIBKeicPEuZiBXEzG4xtSgIOXQuAE_8Z9eb0GeCYaZPuGFRMkSl17lCt5ZTRlhUzFDxj0TnDNKLrXGFB8zGDhq9bbjBfmjHVfPXaI1ofLxAAg",
+      "snippet": "yolos / rtdetr-x /model.onnx · We’re on a journey to advance and democratize artificial intelligence through open source and open science."
+    },
+    {
+      "title": "GitHub - CVHub520/rtdetr-onnxruntime-deploy: This project showcases ...",
+      "url": "http://go/v1/AcfRCLqdERCPaySi3AERsH0i14Wy6L5pQdGwZvQRg7psE0oG2GMWeM8SdpwxF8RLt-6ymeUUx3mIKG60ZVSCB-KU5buTvX_r1RAlxcOx2LjPw4squGwDqCu0yRXCxmn7faeqYSIr8DQfO4DmNwDkoAmagHOVPE_GaUcKW7LvsT7elm5Ly5WDD9_69AHI0eck1EiS4qq1vBs7T_DbOwifOBnMJMwpgaYC",
+      "snippet": "This project showcases the deployment of the RT-DETR model using ONNXRUNTIME in C++ and Python."
+    },
+    {
+      "title": "examples/RTDETR-ONNXRuntime-Python/main.py · motaer0206/YOLOv...",
+      "url": "http://go/v1/AcfRCLqdERCPaySi3AERsH0i14Wy6L5pQdGwZvQRhK_54k8tv6TUjIwMgNfnnku_6b3T8HExsWI9TNxasRJ7A4MP4UT72BAyoKhR4owhHEL83sv10xdAszpvXiKome8KnPs890bTPu97M_vZ-Y-gLhkAr367OQ5HiXArsX_PTiomFCmEUYNfmTZV-YmMZTWDytPbjW3UrGUxB0m43mkhoUwPL5k-yipYjtAuCyhoZRngikHNUJY_HUL6go9CMdtVzo4qQpd_7mSm6FTnVTrFlVTNxcYxSjeVjh53rr_zCzrci3Fqj6lSGyQIZjqWfrEddBBzNt9DP8Teo7FLv1Lj0mG9vvPGOJGyP9L2Bw",
+      "snippet": "class RTDETR: · We’re on a journey to advance and democratize artificial intelligence through open source and open science."
+    }
+  ]
 }

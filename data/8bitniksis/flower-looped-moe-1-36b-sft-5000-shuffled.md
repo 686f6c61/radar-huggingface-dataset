@@ -2,49 +2,52 @@
 
 ## Resumen
 
-Flower Looped MoE 1.36B · SFT 5000 Shuffled es un checkpoint conversacional bilingue (ruso e ingles) desarrollado por el usuario 8bitniksis. Parte del modelo base Flower Looped MoE 1.36B Base 122000 y aplica 5.000 pasos de ajuste supervisado (SFT) sobre dialogos humanos en ruso e ingles, mezclados con semilla 1337 antes del empaquetado en secuencias. Se trata de un modelo experimental de arquitectura Mixture of Experts (MoE) con 1.359.258.624 parametros unicos y una ventana de contexto de solo 2.048 tokens.
+Flower-1.36B-A0.3B-Instruct (repositorio `8bitniksis/flower-looped-moe-1.36b-sft-5000-shuffled`) es un checkpoint conversacional bilingue (ruso e ingles) de caracter experimental, desarrollado por el usuario 8bitniksis. Parte del modelo base Flower-1.36B-A0.3B-Base (checkpoint Base 122000) y se ha afinado con 5.000 pasos de supervised fine-tuning sobre dialogos humanos en ruso e ingles, mezclados con semilla 1337 antes del empaquetado.
 
-La arquitectura combina 16 bloques distintos con 20 ejecuciones de bloque (esquema "looped"), y cada bloque contiene 16 expertos enrutados con top-2 routing mas un experto compartido. En una ruta de token individual solo se activan entre 302.294.016 y 340.042.752 pesos, incluida la proyeccion de salida, lo que reduce el coste computacional por token pese al tamano total. El vocabulario BPE es de 32.776 entradas.
+La arquitectura es Flower Looped MoE, una variante de mezcla de expertos con 16 bloques distintos pero 20 ejecuciones de bloque, 16 expertos enrutados por bloque con enrutamiento top-2 y un experto compartido. El modelo tiene 1.359.258.624 parametros unicos, aunque en cada ruta de token solo se usan entre 302.294.016 y 340.042.752 pesos (incluida la proyeccion de salida), de ahi la denominacion A0.3B. La ventana de contexto es de 2.048 tokens y el vocabulario BPE es de 32.776 entradas.
 
-Su relevancia es limitada y muy experimental: el runtime nativo `flower-lm` esta restringido por acceso, los pesos se distribuyen en un bundle FP16 propietario (no safetensors ni GGUF), el repositorio ocupa 2,7 GB y no cuenta con descargas ni likes. La propia model card advierte de que puede producir respuestas fluidas pero factualmente incorrectas. No es un modelo apto para produccion sin una evaluacion previa exhaustiva.
+Es relevante como ejemplo de arquitectura MoE "looped" de bajo coste por token, pero su uso practico esta muy limitado: el runtime nativo `flower-lm` es de acceso restringido, la distribucion es un unico `weights.pt` en FP16 (2,72 GB) sin formatos estandar y el propio autor advierte de respuestas fluidas pero factualmente incorrectas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) con bloques "looped" (16 bloques distintos, 20 ejecuciones de bloque) |
-| Parametros totales | 1.359.258.624 (parametros unicos) |
-| Parametros activos | 302.294.016–340.042.752 por token (ruta unica, incluida la proyeccion de salida) |
+| Arquitectura | Flower Looped MoE (16 bloques distintos, 20 ejecuciones de bloque, 16 expertos por bloque, top-2, un experto compartido) |
+| Parametros totales | 1.359.258.624 |
+| Parametros activos | 302.294.016 - 340.042.752 por ruta de token (incluida la proyeccion de salida) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | no disponible (bundle nativo en FP16) |
-| Idiomas soportados | Ruso (ru), ingles (en) |
-| Licencia | no disponible |
-| Formato de pesos | Bundle nativo Flower FP16 con `manifest.json` y checksums SHA-256; requiere runtime `flower-lm` y CUDA |
+| Tipos de cuantizacion | no disponible (solo se distribuye FP16) |
+| Idiomas soportados | ruso (ru), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `weights.pt` (PyTorch FP16, 2,72 GB) + `manifest.json` con SHA-256 |
+| Vocabulario | BPE de 32.776 tokens |
+| Version de pesos | v0.1.0-snapshot.1 |
+| Modelo base | 8bitniksis/Flower-1.36B-A0.3B-Base (finetune) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE con una estructura poco convencional: 16 bloques distintos que se ejecutan 20 veces en total (esquema de capas "looped" o recurrentes), lo que permite reutilizar parametros a lo largo de la profundidad efectiva de la red. Cada bloque contiene 16 expertos enrutados con enrutamiento top-2 y un experto compartido siempre activo. El vocabulario BPE tiene 32.776 entradas y el contexto maximo es de 2.048 tokens.
+El modelo emplea una arquitectura MoE denominada Flower Looped MoE. Consta de 16 bloques distintos que se ejecutan 20 veces en total, lo que implica reutilizacion de bloques (looping). Cada bloque contiene 16 expertos enrutados con enrutamiento top-2 y un experto compartido, de modo que por cada token se activan dos expertos enrutados mas el compartido. El numero total de parametros unicos es 1.359.258.624, mientras que el coste real por token ronda los 302-340 millones de pesos.
 
-El entrenamiento parte del checkpoint base 122000 y aplica 5.000 pasos de SFT sobre una mezcla supervisada de dialogos y QA de autoria humana en ruso e ingles, que incluye Natural Questions Open y TyDi QA, entre otras fuentes. Los dialogos se mezclaron con semilla 1337 antes del empaquetado. No se documentan el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO posteriores al SFT.
+El entrenamiento parte del checkpoint Base 122000 del modelo base Flower-1.36B-A0.3B-Base y aplica 5.000 pasos de supervised fine-tuning (SFT). El dataset de SFT combina dialogos y QA escritos por humanos en ruso e ingles, mezclados con semilla 1337 antes del empaquetado. La model card cita explicitamente Natural Questions Open, TyDi QA y otras fuentes de dialogo y QA. No se documenta el uso de RLHF, DPO ni datos sinteticos, ni el numero total de tokens vistos durante el preentrenamiento del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ruso e ingles, orientada a dialogos multi-turno breves.
-- Respuesta a preguntas (QA) sobre conocimiento general, heredada de la mezcla de Natural Questions Open y TyDi QA.
-- Capacidad bilingue limitada a ruso e ingles; no se documenta soporte de otros idiomas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
-- No se documenta modo de razonamiento (thinking), vision ni audio.
-- No se documenta capacidad de generacion de codigo ni de matematicas de forma especifica.
+- Generacion de texto conversacional bilingue en ruso e ingles.
+- Respuesta a preguntas (QA) abiertas, con especializacion aparente en Natural Questions Open y TyDi QA.
+- Dialogo multi-turno dentro de la ventana de 2.048 tokens.
+- Generacion con parametros de muestreo configurables (temperature, top_k, top_p, semilla) segun el ejemplo de la model card.
+- Soporte de parada por `eos_id` y por el token `<|eot|>`.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- No se documenta capacidad de generacion de codigo ni de matematicas mas alla de lo que pueda surgir del SFT de QA.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales bilingues ruso-ingles: el modelo puede mantener dialogos cortos de ida y vuelta dentro de su ventana de 2.048 tokens, adecuado para experimentos de laboratorio mas que para despliegue real.
-- Investigacion sobre arquitecturas MoE con capas recurrentes: sirve como banco de pruebas para estudiar el efecto del esquema "looped" y del enrutamiento top-2 sobre la calidad de generacion.
-- Evaluacion comparativa de tecnicas de SFT: al estar ajustado con 5.000 pasos sobre una mezcla conocida (NQ Open, TyDi QA), permite analizar el impacto del SFT en modelos base pequenos.
-- Generacion de respuestas de QA de dominio abierto en entornos controlados: util para medir tasas de alucinacion frente a datasets de referencia como Natural Questions.
-- Experimentos academicos de mezcla de datos: la semilla 1337 y el empaquetado documentado permiten reproducir el pipeline de shuffling y comparar variantes.
-- Demostraciones internas de inferencia con runtime propio: unicamente si se dispone de acceso al runtime `flower-lm` y de una GPU CUDA, para validar el bundle FP16 y los checksums del `manifest.json`.
+- Prototipado de investigacion en arquitecturas MoE con reutilizacion de bloques: el modelo permite estudiar el comportamiento de un MoE "looped" con 16 bloques y 20 ejecuciones, comparando coste por token (302-340 M pesos activos) frente a calidad.
+- Experimentos academicos de SFT bilingue ruso-ingles: sirve como referencia reproducible de un ajuste de 5.000 pasos sobre dialogos humanos con semilla fija (1337).
+- Evaluacion de tokenizadores BPE de 32.776 entradas en ruso e ingles: util para analizar la eficiencia de codificacion en ambos idiomas.
+- Investigacion sobre QA abierta en ruso: el SFT incluye TyDi QA, por lo que puede emplearse para estudiar el comportamiento de un modelo pequeno en preguntas factuales en ruso.
+- Estudio de alucinacion en modelos pequenos: el autor advierte explicitamente de respuestas fluidas pero incorrectas, lo que lo hace util como caso de analisis de fiabilidad.
+- Base para futuros finetunes o ablaciones: al estar bajo Apache 2.0 y distribuirse el conjunto completo en FP16, puede servir como punto de partida para experimentos de destilacion o cuantizacion.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +55,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el bundle FP16 pesa 2,7 GB, por lo que se necesita al menos ese espacio mas overhead de activaciones y cache KV; una estimacion conservadora situa el minimo en torno a 4-6 GB de VRAM, aunque no se documenta oficialmente.
-- GPU recomendadas: cualquier GPU CUDA con suficiente VRAM; el runtime exige CUDA explicitamente. Para FP16, una RTX 3060 de 12 GB o superior deberia ser suficiente, aunque no hay datos confirmados.
-- Cabe en GPU de consumo: probablemente si, dado el tamano del bundle (2,7 GB) y los parametros activos por token (302-340 M), pero no hay confirmacion oficial.
-- Opciones de despliegue: exclusivamente el runtime `flower-lm` (acceso restringido); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ni pesos en GGUF o safetensors.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el checkpoint FP16 ocupa 2,72 GB en disco; en memoria, sumando pesos y activaciones para 2.048 tokens de contexto, se estima un rango de 4 a 6 GB de VRAM, aunque no hay datos oficiales publicados.
+- GPU recomendadas: no disponible. El runtime `flower-lm` requiere CUDA, pero no se especifican modelos de GPU probados.
+- Cabida en GPU de consumo: por tamano (1,36 B parametros totales, 0,3 B activos) es plausible que quepa en GPUs de consumo con 8 GB o mas (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060 Ti), pero no esta verificado por el autor.
+- Opciones de despliegue: exclusivamente el runtime nativo `flower-lm` (Python + CUDA), cuyo codigo fuente esta restringido. No hay soporte documentado para vLLM, llama.cpp, Ollama, TGI ni transformers.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Flower Looped MoE 1.36B SFT 5000 | 1,36 B | 302-340 M | 2.048 | no disponible | Bundle Flower FP16 |
-| Modelos MoE pequenos tipo Qwen1.5-MoE-A2.7B | 14,3 B | 2,7 B | 32.768 | Apache 2.0 | safetensors, GGUF |
-| Modelos densos ~1B tipo Llama 3.2 1B | 1,24 B | 1,24 B | 128.000 | Llama 3.2 Community | safetensors, GGUF |
+| Flower-1.36B-A0.3B-Instruct | 1,36 B totales / 0,3 B activos | 2.048 | ru, en | Apache 2.0 | Runtime propietario restringido, pesos en `weights.pt` |
+| Qwen2.5-1.5B-Instruct | 1,5 B | 32.768 | multilingue | Apache 2.0 | Estandar (safetensors, GGUF, vLLM, llama.cpp) |
+| SmolLM2-1.7B-Instruct | 1,7 B | 8.192 | en (principalmente) | Apache 2.0 | Estandar (safetensors, GGUF, vLLM, llama.cpp) |
+| Gemma 2 2B Instruct | 2,6 B | 8.192 | multilingue | Gemma Terms | Estandar (safetensors, GGUF) |
 
-La comparativa es orientativa: no se dispone de benchmarks del modelo Flower que permitan una comparacion cuantitativa con alternativas. Frente a modelos MoE pequenos establecidos, el Flower destaca por su bajo numero de parametros activos, pero queda muy por detras en contexto (2.048 frente a decenas de miles de tokens), en disponibilidad de formatos y en licencia clara.
+La comparativa se limita a datos de especificaciones; no hay benchmarks publicados del modelo Flower que permitan comparar calidad. La principal desventaja frente a los alternativas es la falta de formatos estandar y de runtime abierto, pese a la licencia Apache 2.0 de los pesos.
 
 ## Limitaciones y advertencias
 
-- La model card advierte explicitamente de que el checkpoint puede dar respuestas breves y fluidas que contengan hechos incorrectos; el riesgo de alucinacion es alto.
-- Ventana de contexto muy reducida (2.048 tokens), insuficiente para documentos largos o conversaciones extensas.
-- Solo soporta ruso e ingles; no hay capacidades multilingues documentadas.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribucion.
-- El runtime `flower-lm` esta restringido por acceso, lo que impide la inferencia sin autorizacion del autor.
-- No hay pesos en formatos estandar (safetensors, GGUF), lo que bloquea su uso con herramientas habituales como llama.cpp, vLLM u Ollama.
-- Modelo experimental sin descargas ni validacion de la comunidad; no hay benchmarks publicados.
-- No se documentan sesgos especificos, pero la mezcla de datos bilingue ruso-ingles puede introducir sesgos culturales y linguisticos propios de esas fuentes.
-- No recomendado para produccion sin una evaluacion independiente de calidad y factualidad.
+- El autor advierte que el checkpoint puede producir respuestas breves y fluidas pero factualmente incorrectas; el riesgo de alucinacion es alto en un modelo de este tamano.
+- La ventana de contexto es de solo 2.048 tokens, insuficiente para tareas que requieran contexto largo.
+- Solo soporta ruso e ingles; no hay evidencia de capacidad en castellano ni en otros idiomas.
+- El runtime `flower-lm` es de acceso restringido y requiere CUDA; sin el, los pesos `weights.pt` no son directamente utilizables en ecosistemas estandar como transformers, vLLM o llama.cpp.
+- No se distribuyen versiones cuantizadas (GGUF, AWQ, GPTQ), lo que dificulta el despliegue en hardware limitado.
+- Es un checkpoint experimental (version v0.1.0-snapshot.1) con 0 descargas y 0 likes en el momento de la consulta; no hay validacion externa.
+- Aunque la licencia es Apache 2.0, el uso comercial esta condicionado por la disponibilidad del runtime propietario.
+- No hay documentacion sobre sesgos, datos de preentrenamiento ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/8bitniksis/flower-looped-moe-1.36b-sft-5000-shuffled
-- Modelo base: https://huggingface.co/8bitniksis/flower-looped-moe-1.36b-base-122000
+- Repositorio en Hugging Face: https://huggingface.co/8bitniksis/flower-looped-moe-1.36b-sft-5000-shuffled
+- Modelo base: https://huggingface.co/8bitniksis/Flower-1.36B-A0.3B-Base
 - Natural Questions Open: https://github.com/google-research-datasets/natural-questions/tree/master/nq_open
 - TyDi QA: https://github.com/google-research-datasets/tydiqa
+- Version de pesos (referencia en model card): releases/v0.1.0-snapshot.1.json (ruta relativa dentro del repositorio)

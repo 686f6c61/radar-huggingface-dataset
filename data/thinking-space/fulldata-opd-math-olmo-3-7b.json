@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "Thinking-Space/FullData-OPD-Math-OLMo-3-7B",
+  "slug": "thinking-space-fulldata-opd-math-olmo-3-7b",
+  "author": "Thinking-Space",
+  "url": "https://huggingface.co/Thinking-Space/FullData-OPD-Math-OLMo-3-7B",
+  "created_at": "2026-12-17T09:31:57.000Z",
+  "updated_at": "2026-12-17T20:30:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "olmo3",
+    "text-generation",
+    "olmo",
+    "math",
+    "reasoning",
+    "on-policy-distillation",
+    "conversational",
+    "en",
+    "dataset:BytedTsinghua-SIA/DAPO-Math-17k",
+    "arxiv:2609.04172",
+    "base_model:allenai/Olmo-3-7B-Instruct-DPO",
+    "base_model:finetune:allenai/Olmo-3-7B-Instruct-DPO",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7298011136,
+  "parameters_human": "7.30B",
+  "storage_bytes": 14596063688,
+  "storage_human": "14.6 GB",
+  "context_length": null,
+  "base_model": "allenai/Olmo-3-7B-Instruct-DPO",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Rethinking On-Policy Distillation of Large Language Models II - arXiv",
+      "url": "https://arxiv.org/html/2609.04172v1",
+      "snippet": "Code:https://github.com/Thinking-Space/One-Shot-OPD. hebx24@mails ... OLMo-3-7B-Instruct (OLMo-7B-It). Code generation, DeepSeek-R1-Distill-Qwen-1.5 ..."
+    }
+  ]
+}

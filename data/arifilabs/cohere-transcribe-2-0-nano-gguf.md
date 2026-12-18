@@ -2,100 +2,94 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 Nano (GGUF) es una cuantización en formato GGUF del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-2.0-nano, publicada por Arifi Labs para su motor de inferencia nativo en C++ llama-voice.cpp. El modelo base lo desarrolla Cohere Labs y esta disenado para transcripcion de voz a texto multilingue en 14 idiomas, con un total de 455.944.695 parametros, lo que lo situa en la categoria de modelos ASR compactos aptos para hardware de consumo.
+Cohere-Transcribe-2.0-Nano-GGUF es la conversion a formato GGUF del modelo de reconocimiento automatico del habla (ASR) CohereLabs/cohere-transcribe-2.0-nano, publicada por ArifiLabs para su uso con el runtime nativo en C++20 llama-voice.cpp. El modelo original es un ASR de arquitectura hibrida Conformer + Transformer desarrollado por Cohere Labs, disenado para transcripcion rapida en 14 idiomas y distribuido en PyTorch/safetensors bajo licencia Apache-2.0.
 
-La propuesta de valor de esta publicacion es el rendimiento en tiempo real sobre CPU e iGPU sin depender de Python ni de PyTorch: segun la model card, alcanza 38,9x de tiempo real en CPU AVX-512 con la cuantizacion Q4_K (273 MiB, 0 MiB de VRAM) y 56,4x en una iGPU Vulkan (137 ms por segmento), con una tasa de error de palabra (WER) de en torno al 7 % en las cuantizaciones Q4_K y Q5_0. La version v0.6.0 del motor anade batching de Conformer con relleno 4D, decodificacion greedy con reduccion dinamica del lote activo y un endpoint HTTP de transcripcion por lotes.
-
-Es relevante ahora porque cubre el nicho de STT local de baja latencia para domotica, asistentes de voz y transcripcion en dispositivos sin GPU dedicada, con licencia Apache-2.0 y pesos de entre 273 y 467 MiB segun cuantizacion, lo que facilita su integracion en entornos embebidos y despliegues de borde.
+Esta version GGUF anade cuantizaciones Q4_K, Q5_0 y Q8_0 con pesos verificados y prestaciones orientadas a inferencia local sin Python: decodificacion streaming AlignAtt sin reentrenamiento (hasta un 37 % menos de latencia), alineamiento de palabras CTC disperso (hasta un 84,9 % menos de tiempo de alineamiento y 35,5 MiB menos de RSS) y batching dinamico nativo. Es relevante porque permite ejecutar transcripcion de voz en CPU o iGPU con un consumo de memoria de entre 273 MiB y 467 MiB, con throughput declarado de 78,7x tiempo real en CPU y 177,4x tiempo real en Vulkan.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer (encoder de atencion y convolucion) para ASR; cuantizado con ggml |
-| Parametros totales | 455.944.695 |
+| Arquitectura | Conformer + Transformer (ASR) |
+| Parametros totales | 455.944.695 (segun metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa audio por segmentos; batching automatico para audio de mas de 35 s) |
-| Tipos de cuantizacion | Q4_K (273,4 MiB), Q5_0 (315,2 MiB), Q8_0 (467,1 MiB) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K, Q5_0, Q8_0 y F16 |
 | Idiomas soportados | en, fr, de, it, es, pt, el, nl, pl, ar, vi, zh, ja, ko (14 idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (modelo base en PyTorch/safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un sistema de reconocimiento automatico del habla basado en arquitectura Conformer, que combina mecanismos de atencion con capas convolucionales para capturar dependencias locales y globales en la senal de audio. La publicacion de Arifi Labs es una conversion y cuantizacion a GGUF mediante la libreria ggml, pensada para ejecutarse con el motor llama-voice.cpp, que implementa batching de Conformer con relleno 4D y decodificacion greedy con reduccion dinamica del lote activo, con paridad exacta respecto a la inferencia con lote de tamano 1.
+El modelo base es un ASR hibrido Conformer + Transformer, una combinacion habitual en reconocimiento de voz que integra bloques convolucionales para capturar patrones locales del espectrograma y capas de atencion para modelar dependencias de largo alcance. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de audio utilizados en el entrenamiento, la composicion del dataset, ni si el modelo base empleo tecnicas de RLHF o DPO. La model card del autor de la cuantizacion menciona integracion con el modelo de reduccion de ruido DPDFNet Natural Mode v3, con el que se alcanza un 3,4 % de WER en condiciones de ruido de ventilador de cocina a -6 dB, y funciones de autocorreccion progresiva (holdback de una palabra y correccion en vivo) implementadas en el motor, no en los pesos.
+La version GGUF incorpora optimizaciones de inferencia sin reentrenamiento: streaming AlignAtt (que reduce la latencia un 37 %), alineamiento de palabras CTC disperso (que reduce el tiempo de alineamiento un 84,9 % y el RSS en 35,5 MiB) y batching dinamico nativo en el runtime llama-voice.cpp. Los pesos se distribuyen en tres archivos verificados con SHA-256: Q4_K (273,4 MiB), Q5_0 (315,2 MiB) y Q8_0 (467,1 MiB).
 
 ## Capacidades
 
-- Transcripcion de voz a texto (ASR/STT) en 14 idiomas: ingles, frances, aleman, italiano, espanol, portugues, griego, neerlandes, polaco, arabe, vietnamita, chino, japones y coreano.
-- Generacion de marcas de tiempo a nivel de palabra mediante la CLI de llama-voice.cpp.
-- Diarizacion de multiples hablantes (etiqueta diarization en la model card; el flujo de reunion se ilustra en la documentacion del autor).
-- Procesamiento por lotes: batching automatico de segmentos de audio de mas de 35 s y endpoint HTTP POST /v1/batches/transcriptions con respuesta JSON y streaming SSE ordenado por duracion.
-- Autocorreccion en vivo con retencion de una palabra (frontier holdback) y correccion en blanco y ambar durante la transcripcion.
-- Inferencia en CPU pura (--stt-cpu) sin uso de VRAM, o aceleracion por iGPU mediante Vulkan.
-- Integracion con Home Assistant mediante Wyoming para voz en domotica.
-- No se documentan capacidades de tool calling, razonamiento multi-paso ni procesamiento de vision o audio mas alla de la transcripcion.
+- Reconocimiento automatico del habla (speech-to-text) en 14 idiomas: ingles, frances, aleman, italiano, espanol, portugues, griego, neerlandes, polaco, arabe, vietnamita, chino, japones y coreano.
+- Entrada de audio en formatos WAV, FLAC y MP3 a traves de la CLI de llama-voice.cpp.
+- Streaming con AlignAtt para transcripcion en tiempo real con menor latencia.
+- Alineamiento de palabras CTC disperso para marcas temporales por palabra.
+- Batching dinamico nativo para procesar varios audios en paralelo.
+- Ejecucion sin Python en C++20 puro, con soporte de CPU y aceleracion Vulkan.
+- Seleccion de idioma explicita mediante el parametro `--lang`.
 
 ## Casos de uso
 
-- Domotica y asistentes de voz locales: el modelo Q5_0 (315 MiB) se integra con Home Assistant via Wyoming y responde en 58 ms en turnos cortos sobre iGPU Vulkan, lo que permite comandos de voz con latencia imperceptible sin enviar audio a la nube.
-- Transcripcion en portatiles sin GPU: con la cuantizacion Q4_K (273 MiB) y el modo --stt-cpu se obtiene 38,9x de tiempo real en CPU AVX-512 con 0 MiB de VRAM, adecuado para dictado y notas de voz en equipos de 8 GB.
-- Actas de reuniones con multiples hablantes: la diarizacion y las marcas de tiempo por palabra permiten generar transcripciones atribuidas por hablante en flujos de reunion ilustrados por el autor.
-- Procesamiento por lotes de archivos de audio: el endpoint POST /v1/batches/transcriptions y el batching automatico para audio de mas de 35 s (136,3x de tiempo real) permiten transcribir archivos largos o colas de grabaciones de forma eficiente.
-- Transcripcion en entornos ruidosos: combinado con DPDFNet Natural Mode v3 alcanza un 3,4 % de WER con ruido de ventilador a -6 dB, util para cocinas, talleres o espacios con ruido de fondo constante.
-- Subtitulado y busqueda de contenido audiovisual: las marcas de tiempo por palabra facilitan la generacion de subtitulos sincronizados y la indexacion de audio para busqueda.
-- Despliegue en dispositivos de borde: el tamano reducido (menos de 500 MiB en todas las cuantizaciones) permite ejecutar la transcripcion en mini-PC, Raspberry Pi con CPU moderna o dispositivos embebidos con iGPU.
+- Transcripcion en tiempo real de reuniones y llamadas: el streaming AlignAtt y el throughput de 177,4x tiempo real en Vulkan permiten transcribir audio en directo con latencia reducida en equipos sin GPU dedicada.
+- Subtitulado de video y podcast: el alineamiento de palabras CTC disperso proporciona marcas temporales por palabra utiles para generar subtitulos SRT en 14 idiomas.
+- Dictado offline en portatiles: con Q4_K (273 MiB) el modelo cabe en cualquier CPU moderna y funciona sin conexion, adecuado para aplicaciones de escritorio que no quieren depender de APIs en la nube.
+- Atencion al cliente con transcripcion de grabaciones: el batching dinamico permite procesar lotes de llamadas grabadas en servidores modestos con Q5_0 o Q8_0.
+- Pipelines de accesibilidad: integracion en aplicaciones de C++20 sin dependencias de Python para transcribir audio de usuarios con discapacidad auditiva en tiempo real.
+- Procesamiento de audio en el borde (edge): el tamano de 273-467 MiB y el soporte Vulkan permiten desplegar ASR en iGPUs y dispositivos embebidos con memoria limitada.
+- Archivado y busqueda de contenido hablado: transcripcion masiva de archivos de audio para indexacion y busqueda textual multilingue.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card del autor de la cuantizacion (no se dispone de resultados de benchmarks del modelo base en la informacion proporcionada):
+No se han publicado resultados de benchmarks de precision (WER, MMLU u otros) en la informacion disponible. Los unicos datos de rendimiento proporcionados son de inferencia:
 
-| Metrica | Q4_K | Q5_0 | Q8_0 |
-|---|---|---|---|
-| Tamano | 273,4 MiB | 315,2 MiB | 467,1 MiB |
-| WER | 7,0 % | 7,1 % | no disponible |
-| Velocidad CPU AVX-512 | 38,9x tiempo real | no disponible | no disponible |
-| Velocidad iGPU Vulkan | no disponible | 56,4x tiempo real (137 ms) | no disponible |
-| VRAM | 0 MiB (modo CPU) | 0 MiB (modo CPU) | no disponible |
-
-Otras cifras de la model card: 177,4x de tiempo real en Vulkan0 con batching (410,2 ms para 72,8 s de audio), 78,7x en CPU pura con 0 MiB de VRAM y paridad exacta del 100 % respecto a lote de tamano 1; 22,7x mas rapido que PyTorch en CPU; 3,4 % de WER con DPDFNet Natural Mode v3 en ruido de -6 dB. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) por tratarse de un modelo ASR.
+| Metrica | Valor |
+|---|---|
+| Throughput CPU (Q4_K, batch) | 78,7x tiempo real |
+| Throughput CPU (Q4_K, single) | 39,5x tiempo real |
+| Throughput Vulkan (Q5_0, batch) | 177,4x tiempo real |
+| Throughput Vulkan (Q5_0, single) | 56,4x tiempo real |
+| Reduccion de latencia (AlignAtt streaming) | -37 % |
+| Reduccion de tiempo de alineamiento (CTC disperso) | -84,9 % |
+| Reduccion de RSS (CTC disperso) | -35,5 MiB |
 
 ## Requisitos de hardware
 
-- VRAM: 0 MiB en modo CPU (--stt-cpu); en iGPU Vulkan la huella es minima, aunque la model card no especifica el consumo exacto de VRAM en ese modo.
-- GPU recomendadas: iGPU AMD Radeon 780M, Apple Silicon o NVIDIA con soporte Vulkan; no se requiere GPU dedicada.
-- CPU: funciona en cualquier CPU de portatil; el rendimiento de 38,9x tiempo real se mide en CPU con AVX-512.
-- Cabe en GPU de consumo: si, y tambien en mini-PC de 8 GB sin GPU dedicada (recomendado Q4_K).
-- Opciones de despliegue: llama-voice.cpp (CLI y servidor HTTP con endpoint de lotes); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 137 ms por segmento en Vulkan (56,4x tiempo real), 58 ms en turnos cortos, 38,9x tiempo real en CPU AVX-512, 136,3x tiempo real con batching automatico para audio de mas de 35 s.
+- VRAM/RAM estimada: 273 MiB para Q4_K, 315 MiB para Q5_0, 467 MiB para Q8_0 y 896 MiB para F16.
+- GPU recomendadas: no se especifican modelos concretos; el modelo esta pensado para CPU, iGPU y GPU con soporte Vulkan.
+- Cabe en cualquier GPU de consumo (incluso integradas) gracias a su tamano inferior a 1 GiB.
+- Opciones de despliegue: llama-voice.cpp (runtime nativo C++20 con soporte CPU y Vulkan). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 78,7x tiempo real en CPU (Q4_K, batch) y 177,4x tiempo real en Vulkan (Q5_0, batch); 39,5x y 56,4x respectivamente en modo single.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Cohere Transcribe 2.0 Nano (GGUF) | 455,9 M | 14 | GGUF | Apache-2.0 | Cuantizaciones de 273 a 467 MiB; CPU e iGPU |
-| Cohere Transcribe 2.0 (GGUF) | no disponible (modelo de 2B segun la model card) | no disponible | GGUF | Apache-2.0 | Version de maxima precision para dictado, segun el autor |
-| Whisper (variantes pequenas) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion |
+| Cohere-Transcribe-2.0-Nano-GGUF | 455,9 M | no disponible | 14 | Apache-2.0 | GGUF |
+| Cohere-Transcribe-2.0-GGUF (2B) | no disponible (2B segun model card) | no disponible | no disponible | Apache-2.0 | GGUF |
+| Whisper-Large-v3-Turbo-GGUF | no disponible | no disponible | no disponible (soporta idiomas fuera de los 14 de Cohere) | no disponible | GGUF |
 
-No se dispone de datos de benchmarks comparativos con otros modelos ASR en la informacion proporcionada.
+La model card recomienda la version Nano para tareas en tiempo real (CPU Q4_K o iGPU Q5_0), la version 2B para maxima precision en dictado offline y reuniones, y Whisper-Large-v3-Turbo como respaldo para idiomas fuera de los 14 soportados por Cohere.
 
 ## Limitaciones y advertencias
 
-- El WER de las cuantizaciones Q4_K y Q5_0 ronda el 7 %, frente a la precision del modelo base sin cuantizar, que no se detalla; para maxima fidelidad el autor recomienda Q8_0 o la version de 2B.
-- El rendimiento de 3,4 % de WER en ruido depende de combinar el modelo con DPDFNet Natural Mode v3; sin reduccion de ruido el WER en condiciones adversas sera mayor.
-- La cobertura linguistica se limita a los 14 idiomas listados; no se documenta el rendimiento por idioma.
-- La cuantizacion GGUF esta pensada para llama-voice.cpp; su uso en otros motores (llama.cpp, Ollama, vLLM) no esta documentado y puede no ser compatible.
-- No se documentan sesgos conocidos, riesgos de alucinacion especificos ni limitaciones de contexto en la informacion proporcionada.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar los terminos del modelo base CohereLabs/cohere-transcribe-2.0-nano antes de desplegarlo en produccion.
-- Las cifras de velocidad y WER provienen de la model card del autor de la cuantizacion y no han sido verificadas de forma independiente.
+- Solo cubre 14 idiomas; para el resto se recomienda usar Whisper-Large-v3-Turbo como respaldo.
+- No se han publicado datos de precision (WER) en la informacion disponible, por lo que no se puede evaluar su calidad frente a alternativas.
+- No se detallan sesgos conocidos ni riesgos de alucinacion especificos del modelo.
+- La licencia Apache-2.0 permite uso comercial con atribucion.
+- El modelo esta orientado a llama-voice.cpp; no se documenta compatibilidad con otros runtimes GGUF como llama.cpp u Ollama.
+- La cuantizacion Q4_K puede degradar la precision respecto a F16; para maxima calidad se recomienda Q8_0 o F16.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ArifiLabs/Cohere-Transcribe-2.0-Nano-GGUF
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Motor de inferencia: https://github.com/ArifiLabs/llama-voice.cpp
-- Version de 2B: https://huggingface.co/ArifiLabs/Cohere-Transcribe-2.0-GGUF
-- Reduccion de ruido: https://huggingface.co/ArifiLabs/DPDFNet-GGUF
-- Paquete para domotica: https://huggingface.co/ArifiLabs/llama-voice-gguf
+- Runtime llama-voice.cpp: https://github.com/ArifiLabs/llama-voice.cpp
+- Coleccion de Voice GGUFs: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Product Hub: https://arifilabs.com/llama-voice-cpp/

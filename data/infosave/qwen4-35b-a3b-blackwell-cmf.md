@@ -1,119 +1,93 @@
 # infosave/Qwen4-35B-A3B-Blackwell-cmf
 
 ## Resumen
+Qwen4-35B-A3B-Blackwell-cmf es una cuantizacion en formato CMF (NVFP4) del modelo MoE Qwen4-35B-A3B de Qwen, preparada por el usuario infosave para tarjetas NVIDIA Blackwell (compute capability 12.0: RTX 50 y RTX PRO Blackwell). El archivo almacena los expertos en NVFP4, el formato de 4 bits que los tensor cores de Blackwell multiplican directamente, e incluye dos drafters para decodificacion especulativa (DFlash 2 y la cabeza MTP del propio modelo) ademas del codificador visual (ViT de 27 bloques en f16), lo que permite entrada image-text-to-text.
 
-Qwen4-35B-A3B-Blackwell-cmf es una cuantización en formato CMF con precisión NVFP4 del modelo base Qwen4-35B-A3B, publicada por el usuario infosave. El modelo base es un transformer de arquitectura MoE (mixture of experts) con 35.000 millones de parámetros totales y 3.000 millones activos por token, desarrollado por Qwen (Alibaba). Esta versión cuantizada está optimizada específicamente para tarjetas NVIDIA Blackwell (compute capability 12.0: RTX 50 y RTX PRO Blackwell), almacenando los expertos en NVFP4, el formato de 4 bits que los tensor cores de esas GPU multiplican directamente.
+El modelo base es un MoE de 35.000 millones de parametros totales con 3.000 millones activos, segun la nomenclatura A3B, y la cuantizacion busca ejecutarlo en tarjetas de 16 GB o mas mediante paginacion de expertos a RAM. Se ejecuta con cortiq, un motor en Rust sin dependencias de Python, con API HTTP compatible con OpenAI y soporte de decodificacion especulativa. Su relevancia actual radica en que demuestra inferencia de un MoE de 35B en FP4 nativo sobre hardware Blackwell de consumo o profesional con 16 GB de VRAM, con velocidades de decodificacion de cientos de tokens por segundo.
 
-La relevancia de esta publicación radica en que permite ejecutar un modelo MoE de 35B en una GPU de consumo o workstation Blackwell con tan solo 21-25 GB de VRAM, gracias a la cuantización NVFP4 y a la decodificación especulativa con dos drafters (DFlash 2 y la cabeza MTP del propio modelo). El motor de inferencia es `cortiq`, un runtime escrito en Rust sin dependencias de Python, con servidor compatible con la API de OpenAI. El repositorio ocupa 33,9 GB e incluye tres archivos `.cmf` (modelo principal y dos drafters).
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+## Especificaciones tecnicas
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) |
-| Parámetros totales | 35B (según nombre del modelo) |
-| Parámetros activos | 3B (según nombre del modelo) |
-| Longitud de contexto | 131.072 tokens (configurable con `CMF_MAX_SEQ`; por defecto 32.768) |
-| Tipos de cuantización | NVFP4 (FP4 de 4 bits para Blackwell); el repo hermano ofrece `q4tp` |
-| Idiomas soportados | inglés (en), ruso (ru), chino (zh) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con cabeza MTP y codificador visual ViT de 27 bloques (f16) |
+| Parametros totales | 35B (aproximado, segun nomenclatura Qwen4-35B-A3B) |
+| Parametros activos | 3B (aproximado, segun nomenclatura A3B) |
+| Longitud de contexto | Hasta 131.072 tokens (configurable con `CMF_MAX_SEQ=131072`); mediciones de prompt hasta 33.400 tokens |
+| Tipos de cuantizacion | NVFP4 (FP4 nativo para tensor cores Blackwell); archivo de 34,8 GB; existe variante `q4tp` de referencia para comparacion de perplexity |
+| Idiomas soportados | Ingles (en), ruso (ru), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CMF (archivos `.cmf` con verificación `.sha256`) |
+| Formato de pesos | CMF (formato propio de cortiq), con archivo de vision separado `qwen4-35b-a3b.vision.cmf` y drafters DFlash 2 y MTP |
 
 ## Arquitectura y entrenamiento
+La arquitectura subyacente es un transformer de tipo mezcla de expertos (MoE) con 35B parametros totales y aproximadamente 3B activos por token, lo que reduce el coste computacional por token frente a un modelo denso equivalente. La cuantizacion NVFP4 almacena los expertos en 4 bits para aprovechar los tensor cores FP4 de las GPU Blackwell (compute capability 12.0), mientras que el codificador visual se mantiene en f16 en un archivo independiente. El paquete incluye dos drafters para decodificacion especulativa: DFlash 2 y la cabeza MTP (multi-token prediction) del propio modelo, que aceleran la generacion verificando propuestas en paralelo.
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, lo que permite un coste computacional por token equivalente a un modelo denso de 3B. Esta cuantización concreta almacena los pesos de los expertos en NVFP4, un formato de 4 bits con escala por bloque que los tensor cores de NVIDIA Blackwell multiplican de forma nativa, evitando la deconversión a FP16/BF16 durante la inferencia. El modelo incluye una cabeza MTP (multi-token prediction) que actúa como drafter para decodificación especulativa, complementada por un segundo drafter externo llamado DFlash 2.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO, ya que la model card de esta cuantización no los detalla. La precisión de la cuantización se ha evaluado mediante perplejidad sobre wikitext-2 (6,787) y código fuente (2,947), frente a 6,818 y 2,960 del archivo `q4tp`. La divergencia KL media frente a un forward en PyTorch f32 sobre los pesos bf16 originales es de 0,057 para NVFP4.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base, ya que la model card solo documenta la cuantizacion y el despliegue. La innovacion tecnica destacable es el formato CMF con expertos en NVFP4 y paginacion automatica de expertos a RAM cuando no caben en VRAM, junto con una tabla de n-gramas de 11,4 GB que permanece en memoria del sistema y contribuye a la decodificacion especulativa. La cuantizacion reporta una perplexity de 6,787 en wikitext-2 y 2,947 en codigo fuente, frente a 6,818 y 2,960 del archivo `q4tp`.
 
 ## Capacidades
-
-- Generación de texto en inglés, ruso y chino.
-- Razonamiento configurable mediante niveles de esfuerzo (`xhigh`, `high`, `low`, `off`) y modo thinking con etiquetas think.
-- Generación de código, con rendimiento medido en tareas de programación (decode de 451 tok/s en prompts cortos de código).
-- Generación de JSON estructurado con alto throughput (573 tok/s en modo greedy).
-- Decodificación especulativa con dos drafters (DFlash 2 por defecto y cabeza MTP del modelo).
-- Servidor HTTP compatible con la API de OpenAI (`/v1/chat/completions`, `/v1/completions`, `/v1/models`, `/healthz`) con streaming.
-- Soporte de prompts largos de hasta 131.072 tokens (configurable).
-- No se menciona soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Generacion de texto en ingles, ruso y chino.
+- Razonamiento y modo thinking configurable (`enable_thinking`, `reasoning_effort`).
+- Generacion de codigo, con ejemplos de funciones Python en la documentacion.
+- Comprension de imagenes (image-text-to-text) mediante el codificador visual ViT de 27 bloques en f16.
+- Decodificacion especulativa con DFlash 2 y cabeza MTP para acelerar la inferencia.
+- Servidor HTTP compatible con OpenAI (`/v1/chat/completions`, `/v1/completions`, `/v1/models`, `/healthz`) con streaming.
+- Soporte de entrada de imagenes via `image_url` (data URL, enlace HTTP o ruta local).
+- No se documenta soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
-
-- **Asistente de código en local**: con 451 tok/s de decode en prompts cortos y 334 tok/s en prompts de 15.900 tokens, el modelo es adecuado para autocompletado y generación de funciones en un IDE local sobre una RTX PRO 6000 o RTX 50 con 24 GB de VRAM.
-- **Generación de JSON estructurado a alta velocidad**: los 573 tok/s en modo JSON lo hacen apto para pipelines de extracción de datos estructurados o rellenado de formularios donde la latencia importa.
-- **Procesamiento de documentos largos**: con contexto de hasta 131.072 tokens y 271 tok/s de decode en prompts de 33.000 tokens, puede resumir o analizar repositorios de código o contratos extensos en una sola pasada.
-- **Servidor de inferencia compatible con OpenAI**: el modo `cortiq serve` expone una API compatible con OpenAI, permitiendo sustituir llamadas a la nube por inferencia local en aplicaciones existentes sin cambiar el código cliente.
-- **Atención al cliente multilingüe**: soporta inglés, ruso y chino, lo que permite desplegar un chatbot multi-turno con contexto largo (32.768 tokens por defecto) para usuarios de esas tres lenguas.
-- **Razonamiento con esfuerzo configurable**: los niveles `xhigh`/`high`/`low`/`off` permiten ajustar el coste de razonamiento por consulta, útil en aplicaciones donde se necesita equilibrar latencia y precisión.
-- **Despliegue en estaciones de trabajo Blackwell**: con 21 GB de VRAM (limitando con `CMF_GPU_VRAM_MB=22000`) cabe en tarjetas de 24 GB, habilitando inferencia local de un MoE de 35B sin servidor dedicado.
+- Asistente de codigo en local: el modelo genera funciones Python (por ejemplo, `merge_intervals`) con decodificacion a 1.130 tok/s en JSON y 371 tok/s en prosa sobre RTX PRO 6000, adecuado para autocompletado y generacion en IDE sin depender de la nube.
+- Procesamiento de documentos largos: con contexto configurable de hasta 131.072 tokens y prompts de 33.400 tokens procesados en 1,70 s, sirve para resumir o extraer informacion de contratos y articulos extensos.
+- Analisis de imagenes en produccion: el codificador ViT permite responder preguntas sobre imagenes de 1600×1200 en 0,48 s (0,79 s en tarjeta de 16 GB), util para inspeccion de calidad, clasificacion visual o accesibilidad.
+- Atencion al cliente multilingue: soporta ingles, ruso y chino, con conversaciones multi-turno y streaming mediante API compatible con OpenAI, integrable en backends existentes.
+- Despliegue en estaciones de trabajo con 16 GB de VRAM: la paginacion de expertos a RAM permite ejecutar el modelo en tarjetas como RTX 50 de gama media, con 435 tok/s en conversacion y 15,7 GB de pico de memoria.
+- Generacion de JSON estructurado: el rendimiento de 1.130 tok/s en salida JSON lo hace adecuado para extraccion de datos y pipelines de automatizacion que requieren respuestas parseables.
+- Prototipado de agentes con razonamiento: el modo thinking y `reasoning_effort` permiten ajustar el esfuerzo de razonamiento segun la tarea, aunque el soporte de tool calling no esta documentado.
 
 ## Benchmarks y rendimiento
+| Metrica | RTX PRO 6000 (96 GB) | Tarjeta limitada a 16 GB |
+|---|---|---|
+| Decodificacion en conversacion (greedy) | 480 tok/s | 435 tok/s |
+| Decodificacion en JSON | 1.130 tok/s | 1.009 tok/s |
+| Decodificacion en prosa | 371 tok/s | 339 tok/s |
+| Prompt de 16.700 tokens | 0,84 s | 1,23 s |
+| Prompt de 33.400 tokens | 1,70 s | 2,33 s |
+| Imagen 1600×1200 (lectura y respuesta) | 0,48 s | 0,79 s |
+| Pico de memoria en GPU | no disponible | 15,7 GB |
+| Pico de RAM del sistema | no disponible | 36 GB |
+| Perplexity wikitext-2 | 6,787 (frente a 6,818 de `q4tp`) | no disponible |
+| Perplexity codigo fuente | 2,947 (frente a 2,960 de `q4tp`) | no disponible |
 
-Rendimiento medido en una RTX PRO 6000 Blackwell (96 GB) con `cortiq serve`, una petición a la vez, hasta 1.024 tokens nuevos, greedy y thinking desactivado salvo indicación:
-
-| Decode (tok/s) | Conversación | JSON | Prosa |
-|---|---:|---:|---:|
-| DFlash 2 (por defecto) | 332 | 573 | 261 |
-| Cabeza MTP | 310 | 428 | 270 |
-| Sin drafters | 206 | 206 | 208 |
-| DFlash 2, temp 0.7, top-p 0.95 | 258 | 378 | 212 |
-| DFlash 2, thinking activado | 337 | 618 | 263 |
-
-Rendimiento por longitud de prompt (tarea de código, 256 tokens nuevos, greedy, media de dos ejecuciones):
-
-| Prompt (tokens) | Primer token (s) | Prompt (tok/s) | Decode (tok/s) | VRAM (GB) |
-|---:|---:|---:|---:|---:|
-| 116 | 0,04 | 2.900 | 451 | 24,0 |
-| 1.085 | 0,09 | 11.540 | 359 | 24,0 |
-| 4.082 | 0,21 | 19.070 | 354 | 24,0 |
-| 7.937 | 0,44 | 18.160 | 361 | 24,0 |
-| 15.914 | 0,88 | 18.050 | 334 | 24,7 |
-| 32.988 | 1,92 | 17.190 | 271 | 25,2 |
-| 60.038 | 3,57 | 16.800 | 224 | 27,3 |
-
-Precisión (perplejidad sobre seis ventanas de 16.384 tokens, drafters desactivados):
-
-| Archivo | wikitext-2 | Código fuente |
-|---|---:|---:|
-| `nvfp4` | 6,787 | 2,947 |
-| `q4tp` | 6,818 | 2,960 |
-
-Divergencia KL media frente a PyTorch f32 sobre pesos bf16 originales (32 posiciones de respuesta): 0,057 para `nvfp4` y 0,092 para `q4tp`.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- **VRAM estimada**: 25 GB con prompts de hasta 33.000 tokens; 21 GB con `CMF_GPU_VRAM_MB=22000` para tarjeta de 24 GB.
-- **Memoria de sistema**: 11,4 GB para la tabla de n-gramas que permanece en RAM.
-- **GPU recomendadas**: NVIDIA Blackwell con compute capability 12.0 (RTX 50, RTX PRO Blackwell). Solo se ha medido en RTX PRO 6000 Blackwell (96 GB).
-- **Compatibilidad con consumer GPU**: sí, en tarjetas Blackwell de 24 GB limitando la VRAM con `CMF_GPU_VRAM_MB=22000` (rendimiento reducido: 312/544/246 tok/s en conversación/JSON/prosa y 1,50 s para un prompt de 16.700 tokens).
-- **Opciones de despliegue**: `cortiq` (motor Rust con soporte CUDA, rama `qwen4-blackwell`, release 0.9.44 no lee NVFP4); servidor compatible con OpenAI. Para otras tarjetas, Mac o CPU, el autor remite al repo `Qwen4-35B-A3B-cmf`.
-- **Requisitos de software**: driver con CUDA 12.9 o superior y `libnvrtc` 12.9 o superior en el library path.
-- **Latencia y throughput**: primer token en 0,04 s para prompt de 116 tokens y 3,57 s para 60.038 tokens; decode entre 224 y 451 tok/s según longitud de prompt.
+- GPU: NVIDIA Blackwell con compute capability 12.0 (RTX 50, RTX PRO Blackwell). Solo se midio la RTX PRO 6000, completa y limitada a 16 GB.
+- VRAM: 16 GB o mas. Por debajo de 26 GB, los expertos mas usados se mantienen en tarjeta y el resto se lee de RAM; con todos los expertos en tarjeta se requieren 24-25 GB para prompts de hasta 33.000 tokens.
+- Memoria del sistema: la tabla de n-gramas de 11,4 GB permanece en RAM; en tarjetas de menos de 26 GB tambien los expertos paginados, con un pico medido de 36 GB de RAM en el caso de 16 GB.
+- CUDA: controlador NVIDIA y NVRTC y cuBLAS del CUDA Toolkit 12.8 o superior (12.9 o superior para tensor cores FP4). En Linux, `libnvrtc` y `libcublas` en el library path; en Windows, `nvrtc64_120_0.dll` y `cublas64_12.dll` de un toolkit 12.x en PATH (cortiq 0.9.47 no carga las DLL de 13.x).
+- Motor: cortiq 0.9.47 o superior compilado con CUDA (`--features cuda`); 0.9.48 o superior para imagenes. Sin CUDA, cortiq 0.9.47 ejecuta los expertos en CPU a 8-13 tok/s medidos en 16 GB.
+- Despliegue: `cortiq serve` expone una API HTTP compatible con OpenAI con pagina web en el mismo puerto. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; la primera ejecucion compila los kernels CUDA (algo mas de un minuto) y los cachea en `~/.cache/cortiq/cuda`.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| infosave/Qwen4-35B-A3B-Blackwell-cmf | 35B totales / 3B activos | hasta 131.072 tokens | NVFP4, CMF | Apache 2.0 | Hugging Face, motor cortiq |
+| infosave/Qwen4-35B-A3B-cmf | 35B totales / 3B activos | no disponible | CMF (q4tp) | Apache 2.0 | Hugging Face, motor cortiq (otras tarjetas, Mac, CPU) |
+| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos | no disponible | pesos originales del modelo base | Apache 2.0 (segun el derivado) | Hugging Face |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Blackwell-cmf (NVFP4) | 35B totales / 3B activos | 131.072 | Apache 2.0 | Hugging Face (infosave) |
-| Qwen4-35B-A3B-cmf (`q4tp`) | 35B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face (infosave) |
-| Qwen4-35B-A3B (bf16 original) | 35B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face (Qwen) |
-
-La comparativa se limita a las variantes del mismo modelo base, ya que la información disponible no incluye datos de modelos alternativos de la misma categoría. El archivo NVFP4 presenta perplejidad ligeramente inferior (6,787 frente a 6,818 en wikitext-2) y menor divergencia KL (0,057 frente a 0,092) que el archivo `q4tp`, a cambio de requerir hardware Blackwell específicamente.
+La comparativa se limita a las variantes del mismo modelo base; no se dispone de datos de rendimiento de otros MoE de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- **Restricción de hardware**: solo funciona en tarjetas NVIDIA Blackwell (compute capability 12.0); no es compatible con Ampere, Ada, Hopper ni GPUs de otros fabricantes. Para otros entornos el autor remite a otro repositorio.
-- **Motor de inferencia no estándar**: requiere `cortiq` compilado desde la rama `qwen4-blackwell`; la release 0.9.44 no lee archivos NVFP4. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- **Idiomas limitados**: solo inglés, ruso y chino; no se declara soporte de español ni de otros idiomas.
-- **Riesgo de alucinación**: no se han publicado evaluaciones de tasas de alucinación ni benchmarks de razonamiento (MMLU, HumanEval, GSM8K) en la información disponible.
-- **Sesgos**: no se documentan sesgos conocidos en la model card.
-- **Servidor sin autenticación**: por defecto `cortiq serve` escucha en todas las interfaces y no comprueba API key; se recomienda `--host 127.0.0.1` en entornos locales.
-- **Primer arranque lento**: la compilación de kernels CUDA en el primer inicio tarda más de un minuto (se cachea en `~/.cache/cortiq/cuda`).
-- **Dependencia de nombres de archivo**: los tres archivos `.cmf` deben estar en la misma carpeta porque los drafters se localizan por nombre.
-- **Licencia Apache 2.0**: permite uso comercial sin restricciones adicionales declaradas, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B.
+- Restriccion de hardware: solo funciona en GPU NVIDIA Blackwell (compute capability 12.0) con CUDA 12.8 o superior; en otras tarjetas, Mac o CPU debe usarse la variante `Qwen4-35B-A3B-cmf`.
+- En tarjetas de menos de 26 GB, la paginacion de expertos a RAM implica un pico de 36 GB de memoria del sistema y latencias mayores.
+- La cuantizacion NVFP4 introduce perdida de precision frente a los pesos originales, aunque la perplexity reportada es ligeramente mejor que la del archivo `q4tp`.
+- El servidor no verifica API key por defecto y escucha en todas las interfaces si no se especifica `--host 127.0.0.1`, lo que supone un riesgo de exposicion en red.
+- Idiomas limitados a ingles, ruso y chino; no se documenta soporte de castellano.
+- No se documenta soporte de tool calling ni de agentes multi-paso, lo que limita su uso en pipelines que requieran invocacion de funciones.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se aportan datos especificos de evaluacion de fidelidad.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen4-35B-A3B.
+- La model card no documenta sesgos conocidos ni datos de entrenamiento del modelo base.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/infosave/Qwen4-35B-A3B-Blackwell-cmf
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio cortiq/CMF: https://github.com/infosave2007/cmf
-- Variante para otras tarjetas: https://huggingface.co/infosave/Qwen4-35B-A3B-cmf
+- Repositorio de cortiq: https://github.com/infosave2007/cmf
+- Variante CMF para otras tarjetas, Mac y CPU: https://huggingface.co/infosave/Qwen4-35B-A3B-cmf

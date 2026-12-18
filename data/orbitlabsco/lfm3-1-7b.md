@@ -2,51 +2,54 @@
 
 ## Resumen
 
-LFM3-1.7B es un modelo de lenguaje de texto de 1,73 mil millones de parametros desarrollado por Liquid AI, publicado en Hugging Face a traves del repositorio OrbitLabsCo. Forma parte de la familia LFM3, que incluye variantes base, de texto, vision, audio, omni y decision. Este checkpoint concreto es la version post-entrenada orientada a texto, disenada especificamente para agentes locales y aplicaciones especializadas que se ejecutan en el borde (telefonos, portatiles y dispositivos con recursos limitados).
+LFM3-1.7B es un modelo de lenguaje de solo texto desarrollado por LiquidAI y publicado en el espacio de OrbitLabsCo, concebido para agentes locales y aplicaciones especializadas. Su principal singularidad es una arquitectura tri-híbrida de 24 capas que combina 13 convoluciones cortas con compuerta, 5 capas de atención de ventana deslizante y 6 capas de atención global, lo que reduce el coste computacional frente a un transformer denso clásico manteniendo una ventana de contexto de 256K tokens.
 
-El modelo emplea una arquitectura tri-hibrida novedosa de 24 capas que combina 13 convoluciones cortas con compuerta (gated short convolutions), 5 capas de atencion de ventana deslizante y 6 capas de atencion global. Esta mezcla busca reducir el coste computacional y de memoria frente a un transformer clasico, manteniendo una ventana de contexto de 256K tokens (entrada mas salida). Con cuantizacion de 4 bits ocupa aproximadamente 1 GB de memoria, lo que lo hace viable en cualquier telefono o portatil moderno.
+El modelo está post-entrenado para arneses agénticos como Hermes Agent, Pi y OpenClaw, y está optimizado para despliegue en el borde: a 4 bits de cuantización ocupa aproximadamente 1 GB de memoria, por lo que puede ejecutarse en un teléfono o un portátil convencional. Con 1,73B parámetros y soporte para 16 idiomas (incluido el español), se posiciona como una alternativa ligera para tareas de conversación, razonamiento multi-paso y automatización local.
 
-Su relevancia actual radica en la combinacion de un contexto muy largo con un consumo de memoria minimo y un entrenamiento orientado a agentes (Hermes Agent, Pi, OpenClaw). Esta pensado para tool calling, salidas estructuradas y ajuste fino especifico de dominio en una sola GPU. Liquid AI advierte explicitamente que no se recomienda para codificacion agentica ni razonamiento multi-paso complejo debido a su reducido tamano.
+Su relevancia actual radica en la combinación de contexto largo, entrenamiento orientado a agentes y huella de memoria mínima, junto con la posibilidad de ajuste fino en una sola GPU para adaptarlo a dominios, formatos y herramientas concretas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tri-hibrida: 24 capas (13 gated short convolutions, 5 sliding-window attention, 6 global attention) |
+| Arquitectura | Tri-híbrida: 24 capas (13 convoluciones cortas con compuerta, 5 atención de ventana deslizante, 6 atención global) |
 | Parametros totales | 1,73B |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 256K tokens (entrada + salida) |
-| Tipos de cuantizacion | 4 bits mencionado en la model card; no se detallan otros formatos |
-| Idiomas soportados | Ingles, arabe, chino, frances, aleman, italiano, japones, coreano, portugues, espanol, vietnamita, tailandes, indonesio, hindi, ruso, polaco |
-| Licencia | LFM Open License v1.0 (license: other) |
-| Formato de pesos | no disponible (repo de 0.0 GB; la model card menciona variantes por framework pero no especifica safetensors/GGUF) |
+| Tipos de cuantizacion | 4 bits mencionado (aproximadamente 1 GB de memoria); no se detallan otros formatos |
+| Idiomas soportados | Inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, español, vietnamita, tailandés, indonesio, hindi, ruso, polaco |
+| Licencia | lfm1.0 (licencia "other" con nombre lfm1.0) |
+| Formato de pesos | No disponible (repositorio con custom_code y librería transformers; tamaño del repo 0.0 GB) |
+| Vocabulario | 128.000 tokens |
+| Modelo base | LiquidAI/LFM3-1.7B-Base |
+| Tipo de checkpoint | Post-entrenado, solo texto |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un hibrido tripartito poco habitual. De las 24 capas totales, 13 son convoluciones cortas con compuerta, 5 son capas de atencion de ventana deslizante y 6 son capas de atencion global. Este diseno busca combinar la eficiencia de las convoluciones para modelar dependencias locales con la capacidad de las capas de atencion para capturar dependencias de largo alcance, reduciendo el coste de atencion cuadratico en la mayoria de capas. El vocabulario es de 128.000 tokens.
+La arquitectura es tri-híbrida y se aparta del transformer denso convencional: de las 24 capas, 13 son convoluciones cortas con compuerta (gated short convolutions), 5 son capas de atención de ventana deslizante y 6 son capas de atención global. Esta combinación busca mantener la capacidad de modelado de largo alcance de la atención global mientras reduce el coste de las capas intermedias mediante convoluciones y atención local, algo especialmente relevante para un modelo de 1,73B parámetros que aspira a ejecutarse en dispositivos de borde con 256K tokens de contexto.
 
-El modelo parte de LiquidAI/LFM3-1.7B-Base y ha sido post-entrenado para su uso en arneses agenticos como Hermes Agent, Pi y OpenClaw. La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se detallan innovaciones como decodificacion especulativa. La familia LFM3 se presenta como disenada para el borde y para especializacion rapida mediante ajuste fino en una sola GPU.
+El modelo parte de LiquidAI/LFM3-1.7B-Base y ha sido post-entrenado específicamente para arneses agénticos (Hermes Agent, Pi y OpenClaw). La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas concretas de RLHF o DPO. Sí se indica que está diseñado para ser especializado mediante ajuste fino rápido en una sola GPU, lo que sugiere que el post-entrenamiento prioriza la adaptabilidad a dominios y herramientas sobre una especialización cerrada. El vocabulario de 128.000 tokens y los 16 idiomas declarados indican un tokenizador multilingüe amplio.
 
 ## Capacidades
 
-- Generacion de texto conversacional en 16 idiomas.
-- Tool calling y function calling, con entrenamiento especifico para arneses agenticos.
-- Salidas estructuradas (structured outputs).
-- Ventana de contexto de 256K tokens, adecuada para documentos largos y conversaciones multi-turno extensas.
-- Ajuste fino especifico de dominio en una sola GPU.
-- Capacidad de ejecucion local en telefonos y portatiles con cuantizacion de 4 bits (~1 GB).
-- No incluye vision ni audio en este checkpoint (la familia tiene variantes separadas para ello).
-- No recomendado para codificacion agentica ni razonamiento multi-paso complejo.
+- Generación de texto conversacional en 16 idiomas, incluido el español.
+- Entrenamiento orientado a agentes: soporte para arneses agénticos como Hermes Agent, Pi y OpenClaw.
+- Razonamiento multi-paso y flujos agénticos con ventana de contexto de 256K tokens (entrada más salida).
+- Capacidad de especialización mediante ajuste fino en una sola GPU para dominios, formatos y herramientas propios.
+- Ejecución local en dispositivos de borde gracias a su huella de memoria reducida (aproximadamente 1 GB a 4 bits).
+- Soporte de tool calling / function calling: no disponible de forma explícita en la información proporcionada.
+- Capacidades de visión, audio o modo de razonamiento extendido (etiquetas think): no disponibles; el checkpoint es solo texto.
+- Capacidades matemáticas y de generación de código: no detalladas en la información proporcionada.
 
 ## Casos de uso
 
-- Agentes locales en dispositivos moviles: con ~1 GB en 4 bits, el modelo puede ejecutarse en un telefono para tareas de asistente personal, gestion de recordatorios o consultas, sin depender de la nube.
-- Tool calling en asistentes de escritorio: su entrenamiento para arneses agenticos permite integrarlo en flujos que invocan APIs, leen ficheros o consultan servicios web, con contexto de 256K para mantener el estado de la conversacion.
-- Extraccion de informacion estructurada: generar JSON u otros formatos validos a partir de texto libre en pipelines de procesamiento documental, aprovechando las salidas estructuradas.
-- Atencion al cliente automatizada: conversaciones multi-turno con contexto largo que permiten recordar el historial completo de la sesion sin truncar.
-- Ajuste fino de dominio en una sola GPU: adaptar el modelo a jerga, formatos o herramientas concretas de una empresa con recursos de hardware modestos.
-- Procesamiento multilingue en el borde: traduccion, resumen o clasificacion en 16 idiomas directamente en el dispositivo, util para aplicaciones con requisitos de privacidad.
-- Asistentes de busqueda y recuperacion (RAG): la model card recomienda usar retrieval o search para tareas con mucho conocimiento, combinando el contexto largo con fuentes externas.
+- Agentes locales en dispositivos de borde: el modelo puede ejecutarse en un teléfono o portátil con aproximadamente 1 GB de memoria a 4 bits, gestionando conversaciones multi-turno y tareas agénticas sin depender de la nube, gracias a su ventana de 256K tokens.
+- Asistentes conversacionales multilingües: con 16 idiomas declarados y un vocabulario de 128.000 tokens, es adecuado para atención al cliente o asistentes personales que deban atender usuarios en español, inglés, árabe, chino y otras lenguas desde un único checkpoint.
+- Automatización de flujos agénticos con herramientas: su post-entrenamiento para arneses como Hermes Agent, Pi y OpenClaw lo hace apto para orquestar tareas multi-paso en entornos locales donde el agente debe encadenar acciones y mantener contexto largo.
+- Procesamiento de documentos extensos: la ventana de 256K tokens permite resumir, extraer información o responder preguntas sobre contratos, informes o bases de conocimiento largas en una sola pasada, sin troceado agresivo.
+- Especialización por dominio mediante fine-tuning: equipos con una sola GPU pueden adaptar el modelo a formatos propietarios, jerga sectorial o herramientas internas, partiendo del checkpoint post-entrenado y ajustándolo a su caso concreto.
+- Prototipado rápido de aplicaciones de texto en local: al ser un modelo de 1,73B con arquitectura híbrida eficiente, sirve para validar pipelines de generación de texto, clasificación o extracción en estaciones de trabajo sin GPU de datacenter.
+- Despliegue en entornos con restricciones de privacidad: al poder ejecutarse íntegramente en local, encaja en escenarios donde los datos no pueden salir de la organización, como sanidad, legal o administración pública.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +57,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1 GB con cuantizacion de 4 bits; en precision completa (FP16) en torno a 3,5 GB para los pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 en adelante) para FP16; para 4 bits basta con hardware integrado o movil.
-- Cabe en GPU consumer: si, en todas las GPU consumer actuales e incluso en dispositivos sin GPU dedicada usando cuantizacion.
-- Opciones de despliegue: la model card menciona variantes de checkpoint por framework de inferencia, pero no detalla cuales (vLLM, llama.cpp, Ollama, TGI no confirmados en la informacion disponible).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1 GB a 4 bits según la model card; en precisión superior (por ejemplo, fp16/bf16) se esperaría del orden de 3,5 GB para los 1,73B parámetros, aunque este dato no se detalla en la información proporcionada.
+- GPU recomendadas: no se especifican modelos concretos; el diseño para el borde sugiere que funciona en hardware integrado de teléfonos y portátiles.
+- Compatibilidad con GPU de consumo: sí, el modelo está pensado para caber en cualquier teléfono o portátil a 4 bits; no se detallan modelos concretos como RTX 4090.
+- Opciones de despliegue: librería transformers con custom_code; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| LFM3-1.7B (este) | 1,73B | 256K | LFM Open License v1.0 | Arquitectura tri-hibrida, orientado a agentes en el borde |
-| no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM3-1.7B | 1,73B | 256K tokens | Tri-híbrida (convoluciones + atención local/global) | lfm1.0 | Hugging Face (OrbitLabsCo/LFM3-1.7B) |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion facilitada.
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No recomendado para codificacion agentica ni razonamiento multi-paso complejo, segun la propia model card, debido a su tamano reducido.
-- Riesgo de alucinacion en tareas con mucho conocimiento; se recomienda usar retrieval o search.
-- La licencia LFM Open License v1.0 es de tipo "other": es necesario revisar sus terminos para uso comercial antes de desplegar en produccion.
-- Sesgos conocidos: no se detallan en la informacion disponible.
-- El repo figura con 0 descargas y 0 likes y un tamano de 0.0 GB, lo que sugiere que los pesos pueden no estar efectivamente alojados o que la publicacion es reciente; conviene verificar la disponibilidad de los ficheros antes de integrarlo.
-- La model card no especifica el numero de tokens de entrenamiento ni la composicion del dataset, lo que limita la evaluacion de su calidad.
-- El rendimiento en idiomas distintos del ingles no esta cuantificado en la informacion disponible.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; al ser un modelo multilingüe de 16 idiomas, es previsible un rendimiento desigual entre lenguas, con mayor calidad esperable en inglés.
+- Riesgo de alucinación: no se cuantifica; como modelo de 1,73B parámetros, cabe esperar una fiabilidad inferior a la de modelos de mayor tamaño en tareas de conocimiento factual.
+- Limitaciones de contexto o idioma: la ventana es de 256K tokens, pero no se detalla el rendimiento efectivo en contextos muy largos; los 16 idiomas declarados no implican calidad homogénea.
+- Restricciones de licencia: la licencia es lfm1.0 (categoría "other"); no se detallan en la información disponible las condiciones exactas para uso comercial, por lo que debe revisarse el archivo LICENSE antes de desplegar en producción.
+- Caveats para producción: el repositorio figura con 0.0 GB de tamaño y 0 descargas, lo que sugiere que los pesos podrían no estar disponibles o ser un espejo incompleto; el modelo requiere custom_code y la librería transformers, lo que añade dependencias de ejecución.
+- Es un modelo solo texto: no soporta visión ni audio, a diferencia de otras variantes de la familia LFM3.
+- No se documentan capacidades explícitas de tool calling ni de modo de razonamiento extendido, lo que limita su uso en pipelines que dependan de esas funciones sin validación previa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OrbitLabsCo/LFM3-1.7B
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-Base
-- Blog de lanzamiento LFM3: https://www.liquid.ai/blog/lfm3
-- Documentacion: https://docs.liquid.ai/lfm/getting-started/welcome
+- Blog de lanzamiento de LFM3: https://www.liquid.ai/blog/lfm3
+- Documentación de LFM: https://docs.liquid.ai/lfm/getting-started/welcome
 - Playground: https://playground.liquid.ai/
-- Consola API: https://console.liquid.ai/dashboard
-- Coleccion LFM3: https://huggingface.co/collections/LiquidAI/lfm3
+- Consola/API: https://console.liquid.ai/dashboard
+- Colección LFM3: https://huggingface.co/collections/LiquidAI/lfm3
+- Artículo arXiv referenciado en tags: arxiv:2612.00514

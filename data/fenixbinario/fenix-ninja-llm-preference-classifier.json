@@ -5,7 +5,7 @@
   "author": "FenixBinario",
   "url": "https://huggingface.co/FenixBinario/fenix-ninja-llm-preference-classifier",
   "created_at": "2026-12-17T14:19:43.000Z",
-  "updated_at": "2026-12-17T14:24:08.000Z",
+  "updated_at": "2026-12-17T15:45:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -15,12 +15,12 @@
     "en"
   ],
   "tags": [
-    "keras-hub",
     "deberta-v3",
     "jax",
     "llm-preference",
     "cross-encoder",
     "reward-model",
+    "llm-as-a-judge",
     "fenix-ninja",
     "es",
     "en",

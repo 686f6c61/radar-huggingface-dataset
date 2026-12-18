@@ -2,101 +2,105 @@
 
 ## Resumen
 
-`armpln/summarizer-es-legal` es un modelo de generacion de texto especializado en resumen de documentos legales en espanol, publicado por el usuario `armpln` en Hugging Face. Se trata de un fine-tuning de `mrm8488/bart-legal-base-es`, un BART base adaptado al dominio legal en espanol, que a su vez deriva de la arquitectura BART de Facebook AI. El modelo cuenta con 140.804.896 parametros y se distribuye en formato safetensors dentro de un repositorio de 0,6 GB.
+`armpln/summarizer-es-legal` es un modelo BART encoder-decoder afinado para resumen abstractivo de sentencias del Tribunal Constitucional español en materia de divorcio, separación y derecho de familia. Lo desarrolla el usuario `armpln` como ejercicio práctico de fine-tuning de un modelo secuencia-a-secuencia, partiendo de `mrm8488/bart-legal-base-es`, un BART preentrenado sobre textos legales en español y sin ajuste posterior para ninguna tarea concreta.
 
-El modelo resuelve la tarea de summarization (resumen abstractivo) sobre texto juridico en castellano, un dominio caracterizado por frases largas, terminologia tecnica y estructuras documentales muy regladas. Es relevante porque los modelos genericos de resumen suelen degradarse en textos legales, mientras que un fine-tuning sobre una base ya adaptada al dominio legal puede ofrecer resumenes mas fieles a la terminologia y estructura del documento original.
+El modelo recibe el texto completo de una sentencia y genera un resumen breve que imita la estructura de las síntesis de referencia del dataset `albertgd/legal-divorce-es` (encabezados como *Descriptive Synthesis* y *Summary*). Cuenta con 140.804.896 parámetros y un límite de entrada de 1.024 tokens impuesto por la arquitectura BART, insuficiente para la mayoría de sentencias del corpus, que promedian 2.189 tokens y alcanzan hasta 5.312.
 
-Se trata de un modelo muy pequeno en terminos de entrenamiento: el log del autor muestra solo 144 pasos totales (18 epocas con 8 pasos por epoca), lo que sugiere un dataset de entrenamiento muy reducido. La model card esta practicamente sin completar (secciones "More information needed"), por lo que la mayor parte de los metadatos de uso, datos y limitaciones no estan documentados.
+Su relevancia es limitada y de carácter experimental: el propio autor lo declara no apto para uso legal profesional. El interés técnico reside en documentar de forma transparente un caso de fine-tuning con un dataset muy pequeño (117 ejemplos de entrenamiento, 26 de test) y en exponer con claridad los artefactos de evaluación asociados, como la inflación de ROUGE por plantilla o la invención de números de recurso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BART (transformer encoder-decoder, text2text-generation) |
+| Arquitectura | BART (encoder-decoder, transformer) |
 | Parametros totales | 140.804.896 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan versiones GGUF ni cuantizadas) |
-| Idiomas soportados | no disponibles (el nombre y el modelo base sugieren espanol, pero no se declara oficialmente) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 1.024 tokens de entrada; 512 tokens de salida durante el entrenamiento |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | español (es) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 | Modelo base | mrm8488/bart-legal-base-es |
-| Libreria | transformers |
+| Dataset de entrenamiento | albertgd/legal-divorce-es |
 | Tamano del repositorio | 0,6 GB |
-| Pipeline | summarization |
+| Libreria | transformers |
+| Pipeline | summarization (etiqueta del Hub; la pipeline se elimino en transformers v5) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura BART, un transformer encoder-decoder con preentrenamiento mediante denoising (corrupcion de texto y reconstruccion). El modelo base, `mrm8488/bart-legal-base-es`, es un BART base adaptado al dominio legal en espanol, por lo que el fine-tuning parte de representaciones ya ajustadas a terminologia juridica. El modelo resultante conserva los 140,8 millones de parametros del BART base.
+El modelo es un BART estándar de tipo encoder-decoder, heredado de `mrm8488/bart-legal-base-es`, preentrenado sobre textos legales en español. El ajuste se realizó sobre el dataset `albertgd/legal-divorce-es`, compuesto por 168 sentencias anonimizadas del Tribunal Constitucional español sobre divorcio, separación y derecho de familia. La entrada es la columna `text` (texto íntegro de la sentencia) truncada a 1.024 tokens, y el objetivo es la columna `sintesis` (resumen de referencia) truncada a 512 tokens, límite que cubre el 76 % de los resúmenes de entrenamiento. El dataset no traía particiones predefinidas, por lo que se dividió en 117 ejemplos de entrenamiento, 25 de validación y 26 de test mediante dos llamadas a `train_test_split` con semilla 42.
 
-El entrenamiento se realizo con el `Trainer` de Hugging Face sobre un dataset no identificado ("unknown dataset"). Los hiperparametros documentados son: learning rate 3e-05, train batch size 4, eval batch size 4, gradient accumulation steps 4 (batch total efectivo 16), optimizador AdamW con betas (0,9, 0,999) y epsilon 1e-08, scheduler lineal, 25 epocas configuradas, precision mixta nativa (AMP) y semilla 42. El log de entrenamiento muestra 18 epocas registradas con 8 pasos por epoca (144 pasos totales) y una perdida de validacion final de 1,9569, que desciende desde 3,2936 en la primera epoca. No se documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo tecnicas de alineacion como RLHF o DPO (poco habituales en modelos BART de resumen).
+El entrenamiento empleó 25 épocas, learning rate de 3e-05, batch size efectivo de 16 (4 por dispositivo con 4 pasos de acumulación de gradientes), optimizador AdamW fused con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal y precisión mixta nativa (AMP). La mejor pérdida de validación registrada fue 1,9508 en la época 15; la pérdida de entrenamiento final fue 1,9569. No se aplicaron técnicas de alineación como RLHF o DPO, ni innovaciones de decodificación especulativa o atención lineal: el modelo se genera con decodificación por búsqueda en haz (`num_beams=4`).
 
 ## Capacidades
 
-- Generacion de resumen abstractivo de documentos legales en espanol (pipeline `summarization`).
-- Generacion de texto secuencial encoder-decoder (text2text-generation).
-- Especializacion de dominio legal heredada del modelo base `mrm8488/bart-legal-base-es`.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo de razonamiento (thinking mode), vision ni audio.
-- Capacidades multilingues: no disponibles oficialmente; el modelo esta orientado al espanol por nombre y base.
+- Resumen abstractivo de textos legales en español, con salida estructurada según la plantilla del dataset de referencia.
+- Generación de texto condicionada a una entrada larga (hasta 1.024 tokens), aunque con truncado obligado en sentencias reales.
+- Reproducción fiable de la estructura de plantilla de las síntesis (*Descriptive Synthesis* y *Summary*) gracias al ajuste sobre resúmenes con formato fijo.
+- Captura del resultado principal de la sentencia en la mayoría de los casos (por ejemplo, que un recurso es desestimado).
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de soporte documentado de agentes ni razonamiento multi-paso.
+- Capacidad multilingüe no documentada: el modelo está ajustado exclusivamente para español.
+- No dispone de modo de razonamiento explícito (etiquetas think), visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Resumen de contratos: el modelo puede condensar contratos de arrendamiento, compraventa o prestacion de servicios en un resumen breve que destaque obligaciones, plazos y partes, aprovechando su ajuste al dominio legal.
-- Sintesis de sentencias judiciales: util para generar resúmenes de resoluciones judiciales largas, extrayendo hechos probados, fundamentos y fallo, siempre con revision humana posterior.
-- Resumen de escritos procesales: permite obtener una vision rapida de demandas, recursos o alegaciones para revision preliminar por parte de un profesional.
-- Procesamiento de expedientes administrativos: util para resumir resoluciones y notificaciones en flujos de gestion documental, reduciendo el tiempo de lectura inicial.
-- Generacion de resumenes para bases de conocimiento juridico: indexar documentos legales con resumenes generados que faciliten la busqueda y recuperacion.
-- Apoyo a la revision documental en despachos: pre-resumen de documentacion aportada por clientes antes de la revision detallada por un abogado.
-- Resumen de normativa y boletines oficiales: condensar disposiciones publicadas para alertas o newsletters internas.
+- Prototipado académico de resumen legal: el modelo sirve para practicar el fine-tuning de modelos secuencia-a-secuencia sobre corpus jurídicos y para estudiar cómo se comporta un BART pequeño en un dominio especializado con pocos datos.
+- Generación de borradores de síntesis para revisión humana: en un flujo interno de un despacho o departamento jurídico, el modelo puede producir un primer resumen de una sentencia que un profesional revisa y corrige antes de su uso, aprovechando que reproduce la estructura esperada.
+- Indexación y etiquetado preliminar de documentos: los resúmenes generados pueden alimentar un buscador o un sistema de clasificación temática como texto auxiliar, siempre que no se tomen como fuente de verdad jurídica.
+- Estudio de artefactos de evaluación en NLP: el modelo es un caso útil para analizar cómo una plantilla fija infla las métricas ROUGE y cómo el truncado de entradas largas degrada la calidad del resumen.
+- Investigación sobre truncado y ventana de contexto en BART: permite medir empíricamente el impacto de perder el final de la sentencia (donde residen el razonamiento y el fallo) frente a modelos con contextos mayores.
+- Docencia y formación en ingeniería de modelos: sirve como ejemplo reproducible de pipeline de entrenamiento con `Trainer`, AMP, acumulación de gradientes y partición manual de un dataset sin splits.
 
 ## Benchmarks y rendimiento
 
-El model-index de la model card declara una lista de resultados vacia (`"results": []`). El unico dato de rendimiento documentado es la perdida de validacion final del entrenamiento.
+Los resultados declarados por el autor en la model card (evaluación sobre 26 sentencias de test no vistas, con `num_beams=4` y `max_new_tokens=512`) son los siguientes:
 
 | Metrica | Valor |
 |---|---|
-| Validation loss (epoca 18) | 1,9569 |
-| Validation loss (epoca 1) | 3,2936 |
-| Training loss (epoca 18) | 6,0520 |
+| Test loss | 1,9891 |
+| ROUGE-1 | 46,26 |
+| ROUGE-2 | 32,99 |
+| ROUGE-L | 41,14 |
+| ROUGE-Lsum | 42,20 |
 
-No se han publicado resultados de benchmarks estandar (ROUGE, MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+El model-index oficial no incluye resultados adicionales (`results: []`). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor advierte explícitamente de que las cifras ROUGE están parcialmente infladas por la plantilla fija de los resúmenes de referencia y de que el conjunto de evaluación es muy pequeño (26 ejemplos).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,56 GB solo para pesos (140,8 M parametros x 4 bytes), mas overhead de activaciones y tokenizador; en la practica cabe en cualquier GPU consumer.
-- VRAM estimada en fp16/bf16: aproximadamente 0,28 GB para pesos.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo esta sobredimensionado para GPUs de datacenter.
-- Cabe en GPU consumer y tambien en CPU para inferencia puntual.
-- Opciones de despliegue: transformers (libreria nativa del modelo), endpoints compatibles segun los tags del Hub; no se documentan versiones GGUF para llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,56 GB solo para pesos (140,8 M de parámetros), más memoria de activaciones y caché del decodificador; en la práctica cabe con holgura en cualquier GPU con 2 GB o más.
+- VRAM estimada en FP16/BF16: alrededor de 0,28 GB para pesos, con margen amplio para secuencias de 1.024 tokens.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es más que suficiente; también funciona en CPU para inferencia puntual. Para entrenamiento, el autor usó batch size 4 con acumulación de gradientes, lo que indica que el ajuste cabe en GPUs de gama media con 8-16 GB.
+- Cabe en GPU consumer: sí, en prácticamente cualquier modelo con al menos 4 GB de VRAM.
+- Opciones de despliegue: `transformers` con `AutoModelForSeq2SeqLM.generate` (método recomendado por el autor, ya que la pipeline `summarization` se eliminó en transformers v5). No hay evidencia de conversión a GGUF ni de soporte en llama.cpp u Ollama; vLLM y TGI no están documentados para este modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| armpln/summarizer-es-legal | 140,8 M | no disponible | Resumen legal ES | no disponible | Hugging Face |
-| mrm8488/bart-legal-base-es | ~140 M (BART base) | no disponible | Base legal ES (fine-tuning) | no disponible | Hugging Face |
-| facebook/bart-base | ~139 M | 1024 tokens (BART base) | Generacion de texto general | MIT (segun el modelo original) | Hugging Face |
-| mT5-base | ~580 M | 512 tokens | Generacion multilingue | Apache 2.0 | Hugging Face |
+| armpln/summarizer-es-legal | 140,8 M | 1.024 tokens | no disponible | Hub de Hugging Face | Ajustado a 117 sentencias del TC sobre divorcio |
+| mrm8488/bart-legal-base-es | no disponible | no disponible | no disponible | Hub de Hugging Face | Modelo base sin ajuste de tarea; preentrenado en textos legales en español |
+| Modelos BART en español de uso general (p. ej. BART-base-es) | ~140 M (orden de magnitud) | 1.024 tokens | no disponible | Hub de Hugging Face | No especializados en dominio legal; no verificados en esta búsqueda |
 
-La comparativa se limita a modelos de la misma familia o tamano, ya que no se dispone de datos de rendimiento del modelo evaluado. `mrm8488/bart-legal-base-es` es el predecesor directo y la referencia natural; `facebook/bart-base` es el modelo original de la arquitectura; `mT5-base` es una alternativa multilingue de mayor tamano. Los datos de licencia y contexto de los modelos comparados deben verificarse en sus respectivas model cards.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada. La comparación se limita a parámetros, contexto y disponibilidad; los benchmarks de los modelos alternativos no están documentados aquí.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no se documentan usos previstos, limitaciones, dataset de entrenamiento ni evaluacion cualitativa.
-- El entrenamiento se realizo sobre un dataset no identificado y con solo 144 pasos totales, lo que sugiere un dataset muy pequeno y riesgo alto de sobreajuste y de generalizacion limitada.
-- No se declara licencia, por lo que el uso comercial queda sin marco legal claro y debe consultarse con el autor antes de produccion.
-- No se declaran idiomas soportados oficialmente; aunque el nombre indica espanol, no hay confirmacion formal.
-- Riesgo de alucinacion en resumenes legales: un modelo BART pequeno puede omitir matices juridicos o inventar clausulas; requiere revision humana obligatoria en cualquier uso profesional.
-- El contexto maximo no esta documentado; BART base suele limitarse a 1024 tokens, lo que restringe el resumen de documentos legales largos sin truncado o segmentacion previa.
-- Sesgos conocidos: no documentados, pero hereda los sesgos del corpus de preentrenamiento del modelo base.
-- No hay benchmarks publicados que permitan comparar su calidad frente a alternativas.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en produccion.
+- Solo se lee el principio de cada sentencia: BART admite como máximo 1.024 tokens de entrada y todas las sentencias del dataset lo superan (media de 2.189 tokens, máximo de 5.312). El modelo nunca ve el final del texto, donde suelen estar el razonamiento jurídico y el fallo.
+- Riesgo de invención de detalles: en el conjunto de test el modelo produjo un número de recurso incorrecto (96/1987 en lugar de 607/1987). No deben confiarse números de caso, fechas ni otros datos específicos de los resúmenes generados.
+- Resúmenes potencialmente incompletos: suele capturar el resultado principal (por ejemplo, que un recurso es desestimado), pero puede omitir parte de los fundamentos jurídicos recogidos en el resumen de referencia.
+- Métricas ROUGE parcialmente infladas por la plantilla: los resúmenes de referencia siguen una estructura fija con encabezados y frases recurrentes; el modelo reproduce bien esa estructura, lo que eleva ROUGE aunque el contenido específico no sea plenamente correcto.
+- Dataset muy pequeño: 117 ejemplos de entrenamiento y 26 de test, por lo que las métricas pueden variar considerablemente.
+- Resúmenes de referencia largos truncados: los objetivos se limitaron a 512 tokens durante el entrenamiento, lo que cubre el 76 % de los resúmenes de entrenamiento.
+- Restricciones de licencia: la licencia no está disponible en la información proporcionada, por lo que no puede confirmarse el uso comercial.
+- Uso profesional no recomendado: el autor indica explícitamente que el modelo no es apto para uso legal profesional y no debe emplearse como fuente de información jurídica sin revisión humana.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Limitaciones de idioma: ajustado exclusivamente para español; no hay evaluación multilingüe.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/armpln/summarizer-es-legal
+- Modelo en Hugging Face: https://huggingface.co/armpln/summarizer-es-legal
 - Modelo base: https://huggingface.co/mrm8488/bart-legal-base-es
-- Modelo original BART (referencia de arquitectura): https://huggingface.co/facebook/bart-base
+- Dataset de entrenamiento: https://huggingface.co/datasets/albertgd/legal-divorce-es
+- Guía del curso de Hugging Face sobre summarization: https://huggingface.co/learn/llm-course/en/chapter7/5

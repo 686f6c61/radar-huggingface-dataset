@@ -2,92 +2,92 @@
 
 ## Resumen
 
-`Younicorn/ettin-reranker-32m-v1-ONNX` es una conversión a ONNX del cross-encoder `cross-encoder/ettin-reranker-32m-v1`, un modelo de reranking de 32 millones de parámetros orientado a reordenar resultados de búsqueda o recuperación. Lo publica el usuario Younicorn y su aportación principal es reunir en un único repositorio múltiples precisiones del grafo ONNX (fp32, fp16, fp8, int16, int8, mxfp4, q8 y una cuantización propia denominada `yd-q4sf16`), de modo que cualquier runtime compatible con ONNX Runtime pueda cargarlas directamente.
+Ettin-reranker-32m-v1-ONNX es la exportación a formato ONNX del modelo cross-encoder/ettin-reranker-32m-v1, un reranker (cross-encoder) de 32 millones de parámetros basado en la arquitectura ModernBERT. Lo publica el usuario Younicorn y su propósito es ofrecer el modelo en múltiples precisiones cuantizadas dentro de un único repositorio, de modo que cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlo directamente, tanto en servidor como en navegador.
 
-El modelo resuelve el problema de la segunda fase de un pipeline RAG o de búsqueda: dado un conjunto de documentos candidatos recuperados por un retriever, puntúa cada par consulta-documento y los reordena por relevancia. Su relevancia práctica reside en que ofrece versiones desde 20 MB hasta 128 MB con pérdidas de calidad mínimas (NDCG@10 entre 95,34 % y 96,22 % sobre SQuAD en inglés), lo que permite desplegarlo en GPU de consumo, CPU o incluso entornos WASM/WebGPU.
+El modelo resuelve la tarea de reordenación (reranking) de documentos o pasajes candidatos dada una consulta, una etapa habitual en pipelines de búsqueda y RAG. Su relevancia radica en que agrupa en un solo repositorio variantes fp32, fp16, fp8, int16, int8, q8, yd-q4sf16 y mxfp4, con métricas de calidad (nDCG@10 sobre SQuAD-en), velocidad y memoria medidas por el autor, lo que facilita elegir el compromiso adecuado entre precisión, latencia y huella de memoria.
 
-La arquitectura subyacente es ModernBERT, según las etiquetas del repositorio, y la licencia es Apache 2.0, heredada del modelo base.
+Con 32 millones de parámetros, un contexto derivado de ModernBERT y licencia Apache 2.0, está pensado para despliegues donde el coste por consulta y la latencia importan, incluyendo entornos de navegador con WebGPU o WASM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (cross-encoder, segun tags del repositorio) |
-| Parametros totales | 32 millones (segun nombre del modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | fp32, fp16, fp8 (E4M3, W8A8), int16 (A16W8), int8 (W8A8 estatico), mxfp4 (bloques de 32), q8 (int8 dinamico), yd-q4sf16 (Youni Dynamic, 4,5 bits de media con computo fp16) |
-| Idiomas soportados | No disponible (el benchmark publicado es sobre SQuAD en ingles) |
+| Arquitectura | ModernBERT (cross-encoder) |
+| Parametros totales | 32 millones (según el nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantizacion | fp32, fp16, fp8 (E4M3, W8A8), int16 (A16W8), int8 estático (W8A8), q8 dinámico, yd-q4sf16 (4,5 bits de media, cómputo fp16), mxfp4 (4 bits en bloques de 32) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (grafos con pesos externos `*.onnx_data`) |
+| Formato de pesos | ONNX (con pesos externos `*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en ModernBERT con 32 millones de parámetros, según la información disponible. En este repositorio no se ha entrenado nada nuevo: se han exportado y cuantizado los grafos ONNX del modelo base `cross-encoder/ettin-reranker-32m-v1`, manteniendo el grafo fp32 como referencia para medir la fidelidad de las demás precisiones.
+El modelo base es cross-encoder/ettin-reranker-32m-v1, un cross-encoder basado en ModernBERT de 32 millones de parámetros. La exportación ONNX mantiene la arquitectura del modelo original y publica un grafo por componente y precisión bajo la ruta `onnx/{component}_{precision}.onnx`, con los pesos externos en archivos `*.onnx_data` adyacentes.
 
-La innovación técnica del repositorio está en la ingeniería de cuantización y empaquetado: se ofrecen ocho precisiones en un mismo repositorio con nomenclatura `onnx/{componente}_{precision}.onnx`, cada una con sus pesos externos. Las variantes que perdían calidad o no aportaban ganancia fueron descartadas. La precisión `yd-q4sf16` es una cuantización propia del autor (Youni Dynamic) que promedia 4,5 bits con cómputo en float16. No se dispone de detalles sobre los datos de entrenamiento, el número de tokens, el proceso de ajuste ni si hubo RLHF o DPO en el modelo base.
+La model card indica que el modelo base se entrenó con un conjunto de datos de 143.393.475 ejemplos y función de pérdida MSELoss, según las etiquetas del repositorio. No se detalla en la información disponible la composición del dataset, si hubo fases de RLHF/DPO ni innovaciones técnicas adicionales del entrenamiento. La model card del repositorio ONNX se centra en las precisiones publicadas y en sus métricas de fidelidad y rendimiento, no en el proceso de entrenamiento.
 
 ## Capacidades
 
-- Reranking de pares consulta-documento: puntuación de relevancia para reordenar resultados de búsqueda.
-- Integración en pipelines de recuperación (RAG, motores de búsqueda, sistemas de recomendación de documentos).
-- Ejecución multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, WASM, WebNN.
-- Aceleración en GPU (CUDA, TensorRT), CPU y NPU según la precisión elegida.
-- No dispone de generación de texto, tool calling, razonamiento multi-paso ni capacidades multimodales: es exclusivamente un modelo de scoring.
+- Reranking de pasajes o documentos para una consulta dada (pipeline `text-ranking`).
+- Puntuación de pares consulta-documento mediante cross-encoder.
+- Ejecución en múltiples precisiones con calidad medida frente al grafo fp32 de referencia (similitud coseno y nDCG@10).
+- Ejecución en GPU (CUDA, TensorRT), CPU, NPU, WebNN, WebGPU y WASM según la precisión.
+- Integración directa con ONNX Runtime en Python, C++, C# y transformers.js.
+- Compatible con text-embeddings-inference y endpoints compatibles según las etiquetas del repositorio.
+- Soporte en navegador con onnxruntime-web 1.30 o posterior (WebGPU y WASM).
+- No se documentan capacidades de generación de texto, tool calling, agentes ni multimodalidad; es un modelo exclusivamente de ranking.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG: tras recuperar, por ejemplo, 50 fragmentos con un retriever vectorial, el modelo puntúa cada par consulta-fragmento y selecciona los 5 más relevantes para alimentar al LLM generador, mejorando la precisión de las respuestas.
-- Búsqueda empresarial sobre documentación interna: reordenar los resultados de un buscador léxico o semántico para que los documentos más pertinentes aparezcan primero, con la versión `fp16` en GPU o `q8` en CPU según el presupuesto de infraestructura.
-- Despliegue en el navegador: la versión `q8` (32 MB) o `yd-q4sf16` (20 MB) puede ejecutarse vía transformers.js con WASM o WebGPU, permitiendo búsqueda semántica local sin servidor.
-- Filtrado de candidatos en sistemas de recomendación de contenido: puntuar pares usuario-ítem o consulta-ítem y descartar los de baja relevancia antes de etapas más costosas.
-- Clasificación de relevancia en moderación o curación de contenidos: usar la puntuación del cross-encoder como señal para priorizar revisiones humanas.
-- Evaluación offline de motores de búsqueda: emplear el modelo como juez de relevancia para comparar configuraciones de retriever con métricas NDCG.
+- Reranking en pipelines RAG: tras una recuperación inicial (por ejemplo, búsqueda vectorial o BM25), el cross-encoder reordena los candidatos según su relevancia a la consulta, mejorando la precisión del contexto entregado al modelo generador. Su tamaño de 32 millones de parámetros permite ejecutarlo con baja latencia.
+- Búsqueda en navegador: con la variante `yd-q4sf16` (20 MB) o `q8` (32 MB) y onnxruntime-web 1.30+, el reranker puede ejecutarse en WebGPU o WASM del cliente, evitando enviar consultas y documentos a un servidor.
+- Búsqueda empresarial y motores internos: integración en un servicio de búsqueda documental donde se reordenen los resultados de una primera fase de recuperación; las variantes `int8` y `q8` reducen la memoria a 106 MB y 48 MB respectivamente.
+- Despliegue en CPU sin GPU: las variantes `q8` (0,91 consultas/s en CPU) e `int8` (0,72 consultas/s en CPU) permiten servir el reranker en máquinas sin acelerador, con calidad nDCG@10 del 95,61 % y 95,73 % respectivamente.
+- Inferencia de alto rendimiento en GPU: la variante `fp8` alcanza 73,5 consultas/s en TensorRT y `fp16` 44,9 consultas/s en GPU, adecuadas para servicios con muchas consultas por segundo.
+- Evaluación y benchmarking de sistemas de recuperación: al publicarse el grafo fp32 de referencia junto a las variantes cuantizadas, se puede medir el impacto de cada cuantización en un pipeline concreto antes de fijar la precisión de producción.
+- Despliegue en dispositivos con NPU: las variantes `int16` e `int8` están orientadas a NPU, CPU, WebNN y WASM, útiles en entornos de borde.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card, medidos sobre SQuAD en inglés (NDCG@10, en porcentaje) con ONNX Runtime 1.29 en una RTX 4070 Ti (12 GB) e Intel i7-8700K:
+La model card publica métricas de calidad (reranking sobre SQuAD-en, nDCG@10 en %) y de velocidad y memoria, medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Tamano | Calidad (NDCG@10, %) | Velocidad | Memoria |
-|---|---|---|---|---|
-| fp32 | 128 MB | 95,96 | 36,3 queries/s (GPU) | 335 MB |
-| fp16 | 64 MB | 95,96 | 44,9 queries/s (GPU) | 267 MB |
-| fp8 | 33 MB | 96,22 | 73,5 queries/s | 234 MB |
-| int16 | 91 MB | 95,80 | No disponible | No disponible |
-| int8 | 91 MB | 95,73 | 0,72 queries/s | 106 MB |
-| mxfp4 | 46 MB | 95,34 | No disponible | No disponible |
-| q8 | 32 MB | 95,61 | 0,91 queries/s | 48 MB |
-| yd-q4sf16 | 20 MB | 95,78 | 43,6 queries/s (GPU) | 225 MB |
+| Precisión | Tamaño | Ejecuta en | Calidad (nDCG@10, %) | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp32 | 128 MB | GPU, CPU, WebGPU, WASM | 95,96 | 36,3 consultas/s (GPU) | 335 MB |
+| fp16 | 64 MB | GPU, CPU, WebGPU, WASM | 95,96 | 44,9 consultas/s (GPU) | 267 MB |
+| fp8 | 33 MB | TensorRT, CUDA | 96,22 | 73,5 consultas/s | 234 MB |
+| int16 | 91 MB | NPU, CPU, WebNN, WASM | 95,80 | no disponible | no disponible |
+| int8 | 91 MB | NPU, TensorRT, CPU, WebNN, WASM | 95,73 | 0,72 consultas/s (CPU) | 106 MB |
+| q8 | 32 MB | CPU, WASM | 95,61 | 0,91 consultas/s | 48 MB |
+| yd-q4sf16 | 20 MB | GPU, CPU, WebGPU, WASM | 95,78 | 43,6 consultas/s (GPU) | 225 MB |
+| mxfp4 | 46 MB | TensorRT, CPU | 95,34 | no disponible | no disponible |
 
-La fidelidad se mide como similitud coseno de las salidas frente al grafo fp32. La velocidad y memoria de `fp8` son la ganancia sobre `fp16` en TensorRT aplicada a la fila de `fp16`. Las celdas vacías indican que no se midieron en las condiciones de esa precisión.
+Notas de la model card: la velocidad y memoria de `fp8` son su ganancia sobre `fp16` en TensorRT aplicada a la fila de `fp16`; la calidad de `mxfp4` se midió decodificando los mismos pesos a float16, porque ONNX Runtime 1.29 no dispone de kernel para cómputo de 4 bits en la máquina de pruebas. No se publican resultados de benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 48 MB (`q8` en CPU) y 335 MB (`fp32`), según la precisión y el runtime; con lotes mayores o el pool de memoria por defecto de ONNX Runtime el consumo aumenta.
-- GPU recomendadas: cualquier GPU con CUDA para `fp16`/`fp32`/`yd-q4sf16`; TensorRT para `fp8` e `int8`; los datos publicados se midieron en una RTX 4070 Ti (12 GB).
-- Cabe holgadamente en GPU de consumo: incluso una GPU de gama baja o integrada puede ejecutar las versiones cuantizadas.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), TensorRT, WebGPU, WASM, WebNN.
-- Rendimiento estimado: hasta 73,5 queries/s con `fp8` en TensorRT sobre RTX 4070 Ti; 44,9 queries/s con `fp16`; 43,6 queries/s con `yd-q4sf16`; en CPU, 0,72 queries/s con `int8` y 0,91 queries/s con `q8` sobre i7-8700K.
+- VRAM/memoria estimada: entre 48 MB y 335 MB según precisión (`q8` 48 MB, `int8` 106 MB, `yd-q4sf16` 225 MB, `fp8` 234 MB, `fp16` 267 MB, `fp32` 335 MB), medidos con carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
+- GPU recomendadas: el autor midió en una NVIDIA RTX 4070 Ti (12 GB); las variantes GPU (fp32, fp16, fp8, yd-q4sf16) caben con holgura en cualquier GPU consumer con CUDA. `fp8` requiere TensorRT o CUDA.
+- ¿Cabe en GPU consumer? Sí; el modelo es de 32 millones de parámetros y todas las precisiones ocupan menos de 400 MB de memoria en carga ligera.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), onnxruntime-web 1.30+ (WebGPU y WASM), transformers.js, TensorRT, text-embeddings-inference y endpoints compatibles según las etiquetas del repositorio.
+- Latencia y throughput: en la RTX 4070 Ti, 36,3 consultas/s en fp32, 44,9 en fp16, 73,5 en fp8 y 43,6 en yd-q4sf16; en CPU i7-8700K, 0,91 consultas/s en q8 y 0,72 en int8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (NDCG@10, SQuAD-en) | Licencia | Formato |
-|---|---|---|---|---|---|
-| Younicorn/ettin-reranker-32m-v1-ONNX | 32 M | No disponible | 95,34-96,22 % segun precision | Apache 2.0 | ONNX |
-| cross-encoder/ettin-reranker-32m-v1 | 32 M | No disponible | No disponible en esta busqueda | Apache 2.0 | PyTorch |
-| Otros rerankers de la familia Ettin | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La comparativa con alternativas de terceros no está disponible en la información proporcionada.
+No se dispone en la información proporcionada de datos de modelos comparables (parámetros, contexto, rendimiento, licencia) para construir una comparativa fiable. El único punto de referencia documentado es el propio modelo base cross-encoder/ettin-reranker-32m-v1 (misma arquitectura y licencia Apache 2.0), del que esta exportación ONNX es una versión cuantizada.
 
 ## Limitaciones y advertencias
 
-- Es un cross-encoder de scoring: no genera texto ni mantiene conversaciones, por lo que no sirve para tareas generativas.
-- La evaluación publicada se limita a SQuAD en inglés; no hay datos de rendimiento multilingüe ni de dominios específicos.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero la puntuación de relevancia puede ser imprecisa fuera de la distribución de entrenamiento.
-- La calidad de `mxfp4` (95,34 %) es la más baja de la tabla; para aplicaciones sensibles conviene preferir `fp16`, `fp8` o `yd-q4sf16`.
-- Las cifras de velocidad y memoria son mediciones puntuales en un hardware concreto (RTX 4070 Ti, i7-8700K); el rendimiento real variará según el runtime y el lote.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `cross-encoder/ettin-reranker-32m-v1`.
-- El repositorio tiene muy pocas descargas (34) y ningún like, por lo que no hay validación comunitaria extensa.
+- Idioma: el modelo está etiquetado únicamente para inglés (`language: ["en"]`); el rendimiento en otros idiomas no está documentado.
+- Sesgos: no se documentan sesgos conocidos en la información disponible, pero un modelo entrenado sobre datos en inglés puede heredar sesgos de esos datos.
+- Alucinación: al ser un reranker y no un modelo generativo, no produce texto; el riesgo se limita a puntuaciones de relevancia erróneas.
+- Licencia: Apache 2.0, permisiva para uso comercial, con las obligaciones habituales de atribución.
+- Compatibilidad en navegador: con la importación antigua de onnxruntime-web, las capas de 8 bits (`yd-q4sf16`) no cargan y algunos grafos `fp16` dan salidas incorrectas; se requiere onnxruntime-web 1.30 o posterior para WebGPU.
+- `mxfp4`: no hay kernel de cómputo de 4 bits en ONNX Runtime 1.29; la calidad se midió decodificando a float16 y no se ofrecen cifras de velocidad ni memoria. Está pensado para GPU con cómputo FP4.
+- Memoria: las cifras de memoria corresponden a carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- Variantes descartadas: el autor eliminó las precisiones que perdían calidad o no aportaban ganancia, por lo que la lista de precisiones es la disponible.
+- Longitud de contexto: no se especifica en la información proporcionada; debe consultarse la model card del modelo base antes de usarlo con documentos largos.
 
 ## Enlaces
 

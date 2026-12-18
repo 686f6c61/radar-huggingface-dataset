@@ -2,84 +2,93 @@
 
 ## Resumen
 
-gr00t-n1.7-plate-fn-fun3p-h30 es un ajuste fino (fine-tuning) del modelo fundacional de robotica GR00T N1.7 de NVIDIA, en su variante de 3.000 millones de parametros (nvidia/GR00T-N1.7-3B). Lo publica el usuario learner1119 en Hugging Face y esta especializado en una tarea concreta de manipulacion: trasladar un plato desde una estanteria (rack) hasta un estante (shelf) en el entorno de simulacion FFW SH5. No es un modelo de lenguaje general, sino una politica visuo-motora (vision-language-action, VLA) que recibe observaciones de camara y estado de las articulaciones y emite acciones motoras.
+`learner1119/gr00t-n1.7-plate-fn-fun3p-h30` es un fine-tuning del modelo de robotica NVIDIA GR00T N1.7 (backbone `nvidia/GR00T-N1.7-3B`) realizado por el usuario `learner1119` sobre una tarea concreta de manipulacion: mover un plato desde una estanteria a otra (tarea FFW SH5 plate). El modelo recibe observaciones de estado articular y de dos camaras (`cam_head` y `cam_wrist_right`) y genera acciones en forma de posiciones articulares absolutas para brazo derecho (7 grados de libertad), mano derecha (20) y cabeza (2), con un horizonte de accion de 30 pasos.
 
-El ajuste se ha realizado sobre la tarea plate_fn_fun3p con un horizonte de chunk de acciones de 30 pasos, batch de 32, learning rate de 1e-4 con warmup y decaimiento coseno, y 10.000 pasos de entrenamiento con semilla 42. Durante el entrenamiento se congelaron el VLM y el codificador visual, por lo que solo se adaptan las cabezas de accion y las proyecciones correspondientes. El modelo usa dos camaras (cam_head y cam_wrist_right) y controla brazo derecho (7 grados de libertad), mano derecha (20) y cabeza (2), con posiciones articulares absolutas.
+El entrenamiento se hizo durante 10.000 pasos con batch 32, learning rate 1e-4 con warmup 0.05 y decaimiento coseno, semilla 42, con el VLM y el codificador de vision congelados y una etiqueta de encarnacion `NEW_EMBODIMENT`. Los datos provienen del conjunto `plate_fn_fun3p`, con 80 episodios planificados por movimiento y 8 layouts reservados para evaluacion (1, 3, 5, 20, 23, 38, 47 y 62).
 
-Es relevante como ejemplo de flujo de trabajo reproducible para ajustar GR00T N1.7 a una tarea industrial concreta con pocos datos (80 episodios, 8 layouts reservados para validacion) y para estudiar la generalizacion del modelo a configuraciones no vistas. La informacion publicada es muy escasa: no hay licencia declarada, ni idiomas, ni pipeline, ni resultados de benchmarks.
+Es relevante porque ilustra el flujo de trabajo tipico de adaptacion de un modelo fundacional de robotica a una tarea industrial concreta: congelar el backbone multimodal y entrenar solo las cabezas de accion sobre datos propios. El repositorio ocupa 50,5 GB e incluye varios checkpoints (5000 a 10000 de dos ejecuciones distintas), sin estado del optimizador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA basada en GR00T N1.7 (backbone VLM Cosmos-Reason2-2B + codificador visual + cabezas de accion) |
-| Parametros totales | aproximadamente 3.000 millones (modelo base GR00T-N1.7-3B; no se especifica el total tras el fine-tuning) |
+| Arquitectura | GR00T N1.7 (backbone VLM `nvidia/Cosmos-Reason2-2B` + cabezas de accion), fine-tuning con VLM y codificador de vision congelados |
+| Parametros totales | 3B (según `nvidia/GR00T-N1.7-3B`; no se detalla el desglose tras el fine-tuning) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (la model card menciona checkpoints que contienen solo el modelo, sin estado del optimizador) |
+| Formato de pesos | safetensors |
+| Horizonte de accion (action chunk) | 30 pasos |
+| Espacio de estado/accion | brazo derecho (7) + mano derecha (20) + cabeza (2), posiciones articulares absolutas |
+| Camaras de entrada | `cam_head`, `cam_wrist_right` |
+| Etiqueta de encarnacion | `NEW_EMBODIMENT` |
+| Tamano del repositorio | 50,5 GB |
+| Checkpoints incluidos | 5000, 6000, 7000 (segunda ejecucion); 9000, 10000 (primera ejecucion); `run2-checkpoint-10000` (segunda ejecucion) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de GR00T N1.7, una politica visuo-motora que combina un modelo de lenguaje y vision (VLM) con un modulo de generacion de acciones. En este ajuste el backbone VLM se identifica como `nvidia/Cosmos-Reason2-2B` en los ficheros de configuracion, y tanto el VLM como el codificador visual permanecen congelados durante el entrenamiento. La configuracion de modalidades se define en `gr00t_ffw_sh5_plate_h30_config.py` y el fichero `modality.json` debe colocarse en el directorio `meta/` del dataset. El estado y las acciones se representan como posiciones articulares absolutas: brazo derecho (7 dimensiones), mano derecha (20 dimensiones) y cabeza (2 dimensiones).
+El modelo parte de GR00T N1.7 de NVIDIA, un modelo fundacional de robotica que combina un VLM como backbone de percepcion y razonamiento con cabezas de prediccion de acciones. En este fine-tuning se mantienen congelados tanto el VLM (`Cosmos-Reason2-2B`) como el codificador de vision, de modo que el entrenamiento se concentra en adaptar las cabezas de accion a una nueva encarnacion (`NEW_EMBODIMENT`) y a una tarea especifica.
 
-El entrenamiento se realizo sobre el dataset plate_fn_fun3p, compuesto por 80 episodios planificados por movimiento, uno por layout, con secciones fuera de trayectoria en las que el experto vuelve al camino mientras este continua (72 de los 80 episodios). Se reservaron para validacion los layouts 1, 3, 5, 20, 23, 38, 47 y 62. Los hiperparametros son: chunk de acciones de 30, batch de 32, learning rate de 1e-4 con warmup de 0,05 y decaimiento coseno, 10.000 pasos y semilla 42, con etiqueta de embodiment NEW_EMBODIMENT. Solo se conservan los checkpoints 9000 y 10000. No se documentan innovaciones tecnicas adicionales ni detalles sobre el dataset de preentrenamiento del modelo base.
+Los datos de entrenamiento son el conjunto `plate_fn_fun3p`: 80 episodios generados mediante planificacion de movimiento, uno por layout, con secciones fuera de trayectoria en las que el experto regresa a la trayectoria mientras esta continua (72 de los 80 episodios tienen estas secciones). Los layouts 1, 3, 5, 20, 23, 38, 47 y 62 quedan reservados para evaluacion (held-out). El entrenamiento se ejecuto durante 10.000 pasos, batch 32, learning rate 1e-4 con warmup 0.05 y decaimiento coseno, semilla 42. Se hicieron dos ejecuciones con los mismos datos, ajustes y semilla; `run2-checkpoint-10000` es el paso 10.000 de la segunda ejecucion y presenta el menor MSE de accion en el conjunto held-out de esa ejecucion.
+
+La configuracion de modalidades se distribuye en `gr00t_ffw_sh5_plate_h30_config.py` y `modality.json` (este ultimo debe colocarse en `meta/` del dataset). Los ficheros `config.json` y `processor_config.json` referencian el backbone mediante una ruta de servidor, por lo que hay que sustituirla por `nvidia/Cosmos-Reason2-2B` o por una copia local.
 
 ## Capacidades
 
-- Generacion de acciones motoras para manipulacion robotica: dada una observacion visual y el estado articular, produce un chunk de 30 acciones.
-- Control de brazo derecho de 7 grados de libertad, mano derecha de 20 grados de libertad y cabeza de 2 grados de libertad en posiciones articulares absolutas.
-- Percepcion visual mediante dos camaras: cam_head y cam_wrist_right.
-- Ejecucion de una tarea especifica de pick-and-place: mover un plato de la estanteria al estante.
-- Capacidad de operar en layouts no vistos (los 8 layouts reservados), aunque no se publican metricas de exito.
-- No se documentan capacidades de tool calling, agentes multi-paso, razonamiento textual, matematicas ni multilingues, ya que el modelo esta especializado en control motor.
+- Generacion de acciones de manipulacion robotica en posiciones articulares absolutas para brazo derecho, mano derecha y cabeza.
+- Prediccion de chunks de accion de 30 pasos consecutivos a partir de observaciones multimodales.
+- Percepcion visual con dos camaras simultaneas (`cam_head` y `cam_wrist_right`).
+- Adaptacion a una nueva encarnacion mediante la etiqueta `NEW_EMBODIMENT`.
+- Integracion con el pipeline de GR00T N1.7 (configuracion de modalidades y procesador asociados).
+- No se documentan capacidades de generacion de texto, tool calling, agentes, matematicas ni soporte multilingue en la informacion disponible.
 
 ## Casos de uso
 
-- Automatizacion de pick-and-place en almacen: el modelo puede ejecutar el traslado de un plato desde un rack a un estante en un entorno simulado, sirviendo como base para tareas de recogida y colocacion en logistica.
-- Investigacion en aprendizaje por imitacion: el ajuste con VLM congelado y 80 episodios es un caso de estudio para analizar cuanto conocimiento transfiere el modelo base a una tarea nueva con pocos datos.
-- Evaluacion de generalizacion a layouts no vistos: los 8 layouts reservados permiten medir la robustez del modelo ante configuraciones de escena no presentes en entrenamiento.
-- Prototipado de politicas VLA en simulacion: el modelo se puede integrar en pipelines de simulacion robótica para validar configuraciones de camaras y espacios articulares antes de trasladar el sistema a hardware real.
-- Benchmark interno de fine-tuning de GR00T N1.7: sirve como referencia reproducible (semilla 42, hiperparametros documentados) para comparar variantes de ajuste sobre la misma tarea.
-- Docencia y formacion en robotica: el paquete incluye configuracion de modalidades y fichero modality.json, lo que facilita reproducir el flujo completo de entrenamiento y evaluacion con un modelo fundacional de NVIDIA.
+- Manipulacion de platos en entorno industrial FFW SH5: el modelo ejecuta la tarea especifica de mover un plato de la estanteria a la balda para la que fue entrenado, con horizonte de 30 pasos por inferencia.
+- Investigacion en adaptacion de modelos fundacionales de robotica: sirve como referencia de un fine-tuning con backbone VLM congelado y solo cabezas de accion entrenadas, util para comparar estrategias de congelacion.
+- Evaluacion de generalizacion a layouts no vistos: los 8 layouts reservados (1, 3, 5, 20, 23, 38, 47, 62) permiten medir el MSE de accion en configuraciones no presentes en entrenamiento.
+- Estudio de robustez ante desviaciones de trayectoria: el 90% de los episodios incluyen secciones fuera de trayectoria con retorno, lo que hace al modelo candidato para probar recuperacion ante perturbaciones.
+- Base para entrenamiento posterior en nuevas tareas de la misma encarnacion: al fijar `NEW_EMBODIMENT` y la configuracion de modalidades, se puede reutilizar como punto de partida para otras tareas del mismo brazo y mano.
+- Analisis comparativo de checkpoints: el repositorio incluye checkpoints de dos ejecuciones (5000-7000 y 9000-10000), lo que permite comparar estabilidad de entrenamiento y seleccion de checkpoint por MSE held-out.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona que `run2-checkpoint-10000` presenta el menor MSE de accion en el conjunto held-out de la segunda ejecucion, sin cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa, un modelo de aproximadamente 3.000 millones de parametros en precision FP16 requiere del orden de 6 GB solo para los pesos, a lo que hay que sumar el codificador visual y las cabezas de accion; no se confirma esta cifra en la informacion proporcionada.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar que funcione en GPUs de consumo con suficiente VRAM (por ejemplo, RTX 4090 con 24 GB), pero no se documenta.
-- Cabe en GPU de consumo: no confirmado; depende de la precision y del resto de componentes del pipeline.
-- Opciones de despliegue: no disponible. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no son adecuados para una politica VLA de control motor.
-- Latencia y throughput: no disponible.
+- El backbone es de 3B parametros; el repositorio completo ocupa 50,5 GB por incluir varios checkpoints. Un checkpoint individual en safetensors en precision completa rondaria los 6-12 GB, aunque no se especifica el dtype exacto.
+- No se dispone de estimaciones de VRAM para inferencia en la informacion proporcionada.
+- No se especifican GPU recomendadas (A100, H100, RTX 4090, etc.).
+- No se indica si cabe en GPU de consumo.
+- No se documentan opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) especificas para este fine-tuning; al ser un modelo de robotica con backbone VLM, el despliegue seguira el pipeline de GR00T N1.7.
+- No se conocen latencias ni throughput estimados.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gr00t-n1.7-plate-fn-fun3p-h30 | aproximadamente 3.000 millones (base) | no disponible | Pick-and-place de plato en FFW SH5 | no disponible | Hugging Face (0 descargas) |
-| nvidia/GR00T-N1.7-3B | aproximadamente 3.000 millones | no disponible | Politica VLA general | no disponible en esta ficha | Hugging Face (modelo base) |
-| Alternativas VLA de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `learner1119/gr00t-n1.7-plate-fn-fun3p-h30` | 3B (backbone) | no disponible | Manipulacion robotica (tarea plato FFW SH5) | no disponible | Hugging Face |
+| `nvidia/GR00T-N1.7-3B` | 3B | no disponible | Modelo fundacional de robotica general | no disponible | Hugging Face (referenciado en la model card) |
+| `nvidia/Cosmos-Reason2-2B` | 2B | no disponible | Backbone VLM usado por GR00T N1.7 | no disponible | Hugging Face (referenciado en la model card) |
 
-No se dispone de datos de rendimiento ni de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos de rendimiento ni de licencias para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Especializacion extrema: el modelo solo se ha ajustado para la tarea de mover un plato del rack al estante; no es un modelo de proposito general.
-- Sin licencia declarada: no se especifica licencia, por lo que no se puede confirmar el uso comercial. Ademas, el modelo base de NVIDIA puede tener condiciones propias que se deben verificar.
-- Dependencia de rutas del servidor: `config.json` y `processor_config.json` referencian el backbone mediante una ruta de servidor; es necesario cambiarla a `nvidia/Cosmos-Reason2-2B` o a una copia local para poder cargar el modelo.
-- Checkpoints incompletos: solo se conservan los checkpoints 9000 y 10000, y no incluyen estado del optimizador, lo que impide reanudar el entrenamiento tal cual.
-- Sin metricas de exito: no se publican tasas de exito ni curvas de aprendizaje, por lo que no se puede evaluar la calidad real del ajuste.
-- Riesgo de sobreajuste al simulador: entrenado en el entorno FFW SH5 con dos camaras concretas; el traslado a hardware real o a otras configuraciones de camara no esta validado.
-- Idiomas y sesgos: no se documentan sesgos conocidos ni capacidades multilingues; al ser un modelo de control motor, el riesgo de alucinacion textual no aplica de la misma forma, pero si el de acciones erroneas o inseguras.
-- Datos limitados: 80 episodios y 8 layouts reservados; la generalizacion a escenas muy distintas es incierta.
+- Modelo altamente especializado: entrenado solo para la tarea FFW SH5 plate con la encarnacion `NEW_EMBODIMENT`; no se espera que generalice a otras tareas o robots sin reentrenamiento.
+- Los ficheros `config.json` y `processor_config.json` apuntan a una ruta de servidor para el backbone; es obligatorio sustituirla por `nvidia/Cosmos-Reason2-2B` o una copia local antes de usar el modelo.
+- `modality.json` debe copiarse a `meta/` del dataset para que la configuracion de modalidades funcione.
+- Los checkpoints no incluyen estado del optimizador, por lo que no sirven para reanudar el entrenamiento tal cual.
+- No se especifica licencia; no se puede asumir uso comercial sin consultar la licencia del modelo base `nvidia/GR00T-N1.7-3B`.
+- El conjunto de datos es pequeno (80 episodios, 8 layouts held-out), lo que limita la evaluacion de generalizacion.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma, ya que el modelo no es de lenguaje general.
+- No se han publicado cifras de rendimiento en benchmarks; el unico criterio reportado es el MSE de accion held-out.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/learner1119/gr00t-n1.7-plate-fn-fun3p-h30
-- Modelo base GR00T N1.7: https://huggingface.co/nvidia/GR00T-N1.7-3B
-- Backbone VLM Cosmos-Reason2-2B: https://huggingface.co/nvidia/Cosmos-Reason2-2B
+- Hugging Face: https://huggingface.co/learner1119/gr00t-n1.7-plate-fn-fun3p-h30
+- Backbone referenciado: https://huggingface.co/nvidia/GR00T-N1.7-3B
+- VLM referenciado: https://huggingface.co/nvidia/Cosmos-Reason2-2B

@@ -1,0 +1,202 @@
+{
+  "schema": 2,
+  "id": "strangelab/BiRefNet-trellis.cpp-GGUF-Q8_0",
+  "slug": "strangelab-birefnet-trellis-cpp-gguf-q8_0",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/BiRefNet-trellis.cpp-GGUF-Q8_0",
+  "created_at": "2026-12-18T00:34:26.000Z",
+  "updated_at": "2026-12-18T00:35:03.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "trellis.cpp",
+    "trellis2",
+    "image-matting",
+    "background-removal",
+    "birefnet",
+    "mask-generation",
+    "image-segmentation",
+    "base_model:ZhengPeng7/BiRefNet",
+    "base_model:quantized:ZhengPeng7/BiRefNet",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 220674162,
+  "parameters_human": "220.7M",
+  "storage_bytes": 261094208,
+  "storage_human": "261 MB",
+  "context_length": null,
+  "base_model": "ZhengPeng7/BiRefNet",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "Held-out RGB images (count)",
+      "value": 30
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "Stock F32 file size (bytes)",
+      "value": 882749024
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "Stock F32 mean foreground IoU after cropping (0 to 1, higher is better)",
+      "value": 0.8123897
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "Stock F32 mean absolute alpha error after cropping (0 to 1, lower is better)",
+      "value": 0.0281037
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "Stock F32 crops reaching IoU 0.90 (out of 30)",
+      "value": 22
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "Stock F32 native Mac run on one separate toy photo (seconds)",
+      "value": 142.601
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "Stock F32 peak native process RSS on the same toy photo (bytes)",
+      "value": 4966776832
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "F16 conversion file size (bytes)",
+      "value": 443571008
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "F16 conversion mean foreground IoU after cropping (0 to 1, higher is better)",
+      "value": 0.8123897
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "F16 conversion mean absolute alpha error after cropping (0 to 1, lower is better)",
+      "value": 0.0281037
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "F16 conversion crops reaching IoU 0.90 (out of 30)",
+      "value": 22
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "F16 conversion native Mac run on one separate toy photo (seconds)",
+      "value": 138.339
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "F16 conversion peak native process RSS on the same toy photo (bytes)",
+      "value": 3825926144
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "Mixed Q8_0 file size (bytes)",
+      "value": 261094208
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "Mixed Q8_0 mean foreground IoU after cropping (0 to 1, higher is better)",
+      "value": 0.8124932
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "Mixed Q8_0 mean absolute alpha error after cropping (0 to 1, lower is better)",
+      "value": 0.0280978
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "Mixed Q8_0 crops reaching IoU 0.90 (out of 30)",
+      "value": 22
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "Mixed Q8_0 native Mac run on one separate toy photo (seconds)",
+      "value": 129.9
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "Mixed Q8_0 peak native process RSS on the same toy photo (bytes)",
+      "value": 3873390592
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "White threshold file size (bytes)",
+      "value": 0
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "White threshold mean foreground IoU after cropping (0 to 1, higher is better)",
+      "value": 0.3612082
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "White threshold mean absolute alpha error after cropping (0 to 1, lower is better)",
+      "value": 0.372354
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "White threshold crops reaching IoU 0.90 (out of 30)",
+      "value": 0
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "White threshold native Mac run on one separate toy photo (seconds)",
+      "value": 0.283
+    },
+    {
+      "task": "Object cutouts for trellis.cpp",
+      "dataset": "30 held-out photographs for accuracy using the local evaluation build. Separate native timing on one toy image. Apple M4.",
+      "metric": "White threshold peak native process RSS on the same toy photo (bytes)",
+      "value": 72794112
+    }
+  ],
+  "sources": []
+}

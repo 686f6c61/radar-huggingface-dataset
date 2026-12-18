@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Dongkkka/2026_BGF_GR00T_Final",
+  "slug": "dongkkka-2026_bgf_gr00t_final",
+  "author": "Dongkkka",
+  "url": "https://huggingface.co/Dongkkka/2026_BGF_GR00T_Final",
+  "created_at": "2026-12-18T00:32:47.000Z",
+  "updated_at": "2026-12-18T00:35:35.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "robotics",
+    "gr00t",
+    "dataset:Dongkkka/2026_BGF_Final",
+    "base_model:nvidia/GR00T-N1.7-3B",
+    "base_model:finetune:nvidia/GR00T-N1.7-3B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 25540995152,
+  "storage_human": "25.5 GB",
+  "context_length": null,
+  "base_model": "nvidia/GR00T-N1.7-3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Code de l'entrée et du séjour des étrangers et du droit d'asile",
+      "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000042777224/",
+      "snippet": "Nov 13, 2026 · Partie réglementaire au JO du 15 novembre 2006 : décrets du 14 novembre 2006 n° 2006-1377 et n° 2006-1378 …Read more"
+    }
+  ]
+}

@@ -1,79 +1,94 @@
 # alphaedge-ai/embeddinggemma-war-32768
 
 ## Resumen
-`embeddinggemma-war-32768` es un modelo de embeddings de texto derivado de `google/embeddinggemma-300m`, desarrollado por el usuario `alphaedge-ai` mediante la técnica de *trimming* de vocabulario. El modelo está especializado en la lengua waray (war), hablada principalmente en Filipinas, y reduce el tamaño del vocabulario original de 262.144 tokens a 32.768 tokens, lo que supone una reducción del 87,50% en vocabulario y del 57,27% en número de parámetros (de 307.581.696 a 131.420.928).
 
-El propósito del modelo es proporcionar representaciones vectoriales (embeddings) eficientes para tareas de similitud semántica y recuperación de información en waray, con un coste computacional y de almacenamiento mucho menor que el modelo base. Es relevante para aplicaciones de búsqueda semántica, RAG y clustering en un idioma de bajos recursos donde los modelos multilingües genéricos suelen sobredimensionar el vocabulario.
+`embeddinggemma-war-32768` es un modelo de embeddings de texto derivado de `google/embeddinggemma-300m`, especializado en la lengua waray (war), hablada principalmente en Filipinas. Lo publica el usuario `alphaedge-ai` aplicando la técnica de *trimming* de vocabulario descrita en el blog de Hugging Face: se reduce el vocabulario original de 262.144 tokens a 12.907, lo que recorta el tamaño del modelo en un 62,23 % (de 307.581.696 a 116.167.680 parámetros) y el tamaño del repositorio a 0,4 GB.
 
-El modelo se distribuye en formato safetensors, es compatible con `sentence-transformers` y `text-embeddings-inference`, y está sujeto a la licencia Gemma.
+El modelo conserva la arquitectura `gemma3_text` del modelo base y se distribuye en formato `safetensors` para su uso con `sentence-transformers`. Está pensado para tareas de similitud semántica y recuperación de información (RAG, búsqueda semántica, clustering) en waray, un idioma con muy poca cobertura en modelos multilingües generalistas.
 
-## Especificaciones tecnicas
+Su relevancia radica en que demuestra un flujo de adaptación de bajo coste a idiomas de bajos recursos: en lugar de reentrenar, se poda el vocabulario a partir de un corpus minado de 200.000 textos de `lbourdois/fineweb-2-trimming`, manteniendo los tokens especiales, los de *byte fallback* y los tokens de merge BPE intermedios necesarios.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (gemma3_text), encoder de embeddings |
-| Parametros totales | 131.420.928 (metadatos del Hub: 111.449.088) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | `gemma3_text` (transformer encoder, modelo de embeddings) |
+| Parámetros totales | 116.167.680 (metadatos del Hub: 111.449.088) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el modelo base figura como quantized) |
-| Idiomas soportados | war (waray) |
-| Licencia | gemma (Gemma Terms of Use) |
+| Tipos de cuantización | no disponible (pesos en safetensors; cuantización GGUF/ONNX no documentada) |
+| Idiomas soportados | waray (war) |
+| Licencia | Gemma Terms of Use |
 | Formato de pesos | safetensors |
+| Vocabulario | 12.907 tokens (frente a 262.144 del original) |
+| Dimensión de embedding | no disponible |
+| Librería | sentence-transformers |
+| Tamaño del repositorio | 0,4 GB |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `google/embeddinggemma-300m`, un modelo de embeddings basado en la arquitectura `gemma3_text`. Sobre ese modelo base se aplica la técnica de *trimming* de vocabulario: se reduce el vocabulario de 262.144 a 32.768 tokens, eliminando los tokens menos relevantes para el waray. Para determinar qué tokens conservar se utilizaron 200.000 textos del conjunto de datos `lbourdois/fineweb-2-trimming` como corpus de minería.
 
-El resultado es un modelo de 131.420.928 parámetros (frente a los 307.581.696 del original), con una reducción del 57,27% en tamaño y del 87,50% en vocabulario. No se dispone de información sobre el proceso de entrenamiento posterior al trimming (número de tokens de entrenamiento, uso de RLHF/DPO ni innovaciones técnicas adicionales) en la información proporcionada.
+El modelo parte de `google/embeddinggemma-300m`, un modelo de embeddings basado en la arquitectura `gemma3_text` con 307.581.696 parámetros y un vocabulario de 262.144 tokens. La modificación aplicada es exclusivamente de vocabulario: mediante la técnica de *trimming*, se minaron 200.000 textos en waray del dataset `lbourdois/fineweb-2-trimming` para identificar los tokens realmente utilizados en ese idioma. El corpus contenía 9.998 tokens distintos, por debajo del objetivo de 32.768, por lo que se conservaron todos ellos junto con los tokens especiales del modelo, los tokens de *byte fallback* y los tokens de merge BPE intermedios necesarios para generarlos, resultando en 12.907 tokens finales.
+
+No se documenta en la información disponible si hubo un proceso de reentrenamiento posterior, ajuste fino o destilación tras el trimming, ni datos sobre número de tokens de entrenamiento, composición del dataset o uso de RLHF/DPO. El modelo base EmbeddingGemma está descrito en el paper arXiv:2509.20354 (Vera et al., 2025), pero la ficha no detalla innovaciones técnicas específicas de esta variante más allá de la reducción de vocabulario.
 
 ## Capacidades
-- Generación de embeddings de texto para similitud semántica y recuperación de información.
-- Codificación diferenciada de consultas y documentos (`encode_query` y `encode_document`).
-- Cálculo de similitudes y ranking entre consultas y documentos.
-- Soporte multilingüe limitado al waray (war).
-- Compatibilidad con `sentence-transformers` y `text-embeddings-inference`.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se dispone de información sobre tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+
+- Generación de embeddings de texto para similitud semántica (`encode_query` y `encode_document`).
+- Recuperación de información y ranking de documentos mediante `model.similarity`.
+- Búsqueda semántica y RAG en waray.
+- Clustering y deduplicación de textos en waray.
+- Soporte de la API de `sentence-transformers` (query/document embeddings diferenciados).
+- Compatible con `text-embeddings-inference` y *endpoints* de Hugging Face.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio: es un modelo exclusivamente de embeddings.
 
 ## Casos de uso
-- Búsqueda semántica en waray: el modelo genera embeddings de consultas y documentos para recuperar los fragmentos más relevantes en un corpus en waray, aprovechando su vocabulario reducido y especializado.
-- Sistemas RAG (generación aumentada por recuperación) en waray: se usa como recuperador denso para alimentar a un modelo generativo con pasajes relevantes en waray, reduciendo el coste de almacenamiento de índices vectoriales.
-- Clustering y deduplicación de textos en waray: los embeddings permiten agrupar documentos similares o detectar duplicados en corpus de waray.
-- Clasificación de textos por similitud: comparar embeddings de documentos contra prototipos de categorías para clasificación zero-shot en waray.
-- Recomendación de contenido en waray: calcular similitudes entre ítems para sugerir contenido relacionado en una aplicación en waray.
-- Moderación o filtrado semántico: detectar contenido similar a patrones definidos mediante similitud de embeddings en waray.
-- Indexación eficiente en entornos con recursos limitados: al reducir el vocabulario y el tamaño del modelo, es adecuado para desplegar índices vectoriales en infraestructura modesta.
+
+- Búsqueda semántica en waray: indexar un corpus de documentos en waray y recuperar los más relevantes ante una consulta del usuario, usando `encode_query` para la consulta y `encode_document` para los fragmentos.
+- RAG para asistentes en waray: generar embeddings de fragmentos de conocimiento en waray para alimentar un sistema de recuperación aumentada que responda preguntas en ese idioma.
+- Deduplicación de corpus: calcular similitudes entre documentos de un dataset en waray para eliminar duplicados o casi duplicados antes de entrenar otros modelos.
+- Clustering temático de noticias o textos en waray: agrupar documentos por similitud de embeddings para análisis de contenido o clasificación no supervisada.
+- Moderación y clasificación de contenido: comparar mensajes de usuarios en waray contra una lista de ejemplos etiquetados para detectar spam o contenido no deseado.
+- Sistemas de recomendación de contenido en waray: representar ítems (artículos, vídeos, publicaciones) como vectores y recomendar por similitud.
+- Evaluación de calidad de traducción: comparar embeddings de traducciones candidatas en waray para medir proximidad semántica con la referencia.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita; con 131.420.928 parámetros en safetensors (repo de 0,4 GB), la inferencia en precisión completa requiere aproximadamente 0,5-1 GB de VRAM, y menos con cuantización.
-- GPU recomendadas: no disponible; por tamaño, el modelo cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 1-2 GB de VRAM.
-- Opciones de despliegue: `sentence-transformers`, `text-embeddings-inference`, endpoints compatibles; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada para inferencia: el modelo tiene 116 millones de parámetros en safetensors; en FP32 ocuparía aproximadamente 0,46 GB de pesos, y en FP16/BF16 unos 0,23 GB, más el overhead de activaciones y del tokenizador. Con batch pequeño cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4090, A100, H100). En CPU también es viable para cargas moderadas.
+- Cabe en GPU consumer: sí, en prácticamente todas las GPU consumer modernas.
+- Opciones de despliegue: `sentence-transformers` (Python), `text-embeddings-inference` (TGI para embeddings), *endpoints* de Hugging Face. No se documenta soporte de llama.cpp, Ollama ni vLLM en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Vocabulario | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Vocabulario | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| alphaedge-ai/embeddinggemma-war-32768 | 131.420.928 | 32.768 | war | gemma | Hugging Face |
-| google/embeddinggemma-300m | 307.581.696 | 262.144 | multilingüe | gemma | Hugging Face |
-| Otros modelos de embeddings para waray | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `alphaedge-ai/embeddinggemma-war-32768` | 116.167.680 | 12.907 | no disponible | Gemma Terms of Use | Hugging Face |
+| `google/embeddinggemma-300m` | 307.581.696 | 262.144 | no disponible | Gemma Terms of Use | Hugging Face |
+| Otros modelos de embeddings multilingües (p. ej. familia BGE-M3, E5) | no disponible en la información proporcionada | no disponible | no disponible | no disponible | no disponible |
 
-El modelo comparado directamente es su base `google/embeddinggemma-300m`, del que reduce parámetros y vocabulario a cambio de especializarse en waray. No se dispone de información sobre otros modelos comparables específicos para waray.
+La comparación principal es con su modelo base: la variante trimmeada reduce parámetros en un 62,23 % y vocabulario en un 95,08 %, a costa de perder cobertura de idiomas distintos del waray. No se dispone de datos de rendimiento comparativo en benchmarks.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponible; al derivar de un modelo entrenado con datos multilingües y ajustarse con 200.000 textos de fineweb-2, puede heredar sesgos del corpus.
-- Riesgo de alucinación: al ser un modelo de embeddings (no generativo), el riesgo se limita a representaciones sesgadas o imprecisas, no a alucinación de texto.
-- Limitaciones de contexto o idioma: el modelo está especializado únicamente en waray (war); su rendimiento en otros idiomas puede degradarse significativamente tras el trimming del vocabulario.
-- Restricciones de licencia: sujeto a los Gemma Terms of Use; es necesario revisar las condiciones para uso comercial. El modelo no está afiliado ni respaldado por Google.
-- Caveats para producción: el modelo tiene solo 10 descargas y 0 likes en el Hub, lo que indica una validación comunitaria muy limitada; no se han publicado benchmarks que confirmen su calidad frente al modelo base. La longitud de contexto y los tipos de cuantización no están documentados.
+
+- El modelo está especializado exclusivamente en waray; su rendimiento en otros idiomas, incluido el español, no está documentado y previsiblemente será degradado tras el trimming de vocabulario.
+- No se han publicado benchmarks que validen la calidad de los embeddings tras la reducción de vocabulario; el impacto en la precisión de recuperación es desconocido.
+- Riesgo de alucinación: no aplica directamente al ser un modelo de embeddings, pero los sistemas RAG que lo usen heredan los riesgos del generador que acompañe.
+- Sesgos conocidos: no documentados; el corpus de minado (`lbourdois/fineweb-2-trimming`) puede introducir sesgos de dominio.
+- Restricciones de licencia: uso gobernado por los Gemma Terms of Use; es necesario revisar las condiciones de uso comercial y de redistribución. El modelo no está afiliado ni respaldado por Google.
+- El nombre del repositorio indica "32768" pero el vocabulario real es de 12.907 tokens; hay que tenerlo en cuenta al integrarlo.
+- Longitud de contexto y dimensión de embedding no documentadas: es necesario consultar la configuración del modelo base para planificar la chunking de documentos.
+- El modelo tiene muy pocas descargas (33) y ningún "like", lo que sugiere validación comunitaria limitada.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/alphaedge-ai/embeddinggemma-war-32768
 - Modelo base: https://huggingface.co/google/embeddinggemma-300m
-- Dataset de minería: https://huggingface.co/datasets/lbourdois/fineweb-2-trimming
-- Blog sobre trimming: https://huggingface.co/blog/lbourdois/introduction-to-trimming
-- Paper EmbeddingGemma (arXiv): https://arxiv.org/abs/2509.20354
+- Blog de trimming: https://huggingface.co/blog/lbourdois/introduction-to-trimming
+- Dataset de minado: https://huggingface.co/datasets/lbourdois/fineweb-2-trimming
+- Paper EmbeddingGemma: https://arxiv.org/abs/2509.20354
 - Gemma Terms of Use: https://ai.google.dev/gemma/terms

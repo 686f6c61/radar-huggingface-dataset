@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 910,
+  "downloads_30d": 913,
   "trending_score": 0,
   "parameters": 9400279040,
   "parameters_human": "9.40B",
@@ -49,16 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GLM-4.6V-Flash-GGUF Free Chat Online - skywork.ai, Click to Use!",
-      "url": "http://go/v1/ARzSK828Sz39ayBD9AHcoE0APYdHOJMUEzMsbfili0IF8J6Y7i_p8d-xZ89oOTvxr2RNdPLNKH220JJwWjFDNtfwqDO9lJISDX4HePUdzEit4fuCxMe-mCC1doJtH5sut2VSt38Cbht8UrfvzlLiQKDpe6jjyQtT05gmkp5Q4E5Aln6l3BU3YTBIG_Rv7KPmZWovoJAr64i4pXtDR0DRjRQZlOtnOWFgovGDlA4vtkzGyqdTUO1nGekQ6LwE7NCpZgw",
-      "snippet": "Community testing indicates that Q4_K_M quantization maintains approximately 95-97% of the original model’s performance while reducing memory requirements by 60-70%."
-    },
-    {
-      "title": "NikolayKozloff/GLM-4.6V-Flash-Q4_K_M-GGUF · Hugging Face",
-      "url": "http://go/v1/ARzSK828Sz39ayBD9AHcoE0APYdHOJMUEzMsbfilgC1DQW3VNut9jtDbdziZsyHeZctUReel4EHqnrql5pAySqWjXPclz3ruyUJ53DDYy8H6Yw-NmbO7wOqLGyAAiiRxefIl3B2xtMM4qwEG3ozCqGRwiJssxkmZy-C2A2fvpqgbZc0WAkWVOuO7wprHrUQUhuCbkH52XvnW1HE9qxuAl2Z00f8Ut_zpddSIdXbqCHE-GAs",
-      "snippet": "This model was converted to GGUF format from zai-org/GLM-4.6V-Flash using llama.cpp via the ggml.ai's GGUF-my-repo space."
-    }
-  ]
+  "sources": []
 }

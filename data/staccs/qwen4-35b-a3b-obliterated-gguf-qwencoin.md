@@ -2,89 +2,89 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-OBLITERATED-GGUF-Qwencoin es una cuantización en formato GGUF del modelo OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, un derivado "abliterado" (con los mecanismos de rechazo suprimidos) del modelo base Qwen/Qwen4-35B-A3B. El autor de la cuantización es el usuario staccs, mientras que la ablación corresponde a OBLITERATUS. El modelo base pertenece a la familia Qwen4, con arquitectura MoE (mixture of experts) de 35B parámetros nominales y aproximadamente 3B activos por token, según se deduce del nombre "35B-A3B".
+`staccs/Qwen4-35B-A3B-OBLITERATED-GGUF-Qwencoin` es una cuantización GGUF en formato Q4_K_M del modelo `OBLITERATUS/Qwen4-35B-A3B-OBLITERATED`, que a su vez deriva del modelo base `Qwen/Qwen4-35B-A3B` (familia `Qwen4MoeForConditionalGeneration`, `model_type: qwen4_moe`). El autor de la cuantización es el usuario de Hugging Face `staccs`, y el repositorio se publica como un "open bake" sin validar: la propia model card indica que el circuito Qwencoin no está demostrado en los pesos de este commit y que el repositorio no lleva ese nombre.
 
-La relevancia de esta publicación es limitada y fundamentalmente experimental: la model card del autor reconoce explícitamente que el repositorio se encuentra en estado "open bake", es decir, que no se ha validado que los pesos contengan realmente los circuitos o modificaciones que el autor pretendía inyectar. La propia ficha retira afirmaciones anteriores y marca como "pending" o "fail" la mayoría de las comprobaciones de integridad. Se trata, por tanto, de un artefacto de investigación en curso más que de un modelo listo para producción.
+El modelo base es un transformer de mezcla de expertos (MoE) con 35B de parámetros totales y 3B activos por token, según la nomenclatura `35B-A3B` del identificador. Los metadatos del Hub reportan 55.518.065.792 parámetros en los pesos completos, cifra que no coincide con la nomenclatura del nombre y que probablemente incluye tensores adicionales o empaquetado del GGUF. El repositorio ocupa 35,9 GB y contiene tres shards GGUF en Q4_K_M (30,64 GiB de pesos, 30,79 GiB totales).
 
-La cuantización disponible es Q4_K_M, con un tamaño total de 30,79 GiB repartido en tres shards. El repositorio tiene 295 descargas y ningún "like" en el momento de redactar esta ficha, lo que refleja su carácter minoritario y no consolidado.
+La relevancia de esta ficha es limitada y fundamentalmente documental: se trata de una cuantización de una variante "abliterated" (sin mecanismos de rechazo) de un modelo Qwen4 MoE, publicada con un estado de validación explícitamente incompleto. No hay datos de benchmarks, idiomas, contexto ni licencia concretos en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (familia `Qwen4MoeForConditionalGeneration`, `model_type: qwen4_moe`) |
-| Parametros totales | 55.518.065.792 (dato real de safetensors del repositorio); nominal "35B" según nombre del modelo |
-| Parametros activos | aproximadamente 3B (según nomenclatura A3B; no confirmado en la información disponible) |
+| Arquitectura | Transformer MoE (`Qwen4MoeForConditionalGeneration`, `model_type: qwen4_moe`) |
+| Parametros totales | 35B según nomenclatura; 55.518.065.792 según metadatos del Hub (no disponible la cifra oficial del modelo base) |
+| Parametros activos | 3B según nomenclatura `A3B` |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (mezcla: IQ4_NL en embeddings, 304 tensores Q8_0, 120 Q4_K, 133 BF16, 324 F32) |
+| Tipos de cuantizacion | Q4_K_M (receta mixta: embedding IQ4_NL, 304 tensores Q8_0, 120 Q4_K, 133 BF16, 324 F32; sin imatrix) |
 | Idiomas soportados | no disponible |
-| Licencia | other (sin detalle de términos en la información proporcionada) |
-| Formato de pesos | GGUF (3 shards, 32.897.838.880 bytes totales) |
+| Licencia | other (sin detalle de términos en la información disponible) |
+| Formato de pesos | GGUF (3 shards, 32.897.838.880 bytes en total) |
 
 ## Arquitectura y entrenamiento
 
-La familia declarada es `Qwen4MoeForConditionalGeneration`, un transformer con mezcla de expertos en el que solo una fracción de los parámetros se activa por token (de ahí la nomenclatura 35B-A3B). El modelo base original es Qwen/Qwen4-35B-A3B, en la revisión `849378c8db0d4537b7c6731738147378729d8920`. Sobre él, OBLITERATUS aplicó una ablación (supresión de direcciones de rechazo en el espacio de activaciones), dando lugar a OBLITERATUS/Qwen4-35B-A3B-OBLITERATED en la revisión `e933657bd3d583d63f6f45333f68a47b7f87408f`, en BF16 safetensors de tres shards y 111.929.471.344 bytes.
+El modelo base pertenece a la familia `Qwen4MoeForConditionalGeneration`, es decir, un transformer con capas de mezcla de expertos y enrutador aprendido. La nomenclatura `35B-A3B` indica 35.000 millones de parámetros totales y 3.000 millones activos por token, lo que sitúa al modelo en la categoría de MoE de activación dispersa. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-La conversión a GGUF se realizó con la herramienta `ggml-org/llama.cpp` en el PR #33626 (commit `c1ba741d4b2f9f4a05b3689f21ccfd74c59e3b06`), con el perfil de texto y sin MTP (`--outtype bf16 --no-mtp`), y posteriormente se cuantizó a Q4_K_M desde el maestro BF16. No se empleó imatrix. No hay información sobre el número de tokens de entrenamiento, composición del dataset ni proceso de alineación (RLHF/DPO) en la documentación proporcionada.
+La variante intermedia `OBLITERATUS/Qwen4-35B-A3B-OBLITERATED` ha sido sometida a un proceso de "abliteration", técnica que modifica los pesos para eliminar la dirección de rechazo aprendida durante el ajuste de alineamiento. La cuantización de `staccs` se generó convirtiendo primero el checkpoint BF16 safetensors (tres shards, 111.929.471.344 bytes) a GGUF BF16 con `--outtype bf16 --no-mtp` mediante `ggml-org/llama.cpp` PR #33626, y cuantizando después desde ese maestro BF16. El perfil es solo texto, sin MTP (multi-token prediction), con ficheros de compatibilidad de tokenizer tomados de la revisión fijada del modelo Qwen4 base.
 
-El aspecto más destacable —y problemático— es que la model card describe un intento de inyectar "circuitos" (SHA-256, QWork/1, Leanify/1) en los pesos, pero reconoce que ninguna conversión de esta familia ha superado la puerta de validación ("no conversion of this family has passed the gate") y que la comprobación `forward-reads-circuit` falla. Es decir, no hay evidencia de que las modificaciones de circuito estén realmente presentes en los tensores.
+La model card incluye una tabla de "gate" con el estado de validación de distintas comprobaciones: `stock-loader` pendiente, `base-identity` pendiente, `forward-reads-circuit` en fallo, `sha256-trace` pendiente, `leanify-trace` pendiente, `node-invariant` pendiente y `card` en aprobado. El autor indica explícitamente que "una tarjeta no hace un bake; el forward pass sí", y que la construcción no ha producido tensores para el circuito. También se retiran afirmaciones de versiones anteriores de la tarjeta sobre circuitos SHA-256, QWork/1 o Leanify/1 incrustados en los pesos.
 
 ## Capacidades
 
-- Generación de texto conversacional y continuaciones de texto (pipeline `text-generation`).
-- Razonamiento y respuesta multi-turno, heredados del modelo base Qwen4.
-- Capacidad de "tool calling" declarada en el formato nativo de la familia (`qwen_hermes` / `qwen35_xml`, con sintaxis `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>`), aunque la model card indica que el "tool-slot" sigue abierto y sin cablear.
-- Comportamiento "abliterado": se espera una reducción de los rechazos, si bien no hay validación publicada de este extremo en el repositorio.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documentan capacidades de visión, audio ni modo "thinking" explícito.
+- Generación de texto y conversación multi-turno (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y generación de código: capacidades esperables de la familia Qwen4, aunque no documentadas en la información disponible.
+- Soporte de tool calling: la model card menciona un "tool slot" nativo de la familia y la necesidad de emitir llamadas `sha256(hex)` y `leanify(fragment)` en ese slot, pero el estado de esa integración es pendiente.
+- Capacidades multilingües: no disponibles.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Visión, audio u otras modalidades: no disponibles; el perfil de conversión es solo texto.
+- Comportamiento "abliterated": se espera ausencia de rechazos ante solicitudes que un modelo alineado rechazaría, por construcción de la variante base.
 
 ## Casos de uso
 
-- Investigación sobre ablación y alineación: el modelo permite estudiar cómo afecta la supresión de direcciones de rechazo al comportamiento generativo, comparando con el Qwen4-35B-A3B original en tareas controladas.
-- Evaluación de cuantización Q4_K_M en arquitecturas MoE: sirve para medir la degradación de calidad al pasar de BF16 a Q4_K_M en un MoE de esta familia, usando el maestro BF16 como referencia.
-- Despliegue local en hardware de gama alta para experimentación: con 30,79 GiB en Q4_K_M, cabe en GPUs de 36 GB o en plataformas con memoria unificada de 128 GB (Strix Halo), lo que permite probar el modelo en estaciones de trabajo sin clúster.
-- Pruebas de integración con llama.cpp: el repositorio está pensado para ejecutarse con llama.cpp >= b12971 (builds HIP, Vulkan y Metal), por lo que es útil para validar el soporte nativo de la familia qwen4 en dicha herramienta.
-- Reproducción de pipelines de cuantización: los ficheros `SHA256SUMS` y `GGUF-MANIFEST.json` incluidos permiten auditar el proceso de conversión y cuantización de un MoE a GGUF.
-- Estudio de casos de gobernanza de modelos: el repositorio documenta de forma transparente el estado "open bake" y las comprobaciones fallidas, lo que lo convierte en un ejemplo útil para discutir trazabilidad y validación de artefactos en Hugging Face.
+- Evaluación de cuantizaciones GGUF: el repositorio permite medir la degradación de calidad de Q4_K_M frente al BF16 de origen en un MoE de 35B, comparando perplejidad y calidad de generación en un entorno controlado con llama.cpp.
+- Despliegue local en hardware de gama alta: con 30,79 GiB totales, el modelo cabe en GPUs de 36 GB o en un Strix Halo de 128 GB, lo que permite ejecutar un MoE de 35B en una estación de trabajo con llama.cpp, HIP, Vulkan o Metal.
+- Investigación sobre abliteration: útil para estudiar cómo afecta la eliminación de la dirección de rechazo a la calidad general, la tasa de alucinación y la coherencia en un MoE de activación dispersa.
+- Experimentación con tool calling en llama.cpp: el modelo puede servir para probar el canal de herramientas nativo de la familia Qwen4 en builds recientes de llama.cpp (>= b12971, PR #33626).
+- Generación de texto en pipelines de CI con endpoints compatibles: el tag `endpoints_compatible` sugiere compatibilidad con servidores de inferencia tipo API, útil para pruebas de integración de bajo coste.
+- Base para fine-tuning o destilación: al estar en GGUF Q4_K_M, es más adecuado para inferencia que para entrenamiento; para fine-tuning habría que partir del BF16 de `OBLITERATUS/Qwen4-35B-A3B-OBLITERATED`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las cifras de benchmark del modelo fuente son "source-reported" y no constituyen afirmaciones sobre este GGUF.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que las cifras de benchmarks de la tarjeta del modelo de origen son "source-reported" y no constituyen afirmaciones sobre este GGUF.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 30,79 GiB para Q4_K_M (pesos) más overhead de contexto y caché KV.
-- GPU recomendadas: no cabe en GPUs de 24 GB (RTX 3090/4090, A10G); sí cabe en GPUs de 36 GB o superiores (A100 40 GB, A6000 48 GB, H100 80 GB) y en plataformas de memoria unificada de 128 GB como Strix Halo.
-- Consumer GPU: no cabe en ninguna GPU de consumo de 24 GB o menos con Q4_K_M; requeriría cuantizaciones más agresivas (no publicadas) o descarga parcial a RAM/CPU.
-- Opciones de despliegue: llama.cpp (builds HIP, Vulkan y Metal) es la vía soportada; el autor menciona TensorFold (ROCm, MLX, MPS) como "coming" con PRs abiertos y sin tokens generados aún desde ningún checkpoint.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 30,79 GiB totales en Q4_K_M (30,64 GiB de pesos), más overhead de contexto KV.
+- GPU recomendadas: GPU con 36 GB o más (por ejemplo, A6000, L40S, RTX 6000 Ada) o un Strix Halo de 128 GB. No cabe en GPUs de 24 GB según la tabla del autor.
+- Cabe en consumer GPU: no en RTX 4090 (24 GB); sí en configuraciones con 36 GB o más.
+- Opciones de despliegue: llama.cpp >= b12971 (PR #33626, soporte nativo qwen4) en builds HIP, Vulkan y Metal. TensorFold (ROCm, MLX, MPS) está anunciado como "coming" con PRs abiertos (#4, #5, #6) y sin tokens generados todavía desde ningún checkpoint.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
-|---|---|---|---|---|---|
-| staccs/Qwen4-35B-A3B-OBLITERATED-GGUF-Qwencoin | 55,5B totales (3B activos aprox.) | no disponible | GGUF Q4_K_M | other | open bake, sin validar |
-| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | 55,5B totales (3B activos aprox.) | no disponible | BF16 safetensors | no disponible | modelo fuente de la ablación |
-| Qwen/Qwen4-35B-A3B | 55,5B totales (3B activos aprox.) | no disponible | safetensors | no disponible | modelo base original |
-
-No se dispone de datos de rendimiento comparado ni de otros modelos alternativos en la información proporcionada.
+No disponible. La información proporcionada no incluye modelos comparables de la misma familia o tamaño con datos verificables.
 
 ## Limitaciones y advertencias
 
-- El repositorio está en estado "open bake": la comprobación `forward-reads-circuit` falla y varias comprobaciones de integridad están "pending", por lo que no hay evidencia de que los circuitos SHA-256, QWork/1 o Leanify/1 estén presentes en los pesos.
-- La model card retira afirmaciones anteriores sobre la presencia de circuitos en los pesos; no debe asumirse ninguna funcionalidad especial más allá de la generación de texto.
-- El modelo es "abliterado", lo que implica que los mecanismos de rechazo han sido suprimidos; esto aumenta el riesgo de generar contenido dañino o inapropiado sin las salvaguardas habituales.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no hay evaluación específica publicada para este artefacto.
-- Licencia "other" sin términos detallados: es necesario consultar el repositorio antes de cualquier uso comercial.
-- No hay plantilla de chat definida aguas arriba ("Chat template: none upstream"), lo que complica el uso conversacional directo.
-- Idiomas soportados no documentados.
-- El tamaño Q4_K_M (30,79 GiB) excluye su uso en GPUs de consumo de 24 GB.
-- El soporte en TensorFold (ROCm, MLX, MPS) no está validado: no se ha generado ningún token desde ningún checkpoint con esos loaders.
+- Estado de validación incompleto: la tabla de gate del autor marca `forward-reads-circuit` como fallo y varias comprobaciones como pendientes; el repositorio no debe considerarse un modelo con circuitos funcionales.
+- Afirmaciones retiradas: la tarjeta retira explícitamente afirmaciones previas sobre circuitos SHA-256, QWork/1 y Leanify/1 incrustados en los pesos.
+- Inconsistencia de parámetros: los metadatos del Hub reportan 55.518.065.792 parámetros frente a la nomenclatura `35B-A3B`; conviene verificar la configuración real antes de usarlo en producción.
+- Licencia `other` sin términos detallados: no se puede confirmar si el uso comercial está permitido; hay que consultar la licencia del modelo base Qwen4 y del derivado `OBLITERATUS`.
+- Modelo abliterated: la eliminación de la dirección de rechazo puede aumentar la probabilidad de generar contenido dañino o inapropiado y degradar la calidad en tareas que dependen de la alineación.
+- Riesgo de alucinación: no hay evaluaciones publicadas para este GGUF; el riesgo es el del modelo base, no medido aquí.
+- Sin plantilla de chat upstream: la model card indica "Chat template: none upstream", lo que puede afectar al formato de conversación en servidores de inferencia.
+- Sin datos de idiomas ni de longitud de contexto: no se puede garantizar el soporte multilingüe ni planificar ventanas de contexto largas.
+- Cuantización sin imatrix: la receta Q4_K_M no usó imatrix, lo que puede implicar mayor pérdida de calidad que una cuantización con calibración.
+- Repositorio con contenido promocional ajeno al modelo (radio en streaming en la cabecera de la tarjeta) y etiquetas de "open bake" sin validar; conviene tratar la documentación con cautela.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/Qwen4-35B-A3B-OBLITERATED-GGUF-Qwencoin
-- Modelo fuente (abliterado): https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- PR de conversión en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33626
-- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
+- Modelo base del derivado: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
+- Modelo original Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Conversor llama.cpp PR #33626: https://github.com/ggml-org/llama.cpp/pull/33626
+- TensorFold PR #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- TensorFold PR #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- TensorFold PR #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- Sitio promocional del autor: https://fullstacc.fun
+- Resultados de búsqueda web no relacionados con el modelo (juego de cartas STACCS): https://boardgamegeek.com/boardgame/449465/staccs, https://sticcy.cc/products/staccs-card-game-3d-energy, https://sticcy.cc/

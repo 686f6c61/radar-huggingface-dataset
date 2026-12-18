@@ -2,50 +2,48 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Uncensored es un ajuste fino (finetune) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por el usuario heabsy en Hugging Face. Se trata de una variante "uncensored", es decir, un modelo al que se le han eliminado o reducido los mecanismos de rechazo y las restricciones de contenido del modelo original, orientado a casos de uso donde se requiere una generacion sin filtros de seguridad.
+DeepSeek-V4.1-Flash-1214-Uncensored es un ajuste fino del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por el usuario heabsy en Hugging Face. Se trata de una variante "uncensored" (abliterated) orientada a eliminar las restricciones de rechazo del modelo original, manteniendo las capacidades de razonamiento, tool calling y contexto largo que declaran sus etiquetas. La arquitectura es de tipo mixture-of-experts (MoE) segun los tags del repositorio, con soporte multimodal image-text-to-text.
 
-La model card publicada es practicamente inexistente: solo incluye los metadatos YAML de licencia (apache-2.0) y el modelo base, sin descripcion, sin detalles de arquitectura, sin datos de entrenamiento ni resultados de evaluacion. El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica que es una publicacion reciente y sin validacion por parte de la comunidad.
-
-A pesar de la falta de documentacion, el modelo hereda las caracteristicas del checkpoint base DeepSeek-V4.1-Flash-1214, del cual tampoco se dispone de informacion tecnica en los datos proporcionados. Cualquier dato sobre arquitectura, parametros o contexto debe considerarse no disponible y no verificable a partir de esta ficha.
+El modelo es relevante para desarrolladores e investigadores que necesitan un modelo de razonamiento con ventana de contexto extensa y capacidad de llamada a herramientas, pero sin las capas de rechazo del modelo base. Su distribucion es restringida (gated), requiere aceptar condiciones en Hugging Face y la licencia es propia del autor (heabsy-model-license), distinta de la del modelo original. El repositorio ocupa 510,3 GB y los pesos se distribuyen en formato safetensors con cuantizacion de 8 bits (fp8).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Mixture-of-Experts (MoE), segun tags del repositorio |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Longitud de contexto | no disponible (etiqueta "long-context") |
+| Tipos de cuantizacion | 8-bit, fp8 |
+| Idiomas soportados | Ingles y multilingue (segun tags); lista concreta no disponible |
+| Licencia | heabsy-model-license (licencia propia del autor) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible. El modelo es un finetune del checkpoint deepseek-ai/DeepSeek-V4.1-Flash-1214, pero no se detalla que tipo de transformer, MoE o arquitectura hibrida emplea, ni el numero de parametros, ni la longitud de contexto.
+El modelo se basa en deepseek-ai/DeepSeek-V4.1-Flash-1214, un modelo de tipo MoE con capacidad multimodal image-text-to-text. El ajuste realizado por heabsy se etiqueta como "uncensored" y "abliterated", lo que indica una modificacion de los pesos orientada a suprimir los comportamientos de rechazo del modelo base. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste ni si se emplearon tecnicas de RLHF o DPO en el proceso de alineamiento posterior.
 
-Tampoco se especifica el procedimiento de ajuste utilizado para producir la variante "uncensored": no hay datos sobre el dataset de entrenamiento, el numero de tokens, si se empleo RLHF, DPO, abliteration u otra tecnica de eliminacion de rechazos, ni sobre hiperparametros o duracion del entrenamiento. La model card solo contiene los metadatos de licencia y modelo base.
+Las etiquetas del repositorio indican soporte de razonamiento (reasoning), tool calling y contexto largo, pero no se detallan innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. Tampoco se especifica si el ajuste "abliterated" afecto a todas las capas o solo a un subconjunto.
 
 ## Capacidades
 
-- Generacion de texto: capacidad heredada del modelo base, aunque no se documenta explicitamente.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision o audio: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo "uncensored": el ajuste tiene como objetivo reducir los rechazos y filtros de contenido del modelo base, pero no se documenta el alcance ni el metodo.
+- Generacion de texto y razonamiento multi-paso (etiqueta "reasoning").
+- Soporte de tool calling y function calling (etiqueta "tool-calling").
+- Capacidad multimodal image-text-to-text: acepta imagenes junto con texto como entrada.
+- Contexto largo (etiqueta "long-context"), aunque la longitud exacta no esta disponible.
+- Capacidades multilingues segun los tags, con ingles como idioma principal declarado.
+- Comportamiento "uncensored": el ajuste abliterated reduce los rechazos del modelo base.
+- Uso conversacional (etiqueta "conversational").
 
 ## Casos de uso
 
-- Investigacion sobre seguridad y alineacion: el modelo puede emplearse como objeto de estudio para analizar como los finetunes "uncensored" alteran el comportamiento de rechazo respecto al modelo base, comparando respuestas ante prompts sensibles.
-- Evaluacion de robustez de filtros: util para probar sistemas de moderacion y clasificadores de contenido, generando respuestas que un modelo alineado rechazaria y verificando si los filtros externos las detectan correctamente.
-- Generacion creativa sin restricciones: escritura de ficcion, dialogos o guiones donde el autor necesita respuestas sin advertencias ni rechazos por tematicas adultas o controvertidas, siempre que el uso cumpla la legislacion aplicable.
-- Red teaming interno: simulacion de adversarios en auditorias de seguridad de aplicaciones de IA, generando ataques y respuestas que permitan evaluar la exposicion de un sistema productivo.
-- Analisis de sesgos y comportamiento: estudio de como el finetune afecta a la calidad, coherencia y toxicidad de las respuestas en comparacion con el checkpoint original.
-- Prototipado de chatbots de nicho: desarrollo de asistentes para comunidades con requisitos de contenido especificos donde el modelo base resulta demasiado restrictivo, con la debida evaluacion de riesgos legales y de reputacion.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo, gracias a la etiqueta "long-context", y usar tool calling para consultar sistemas internos (pedidos, tickets) sin las restricciones de rechazo del modelo base.
+- Generacion de codigo en produccion: el soporte de tool calling permite integrarlo en pipelines de CI/CD para generar parches, ejecutar linters o consultar documentacion, con razonamiento multi-paso para tareas de depuracion.
+- Analisis de documentos con imagenes: al ser image-text-to-text, puede procesar capturas, diagramas o formularios escaneados junto con texto para extraer informacion estructurada.
+- Investigacion en seguridad de IA: el ajuste abliterated lo convierte en un objeto de estudio para analizar como cambian los comportamientos de rechazo tras la modificacion de pesos, comparandolo con el modelo base.
+- Agentes autonomos multi-paso: la combinacion de razonamiento, tool calling y contexto largo permite construir agentes que planifican y ejecutan tareas encadenadas con llamadas a herramientas externas.
+- Procesamiento de conversaciones extensas: resumen y extraccion de informacion de hilos largos o transcripciones, aprovechando la ventana de contexto extendida.
+- Generacion de contenido sin filtros editoriales: redaccion tecnica o creativa en entornos donde las capas de rechazo del modelo base resultan limitantes, con la advertencia de licencia y sesgos que se detallan mas abajo.
 
 ## Benchmarks y rendimiento
 
@@ -53,32 +51,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; al no conocerse el formato de pesos (safetensors, GGUF, etc.) no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 510,3 GB en safetensors con cuantizacion 8-bit (fp8); el tamano exacto de pesos no se ha verificado y no debe inferirse del recuento de parametros.
+- GPU recomendadas: no disponible. Por el tamano del repositorio (510,3 GB), el despliegue en una sola GPU consumer es inviable en la practica; se requeriria hardware de centro de datos (A100, H100 o similar) o sharding multi-GPU, aunque no hay datos confirmados.
+- Cabe en consumer GPU: no disponible; el tamano del repositorio sugiere que no en configuracion completa.
+- Opciones de despliegue: no disponible en la informacion proporcionada. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| heabsy/DeepSeek-V4.1-Flash-1214-Uncensored | no disponible | no disponible | apache-2.0 | Hugging Face |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | Hugging Face |
-| Otras variantes uncensored de la familia DeepSeek | no disponible | no disponible | no disponible | no disponible |
+| heabsy/DeepSeek-V4.1-Flash-1214-Uncensored | no disponible | no disponible (long-context) | heabsy-model-license | Gated en Hugging Face |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | no disponible |
+| Otras variantes abliterated de DeepSeek | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para establecer una comparativa tecnica con alternativas de la misma categoria; el modelo base y sus variantes no cuentan con especificaciones publicadas en la informacion proporcionada.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al tratarse de un finetune "uncensored", es esperable una mayor exposicion a contenido toxico, sesgado o inapropiado, pero no hay evaluaciones publicadas.
-- Riesgo de alucinacion: no evaluado; la ausencia de benchmarks impide estimar la fiabilidad de las respuestas.
-- Limitaciones de contexto o idioma: no disponibles; se desconoce la ventana de contexto y los idiomas soportados.
-- Restricciones de licencia: la licencia declarada es apache-2.0, pero el modelo deriva de un checkpoint base cuyas condiciones de uso no se detallan en la informacion disponible; conviene verificar la licencia del modelo base antes de un uso comercial.
-- Modelo sin validacion comunitaria: 0 descargas y 1 like; no hay evidencia de que el finetune haya sido probado o auditado por terceros.
-- Documentacion ausente: la model card no describe el metodo de "uncensoring", lo que impide evaluar si el ajuste degrada capacidades del modelo base.
-- Riesgo legal y de reputacion: el uso en produccion de un modelo sin filtros de contenido puede incumplir politicas de plataformas, normativa sectorial o terminos de servicio; se recomienda moderacion externa obligatoria.
-- Fecha de publicacion inusual: los metadatos indican creacion en diciembre de 2026, lo que puede indicar un error de registro o una publicacion programada; la trazabilidad del repositorio no es verificable.
+- El ajuste "uncensored/abliterated" elimina o reduce los rechazos del modelo base, lo que aumenta el riesgo de generar contenido danino, sesgado o inapropiado en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones que midan el impacto del ajuste abliterated en la fidelidad factual del modelo.
+- Licencia propia (heabsy-model-license): las condiciones de uso comercial no estan detalladas en la informacion disponible y deben revisarse antes de cualquier despliegue productivo.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la distribucion automatica y el uso en pipelines sin intervencion manual.
+- Idiomas: solo se declara ingles y "multilingue" en los tags; la lista concreta de idiomas soportados no esta disponible.
+- Longitud de contexto: la etiqueta "long-context" no especifica el numero exacto de tokens, por lo que no se puede planificar el uso en produccion sin verificarlo.
+- El recuento de parametros no esta verificado y no debe usarse para estimar VRAM ni tamano de pesos.
+- El modelo base es de 2026-12-14 y el ajuste de 2026-12-15; el ecosistema de herramientas de despliegue puede no tener soporte confirmado para esta arquitectura.
 
 ## Enlaces
 

@@ -2,85 +2,89 @@
 
 ## Resumen
 
-Timestral-209M-ONNX es la exportación a formato ONNX del modelo base mistralai/Timestral-209M, un modelo de 209 millones de parámetros orientado a forecasting de series temporales. Lo publica el usuario Younicorn en Hugging Face como un repositorio que agrupa distintas precisiones (fp16 y q8f16) en grafos ONNX con pesos externos, de modo que cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlos directamente.
+Timestral-209M-ONNX es la exportación a formato ONNX de Timestral-209M, un modelo fundacional de series temporales desarrollado por Mistral AI y distribuido en este repositorio por el usuario Younicorn. El modelo base está orientado a la predicción (forecasting) de series temporales y se publica aquí en dos precisiones (fp16 y q8f16) junto con sus pesos externos, de modo que cualquier programa compatible con ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlo directamente, incluso en navegador mediante WebGPU o WASM.
 
-El modelo resuelve tareas de predicción de series temporales, como se deduce de las métricas MASE reportadas sobre los conjuntos m4-hourly y tourism-monthly. Su relevancia práctica radica en que ofrece una versión cuantizada (q8f16, 224 MB) que reduce el peso a la mitad respecto a fp16 (420 MB) sin pérdida medible de calidad en las métricas reportadas, lo que facilita el despliegue en entornos con recursos limitados, incluyendo CPU, WASM y WebGPU.
+El repositorio incluye variantes que el autor midió y conservó solo si mantenían la fidelidad respecto al grafo float32 de referencia: fp16 (420 MB) y q8f16 (223 MB, pesos de 8 bits con cómputo en float16). Según la model card, ambas precisiones obtienen el mismo MASE en los conjuntos evaluados (0,67 en m4-hourly y 1,35 en tourism-monthly), con un rendimiento de en torno a 413-423 series por segundo en una RTX 4070 Ti.
 
-El repositorio tiene un tamaño total de 1,5 GB, incluye pesos externos (*.onnx_data) junto a los grafos y se distribuye bajo licencia mistral-modified-mit, heredada del modelo base. No se dispone de información sobre arquitectura interna, datos de entrenamiento ni idiomas soportados en la documentación proporcionada.
+Su relevancia radica en ofrecer una vía de despliegue ligera y portable de un modelo fundacional de forecasting de 209 millones de parámetros, con licencia mistral-modified-mit y sin necesidad de infraestructura GPU dedicada para las variantes compatibles con CPU y navegador.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: mistralai/Timestral-209M) |
-| Parametros totales | 209 millones (según nombre del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo fundacional de series temporales; arquitectura interna no detallada en la información proporcionada) |
+| Parámetros totales | 209 millones (según el nombre del modelo base, Timestral-209M) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16 (float16 pesos y cómputo), q8f16 (pesos 8 bits, cómputo float16) |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-modified-mit |
-| Formato de pesos | ONNX con pesos externos (*.onnx_data) |
-| Libreria | onnx |
-| Tamano del repo | 1,5 GB |
-| Pipeline | no disponible |
+| Tipos de cuantización | fp16 (float16 pesos y cómputo) y q8f16 (pesos de 8 bits, cómputo float16) |
+| Idiomas soportados | no disponible (modelo de series temporales, no de texto) |
+| Licencia | mistral-modified-mit (licencia "other" en metadatos de HF) |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`); ficheros `onnx/{component}_{precision}.onnx` |
 
 ## Arquitectura y entrenamiento
 
-No se ha proporcionado información sobre la arquitectura interna del modelo base mistralai/Timestral-209M más allá de su nombre y tamaño (209M parámetros). El repositorio es una exportación a ONNX: los grafos se organizan como `onnx/{component}_{precision}.onnx` con pesos externos adyacentes (`*.onnx_data`). Se ofrecen dos precisiones: fp16 (pesos y cómputo en float16) y q8f16 (pesos de 8 bits con cómputo en float16). Los grafos en float32 se usan como referencia para construir las demás precisiones pero no se publican. Las variantes que perdían calidad o no aportaban ganancia fueron eliminadas.
+La información proporcionada no detalla la arquitectura interna del modelo base Timestral-209M (tipo de transformer, mecanismo de atención, tokenización de series, etc.). Se trata de un modelo fundacional de forecasting de 209 millones de parámetros, según el identificador del modelo base. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, por lo que estos datos deben considerarse no disponibles.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo técnicas de alineación como RLHF o DPO. Tampoco se detallan innovaciones técnicas específicas más allá de la propia exportación a ONNX y la cuantización.
+En cuanto a la exportación ONNX, el repositorio contiene grafos por componente y precisión con pesos externos adyacentes. El autor indica que las variantes que perdían calidad o no aportaban ganancia fueron eliminadas, y que los grafos float32 de referencia no se publican. Para navegador, se recomienda onnxruntime-web 1.30 o superior con el proveedor WebGPU (`onnxruntime-web/webgpu`, `executionProviders: ["webgpu"]`); la importación estándar de onnxruntime-web mantiene un proveedor WebGPU antiguo en el que las capas de 8 bits (q8f16) no cargan y algunos grafos fp16 producen salidas incorrectas. WASM funciona desde cualquiera de las dos importaciones.
 
 ## Capacidades
 
-- Predicción de series temporales (forecasting), según las métricas MASE reportadas sobre los conjuntos m4-hourly y tourism-monthly.
-- Ejecución en múltiples runtimes de ONNX Runtime: Python, C++, C#, transformers.js.
-- Compatibilidad con GPU, CPU, WebGPU y WASM (según la tabla de precisiones del autor).
-- No se dispone de información sobre generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes, capacidades multilingües ni modos especiales como thinking mode.
+- Predicción (forecasting) de series temporales, tarea principal del pipeline `time-series-forecasting`.
+- Ejecución en múltiples precisiones (fp16 y q8f16) con fidelidad medida por similitud coseno frente al grafo float32 de referencia.
+- Despliegue portable vía ONNX Runtime en Python, C++, C# y transformers.js.
+- Ejecución en navegador mediante WebGPU (onnxruntime-web 1.30+) y WASM.
+- Ejecución en GPU con CUDA y en CPU.
+- No se documentan capacidades de generación de texto, código, matemáticas, visión, tool calling, agentes ni multilingüismo, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Predicción de demanda horaria: el modelo puede generar pronósticos sobre series con frecuencia horaria, como demuestra su evaluación en m4-hourly (MASE 0,67), integrándose en pipelines de planificación de capacidad.
-- Forecasting turístico mensual: adecuado para predecir series mensuales del sector turístico, según la evaluación en tourism-monthly (MASE 1,35), útil para planificación de recursos estacionales.
-- Despliegue en navegador o entornos web: la precisión fp16 es compatible con WebGPU y WASM, lo que permite ejecutar el modelo directamente en el cliente sin backend dedicado.
-- Inferencia en CPU sin GPU: la precisión q8f16 (224 MB) está pensada para CPU y WASM, permitiendo forecasting en servidores sin acelerador gráfico.
-- Integración en aplicaciones .NET o C++: al ser grafos ONNX estándar, se pueden cargar desde C# o C++ mediante ONNX Runtime en aplicaciones de escritorio o servicios empresariales.
-- Prototipado rápido en Python: cualquier programa de ONNX Runtime en Python puede cargar los grafos directamente, facilitando la evaluación y comparación con otros modelos de forecasting.
-- Despliegue con memoria limitada: la versión q8f16 ocupa 463 MB de memoria en carga ligera frente a 695 MB de fp16, lo que la hace adecuada para entornos con restricciones de RAM.
+- Predicción de demanda horaria: el modelo puede generar pronósticos sobre series con frecuencia horaria (como las del conjunto m4-hourly) con un MASE de 0,67, adecuado para planificación de capacidad y stock.
+- Forecasting turístico mensual: aplicable a series mensuales de flujos turísticos (conjunto tourism-monthly, MASE 1,35) para presupuestos y planificación estacional.
+- Inferencia en navegador sin backend: gracias a WebGPU y WASM, puede integrarse en aplicaciones web que pronostiquen series localmente sin enviar datos a un servidor, usando onnxruntime-web 1.30+.
+- Despliegue en CPU en entornos sin GPU: las variantes fp16 y q8f16 están pensadas para ejecutarse también en CPU, con un consumo de memoria de proceso de 463-695 MB en carga ligera, lo que permite ejecutarlas en servidores modestos.
+- Integración en pipelines C++/C#: al ser grafos ONNX, pueden cargarse directamente en aplicaciones de escritorio o servicios backend en C++ y C# sin dependencias de Python.
+- Procesamiento por lotes de múltiples series: con un throughput de 413-423 series por segundo en una RTX 4070 Ti, es viable para trabajos batch de pronóstico sobre carteras amplias de series.
+- Prototipado de aplicaciones de forecasting en el edge: el tamaño reducido de q8f16 (223 MB) facilita su inclusión en dispositivos con memoria limitada.
 
 ## Benchmarks y rendimiento
 
-Datos de rendimiento reportados por el autor (medidos en una NVIDIA RTX 4070 Ti de 12 GB y un Intel i7-8700K con ONNX Runtime 1.29). La fidelidad es la similitud coseno de las salidas respecto al grafo float32 sobre entradas reales (1 = idéntico). Menor es mejor para MASE.
+| Precisión | Tamaño | Calidad (MASE) | Velocidad | Memoria |
+|---|---|---|---|---|
+| fp16 | 420 MB | m4-hourly: 0,67 · tourism-monthly: 1,35 | 413,4 series/s (GPU) | 695 MB |
+| q8f16 | 223 MB | m4-hourly: 0,67 · tourism-monthly: 1,35 | 422,8 series/s (GPU) | 463 MB |
 
-| Precision | Tamano | Ejecuta en | Calidad | Velocidad | Memoria |
-|---|---|---|---|---|---|
-| fp16 | 420 MB | GPU, CPU, WebGPU, WASM | forecast m4-hourly: MASE 0,67 · forecast tourism-monthly: MASE 1,35 | 481,6 series/s (GPU) | 695 MB |
-| q8f16 | 224 MB | GPU, CPU, WASM | forecast m4-hourly: MASE 0,67 · forecast tourism-monthly: MASE 1,35 | 447,6 series/s (GPU) | 463 MB |
-
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+Mediciones realizadas por el autor en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29 (GPU con CUDA, CPU para las precisiones destinadas a ella). La fidelidad se mide como similitud coseno de las salidas frente al grafo float32 en entradas reales. La memoria corresponde al proceso en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más. El tamaño indicado es el de un programa cargado (decoder fusionado o su par dividido, no ambos). No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se proporciona VRAM específica; el autor reporta memoria de proceso en carga ligera de 695 MB (fp16) y 463 MB (q8f16).
-- GPU recomendadas: el autor midió con una NVIDIA RTX 4070 Ti (12 GB); no se especifican otras GPU.
-- Compatibilidad con consumer GPU: sí; con 420 MB (fp16) o 224 MB (q8f16) de pesos, cabe en cualquier GPU consumer moderna.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), con soporte para GPU (CUDA), CPU, WebGPU y WASM.
-- Latencia y throughput: 481,6 series/s en GPU para fp16 y 447,6 series/s en GPU para q8f16 (medido en RTX 4070 Ti con ONNX Runtime 1.29).
-- Nota del autor: un batch mayor o el pool de memoria por defecto de ONNX Runtime consumen más memoria.
+- VRAM estimada: no disponible de forma explícita; la memoria de proceso medida es de 695 MB (fp16) y 463 MB (q8f16) en carga ligera.
+- GPU recomendadas: RTX 4070 Ti (12 GB) verificada por el autor con CUDA; no se especifican otras.
+- Compatibilidad con GPU de consumo: sí, cabe holgadamente en GPUs de consumo como la RTX 4070 Ti, dado el tamaño de 420 MB (fp16) y 223 MB (q8f16).
+- CPU: ejecutable en CPU (medido en Intel i7-8700K); WASM también disponible.
+- Navegador: WebGPU con onnxruntime-web 1.30+ o WASM.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), onnxruntime-web.
+- Latencia y throughput: 413,4 series/s (fp16) y 422,8 series/s (q8f16) en GPU; latencia no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base mistralai/Timestral-209M sería la referencia natural, pero no se han aportado datos de otros modelos de forecasting de tamaño similar para establecer una comparativa.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia, el propio modelo base mistralai/Timestral-209M es el punto de comparación natural, pero no se incluyen sus métricas en esta ficha.
+
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Younicorn/timestral-209m-ONNX | 209M | no disponible | MASE 0,67 (m4-hourly), 1,35 (tourism-monthly) | mistral-modified-mit | ONNX, fp16/q8f16 |
+| mistralai/Timestral-209M | 209M | no disponible | no disponible | mistral-modified-mit | pesos originales |
+| Otros modelos de forecasting | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se dispone de información sobre sesgos conocidos del modelo.
-- Riesgo de alucinación: no aplica de forma directa al tratarse de un modelo de forecasting, pero no se han documentado límites de fiabilidad en las predicciones.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restricciones de licencia: licencia mistral-modified-mit (heredada del modelo base); deben revisarse los términos concretos en el enlace de licencia antes de uso comercial.
-- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la fidelidad reportada sin acceso al modelo base.
-- Las métricas de velocidad y memoria se midieron en un hardware concreto (RTX 4070 Ti, i7-8700K) y con ONNX Runtime 1.29; el rendimiento puede variar en otros entornos.
-- La memoria reportada corresponde a carga ligera; batches mayores o la configuración por defecto del pool de memoria de ONNX Runtime incrementan el consumo.
-- El repositorio tiene 48 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada y poca validación comunitaria.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no aplica en el sentido habitual al ser un modelo de forecasting, pero no se documenta el comportamiento ante entradas fuera de distribución.
+- Limitaciones de contexto o idioma: no se especifican; el modelo no es de lenguaje, por lo que el concepto de idioma no aplica.
+- Restricciones de licencia: licencia mistral-modified-mit; es necesario revisar sus términos para uso comercial antes de desplegar en producción.
+- En navegador, la importación estándar de onnxruntime-web no carga las capas de 8 bits (q8f16) y algunos grafos fp16 dan salidas incorrectas; debe usarse onnxruntime-web 1.30+ con el proveedor WebGPU correcto.
+- Los grafos float32 de referencia no se publican, por lo que la verificación de fidelidad depende de las mediciones del autor.
+- Las métricas de memoria corresponden a carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- No se documentan datos de entrenamiento, composición del dataset ni proceso de ajuste, lo que limita la evaluación de sesgos y robustez.
 
 ## Enlaces
 

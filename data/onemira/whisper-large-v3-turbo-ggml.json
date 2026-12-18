@@ -43,5 +43,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "OneMira C1 — AI Voice Recorder ($0/Mo · No Subscription · -35%)",
+      "url": "https://onemira.com/products/c1",
+      "snippet": "For Zoom, Microsoft Teams, Google Meet, or Slack calls—even while wearing AirPods or Bluetooth headphones—C1 works with …"
+    },
+    {
+      "title": "OneMira C1 — Dictaphone & Enregistreur IA Sans Abo (0 €/Mo)",
+      "url": "https://onemira.com/fr/products/c1",
+      "snippet": "Pour vos appels Zoom, Microsoft Teams, Google Meet ou Slack—même avec des AirPods ou un casque Bluetooth—C1 fonctionne …"
+    },
+    {
+      "title": "OneMira - Download and install on Windows | Microsoft Store",
+      "url": "https://apps.microsoft.com/detail/xpfp15k52l9lz3?hl=en-US&gl=US",
+      "snippet": "Capture meetings, interviews, lectures, and everyday ideas using your PC microphone, system meeting audio, or a connected …"
+    },
+    {
+      "title": "OneMira C1 64 Go Enregistreur Vocal IA, sans Abonnement, Blanc",
+      "url": "https://www.amazon.fr/OneMira-C1-Dictaphone-Abonnement-Identification/dp/B0HS7PZ9ZW",
+      "snippet": "OneMira identifie chaque intervenant en 99 langues et transforme réunions, cours magistraux et entretiens en comptes rendus …"
+    },
+    {
+      "title": "OneMira, Pocket, Plaud : panorama des enregistreurs IA",
+      "url": "https://wearemobians.com/2026/11/enregistreurs-ia-onemira-pocket-plaud/",
+      "snippet": "Nov 10, 2026 · Le OneMira C1 associe un petit boîtier à plateau tournant à un logiciel pour Mac ou Windows. L’appareil peut …"
+    }
+  ]
 }

@@ -2,48 +2,53 @@
 
 ## Resumen
 
-`mradermacher/unslopper-grpo-i1-GGUF` es una coleccion de cuantizaciones en formato GGUF generadas por el usuario mradermacher a partir del modelo base `akhilaaa3/unslopper-grpo`. El modelo base cuenta con aproximadamente 7.463 millones de parametros (7,46 B), lo que lo situa en la categoria de modelos de ~7B, un tamano habitual para despliegue en GPU de consumo y en entornos de inferencia local.
+`mradermacher/unslopper-grpo-i1-GGUF` es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo `akhilaaa3/unslopper-grpo`, un modelo afinado con GRPO (Group Relative Policy Optimization) sobre la familia Gemma 4. El modelo base tiene 7.463.013.674 parametros (aproximadamente 7,5 mil millones) y esta orientado a tareas de tipo conversacional en ingles, con etiquetas que lo vinculan a la competicion "white-circle-halo" y al proyecto "unslopper".
 
-El repositorio distribuye exclusivamente pesos cuantizados en GGUF (con metodos `imatrix` y `weighted`), pensados para su uso con motores de inferencia como llama.cpp, Ollama o servidores compatibles con endpoints. El modelo esta etiquetado como conversacional y su nombre sugiere un ajuste mediante GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo utilizada habitualmente para mejorar el razonamiento y el cumplimiento de instrucciones.
+El repositorio proporciona cuantizaciones con metodo imatrix (etiqueta `i1`) en un rango muy amplio de precisiones, desde IQ1_S (3,4 GB) hasta Q6_K (6,3 GB), lo que permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo con poca VRAM hasta estaciones de trabajo. El autor indica que el modelo base es un modelo de vision, aunque los ficheros mmproj se distribuyen en el repositorio estatico hermano (`mradermacher/unslopper-grpo-GGUF`).
 
-La relevancia de esta ficha radica en que permite evaluar rapidamente la disponibilidad, el tamano y las opciones de cuantizacion de un modelo de ~7B listo para inferencia local, aunque la informacion publicada sobre el modelo base es muy limitada: no se especifican licencia, idiomas, arquitectura detallada ni resultados de benchmarks.
+La relevancia de esta ficha radica en que ofrece una via practica para ejecutar un modelo afinado con RL (GRPO) en entornos locales mediante llama.cpp y derivados, con licencia Gemma y compatibilidad con endpoints. El repo acumula 4197 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de ~7,46 B; arquitectura concreta no especificada) |
-| Parametros totales | 7.463.013.674 (~7,46 B) |
+| Arquitectura | Transformer de la familia Gemma 4 (detalles de capas y atencion no disponibles) |
+| Parametros totales | 7.463.013.674 (aproximadamente 7,5 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, small-IQ4_NL |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones imatrix/weighted del modelo base) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, Q2_K_S, Q2_K, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (todas con imatrix, prefijo i1) |
+| Idiomas soportados | ingles (segun la model card; el campo de idiomas del Hub figura como no disponible) |
+| Licencia | gemma |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en transformers/safetensors |
+| Tamano del repo | 111,0 GB |
+| Modelo base | akhilaaa3/unslopper-grpo |
+| Dataset | akhilaaa3/unslopper-ft-gemma-data |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base `akhilaaa3/unslopper-grpo`. Por el numero de parametros (~7,46 B) y el formato de distribucion (GGUF conversacional), se trata previsiblemente de un transformer decoder-only de la familia de ~7B, pero la model card no confirma tipo de atencion, capas, dimensiones ni vocabulario.
+El modelo base pertenece a la familia Gemma 4, segun las etiquetas del repositorio (`gemma4`), y ha sido afinado mediante GRPO, una tecnica de optimizacion de politica por grupo relativo que se emplea habitualmente para ajuste con refuerzo sobre respuestas generadas y evaluadas por recompensa. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de RLHF o DPO; el dataset referenciado es `akhilaaa3/unslopper-ft-gemma-data`.
 
-El sufijo `grpo` en el nombre del modelo base indica que fue ajustado mediante Group Relative Policy Optimization, una variante de RL que compara respuestas dentro de un grupo para optimizar la politica sin necesidad de un modelo critico separado. No se han publicado datos sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos ni si hubo fases previas de SFT o DPO. La unica informacion tecnica adicional de la model card corresponde a metadatos de la conversion a GGUF (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`) y a la lista de cuantizaciones generadas con `imatrix` y ponderacion (`weighted/imatrix quants`), lo que indica que las cuantizaciones de baja precision se calcularon usando una matriz de importancia para minimizar la perdida de calidad.
+El repositorio aqui descrito no contiene el modelo original, sino cuantizaciones GGUF producidas con metodo imatrix (fichero `unslopper-grpo.imatrix.gguf` de 0,1 GB), lo que mejora la calidad de las cuantizaciones de baja precision respecto a las estaticas. El autor indica que el modelo base es un modelo de vision y que los ficheros mmproj, si existen, estan en el repositorio estatico `mradermacher/unslopper-grpo-GGUF`. No se dispone de informacion sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo esta etiquetado como `conversational` y `endpoints_compatible`, por lo que puede usarse en flujos de chat multi-turno.
-- Razonamiento y cumplimiento de instrucciones: el ajuste GRPO del modelo base sugiere mejoras en tareas de razonamiento y seguimiento de instrucciones, aunque no hay evaluaciones publicadas que lo confirmen.
-- Tool calling / function calling: no disponible (no se documenta soporte explicito).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta).
-- Capacidades multilingues: no disponibles (los idiomas no estan especificados).
-- Capacidades especiales (vision, audio, modo thinking): no disponibles.
+- Generacion de texto conversacional en ingles, segun la etiqueta `conversational` y el pipeline de transformers.
+- Capacidad de vision declarada por el autor de las cuantizaciones (requiere ficheros mmproj del repositorio estatico).
+- Afinado con GRPO, lo que sugiere optimizacion para tareas con recompensa verificable, aunque no se especifican cuales.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado; no hay evidencia de soporte de otros idiomas.
+- Capacidades especiales (modo thinking, audio, etc.): no disponible.
 
 ## Casos de uso
 
-- Chat conversacional local: desplegar el modelo en un servidor llama.cpp u Ollama para conversaciones multi-turno en un equipo con GPU de consumo, aprovechando las cuantizaciones Q4_K_M o Q5_K_M para equilibrar calidad y memoria.
-- Prototipado rapido de asistentes: usar las variantes Q4_0 o Q4_1 en entornos de desarrollo para iterar sobre prompts y flujos conversacionales sin requerir infraestructura de GPU dedicada.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece mas de 20 variantes de cuantizacion (desde IQ1_S hasta Q6_K), lo que permite medir el impacto de la precision en tareas concretas antes de fijar una version para produccion.
-- Inferencia en CPU o equipos sin GPU dedicada: las cuantizaciones de baja precision (Q2_K, IQ2_XXS, IQ3_XXS) permiten ejecutar un modelo de ~7,46 B en memoria RAM moderada mediante llama.cpp.
-- Integracion en pipelines compatibles con endpoints: la etiqueta `endpoints_compatible` facilita su uso detras de servidores de inferencia con API estilo OpenAI, util para pruebas de integracion en aplicaciones existentes.
-- Experimentacion con modelos ajustados por RL: investigadores interesados en comparar el comportamiento de un modelo ajustado con GRPO frente a su version base pueden usar estas cuantizaciones para pruebas cualitativas rapidas.
+- Ejecucion local de un modelo afinado con RL en equipos de consumo: las cuantizaciones Q4_K_M (5,4 GB) o IQ4_XS (5,1 GB) permiten cargar el modelo en GPUs con 8-12 GB de VRAM mediante llama.cpp u Ollama, algo inviable con el modelo en precision completa.
+- Prototipado de asistentes conversacionales en ingles: el modelo esta etiquetado como conversacional y afinado con GRPO, por lo que es adecuado para experimentar con respuestas ajustadas por recompensa en entornos de desarrollo sin infraestructura cloud.
+- Evaluacion de tecnicas de cuantizacion imatrix: el repositorio incluye el fichero imatrix y 24 variantes de cuantizacion, lo que permite comparar calidad y tamano en un mismo modelo para investigacion sobre compresion.
+- Despliegue en entornos con recursos muy limitados: las variantes IQ1_S (3,4 GB) e IQ2_XXS (3,6 GB) permiten ejecutar el modelo en GPUs de 4-6 GB o incluso en CPU, a costa de calidad, para tareas de generacion sencilla.
+- Integracion en pipelines de inferencia compatibles con endpoints: la etiqueta `endpoints_compatible` indica que el modelo puede servirse mediante infraestructura de endpoints de Hugging Face o servidores compatibles con la API de transformers.
+- Experimentacion con modelos de vision en local: si se descargan los ficheros mmproj del repositorio estatico, el modelo puede emplearse para tareas de comprension de imagenes en ingles, aunque no se detallan capacidades concretas.
+- Fine-tuning posterior o destilacion: al estar disponible el modelo base `akhilaaa3/unslopper-grpo` en transformers, se puede usar como punto de partida para ajustes adicionales antes de cuantizar.
 
 ## Benchmarks y rendimiento
 
@@ -51,30 +56,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: un modelo de ~7,46 B en GGUF ocupa aproximadamente 4-5 GB en cuantizacion Q4_K_M, 5-6 GB en Q5_K_M y 6-7 GB en Q6_K; las cuantizaciones IQ2/IQ3 pueden bajar de 3-4 GB. El tamano total del repositorio es de 4,4 GB, coherente con el conjunto de variantes.
-- GPU recomendadas: no se especifican oficialmente; por tamano, cabria en RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100, con mayor holgura en las de mas VRAM.
-- GPU de consumo: si, es probable que quepa en GPUs consumer con 6-8 GB o mas usando cuantizaciones Q4 o inferiores, aunque no hay confirmacion oficial.
-- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con endpoints (formato GGUF); vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (segun cuantizacion): aproximadamente 3,4 GB para IQ1_S, 3,9 GB para IQ2_M, 4,8 GB para IQ3_M, 5,1 GB para IQ4_XS, 5,4 GB para Q4_K_M y 6,3 GB para Q6_K, mas overhead de contexto y KV cache.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 para cuantizaciones Q4-Q6; A100 y H100 para el modelo en precision completa o para servir en produccion.
+- Cabe en GPU de consumo: si, desde GPUs de 6-8 GB con cuantizaciones IQ2-IQ3, y de forma comoda en 12 GB con Q4_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base en transformers puede servirse con vLLM o TGI si se dispone de VRAM suficiente.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| mradermacher/unslopper-grpo-i1-GGUF | ~7,46 B | no disponible | no disponible | GGUF | Cuantizaciones imatrix de un modelo ajustado con GRPO |
-| Modelos GGUF de ~7B de la comunidad (p. ej. familias Mistral/Llama/Qwen de 7B) | ~7 B | variable (4K-32K segun familia) | variable | GGUF | Categoria comparable por tamano y formato, pero sin datos oficiales de este modelo para comparar rendimiento |
+| unslopper-grpo-i1-GGUF (este) | 7,5 B | no disponible | gemma | GGUF (24 cuantizaciones) | Afinado con GRPO, etiqueta de vision, solo ingles |
+| mradermacher/unslopper-grpo-GGUF | 7,5 B | no disponible | gemma | GGUF estatico | Mismo modelo base, cuantizaciones estaticas y mmproj |
+| akhilaaa3/unslopper-grpo | 7,5 B | no disponible | gemma | transformers/safetensors | Modelo base sin cuantizar |
+| Gemma 4 (familia base) | no disponible | no disponible | gemma | safetensors, GGUF | Modelo original de Google del que deriva la arquitectura |
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto que permitan una comparativa cuantitativa fiable con alternativas concretas.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al no documentarse el dataset de entrenamiento, no se pueden evaluar sesgos.
-- Riesgo de alucinacion: no evaluado; el ajuste GRPO puede mejorar el razonamiento pero no elimina el riesgo de alucinacion.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan especificados, lo que impide garantizar un rendimiento adecuado en contextos largos o en castellano.
-- Restricciones de licencia: la licencia no esta disponible, por lo que no se puede confirmar el uso comercial; debe verificarse en el repositorio del modelo base antes de cualquier despliegue en produccion.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes, sin evidencia de uso o validacion por la comunidad; las cuantizaciones de muy baja precision (IQ1, IQ2) pueden degradar notablemente la calidad; no hay informacion sobre el modelo base mas alla del nombre y el numero de parametros.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de Gemma y entrenarse solo en ingles, es probable que herede sesgos del modelo base, pero no se documentan.
+- Riesgo de alucinacion: no cuantificado; las cuantizaciones de muy baja precision (IQ1, IQ2, Q2_K) degradan notablemente la calidad y aumentan el riesgo de respuestas incoherentes.
+- Limitaciones de contexto o idioma: solo se declara ingles; la longitud de contexto no se especifica, por lo que no se debe asumir una ventana concreta sin verificar el modelo base.
+- Restricciones de licencia: la licencia es Gemma, que impone condiciones de uso (politica de uso prohibido de Google); es necesario revisar los terminos antes de uso comercial.
+- Caveat importante: este repositorio contiene cuantizaciones, no el modelo original; para tareas de vision hay que descargar los ficheros mmproj del repositorio estatico `mradermacher/unslopper-grpo-GGUF`.
+- El modelo base esta asociado a una competicion ("white-circle-halo-competition") y a un dataset especifico; su generalizacion fuera de ese dominio no esta documentada.
+- El tamano del repo (111,0 GB) incluye todas las variantes; descargar el repositorio completo no es necesario si solo se quiere una cuantizacion concreta.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/unslopper-grpo-i1-GGUF
+- Repositorio GGUF (este modelo): https://huggingface.co/mradermacher/unslopper-grpo-i1-GGUF
+- Repositorio GGUF estatico (incluye mmproj): https://huggingface.co/mradermacher/unslopper-grpo-GGUF
 - Modelo base: https://huggingface.co/akhilaaa3/unslopper-grpo
+- Dataset de entrenamiento: https://huggingface.co/datasets/akhilaaa3/unslopper-ft-gemma-data
+- Pagina de resumen y descargas del autor: https://hf.tst.eu/model#unslopper-grpo-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

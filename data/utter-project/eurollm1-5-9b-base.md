@@ -2,89 +2,97 @@
 
 ## Resumen
 
-EuroLLM1.5-9B-Base es un modelo de lenguaje de gran tamano desarrollado por el proyecto utter-project, una iniciativa europea centrada en la construccion de modelos fundacionales multilingues con cobertura amplia de las lenguas oficiales de la Union Europea y otros idiomas de relevancia global. Con 9.152.319.488 parametros (aproximadamente 9,15 mil millones), se posiciona en la franja de modelos de clase 8-9B, un punto de equilibrio habitual entre capacidad y coste de inferencia.
+EuroLLM1.5-9B-Base es un modelo de lenguaje de tipo base (no instruido) desarrollado por el proyecto utter-project, con 9.152.319.488 parámetros (aproximadamente 9,15 mil millones) y arquitectura Llama compatible con la librería transformers. Se distribuye en formato safetensors bajo licencia Apache 2.0, con acceso restringido (gated) que requiere aceptar las condiciones en Hugging Face. Su principal valor diferencial es la cobertura lingüística: 35 idiomas, con especial énfasis en las lenguas oficiales de la Unión Europea y una selección de idiomas adicionales como chino, ruso, coreano, japonés, árabe e hindi.
 
-El modelo se distribuye como modelo base (no instruido ni alineado), lo que significa que esta pensado para servir como punto de partida para fine-tuning posterior, evaluacion de capacidades crudas o investigacion sobre representaciones multilingues. Su rasgo diferencial es la cobertura de 35 idiomas declarados en la model card, con enfasis en lenguas europeas de menor representacion en corpus como el gallego, el irlandes, el maltes, el esloveno o el estonio, ademas de incluir chino, ruso, coreano, japones, arabe e hindi.
+El modelo está pensado como base para tareas de generación de texto y como punto de partida para ajuste fino (fine-tuning) en aplicaciones multilingües europeas. Al ser un modelo base, no incorpora por defecto un modo de instrucciones ni un ajuste de alineación conversacional; su uso esperado es el preentrenamiento continuado o el ajuste supervisado para tareas concretas.
 
-La relevancia actual del modelo radica en la creacion de una alternativa con licencia Apache 2.0 y pesos abiertos para el desarrollo de aplicaciones multilingues en Europa, sin las restricciones de uso comercial de otras familias de modelos. El acceso al repositorio esta restringido (gated) y requiere aceptar las condiciones en Hugging Face antes de la descarga.
+Su relevancia actual radica en que cubre un hueco poco atendido: modelos de tamaño medio (9B) con soporte amplio de idiomas minoritarios europeos (gaélico, maltés, croata, esloveno, estonio, letón, lituano, etc.), algo que la mayoría de modelos generalistas no ofrecen con calidad razonable. La información pública disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es limitada; todo lo que no consta en los metadatos se indica como no disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama, segun el tag `llama`) |
-| Parametros totales | 9.152.319.488 (9,15B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos originales en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
+| Arquitectura | Transformer tipo Llama (según tag `llama` y formato `transformers`) |
+| Parámetros totales | 9.152.319.488 (≈ 9,15 B) |
+| Parámetros activos | no disponible (no hay indicios de MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; compatible con cuantización posterior a GGUF/AWQ/GPTQ mediante herramientas externas, no confirmado por el autor) |
 | Idiomas soportados | 35: en, de, es, fr, it, pt, pl, nl, tr, sv, cs, el, hu, ro, fi, uk, sl, sk, da, lt, lv, et, bg, no, ca, hr, ga, mt, gl, zh, ru, ko, ja, ar, hi |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); tamano del repo 18,3 GB |
+| Formato de pesos | safetensors |
+| Tamaño del repositorio | 18,3 GB |
+| Acceso | Restringido (gated), requiere aceptar condiciones en Hugging Face |
+| Librería | transformers |
+| Pipeline | text-generation |
+| Descargas / likes (metadatos) | 1.146 descargas, 7 likes |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo con el tag `llama`, lo que indica una arquitectura transformer decoder-only con las convenciones habituales de la familia Llama (atención causal, normalizacion RMSNorm, activaciones SwiGLU y embeddings rotatorios RoPE). El numero de parametros (9,15B) es coherente con variantes densas de esa familia, aunque no se especifica en la informacion disponible la configuracion exacta de capas, dimension oculta ni numero de cabezas de atencion.
+La información disponible indica únicamente que el modelo sigue una arquitectura de tipo Llama (tag `llama`) y se carga mediante `transformers`. No se han publicado en los metadatos detalles sobre número de capas, dimensiones de atención, mecanismo de atención (estándar, GQA, etc.), función de activación ni si emplea alguna innovación como decodificación especulativa o atención lineal. Tampoco consta el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF, DPO o ajuste por instrucciones. Dado que es un modelo etiquetado como `Base`, no se espera que incluya alineación conversacional.
 
-No se han publicado en la informacion proporcionada detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset, la mezcla de idiomas ni si se aplicaron fases de RLHF, DPO o SFT. Al tratarse de un modelo base, es esperable que no haya pasado por alineamiento instructivo, pero este extremo no se confirma en los datos disponibles. Tampoco se detallan innovaciones tecnicas especificas como decodificacion especulativa o variantes de atencion lineal.
+El dato más relevante del entrenamiento es la cobertura de 35 idiomas, lo que sugiere un corpus multilingüe con peso significativo de lenguas europeas, incluidas varias de baja representación (gaélico, maltés, croata, esloveno, estonio, letón, lituano, gallego, catalán). No consta información sobre tokenizador, vocabulario ni estrategia de balanceo lingüístico. Existe una referencia a un artículo arXiv (2602.05879) en los tags, que presumiblemente documenta el modelo, pero su contenido no está disponible en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en 35 idiomas, con especial cobertura de lenguas europeas de recursos limitados (ga, mt, gl, sl, sk, et, lv, lt, hr).
-- Capacidad de continuacion y completado de texto, propia de un modelo base sin instrucciones.
-- Razonamiento y conocimiento general derivados del preentrenamiento (sin garantia de alineamiento instructivo).
-- Generacion de codigo y matematicas: no confirmada explicitamente en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible (modelo base, sin entrenamiento instructivo declarado).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: si, con 35 idiomas declarados, incluyendo cruces entre lenguas europeas y asiaticas/arabe/hindi.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generación de texto autoregresiva en 35 idiomas, con énfasis en lenguas europeas.
+- Capacidad de razonamiento y generación de código: no confirmada explícitamente en la información disponible; al ser un modelo base de 9B, se espera un comportamiento razonable tras ajuste fino, pero no hay datos publicados.
+- Soporte de tool calling / function calling: no disponible (los modelos base no suelen incluir plantillas de herramientas; requeriría ajuste).
+- Soporte de agentes y razonamiento multi-paso: no disponible por defecto; depende de ajuste posterior.
+- Capacidades multilingües: sí, 35 idiomas declarados en los metadatos.
+- Modo de pensamiento (thinking mode): no disponible.
+- Visión, audio u otras modalidades: no disponible; el pipeline es únicamente `text-generation`.
+- Compatibilidad con text-generation-inference y endpoints compatibles (según tags).
 
 ## Casos de uso
 
-- Fine-tuning supervisado para tareas downstream en lenguas europeas de bajos recursos: el modelo sirve como base para SFT o LoRA en gallego, irlandes, maltes o esloveno, donde escasean modelos abiertos con cobertura nativa.
-- Traduccion automatica multilingue: al cubrir 35 idiomas, puede adaptarse mediante fine-tuning para pares de traduccion dentro de la UE, incluyendo lenguas con poca representacion en corpus publicos.
-- Investigacion sobre representaciones multilingues: util para estudiar transferencia entre lenguas, alineamiento de espacios de embedding o sesgos linguisticos en modelos de escala 9B.
-- Generacion de texto para dominios especializados: partiendo del modelo base, se puede ajustar con corpus juridicos, administrativos o cientificos en varios idiomas para tareas de redaccion asistida.
-- Base para modelos instructivos: el modelo puede servir de punto de partida para pipelines de alineamiento (SFT + DPO) que produzcan variantes instructivas con licencia Apache 2.0.
-- Evaluacion comparativa de modelos abiertos: util como referencia de la familia 9B densa en benchmarks multilingues, dado su tamano manejable y licencia permisiva.
-- Despliegue en infraestructura europea: la licencia Apache 2.0 facilita el uso en entornos con requisitos de soberania de datos y sin restricciones comerciales.
+- Ajuste fino para atención al cliente multilingüe en la UE: al cubrir 35 idiomas, incluidos varios minoritarios, el modelo puede ajustarse con datos propios para dar soporte en catalán, gallego, esloveno o estonio sin depender de traducciones intermedias. El tamaño de 9B permite desplegarlo en una GPU de 24 GB con cuantización.
+- Traducción automática entre lenguas europeas: el modelo base puede utilizarse como punto de partida para ajuste supervisado en pares de idiomas poco cubiertos (por ejemplo, maltés-croata o gaélico-inglés), donde los modelos generalistas rinden peor.
+- Generación de contenido editorial en lenguas regionales: redacción asistida y resumen de documentos en catalán, gallego, esloveno, letón o lituano, aprovechando que el modelo ha visto corpus en esos idiomas durante el preentrenamiento.
+- Preentrenamiento continuado en dominios especializados: al ser un modelo base con licencia Apache 2.0, se puede continuar el preentrenamiento con corpus legales, sanitarios o administrativos europeos y después ajustar para tareas concretas.
+- Investigación en lingüística computacional: evaluación de representaciones multilingües, estudios de transferencia entre lenguas emparentadas (eslavas, bálticas, románicas) y análisis de sesgos por idioma.
+- Clasificación y etiquetado de texto multilingüe: añadiendo una cabeza de clasificación sobre las representaciones del modelo, útil para moderación de contenido o enrutamiento de tickets en centros de soporte que operan en varios países europeos.
+- Generación aumentada por recuperación (RAG) en bases documentales multilingües: el modelo puede integrarse en pipelines RAG para responder preguntas sobre documentación europea, siempre que se ajuste o se le aplique una plantilla de instrucciones adecuada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. Los metadatos de Hugging Face no incluyen tablas de MMLU, HumanEval, GSM8K ni evaluaciones multilingües comparativas, y el artículo arXiv referenciado (2602.05879) no está accesible en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 18-19 GB solo para pesos, mas overhead de activaciones y cache KV (tipicamente 20-24 GB en total segun longitud de contexto).
-- VRAM estimada en cuantizacion 8 bits: alrededor de 9-10 GB para pesos.
-- VRAM estimada en cuantizacion 4 bits: alrededor de 5-6 GB para pesos, con perdida de calidad no cuantificada en la informacion disponible.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para fp16 sin cuantizar; RTX 4090 (24 GB) suficiente para fp16 ajustado o 8 bits; RTX 3090/4080 con cuantizacion 4-8 bits.
-- Cabe en GPU de consumo: si, con cuantizacion (RTX 3090, 4080, 4090), y en fp16 en GPUs de 24 GB con contexto moderado.
-- Opciones de despliegue: transformers, text-generation-inference (TGI, segun tags), vLLM, llama.cpp y Ollama (previa conversion a GGUF, no confirmada en el repo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 18,3 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica se recomienda al menos 24 GB para contexto moderado.
+- VRAM estimada con cuantización de 8 bits: alrededor de 9-10 GB de pesos, apto para GPUs de 16 GB.
+- VRAM estimada con cuantización de 4 bits (GGUF Q4): alrededor de 5-6 GB de pesos, apto para GPUs consumer de 8 GB o superiores.
+- GPU recomendadas: A100 40/80 GB, H100 para despliegue en producción con alto throughput; RTX 4090 (24 GB) para FP16 con contexto limitado o cuantización 8 bits; RTX 3090 (24 GB) equivalente; RTX 4080/4070 Ti (16 GB) con cuantización 8 bits; RTX 3060 12 GB o RTX 4060 Ti 16 GB con cuantización 4 bits.
+- Cabe en GPU consumer: sí, con cuantización de 4 u 8 bits; en FP16 completo requiere 24 GB o más.
+- Opciones de despliegue: transformers (nativo), text-generation-inference (según tags), vLLM y llama.cpp/Ollama mediante conversión a GGUF (no confirmado por el autor, pero estándar para arquitecturas Llama).
+- Latencia y throughput estimados: no disponible; no hay datos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Acceso |
 |---|---|---|---|---|---|
-| EuroLLM1.5-9B-Base | 9,15B | No disponible | 35 | Apache 2.0 | Gated en HF |
-| Llama 3.1 8B Base | 8B | 128K (declarado) | Principalmente ingles y multilingue limitado | Llama 3.1 Community License | Abierto con condiciones |
-| Mistral 7B Base | 7,3B | 32K (segun version) | Multilingue (mayor peso en ingles/frances) | Apache 2.0 | Abierto |
-| Gemma 2 9B Base | 9B | 8K | Multilingue | Gemma Terms of Use | Abierto con condiciones |
+| EuroLLM1.5-9B-Base | 9,15 B | no disponible | 35 (énfasis UE) | Apache 2.0 | Gated en HF |
+| Llama 3.1 8B Base | 8 B | 128 K (según documentación pública de Meta) | ~8 principales | Llama Community License | Abierto con condiciones |
+| Mistral 7B Base | 7,3 B | 32 K (según documentación pública de Mistral) | principalmente inglés | Apache 2.0 | Abierto |
+| Gemma 2 9B Base | 9,2 B | 8 K (según documentación pública de Google) | multilingüe amplio | Gemma Terms of Use | Abierto con condiciones |
 
-La comparativa se limita a datos publicos de cada familia; no se dispone de resultados de benchmarks de EuroLLM1.5-9B-Base para contrastar rendimiento real frente a estas alternativas.
+La ventaja diferencial de EuroLLM1.5-9B-Base frente a estos modelos es la cobertura explícita de 35 idiomas con foco en lenguas europeas minoritarias y una licencia Apache 2.0 sin restricciones de uso comercial. La desventaja es la ausencia de datos públicos de benchmarks y de longitud de contexto declarada, lo que dificulta la comparación cuantitativa. Los datos de contexto de los modelos comparables provienen de documentación pública general y no de la información proporcionada en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin alineamiento instructivo: no esta disenado para seguir instrucciones ni para conversacion directa sin fine-tuning previo.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; sin RLHF no hay mitigacion especifica.
-- Sesgos potenciales derivados de los corpus de entrenamiento, cuya composicion no se detalla en la informacion disponible; cabe esperar sesgos linguisticos y culturales segun la sobrerrepresentacion de ciertos idiomas.
-- Longitud de contexto no documentada: limita la planificacion de aplicaciones con ventanas largas.
-- Idiomas de bajos recursos: aunque declarados, la calidad efectiva por idioma no esta cuantificada.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, lo que anade friccion a pipelines automatizados.
-- Licencia Apache 2.0 permisiva para uso comercial, pero conviene revisar las condiciones de acceso del repositorio por si anaden clausulas adicionales.
-- No se confirma soporte de tool calling, agentes ni modos de razonamiento extendido.
+- Modelo base: no está ajustado para seguir instrucciones ni para mantener conversaciones; usarlo directamente como chatbot produce resultados pobres. Requiere ajuste supervisado o plantillas de few-shot.
+- Ausencia de benchmarks publicados: no hay evidencia cuantitativa de rendimiento en MMLU, HumanEval, GSM8K ni evaluaciones multilingües, lo que dificulta la validación previa a producción.
+- Longitud de contexto no disponible: no se puede planificar el uso en tareas de contexto largo sin verificar experimentalmente el límite efectivo.
+- Riesgo de alucinación: inherente a los modelos base de 9B; sin alineación, la tendencia a generar contenido plausible pero incorrecto es mayor.
+- Sesgos: no hay documentación sobre sesgos por idioma o por género; los idiomas con menos datos en el corpus probablemente presenten peor calidad y mayor tasa de errores.
+- Idiomas minoritarios: aunque declarados, la calidad real en gaélico, maltés, croata o esloveno no está verificada con métricas públicas; conviene evaluar antes de desplegar.
+- Licencia Apache 2.0: permite uso comercial sin restricciones, pero el acceso está restringido (gated) en Hugging Face, por lo que es necesario aceptar las condiciones del repositorio.
+- Repositorio de 18,3 GB: la descarga y el almacenamiento requieren espacio y ancho de banda considerables.
+- Compatibilidad con cuantización: no está confirmada oficialmente por el autor; la conversión a GGUF o AWQ debe validarse antes de usar en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/utter-project/EuroLLM1.5-9B-Base
-- Paper referenciado en tags: arxiv:2602.05879 (no verificado en la informacion disponible)
+- Artículo arXiv referenciado en los tags: arxiv:2602.05879 (no se dispone de URL verificada en la información proporcionada)
+- Repositorio del proyecto utter-project: no disponible en la información proporcionada
+- Blog o demo oficial: no disponible en la información proporcionada

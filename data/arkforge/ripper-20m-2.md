@@ -2,48 +2,49 @@
 
 ## Resumen
 
-ArkForge/ripper-20m es un modelo publicado en Hugging Face por el usuario ArkForge bajo licencia Apache 2.0. Por el identificador y el tamaño declarado (20M, presumiblemente 20 millones de parámetros), se trata de un modelo de pequeño tamaño orientado a tareas ligeras de generación de texto o experimentación. La model card asociada está prácticamente vacía: solo contiene la declaración de licencia, sin descripción, arquitectura, datos de entrenamiento ni instrucciones de uso.
+ArkForge/ripper-20m es un modelo de ArkForge derivado mediante fine-tuning de microsoft/MiniLM-L12-H384-uncased, presentado en su model card con las etiquetas "encoder", "decision-model" y "custom-architecture". Con unos 20 millones de parametros implicados por el nombre del repositorio, se posiciona como un modelo pequeno orientado a tareas de codificacion y toma de decisiones, con soporte de cuantizacion q4 y f32 y ejecucion en CPU. El repositorio ocupa aproximadamente 0,1 GB.
 
-El modelo no cuenta con descargas ni likes en el momento de la consulta, y no tiene pipeline declarado, lo que impide clasificarlo automáticamente como text-generation, fill-mask u otra tarea. Tampoco se especifican idiomas soportados ni formato de pesos. Cualquier evaluación rigurosa requiere descargar los artefactos del repositorio y realizar pruebas empíricas.
+Su relevancia actual es limitada pero concreta: se trata de un encoder compacto, con licencia Apache 2.0, pensado para despliegue en entornos con recursos muy restringidos (CPU, dispositivos embebidos o servicios de baja latencia) donde un modelo de 20M de parametros puede ofrecer inferencia casi instantanea y un coste de memoria minimo. El acceso al repositorio esta restringido (gated) en Hugging Face y requiere aceptar condiciones, y el modelo no registra descargas ni likes en el momento de redactar esta ficha.
 
-Su relevancia actual es marginal: se trata de un checkpoint sin documentación ni validación comunitaria, útil únicamente como base para experimentación o como ejemplo de modelo mínimo. No debe considerarse para producción sin una evaluación propia previa.
+La informacion publica disponible es escasa: no se detallan la longitud de contexto, los idiomas soportados ni resultados de benchmarks, por lo que las secciones correspondientes se completan con "no disponible" cuando procede.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 20M (inferido del identificador; no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Encoder basado en transformer (fine-tuning de microsoft/MiniLM-L12-H384-uncased), etiquetado como "custom-architecture" |
+| Parametros totales | Aproximadamente 20M (segun el nombre del modelo); cifra exacta no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | q4 y f32 (segun tags del repositorio) |
+| Idiomas soportados | Ingles (tag "en"); resto no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | No disponible (tamano del repo: 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (transformer, MoE, SSM u otra), ni el número de tokens de entrenamiento, ni la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. El tamaño de 20M parámetros sugiere, por convención en la nomenclatura de modelos pequeños, un transformer de pocas capas y dimensión reducida, pero esto es una inferencia y no un dato confirmado por el autor.
+El modelo parte de microsoft/MiniLM-L12-H384-uncased, un transformer encoder de 12 capas y dimension oculta 384, disenado originalmente para tareas de representacion de texto y recuperacion de informacion. Sobre esa base, ArkForge ha realizado un fine-tuning que la model card etiqueta como "decision-model", lo que sugiere un ajuste orientado a clasificacion o toma de decisiones binarias o multiclase a partir de representaciones de texto. La etiqueta "custom-architecture" indica que el repositorio incorpora alguna modificacion o envoltorio propio respecto al modelo base, aunque no se documenta en detalle en la informacion disponible.
 
-Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido. Cualquier afirmación sobre el proceso de entrenamiento requeriría inspeccionar los archivos del repositorio o contactar con el autor.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset de fine-tuning, ni sobre el uso de tecnicas como RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). La presencia de cuantizacion q4 y f32 sugiere que el modelo esta pensado para inferencia en CPU con pesos de baja precision, lo que es coherente con su tamano reducido.
 
 ## Capacidades
 
-- Generación de texto: no confirmada; el pipeline no está declarado.
-- Razonamiento, código y matemáticas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
+- Codificacion de texto (encoder) para obtener representaciones vectoriales de secuencias.
+- Toma de decisiones o clasificacion, segun la etiqueta "decision-model" de la model card.
+- Ejecucion en CPU con cuantizacion q4 y f32.
+- Idiomas: ingles (tag "en"); no se documenta soporte multilingue.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Experimentación con modelos mínimos: por su tamaño reducido (20M), puede servir para probar pipelines de entrenamiento, tokenización o despliegue en entornos con recursos muy limitados, siempre que se valide primero su comportamiento real.
-- Pruebas de integración en CI/CD: útil como modelo de juguete para verificar que un pipeline de inferencia (carga de pesos, tokenizador, servidor) funciona de extremo a extremo antes de escalar a modelos mayores.
-- Docencia y prototipado rápido: adecuado para demostrar conceptos de inferencia y fine-tuning en entornos académicos donde el coste computacional es una restricción.
-- Benchmarking de infraestructura: puede emplearse como carga ligera para medir latencia y throughput de frameworks de despliegue en hardware modesto.
-- Generación de texto de baja exigencia: si el modelo resulta funcional para text-generation, podría emplearse en tareas de relleno o clasificación simple, previa evaluación empírica.
-- Base para fine-tuning específico: al ser pequeño y tener licencia Apache 2.0, podría adaptarse a dominios concretos con datasets reducidos, aunque la falta de documentación sobre su entrenamiento original introduce incertidumbre.
+- Clasificacion de tickets de soporte en tiempo real: al ser un encoder de unos 20M de parametros, puede ejecutarse en CPU y clasificar mensajes entrantes por categoria o prioridad con latencia muy baja, integrándose en un backend sin GPU.
+- Filtrado de contenido en pipelines de datos: el modelo puede etiquetar documentos o fragmentos como relevantes o no relevantes antes de pasarlos a un modelo generativo mayor, reduciendo el coste computacional del pipeline.
+- Enrutamiento de consultas en un sistema RAG: como "decision-model", puede decidir si una consulta debe responderse con recuperacion documental o con generacion directa, actuando como clasificador ligero previo.
+- Deteccion de intencion en asistentes conversacionales: con cuantizacion q4 y ejecucion en CPU, es adecuado para desplegar en dispositivos con recursos limitados o en servicios edge donde no hay GPU disponible.
+- Moderacion previa en plataformas de contenido: su tamano permite procesar grandes volumenes de texto en paralelo en servidores CPU, actuando como primera capa de filtrado antes de modelos mas costosos.
+- Clasificacion de documentos en flujos de back-office: extraccion de etiquetas o categorias sobre formularios y correos en entornos empresariales donde el coste de infraestructura es una restriccion critica.
 
 ## Benchmarks y rendimiento
 
@@ -51,25 +52,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 20M parámetros, en FP16 ocuparía aproximadamente 40 MB de pesos; en FP32, unos 80 MB. Estas cifras son estimaciones basadas en el tamaño declarado y no en datos confirmados del repositorio.
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060, RTX 3060, RTX 4090) es más que suficiente; incluso CPU es viable.
-- Cabe en GPU consumer: sí, con amplio margen, asumiendo el tamaño de 20M parámetros.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM o TGI podrían emplearse si los pesos están en un formato compatible; el formato real no está documentado.
-- Latencia y throughput estimados: no disponibles; dependerían de la arquitectura y del hardware, pero por tamaño se esperarían latencias de milisegundos en GPU moderna.
+- VRAM estimada para inferencia: no requiere GPU; con aproximadamente 20M de parametros, en f32 ocupa del orden de 80 MB y en q4 del orden de 10-20 MB (estimacion basada en el tamano, no confirmada por la model card).
+- GPU recomendadas: no aplica; el modelo esta etiquetado para CPU.
+- Cabe en cualquier GPU consumer y en practicamente cualquier CPU moderna, incluidos dispositivos embebidos.
+- Opciones de despliegue: no se documentan frameworks concretos (vLLM, llama.cpp, Ollama, TGI); al ser un encoder pequeno, es compatible en principio con bibliotecas de inferencia estandar de transformers, aunque no se confirma en la informacion disponible.
+- Latencia y throughput estimados: no disponibles; por tamano, se espera latencia de milisegundos en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información suficiente sobre arquitectura, rendimiento ni contexto para establecer una comparación rigurosa con alternativas de la misma categoría. La falta de benchmarks y de documentación impide situar el modelo frente a otros de tamaño similar.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ArkForge/ripper-20m | ~20M | No disponible | Apache 2.0 | Gated en Hugging Face |
+| microsoft/MiniLM-L12-H384-uncased | ~33M | 512 tokens (modelo base estandar) | MIT | Publico en Hugging Face |
+| Modelos encoder pequenos tipo DistilBERT | ~66M | 512 tokens | Apache 2.0 | Publico en Hugging Face |
+
+La comparativa se limita al modelo base y a encoders pequenos de la misma familia; no se dispone de datos de rendimiento de ripper-20m que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Model card prácticamente vacía: no hay información sobre arquitectura, datos de entrenamiento ni evaluación, lo que impide conocer sus sesgos y comportamiento.
-- Riesgo de alucinación: desconocido, pero probable en modelos pequeños sin alineación documentada.
-- Limitaciones de contexto e idioma: no documentadas.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías sobre el modelo.
-- Sin validación comunitaria: cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso en producción.
-- No apto para producción sin evaluación propia: la ausencia de benchmarks y de documentación hace imprescindible validar el modelo antes de cualquier despliegue real.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede complicar su uso en pipelines automatizados.
+- Informacion muy escasa: no se documentan contexto maximo, dataset de entrenamiento, idiomas completos ni benchmarks, lo que dificulta evaluar su calidad antes de adoptarlo.
+- Sesgos conocidos: no disponibles; al derivar de MiniLM, hereda potencialmente los sesgos del corpus de entrenamiento original, no documentados aqui.
+- Riesgo de alucinacion: al ser un encoder orientado a clasificacion, no genera texto libre, por lo que el riesgo de alucinacion en el sentido generativo es bajo; sin embargo, puede producir clasificaciones erroneas con alta confianza.
+- Limitaciones de idioma: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; conviene revisar las condiciones adicionales del acceso gated.
+- Caveat para produccion: al no haber benchmarks ni documentacion de entrenamiento, se recomienda una evaluacion propia exhaustiva antes de desplegarlo en un sistema critico.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ArkForge/ripper-20m
+- Modelo base: https://huggingface.co/microsoft/MiniLM-L12-H384-uncased

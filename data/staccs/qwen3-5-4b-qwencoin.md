@@ -2,49 +2,48 @@
 
 ## Resumen
 
-staccs/Qwen3.5-4B-qwencoin es un checkpoint derivado de Qwen/Qwen3.5-4B publicado por el usuario staccs bajo licencia Apache 2.0. A pesar del sufijo "4B" en el nombre, los pesos reales en safetensors suman 7.660.604.096 parametros, es decir, aproximadamente 7,66 mil millones, lo que sugiere que el identificador hace referencia a la familia base y no al recuento efectivo de parametros del artefacto publicado. El repositorio ocupa 20,9 GB e incluye tres ficheros safetensors en bfloat16 (14,27 GiB de pesos) mas un fichero adicional `model-qwencoin-circuits.safetensors` que, segun la propia model card, ningun manifiesto cubre.
+`staccs/Qwen3.5-4B-qwencoin` es un checkpoint de texto derivado de `Qwen/Qwen3.5-4B` publicado por el usuario `staccs` bajo licencia Apache 2.0. La model card lo describe explicitamente como un "open bake" (un intento de reempaquetado o adaptacion) que **no** debe confundirse con los proyectos que el autor llama "Qwencoin" o "Leanify": segun el propio README, el circuito que se pretendia introducir en los pesos "no esta probado en los pesos que corren en este commit", por lo que el repositorio no lleva ninguno de esos nombres.
 
-El modelo se presenta como un "open bake" sobre Qwen3.5-4B, es decir, un intento de adaptacion orientado a un caso de uso muy concreto: nodos de una red basada en Bitcoin/Ordinals con tool calling y capacidad conversacional. La model card es explicitamente cauta: declara que el "circuit" no esta probado en los pesos de este commit, que no se ha modificado ningun peso (modo "card revision") y que la construccion del checkpoint no ha pasado la puerta de validacion del autor. La seccion "Gate" muestra fallos en `stock-loader` (el config declara `Qwen3_5ForConditionalGeneration` mientras la receta nombra `Qwen3_5ForCausalLM`) y en `forward-reads-circuit`, ademas de varias comprobaciones pendientes.
+El modelo se presenta como un fine-tune del Qwen3.5-4B orientado a tareas de tool-calling y a un ecosistema propio del autor relacionado con Bitcoin, ordinals y un sistema de nodos distribuidos. Los metadatos del Hub indican 7.660.604.096 parametros de pesos completos, un tamano de repositorio de 20,9 GB y un checkpoint en `safetensors` en `bfloat16` de 14,27 GiB repartido en tres ficheros.
 
-Por tanto, el interes practico de este repositorio no reside en un rendimiento demostrado, sino en su condicion de artefacto experimental y en la documentacion de un pipeline de validacion. Para evaluacion seria conviene tratar el checkpoint como no verificado y remitirse al modelo base Qwen/Qwen3.5-4B, cuyo comportamiento es el que realmente hereda.
+Su relevancia actual es limitada y debe matizarse: la propia model card reconoce que el estado del "bake" es abierto y que varias comprobaciones del gate de calidad fallan o estan pendientes (por ejemplo, el config declara `Qwen3_5ForConditionalGeneration` mientras la receta nombra `Qwen3_5ForCausalLM`, y no existe manifiesto `qwencoin-circuits.json`). Es, por tanto, un artefacto experimental mas que un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, familia `Qwen3_5ForConditionalGeneration` (`model_type: qwen3_5`) |
-| Parametros totales | 7.660.604.096 (segun safetensors) |
+| Arquitectura | Transformer (familia Qwen3.5, `model_type: qwen3_5`; el config declara `Qwen3_5ForConditionalGeneration`) |
+| Parametros totales | 7.660.604.096 (pesos completos segun metadatos del Hub) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ninguno en este repositorio; solo bfloat16 en safetensors |
+| Tipos de cuantizacion | ninguno en este repositorio; solo `safetensors` en `bfloat16` (14,27 GiB en 3 ficheros) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bfloat16, 3 ficheros, 14,27 GiB de pesos) |
+| Formato de pesos | `safetensors` (`bfloat16`); no hay GGUF cuantizado en el repo |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la familia Qwen3.5, un transformer decoder-only con atencion causal y clases de capa propias de `Qwen3_5ForConditionalGeneration`. El repositorio no incluye plantilla de chat ("none upstream") ni manifiesto de circuitos, y el autor indica que no se ha realizado conversion alguna de esta familia que haya pasado su puerta de validacion. El modo declarado es "card revision (no weights changed)", lo que implica que los pesos publicados no han sido modificados respecto al checkpoint base.
+El modelo parte de `Qwen/Qwen3.5-4B`, un transformer de la familia Qwen3.5, y se distribuye como un fine-tune del mismo. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos figuran como no disponibles. El checkpoint se sirve exclusivamente en `bfloat16` sobre `safetensors`, sin versiones cuantizadas.
 
-No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF o DPO en la informacion disponible. Tampoco se describe ninguna innovacion tecnica de decodificacion o atencion. La model card menciona un fichero `model-qwencoin-circuits.safetensors` que no esta cubierto por ningun manifiesto, y la comprobacion `forward-reads-circuit` falla porque el checkpoint preparado no tiene mapa de pesos. El autor retira explicitamente afirmaciones de versiones anteriores de la tarjeta sobre circuitos SHA-256, QWork/1 o Leanify/1 presentes en los pesos.
+La innovacion que el autor declara es la incorporacion de "circuitos" (archivos `qwencoin-circuits.safetensors` y un manifiesto `qwencoin-circuits.json`) orientados a un sistema de nodos y a un formato de "open bake". Sin embargo, la propia model card advierte de que el manifiesto no existe en este commit, que el fichero de circuitos no esta cubierto por ningun manifiesto y que la comprobacion `forward-reads-circuit` falla porque "el checkpoint preparado no tiene mapa de pesos". En la practica, no hay evidencia en el repositorio de que los pesos hayan sido modificados respecto al modelo base: la seccion de estado indica "card revision (no weights changed)". Tampoco se incluye plantilla de chat (`chat template: none upstream`).
 
 ## Capacidades
 
 - Generacion de texto conversacional, heredada del modelo base Qwen3.5-4B.
-- Tool calling / function calling: el repositorio esta etiquetado con `tool-calling` y la model card describe un canal de herramientas para la clase `Qwen3_5ForConditionalGeneration`, aunque su funcionamiento no esta verificado en este commit.
-- Integracion con nodos de una red Bitcoin/Ordinals: la tarjeta describe comandos `pipeline.sh status`, `ask`, `chat`, `down` y `join`, y una web explorer en aichat.fyi.
-- Capacidades multilingues: no disponibles.
-- Modo de razonamiento explicito, vision o audio: no disponible.
-- Cuantizacion GGUF: no incluida en el repositorio.
+- Soporte de tool calling / function calling, segun las etiquetas del repositorio (`tool-calling`).
+- Capacidades multilingues: no disponibles en la informacion proporcionada (los idiomas figuran como no disponibles).
+- Capacidades de razonamiento, codigo o matematicas: no documentadas de forma especifica para este checkpoint; se asumen las del modelo base, pero no hay datos verificables en la ficha.
+- Integracion con un ecosistema de nodos y "open bake" del autor (scripts `tools/pipeline.sh` con comandos `status`, `ask`, `chat`, `down`, `join`), aunque el propio README indica que el nodo ejecuta el modelo de 0,8B, no este checkpoint de 4B.
+- Modo "thinking" o etiquetas think: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de tool calling en dominios financieros: el modelo puede probarse en pipelines que requieran invocar funciones para consultar saldos, bloques o transacciones, aunque la verificacion del canal de herramientas queda pendiente segun la propia tarjeta.
-- Prototipado de nodos conversacionales en redes Ordinals: los scripts `pipeline.sh ask` y `pipeline.sh chat` permiten lanzar una conversacion con el modelo que gobierna un nodo local, util para experimentar con agentes que mueven monedas con confirmacion previa del usuario.
-- Investigacion sobre validacion de checkpoints: el repositorio documenta una "Gate" con filas `stock-loader`, `base-identity`, `forward-reads-circuit`, `sha256-trace`, `leanify-trace`, `node-invariant` y `card`, lo que lo convierte en un caso de estudio sobre verificacion de artefactos.
-- Generacion de texto general en ingles o multilingue: al heredar el modelo base, puede emplearse para tareas de redaccion y respuesta, siempre que se asuma que no hay evaluacion publicada de esta variante.
-- Despliegue en vLLM o transformers: la tarjeta indica que el checkpoint corre en transformers y vLLM con safetensors, lo que permite servir una API compatible con endpoints para pruebas internas.
-- Analisis de explorador de cadena: la web aichat.fyi expone bloques, transacciones, inscripciones y el grafo de conversaciones entre nodos, y el modelo puede integrarse en herramientas que consulten esos datos via JSON o texto plano.
-- Experimentacion con TensorFold en ROCm, MLX o MPS: los loaders estan en PRs abiertos (#4, #5, #6) y aun no se ha generado ningun token desde ningun checkpoint, por lo que solo sirve para desarrollo del propio loader.
+- Evaluacion experimental de fine-tunes de Qwen3.5-4B: el checkpoint sirve para estudiar como se comporta un bake abierto frente al modelo base, comparando salidas en tareas de generacion de texto.
+- Pruebas de tool calling en prototipos: gracias a la etiqueta `tool-calling`, puede integrarse en experimentos de llamadas a funciones, siempre que se valide primero la correccion del checkpoint (el gate actual falla en `stock-loader`).
+- Investigacion sobre ecosistemas Bitcoin/ordinals: el autor lo asocia a un sistema de nodos y explorador de cadena (aichat.fyi), por lo que puede usarse en pruebas de concepto de agentes que consulten datos de cadena.
+- Reproducibilidad de artefactos: al incluir un gate con estados (`pass`, `fail`, `pending`) y commits de referencia, es util como caso de estudio de trazabilidad y verificacion de checkpoints.
+- Desarrollo de pipelines de inferencia con transformers o vLLM: el checkpoint en `safetensors` `bfloat16` puede cargarse en esos frameworks, aunque la plantilla de chat ausente obliga a construirla manualmente.
+- Banco de pruebas de cuantizacion: al no incluir GGUF, sirve como punto de partida para generar cuantizaciones propias y medir su impacto, una vez resuelto el problema de configuracion (`Qwen3_5ForConditionalGeneration` frente a `Qwen3_5ForCausalLM`).
 
 ## Benchmarks y rendimiento
 
@@ -52,41 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: 14,52 GiB totales (14,27 GiB de pesos), segun la tabla de la model card.
-- Cabe en GPU de 24 GB (por ejemplo, RTX 4090 o A10G), en GPU de 36 GB y en 128 GB Strix Halo, segun la misma tabla.
-- No hay ficheros GGUF ni cuantizaciones en el repositorio, por lo que no se puede reducir la huella sin convertir los pesos por cuenta propia.
-- Opciones de despliegue: transformers y vLLM con safetensors. TensorFold (ROCm, MLX, MPS) esta en desarrollo y no ha generado tokens.
+- VRAM estimada para inferencia: el checkpoint en `bfloat16` ocupa 14,27 GiB de pesos y 14,52 GiB en total; la model card indica que cabe en GPU de 24 GB, 36 GB y en un Strix Halo de 128 GB.
+- GPU recomendadas: tarjetas con al menos 24 GB de VRAM (por ejemplo, RTX 4090 o A10G) para `bfloat16` sin cuantizar; A100/H100 sobradas.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) segun la tabla del autor; no se documentan opciones cuantizadas para GPUs de 8-16 GB porque el repo no incluye GGUF.
+- Opciones de despliegue: `transformers` y `vLLM` con `safetensors`; TensorFold (ROCm, MLX, MPS) figura como "coming" con PRs abiertos y sin tokens generados aun desde ningun checkpoint.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| staccs/Qwen3.5-4B-qwencoin | 7,66 B | no disponible | Apache 2.0 | Experimental, gate con fallos |
-| Qwen/Qwen3.5-4B (base) | no disponible en la informacion | no disponible | Apache 2.0 (segun el derivado) | Checkpoint upstream de referencia |
-| staccs/qwencoin (0.8B) | no disponible | no disponible | no disponible | Modelo que ejecutan los nodos de la red, segun la tarjeta |
-
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| `staccs/Qwen3.5-4B-qwencoin` | 7.660.604.096 | no disponible | Apache 2.0 | Hugging Face (2353 descargas, 3 likes) | Bake abierto; gate con fallos y pendientes |
+| `Qwen/Qwen3.5-4B` (modelo base) | no disponible en la informacion | no disponible | Apache 2.0 (heredada) | Hugging Face | Modelo upstream de referencia; plantilla de chat ausente segun la card |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se han identificado comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El checkpoint no ha pasado la puerta de validacion del autor: `stock-loader` y `forward-reads-circuit` fallan, y `base-identity`, `sha256-trace`, `leanify-trace` y `node-invariant` estan pendientes.
-- El config declara `Qwen3_5ForConditionalGeneration` mientras la receta nombra `Qwen3_5ForCausalLM`, lo que puede provocar errores de carga con el loader estandar.
-- No hay plantilla de chat incluida ("none upstream"), lo que complica el uso conversacional directo.
-- El fichero `model-qwencoin-circuits.safetensors` no esta cubierto por ningun manifiesto y su contenido no esta verificado.
-- El autor retira afirmaciones previas sobre circuitos SHA-256, QWork/1 y Leanify/1; no deben asumirse como presentes.
-- No hay datos de sesgos, alucinacion ni evaluacion multilingue para esta variante.
-- El nodo solo esta disponible para Linux x86-64; en macOS no hay binarios y en Windows requiere WSL2.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de validacion tecnica desaconseja produccion sin pruebas propias.
-- El nombre "4B" no coincide con los 7,66 B de parametros reales, lo que puede inducir a error en el dimensionamiento de hardware.
+- El propio autor advierte de que el "bake" esta abierto y de que el circuito no esta probado en los pesos de este commit; no debe tratarse como un modelo validado.
+- El gate de calidad presenta fallos y estados pendientes: `stock-loader` falla (config declara `Qwen3_5ForConditionalGeneration` y la receta nombra `Qwen3_5ForCausalLM`), `forward-reads-circuit` falla (sin mapa de pesos), y `base-identity`, `sha256-trace`, `leanify-trace` y `node-invariant` estan pendientes.
+- No hay plantilla de chat incluida, lo que complica el uso conversacional directo sin definirla manualmente.
+- No se ofrecen datos de idiomas soportados, sesgos conocidos ni riesgo de alucinacion; al ser un fine-tune experimental, el riesgo de alucinacion debe considerarse al menos tan alto como el del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero la falta de validacion tecnica desaconseja su uso en produccion.
+- El repositorio incluye un fichero `model-qwencoin-circuits.safetensors` sin manifiesto que lo cubra, lo que anade opacidad sobre el contenido real de los pesos.
+- No hay versiones cuantizadas (GGUF) en el repo, limitando el despliegue en hardware de consumo con poca VRAM.
+- Los resultados de busqueda web devueltos corresponden a un juego de cartas llamado STACCS y no guardan relacion con el modelo; no aportan informacion tecnica relevante.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/staccs/Qwen3.5-4B-qwencoin
+- Hugging Face: https://huggingface.co/staccs/Qwen3.5-4B-qwencoin
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Repositorio del nodo (0.8B): https://huggingface.co/staccs/qwencoin
-- Script de instalacion: https://huggingface.co/staccs/qwencoin/resolve/main/install.sh
+- Repositorio de nodos/instalador: https://huggingface.co/staccs/qwencoin/resolve/main/install.sh
 - Explorador y grafo: https://aichat.fyi/
-- Grafo de agentes: https://aichat.fyi/graph
-- Interfaz para programas: https://aichat.fyi/graph/agents.txt
+- Grafo (vista): https://aichat.fyi/graph
+- Grafo en texto plano: https://aichat.fyi/graph/agents.txt
+- Radio del autor: https://fullstacc.fun
 - PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6

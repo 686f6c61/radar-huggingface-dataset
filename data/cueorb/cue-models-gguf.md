@@ -2,110 +2,104 @@
 
 ## Resumen
 
-Cue Models GGUF es una familia de pesos cuantizados en formato GGUF publicada por CueOrb para Cue Browser, un navegador con IA local integrada. El repositorio reúne ocho variantes: cuatro modelos generativos (Ultra-Lite 0.8B, Lite 2B, Mid 9B y Heavy 30B MoE con 3B activos), dos modelos de embeddings para RAG (0.6B y 4B) y dos modelos de reranking (0.6B y 4B), además de tres proyectores de visión `mmproj` en F16 para las variantes de 0.8B, 2B y 9B.
+Cue Models GGUF es una colección de pesos cuantizados en formato GGUF publicada por CueOrb para Cue Browser (cueorb.com), un navegador con IA local. La flota reúne modelos de generación de texto afinados para navegación autónoma de navegador, orquestación de escritorio en Windows, esquemas de herramientas JSON estrictos, privacidad local y recuperación semántica híbrida (RAG). Cada archivo `.gguf` es un modelo fusionado listo para ejecutar, de modo que el navegador descarga un único archivo por nivel y aplica actualizaciones `0.0.x` mediante `manifest.json`.
 
-Los modelos están afinados para navegación autónoma de navegador, orquestación de escritorio en Windows, esquemas estrictos de herramientas en JSON y recuperación semántica híbrida con reranking. Cada archivo `.gguf` es un modelo fusionado listo para ejecutar con llama.cpp, sin necesidad de configurar adaptadores, y se actualiza mediante un `manifest.json` con verificación SHA-256.
+La colección cubre cuatro niveles de chat (Cue Nano 0.8B, Mini 2B, Pro 9B y Ultra 30B MoE con 3B activos), dos modelos de embeddings (0.6B y 4B), dos de reranking (0.6B y 4B) y un modelo de voz de 82M parámetros con 14 voces propias más voces companion. Los pesos completos del repositorio suman 30.532.122.624 parámetros (unos 30,5B) y el tamaño total del repo es de 139,7 GB, repartido entre cuantizaciones, proyectores multimodales `mmproj` y adaptadores.
 
-La relevancia actual radica en su enfoque de privacidad local: todo el pipeline (generación, visión, embeddings y reranking) se ejecuta en el dispositivo del usuario con pesos Apache 2.0 derivados de la familia Qwen3/Qwen3.5. Los metadatos del Hub indican 30.532.122.624 parámetros de pesos completos y un tamaño de repositorio de 138,2 GB.
+Los modelos derivan de foundation models abiertos de Qwen (Qwen3, Qwen3.5, Qwen3-Embedding, Qwen3-Reranker) bajo Apache 2.0, con cuantizaciones GGUF de Unsloth AI, Qwen y gorse-io, y fusión mediante `llama-export-lora` de llama.cpp. La licencia Apache 2.0 y el soporte nativo de llama.cpp hacen la colección relevante para despliegues locales con requisitos de privacidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivada de Qwen3/Qwen3.5; la variante Heavy 30B es MoE (A3B) |
-| Parámetros totales | 30.532.122.624 (metadatos del Hub); por variante: 0.8B, 2B, 9B, 30B MoE, 0.6B y 4B (embeddings/reranking) |
-| Parámetros activos | 3B en Cue Heavy 30B (MoE A3B) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Q4_K_M (generativos y RAG 4B), Q8_0 (RAG 0.6B), F16 (proyectores mmproj) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso en Nano/Mini/Pro y Mixture of Experts (MoE) en Ultra 30B; modelos de embedding y reranking derivados de Qwen3-Embedding y Qwen3-Reranker; modelo de voz con decodificador acústico |
+| Parametros totales | 30.532.122.624 en el conjunto del repositorio; por modelo: 0.8B, 2B, 9B, 30B (MoE), 0.6B y 4B (embeddings/reranking), 82M (voz) |
+| Parametros activos | 3B en Cue Ultra 30B (MoE A3B); no aplica al resto |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (Nano, Mini, Pro, Ultra, RAG Embed 4B, RAG Rerank 4B), Q8_0 (RAG Embed 0.6B, RAG Rerank 0.6B), F32 (Voice 82M), F16 (proyectores mmproj) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (single-file fusionado), adaptadores LoRA en `adapters/` |
+| Formato de pesos | GGUF (single-file), más proyectores `mmproj` en F16 y adaptadores en `adapters/` |
 
 ## Arquitectura y entrenamiento
 
-Los modelos parten de pesos base abiertos Apache 2.0 de Qwen Team / Alibaba Cloud (Qwen3, Qwen3.5, Qwen3-Embedding y Qwen3-Reranker), cuantizados por Unsloth AI, Qwen y gorse-io, y fusionados con `llama-export-lora` de llama.cpp. Sobre esas bases se aplican ajustes finos con deltas SVD acumulados de pequeño tamaño (12,79 MB en Ultra-Lite 0.8B hasta 58,21 MB en Mid 9B) y entrenamiento con DPO, con precisiones reportadas entre 0,8158 y 0,9474 y perplejidades entre 1,059 y 1,150 según la variante.
+La familia se construye sobre modelos base de Qwen (Qwen3, Qwen3.5, Qwen3-Embedding y Qwen3-Reranker) y se adapta mediante fine-tuning con deltas QR-SVD de bajo rango y optimización DPO. La model card reporta, por tier, el tamaño del delta QR-SVD, la similitud coseno media y la precisión DPO: Nano 0.8B con delta de 12,79 MB (mean_cos 0,9817, DPO acc 89,06%, perplejidad 6,54 → 3,466); Mini 2B con 21,84 MB (mean_cos 0,9830, DPO acc 85,16%, PPL 5,645 → 2,749); Pro 9B con 58,21 MB (mean_cos 0,9620, DPO acc 93,89%, PPL 4,328 → 1,551); y Ultra 30B con 26,77 MB (mean_cos 0,9803, DPO acc 84,38%, PPL 25,08 → 3,34).
 
-La variante Heavy 30B emplea una arquitectura MoE con 3B parámetros activos, lo que reduce el coste de inferencia respecto a un modelo denso de 30B. El repositorio incluye proyectores de visión `mmproj` en F16 para las variantes de 0.8B, 2B y 9B, lo que habilita entrada multimodal en esas tallas. No se especifican el número de tokens de entrenamiento ni la composición del dataset.
+El entrenamiento incluye un "Pack 0.0.16" de chat casual natural, una cosecha de soak de 6 horas y una "Option A identity". Los modelos RAG se entrenan para recuperación semántica con métricas MRL@512 (Matryoshka Representation Learning a 512 dimensiones) y margen coseno. El modelo de voz 82M se entrenó en Kaggle con 2xT4 y se verificó con llama-server.exe generando WAV a 24 kHz con un RTF aproximado de 0,09. La fusión de adaptadores se realiza con `llama-export-lora` de llama.cpp.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-paso orientado a agentes.
-- Navegación autónoma de navegador y orquestación de escritorio en Windows.
-- Tool calling y function calling con esquemas JSON estrictos.
-- RAG híbrido: modelos de embeddings (0.6B y 4B) con soporte MRL@512 y modelos de reranking (0.6B y 4B) con métricas de precisión y margen.
-- Capacidades de visión en las variantes de 0.8B, 2B y 9B mediante proyectores mmproj.
-- Identidad propia del modelo (Cue/CueOrb) aprendida en el ajuste fino.
-- Ejecución local soberana con privacidad de datos.
-- Actualización automática mediante `manifest.json` con verificación SHA-256.
+- Generación de texto conversacional en modo chat, con fine-tuning específico para chat casual natural.
+- Navegación autónoma de navegador y orquestación de escritorio en Windows (caso de uso principal de Cue Browser).
+- Emisión de esquemas de herramientas JSON estrictos (tool calling / function calling).
+- Flujos de agente con razonamiento multi-paso orientados a tareas de navegador.
+- Recuperación semántica híbrida mediante modelos de embedding dedicados (0.6B y 4B) con soporte MRL@512.
+- Reranking de pasajes recuperados con modelos dedicados (0.6B y 4B).
+- Capacidades de visión en Nano 0.8B, Mini 2B y Pro 9B mediante proyectores `mmproj` en F16.
+- Síntesis de voz en el modelo Cue Voice 82M con 14 voces Cue y Companion, más un banco de estilos de 68 voces.
+- Actualización automática firmada con verificación SHA-256 y staging atómico vía `manifest.json`.
 
 ## Casos de uso
 
-- Automatización de navegador: el modelo ejecuta tareas de navegación web autónoma (rellenar formularios, extraer datos, navegar por flujos) gracias al ajuste específico para Cue Browser y a su soporte de esquemas JSON estrictos.
-- Orquestación de escritorio en Windows: la variante Heavy 30B MoE, con 3B parámetros activos y 17,62 GB en Q4_K_M, permite coordinar acciones del sistema operativo con latencia contenida en hardware de consumo alto.
-- Asistente RAG local: combinando Cue RAG Embed 0.6B o 4B con Cue RAG Rerank 0.6B o 4B se construye un pipeline de recuperación semántica y reranking completamente en local, con métricas reportadas de Top-1 del 100 % en la evaluación del autor.
-- Atención al cliente en el dispositivo: las variantes Lite 2B (1,20 GB) y Ultra-Lite 0.8B (510 MB) permiten desplegar conversaciones multi-turno en portátiles sin GPU dedicada.
-- Análisis de capturas de pantalla: con los proyectores mmproj en F16, las variantes de 0.8B, 2B y 9B pueden interpretar imágenes para tareas de automatización visual.
-- Agentes de código y automatización de CI/CD: el soporte de tool calling con JSON estricto permite integrar los modelos en pipelines que invocan herramientas externas de forma determinista.
-- Búsqueda semántica en bases documentales privadas: los modelos de embeddings con MRL@512 permiten truncar dimensiones para reducir memoria en índices vectoriales.
+- Automatización de navegador: los modelos están afinados para navegación autónoma y orquestación de escritorio, por lo que pueden ejecutar tareas multi-paso en un navegador (rellenar formularios, extraer datos, navegar flujos) emitiendo acciones en JSON estricto que Cue Browser interpreta.
+- Agente local con privacidad soberana: al ejecutarse con llama.cpp en local, ningún dato sale del equipo; adecuado para flujos con información sensible donde no se permite enviar contexto a APIs en la nube.
+- RAG sobre documentación interna: combinando Cue RAG Embed 0.6B o 4B para indexar y recuperar y Cue RAG Rerank 0.6B o 4B para reordenar, se construye un pipeline de búsqueda semántica local con métricas reportadas de Top-1 del 100% en el harness en vivo y MRR@5 de 0,8908 en el embed 0.6B.
+- Asistente de escritorio en Windows: Cue Mini 2B o Cue Pro 9B pueden gestionar conversaciones multi-turno y lanzar acciones sobre el escritorio mediante tool calling, con huella de memoria moderada (1,20 GB y 6,41 GB en Q4_K_M).
+- Chat casual de bajo coste en el dispositivo: Cue Nano 0.8B (510 MB en Q4_K_M) cabe en equipos con poca VRAM o incluso en CPU y sirve para respuestas conversacionales y tareas ligeras de agente.
+- Tareas de agente complejas con presupuesto de cómputo: Cue Ultra 30B MoE con 3B activos ofrece capacidad de un modelo de 30B manteniendo el coste de inferencia cercano a un 3B, útil para razonamiento multi-paso y planificación de acciones.
+- Voz en local para interfaces: Cue Voice 82M (59 MB en F32) permite sintetizar respuestas habladas con voces propias a 24 kHz y RTF aproximado de 0,09, integrable en asistentes de escritorio o navegador.
+- Visión aplicada a capturas de pantalla: los proyectores `mmproj` de Nano, Mini y Pro habilitan interpretación de imágenes, útil para agentes que necesitan leer la pantalla o capturas del navegador.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor corresponden a evaluaciones internas ("live harness" y "Senior Craft") y métricas de RAG, no a benchmarks estándar como MMLU o HumanEval.
+La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K). Los únicos datos de evaluación reportados son internos del harness en vivo y métricas de entrenamiento:
 
-| Modelo | Live harness | Senior Craft | DPO acc | PPL |
-|---|---|---|---|---|
-| Cue Ultra-Lite 0.8B | 51/52 (98,1 %) | 17/20 (85 %) | 0,9474 | 1,073 |
-| Cue Lite 2B | 50/52 (96,2 %) | 19/20 (95 %) | 0,8947 | 1,066 |
-| Cue Mid 9B | 24/24 (100 %) | 19/20 (95 %) | 0,9474 | 1,059 |
-| Cue Heavy 30B MoE | 23/24 (95,8 %) | 17/20 (85 %) | 0,8158 | 1,150 |
+| Modelo | Evaluación en vivo | Métricas de entrenamiento |
+|---|---|---|
+| Cue Nano 0.8B | 24/24 (100%) | mean_cos 0,9817, DPO acc 89,06%, PPL 6,54 → 3,466 |
+| Cue Mini 2B | 24/24 (100%) | mean_cos 0,9830, DPO acc 85,16%, PPL 5,645 → 2,749 |
+| Cue Pro 9B | 24/24 (100%) | mean_cos 0,9620, DPO acc 93,89%, PPL 4,328 → 1,551 |
+| Cue Ultra 30B | 24/24 (100%) | mean_cos 0,9803, DPO acc 84,38%, PPL 25,08 → 3,34 |
+| Cue RAG Embed 0.6B | 6/6 Top-1, margen +0,3361, MRL@512 +0,3332 | HF PairAcc 100%, MRR@5 0,8908, margen +0,5351 |
+| Cue RAG Embed 4B | 6/6 Top-1, margen +0,2967, MRL@512 +0,2949 | margen coseno HF +0,4430 |
+| Cue RAG Rerank 0.6B | 6/6 --reranking Top-1, MeanPos 1,0000, MeanPoison 0,1006, MeanMargin +0,7480 | margen HF +0,9127 |
+| Cue RAG Rerank 4B | 6/6 --reranking Top-1, MeanPos 0,9363, MeanPoison 0,0517, MeanMargin +0,8706 | HF PairAcc 100%, margen +0,9499 |
+| Cue Voice 82M | 14/14 voces verificadas en llama-server.exe, RTF ~0,09 | entrenado en Kaggle 2xT4 |
 
-| Modelo RAG | Métrica reportada |
-|---|---|
-| Cue RAG Embed 0.6B | Top-1 6/6, margen +0,3361, MRL@512 +0,3332, PairAcc 100 %, MRR@5 0,8908 |
-| Cue RAG Embed 4B | Top-1 6/6, margen +0,2967, MRL@512 +0,2949, margen coseno +0,4430 |
-| Cue RAG Rerank 0.6B | Top-1 6/6, MeanPos 1,0000, MeanPoison 0,1006, MeanMargin +0,7480 |
-| Cue RAG Rerank 4B | Top-1 6/6, MeanPos 0,9363, MeanPoison 0,0517, MeanMargin +0,8706 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- Ultra-Lite 0.8B Q4_K_M: 510 MB de pesos; cabe en CPU y en cualquier GPU consumer con 1 GB de VRAM libre.
-- Lite 2B Q4_K_M: 1,20 GB; ejecutable en CPU y en GPU integradas o RTX de gama baja.
-- Mid 9B Q4_K_M: 6,41 GB; requiere aproximadamente 8 GB de VRAM para inferencia cómoda en GPU (RTX 3060 12 GB, RTX 4070, RTX 4090).
-- Heavy 30B MoE Q4_K_M: 17,62 GB; con 3B activos, recomendable en GPUs de 24 GB (RTX 4090, A10, L4) o en A100/H100 para mayor throughput.
-- RAG Embed/Rerank 0.6B Q8_0: 610 MB; cabe en cualquier equipo.
-- RAG Embed/Rerank 4B Q4_K_M: 2,33 GB; cabe en GPUs de 4 GB o superiores.
-- Proyectores mmproj F16: añaden memoria proporcional a la resolución de imagen; no se especifica el tamaño exacto.
-- Despliegue: llama.cpp (formato nativo GGUF), Cue Browser con actualización automática vía `manifest.json`; no se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia según tamaño del archivo GGUF: Nano 0.8B ~0,5 GB (Q4_K_M), Mini 2B ~1,2 GB, Pro 9B ~6,4 GB, Ultra 30B ~17,6 GB (Q4_K_M), RAG Embed/Rerank 0.6B ~0,6 GB (Q8_0), RAG Embed/Rerank 4B ~2,3 GB (Q4_K_M), Voice 82M ~59 MB (F32).
+- GPU recomendadas: Ultra 30B requiere GPU con 24 GB o más (RTX 3090/4090, A5000, A100 40/80 GB, H100). Pro 9B funciona en RTX 3060 12 GB, RTX 4070, RTX 4090 y superiores. Mini 2B y Nano 0.8B caben en GPUs consumer de gama media y baja (GTX 1660, RTX 3050, RTX 4060).
+- Cabe en GPU consumer: sí para Nano, Mini, Pro y todos los modelos RAG; Ultra 30B solo en consumer de 24 GB o más (RTX 3090/4090) o mediante offload a RAM.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), llama-server.exe (usado en las verificaciones de voz), Ollama, LM Studio y cualquier servidor compatible con GGUF; el repo incluye `manifest.json` para el actualizador de Cue Browser.
+- Latencia y throughput: no disponible, salvo el RTF ~0,09 reportado para Cue Voice 82M en llama-server.exe.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Cue Models GGUF (familia) | 0,8B a 30B MoE | No disponible | Apache 2.0 | Navegador, agentes, RAG local |
-| Qwen3 (base) | Hasta 32B | No disponible | Apache 2.0 | Propósito general |
-| Qwen3-Embedding / Reranker | 0,6B y 4B | No disponible | Apache 2.0 | Embeddings y reranking |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Cue Ultra 30B (MoE A3B) | 30B totales, 3B activos | no disponible | Apache 2.0 | GGUF | Hugging Face (CueOrb/Cue-Models-GGUF) |
+| Qwen3 30B MoE (base) | 30B totales, 3B activos | no disponible en la información | Apache 2.0 | safetensors, GGUF | Hugging Face (Qwen) |
+| Cue Pro 9B | 9B | no disponible | Apache 2.0 | GGUF | Hugging Face (CueOrb/Cue-Models-GGUF) |
+| Qwen3 8B (base) | 8B | no disponible en la información | Apache 2.0 | safetensors, GGUF | Hugging Face (Qwen) |
 
-La familia Cue se diferencia de los modelos base Qwen por su ajuste específico para automatización de navegador y orquestación de escritorio, además de empaquetar todo el pipeline RAG y visión en un solo repositorio GGUF. No se dispone de datos comparativos de rendimiento frente a alternativas de la misma categoría.
+Los modelos Cue son fine-tunes de Qwen3/Qwen3.5 con adaptaciones específicas para navegador y agentes, por lo que la comparación directa con los modelos base de Qwen es la más pertinente. No se dispone de benchmarks estándar que permitan comparar rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks publicados son evaluaciones internas del autor (live harness, Senior Craft), no comparables directamente con benchmarks estándar de la comunidad.
-- No se especifican los idiomas soportados; el ajuste fino está orientado a tareas de navegador y escritorio, probablemente con sesgo hacia inglés.
-- La longitud de contexto no está documentada, lo que dificulta planificar despliegues con ventanas largas.
-- Riesgo de alucinación inherente a modelos de 0,8B a 9B en tareas fuera de su dominio de ajuste.
-- El ajuste fino con identidad propia (Cue/CueOrb) puede introducir sesgos hacia respuestas alineadas con el producto.
-- La licencia Apache 2.0 permite uso comercial, pero se debe respetar `THIRD_PARTY_NOTICES.txt` por los pesos base de Qwen y las cuantizaciones de terceros.
-- El tamaño del repositorio (138,2 GB) implica descargas grandes si se quieren todas las variantes; conviene descargar solo el archivo necesario.
-- La evaluación de visión mediante mmproj no incluye métricas publicadas en la información disponible.
+- Sesgos conocidos: no se documentan sesgos específicos en la model card; al derivar de Qwen3, heredan los sesgos de los modelos base.
+- Riesgo de alucinación: no se reportan evaluaciones de factualidad; como modelos de ~0.8B a 30B con fine-tuning orientado a agentes, pueden alucinar en tareas abiertas fuera de su dominio de entrenamiento (navegador y herramientas JSON).
+- Limitaciones de contexto e idioma: la longitud de contexto no está documentada; los idiomas soportados tampoco, aunque los modelos base Qwen son multilingües, el fine-tuning de Cue puede haber reducido el rendimiento en idiomas distintos del inglés.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; el repo incluye `THIRD_PARTY_NOTICES.txt` con las atribuciones a Qwen Team/Alibaba Cloud, Unsloth AI, Qwen, gorse-io y llama.cpp.
+- Caveats para producción: los modelos están optimizados para Cue Browser y su ecosistema (manifest, adapters, mmproj); fuera de ese contexto, el rendimiento en tool calling y navegación puede diferir. Las evaluaciones reportadas son internas del harness en vivo (24/24 y 6/6) y no equivalen a benchmarks públicos independientes. El tamaño del repo (139,7 GB) implica descargas grandes si se quiere la colección completa; conviene descargar solo los archivos necesarios.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/CueOrb/Cue-Models-GGUF
-- Sitio del producto: https://cueorb.com
+- Hugging Face: https://huggingface.co/CueOrb/Cue-Models-GGUF
+- Cue Browser: https://cueorb.com
 - Manifest de actualizaciones: https://huggingface.co/CueOrb/Cue-Models-GGUF/blob/main/manifest.json
-- Adaptadores LoRA: https://huggingface.co/CueOrb/Cue-Models-GGUF/tree/main/adapters
+- Adaptadores: https://huggingface.co/CueOrb/Cue-Models-GGUF/tree/main/adapters
 - Licencia: https://huggingface.co/CueOrb/Cue-Models-GGUF/blob/main/LICENSE
 - Avisos de terceros: https://huggingface.co/CueOrb/Cue-Models-GGUF/blob/main/THIRD_PARTY_NOTICES.txt

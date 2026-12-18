@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "BlackRiverAI/DeepRiver-Flash-Server",
+  "slug": "blackriverai-deepriver-flash-server",
+  "author": "BlackRiverAI",
+  "url": "https://huggingface.co/BlackRiverAI/DeepRiver-Flash-Server",
+  "created_at": "2026-12-17T23:01:42.000Z",
+  "updated_at": "2026-12-18T02:10:41.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "deepriver-flash-server",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "deepriver-flash-server",
+    "blackriver",
+    "inference-engine",
+    "inference-server",
+    "rocm",
+    "hip",
+    "amd",
+    "strix-halo",
+    "gfx1151",
+    "deepseek",
+    "deepseek-v4.1",
+    "deepseek-v4.1-flash-1214",
+    "gguf",
+    "mixture-of-experts",
+    "expert-streaming",
+    "speculative-decoding",
+    "dspark",
+    "lora",
+    "long-context",
+    "text-generation",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 15052319,
+  "storage_human": "15 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "BlackRiver AI | Intelligence, Made Operational",
+      "url": "http://go/v1/AfRv2IEa2Zp3ayRqYAH9VFCC7gSQnK-9aE9ovPTFgqqlxdVgBe3cw7YaU7GQYv0DkxZTblS6ExMB25NH8UR9hll1yk_IrIzWuosW_VAn2HpzWXmTnOCeqHGKnEK7OgRigh_i6CIzcI393A3v9_1UyhxInlBEfVgIdWK1MRQgxvIjAER-9nFyaem9WzaA1QUyBg",
+      "snippet": "Two llama.cpp-ready derivatives of DeepSeek V4 Flash 0731, engineered through quantization-aware refusal-direction projection with audited Q8_0 tensor replacement."
+    }
+  ]
+}

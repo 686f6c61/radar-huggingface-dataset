@@ -2,104 +2,107 @@
 
 ## Resumen
 
-MiniMax-H3 Turbo Shrink es una colección de adaptadores LoRA de bajo rango publicada por MATLOWAI sobre el modelo base MiniMax-H3 (22B parámetros, pipeline text-to-video). Los adaptadores están diseñados para ComfyUI y comprimen drásticamente los LoRAs originales de destilación turbo de MiniMax-H3: por ejemplo, un LoRA de 1.866 MB se reduce a 3,94 MiB (477×), y el adaptador Pika Flex de 1.956 MB pasa a 21,4 MiB (91×). El repositorio ocupa 0,1 GB e incluye además guías de aceleración ("MiniJerkGuide v2", 4,0 MiB), técnicas de "DeTangle" y "DeRoPE", y utilidades para decodificación de vídeo sin artefactos de rejilla.
+`MATLOWAI/minimax-h3-turbo-shrink` es un repositorio de adaptadores LoRA (no un modelo base) publicado por MATLOWAI para la familia MiniMax-H3, un modelo de generación de vídeo e imagen de 22B parámetros. El repositorio recopila deltas LoRA podados y destilados que se aplican sobre los checkpoints upstream de MiniMax-H3 (vídeo 22B, Pika Flex y HyperFlow 14B) para acelerar la inferencia, reducir el tamaño de los adaptadores y mejorar la nitidez del resultado.
 
-El interés del proyecto radica en que permite ejecutar generación de vídeo de alta definición (1280×704, 768p) en tiempos de 55–70 segundos con un modelo de 22B, manteniendo el audio nativo del paso 1 y mejorando la nitidez entre un +15% y un +47% según el autor. La licencia es "other" y hereda las condiciones del modelo base y del adaptador original, por lo que su uso comercial depende de las licencias upstream de MiniMax-H3.
+La propuesta técnica del autor es el "pruning" de bloques tardíos: según la model card, seis de ocho LoRA Turbo de 1,87 GB presentan colapso a rango 1 (`PR = 1.00`) más allá del bloque 26, lo que permite recortar adaptadores de ~1,9 GB a unos pocos megabytes (por ejemplo, `ref2v_4s` de 1.866 MB a 3,94 MiB, una reducción de 477×) manteniendo el comportamiento. El repo ocupa 0,1 GB e incluye además utilidades de decodificación (`H3AntiBrickVAEDecode`) y guías de inferencia en ComfyUI.
+
+Es relevante porque aborda dos cuellos de botella prácticos de los modelos de vídeo de 22B: el coste de almacenamiento y carga de LoRA de gran tamaño y los artefactos de decodificación del `ViT3DDecoder` de MiniMax-H3. No obstante, la documentación es una model card promocional con métricas autoinformadas y sin benchmarks estándar publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre MiniMax-H3, modelo de difusión de vídeo de 22B parámetros |
-| Parametros totales | 22B (modelo base MiniMax-H3); los LoRA individuales van de ~463 KiB a 21,4 MiB |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 con "dynamic-hook mode" (mencionado en la model card); bf16 para los pesos del adaptador |
-| Idiomas soportados | no disponible |
-| Licencia | other (hereda la licencia del modelo base y del adaptador upstream) |
-| Formato de pesos | safetensors (inferido del tag LoRA y del tamaño del repo; no confirmado en la model card) |
+| Arquitectura | LoRA (adaptadores de bajo rango) sobre el modelo base MiniMax-H3; no se especifica la arquitectura del base (DiT/vídeo generativo según el pipeline `text-to-video`) |
+| Parametros totales | No disponible para el adaptador; el modelo base MiniMax-H3 se cita con 22B parámetros |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible de forma explícita; se menciona ejecución en modo `int8_convrot` con hooks dinámicos y pesos `bf16` en el checkpoint Pika |
+| Idiomas soportados | No disponible |
+| Licencia | `other` — `inherits-upstream-base-and-adapter-license` (hereda la licencia del modelo base y del adaptador upstream) |
+| Formato de pesos | No disponible de forma explícita; se citan ficheros LoRA en `bf16` y modo `int8` |
+| Tamano del repositorio | 0,1 GB |
+| Pipeline | `text-to-video` |
+| Libreria | `minimax-h3` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo completo, sino una familia de adaptadores LoRA y utilidades auxiliares para MiniMax-H3, un modelo de difusión de vídeo de 22B parámetros. Los LoRA se obtienen mediante poda de rango: el autor detecta que seis de ocho LoRAs turbo de 1,87 GB colapsan a rango 1 (PR = 1,00) a partir del bloque 26, con un pico de "AdaLN kick" en los bloques 43–44. Al podar el LoRA `ref2v_4s` a los bloques 28–49 con rango 1, el tamaño baja de 1.866 MB a 3,94 MiB (477× menor) y la inferencia es 1,66× más rápida en modo int8 con hooks dinámicos.
+El repositorio no contiene un modelo entrenado desde cero, sino un conjunto de adaptadores LoRA destilados y podados para MiniMax-H3. La model card describe un análisis de rango de los LoRA Turbo upstream: seis de ocho adaptadores de 1,87 GB alcanzan rango efectivo 1 (`PR = 1.00`) a partir del bloque 26, con un pico de "AdaLN kick" sin muestreo en los bloques 43–44. Sobre esa observación, el autor poda los bloques tardíos (por ejemplo, `B28–49` en `ref2v_4s`) y reduce el tamaño del adaptador en dos órdenes de magnitud.
 
-El repositorio también incluye componentes de "DeTangle" (un trío de LoRA de 463 KiB que, según el autor, transfiere zero-shot entre cuatro paradigmas de destilación: LightX2V, FastVideo VSA, FastH3 8s v2 y HyperFlow) y de "DeRoPE" (corrección de posición rotacional para vídeo HD 768p). Además, se aporta `H3AntiBrickVAEDecode`, un nodo de decodificación VAEDecode en float32 (~15 ms) que corrige la rejilla de unpatchify 16×16 del `ViT3DDecoder` de MiniMax-H3 (s16: 1,52 → 1,00), combinado con `MAIVideoOut crf=12`.
+El repo incluye varias familias de adaptadores: `MiniJerkGuide v2` (4,0 MiB, bloques 30+38+44, `strength=0.85`), el LoRA R1 `B28–49` (3,91 MiB), el adaptador Pika Flex R4 (21,4 MiB, frente a 1.956 MB del checkpoint completo) y un trío "Zero-Hook DeTangle" de 463 KiB que, según el autor, transfiere zero-shot entre cuatro paradigmas de destilación (LightX2V, FastVideo VSA, FastH3 8s v2 y HyperFlow 14B remapeado a 47 bloques). También se describe un decodificador VAE corregido (`H3AntiBrickVAEDecode`, ~15 ms en GPU float32) que corrige la rejilla de unpatchify `16×16` disjunta del `ViT3DDecoder` (`s16: 1.52 → 1.00`). No se detallan datos de entrenamiento, número de tokens, composición del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de vídeo text-to-video con el modelo base MiniMax-H3 (22B).
-- Aplicación de LoRA de destilación turbo para reducir pasos de muestreo (por ejemplo, 2 pasos en algunos adaptadores).
-- Etapa 2 LCM ligera (`K=3`, `hold=4` a 12 fps para anime; `hold=2` a 24 fps para fantasía live-action).
-- Audio nativo del paso 1 preservado sin modificar.
-- Reparación de extremidades mediante máscara binaria `H3AutoBurstInpaintMask` (86–91 s, según el autor).
-- Corrección de artefactos ("AntiBrick") y mejora de nitidez (+15% a +47% en 10 escenas HD no vistas).
-- Compatibilidad con ComfyUI mediante los nodos `ComfyUI-Dials`.
-- Capacidades de imagen: el repositorio menciona variantes para imagen 4MP y 9,44MP (Exp 36 y Exp 46B).
-- No se documentan capacidades de tool calling, agentes ni multilingüismo; el pipeline es text-to-video.
+- Generación de vídeo texto-a-vídeo sobre MiniMax-H3 (22B), con etapas de muestreo reducidas (5 pasos en los experimentos citados).
+- Aceleración de inferencia mediante LoRA destilados tipo Turbo y etapas LCM de 158 frames (`17×9+5`, `K=3`).
+- Generación de vídeo en HD nativa 1280×704 (768p) con `hold=4` a 12 fps para anime y `hold=2` a 24 fps para fantasía live-action.
+- Generación de imagen con MiniMax-H3 Image, con resultados citados a 4 MP y 9,44 MP (recortes 1:1).
+- Aplicación de "DeRoPE" temporal para desenfocar/des-smear en HD nativa (se cita +30,9% de mejora en burst un-smearing con Pika Flex).
+- Reparación de extremidades mediante máscara binaria `H3AutoBurstInpaintMask` (86–91 s, sin intervención humana).
+- Integración con ComfyUI a través del nodo/paquete `ComfyUI-Dials`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo de texto.
 
 ## Casos de uso
 
-- Generación rápida de vídeo HD en producción: con los LoRA turbo podados se pueden generar clips de 1280×704 en 55–70 segundos, lo que hace viable la iteración interactiva en flujos de creación de contenido.
-- Animación de estilo anime a 12 fps: la combinación `MiniJerkGuide v2` + LCM `hold=4` está optimizada para escenas de anime con bordes nítidos y sin "bricking".
-- Vídeo live-action fantástico a 24 fps: con `hold=2` se obtiene la tasa completa de 24 fps manteniendo el audio nativo del paso 1.
-- Post-procesado de vídeo generado: el nodo `H3AntiBrickVAEDecode` corrige los artefactos de rejilla del decodificador ViT3D, útil en pipelines que ya generan con MiniMax-H3 y quieren mejorar la calidad sin regenerar.
-- Reparación de extremidades en tomas generadas: `H3AutoBurstInpaintMask` permite enmascarar y regenerar zonas concretas (manos, brazos) en 86–91 s.
-- Evaluación comparativa de LoRA de destilación: los adaptadores podados permiten probar múltiples paradigmas (LightX2V, FastVideo VSA, FastH3, HyperFlow) con un único conjunto de pesos de 463 KiB.
-- Generación de imagen de alta resolución: las variantes de imagen 4MP y 9,44MP permiten generar stills de alta resolución dentro del mismo ecosistema MiniMax-H3.
+- Prototipado rápido de vídeo texto-a-vídeo en ComfyUI: aplicar los LoRA podados sobre MiniMax-H3 permite iterar en 55–70 s por clip en HD 1280×704, frente a los tiempos de un checkpoint Turbo completo de 1,87 GB.
+- Producción de anime a 12 fps: la combinación de `MiniJerkGuide v2` con la etapa LCM `hold=4` está orientada a clips de animación con contornos nítidos y sin "bricking" en la decodificación.
+- Vídeo live-action de fantasía a 24 fps: la configuración `hold=2` y los sigmas manuales `0.65, 0.571429, 0.333333, 0.0` buscan clips de 70 s con mayor nitidez.
+- Despliegue con restricciones de almacenamiento: al reducir adaptadores de ~1,9 GB a 3,9–21,4 MiB, el repo es adecuado para entornos donde el espacio en disco o el ancho de banda de carga de LoRA es limitado.
+- Reparación de artefactos en vídeo generado: `H3AntiBrickVAEDecode` y `H3AutoBurstInpaintMask` permiten corregir rejillas de decodificación y extremidades defectuosas en postproceso.
+- Generación de imagen de alta resolución: los adaptadores de MiniMax-H3 Image se citan para 4 MP y 9,44 MP, útil para flujos de imagen fija dentro del mismo pipeline.
+- Investigación sobre poda de LoRA: el análisis de colapso a rango 1 y la transferencia zero-shot del trío DeTangle entre paradigmas de destilación son material de estudio para quien investigue compresión de adaptadores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, VBench, etc.) en la información disponible. El autor reporta métricas internas cualitativas y cuantitativas parciales:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, FVD, VBench, etc.) en la información disponible. La model card solo aporta métricas internas autoinformadas:
 
-| Metrica | Valor reportado |
+| Metrica (autoinformada) | Valor |
 |---|---|
-| Compresion LoRA `ref2v_4s` (B28–49 R1) | 1.866 MB → 3,94 MiB (477×) |
-| Compresion Pika Flex R4 | 1.956 MB → 21,4 MiB (91×) |
-| Aceleracion en modo int8 dynamic-hook | 1,66× (ref2v), 1,44× (Pika Flex) |
+| Reduccion de tamano `ref2v_4s` `B28–49` R1 | 1.866 MB → 3,94 MiB (477×) |
+| Reduccion Pika Flex R4 | 1.956 MB → 21,4 MiB (91×) |
+| Aceleracion en modo `int8_convrot` con hooks dinamicos | 1,66× (`ref2v_4s`), 1,44× (Pika) |
 | Mejora de nitidez en 10 escenas HD no vistas | +15% a +47% |
-| Tiempo de generacion HD 1280×704 | 55–58 s (rapido) / 70 s (ultra-crisp) |
+| Tiempo por clip HD 1280×704 | 55–58 s (rapido) / 70 s (ultra-crisp) |
 | Reparacion de extremidades con mascara binaria | 86–91 s |
-| Correccion de rejilla ViT3D (s16) | 1,52 → 1,00 |
-| Transferencia zero-shot del trio DeTangle | 4 paradigmas de destilacion |
+| Correccion de rejilla VAE (`s16`) | 1,52 → 1,00 |
+| Mejora burst un-smearing con Pika Flex en 768p | +30,9% |
 
-Estos datos provienen exclusivamente de la model card del autor y no han sido verificados de forma independiente.
+Estos números proceden exclusivamente del autor y no están verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El modelo base MiniMax-H3 tiene 22B parámetros; en bf16 requeriría del orden de 44 GB solo para pesos, por lo que no cabe en GPU de consumo sin cuantización. El modo int8 mencionado en la model card reduciría el requisito aproximadamente a la mitad.
-- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño del modelo base (22B) y el pipeline de vídeo, se espera que requiera GPUs de datacenter (A100 80 GB, H100) o, como mínimo, GPUs de gama alta con 24 GB o más en cuantización agresiva; el autor no lo confirma.
-- Cabe en consumer GPU: no disponible. El repositorio en sí ocupa 0,1 GB, pero el modelo base MiniMax-H3 no se distribuye aquí.
-- Opciones de despliegue: ComfyUI (con los nodos `ComfyUI-Dials`), modo int8 con dynamic hooks. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de vídeo).
-- Latencia y throughput: 55–58 s por clip HD 1280×704 en modo rápido y 70 s en modo ultra-crisp, según el autor; no se especifica el hardware empleado.
+- VRAM estimada para inferencia: no disponible de forma explícita. El modelo base MiniMax-H3 tiene 22B parámetros, lo que sitúa la inferencia en `bf16` por encima de 40 GB de VRAM; no se detallan requisitos por cuantización.
+- GPU recomendadas: no disponible. Por el tamaño del base, cabría esperar A100/H100 de 80 GB o GPUs de 48 GB, pero la información no lo confirma.
+- ¿Cabe en GPU consumer? No disponible. El repo menciona ejecución en GPU float32 para el decodificador VAE (~15 ms), pero no especifica modelos de GPU.
+- Opciones de despliegue: ComfyUI (paquete `ComfyUI-Dials`), modo `int8_convrot` con hooks dinámicos, y compatibilidad citada con LightX2V, FastVideo VSA, FastH3 8s v2 y HyperFlow 14B. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 55–70 s por clip HD 1280×704 según el autor; no se indica el hardware empleado para medir esos tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniMax-H3 Turbo Shrink (este repo) | LoRA sobre base 22B | no disponible | 55–70 s por clip HD; +15–47% nitidez (autor) | other (hereda upstream) | Hugging Face, 0 descargas, 0 likes |
-| LTX-2.5 Turbo Shrink (MATLOWAI) | LoRA sobre base 22B audio-visual | no disponible | 14,8 s joint 2× HD DeRoPE (autor) | other (hereda upstream) | Hugging Face |
-| Krea 2 Turbo Shrink (MATLOWAI) | LoRA sobre base 13B | no disponible | 9,1–31 MB delta LoRA (autor) | other (hereda upstream) | Hugging Face |
-| MiniMax-H3 base (upstream) | 22B | no disponible | referencia de los LoRA | licencia upstream | Hugging Face (upstream) |
+No hay datos suficientes para comparar este repositorio con alternativas equivalentes, ya que se trata de adaptadores LoRA y no de un modelo base. La model card menciona otros repositorios de la misma colección Turbo Shrink para distintas familias (Ideogram 4.6, MOSS-Image, Krea 2, Z-Image, LTX-2.5, Qwen-Image 2.1, FLUX.2-Klein), pero no ofrece comparativas de rendimiento entre ellos.
 
-La comparativa se limita a modelos de la misma colección Turbo Shrink y al modelo base; no se dispone de datos de benchmarks comunes que permitan una comparación cuantitativa rigurosa con alternativas como Wan, HunyuanVideo o CogVideoX.
+| Modelo / repo | Parametros base | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| `MATLOWAI/minimax-h3-turbo-shrink` | 22B (base MiniMax-H3) | No disponible | `other` (hereda upstream) | LoRA podados 0,46–21,4 MiB |
+| `MATLOWAI/ltx-2.5-turbo-shrink` | 22B (LTX-2.5 audio-visual) | No disponible | No disponible | Misma colección, otro base |
+| `MATLOWAI/qwen-image-2.1-turbo-shrink` | 32 bloques (Qwen-Image 2.1) | No disponible | No disponible | Misma colección, imagen |
 
 ## Limitaciones y advertencias
 
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente de los resultados reportados.
-- Todos los datos de rendimiento (+15–47% nitidez, 55–70 s, 477× compresión) provienen exclusivamente de la model card del autor y no están verificados por terceros.
-- Licencia "other" que hereda las condiciones del modelo base MiniMax-H3 y del adaptador upstream: es imprescindible revisar ambas licencias antes de cualquier uso comercial.
-- El repositorio no contiene el modelo base MiniMax-H3 (22B), solo adaptadores LoRA y utilidades; el usuario debe obtener el base por separado y asumir sus requisitos de hardware.
-- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación.
-- El pipeline es text-to-video; no se documentan capacidades de razonamiento, código, tool calling ni agentes.
-- La terminología de la model card ("MiniJerkGuide", "AntiBrick", "DeTangle", "DeRoPE", "AdaLN kick") es propia del autor y carece de definiciones formales o publicación revisada por pares.
-- Los tiempos de inferencia no especifican la GPU empleada, por lo que no son directamente comparables.
-- Riesgo de dependencia de una versión concreta de ComfyUI y de los nodos `ComfyUI-Dials` para reproducir los resultados.
+- La model card es promocional y contiene métricas autoinformadas sin verificación independiente ni benchmarks estándar.
+- No se documentan datos de entrenamiento, composición del dataset ni proceso de destilación más allá de referencias a experimentos internos.
+- La licencia `other` con `inherits-upstream-base-and-adapter-license` implica que el uso comercial depende de las condiciones del modelo base MiniMax-H3 y del adaptador upstream, que no se detallan en el repo; es necesario consultarlas antes de cualquier despliegue comercial.
+- El repositorio no contiene pesos del modelo base: sin el checkpoint MiniMax-H3 correspondiente, los LoRA no son utilizables.
+- No se especifican requisitos de hardware, cuantizaciones soportadas ni latencias por GPU, lo que dificulta planificar el despliegue.
+- Las mejoras de nitidez y velocidad se miden sobre conjuntos internos ("10 escenas HD no vistas"), no sobre benchmarks públicos.
+- Riesgo de alucinación y sesgos: no evaluados ni documentados en la información disponible.
+- Idiomas soportados: no disponibles; el pipeline es texto-a-vídeo y no se detalla el soporte multilingüe de los prompts.
+- El tamaño del repo (0,1 GB) y las descargas (855) indican un proyecto de investigación con adopción limitada; conviene validar su reproducibilidad antes de integrarlo en producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/MATLOWAI/minimax-h3-turbo-shrink
 - Space interactivo Turbo Shrink: https://huggingface.co/spaces/MATLOWAI/turbo-shrink
-- Metodología: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#tab=t-method
+- Metodologia: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#tab=t-method
 - ComfyUI-Dials: https://github.com/matlowai/ComfyUI-Dials
-- Código de investigación DeTangle: https://github.com/matlowai/DeTangle
-- Repositorios de la colección: ideogram-4.6-turbo-shrink, moss-image-turbo-shrink, krea-2-turbo-shrink, z-image-turbo-shrink, ltx-2.5-turbo-shrink, qwen-image-2.1-turbo-shrink, flux2-klein-9b-turbo-shrink (todos bajo https://huggingface.co/MATLOWAI/)
+- Codigo de investigacion DeTangle: https://github.com/matlowai/DeTangle
+- Repositorios de la coleccion: `ideogram-4.6-turbo-shrink`, `moss-image-turbo-shrink`, `krea-2-turbo-shrink`, `z-image-turbo-shrink`, `ltx-2.5-turbo-shrink`, `qwen-image-2.1-turbo-shrink`, `flux2-klein-9b-turbo-shrink` (bajo https://huggingface.co/MATLOWAI/)

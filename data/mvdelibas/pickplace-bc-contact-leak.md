@@ -2,90 +2,86 @@
 
 ## Resumen
 
-`mvdelibas/pickplace-bc-contact-leak` es un conjunto de nueve políticas de imitación (behaviour cloning) entrenadas para la tarea `pick-place-v3` del benchmark Meta-World, con un gripper controlado por fuerza. No es un modelo de lenguaje ni un modelo fundacional: es un artefacto de investigación en robótica que sirve como demostración empírica de un fenómeno de confusión causal en el aprendizaje por imitación. Lo publica el usuario `mvdelibas` junto con el dataset `mvdelibas/pickplace-force-grip-contact-leak`, los resultados completos y el código de evaluación.
+`mvdelibas/pickplace-bc-contact-leak` es un conjunto de nueve politicas de clonacion de comportamiento (behaviour cloning) para el entorno `pick-place-v3` de Meta-World, desarrolladas por el usuario mvdelibas. El objetivo no es tanto resolver la tarea como estudiar un fenomeno de confusion causal: cuando el estado incluye la fuerza del actuador de la pinza (que es un eco del comando de agarre anterior), la politica aprende a copiar su ultima accion y fracasa estrepitosamente.
 
-La contribución principal es un experimento controlado: las nueve políticas comparten arquitectura y datos de entrenamiento, y solo difieren en la composición del vector de estado de entrada. El grupo `leaky_state8` incluye la fuerza del actuador del gripper como variable de estado; como esa señal es un eco del comando de agarre anterior, las políticas aprenden a copiar su última acción (confusión causal) y su tasa de éxito cae al 19 %, frente al 90-91 % de los grupos que excluyen esa variable.
+Las politicas son pequenas redes (CNN con spatial softmax + MLP) que reciben un recorte de camara de 96x96 y un vector de estado, y producen una accion de 4 dimensiones (dx, dy, dz, apertura de pinza). El repositorio incluye tres variantes que difieren solo en el vector de estado: una con fuga de informacion (`leaky_state8`, 19% de exito), una con fuerzas de contacto (`fixed_state7`, 90%) y una sin contacto (`no_contact_state4`, 91%).
 
-El repositorio tiene un tamaño de 0,0 GB (pesos de redes pequeñas), cero descargas y cero likes en el momento de la consulta, y está liberado bajo CC0-1.0. Es relevante para investigadores que diseñan observaciones en robótica con sensores táctiles o de fuerza, porque cuantifica con datos cómo una variable de estado aparentemente informativa puede degradar una política.
+Es relevante como material didactico y de investigacion sobre variables espurias en aprendizaje por imitacion robotico, no como un modelo desplegable en produccion. Todo se ha evaluado unicamente en simulacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN con spatial softmax + MLP (política de behaviour cloning) |
+| Arquitectura | CNN con spatial softmax + MLP (politica de behaviour cloning) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada: imagen 96x96 + vector de estado) |
-| Tipos de cuantizacion | no disponible (checkpoints PyTorch `.pt`) |
+| Longitud de contexto | no aplica (politica de control, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos PyTorch en punto flotante) |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | CC0-1.0 |
-| Formato de pesos | `.pt` (PyTorch `torch.save`), cargados con `torch.load` |
+| Formato de pesos | PyTorch `.pt` (checkpoint con claves `durum_boyut` y `agirlik`) |
 
 ## Arquitectura y entrenamiento
 
-Cada política es una red pequeña que combina una CNN con spatial softmax sobre un recorte de cámara de 96x96 píxeles y un MLP que fusiona las características visuales con el vector de estado. La salida es una acción de 4 dimensiones: `dx`, `dy`, `dz` y `grip`. El entrenamiento es behaviour cloning supervisado sobre el dataset `mvdelibas/pickplace-force-grip-contact-leak`, en el entorno Meta-World `pick-place-v3` con un gripper comandado por fuerza.
+Cada politica es una red neuronal pequena compuesta por una CNN con spatial softmax sobre la imagen de camara (recorte de 96x96, 3 canales) concatenada con un vector de estado, seguida de un MLP que produce una accion de 4 dimensiones: `dx`, `dy`, `dz` y `kiskac` (apertura de pinza). El entrenamiento es de clonacion de comportamiento pura sobre el dataset `mvdelibas/pickplace-force-grip-contact-leak`, recogido en Meta-World con un brazo Sawyer simulado y una pinza comandada por fuerza con sensores de fuerza en las yemas de los dedos.
 
-El diseño experimental es la parte destacable: las nueve políticas se agrupan en tres variantes que solo cambian el vector de estado. `leaky_state8` usa mano, apertura del gripper, fuerzas de las almohadillas y fuerza del actuador del gripper (8 dimensiones); `fixed_state7` usa las mismas señales sin la fuerza del actuador (7 dimensiones); `no_contact_state4` usa solo mano y apertura del gripper (4 dimensiones). El resultado reportado con 3 semillas y 150 episodios es de 29/150 (19 %) para la variante leaky, 135/150 (90 %) para la variante de 7 dimensiones y 136/150 (91 %) para la de 4 dimensiones. La explicación del autor es que la fuerza del actuador es un eco del comando de agarre previo, lo que induce a las políticas a copiar la última acción. Los nombres de fichero están en turco: `temasli` significa con contacto y `temassiz` sin contacto.
+La innovacion tecnica del estudio es la comparacion controlada de tres variantes del vector de estado: `leaky_state8` (7 componentes mas la fuerza del actuador de la pinza), `fixed_state7` (posicion de la mano, apertura de pinza y tres fuerzas de contacto) y `no_contact_state4` (solo posicion y apertura). La fuerza del actuador es un eco del comando de agarre previo, por lo que la variante `leaky` aprende a copiar su ultima accion (confusion causal) y cae al 19% de exito. El codigo de la politica (`bc.py`) es PyTorch plano, no LeRobot.
 
 ## Capacidades
 
-- Control robótico de pick-and-place en simulación: genera acciones de 4 dimensiones (desplazamiento y agarre) a partir de una imagen de 96x96 y un vector de estado.
-- Procesamiento de observaciones visuales y de estado fusionadas mediante CNN con spatial softmax y MLP.
-- Comportamiento reactivo de imitación entrenado por supervisión, sin planificación explícita ni memoria de largo plazo.
-- Tres variantes de entrada de estado que permiten estudiar el efecto de variables de contacto y fuerza en el rendimiento.
-- No soporta tool calling, function calling, agentes multi-paso, razonamiento simbólico ni capacidades multilingües.
-- No dispone de modo de razonamiento, visión general, audio ni otras capacidades propias de modelos fundacionales.
+- Control de brazo robotico en simulacion para la tarea `pick-place-v3` de Meta-World: coger un disco y depositarlo en un objetivo.
+- Entrada multimodal: imagen de camara (96x96) y vector de estado (4, 7 u 8 componentes segun variante).
+- Salida de accion continua de 4 dimensiones (desplazamiento en x, y, z y apertura de pinza).
+- Uso de fuerzas de contacto en las yemas como senal de estado en la variante `fixed_state7`.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling, no tiene modo de razonamiento ni capacidades multilingues.
+- No soporta agentes ni razonamiento multi-paso; es una politica reactiva de un solo paso.
 
 ## Casos de uso
 
-- Estudio de confusión causal en aprendizaje por imitación: usar las tres variantes para reproducir el experimento y medir cómo la inclusión de una señal redundante (fuerza del actuador) degrada la política del 90 % al 19 % de éxito.
-- Diseño de espacios de observación en robótica táctil: servir de referencia para decidir qué señales de fuerza incluir en el vector de estado antes de entrenar políticas con grippers comandados por fuerza.
-- Docencia en robótica e imitación: el código mínimo (`bc.py` con la clase `BC`) y los checkpoints pequeños permiten montar prácticas de behaviour cloning en CPU sin infraestructura pesada.
-- Validación de pipelines de evaluación en Meta-World: reutilizar el código de evaluación del dataset asociado para comprobar la reproducibilidad de resultados con 3 semillas y 150 episodios.
-- Baseline de comparación para nuevas políticas: los tres grupos actúan como control experimental frente a arquitecturas o datos alternativos en `pick-place-v3`.
-- Análisis de ablación de sensores: comparar `fixed_state7` y `no_contact_state4` para determinar si las fuerzas de las almohadillas aportan información útil en esta tarea concreta.
+- Estudio de confusion causal en aprendizaje por imitacion: usar las tres variantes para demostrar experimentalmente como una variable espuria (la fuerza del actuador) degrada el rendimiento del 90% al 19% en la misma tarea.
+- Docencia en robotica y aprendizaje profundo: el repositorio ofrece un ejemplo minimo y reproducible de politica de behaviour cloning con codigo PyTorch plano (`bc.py`), util para practicas de laboratorio.
+- Diseno de espacios de observacion: emplear la comparativa `fixed_state7` frente a `no_contact_state4` para decidir si merece la pena anadir sensores de fuerza tactil al estado en tareas de pick-and-place.
+- Referencia de linea base en Meta-World: la variante `fixed_state7` (90% de exito en rango de entrenamiento) sirve como baseline para comparar politicas mas complejas en `pick-place-v3`.
+- Generacion de datos sinteticos de contacto: el dataset asociado permite entrenar y evaluar variantes de politica con o sin senales de fuerza.
+- Analisis de robustez de politicas: evaluar como cambia el exito al eliminar componentes del estado, para detectar dependencias no deseadas antes de pasar a robot real.
 
 ## Benchmarks y rendimiento
 
-| Política | Estado de entrada | Éxito (3 semillas, 150 episodios) |
-|---|---|---|
-| `leaky_state8` | mano, apertura, fuerzas de almohadillas + fuerza del actuador | 29/150 (19 %) |
-| `fixed_state7` | mano, apertura, fuerzas de almohadillas | 135/150 (90 %) |
-| `no_contact_state4` | mano, apertura | 136/150 (91 %) |
+Resultados publicados en la model card (Meta-World `pick-place-v3`, rango de entrenamiento, 3 semillas x 50 episodios = 150 episodios, metrica: flag de exito de Meta-World):
 
-No se han publicado otros resultados de benchmarks en la información disponible.
+| Variante | Estado | Exitos | Exito |
+|---|---|---|---|
+| `leaky_state8/` | mano, apertura de pinza, fuerzas de yema + fuerza del actuador | 29 / 150 | 19,3% |
+| `fixed_state7/` | mano, apertura de pinza, fuerzas de yema | 135 / 150 | 90,0% |
+| `no_contact_state4/` | mano, apertura de pinza | 136 / 150 | 90,7% |
+
+No se han publicado resultados de benchmarks adicionales (por ejemplo, generalizacion fuera del rango de entrenamiento) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy baja; son redes CNN + MLP pequeñas con entradas de 96x96, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte PyTorch es suficiente, e incluso la inferencia en CPU es viable (el ejemplo de la model card carga el checkpoint con `map_location="cpu"`).
-- Cabe en GPU consumer: sí, en cualquier modelo actual (RTX 3060, RTX 4090, etc.) y previsiblemente en GPUs integradas.
-- Opciones de despliegue: PyTorch nativo mediante el fichero `bc.py` del repositorio; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: muy baja; la red es una CNN + MLP pequena sobre imagenes de 96x96, por lo que cabe holgadamente en cualquier GPU consumer (menos de 1 GB en la practica, aunque no se publica una cifra exacta).
+- GPU recomendadas: no se especifican; cualquier GPU con soporte PyTorch es suficiente, e incluso CPU es viable para inferencia.
+- Cabe en GPU consumer: si, en cualquier modelo (RTX 3060, RTX 4090, etc.).
+- Opciones de despliegue: PyTorch plano mediante `bc.py` del repositorio; no hay integracion con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `mvdelibas/pickplace-bc-contact-leak` | BC (CNN + MLP) | Imagen 96x96 + estado | Meta-World `pick-place-v3` | CC0-1.0 | Hugging Face |
-| Políticas BC estándar de Meta-World | BC | Imagen + estado | `pick-place-v3` | según implementación | Repositorios de investigación |
-| Políticas de RL (p. ej. SAC, PPO) sobre Meta-World | RL | Imagen + estado | `pick-place-v3` | según implementación | Repositorios de investigación |
-
-No se dispone de datos comparativos de rendimiento con esas alternativas en la información proporcionada; la comparación se limita al tipo de modelo y la tarea.
+No se han identificado modelos comparables publicados en la informacion disponible. Se trata de un artefacto de investigacion especifico de un estudio de confusion causal en Meta-World, no de una familia de politicas con benchmarks publicos comparables.
 
 ## Limitaciones y advertencias
 
-- Solo validado en simulación; el autor indica explícitamente que no se ha validado en un robot real.
-- El rendimiento de la variante leaky (19 %) demuestra una fragilidad grave ante variables de estado redundantes; no debe interpretarse como una política útil para producción.
-- Los nombres de fichero y variables internas están en turco (`temasli`, `temassiz`, `durum_boyut`, `agirlik`, `eylem`), lo que puede complicar su integración en otros proyectos.
-- No hay información sobre sesgos, alucinación ni comportamiento fuera de la distribución de entrenamiento más allá de los resultados reportados.
-- No es un modelo de lenguaje: no admite prompts de texto, tool calling ni generación de código.
-- Licencia CC0-1.0: permite uso comercial y modificación sin restricciones, pero al ser un artefacto de investigación no hay garantías de idoneidad.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso o validación por parte de terceros.
+- La variante `leaky_state8` no debe usarse como politica operativa: la fuerza del actuador es un eco del comando previo y la politica aprende a copiar su ultima accion, con solo un 19% de exito.
+- El repositorio es un artefacto de investigacion, no un modelo listo para produccion.
+- Solo se ha evaluado en simulacion (Meta-World); no hay validacion en robot real.
+- Los resultados corresponden al rango de entrenamiento; no se reporta generalizacion a otras condiciones.
+- En esta tarea concreta, las fuerzas de contacto no aportan una mejora significativa (135/150 con contacto frente a 136/150 sin contacto).
+- Licencia CC0-1.0: sin restricciones para uso comercial, pero sin garantias de ningun tipo.
+- No aplica sesgo linguistico ni riesgo de alucinacion al no ser un modelo de lenguaje; el riesgo principal es de sobreajuste a variables espurias del estado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mvdelibas/pickplace-bc-contact-leak
+- Repositorio en Hugging Face: https://huggingface.co/mvdelibas/pickplace-bc-contact-leak
 - Dataset asociado: https://huggingface.co/datasets/mvdelibas/pickplace-force-grip-contact-leak
-- Código de evaluación y resultados completos: incluidos en el repositorio del dataset `mvdelibas/pickplace-force-grip-contact-leak` (según la model card)
-- Meta-World (benchmark): https://meta-world.github.io/
+- Entorno Meta-World `pick-place-v3`: no se proporciona enlace en la informacion disponible.
+- Paper o blog del estudio: no disponible.

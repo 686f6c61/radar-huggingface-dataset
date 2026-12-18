@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "MBap8/LFM2.5-350M-Melbourne-Trip-Parser",
+  "slug": "mbap8-lfm2-5-350m-melbourne-trip-parser",
+  "author": "MBap8",
+  "url": "https://huggingface.co/MBap8/LFM2.5-350M-Melbourne-Trip-Parser",
+  "created_at": "2026-12-17T10:00:59.000Z",
+  "updated_at": "2026-12-17T22:27:37.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "lfm2",
+    "text-generation",
+    "transformers.js",
+    "public-transport",
+    "melbourne",
+    "conversational",
+    "en",
+    "base_model:LiquidAI/LFM2.5-350M",
+    "base_model:quantized:LiquidAI/LFM2.5-350M",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 354483968,
+  "parameters_human": "354.5M",
+  "storage_bytes": 1950643015,
+  "storage_human": "2.0 GB",
+  "context_length": null,
+  "base_model": "LiquidAI/LFM2.5-350M",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "www.fintechweekly.com",
+      "url": "https://www.fintechweekly.com/magazine/articles/stripe-acquires-privy-crypto-wallet-infrastructure",
+      "snippet": "You are being redirected."
+    }
+  ]
+}

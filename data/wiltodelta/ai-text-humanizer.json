@@ -78,22 +78,22 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Factual AI Text Humanization (9 Languages, 35 Domains)",
-      "dataset": "Held-Out 35-Domain 9-Language Benchmark (v6)",
-      "metric": "Strict LLM Fact Judge Pass Rate (9 languages, N=115)",
-      "value": 93.9
+      "task": "Factual AI Text Humanization (9 Languages)",
+      "dataset": "RAIW 28-Text H2H + 18-Doc Multilingual API Suite (v11)",
+      "metric": "Non-EN Bidirectional NLI (mDeBERTa-v3)",
+      "value": 99.1
     },
     {
-      "task": "Factual AI Text Humanization (9 Languages, 35 Domains)",
-      "dataset": "Held-Out 35-Domain 9-Language Benchmark (v6)",
-      "metric": "Exact Numeric Fidelity (9 languages, N=115)",
-      "value": 98.3
+      "task": "Factual AI Text Humanization (9 Languages)",
+      "dataset": "RAIW 28-Text H2H + 18-Doc Multilingual API Suite (v11)",
+      "metric": "API-Mode Exact Numeric & List Preservation (N=18)",
+      "value": 100
     },
     {
-      "task": "Factual AI Text Humanization (9 Languages, 35 Domains)",
-      "dataset": "Held-Out 35-Domain 9-Language Benchmark (v6)",
-      "metric": "Live GPTZero 5.0b Human Rate (12 EN domains, N=22)",
-      "value": 95.5
+      "task": "Factual AI Text Humanization (9 Languages)",
+      "dataset": "RAIW 28-Text H2H + 18-Doc Multilingual API Suite (v11)",
+      "metric": "Live GPTZero 5.0b Human Rate (Real Long Posts & Blogs, N=12)",
+      "value": 50
     }
   ],
   "sources": []

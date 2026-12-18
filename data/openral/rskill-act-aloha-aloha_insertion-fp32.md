@@ -2,51 +2,62 @@
 
 ## Resumen
 
-`OpenRAL/rskill-act-aloha-aloha_insertion-fp32` es un paquete de inferencia para robótica que envuelve el checkpoint ACT (Action Chunking Transformer) `lerobot/act_aloha_sim_insertion_human`, entrenado para la tarea de inserción bimanual de clavija (peg-in-socket) en el simulador ALOHA. Lo desarrolla el proyecto OpenRAL y no aporta pesos nuevos: añade un manifiesto `rskill.yaml` con comprobación de capacidades, exposición de licencia, presupuestos de latencia e integración con registro local, apuntando a los pesos originales vía `hf://`.
+rskill-act-aloha-aloha_insertion-fp32 es un paquete de inferencia para robótica publicado por OpenRAL que envuelve el checkpoint `lerobot/act_aloha_sim_insertion_human`, un modelo ACT (Action Chunking Transformer) de aproximadamente 52 millones de parámetros entrenado para la tarea de inserción bimanual de clavija en ranura (peg-in-socket) en el simulador `gym-aloha` (MuJoCo, entorno `AlohaInsertion-v0`). No se redistribuyen los pesos: el paquete aporta un manifiesto `rskill.yaml` con comprobación de capacidades, presupuesto de latencia, trazabilidad de licencia e integración con el registro local de OpenRAL.
 
-El modelo subyacente es un transformer de imitación de aproximadamente 52 millones de parámetros con chunking de acciones de tamaño 100, derivado del trabajo de Zhao et al. (2023) sobre manipulación bimanual de precisión con hardware de bajo coste. Resuelve una tarea concreta y difícil: insertar una clavija en un receptáculo con dos brazos de 7 grados de libertad y pinzas paralelas, a partir de una única cámara RGB cenital y del estado propioceptivo de 14 dimensiones.
+El modelo resuelve el problema de generar acciones de manipulación bimanual de grano fino a partir de una única cámara RGB cenital (640 × 480) y del estado proprioceptivo de 14 grados de libertad (dos brazos de 7 DoF con pinzas paralelas). Es relevante como ejemplo reproducible de extremo a extremo de una política visomotora empaquetada con contrato de evaluación: incluye un benchmark local sobre 50 episodios con semillas 0–49 y un presupuesto declarado de 25 ms de latencia en fp32 sobre PyTorch.
 
-Su relevancia es doble. Por un lado, sirve como ejemplo reproducible de empaquetado estandarizado de skills robóticas dentro del ecosistema LeRobot. Por otro, documenta de forma explícita una tasa de éxito baja (20 % en 50 episodios) que refleja la dificultad real de la tarea, no un fallo de la reproducción. Es un artefacto de referencia para evaluación comparativa, no un modelo listo para producción.
+La tarea de inserción es la más difícil de las dos publicadas en el artículo original de ALOHA (Zhao et al., 2023), y la tasa de éxito reportada en la reproducción local es del 20 % (10/50 episodios), coherente con la brecha que el propio artículo describe frente a la tarea de transferencia de cubo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Action Chunking Transformer (ACT) |
+| Arquitectura | Action Chunking Transformer (ACT), transformer con decodificación por chunks de acciones |
 | Parametros totales | ~52 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada de observación por paso, chunk de acciones de 100) |
-| Tipos de cuantizacion | fp32 (único dtype declarado en el manifiesto) |
-| Idiomas soportados | en (etiqueta de idioma; el modelo no procesa lenguaje natural, solo visión y propiocepción) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (referenciados vía `hf://lerobot/act_aloha_sim_insertion_human`; el paquete OpenRAL no copia pesos) |
+| Longitud de contexto | no disponible (no aplica: política visomotora con observación por paso, no modelo de lenguaje) |
+| Tipos de cuantizacion | fp32 (único formato empaquetado en esta variante) |
+| Idiomas soportados | en (etiqueta de la model card; el modelo no procesa lenguaje, solo visión y propriocepción) |
+| Licencia | MIT (pesos upstream MIT; ficheros de envoltura OpenRAL bajo Apache-2.0) |
+| Formato de pesos | no se copian pesos en el paquete; `weights_uri` apunta a `hf://lerobot/act_aloha_sim_insertion_human` (checkpoint LeRobot) |
+| Tarea | `AlohaInsertion-v0` (inserción bimanual de clavija en ranura) |
+| Chunk de acciones | 100 |
+| Entradas | `observation.images.top` (RGB 640 × 480, float32), `observation.state` (vector de 14, float32) |
+| Runtime | PyTorch |
+| Latencia declarada | 25,0 ms |
+| VRAM mínima declarada | no disponible (`min_vram_gb: null`) |
+| Librería | lerobot |
+| Pipeline | robotics |
+| Versión del manifiesto | 0.1.0 |
+| Rol rSkill | s1 |
+| Embodiment | aloha (ALOHA bimanual Trossen, 14 DoF) |
 
 ## Arquitectura y entrenamiento
 
-ACT es un transformer de imitación supervisada que predice un bloque de 100 acciones futuras de forma conjunta (action chunking), en lugar de una acción por paso. La política consume una imagen RGB cenital de 640 × 480 y un vector de propiocepción de 14 dimensiones (dos brazos de 7 DoF con pinzas paralelas) y produce comandos articulares para el robot bimanual ALOHA. El chunking mitiga el problema de horizonte de decisión y la varianza temporal típica de los enfoques de imitación paso a paso.
+ACT (Action Chunking Transformer) es una política visomotora basada en transformer que predice secuencias de 100 acciones futuras (chunks) en lugar de una acción por paso, lo que reduce el error de acumulación y mitiga el problema de las paradas y arranques en tareas de manipulación de precisión. La entrada es una imagen RGB cenital y el vector de estado articular de 14 dimensiones; la salida es el chunk de acciones que se ejecuta en bucle cerrado con re-planificación.
 
-El checkpoint está ajustado sobre el conjunto de demostraciones humanas de inserción en simulación de ALOHA (`gym-aloha`, entorno `AlohaInsertion-v0`). La model card no detalla el número de tokens, la composición exacta del dataset ni si hubo etapas de RLHF o DPO; en el paper original el entrenamiento es puramente de imitación por comportamiento (behavior cloning). El paquete OpenRAL añade metadatos operativos (latencia objetivo de 25 ms, runtime PyTorch, rol `s1`) y advierte de que los buffers de normalización residen en los safetensors heredados del checkpoint original.
+El checkpoint está ajustado sobre el conjunto de demostraciones de simulación de inserción bimanual de ALOHA (`lerobot/act_aloha_sim_insertion_human`), derivado del trabajo de Zhao et al. (2023) sobre manipulación bimanual de grano fino con hardware de bajo coste. La model card no detalla el número de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO; para una política de imitación supervisada estos datos no se reportan en el paquete. La innovación técnica relevante es el propio mecanismo de chunking de acciones con horizonte 100, junto con el empaquetado rSkill que añade verificación de capacidades, control de latencia y trazabilidad de licencia sin duplicar pesos.
 
 ## Capacidades
 
-- Generación de trayectorias de acción bimanual para inserción de clavija en simulación MuJoCo (`AlohaInsertion-v0`).
-- Predicción de chunks de 100 acciones con una sola pasada de inferencia.
-- Fusión de una entrada visual RGB cenital con propiocepción de 14 DoF.
-- Control de dos brazos de 7 DoF con pinzas paralelas de forma coordinada.
-- Ejecución determinista en fp32 sobre PyTorch, con latencia declarada de 25 ms por inferencia.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso en lenguaje natural ni agentes conversacionales.
-- No soporta visión genérica, audio ni modo thinking.
-- Capacidad multilingüe: no aplica; el modelo no procesa texto.
+- Generación de acciones de manipulación bimanual de grano fino: control coordinado de dos brazos de 7 DoF con pinzas paralelas.
+- Inserción de precisión (peg-in-socket) en simulación MuJoCo (`AlohaInsertion-v0`).
+- Predicción de chunks de 100 acciones por inferencia, con re-planificación en bucle cerrado.
+- Consumo de una única cámara RGB cenital (640 × 480) más estado proprioceptivo de 14 dimensiones.
+- Ejecución en simulación mediante `gym-aloha`; no se declara soporte de transferencia a hardware real en esta ficha.
+- Integración con el registro local de OpenRAL y con el sistema de manifiestos `rskill.yaml` (comprobación de capacidades, licencia, presupuesto de latencia).
+- No soporta tool calling, function calling, razonamiento multi-paso textual, ni capacidades de visión general fuera del dominio de la tarea.
+- No procesa lenguaje natural: la etiqueta `en` refleja metadatos de la model card, no una capacidad multilingüe del modelo.
 
 ## Casos de uso
 
-- Evaluación comparativa de políticas de imitación: usar el paquete como referencia de línea base en suites de benchmark ALOHA para medir la brecha entre tareas fáciles (transferencia de cubo) y difíciles (inserción), con protocolo fijo de 50 episodios, semillas 0–49 y `max_steps=400`.
-- Validación de pipelines de empaquetado de skills: el manifiesto `rskill.yaml` permite probar comprobación de capacidades, exposición de licencia y presupuestos de latencia antes de integrar checkpoints propios en el registro local de OpenRAL.
-- Reproducción de resultados del paper: ejecutar `just sim-custom` o el comando equivalente de `openral benchmark scene` para verificar la reproducibilidad del 20 % de éxito reportado en simulación.
-- Docencia e investigación en manipulación bimanual: estudiar el efecto del action chunking y de la fusión visión-propiocepción en una tarea de contacto con tolerancias estrechas.
-- Pruebas de regresión de infraestructura de simulación: servir como caso de prueba estable para validar versiones de MuJoCo, controladores GL (EGL) y entornos de ejecución antes de desplegar políticas más costosas.
-- Punto de partida para fine-tuning: al estar bajo licencia MIT y con pesos accesibles vía `hf://`, puede reentrenarse sobre demostraciones propias de inserción para dominios con distinta geometría de clavija o cámara.
+- Evaluación reproducible de políticas de manipulación: el paquete incluye el benchmark `aloha_insertion` con 50 episodios, semillas 0–49, `max_steps=400` y `success_key=is_success`, lo que permite comparar checkpoints bajo un protocolo fijo sin reescribir el arnés de evaluación.
+- Línea base para investigación en inserción de precisión: con un 20 % de éxito (10/50), sirve como referencia inferior frente a la cual medir mejoras de arquitectura, datos o estrategias de chunking en la tarea más difícil de ALOHA.
+- Integración en pipelines de CI de robótica: el manifiesto declara latencia (25 ms) y licencia (MIT), de modo que un pipeline puede validar presupuestos de tiempo y compatibilidad legal antes de ejecutar la simulación.
+- Formación y demostración de manipulación bimanual: el escenario `scenes/benchmark/aloha_insertion.yaml` y la receta `just sim-custom` permiten ejecutar un episodio de demostración con `MUJOCO_GL=egl` y grabar vídeo de ejemplo.
+- Estudio de modos de fallo: la model card publica un clip de caso de fallo (`aloha-insertion_fail.mp4`) con fotogramas de inicio, intermedio y fin, útil para analizar dónde se rompe la política en inserción.
+- Comparación entre tareas del mismo embodiment: al compartir embodiment con el paquete hermano de transferencia de cubo, permite aislar el efecto de la dinámica de contacto de la tarea manteniendo constante el robot y la configuración de sensores.
+- Prototipado de registro de habilidades: sirve como ejemplo de cómo declarar una habilidad robótica con `embodiment_tags`, `role`, `chunk_size` y `is_commercial_use_allowed` en un registro local.
 
 ## Benchmarks y rendimiento
 
@@ -54,41 +65,45 @@ El checkpoint está ajustado sobre el conjunto de demostraciones humanas de inse
 |---|---|---|---|
 | `aloha_insertion` | 50 | semillas 0–49, `success_key=is_success`, `max_steps=400` | 10/50 éxito (20 %) |
 
-La reproducción está marcada como `reproduced_locally: true` en `eval/aloha_insertion.json`. La model card indica que la cifra del paper para inserción en simulación es notablemente inferior a la de transferencia de cubo (tarea más difícil, con intrínsecos de cámara distintos en el protocolo original), y que esta reproducción muestra la misma brecha. No se han publicado en la información disponible resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K) porque no aplican a este modelo.
+La evaluación se reprodujo localmente con `openral benchmark run --suite aloha --rskill act-aloha-insertion` (la suite `aloha` omite la tarea de transferencia de cubo mediante `evaluated_tasks`) y el resultado está marcado como `reproduced_locally: true` en `eval/aloha_insertion.json`. La model card señala que la cifra de inserción del artículo original es notablemente inferior a la de transferencia de cubo, y que la reproducción muestra la misma brecha, no una regresión; también advierte de que el protocolo upstream emplea intrínsecos de cámara distintos. No se publican resultados de MMLU, HumanEval, GSM8K ni benchmarks de lenguaje, que no aplican a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada; con ~52 M de parámetros en fp32 el peso de los tensores ronda los 210 MB, por lo que el factor limitante será el entorno de simulación, no el modelo.
-- GPU recomendadas: no disponible; cualquier GPU con soporte CUDA y suficiente memoria para renderizar MuJoCo en paralelo debería bastar.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer moderna con varios GB de VRAM; no se especifica un mínimo en el manifiesto (`min_vram_gb: null`).
-- Opciones de despliegue: runtime PyTorch con LeRobot; la model card menciona ejecución mediante `openral benchmark scene` con `MUJOCO_GL=egl` y `uv run --all-packages --group sim`. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
-- Latencia: 25 ms declarados en el manifiesto. Throughput no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada (`min_vram_gb: null`). Con ~52 M de parámetros en fp32, el peso de los parámetros ronda los 0,2 GB, pero no se declara un requisito de VRAM verificado.
+- GPU recomendadas: no disponible. El paquete no especifica GPU objetivo; la ejecución de referencia es en simulación MuJoCo con `MUJOCO_GL=egl`.
+- Cabe en GPU de consumo: no confirmado por el autor; el tamaño de parámetros es compatible con GPU de consumo, pero no hay dato declarado.
+- Opciones de despliegue: runtime PyTorch con la librería `lerobot`; ejecución vía `openral benchmark scene` y la receta `just sim-custom`. No se declaran soportes de vLLM, llama.cpp, Ollama ni TGI, que no aplican a una política visomotora.
+- Latencia: 25,0 ms declarada en el manifiesto para fp32 sobre PyTorch. Throughput no disponible.
+- Entorno de ejecución: `MUJOCO_GL=egl uv run --all-packages --group sim openral benchmark scene --config scenes/benchmark/aloha_insertion.yaml --rskill rskills/act-aloha-insertion --no-write-eval --n-episodes 1 --save-dir example_videos`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto / chunk | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `OpenRAL/rskill-act-aloha-aloha_insertion-fp32` | ~52 M | Inserción bimanual ALOHA (sim) | chunk=100 | MIT | Hugging Face (wrapper) |
-| `OpenRAL/rskill-act-aloha-aloha_transfer_cube-fp32` | ~52 M | Transferencia de cubo bimanual ALOHA (sim) | chunk=100 | MIT | Hugging Face (wrapper) |
-| `lerobot/act_aloha_sim_insertion_human` | ~52 M | Inserción bimanual ALOHA (sim) | chunk=100 | MIT | Hugging Face (pesos upstream) |
+| Modelo | Parámetros | Contexto / horizonte | Tarea | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| rskill-act-aloha-aloha_insertion-fp32 | ~52 M | chunk de 100 acciones | Inserción bimanual ALOHA (sim) | 20 % éxito (10/50) | MIT | Paquete rSkill; pesos en `lerobot/act_aloha_sim_insertion_human` |
+| rskill-act-aloha-aloha_transfer_cube-fp32 | ~52 M (misma familia ACT) | chunk de 100 acciones | Transferencia de cubo bimanual ALOHA (sim) | no disponible en esta ficha | MIT | Paquete hermano en el mismo repositorio OpenRAL |
+| `lerobot/act_aloha_sim_insertion_human` | ~52 M | chunk de 100 acciones | Inserción bimanual ALOHA (sim) | no disponible en esta ficha (checkpoint upstream) | MIT | Hugging Face, librería lerobot |
 
-Las tres entradas comparten arquitectura y embodiment; las diferencias están en la tarea (inserción frente a transferencia de cubo) y en el nivel de empaquetado (wrapper OpenRAL frente a checkpoint LeRobot directo). No se dispone de datos comparativos de éxito para el checkpoint upstream en la información proporcionada.
+La comparación relevante es con el checkpoint upstream y con el paquete hermano de transferencia de cubo: mismo embodiment, mismo tamaño y misma licencia, con diferencias únicamente en la dinámica de contacto de la tarea y en el empaquetado rSkill.
 
 ## Limitaciones y advertencias
 
-- Tasa de éxito del 20 % en el protocolo de 50 episodios: no es adecuado para despliegue autónomo sin supervisión ni para producción real.
-- Entrenado exclusivamente en simulación (`gym-aloha` MuJoCo); no hay evidencia de transferencia a hardware físico en la información disponible.
-- Depende de una única cámara RGB cenital de 640 × 480; no usa vistas de muñeca ni de tercera persona, lo que limita la robustez ante oclusiones.
-- Requiere el embodiment exacto ALOHA bimanual de 14 DoF con pinzas paralelas; no es portable a otras morfologías sin reentrenamiento.
-- Los buffers de normalización residen en los safetensors heredados del checkpoint original, lo que puede generar problemas de compatibilidad si se reempaqueta o se convierte el formato.
-- El paquete no copia pesos: depende de la disponibilidad del repositorio upstream `lerobot/act_aloha_sim_insertion_human`.
-- Riesgo de alucinación en el sentido habitual no aplica, pero sí el fallo silencioso: la política puede ejecutar trayectorias plausibles que no completen la inserción sin señal de error explícita.
-- Sesgos conocidos: no documentados en la información disponible; cabe esperar sobreajuste a las condiciones visuales y físicas del simulador de entrenamiento.
-- Licencia MIT en los pesos upstream y Apache-2.0 en los ficheros del wrapper OpenRAL; el uso comercial está permitido según el manifiesto (`is_commercial_use_allowed: true`), pero la idoneidad técnica para producción es muy limitada por la tasa de éxito.
+- Tasa de éxito baja: 20 % (10/50) en el benchmark local de inserción; no es adecuado como política de producción sin un mecanismo de recuperación o re-planificación adicional.
+- Solo simulación: la ficha declara soporte para `gym-aloha` MuJoCo; no se documenta transferencia a hardware físico.
+- Entrada sensorial mínima: una única cámara RGB cenital de 640 × 480, sin vistas de muñeca ni de tercera persona; la política es sensible a cambios de intrínsecos de cámara, como advierte la propia model card.
+- Dominio estrecho: entrenado exclusivamente para `AlohaInsertion-v0`; no generaliza a otras tareas de manipulación sin reentrenamiento o ajuste.
+- Sin capacidades de lenguaje: no es un modelo de texto ni un VLA conversacional; la etiqueta `en` es metadato de la model card.
+- Riesgo de alucinación en el sentido habitual de los LLM: no aplica; el riesgo equivalente es el fallo de la política ante estados fuera de distribución, que se manifiesta como intentos de inserción fallidos.
+- Licencia: pesos MIT y envoltura Apache-2.0; el manifiesto declara `is_commercial_use_allowed: true`, pero conviene verificar las obligaciones de atribución de ambas licencias en un producto comercial.
+- El paquete no copia pesos: la reproducibilidad depende de la disponibilidad del repositorio upstream `lerobot/act_aloha_sim_insertion_human`.
+- Sin datos de sesgos, VRAM mínima ni throughput declarados; cualquier planificación de despliegue debe medirlos en el entorno objetivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OpenRAL/rskill-act-aloha-aloha_insertion-fp32
-- Variante relacionada en Hugging Face: https://huggingface.co/OpenRAL/rskill-act-aloha-insertion
+- Hugging Face: https://huggingface.co/OpenRAL/rskill-act-aloha-aloha_insertion-fp32
 - Checkpoint upstream: https://huggingface.co/lerobot/act_aloha_sim_insertion_human
-- Paper: Zhao et al., 2023, *Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware* — https://arxiv.org/abs/2304.13705
+- Artículo (arXiv 2304.13705): https://arxiv.org/abs/2304.13705
+- Vídeo del caso de fallo: https://huggingface.co/datasets/OpenRAL/website-media/resolve/main/benchmarks/aloha-insertion_act_fail/full.mp4
+- Catálogo de rSkills: https://openral.com/rskills
+- Esquema del manifiesto: `python/core/src/openral_core/schemas.py` (repositorio OpenRAL)
+- Evaluación local: `eval/aloha_insertion.json` (incluido en el paquete)

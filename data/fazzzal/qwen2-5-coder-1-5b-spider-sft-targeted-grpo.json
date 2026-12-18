@@ -5,7 +5,7 @@
   "author": "Fazzzal",
   "url": "https://huggingface.co/Fazzzal/qwen2.5-coder-1.5b-spider-sft-targeted-grpo",
   "created_at": "2026-12-17T14:03:46.000Z",
-  "updated_at": "2026-12-17T14:12:36.000Z",
+  "updated_at": "2026-12-17T14:40:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

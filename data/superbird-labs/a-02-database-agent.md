@@ -2,106 +2,107 @@
 
 ## Resumen
 
-A-02 Database Agent es un adaptador LoRA entrenado mediante GRPO (Group Relative Policy Optimization) sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por superbird-labs dentro de su programa de "unidades de agente" de pequeno tamano. Su proposito concreto es responder preguntas en lenguaje natural sobre una base de datos SQLite (el dataset de ejemplo chinook, una tienda de musica) conduciendo un servidor MCP real: el modelo lista tablas, describe columnas, escribe SQL y devuelve la respuesta, sin haber visto nunca el esquema de antemano.
+Prospector 2B (identificador `superbird-labs/a-02-database-agent`) es un adaptador LoRA entrenado mediante GRPO sobre el modelo base Qwen3.5-2B, desarrollado por superbird labs. Su proposito es responder preguntas sobre una base de datos en lenguaje natural conduciendo un servidor MCP en vivo: el modelo lista las tablas, describe las columnas, escribe la consulta SQL y devuelve la respuesta, sin ver el esquema de antemano.
 
-El modelo resuelve un problema muy especifico del razonamiento agente con modelos pequenos: evitar que el modelo divague, agote turnos o alucine respuestas en lugar de consultar la base de datos. Segun la model card, el entrenamiento con RL eleva la precision en el conjunto retenido de 184 preguntas del 48,4% (base) al 81,5% tras 30 pasos de GRPO, con un coste de entrenamiento de 55 minutos en una sola GPU L40S.
+El modelo resuelve el problema de la navegacion autonoma de esquemas desconocidos mediante tool calling multi-turno, un escenario donde los modelos pequenos tienden a divagar hasta agotar el presupuesto de turnos. El ajuste con refuerzo (30 pasos de GRPO, LoRA r16) eleva la precision en un conjunto de 184 preguntas reservadas del 48,4% al 81,5%, reduciendo el numero de llamadas a herramientas y los casos sin respuesta.
 
-Es relevante ahora porque demuestra que un modelo de 2B parametros puede aprender un comportamiento agente fiable (tool calling multi-paso sobre MCP) con un presupuesto minimo, y porque publica la receta completa, el entorno y la funcion de recompensa bajo licencia Apache-2.0, lo que lo convierte en una plantilla reproducible para adaptar el mismo esquema a bases de datos propias.
+Es relevante ahora porque demuestra que un modelo de 2B parametros, entrenado en una sola GPU L40S en 55 minutos, puede aprender a comprometerse con una respuesta verificable a traves de herramientas, con receta, prompt y recompensa completamente abiertos bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 hibrida: 24 capas en ritmo 3:1 (18 capas gated DeltaNet + 6 capas de atencion completa), ancho 2048; adaptador LoRA r16 sobre el modelo base |
-| Parametros totales | 2B (modelo base Qwen3.5-2B); el adaptador LoRA anade un numero no especificado de parametros entrenables |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (los rollouts de entrenamiento usan hasta 8 turnos de 512 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Arquitectura | Adaptador LoRA sobre Qwen3.5 hybrid (24 capas en ritmo 3:1: 18 gated DeltaNet + 6 full attention, anchura 2048) |
+| Parametros totales | 2B (modelo base); adaptador LoRA r16 (tamano de repo 0,1 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (presupuesto de entrenamiento: hasta 8 turnos de 512 tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-2B emplea una arquitectura hibrida de 24 capas con un ritmo 3:1: 18 capas de gated DeltaNet, que actuan como memoria rapida en ejecucion, y 6 capas de atencion completa para la "mirada profunda" al contexto, con un ancho de 2048. Sobre este base se entrena un adaptador LoRA de rango 16 mediante GRPO, un algoritmo de aprendizaje por refuerzo que compara grupos de rollouts para optimizar la politica.
+El modelo base Qwen3.5-2B emplea una arquitectura hibrida de 24 capas con un ritmo 3:1: 18 capas de gated DeltaNet (memoria de ejecucion rapida) y 6 capas de atencion completa, con anchura 2048. Sobre este base se entrena un adaptador LoRA de rango 16 mediante GRPO (Group Relative Policy Optimization), con tasa de aprendizaje 5e-5 y decaimiento coseno hasta una decima parte del valor inicial. El entrenamiento consta de 30 pasos, 16 preguntas por paso con 8 rollouts cada una, y hasta 8 turnos de 512 tokens por episodio, ejecutado en una unica GPU L40S en 55 minutos.
 
-El entrenamiento consistio en 30 pasos de GRPO en una sola GPU L40S durante 55 minutos, con una tasa de aprendizaje de 5e-5 con decaimiento coseno hasta una decima parte, 16 preguntas por paso con 8 rollouts cada una y hasta 8 turnos de 512 tokens. La funcion de recompensa otorga 1 punto por la respuesta correcta en cualquier formulacion y 0 en caso contrario, exigiendo cifras exactas al centimo y nombres coincidentes palabra por palabra, de modo que las respuestas con conjeturas o hedging no reciben recompensa. Los datos de entrenamiento proceden del dataset chinook (MIT) servido a traves de mcp-server-sqlite con herramientas de solo lectura (list_tables, describe_table, read_query). La model card documenta ademas dos correcciones de la receta: puntuar la habilidad en lugar del formato de las etiquetas de respuesta, y sustituir una tasa de aprendizaje constante de 1e-4 (que provocaba un exceso de llamadas a herramientas) por la tasa con decaimiento coseno.
+Los datos provienen de la base de datos Chinook (MIT) servida a traves de `mcp-server-sqlite` en modo solo lectura, con tres herramientas: `list_tables`, `describe_table` y `read_query`. La recompensa otorga 1 por la respuesta correcta en cualquier formulacion y 0 en caso contrario; los numeros deben coincidir al centimo y los nombres deben aparecer completos. Una respuesta que enumera conjeturas no puntua, lo que desincentiva el hedging. El conjunto reservado de evaluacion contiene 184 preguntas (20% de albumes, artistas y clientes no vistos en entrenamiento).
 
 ## Capacidades
 
 - Generacion de texto y razonamiento orientado a tareas de base de datos.
-- Tool calling / function calling sobre el protocolo MCP con tres herramientas de solo lectura: list_tables, describe_table y read_query.
-- Razonamiento agente multi-paso: encadena hasta varios turnos de llamadas a herramientas hasta formular la consulta SQL y responder (media de 4,7 llamadas por pregunta en la evaluacion externa).
-- Descubrimiento dinamico del esquema: no recibe el esquema por adelantado, lo obtiene consultando el servidor MCP.
-- Respuestas verificables: cada respuesta se deriva de llamadas a herramientas registrables y reproducibles, no de memoria parametrica.
-- Capacidad multilingue limitada al ingles (idioma declarado: en).
-- Modo de pensamiento desactivado en el uso previsto (enable_thinking=False segun la model card).
+- Tool calling / function calling con el protocolo MCP (`list_tables`, `describe_table`, `read_query`).
+- Razonamiento multi-paso autonomo: el modelo encadena llamadas a herramientas hasta obtener la respuesta, sin esquema previo.
+- Escritura de consultas SQL sobre esquemas descubiertos dinamicamente.
+- Respuesta en lenguaje natural con calculos numericos (por ejemplo, conversion de milisegundos a minutos).
+- Soporte de modo thinking desactivable (`enable_thinking=False` en la configuracion recomendada).
+- Capacidades multilingues limitadas al ingles.
+- No dispone de vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Consulta en lenguaje natural sobre bases de datos SQLite: apuntar el modelo a un servidor MCP sobre los datos propios y reformular las preguntas de entrenamiento para obtener un asistente de consultas; el kit esta disenado explicitamente para ese intercambio de base de datos.
-- Asistente de analitica auditable: cada respuesta proviene de llamadas a herramientas que se pueden registrar y reproducir, lo que permite trazar el SQL ejecutado y verificar el resultado en entornos de analisis internos.
-- Plantilla de RL para agentes: sirve como referencia limpia para observar como GRPO ensena a un modelo pequeno a dejar de explorar y comprometerse con una respuesta, reutilizable para otras tareas de agente.
-- Despliegue en dispositivo (on-device): con 2B parametros y adaptador LoRA, es viable en hardware de consumo y en entornos sin conexion, segun la orientacion del autor.
-- Automatizacion de informes sobre tiendas o catalogos: responder preguntas de duracion, recuentos o importes sobre un catalogo musical (caso chinook) mediante consultas SQL generadas dinamicamente.
-- Integracion en pipelines de agentes con MCP: usar el adaptador como componente de consulta de datos dentro de un sistema mayor que exponga servidores MCP sobre SQLite, Postgres o APIs internas.
-- Prototipado rapido de asistentes de datos: dado el bajo coste de entrenamiento (55 minutos en una L40S), permite iterar la recompensa y el conjunto de preguntas para un dominio concreto antes de invertir en modelos mayores.
+- Consulta en lenguaje natural sobre bases de datos propias: el modelo se conecta a un servidor MCP sobre SQLite, PostgreSQL o una API interna, descubre el esquema y responde sin configuracion previa; es adecuado porque el kit de entrenamiento esta disenado para reentrenar sobre preguntas propias.
+- Asistente de analitica auditable: cada respuesta procede de llamadas a herramientas registrables y reproducibles, no de memoria parametrica, lo que permite trazar el origen de cada cifra en entornos regulados.
+- Plantilla de RL para agentes: sirve como referencia limpia para observar como GRPO ensena a un modelo pequeno a dejar de explorar y comprometerse con una respuesta, con receta, entorno y recompensa abiertos.
+- Automatizacion de informes sobre bases de datos de catalogo: el modelo puede calcular agregados (duraciones, totales, conteos) y devolverlos en texto, util en pipelines de reporting internos.
+- Evaluacion de agentes en entornos controlados: el conjunto de 184 preguntas reservadas y el servidor SQLite de referencia permiten reproducir la comparativa base frente a adaptador en entornos de investigacion.
+- Asistente on-device para consultas estructuradas: al tratarse de un adaptador de 0,1 GB sobre un modelo de 2B, puede desplegarse en hardware modesto para consultas locales sobre datos embebidos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados de forma independiente):
 
-| Modelo / checkpoint | Respuesta correcta (184 retenidas) | Sin respuesta |
+| Modelo / checkpoint | Respuesta correcta (184 reservadas) | Sin respuesta |
 |---|---|---|
 | Base Qwen3.5-2B | 48,4% | 0,0% |
 | Paso 10 | 69,0% | 0,0% |
 | Paso 20 | 78,8% | 1,1% |
-| **Paso 30 (A-02, publicado)** | **81,5%** | 0,5% |
+| Paso 30 (Prospector) | 81,5% | 0,5% |
 | Paso 40 | 77,7% | 4,9% |
 
-Evaluacion externa (servido fuera del entrenamiento, mismas 184 preguntas): base 52,7% → adaptador 89,1%; 67 respuestas corregidas y 0 rotas; 4,7 llamadas a herramientas por pregunta frente a 5,8; 14 preguntas agotaron turnos frente a 68. Decodificacion greedy, mismo prompt y presupuesto que en entrenamiento, una sola ejecucion.
+Evaluacion externa (servido fuera del bucle de entrenamiento, mismas 184 preguntas): base 52,7% frente a adaptador 89,1%; 4,7 llamadas a herramientas por pregunta frente a 5,8; 14 preguntas sin respuesta frente a 68. Decodificacion greedy, mismo prompt y presupuesto que en entrenamiento, una sola ejecucion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 2B parametros en bfloat16 el modelo base ocupa del orden de 4 GB de pesos, mas el adaptador LoRA y el contexto.
-- GPU recomendadas: el autor entreno en una NVIDIA L40S; para inferencia cabe en GPU de consumo.
-- Cabe en GPU de consumo: si, por el tamano de 2B parametros (cualitativa y cuantitativamente, aunque el autor no publica cifras de VRAM).
-- Opciones de despliegue: transformers + peft (carga del adaptador sobre Qwen3.5-2B), o el motor surogate con `surogate serve Qwen/Qwen3.5-2B --enable-auto-tool-choice` y el adaptador cargado en tiempo de ejecucion. Otras opciones (vLLM, llama.cpp, Ollama, TGI) no estan documentadas para este adaptador.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es de 2B parametros y el adaptador ocupa 0,1 GB, por lo que la inferencia en bfloat16 cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para el base en bfloat16; el entrenamiento se realizo en una L40S.
+- Compatibilidad con GPU de consumo: si, el modelo de 2B con adaptador LoRA cabe en RTX 3060, RTX 4060, RTX 4090 y similares.
+- Opciones de despliegue: transformers + peft (carga del adaptador sobre el base), o `surogate serve Qwen/Qwen3.5-2B --enable-auto-tool-choice` con el adaptador cargado en tiempo de ejecucion. No se documentan otras opciones como vLLM, llama.cpp u Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| A-02 Database Agent | 2B (LoRA sobre Qwen3.5-2B) | no disponible | 81,5% en 184 preguntas retenidas (chinook via MCP) | Apache-2.0 | Hugging Face (superbird-labs/a-02-database-agent) |
-| Qwen3.5-2B (base) | 2B | no disponible | 48,4% en la misma prueba (52,7% en evaluacion externa) | Apache-2.0 (segun el base) | Hugging Face (Qwen/Qwen3.5-2B) |
-| cetusian/octorig-2b | 2B | no disponible | Publicacion alternativa del mismo modelo, sin datos de rendimiento propios en la informacion disponible | no disponible | Hugging Face (cetusian/octorig-2b) |
+| Prospector 2B (este) | 2B + LoRA r16 | No disponible | 81,5% en 184 preguntas Chinook (autor) | Apache-2.0 | Hugging Face, pesos abiertos |
+| Base Qwen3.5-2B | 2B | No disponible | 48,4% en el mismo conjunto | Apache-2.0 | Hugging Face |
+| cetusian/octorig-2b | 2B | No disponible | Publicado como equivalente segun el autor | No disponible | Hugging Face |
+| superbird-labs/tracker | No disponible | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de otros modelos agentes comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks comparables de otros modelos en la informacion proporcionada para tareas equivalentes de agente de base de datos.
 
 ## Limitaciones y advertencias
 
-- Dominio muy acotado: entrenado sobre una sola base de datos (chinook) y 15 tipos de pregunta; una base nueva requiere nuevas preguntas y reentrenamiento.
-- Coincidencia exacta de nombres: un nombre debe coincidir tal como esta almacenado; una ortografia distinta se considera incorrecta.
-- Varianza estadistica: una sola ejecucion y una sola semilla; el autor advierte de una variabilidad de pocos puntos porcentuales.
-- Riesgo de alucinacion mitigado pero no eliminado: la recompensa penaliza las conjeturas, y en la evaluacion externa el adaptador no rompio ninguna respuesta, pero el modelo puede agotar turnos (0,5% en el checkpoint publicado, 14 preguntas en la evaluacion externa).
-- Idioma: solo ingles declarado; el rendimiento en castellano no esta evaluado.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.5-2B al redistribuir.
-- Caveat de produccion: el modo de pensamiento debe desactivarse (enable_thinking=False) y el bucle de herramientas lo gestiona el integrador, no el modelo.
-- No se han publicado cifras de cuantizacion, latencia, throughput ni contexto maximo, lo que limita la planificacion de despliegue.
+- Entrenado sobre una unica base de datos (Chinook) y 15 tipos de pregunta; un esquema o tipo de pregunta nuevo requiere reentrenamiento.
+- Los nombres deben coincidir exactamente con el almacenado; una grafia distinta se considera incorrecta.
+- Resultados basados en una sola ejecucion y una sola semilla; el autor advierte de varios puntos de variabilidad.
+- El conjunto de evaluacion es pequeno (184 preguntas) y los resultados no estan verificados de forma independiente.
+- Riesgo de alucinacion en nombres y cifras si el modelo no completa la cadena de herramientas; el entrenamiento penaliza las conjeturas, pero no las elimina.
+- Solo soporta ingles.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion; el modelo base Qwen3.5-2B tiene su propia licencia que debe respetarse.
+- El adaptador requiere cargarse sobre el modelo base exacto Qwen3.5-2B; no es un modelo autonomo.
+- El prompt de entrenamiento debe replicarse (incluyendo `enable_thinking=False`) para obtener el rendimiento reportado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/superbird-labs/a-02-database-agent
-- Publicacion alternativa: https://huggingface.co/cetusian/octorig-2b
-- Demos (ejecuciones reales): https://huggingface.co/spaces/cetusian/model-hangar
-- Documentacion y receta completa: https://docs.superbirdlabs.com/models/a-02/
-- Ejecucion offline: https://docs.superbirdlabs.com/models/a-02/#run-it
-- Todos los modelos de superbird: https://superbirdlabs.com/units
-- Modelos personalizados: https://superbirdlabs.com/business
-- Dataset chinook: https://github.com/lerocha/chinook-database
-- Servidor MCP SQLite: https://pypi.org/project/mcp-server-sqlite/
-- Protocolo MCP: https://modelcontextprotocol.io
+- Modelo equivalente: https://huggingface.co/cetusian/octorig-2b
+- Demostracion (Space): https://huggingface.co/spaces/cetusian/model-hangar
+- Documentacion y receta: https://docs.superbirdlabs.com/models/a-02/
+- Guia de ejecucion offline: https://docs.superbirdlabs.com/models/a-02/#run-it
+- Otros modelos de superbird labs: https://superbirdlabs.com/releases
+- Servicios empresariales: https://superbirdlabs.com/business
 - Motor surogate: https://github.com/invergent-ai/surogate
-- Kit de ejemplo MCP: https://docs.surogate.ai/engine/examples/kits/mcp/
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Kit MCP de surogate: https://docs.surogate.ai/engine/examples/kits/mcp/
+- Base de datos Chinook: https://github.com/lerocha/chinook-database
+- mcp-server-sqlite: https://pypi.org/project/mcp-server-sqlite/
+- Protocolo MCP: https://modelcontextprotocol.io

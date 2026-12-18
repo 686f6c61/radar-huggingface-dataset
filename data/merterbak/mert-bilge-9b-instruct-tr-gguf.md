@@ -2,85 +2,83 @@
 
 ## Resumen
 
-Mert-Bilge-9B-Instruct-TR-GGUF es la version cuantizada en formato GGUF del modelo Kivilcim-Bilge-9B-Instruct-TR, un modelo de lenguaje de 9.031.693.312 parametros afinado para instrucciones y conversacion en turco. Lo publica el usuario merterbak como derivado de Bilge-9B-Base, un modelo base desarrollado por TUBITAK BILGEM, y se distribuye bajo la licencia Bilge Community License 1.0.
+Kıvılcım-Bilge-9B-Instruct-TR-GGUF es la versión cuantizada en formato GGUF del modelo Kıvılcım-Bilge-9B-Instruct-TR, un modelo de lenguaje de 9.031.693.312 parámetros especializado en turco y ajustado para instrucciones y conversación. Lo publica el usuario de Hugging Face merterbak como trabajo comunitario independiente y deriva del modelo base Bilge-9B-Base, desarrollado por TÜBİTAK BİLGEM. La model card aclara explícitamente que este trabajo no está afiliado a TÜBİTAK ni a TÜBİTAK BİLGEM.
 
-El modelo resuelve la necesidad de ejecutar localmente un LLM conversacional en turco sin depender de APIs en la nube, ofreciendo cuantizaciones desde Q4_K_M (5,5 GB) hasta BF16 (18,1 GB) compatibles con llama.cpp, Ollama y LM Studio. Su relevancia actual radica en que cubre un nicho poco poblado, el de modelos instructivos de calidad en turco, con un tamano de 9B que cabe en GPU de consumo.
+El modelo resuelve el problema de disponer de un LLM de instrucciones en turco ejecutable en local con llama.cpp, Ollama y LM Studio. Se distribuye en cinco cuantizaciones (Q4_K_M, Q5_K_M, Q6_K, Q8_0 y BF16) que cubren desde 5,5 GB hasta 18,1 GB, lo que permite desplegarlo en GPU de consumo o en CPU. La licencia es la Bilge Community License 1.0, una licencia comunitaria con condiciones específicas que deben revisarse antes de cualquier uso comercial.
 
-La ficha se centra en la variante GGUF; los detalles de entrenamiento y arquitectura del modelo base no estan documentados en la informacion proporcionada y se remiten a la pagina del modelo original.
+La relevancia actual del modelo radica en su enfoque monolingüe en turco y en su compatibilidad directa con el ecosistema GGUF, lo que facilita la integración en aplicaciones de chat y generación de texto en producción sin depender de APIs externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Bilge-9B-Base, arquitectura no especificada) |
+| Arquitectura | no disponible |
 | Parametros totales | 9.031.693.312 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el ejemplo de uso emplea `-c 8192`) |
-| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0, BF16 |
+| Longitud de contexto | no disponible (los ejemplos de uso emplean `-c 8192`) |
+| Tipos de cuantizacion | Q4_K_M (5,5 GB), Q5_K_M (6,4 GB), Q6_K (7,4 GB), Q8_0 (9,6 GB), BF16 (18,1 GB) |
 | Idiomas soportados | turco (tr) |
 | Licencia | bilge-community-1.0 (Bilge Community License) |
 | Formato de pesos | GGUF (pre-tokenizer `llama-bpe`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base Bilge-9B-Base ni sobre el proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) en la informacion proporcionada. La model card remite a la pagina del modelo original Kivilcim-Bilge-9B-Instruct-TR para conocer el metodo de entrenamiento y los datos utilizados.
+La información disponible no detalla la arquitectura interna del modelo (tipo de transformer, mecanismos de atención, etc.), ni el número de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas de RLHF o DPO. La model card remite a la página del modelo base Kıvılcım-Bilge-9B-Instruct-TR para obtener información sobre los datos y el método de entrenamiento.
 
-Lo que si se documenta es el proceso de conversion a GGUF mediante llama.cpp, con el ajuste de pre-tokenizer `llama-bpe` para garantizar compatibilidad con LM Studio, Ollama y las versiones actuales de llama.cpp. El modelo esta etiquetado como derivado cuantizado de Kivilcim-Bilge-9B-Instruct-TR, que a su vez procede de Bilge-9B-Base de TUBITAK BILGEM.
+Lo que sí se documenta es que el modelo deriva de Bilge-9B-Base (TÜBİTAK BİLGEM) y que esta versión GGUF se ha convertido con llama.cpp. Los archivos se publican con el ajuste de pre-tokenizer `llama-bpe` para garantizar compatibilidad con las versiones actuales de LM Studio, Ollama y llama.cpp. No se mencionan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en turco, con formato instruct/chat.
-- Afinado para instrucciones (instruct) y uso conversacional.
-- Capacidad de generar tablas y formulas, segun las advertencias de la model card sobre el parametro `repeat_penalty`.
-- Ejecucion local mediante llama.cpp, Ollama y LM Studio.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se documentan capacidades de vision, audio, tool calling, agentes ni modo de razonamiento explicito en la informacion disponible.
+- Generación de texto en turco con formato de instrucciones y conversación multi-turno.
+- Ajuste específico para chat e instrucciones (etiquetas de rol conversacional).
+- Compatible con el formato Jinja de plantillas de chat en llama.cpp (`--jinja`).
+- Ejecución local mediante llama.cpp, Ollama y LM Studio.
+- No se documentan capacidades de visión, audio, tool calling, function calling ni modos de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistentes conversacionales en turco autoalojados: el modelo puede gestionar dialogos multi-turno en turco ejecutandose en local con llama.cpp u Ollama, evitando el envio de datos a APIs externas.
-- Generacion de contenido en turco: redaccion de textos, resumenes y respuestas en turco para aplicaciones editoriales o de soporte, aprovechando su afinado instruct.
-- Integracion en entornos de escritorio con LM Studio: usuarios finales pueden descargar la cuantizacion Q4_K_M (5,5 GB) y ejecutar el modelo en equipos con GPU de consumo.
-- Prototipado de chatbots en turco: desarrolladores pueden levantar un servidor con `llama-server -hf ... --jinja -c 8192` para probar flujos conversacionales antes de escalar.
-- Generacion de tablas y formulas tecnicas: la model card advierte que con `repeat_penalty=1.0` se preservan mejor las salidas de tablas y formulas, lo que lo hace util para documentacion tecnica estructurada en turco.
-- Evaluacion comparativa de modelos turcos: sirve como referencia local para comparar calidad de generacion en turco frente a modelos multilingues genericos en tareas de chat.
+- Asistente conversacional en turco para atención al cliente: el modelo puede gestionar diálogos multi-turno en turco con una ventana de contexto configurable (los ejemplos usan 8192 tokens), adecuado para soporte en mercados turcohablantes.
+- Generación de texto en local sin conexión: al ejecutarse con llama.cpp u Ollama, permite aplicaciones de escritorio o servidores internos que no pueden enviar datos a APIs externas.
+- Prototipado rápido de aplicaciones de chat en turco: la disponibilidad de cuantizaciones desde 5,5 GB facilita probar el modelo en portátiles con GPU de consumo antes de escalar.
+- Traducción y redacción asistida en turco: el ajuste de instrucciones permite tareas de resumen, reescritura y generación de contenido en turco.
+- Integración en pipelines de generación de documentación o contenido editorial en turco, con control de temperatura (`temperature=0.6`, `top_p=0.9`) para salidas estables.
+- Experimentación académica con modelos derivados de Bilge-9B-Base: sirve como punto de partida para fine-tuning o evaluación comparativa en tareas en turco.
+- Despliegue en entornos con recursos limitados: la versión Q4_K_M (5,5 GB) permite inferencia en GPU de 8 GB o en CPU con llama.cpp.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,5 GB para Q4_K_M, 6,4 GB para Q5_K_M, 7,4 GB para Q6_K, 9,6 GB para Q8_0 y 18,1 GB para BF16 (tamanos de fichero indicados en la model card; la VRAM real depende del contexto y del backend).
-- GPU recomendadas: no se especifican en la informacion disponible; por tamano, las cuantizaciones Q4_K_M a Q6_K caben en GPU de consumo de 8-12 GB de VRAM.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM para Q4_K_M/Q5_K_M; Q8_0 requiere ~10 GB y BF16 ~18 GB.
-- Opciones de despliegue: llama.cpp (`llama-server`), Ollama (`ollama run hf.co/...`), LM Studio; cualquier herramienta compatible con GGUF.
-- Latencia y throughput estimados: no disponible.
-- Ajustes recomendados de generacion: `temperature=0.6`, `top_p=0.9`, `repeat_penalty=1.0`; el ejemplo de servidor usa `-c 8192` y `--jinja`.
+- VRAM estimada para inferencia según cuantización: Q4_K_M ~5,5 GB de pesos (más overhead de contexto y KV cache); Q5_K_M ~6,4 GB; Q6_K ~7,4 GB; Q8_0 ~9,6 GB; BF16 ~18,1 GB.
+- GPU recomendadas: no se especifican en la documentación. Por tamaño de pesos, Q4_K_M y Q5_K_M caben en GPU de consumo de 8-12 GB; Q8_0 requiere ~12-16 GB; BF16 requiere ~24 GB (por ejemplo, A10G, RTX 3090/4090 o superiores).
+- Cabe en GPU de consumo: sí, en las cuantizaciones Q4_K_M, Q5_K_M y Q6_K en tarjetas de 8-12 GB; Q8_0 en tarjetas de 12-16 GB.
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama (`ollama run hf.co/...`), LM Studio; también compatible con cualquier herramienta que soporte GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada. Como referencia estructural, el modelo comparte categoria (9B, instruct, cuantizado GGUF) con otros LLM de ~9B, pero no se aportan metricas que permitan una comparacion rigurosa.
+No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como referencia estructural, el modelo comparte categoría (LLM de ~9B en GGUF, orientado a instrucciones) con otros modelos de tamaño similar, pero no se han encontrado en la documentación cifras que permitan una comparación rigurosa de parámetros, contexto, rendimiento y licencia.
 
 | Modelo | Parametros | Contexto | Licencia | Formato |
 |---|---|---|---|---|
-| Mert-Bilge-9B-Instruct-TR-GGUF | 9,03B | no disponible | bilge-community-1.0 | GGUF |
+| Kıvılcım-Bilge-9B-Instruct-TR-GGUF | 9,03B | no disponible | bilge-community-1.0 | GGUF |
 | Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idioma restringido: el modelo esta etiquetado unicamente para turco (`tr`); el rendimiento en castellano u otros idiomas no esta garantizado.
-- Licencia: Bilge Community License 1.0 (`bilge-community-1.0`), con ficheros LICENSE, NOTICE y TRADEMARK.md; deben revisarse las restricciones de uso comercial antes de desplegar en produccion.
-- Aviso de autoria: la model card indica que es un trabajo comunitario independiente y no esta afiliado a TUBITAK ni a TUBITAK BILGEM.
-- Riesgo de alucinacion: no se documenta; como cualquier LLM, existe riesgo inherente no cuantificado en la informacion disponible.
-- Sesgos conocidos: no disponible.
-- Parametro `repeat_penalty`: valores superiores a 1.0 pueden degradar salidas de tablas y formulas.
-- Longitud de contexto: no documentada de forma oficial; el ejemplo de uso emplea 8192 tokens.
-- Detalles de entrenamiento y arquitectura no disponibles en esta ficha; consultar la pagina del modelo base.
+- Modelo monolingüe en turco: no se documenta soporte para otros idiomas, por lo que su uso fuera del turco no está garantizado.
+- Riesgo de alucinación: como todo LLM de 9B sin benchmarks publicados, no hay evidencia documentada de su fiabilidad en tareas de razonamiento o conocimiento factual.
+- Licencia restrictiva: la Bilge Community License 1.0 incluye condiciones específicas (ver LICENSE, NOTICE y TRADEMARK.md); es obligatorio revisarlas antes de cualquier uso comercial o redistribución.
+- Aviso de no afiliación: el autor declara que el modelo es un trabajo comunitario independiente y no está vinculado a TÜBİTAK ni a TÜBİTAK BİLGEM.
+- Sensibilidad a parámetros de muestreo: la model card advierte de que un `repeat_penalty` superior a 1.0 puede degradar la salida de tablas y fórmulas.
+- Contexto no documentado: la longitud máxima de contexto no se especifica; los ejemplos usan 8192 tokens, pero no se confirma como límite oficial.
+- Sin datos de entrenamiento ni arquitectura: la ausencia de información sobre el dataset y la arquitectura limita la evaluación de sesgos y capacidades reales.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/merterbak/Mert-Bilge-9B-Instruct-TR-GGUF
-- Modelo base: https://huggingface.co/merterbak/Kivilcim-Bilge-9B-Instruct-TR
-- Licencia Bilge: https://bilge.gov.tr/license
+- Hugging Face (GGUF): https://huggingface.co/merterbak/Mert-Bilge-9B-Instruct-TR-GGUF
+- Modelo base (Instruct-TR): https://huggingface.co/merterbak/Kivilcim-Bilge-9B-Instruct-TR
+- Licencia Bilge Community: https://bilge.gov.tr/license
 - llama.cpp: https://github.com/ggml-org/llama.cpp

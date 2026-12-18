@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "Tool-Deference/Qwen3-4B-SFT-Clean-Tool-Use",
+  "slug": "tool-deference-qwen3-4b-sft-clean-tool-use",
+  "author": "Tool-Deference",
+  "url": "https://huggingface.co/Tool-Deference/Qwen3-4B-SFT-Clean-Tool-Use",
+  "created_at": "2026-12-17T18:44:16.000Z",
+  "updated_at": "2026-12-17T22:21:01.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "tool-calling",
+    "supervised-fine-tuning",
+    "tool-deference",
+    "full-finetuning",
+    "bf16",
+    "conversational",
+    "dataset:Tool-Deference/dolci-tool-use-10k-clean",
+    "base_model:Qwen/Qwen3-4B",
+    "base_model:finetune:Qwen/Qwen3-4B",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 8056410507,
+  "storage_human": "8.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Tool (band) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tool_(band)",
+      "snippet": "Tool is an American rock band formed in Los Angeles in 1990. The group consists of vocalist Maynard James Keenan, guitarist …Read more"
+    },
+    {
+      "title": "Tool — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tool",
+      "snippet": "Après cinq ans d'absence, Tool sort en mai 2006 l'album 10,000 Days, dont le nom fait référence aux 10 000 jours de paralysie que …Read more"
+    },
+    {
+      "title": "TOOL - YouTube",
+      "url": "https://www.youtube.com/channel/UC1wUo-29zS7m_Jp-U_xYcFQ",
+      "snippet": "Listen to TOOL’s Full Catalog – Available Now: http://smarturl.it/TOOLCatalog?iQid=yt Upcoming TOOL Tour Dates: …Read more"
+    },
+    {
+      "title": "Tool Army",
+      "url": "https://www.toolband.com/",
+      "snippet": "Get exclusive content, ticket presales, VIP packages and access to the community."
+    },
+    {
+      "title": "Tool discography - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tool_discography",
+      "snippet": "The discography of American progressive metal band Tool consists of five studio albums, one box set, two extended plays, four …Read more"
+    }
+  ]
+}

@@ -2,107 +2,107 @@
 
 ## Resumen
 
-OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-GGUF es un modelo de generacion de texto especializado en rellenar huecos (fill-in-the-middle, FIM) en documentos Markdown en ingles. Lo desarrolla OpenInline como adaptacion experimental (v0.1.0-rc1) del modelo base Qwen2.5-Coder-1.5B Base, mediante un adaptador LoRA fusionado en FP32 y posteriormente cuantizado a GGUF. Su proposito es asistir a editores de texto tipo FIM: dado un contexto a izquierda y derecha del cursor, sugiere la insercion que falta.
+OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-GGUF es un modelo de 1.543.714.304 parametros (aproximadamente 1,5B) especializado en fill-in-the-middle (FIM) sobre Markdown, publicado por OpenInline en formato GGUF. Deriva del modelo base OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-BF16, a su vez un ajuste LoRA de Qwen/Qwen2.5-Coder-1.5B, y su proposito es sugerir inserciones cortas de texto en ingles dentro de documentacion, notas o informes, usando el texto anterior y posterior al cursor.
 
-El modelo tiene 1.543.714.304 parametros (aproximadamente 1,5 mil millones) y se distribuye en dos variantes GGUF para llama.cpp: Q8_0 (1,65 GB) y Q4_K_M (986 MB), cada una con tokenizador incluido. La arquitectura subyacente es la de Qwen2.5-Coder-1.5B, un transformer denso, aunque la model card no detalla la longitud de contexto ni la composicion exacta del dataset de preentrenamiento.
+El modelo esta pensado como complemento opcional para el editor OpenInline y para cualquier editor que soporte prompts FIM de la familia Qwen. Se distribuye en dos cuantizaciones GGUF independientes para llama.cpp: Q4_K_M (0,99 GB) y Q8_0 (1,65 GB), ambas con tokenizador incluido y convertidas desde los pesos BF16 fusionados. La version documentada es v0.2.0.
 
-Su relevancia radica en que aborda una tarea muy concreta (autocompletado de documentacion tecnica) con un modelo pequeno que cabe en GPU de consumo, y publica una evaluacion honesta que expone sus limitaciones: el modelo casi siempre intenta completar aunque falte evidencia, por lo que no es fiable para insercion automatica sin revision humana.
+Su relevancia practica radica en que permite autocompletado local de Markdown en equipos sin GPU dedicada, con un modelo de 1,5B y licencia Apache 2.0. No obstante, la propia model card advierte de que esta version puede suprimir completaciones utiles y de que los resultados se evaluaron solo en inserciones cortas en ingles con un limite de 24 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen2.5-Coder-1.5B Base), con adaptador LoRA fusionado |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-Coder-1.5B, 28 capas) |
+| Parametros totales | 1.543.714.304 (~1,5B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q8_0 y Q4_K_M (tambien existen BF16, MLX-8bit y MLX-4bit en otros repos) |
+| Tipos de cuantizacion | GGUF Q4_K_M (0,99 GB) y Q8_0 (1,65 GB) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el repo BF16; MLX en los repos MLX) |
+| Licencia | Apache 2.0 (con licencia Qwen original y terminos upstream en creditos) |
+| Formato de pesos | GGUF (repo de 5,3 GB en total) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-1.5B Base y aplica un adaptador LoRA de rango 16 y alpha 32 sobre siete proyecciones de atencion y feed-forward en cada una de las 28 capas, con 18.464.768 parametros entrenables. El adaptador se fusiono en FP32 sobre el modelo base y el resultado se redondeo a BF16; despues se convirtio a GGUF BF16 y se cuantizo por separado a Q8_0 y Q4_K_M.
+El modelo parte de Qwen/Qwen2.5-Coder-1.5B, un transformer decoder-only de 28 capas. Sobre ese base se entreno un LoRA de rango 16 con alpha 32 aplicado a todas las proyecciones de atencion y MLP de las 28 capas. Tras una etapa inicial de lookup focalizada, se reinicio el optimizador y el entrenamiento continuo sobre escritura natural, decisiones estructuradas y 16 ejemplos de repaso por actualizacion. En el paso 78 de la segunda etapa, el modelo habia visto 25.854 presentaciones de ejemplo, incluidas 25.230 filas de entrenamiento distintas. El checkpoint seleccionado es T78 del estudio R8.
 
-El entrenamiento (receta R5, semilla 702) uso entropia cruzada sobre tokens de completado. Hasta la actualizacion 52 de 104, el optimizador vio 4.120 ejemplos con 29.040 tokens supervisados, compuestos por 2.444 inserciones naturales, 1.451 respuestas autorales y 225 paradas inmediatas. Se eligio el paso 52 por rendimiento en un panel de desarrollo de 120 prompts, ya que el paso 104 tenia menor perdida de validacion pero menos sugerencias utiles. Los datos provienen de los datasets OpenInline/OpenInline-FIM y OpenInline/Markdown-Decisions, con 942 ejemplos autorales revisados en el calendario completo. No se menciona RLHF ni DPO.
+Los datos de entrenamiento provienen de los datasets OpenInline/OpenInline-FIM, OpenInline/Markdown-Decisions y el companero OpenInline/Markdown-Practice. La reconstruccion exacta de ambas etapas (orden de entradas) esta documentada en la guia REPRODUCE.md del dataset Markdown-Practice. El entrenamiento tambien depende de la inicializacion, el optimizador y el entorno de ejecucion, segun indica la model card. No se especifica el numero total de tokens de entrenamiento ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Relleno de huecos (fill-in-the-middle) en documentos Markdown en ingles usando los marcadores FIM nativos de Qwen (`<|fim_prefix|>`, `<|fim_suffix|>`, `<|fim_middle|>`).
-- Generacion de texto en modo completado, sin formato de chat (la model card indica explicitamente omitir el formato conversacional).
-- Inserciones cortas: la evaluacion usa decodificacion codiciosa (temperatura 0) con limite de 24 tokens.
-- Capacidad de devolver una respuesta vacia (parada inmediata) cuando no hay evidencia, aunque en la practica rara vez lo hace.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni razonamiento multi-paso.
+- Generacion de texto en ingles orientada a inserciones cortas en Markdown mediante prompts FIM (etiquetas fim_prefix, fim_suffix y fim_middle).
+- Autocompletado de huecos en documentacion, notas y informes, con un limite practico de 24 tokens por sugerencia segun la evaluacion del autor.
+- Generacion de bloques de codigo, tablas Markdown, separadores, sangria y estructuras de formato.
+- Soporte de decodificacion greedy (temperatura 0) recomendada por el autor para el formato FIM.
+- Compatibilidad con llama.cpp mediante llama-completion y con clientes que soporten prompts FIM de Qwen.
+- Capacidad conversacional declarada en los tags del Hub, aunque la evaluacion del autor se centro en inserciones cortas y no en chat.
+- No se documentan capacidades de vision, audio, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Autocompletado en editores Markdown tipo OpenInline: el modelo recibe el texto antes y despues del cursor y sugiere la insercion; es adecuado porque se entreno especificamente con marcadores FIM sobre documentos tecnicos en ingles.
-- Redaccion asistida de README y notas tecnicas: permite completar frases o fragmentos en documentacion existente con revision humana obligatoria, dado que el modelo tiende a inventar cuando falta evidencia.
-- Borradores de comandos y rutas en documentacion: en el ejemplo de la model card completa rutas como `var/snapshots/` a partir del contexto; util para plantillas repetitivas siempre que se validen los valores.
-- Integracion en pipelines de documentacion con revision: puede generar sugerencias que un revisor humano acepta o descarta, gracias a su tamano reducido (986 MB en Q4_K_M) que permite ejecutarlo en local.
-- Prototipado de asistentes de escritura offline: al ser GGUF y funcionar con llama.cpp sin conexion, sirve para entornos sin acceso a red o con requisitos de privacidad.
-- Evaluacion comparativa de tecnicas FIM: el modelo publica metricas detalladas (45/108 base frente a 54/108 Q8_0) que lo convierten en referencia para investigar adaptadores LoRA aplicados a completado de Markdown.
+- Autocompletado en editores de Markdown: el modelo recibe el texto antes y despues del cursor con etiquetas FIM y sugiere una insercion corta; encaja en editores como OpenInline o cualquier cliente que use prompts FIM de Qwen.
+- Relleno de valores en documentacion tecnica: completar rutas, nombres de directorios o comandos en guias y README, siempre con revision humana de numeros, enlaces y fechas.
+- Generacion de fragmentos de tablas Markdown: completar celdas o separadores en tablas existentes, aunque el autor advierte de que esta version deja mas huecos de formato vacios que la anterior.
+- Asistencia en notas y actas: sugerir frases o campos faltantes en informes breves en ingles con evidencia a ambos lados del cursor.
+- Prototipado local sin GPU: al caber en 0,99 GB (Q4_K_M) o 1,65 GB (Q8_0), puede ejecutarse en CPU con llama.cpp en portatiles o equipos de desarrollo modestos.
+- Integracion en pipelines de documentacion: usar el modelo como paso de sugerencia en herramientas de edicion o generacion de docs, con un tope de 24 tokens y validacion posterior.
+- Evaluacion comparativa de cuantizaciones: comparar Q4_K_M frente a Q8_0 en tareas de formato y precision de campos usando los checksums y builds publicados.
 
 ## Benchmarks y rendimiento
 
-La model card publica una evaluacion de escritura sobre 72 documentos en ingles ausentes de las recetas de entrenamiento y validacion R5, mas 36 prompts nuevos (108 en total), con revision por un evaluador de IA:
+La model card incluye una evaluacion de desarrollo local con 600 prompts (72 huecos de escritura natural valorados por un revisor de IA, 144 tareas de formato autorales y 384 peticiones de 24 escenarios ficticios con evidencia a ambos lados del cursor). Los resultados son de desarrollo, no tasas de aceptacion de usuarios, y las diferencias pequenas pueden ser ruido.
 
-| Modelo | Huecos naturales /72 | Huecos autorales /36 | Utiles total /108 | Errores factuales /108 |
-|---|---:|---:|---:|---:|
-| Base (MLX Q8) | 28 | 17 | 45 | 25 |
-| Q8_0 | 35 | 19 | 54 | 25 |
-| Q4_K_M | 33 | 20 | 53 | 26 |
+| Build | Useful writing /72 | Format exact /132 | Intact stops /12 | Field exact /192 | Unsupported offers /192 (menor mejor) | Corrections after cursor /24 | Partial stops /48 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Previous Q8_0 | 35 | 92 | 10 | 133 | 192 | 17 | 0 |
+| This Q8_0 | 34 | 84 | 12 | 186 | 120 | 22 | 11 |
+| Previous Q4_K_M | 33 | 87 | 10 | 131 | 191 | 17 | 0 |
+| This Q4_K_M | 31 | 84 | 12 | 180 | 107 | 21 | 13 |
 
-En una comprobacion separada con 18 briefs ficticios con evidencia ausente o contradictoria (donde lo correcto era callar):
-
-| Modelo | Casos sin resolver con texto ofrecido | Respuestas soportadas acertadas |
-|---|---:|---:|
-| Q8_0 | 72/72 | 101/216 |
-| Q4_K_M | 71/72 | 87/216 |
-
-El adaptador de 1.5B gano 15 y perdio 8 sugerencias utiles frente al base sin adaptar (p exacto pareado = 0,21). El adaptador de 7B obtuvo 69/108 en el mismo panel.
+"Previous" se refiere a v0.1.0-rc1. La puntuacion de escritura cuenta inserciones utiles tal como se escribieron; las de formato y campo exigen texto exacto tras el procesamiento del editor; las columnas de stop exigen EOS inmediato. CUDA BF16, MLX y llama.cpp pueden producir respuestas distintas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,65 GB para Q8_0 y 986 MB para Q4_K_M en pesos, mas overhead de contexto y runtime de llama.cpp.
-- Cabe en GPU de consumo: si, en cualquier GPU con 2-4 GB de VRAM libre (por ejemplo GTX 1650, RTX 3050, RTX 4060, Apple Silicon via MLX).
-- GPU de datacenter: no requiere A100 ni H100; es innecesario para este tamano.
-- Opciones de despliegue: llama.cpp (llama-completion), Ollama, y variantes MLX en Apple Silicon; el repo incluye tokenizador en cada archivo GGUF.
-- Latencia y throughput: no disponibles de forma numerica; la evaluacion se hizo con decodificacion codiciosa y limite de 24 tokens, lo que sugiere respuestas muy cortas y baja latencia esperada.
-- Nota: aplicar el LoRA solo al modelo base original de 1.5B; aplicarlo a un modelo fusionado duplica la actualizacion.
+- VRAM estimada para inferencia: aproximadamente 0,99 GB con Q4_K_M y 1,65 GB con Q8_0, mas overhead de contexto y runtime.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer con 2-4 GB de VRAM es suficiente (por ejemplo, GTX 1650, RTX 3050 o superiores).
+- Cabe en GPU consumer y tambien en CPU: el autor indica que los ficheros GGUF estan pensados para llama.cpp, lo que permite ejecucion sin GPU.
+- Opciones de despliegue: llama.cpp (llama-completion con --no-conversation, --temp 0, -n 24), clientes compatibles con GGUF y prompts FIM de Qwen; el autor menciona tambien builds MLX-8bit y MLX-4bit para Apple Silicon.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El autor recomienda decodificacion greedy y un tope de 24 tokens por sugerencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento FIM | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenInline 1.5B Markdown FIM (GGUF) | 1,54B | No disponible | 54/108 (Q8_0) | Apache 2.0 | GGUF, BF16, MLX, LoRA |
-| Qwen2.5-Coder-1.5B Base | 1,54B | No disponible en esta ficha | 45/108 (MLX Q8) | Apache 2.0 | Hugging Face |
-| OpenInline 7B Markdown FIM (LoRA) | 7B (base) | No disponible | 69/108 | Apache 2.0 | LoRA en Hugging Face |
+| OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-GGUF | ~1,5B | No disponible | FIM en Markdown | Apache 2.0 | GGUF (Q4_K_M, Q8_0) |
+| OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-BF16 | ~1,5B | No disponible | FIM en Markdown | Apache 2.0 | BF16 |
+| OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-LoRA | ~1,5B | No disponible | FIM en Markdown | Apache 2.0 | Adaptador LoRA |
+| Qwen/Qwen2.5-Coder-1.5B | ~1,5B | No disponible | Codigo general | Licencia Qwen | Pesos originales |
 
-La comparativa se limita a los modelos mencionados en la informacion disponible; no se dispone de datos de otros modelos FIM de terceros.
+Los modelos comparables directos son las otras distribuciones del mismo ajuste (BF16, LoRA y MLX) y el base Qwen2.5-Coder-1.5B. No se dispone de datos de benchmarks comparativos frente a esos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo alto de alucinacion: en 72/72 casos sin resolver el Q8_0 ofrecio texto igualmente; no es fiable para extraccion factual ni resolucion de conflictos.
-- No apto para insercion automatica: la model card recomienda mantener desactivada la insercion automatica y revisar cada sugerencia.
-- Sesgos y errores: se documenta un caso en desarrollo donde el adaptador sugirio borrar una carpeta compartida cuando solo se queria eliminar un acceso directo.
-- Idiomas: solo ingles; no hay soporte declarado para castellano ni otros idiomas.
-- Formato: requiere marcadores FIM nativos de Qwen y decodificacion codiciosa; no usar formato de chat.
-- Repeticiones: incluso respuestas de 24 tokens pueden entrar en bucles de digitos; se recomienda rechazar secuencias largas del mismo digito y salidas que dupliquen el sufijo.
-- Estado experimental: version v0.1.0-rc1, sin descargas ni likes en el momento de la consulta; no hay evidencia de adopcion en produccion.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen2.5-Coder tiene su propia licencia que conviene verificar.
+- Esta version puede suprimir completaciones utiles, especialmente cuando un valor parece incierto; en la comparativa de desarrollo hizo menos ofertas respaldadas que la version anterior.
+- Deja mas huecos de formato vacios que v0.1.0-rc1; conviene revisar separadores de tabla, vallas de codigo y sangria.
+- Los clientes en streaming pueden eliminar un espacio inicial aunque el modelo lo haya generado.
+- Riesgo de alucinacion en valores: el modelo puede completar valores inciertos, ignorar una correccion, repetir texto cercano o detenerse demasiado pronto. Nunca debe usarse una sugerencia para establecer un hecho; hay que revisar numeros, enlaces, comandos, nombres y fechas.
+- La evaluacion cubre solo inserciones cortas en ingles con tope de 24 tokens; la generacion larga, otros idiomas y el chat quedaron fuera.
+- El modelo esta etiquetado solo para ingles; el rendimiento en castellano no esta evaluado.
+- Licencia Apache 2.0 con terminos upstream de Qwen retenidos en los creditos; para atribucion o retirada, el autor indica contactar en models@openinline.dev.
+- Los resultados de desarrollo no son tasas de aceptacion de usuarios y las diferencias pequenas pueden ser ruido; distintos backends (CUDA BF16, MLX, llama.cpp) producen respuestas diferentes.
 
 ## Enlaces
 
 - Hugging Face (GGUF): https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-GGUF
-- Modelo base BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-BF16
-- LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-LoRA
-- MLX 8-bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-MLX-8bit
-- MLX 4-bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-MLX-4bit
-- LoRA 7B: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Markdown-FIM-LoRA/tree/v0.1.0-rc1
-- Modelo base Qwen2.5-Coder-1.5B: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B/tree/df3ce67c0e24480f20468b6ef2894622d69eb73b
-- Dataset OpenInline FIM: https://huggingface.co/datasets/OpenInline/OpenInline-FIM/tree/86f00b1089089f98441ad9105dd3a1475f1926dc
-- Dataset Markdown Decisions: https://huggingface.co/datasets/OpenInline/Markdown-Decisions/tree/294804040390f78853808f6e389fa7e356254cfe
+- Modelo base BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-BF16/tree/v0.2.0
+- Adaptador LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-LoRA/tree/v0.2.0
+- MLX-8bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-MLX-8bit/tree/v0.2.0
+- MLX-4bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-MLX-4bit/tree/v0.2.0
+- Modelo Qwen base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B/tree/df3ce67c0e24480f20468b6ef2894622d69eb73b
+- Dataset OpenInline-FIM: https://huggingface.co/datasets/OpenInline/OpenInline-FIM
+- Dataset Markdown-Decisions: https://huggingface.co/datasets/OpenInline/Markdown-Decisions
+- Dataset Markdown-Practice: https://huggingface.co/datasets/OpenInline/Markdown-Practice/tree/849b9c6a11ad66fa0118664ff63d9aac7551fe97
+- Guia de reproduccion R8: https://huggingface.co/datasets/OpenInline/Markdown-Practice/blob/849b9c6a11ad66fa0118664ff63d9aac7551fe97/REPRODUCE.md
 - Repositorio OpenInline: https://github.com/OpenInline/OpenInline
-- Repositorio de entrenamiento: https://github.com/OpenInline/training
+- Recursos de entrenamiento: https://github.com/OpenInline/training
+- Checksums: SHA256SUMS (en el repositorio del modelo)
+- Creditos y avisos: TRAINING-CREDITS.txt y NOTICE (en el repositorio del modelo)

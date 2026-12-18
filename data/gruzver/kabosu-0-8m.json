@@ -5,7 +5,7 @@
   "author": "Gruzver",
   "url": "https://huggingface.co/Gruzver/Kabosu-0.8M",
   "created_at": "2026-12-16T12:28:29.000Z",
-  "updated_at": "2026-12-16T14:04:57.000Z",
+  "updated_at": "2026-12-17T08:44:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 25,
   "trending_score": 0,
   "parameters": 813680,
   "parameters_human": "813680",

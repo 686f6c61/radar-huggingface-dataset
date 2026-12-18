@@ -2,92 +2,84 @@
 
 ## Resumen
 
-Alepach/qwen2.5-7b-standard-step-dpo-10k-4ep es un ajuste fino del modelo Qwen/Qwen2.5-7B-Instruct realizado por el usuario Alepach. Se trata de un fine-tuning mediante DPO (Direct Preference Optimization) en su variante "step-DPO", orientado a mejorar el razonamiento matemático y conversacional del modelo base. El entrenamiento se ha realizado sobre el dataset Alepach/fixingDPO con un volumen de 10.000 ejemplos y 4 épocas, segun indica el propio nombre del repositorio.
+`Alepach/qwen2.5-7b-standard-step-dpo-10k-4ep` es un ajuste fino por DPO en su variante Step-DPO del modelo base Qwen2.5-7B-Instruct, publicado por el usuario Alepach en Hugging Face. El objetivo declarado en las etiquetas del repositorio es mejorar el razonamiento matemático y el comportamiento conversacional mediante optimización de preferencias por pasos, siguiendo el enfoque descrito en el artículo arXiv:2406.18629 (Step-DPO). Se entrenó sobre el dataset `Alepach/fixingDPO` con un presupuesto de 10 000 ejemplos y 4 épocas, según se desprende del nombre del repositorio.
 
-El modelo conserva la arquitectura del Qwen2.5-7B-Instruct original: un transformer decoder-only denso de aproximadamente 7.615 millones de parametros, con licencia Apache 2.0. Al derivar directamente del Instruct, hereda sus capacidades conversacionales, de generacion de codigo y de soporte multilingue, aunque el ajuste DPO busca reforzar el comportamiento en tareas de razonamiento paso a paso.
-
-La relevancia de esta ficha es limitada en terminos de adopcion: el repositorio acumula apenas 4 descargas y 0 likes, no declara idiomas soportados en sus metadatos y el acceso esta restringido (gated). Es un experimento de la comunidad, no un modelo de referencia, y debe evaluarse con cautela antes de cualquier uso en produccion.
+El modelo conserva la arquitectura y el tamaño del Qwen2.5-7B-Instruct original: 7 615 616 512 parámetros en pesos safetensors, ventana de contexto de 32 768 tokens (característica de la familia Qwen2.5 de 7B, aunque el repositorio no lo explicita) y licencia Apache 2.0. Su relevancia es limitada: se trata de un experimento comunitario con 0 descargas y 0 likes en el momento de la consulta, acceso restringido (gated) y sin model card descriptiva publicada, por lo que debe evaluarse con cautela antes de cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), denso |
-| Parametros totales | 7.615.616.512 (~7,6 B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-7B-Instruct soporta hasta 131.072 tokens, pero el fine-tuning no lo declara explicitamente) |
-| Tipos de cuantizacion | no disponible (el repo solo distribuye safetensors en precision original) |
-| Idiomas soportados | no disponibles en los metadatos del modelo |
+| Arquitectura | Transformer decoder-only (familia Qwen2, según tag `qwen2`) |
+| Parametros totales | 7 615 616 512 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la información proporcionada (el modelo base Qwen2.5-7B-Instruct soporta 32 768 tokens) |
+| Tipos de cuantizacion | No disponible en la información proporcionada |
+| Idiomas soportados | No disponible en la información proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-7B-Instruct, un transformer decoder-only denso con atencion causal estandar, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). El ajuste realizado por Alepach no modifica la arquitectura: se aplica un entrenamiento de preferencias DPO sobre el checkpoint Instruct, en la variante step-DPO, que descompone las respuestas en pasos intermedios y optimiza preferencias a nivel de paso en lugar de solo a nivel de respuesta completa. Segun el nombre del repositorio, se usaron 10.000 ejemplos del dataset Alepach/fixingDPO durante 4 epocas.
+El modelo parte de Qwen/Qwen2.5-7B-Instruct, un transformer decoder-only denso de 7,6 mil millones de parámetros con atención causal estándar y RoPE. Sobre ese checkpoint se aplicó un ajuste fino con DPO en su variante Step-DPO, técnica presentada en el artículo arXiv:2406.18629 que descompone la optimización de preferencias a nivel de paso individual de razonamiento en lugar de a nivel de respuesta completa, lo que suele mejorar tareas de razonamiento matemático de múltiples pasos.
 
-No se dispone de informacion sobre el numero total de tokens vistos durante el entrenamiento, la composicion exacta del dataset, hiperparametros (beta de DPO, learning rate, batch size) ni si se aplicaron etapas adicionales de SFT o RLHF mas alla del DPO. Tampoco se documentan innovaciones tecnicas propias mas alla del uso de step-DPO como metodologia de alineamiento. Toda esta informacion figura como no disponible.
+El entrenamiento utilizó el dataset `Alepach/fixingDPO` con 10 000 ejemplos durante 4 épocas, según indica el identificador del repositorio. No se dispone de información sobre hiperparámetros (learning rate, beta de DPO, tamaño de lote), composición detallada del dataset ni si hubo fases previas de SFT adicionales. Tampoco se documentan innovaciones técnicas propias más allá de la aplicación de Step-DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del modelo base Instruct.
-- Razonamiento matematico reforzado mediante step-DPO, con enfasis en la resolucion paso a paso.
-- Generacion de codigo, capacidad presente en Qwen2.5-7B-Instruct y presumiblemente conservada tras el ajuste.
-- Soporte de tool calling / function calling, heredado del formato de chat de Qwen2.5-Instruct.
-- Capacidades multilingues del modelo base (Qwen2.5 soporta decenas de idiomas), aunque el fine-tuning no declara idiomas especificos.
-- Formato de chat compatible con text-generation-inference y endpoints compatibles, segun los tags del repositorio.
-- No se declaran capacidades de vision, audio ni modo "thinking" explicito en la informacion disponible.
+- Generación de texto conversacional en formato chat, heredada del ajuste instructivo de Qwen2.5-7B-Instruct.
+- Razonamiento matemático de múltiples pasos, objetivo principal del ajuste Step-DPO según las etiquetas del repositorio.
+- Razonamiento general y respuesta a instrucciones, como capacidades heredadas del modelo base.
+- Generación de código y soporte de tool calling: el modelo base Qwen2.5-7B-Instruct los ofrece, pero no hay confirmación de que se conserven intactos tras el ajuste DPO.
+- Capacidades multilingües: el modelo base soporta más de 29 idiomas, pero el repositorio no declara idiomas y no hay evaluación publicada del ajuste.
+- Capacidades de agente y razonamiento multi-paso: no verificadas tras el ajuste.
 
 ## Casos de uso
 
-- Tutoria matematica paso a paso: el ajuste step-DPO esta disenado para producir cadenas de razonamiento granular, lo que lo hace adecuado para explicar resoluciones de problemas a estudiantes, descomponiendo cada operacion intermedia.
-- Generacion de explicaciones tecnicas en documentacion: el modelo puede redactar secciones de manuales o guias donde se requiere justificar cada paso de un procedimiento, aprovechando el entrenamiento en preferencias por pasos.
-- Prototipado de asistentes conversacionales: al derivar de Qwen2.5-7B-Instruct, mantiene el formato de chat y puede desplegarse como backend de un chatbot multi-turno en entornos de desarrollo.
-- Evaluacion comparativa de tecnicas DPO: investigadores pueden usar este checkpoint como referencia para medir el efecto de step-DPO frente a DPO estandar sobre el mismo modelo base.
-- Generacion de codigo asistida en entornos controlados: el modelo conserva la capacidad de Qwen2.5 para producir fragmentos de codigo y puede integrarse en herramientas de autocompletado, aunque sin garantias de calidad especificas del fine-tuning.
-- Experimentacion academica con datasets de preferencias: el repositorio Alepach/fixingDPO y este checkpoint permiten reproducir o contrastar pipelines de alineamiento a pequena escala.
-- Fine-tuning posterior como base: al ser Apache 2.0 y safetensors, puede servir como punto de partida para nuevos ajustes en dominios especificos, siempre que se acepte la condicion de acceso gated.
+- Experimentación en investigación sobre Step-DPO: el modelo sirve como punto de partida para reproducir o comparar el efecto de Step-DPO frente a DPO estándar en tareas matemáticas con Qwen2.5-7B-Instruct como referencia.
+- Evaluación de datasets de preferencias: útil para validar la calidad del dataset `Alepach/fixingDPO` midiendo la mejora en benchmarks matemáticos respecto al modelo base.
+- Resolución de problemas matemáticos paso a paso en entornos educativos experimentales: el ajuste por pasos busca mejorar la coherencia de las cadenas de razonamiento, aunque requiere validación previa con GSM8K o MATH.
+- Generación de explicaciones matemáticas en un asistente de estudio: el modelo puede producir soluciones detalladas, siempre que se verifiquen los resultados por el riesgo de alucinación inherente a modelos de 7B.
+- Base para ajustes posteriores: al estar bajo Apache 2.0 y en formato safetensors compatible con transformers, puede usarse como checkpoint intermedio en pipelines de fine-tuning propios.
+- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 permite uso comercial, a diferencia de otros modelos de razonamiento con licencias más restrictivas, aunque la ausencia de benchmarks publicados obliga a evaluar antes de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 15,2 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 20-24 GB.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 8 GB de pesos, con overhead adicional.
-- VRAM estimada en cuantizacion de 4 bits: alrededor de 4-5 GB de pesos, con overhead adicional.
-- GPU recomendadas para FP16: NVIDIA A100 40 GB, H100 80 GB, L40S 48 GB o RTX 4090 24 GB (esta ultima al limite).
-- GPU consumer: cabe en RTX 4090 (24 GB) en FP16 con contexto moderado; en RTX 3090 (24 GB) de forma similar; en GPUs de 12-16 GB requiere cuantizacion.
-- Opciones de despliegue: transformers, text-generation-inference (segun tags), vLLM y llama.cpp/Ollama previa conversion a GGUF (no se distribuyen pesos GGUF en el repositorio).
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 15-16 GB (7,6 mil millones de parámetros más overhead de activaciones y KV cache).
+- VRAM estimada en cuantización de 8 bits: aproximadamente 8-9 GB; en 4 bits: aproximadamente 5-6 GB (estimaciones basadas en el tamaño de parámetros, no en mediciones del repositorio).
+- GPU recomendadas para FP16: A100 40 GB, H100, L40S o RTX 4090 24 GB (esta última con margen ajustado para contexto largo).
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 24 GB en FP16 con contexto moderado, y en GPUs de 8-12 GB con cuantización de 4-8 bits.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`); vLLM, llama.cpp u Ollama son compatibles con la arquitectura Qwen2 pero no están confirmados en el repositorio.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Alepach/qwen2.5-7b-standard-step-dpo-10k-4ep | ~7,6 B | no declarado (base: hasta 131.072) | Apache 2.0 | Gated, 4 descargas | Fine-tuning DPO experimental |
-| Qwen/Qwen2.5-7B-Instruct | ~7,6 B | hasta 131.072 tokens | Apache 2.0 | Publico, ampliamente adoptado | Modelo base, benchmarks publicados por Qwen |
-| Mistral-7B-Instruct-v0.3 | ~7,2 B | 32.768 tokens | Apache 2.0 | Publico | Alternativa densa de tamano similar |
-| Meta-Llama-3.1-8B-Instruct | ~8 B | 128.000 tokens | Llama 3.1 Community License | Publico con aceptacion | Requiere aceptar licencia, no Apache 2.0 |
+| Alepach/qwen2.5-7b-standard-step-dpo-10k-4ep | 7,6 B | No disponible (base: 32 768) | Sin benchmarks publicados | Apache 2.0 | Gated, 0 descargas |
+| Qwen/Qwen2.5-7B-Instruct | 7,6 B | 32 768 tokens | Benchmarks publicados por Qwen (MMLU, GSM8K, HumanEval, etc.) | Apache 2.0 | Abierto, ampliamente usado |
+| Qwen/Qwen2.5-Math-7B-Instruct | 7,6 B | 32 768 tokens | Benchmarks matemáticos publicados por Qwen | Apache 2.0 | Abierto |
 
-No se dispone de datos de rendimiento de este checkpoint que permitan una comparacion cuantitativa con las alternativas; la comparativa se limita a parametros, contexto y licencia.
+El ajuste de Alepach no aporta datos de rendimiento verificables frente al modelo base, por lo que la comparación cuantitativa no es posible con la información disponible.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar los pesos, lo que anade friccion a cualquier pipeline automatizado.
-- Adopcion practicamente nula: 4 descargas y 0 likes indican ausencia de validacion por parte de la comunidad; no hay evidencia externa de calidad.
-- Sin benchmarks publicados: no se puede afirmar que el ajuste step-DPO mejore al modelo base en tareas concretas; el riesgo de regresion en capacidades generales tras el DPO es real y no esta documentado.
-- Idiomas no declarados: aunque el modelo base es multilingue, el fine-tuning puede haber desplazado la distribucion hacia el idioma del dataset Alepach/fixingDPO, que no se especifica.
-- Riesgo de alucinacion: inherente a los modelos de 7 B, especialmente en razonamiento matematico donde el step-DPO puede producir cadenas de pasos plausibles pero incorrectas.
-- Sesgos: no se documenta ninguna evaluacion de sesgos; el dataset de preferencias puede introducir sesgos de estilo o de contenido no analizados.
-- Licencia Apache 2.0 permite uso comercial, pero el caracter experimental y la falta de evaluacion desaconsejan su uso en produccion sin una validacion propia exhaustiva.
-- No se distribuyen pesos cuantizados (GGUF, AWQ, GPTQ); el despliegue eficiente requiere conversion manual.
-- Fecha de creacion inusualmente futura en los metadatos (2026-10-28), lo que sugiere posible error de registro o manipulacion; conviene verificar la procedencia antes de confiar en el checkpoint.
+- Ausencia total de model card descriptiva: no hay documentación de hiperparámetros, datos de entrenamiento ni evaluación, lo que impide verificar las mejoras declaradas.
+- Riesgo de alucinación: como todo modelo de 7B sin benchmarks publicados, no hay garantía de precisión en razonamiento matemático ni factual.
+- Posible regresión de capacidades: el ajuste DPO sobre un modelo instruct puede degradar tool calling, multilingüismo o conversación general si el dataset de preferencias está sesgado hacia matemáticas.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que complica la reproducibilidad y el uso automatizado.
+- Idiomas no declarados: no se confirma el soporte multilingüe tras el ajuste.
+- Licencia Apache 2.0: permite uso comercial, pero la falta de evaluación hace desaconsejable su uso en producción sin validación propia.
+- Popularidad nula (0 descargas, 0 likes): no hay evidencia comunitaria de calidad ni soporte.
+- Longitud de contexto no verificada en el repositorio: debe comprobarse en la configuración del modelo antes de asumir 32 768 tokens.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Alepach/qwen2.5-7b-standard-step-dpo-10k-4ep
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Artículo Step-DPO (arXiv:2406.18629): https://arxiv.org/abs/2406.18629
 - Dataset de entrenamiento: https://huggingface.co/datasets/Alepach/fixingDPO
-- Paper de step-DPO: no disponible en la informacion proporcionada
-- Blog o demo del autor: no disponible en la informacion proporcionada
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct

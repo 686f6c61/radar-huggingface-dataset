@@ -5,7 +5,7 @@
   "author": "Harsha001",
   "url": "https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1017-StrixHalo-GGUF",
   "created_at": "2026-10-27T08:36:55.000Z",
-  "updated_at": "2026-12-16T18:00:21.000Z",
+  "updated_at": "2026-12-17T18:50:52.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "imatrix"
   ],
   "likes": 10,
-  "downloads_30d": 44411,
+  "downloads_30d": 51560,
   "trending_score": 0,
   "parameters": 14225362923,
   "parameters_human": "14.23B",

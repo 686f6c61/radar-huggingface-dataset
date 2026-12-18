@@ -2,97 +2,95 @@
 
 ## Resumen
 
-Gerard-AI-Joke-Fun-Edition es un modelo presentado por Fendrix-Studio como una parodia deliberada de los asistentes conversacionales. Segun la model card, se trata de un chatbot de aproximadamente 0,5B de parametros, distribuido en cuantizacion Q4, disenado explicitamente para ser "lo mas inutil posible". El autor lo describe como una broma y remite a otro modelo del mismo estudio, Stera AI, para usos serios. La fecha de publicacion indicada es el 6 de diciembre de 2026.
+Gerard-AI-Joke-Fun-Edition (tambien presentado en la model card como Fridge AI Version 1.0.6 "Very Bad Edition") es un modelo de chat de caracter parodico publicado por Fendrix-Studio, un equipo declarado como organizacion sin animo de lucro formada por menores de 17 anos y con sede en Francia. El propio autor lo describe explicitamente como una broma ("joke AI, made only for fun") y remite a otro modelo del mismo estudio, Stera AI, para usos serios.
 
-El modelo no resuelve ningun problema tecnico real y no debe evaluarse como un sistema de IA de proposito general. Su relevancia es exclusivamente humoristica o de parodia dentro de la comunidad. El repositorio ocupa 0,0 GB segun Hugging Face, lo que sugiere que los pesos podrian no estar efectivamente alojados o que el contenido es minimo.
+Segun la model card, se trata de un modelo de aproximadamente 0,5B de parametros en cuantizacion Q4, disenado deliberadamente para dar respuestas incorrectas. No se documenta arquitectura, dataset de entrenamiento, longitud de contexto ni proceso de alineamiento. El repositorio de Hugging Face ocupa 0,0 GB y no contiene pesos descargables en el momento de la consulta, por lo que el modelo no es utilizable tal como esta publicado.
 
-No hay informacion verificable sobre arquitectura, datos de entrenamiento, tokenizador ni proceso de alineacion. Todo lo que aparece en la model card tiene tono de broma y no constituye documentacion tecnica fiable.
+Su relevancia es exclusivamente como pieza de humor o como ejemplo de model card satirica; no debe evaluarse como un modelo de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | aproximadamente 0,5B (segun model card) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros totales | aproximadamente 0,5B (segun la model card) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4 (segun model card) |
+| Tipos de cuantizacion | Q4 (mencionada en la model card) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (el repositorio figura con 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no menciona si se trata de un transformer decoder-only, un modelo MoE, un SSM o una arquitectura hibrida, ni indica el tokenizador, la ventana de contexto o el esquema de atencion.
+No se ha publicado informacion sobre la arquitectura del modelo: la model card no indica si se trata de un transformer denso, un MoE o un modelo hibrido, ni detalla capas, dimensiones o mecanismo de atencion. Tampoco se documenta el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineamiento como RLHF o DPO.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT. La unica referencia tecnica es la indicacion de que el modelo se distribuye en cuantizacion Q4 y que se puede cargar en LM Studio. Cualquier afirmacion adicional sobre el entrenamiento seria especulativa.
+La unica referencia tecnica concreta es la mencion a una cuantizacion Q4 y a un tamano de 0,5B de parametros. El resto del contenido de la model card es material satirico (benchmarks ficticios, preguntas frecuentes humoristicas y una fecha de creacion declarada de 3.000.658 anos).
 
 ## Capacidades
 
-- Generacion de texto conversacional, presumiblemente, aunque la model card afirma que las respuestas seran incorrectas de forma deliberada.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de capacidades de agente ni de razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No se documentan modos especiales como thinking mode, vision o audio.
-- La model card declara explicitamente que el modelo no debe usarse para tareas serias (deberes, medicina, decisiones cotidianas).
+- Generacion de texto: la model card indica que el modelo responde a preguntas, aunque de forma deliberadamente incorrecta.
+- Razonamiento, codigo y matematicas: no hay evidencia de capacidades reales; la tabla de benchmarks del autor es parodica (por ejemplo, 12% en sumas basicas y 3% en codigo que compila).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; la model card esta redactada en ingles con referencias en frances.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Demostracion humoristica en charlas o talleres: sirve para ilustrar como un modelo pequeno y sin alineacion puede producir respuestas absurdas, util como contraste pedagogico frente a modelos reales.
-- Prueba de integracion de LM Studio: permite verificar que el flujo de carga de modelos GGUF o equivalentes funciona en un equipo local, sin esperar calidad de respuesta.
-- Contenido para redes o streaming: el tono de parodia encaja en formatos de entretenimiento donde las respuestas incorrectas son parte del atractivo.
-- Test de pipelines de evaluacion: un modelo deliberadamente malo puede usarse como caso negativo para comprobar que los sistemas de control de calidad detectan salidas de baja utilidad.
-- Ejercicio educativo sobre model cards: el repositorio es un ejemplo de documentacion no tecnica y sirve para discutir que informacion deberia exigirse a un modelo publicado.
-- Prototipado de interfaces de chat: permite maquetar una UI conversacional sin depender de un modelo real, ya que el objetivo es la interfaz y no la calidad del texto.
+- Demostracion de model cards satiricas: el repositorio puede usarse como ejemplo docente de como se estructura (y como no se debe estructurar) la documentacion de un modelo.
+- Pruebas de interfaz con LM Studio: la model card propone cargar el modelo en LM Studio para observar respuestas incorrectas, lo que sirve para validar el flujo de carga de modelos GGUF en local.
+- Educacion sobre evaluacion de modelos: la tabla de benchmarks ficticia permite ilustrar por que no deben aceptarse resultados sin metodologia ni reproducibilidad.
+- Contenido de humor para comunidades de IA: puede citarse en articulos o charlas sobre la inflacion de model cards y la confusion entre "modelo publicado" y "modelo funcional".
+- Pruebas de pipelines de descarga de Hugging Face: util para comprobar el comportamiento de herramientas ante repositorios con 0,0 GB de contenido y metadatos incompletos.
+- Auditoria de licencias: sirve como caso practico de repositorio sin licencia declarada, donde el uso comercial queda sin marco legal claro.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de "benchmarks" que el propio autor califica de cientificamente poco fiables y que compara el modelo con un ornitorrinco y una nevera. No son resultados reales y no deben interpretarse como metricas.
+Los unicos datos de rendimiento publicados en la model card son satiricos y no deben interpretarse como mediciones reales. Se reproducen a continuacion por fidelidad a la fuente:
 
-| Benchmark | Gerard AI | Ornithorhynchus anatinus | Una nevera |
+| Benchmark (ficticio) | Fridge AI | Ornithorhynchus anatinus | a pencil case |
 |---|---|---|---|
-| Matematicas (suma basica) | 12% | 14% | 0% |
-| Geografia | Lyon | 42 | N/A |
-| Escribir codigo que compile | 3% | 1% | 0% |
-| Confianza | 100% | 0% | 100% |
-| Mantenerse en el tema | sin definir | No | Yes |
-| Ser un buen amigo | sorprendentemente alto | bajo | alto |
+| Math (basic addition) | 12% | 14% | 0% |
+| Geography | Lyon | 42 | N/A |
+| Writing code that compiles | 3% | 1% | 0% |
+| Confidence | 100% | 0% | 100% |
+| Staying on topic | "Wait, what was the topic?" | No | Yes |
+| Being a good friend | Surprisingly high | Low | High |
 
-No se han publicado resultados de benchmarks reales en la informacion disponible.
+No se han publicado resultados de benchmarks reales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con aproximadamente 0,5B de parametros en Q4, la huella de pesos ronda los 300-400 MB; sumando overhead de contexto y runtime, cabe en menos de 2 GB de VRAM en la mayoria de configuraciones.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM es suficiente; tambien funciona en CPU.
-- Cabe en GPU consumer: si, practicamente en cualquier tarjeta moderna (GTX 1050 Ti o superior, RTX 3050, RTX 4060, etc.).
-- Opciones de despliegue: la model card menciona LM Studio; por el perfil del modelo, llama.cpp u Ollama serian alternativas coherentes, aunque no estan documentadas oficialmente.
-- Latencia y throughput: no disponibles. Al ser un modelo de 0,5B, se espera una generacion rapida en hardware consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: con 0,5B de parametros en Q4, el peso de los pesos rondaria los 300-400 MB, mas la memoria de contexto y el overhead del runtime; no obstante, el repositorio no contiene pesos, por lo que no se puede ejecutar.
+- GPU recomendadas: no disponible; por tamano, cualquier GPU consumer moderna seria suficiente si los pesos existieran.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con 2 GB o mas de VRAM, aunque no hay pesos publicados para verificarlo.
+- Opciones de despliegue: la model card menciona LM Studio como unica via de carga. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables documentados en la informacion disponible. Por tamano, podria situarse junto a modelos de 0,5B como Qwen2.5-0.5B o SmolLM2-360M, pero no se dispone de datos de rendimiento del modelo evaluado que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gerard-AI-Joke-Fun-Edition (Fridge AI) | ~0,5B | no disponible | parodico, sin mediciones reales | no disponible | repositorio de 0,0 GB, sin pesos |
+| Stera AI (Fendrix-Studio) | no disponible | no disponible | no disponible | no disponible | referenciado en la model card como alternativa "seria" |
+| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 tokens | benchmarks publicados | Apache 2.0 | disponible en Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Gerard-AI-Joke-Fun-Edition | aprox. 0,5B | no disponible | no disponible | Hugging Face |
-| Qwen2.5-0.5B | 0,5B | 32k (segun documentacion publica del modelo) | Apache 2.0 (segun documentacion publica) | Hugging Face |
-| SmolLM2-360M | 0,36B | 8k (segun documentacion publica) | Apache 2.0 (segun documentacion publica) | Hugging Face |
-
-Los datos de los modelos comparativos provienen de su documentacion publica y se incluyen solo como referencia de categoria; no se ha realizado una evaluacion conjunta.
+La comparativa con modelos reales de 0,5B (como la familia Qwen2.5-0.5B) solo es valida en terminos de tamano: Gerard-AI no publica arquitectura, contexto, licencia ni pesos, por lo que no es comparable en rendimiento ni en disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El modelo esta declarado como broma por su propio autor; no debe usarse en produccion ni en contextos donde la exactitud importe.
-- Riesgo alto de alucinacion y de respuestas incorrectas por diseno.
-- No hay informacion sobre sesgos, datos de entrenamiento ni proceso de filtrado, por lo que no se puede evaluar su comportamiento etico.
-- Licencia no especificada: no se puede asumir permiso para uso comercial.
-- Idiomas soportados no documentados.
-- El tamano del repositorio (0,0 GB) sugiere que los pesos podrian no estar disponibles o que el contenido es minimo; conviene verificar antes de intentar cargarlo.
-- La fecha indicada (diciembre de 2026) es futura respecto a la mayoria de referencias, lo que refuerza el caracter ficcional o de parodia del proyecto.
-- No usar para decisiones medicas, legales, financieras ni educativas.
+- El autor declara explicitamente que el modelo no debe usarse para trabajo serio, tareas escolares, medicina ni decisiones cotidianas.
+- Riesgo de alucinacion: el proposito declarado del modelo es dar respuestas incorrectas, por lo que la tasa de alucinacion es, por diseno, maxima.
+- Sesgos conocidos: no disponible; no se documenta dataset ni evaluacion de sesgos.
+- Limitaciones de contexto o idioma: no disponibles; no se especifica ventana de contexto ni idiomas.
+- Restricciones de licencia: no se declara licencia, lo que impide determinar si el uso comercial esta permitido.
+- Caveat de produccion: el repositorio figura con 0,0 GB, por lo que no hay pesos descargables y el modelo no es ejecutable tal como esta publicado.
+- La model card incluye HTML y CSS embebidos, emojis y contenido satirico; no cumple las convenciones habituales de documentacion tecnica.
+- La fecha de creacion registrada (2026-12-06) y la edad declarada del modelo (3.000.658 anos) son incoherentes con cualquier uso tecnico real.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Fendrix-Studio/Gerard-AI-Joke-Fun-Edition
-- Modelo serio del mismo estudio (segun el autor): https://huggingface.co/Fendrix-Studio/Stera-AI
+- Repositorio en Hugging Face: https://huggingface.co/Fendrix-Studio/Gerard-AI-Joke-Fun-Edition
+- Modelo alternativo citado por el autor (Stera AI): https://huggingface.co/Fendrix-Studio/Stera-AI
 - LM Studio: https://lmstudio.ai

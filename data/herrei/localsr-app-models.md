@@ -2,104 +2,100 @@
 
 ## Resumen
 
-LocalSR application models es una coleccion de checkpoints especializados publicada por HerRei para la aplicacion de escritorio LocalSR (a partir de la version 0.7.0), orientada a restauracion de imagen y evaluacion de calidad. No se trata de un modelo de lenguaje, sino de un paquete de dos redes convolucionales independientes: LocalSR Faces, un restaurador de rostros 1x basado en NAFNet de 17,11 millones de parametros, y LocalSR Photo Check v2, un clasificador ONNX de 1,71 millones de parametros que estima ruido de sensor y dano de compresion en fotografias.
+LocalSR application models es un repositorio de checkpoints especializados desarrollados por Hermes Reisner para su aplicación LocalSR (a partir de la versión 0.7.0). Incluye dos modelos concretos: LocalSR Faces, una red NAFNet de 17,11 millones de parámetros para restauración de rostros alineados a 512x512 a escala 1x, y LocalSR Photo Check v2, un modelo ONNX de 1,71 millones de parámetros que puntúa ruido de sensor y daño por compresión en fotografías.
 
-El repositorio es relevante porque separa las tareas de restauracion facial y diagnostico de calidad de los upscalers generales 4x (PULSE) que el autor mantiene en otro repositorio bajo CC BY 4.0. Ambos checkpoints se entrenaron con datos de dominio publico o CC0, evitando FFHQ y otros conjuntos no comerciales, lo que simplifica el cumplimiento legal en produccion. El peso total del repositorio es de aproximadamente 0,1 GB.
-
-La licencia PolyForm Shield 1.0.0 permite usar los modelos libremente sobre imagenes y videos propios, incluido trabajo comercial para clientes, pero prohibe empaquetarlos, redistribuirlos o alojarlos en aplicaciones, plugins o APIs competidoras, asi como destilarlos para entrenar otros modelos.
+El repositorio no contiene los upscalers generales 4x PULSE (Photo S, Photo M, Anime S, Illustration S), que viven en otro repositorio bajo licencia CC BY 4.0. Este repositorio cubre específicamente los pasos de restauración e inspección de LocalSR. El tamaño total del repositorio es de 0,1 GB y la licencia es PolyForm Shield 1.0.0, que permite el uso libre sobre fotos y vídeos propios (incluido trabajo comercial con clientes) pero prohíbe empaquetar, redistribuir o alojar los checkpoints en aplicaciones, plugins o APIs competidoras, así como usarlos para entrenar o destilar otros modelos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NAFNet-w32 (LocalSR Faces); CNN con ramas NoisePhysicsBranch + PhaseBranch y atencion cruzada entre recortes de 2 capas (Photo Check v2) |
-| Parametros totales | 17,11 M (Faces) + 1,71 M (Photo Check v2) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelos de vision) |
-| Tipos de cuantizacion | no disponible; Faces soporta fp32 (supports_half = False); Photo Check v2 exportado en ONNX fp32 (opset 17) |
-| Idiomas soportados | no disponible (no aplica) |
+| Arquitectura | NAFNet-w32 (LocalSR Faces); red con NoisePhysicsBranch, PhaseBranch y atención cruzada entre 2 capas (LocalSR Photo Check v2) |
+| Parametros totales | 17,11 M (Faces); 1,71 M (Photo Check v2) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelos de imagen) |
+| Tipos de cuantizacion | No disponible (Faces en fp32, `supports_half = False`; Photo Check v2 en ONNX fp32) |
+| Idiomas soportados | No disponible (modelos de imagen, sin componente textual) |
 | Licencia | PolyForm Shield 1.0.0 |
-| Formato de pesos | safetensors (Faces), ONNX (Photo Check v2) |
+| Formato de pesos | safetensors (Faces), ONNX opset 17 (Photo Check v2) |
 
 ## Arquitectura y entrenamiento
 
-LocalSR Faces es una red NAFNet de anchura 32 (NAFNet-w32) que recibe un recorte facial de 512x512 alineado con la plantilla estandar de 5 puntos, en RGB float32 en el rango [0, 1], y devuelve el mismo recorte restaurado a escala 1x. Se entreno durante 40.000 pasos a partir de una ejecucion piloto, con una mezcla al 50% de retratos historicos de dominio publico y un 50% de retratos sinteticos generados con Z-Image-Turbo (Apache-2.0), aplicando degradaciones de desenfoque, submuestreo, ruido de sensor, grano de pelicula, dominantes de color y compresion JPEG. No se utilizo FFHQ ni ningun conjunto de retratos no comercial. El modelo se carga en spandrel >= 0.4.2 como NAFNet y no admite precision media.
+LocalSR Faces usa una arquitectura NAFNet-w32 con 17,11 millones de parámetros. Se entrenó durante 40.000 pasos a partir de un pilot run con retratos históricos de dominio público (50%) y retratos sintéticos generados con Z-Image-Turbo bajo licencia Apache-2.0 (50%), aplicando degradaciones de desenfoque, downsampling, ruido de sensor, grano de película, color cast y compresión JPEG. No se usó FFHQ ni ningún dataset de retratos no comercial. El modelo se carga en `spandrel >= 0.4.2` como NAFNet y no soporta half precision.
 
-LocalSR Photo Check v2 es un evaluador de calidad que inspecciona conjuntamente nueve recortes a resolucion nativa de una fotografia mediante una rama fisica de ruido, una rama de fase y una atencion cruzada de dos capas entre recortes. Se ejecuta en CPU a traves de ONNX Runtime en menos de un segundo y se combina con reglas de pixeles y tablas de cuantizacion, junto con una calibracion por knots publicada en el repositorio. Se entreno exclusivamente con fotografias CC0 del dataset Phips/lucid-cc0-v2-hc, simulando ruido de ISP y compresion JPEG, WebP, HEIC y AVIF.
+LocalSR Photo Check v2 es un modelo ONNX opset 17 de 1,71 millones de parámetros que inspecciona conjuntamente nueve recortes a resolución nativa de una fotografía mediante NoisePhysicsBranch, PhaseBranch y atención cruzada entre 2 capas. Se entrenó exclusivamente con fotografías CC0 del dataset Phips/lucid-cc0-v2-hc, con ruido ISP simulado y compresión JPEG, WebP, HEIC y AVIF. Se acompaña de reglas de píxel y tabla de cuantización, más una curva de calibración en `cards/calibration-with-v2-seed1.json`.
 
 ## Capacidades
 
-- Restauracion facial 1x: recupera detalle y corrige degradaciones (desenfoque, ruido, grano, dominantes de color, artefactos JPEG) en recortes de 512x512 alineados.
-- Integracion con deteccion y alineacion facial local mediante el bundle Face Landmarker de MediaPipe (Apache-2.0), con mezcla del recorte restaurado a la intensidad elegida por el usuario (70% por defecto).
-- Evaluacion de ruido de sensor y dano de compresion en fotografias mediante nueve recortes y atencion cruzada.
-- Generacion de sugerencias de correccion basadas en reglas de pixeles y tablas de cuantizacion, con calibracion publicada.
-- Guarda de fotografia limpia: no emite falsos positivos de correccion en imagenes sin degradacion (45/45 en la prueba del autor).
-- Ejecucion en CPU para el evaluador (ONNX Runtime) y en GPU para el restaurador facial.
-- No dispone de tool calling, capacidades de agente, multilingues ni modos de razonamiento: son modelos de vision puros.
+- Restauración de rostros alineados a plantilla estándar de 5 puntos en 512x512, con salida 1x.
+- Detección y alineación local de rostros mediante el bundle Face Landmarker de MediaPipe (Apache-2.0).
+- Mezcla del recorte restaurado en la imagen original con fuerza configurable (por defecto 70%).
+- Puntuación de ruido de sensor y daño por compresión (JPEG, WebP, HEIC, AVIF) sobre nueve recortes nativos.
+- Ejecución en CPU mediante ONNX Runtime en menos de un segundo para el modelo de diagnóstico.
+- Inferencia en fp32 con tiempos de 0,25 s por rostro y 0,83 s para un lote de 4 en Apple M1 Pro.
+- No dispone de capacidades de generación de texto, tool calling, agentes ni multilingües.
 
 ## Casos de uso
 
-- Restauracion de retratos historicos digitalizados: el modelo corrige grano de pelicula, dominantes de color y desenfoque en recortes faciales alineados, adecuado porque se entreno especificamente con retratos de dominio publico y degradaciones filmicas.
-- Mejora de fotos de familia y archivo personal: tras detectar y alinear rostros con MediaPipe, se restaura cada recorte y se mezcla al 70% para preservar la apariencia original; el flujo es local y no requiere subir imagenes a la nube.
-- Preprocesado para pipelines de vision por computador: restaurar rostros antes de tareas de reconocimiento o analisis mejora la calidad de entrada, y el modelo cabe en memoria de GPU de consumo (1,18 GB de pico en fp32 para un rostro).
-- Triaje de calidad fotografica en aplicaciones de edicion: Photo Check v2 puntua ruido y compresion en CPU en menos de un segundo, lo que permite sugerir acciones de correccion al usuario sin bloquear la interfaz.
-- Control de calidad en flujos de publicacion: detectar dano de compresion JPEG, WebP, HEIC o AVIF antes de publicar material grafico, usando la correlacion de rango de Spearman de 0,92 en severidad de compresion JPEG reportada por el autor.
-- Trabajo comercial para clientes: la licencia permite restaurar y mejorar imagenes y videos de clientes y vender el resultado, siempre que no se redistribuyan los checkpoints ni se integren en una aplicacion competidora.
-- Procesamiento por lotes en estaciones de trabajo: el restaurador facial tarda 0,83 s para un lote de 4 rostros con 3,33 GB de pico en una Apple M1 Pro (fp32), lo que hace viable procesar archivos completos de forma local.
+- Restauración de retratos históricos digitalizados: el modelo NAFNet está entrenado con retratos de dominio público y degradaciones de grano de película y color cast, por lo que puede recuperar detalle facial en archivos escaneados antes de publicarlos.
+- Mejora de fotos de clientes en flujo comercial: la licencia permite procesar imágenes y vídeos propios o de clientes con fines comerciales, integrándolo en un flujo de postproducción fotográfica.
+- Diagnóstico automático de calidad de imagen antes de decidir si aplicar restauración: Photo Check v2 puntúa ruido y compresión en menos de un segundo en CPU, permitiendo recomendar o no una corrección.
+- Control de calidad en pipelines de compresión web: con 0,92 de correlación de Spearman en severidad de JPEG, sirve para detectar imágenes sobrecomprimidas antes de publicarlas.
+- Detección de falsos positivos en fotos limpias: el guard de foto limpia (45/45 sin sugerencias falsas) permite usar el modelo como filtro previo sin molestar al usuario con avisos innecesarios.
+- Restauración por lotes en equipos sin GPU: al ejecutarse en CPU vía ONNX Runtime y en fp32, se puede desplegar en servidores modestos o en local sin acelerador dedicado.
+- Integración en aplicaciones de escritorio: los formatos safetensors y ONNX, junto con la carga vía spandrel, facilitan su incorporación en herramientas locales de edición fotográfica.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Contexto |
+| Metrica | Modelo | Resultado |
 |---|---|---|
-| Preferencia en comparacion ciega (Faces) | Preferido 24:5 frente a la linea base piloto | Comparacion ciega del autor |
-| Tiempo de inferencia (Faces, 1 rostro) | 0,25 s de mediana | Apple M1 Pro GPU, fp32, 1,18 GB de pico |
-| Tiempo de inferencia (Faces, lote de 4) | 0,83 s de mediana | Apple M1 Pro GPU, fp32, 3,33 GB de pico |
-| AUROC en ruido real de camara PolyU (Photo Check v2) | 0,94 | fp32 ONNX |
-| Guarda de fotografia limpia (Photo Check v2) | 45/45 | Sin falsos positivos de correccion |
-| Correlacion de Spearman en severidad JPEG (Photo Check v2) | 0,92 | fp32 ONNX |
-| Paridad ONNX fp32 (Photo Check v2) | Diferencia absoluta maxima 3,8e-6 | Verificacion de exportacion |
-
-No se han publicado resultados de benchmarks estandar (PSNR, SSIM, LPIPS) en la informacion disponible.
+| Preferencia en comparación ciega | LocalSR Faces | 24:5 frente al pilot baseline |
+| Tiempo de inferencia (1 rostro, M1 Pro, fp32) | LocalSR Faces | 0,25 s (1,18 GB memoria pico) |
+| Tiempo de inferencia (lote de 4, M1 Pro, fp32) | LocalSR Faces | 0,83 s (3,33 GB memoria pico) |
+| AUROC en ruido real de cámara PolyU | Photo Check v2 | 0,94 |
+| Guard de foto limpia | Photo Check v2 | 45/45 sin falsos positivos |
+| Correlación de Spearman en severidad JPEG | Photo Check v2 | 0,92 |
+| Paridad ONNX fp32 (diferencia absoluta máxima) | Photo Check v2 | 3,8e-6 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1,18 GB de pico para un rostro y 3,33 GB para un lote de 4 en fp32 (Faces); Photo Check v2 se ejecuta en CPU con ONNX Runtime.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de memoria para Faces; el autor midio en una Apple M1 Pro (GPU integrada). Para lotes mayores se recomienda una GPU dedicada con 8 GB o mas.
-- GPU de consumo: si, cabe en tarjetas de gama media y en GPUs integradas Apple Silicon; no se requieren A100 ni H100.
-- Opciones de despliegue: spandrel >= 0.4.2 para cargar el checkpoint NAFNet; ONNX Runtime para Photo Check v2; la aplicacion LocalSR como integracion de referencia.
-- Latencia y throughput: 0,25 s por rostro y 0,83 s por lote de 4 en M1 Pro fp32; Photo Check v2 por debajo de un segundo en CPU (cifra cualitativa del autor, sin valor exacto publicado).
-- No se soporta precision media (supports_half = False) en Faces, lo que limita el ahorro de memoria por cuantizacion.
+- LocalSR Faces: 1,18 GB de memoria pico del driver para 1 rostro y 3,33 GB para un lote de 4 en fp32 sobre Apple M1 Pro; no soporta half precision.
+- LocalSR Photo Check v2: ejecución en CPU mediante ONNX Runtime en menos de un segundo; no requiere GPU.
+- GPU recomendadas: no se especifican modelos concretos; los datos publicados corresponden a Apple M1 Pro.
+- Cabe en GPU de consumo: sí, dado el tamaño de 17,11 M y 1,71 M de parámetros y el consumo de memoria indicado.
+- Opciones de despliegue: spandrel >= 0.4.2 para Faces; ONNX Runtime para Photo Check v2; integración con MediaPipe Face Landmarker para detección y alineación.
+- Latencia y throughput: 0,25 s por rostro y 0,83 s para lote de 4 en M1 Pro fp32; Photo Check v2 por debajo de 1 s en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LocalSR Faces | 17,11 M | Restauracion facial 1x (NAFNet-w32) | PolyForm Shield 1.0.0 | Hugging Face (HerRei/localsr-app-models) |
-| LocalSR Photo Check v2 | 1,71 M | Evaluacion de ruido y compresion | PolyForm Shield 1.0.0 | Hugging Face (HerRei/localsr-app-models) |
-| PULSE Photo S/M, Anime S, Illustration S | no disponible | Upscaling general 4x | CC BY 4.0 | Repositorio HerRei/localsr-models |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LocalSR Faces | 17,11 M | No aplica | 24:5 frente al pilot baseline en comparación ciega | PolyForm Shield 1.0.0 | Hugging Face (HerRei/localsr-app-models) |
+| LocalSR Photo Check v2 | 1,71 M | No aplica | AUROC 0,94 en PolyU; Spearman 0,92 en JPEG | PolyForm Shield 1.0.0 | Hugging Face (HerRei/localsr-app-models) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos con modelos de restauracion facial de terceros (CodeFormer, GFPGAN, RestoreFormer) en la informacion proporcionada, por lo que no se puede establecer una comparacion cuantitativa.
+No se dispone de datos de modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos: el entrenamiento combina retratos historicos de dominio publico y retratos sinteticos; puede no representar bien demografias, tonos de piel o condiciones de iluminacion ausentes en esos datos.
-- Riesgo de alucinacion: como todo modelo generativo de restauracion, puede inventar detalle facial inexistente, especialmente en rostros muy degradados; la mezcla al 70% mitiga pero no elimina este efecto.
-- Limitaciones de contrato: Faces exige recortes de 512x512 alineados con la plantilla de 5 puntos y no admite precision media; Photo Check v2 esta calibrado con reglas y curvas especificas que deben respetarse.
-- Restricciones de licencia: prohibido empaquetar, redistribuir o alojar los checkpoints en aplicaciones, plugins o APIs competidoras, y prohibido usarlos o usar sus salidas para entrenar o destilar otros modelos sin permiso escrito.
-- Uso comercial de salidas: permitido para imagenes y videos propios o de clientes; los derechos sobre el material procesado recaen en el usuario.
-- Verificacion de integridad: el autor exige comprobar cada descarga contra SHA256SUMS.
-- Idiomas y contexto: no aplica, son modelos de vision sin capacidades de texto ni conversacion.
-- Fecha de publicacion: el repositorio figura creado el 2026-12-06, fecha que conviene verificar antes de citarlo en produccion.
+- La licencia PolyForm Shield 1.0.0 prohíbe empaquetar, redistribuir o alojar los checkpoints en aplicaciones, plugins o APIs competidoras (de pago o gratuitas) y usarlos para entrenar o destilar otros modelos sin permiso escrito.
+- El uso sobre fotos y vídeos propios, incluido trabajo comercial con clientes, sí está permitido y el usuario conserva los derechos sobre las salidas.
+- LocalSR Faces no soporta half precision (`supports_half = False`), lo que limita su optimización en GPUs con fp16.
+- LocalSR Faces está entrenado solo para rostros alineados a la plantilla estándar de 5 puntos en 512x512 y salida 1x; no es un upscaler general.
+- El modelo de diagnóstico Photo Check v2 está entrenado con ruido ISP simulado y compresión simulada sobre fotos CC0; su comportamiento fuera de esas condiciones no está documentado.
+- No se han publicado resultados de benchmarks frente a modelos externos, solo comparaciones internas y métricas propias.
+- No se especifican sesgos conocidos ni limitaciones de idioma (los modelos no procesan texto).
+- Es necesario verificar cada descarga contra el archivo `SHA256SUMS` del repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/HerRei/localsr-app-models
-- Checkpoint LocalSR Faces: https://huggingface.co/HerRei/localsr-app-models/resolve/main/localsr_faces_x1.safetensors
-- Checkpoint LocalSR Photo Check v2: https://huggingface.co/HerRei/localsr-app-models/resolve/main/localsr_diagnosis_v2.onnx
-- Aviso legal y creditos: https://huggingface.co/HerRei/localsr-app-models/blob/main/NOTICE.md
-- Sumas de verificacion: https://huggingface.co/HerRei/localsr-app-models/blob/main/SHA256SUMS
-- Fichas y calibracion: https://huggingface.co/HerRei/localsr-app-models/tree/main/cards
-- Aplicacion LocalSR: https://localsr.com
-- Codigo fuente: https://github.com/HerRei/local-upscale
-- Upscalers generales PULSE: https://github.com/HerRei/localsr-models
+- Repositorio en Hugging Face: https://huggingface.co/HerRei/localsr-app-models
+- Sitio de LocalSR: https://localsr.com
+- Código fuente de LocalSR: https://github.com/HerRei/local-upscale
+- Repositorio de upscalers PULSE: https://github.com/HerRei/localsr-models
+- Licencia: https://huggingface.co/HerRei/localsr-app-models/blob/main/LICENSE
+- Aviso y créditos: https://huggingface.co/HerRei/localsr-app-models/blob/main/NOTICE.md
+- Checksums: https://huggingface.co/HerRei/localsr-app-models/blob/main/SHA256SUMS
+- Pesos de LocalSR Faces: https://huggingface.co/HerRei/localsr-app-models/resolve/main/localsr_faces_x1.safetensors
+- Pesos de LocalSR Photo Check v2: https://huggingface.co/HerRei/localsr-app-models/resolve/main/localsr_diagnosis_v2.onnx
 - Dataset de entrenamiento: https://huggingface.co/datasets/Phips/lucid-cc0-v2-hc

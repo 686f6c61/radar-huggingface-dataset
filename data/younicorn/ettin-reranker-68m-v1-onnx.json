@@ -58,26 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "How to View Sensitive Content on X (Twitter): Settings Guide (2026)",
-      "url": "https://tweetviewer.com/blog/how-to-view-sensitive-content-on-twitter",
-      "snippet": "Jul 6, 2026 · Turn off the sensitive-content warning on X (Twitter) so media displays, on desktop and mobile — plus how to see …"
-    },
-    {
-      "title": "How to change your settings on Twitter? - clrn.org",
-      "url": "https://www.clrn.org/how-to-change-your-settings-on-twitter/",
-      "snippet": "Jul 2, 2025 · Media Studio: Access tools for managing media assets and scheduling tweets. Monetization settings: Configure …"
-    },
-    {
-      "title": "How to change view settings on Twitter? - clrn.org",
-      "url": "https://www.clrn.org/how-to-change-view-settings-on-twitter/",
-      "snippet": "Apr 21, 2025 · Twitter, now known as X, presents a dynamic, real-time stream of information. However, its default configuration can …"
-    },
-    {
-      "title": "How to Change Privacy and Safety Settings on Twitter",
-      "url": "https://allthings.how/how-to-change-privacy-and-safety-settings-on-twitter/",
-      "snippet": "May 19, 2023 · If you’re a regular Twitter user, it is important to understand the privacy and safety settings that are available to you. …"
-    }
-  ]
+  "sources": []
 }

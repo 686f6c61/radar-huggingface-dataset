@@ -2,108 +2,106 @@
 
 ## Resumen
 
-`staccs/Llama-3.3-70B-Instruct-lecore-mlx` es una cuantizacion de 3 bits en formato MLX del modelo `meta-llama/Llama-3.3-70B-Instruct` de Meta, publicada por el usuario staccs. El objetivo es reducir el peso del modelo original (que en bf16 ocupa aproximadamente 141 GB) hasta unos 26,79 GB, de modo que pueda ejecutarse en Apple Silicon con memoria unificada de 36 GB o superior mediante la libreria `mlx-lm`. No es un modelo nuevo ni un fine-tuning: es una compresion con asignacion de bits por capa basada en la divergencia KL medida sobre un conjunto de calibracion.
+`staccs/Llama-3.3-70B-Instruct-lecore-mlx` es una cuantización de 3 bits en formato MLX del modelo `meta-llama/Llama-3.3-70B-Instruct` de Meta, publicada por el usuario `staccs`. No es un modelo nuevo: es un checkpoint derivado del Llama 3.3 70B Instruct original, convertido con `mlx_lm.convert` y una asignación de bits por capa basada en la degradación medida en perplejidad (KL entre la distribución fp16 y la cuantizada) sobre una mezcla de calibración con texto de WikiText-2, código Python y sondas estructuradas (prosa, código, SQL, markdown).
 
-La relevancia de esta ficha esta en que el autor documenta de forma inusualmente detallada el proceso de cuantizacion (seleccion de bits por tensor, perplexity sobre WikiText-2 y codigo Python, y una evaluacion parcial con lm-eval-harness) y, al mismo tiempo, incluye afirmaciones y artefactos que no estan verificados: un fichero `model-qwencoin-circuits.safetensors` sin manifiesto asociado, referencias a "circuits" y a un "gate" de validacion que figura como pendiente. La model card retira explicitamente afirmaciones de versiones anteriores sobre circuitos SHA-256, QWork/1 o Leanify/1 embebidos en los pesos.
+El interés de esta publicación es técnico: documenta una estrategia de cuantización mixta (mayoría de tensores lineales a 2 y 3 bits, embeddings a 4 bits, `lm_head` a 6 bits, grupo 64) que reduce el peso a 26,79 GB frente a los 30,87 GB de una cuantización MLX 3-bit estándar, a costa de una perplejidad algo mayor en WikiText-2 (10,30 frente a 9,44). El modelo está pensado para ejecutarse con `mlx-lm` en Apple Silicon, no en GPUs NVIDIA ni en servidores x86 convencionales.
 
-El modelo base es un transformer denso de 70.553.706.496 parametros con contexto nativo de 128.000 tokens y licencia Llama 3.3. Esta version cuantizada hereda esa licencia y declara unicamente el idioma ingles. La ficha debe leerse como lo que es: un artefacto de compresion con mediciones propias del autor, no como un modelo evaluado de forma independiente.
+La model card incluye además afirmaciones y secciones de un proyecto personal ("open bake", "circuits", "TensorFold", "Qwencoin", "Leanify") cuyas verificaciones figuran como pendientes (`pending`) y cuyos resultados previos el propio autor retira para este commit. Conviene tratar esas partes como no verificadas y centrarse en los datos medidos que sí se reportan.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Llama 3.3), cuantizado en MLX affine |
-| Parametros totales | 70.553.706.496 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada para esta version; el modelo base declara 128.000 tokens |
-| Tipos de cuantizacion | MLX 3-bit affine con grupo de 64; mezcla por capa de 2, 3, 4, 6 y 8 bits; embeddings a 4 bits, lm_head a 6 bits |
-| Idiomas soportados | en (segun la model card) |
+| Arquitectura | Transformer decoder-only (Llama 3.3), cuantizado en MLX |
+| Parametros totales | 70B (modelo base; el recuento de parámetros del repo no está verificado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (el ejemplo de uso usa `--max-kv-size 8192`) |
+| Tipos de cuantizacion | MLX 3-bit affine, "lecore" (mezcla por capa: 2, 3, 4, 6 y 8 bits; grupo 64) |
+| Idiomas soportados | inglés (`en` según la model card) |
 | Licencia | llama3.3 |
-| Formato de pesos | safetensors (MLX), 6 shards, 26,79 GB en total |
+| Formato de pesos | safetensors (MLX), 6 shards, 26,79 GB totales |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Llama 3.3 70B Instruct de Meta: un transformer decoder-only denso con atencion por grupos (GQA) y RoPE, entrenado por Meta con datos mayoritariamente en ingles y sometido a un pipeline de ajuste supervisado y preferencia (RLHF/DPO). Esta publicacion no aporta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las tecnicas de alineamiento del modelo base; toda esa informacion pertenece a la model card original de Meta, que no se incluye en la informacion proporcionada.
+El modelo subyacente es Llama 3.3 70B Instruct, un transformer decoder-only denso de 70.000 millones de parámetros entrenado por Meta con datos multilingües (aunque esta publicación declara solo inglés) y ajustado con instrucciones y preferencias. La model card de esta publicación no aporta detalles sobre el entrenamiento original: ni número de tokens, ni composición del dataset, ni si hubo RLHF o DPO. Toda esa información corresponde a la documentación oficial de `meta-llama/Llama-3.3-70B-Instruct`, no a este repositorio.
 
-La innovacion tecnica de esta version esta en el procedimiento de cuantizacion. Cada tensor lineal del decoder se cuantiza por separado a 2, 3 y 4 bits con grupo de 64 y se mide el dano como divergencia KL entre la distribucion fp16 y la cuantizada sobre una mezcla de calibracion de 3.066 tokens de WikiText-2 de entrenamiento, 1.022 tokens de codigo Python y una sonda estructurada de prosa, codigo, SQL y Markdown. Partiendo de 4 bits en todas las capas, se aplica un descenso codicioso que rebaja bits donde el dano por byte ahorrado es menor, hasta encajar en el presupuesto de tamano. El histograma resultante de tensores lineales es `{'2': 274, '3': 195, '4': 90, '8': 1, '16': 0}`, con embeddings a 4 bits y lm_head a 6 bits. La conversion se hizo con `mlx_lm.convert` y un `quant_predicate` por capa.
+La innovación de esta publicación está en la cuantización. Cada tensor lineal del decoder se cuantizó de forma aislada con MLX affine (grupo 64) a 2, 3 y 4 bits, y se midió el daño como KL(fp16 || cuantizado) sobre una mezcla de calibración de 3.066 tokens de WikiText-2 (train), 1.022 tokens de código Python y sondas estructuradas. Después se asignaron bits de forma voraz: se parte de 4 bits en todo y se aplica repetidamente la degradación con menor daño por byte ahorrado hasta encajar en el presupuesto de tamaño. El histograma final de tensores lineales es `{2: 274, 3: 195, 4: 90, 8: 1, 16: 0}`, con embeddings a 4 bits y `lm_head` a 6 bits. La conversión se hizo con `mlx_lm.convert` y un `quant_predicate` por capa. El repo incluye además un archivo `model-qwencoin-circuits.safetensors` sin manifiesto asociado y sin verificación.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla de chat (`chat_template.jinja` incluida en el repositorio).
-- Razonamiento de proposito general y respuesta a instrucciones, heredados del modelo Instruct de Meta.
-- Generacion de codigo, con perplexity medida especificamente sobre una porcion de codigo Python (4,9791 frente a 2,3760 en bf16).
-- Matematicas basicas y de varios pasos, segun la evaluacion parcial de GSM8K reportada por el autor.
-- Soporte de contexto largo: el modelo base admite 128.000 tokens; la model card de esta version no confirma el limite efectivo tras la cuantizacion.
-- Capacidades multilingues: la model card declara solo ingles; no se documenta soporte de otros idiomas en esta version.
-- Tool calling y function calling: no documentado en la informacion proporcionada para esta version.
-- Modo thinking, vision o audio: no disponible.
-- Ejecucion en Apple Silicon mediante `mlx-lm`; soporte de ROCm, MPS y otros backends anunciado como "coming" a traves de TensorFold, con PRs abiertos y sin que se haya generado ningun token desde esos checkpoints segun el propio autor.
+- Generación de texto conversacional en inglés, heredada de Llama 3.3 70B Instruct.
+- Razonamiento y matemáticas: la model card reporta GSM8K 5-shot con 82,0 % estricto y 84,0 % flexible sobre los primeros 100 problemas de test (subconjunto, con ruido de muestreo de ±2–4 puntos).
+- Conocimiento general: MMLU 5-shot de 72,6 % sobre las primeras 10 preguntas de cada una de las 57 asignaturas (subconjunto).
+- Generación de código: se reporta perplejidad en código Python (4,98 frente a 2,38 del bf16 de referencia), aunque no se ejecutaron benchmarks de código como HumanEval.
+- Tool calling y function calling: no disponible en la información proporcionada; el modelo base Llama 3.3 Instruct los soporta, pero esta cuantización no documenta pruebas al respecto.
+- Soporte de agentes y razonamiento multi-paso: no verificado en esta publicación.
+- Capacidades multilingües: limitadas al inglés según la model card (`language: en`).
+- Modo thinking o vision: no disponible; es un modelo solo de texto.
 
 ## Casos de uso
 
-- Prototipado local en Mac con 36 GB o mas: el modelo permite probar un 70B Instruct en un portatil Apple Silicon sin GPU dedicada, usando `mlx_lm.generate` con `--max-kv-size` ajustado. Es adecuado porque el peso cuantizado (26,79 GB) cabe en memoria unificada de 36 GB y en un Mac Studio de 128 GB.
-- Generacion de codigo en local para desarrolladores con hardware Apple: la perplexity medida sobre codigo Python (4,9791) es la mitad que la de WikiText-2 (10,3008), lo que sugiere que la cuantizacion preserva relativamente bien ese dominio; util para autocompletado y explicacion de fragmentos sin enviar codigo a la nube.
-- Asistente de documentacion tecnica y Markdown: la sonda de calibracion incluye prosa, SQL y Markdown, por lo que el artefacto esta optimizado para esos formatos; sirve para redactar y transformar documentacion en un flujo offline.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio publica perplexity y resultados parciales de lm-eval-harness sobre los pesos exactos enviados, lo que lo convierte en un punto de referencia util para quien investigue mezclas de bits por capa frente a la cuantizacion uniforme de MLX.
-- Experimentacion con contextos medios (hasta 8.192 tokens segun el ejemplo de la model card): suficiente para resumir documentos, analizar ficheros de codigo largos o mantener conversaciones multi-turno acotadas.
-- Inferencia de respaldo en estaciones de trabajo sin GPU NVIDIA: al no requerir CUDA, permite desplegar un 70B en entornos macOS donde vLLM o TGI no estan disponibles, aceptando el coste de latencia de MLX.
+- Ejecución local en Apple Silicon: el caso principal es correr un modelo de 70B en un Mac con 36 GB o más de memoria unificada usando `mlx-lm`, algo inviable con pesos en bf16 (unos 140 GB). El ejemplo de la model card usa `mlx_lm.generate` con `--max-kv-size 8192` y requiere subir el límite de memoria cableada de la GPU (`sudo sysctl iogpu.wired_limit_mb=30000` en un Mac de 36 GB).
+- Prototipado de asistentes conversacionales en local: con 72,6 % en MMLU (subconjunto) y 82 % en GSM8K (subconjunto), el modelo es utilizable para tareas de pregunta-respuesta y asistencia general en inglés sin depender de la nube, siempre que se acepte la degradación de la cuantización a 3 bits.
+- Evaluación de técnicas de cuantización: el repositorio sirve como caso de estudio reproducible de asignación de bits por capa guiada por KL, con perplejidades medidas sobre WikiText-2 test y código Python, útil para investigadores que comparan esquemas de cuantización mixta.
+- Generación de código asistida en local: la perplejidad en código Python se mantiene en 4,98 frente a 2,38 en bf16; es aceptable para autocompletado y borradores, pero conviene validar la salida antes de llevarla a producción.
+- Razonamiento matemático de apoyo: GSM8K 5-shot con 82 % estricto permite usarlo para resolver problemas aritméticos de varios pasos en un entorno sin conexión.
+- Docencia y experimentación con modelos grandes: permite a estudiantes e investigadores inspeccionar pesos cuantizados de un 70B en hardware de consumo Apple, con los archivos shardeados y el tokenizador incluidos en el repo.
+- No es adecuado para despliegue en servidores NVIDIA: el formato es MLX y la model card indica que los loaders para ROCm, MLX y MPS de "TensorFold" están en PRs abiertos y que aún no se ha generado ningún token desde esos checkpoints.
 
 ## Benchmarks y rendimiento
 
-Perplexity medida por el autor sobre los pesos enviados, de-cuantizados a bf16 en GPU (secuencia 512; "bpw" = bits enteros mas 0,5 por escala y sesgo bf16 cada 64):
+Datos medidos por el autor sobre los pesos publicados (decuantizados a bf16 en GPU), con `lm-eval-harness 0.4.9`. MMLU y GSM8K se evaluaron sobre subconjuntos (10 preguntas por asignatura y 100 problemas de test, respectivamente), por lo que el autor advierte de un ruido de muestreo de ±2–4 puntos.
 
-| Modelo | Tamano pesos (GB) | bpw | WikiText-2 ppl (32.704 tok) | Codigo Python ppl (8.176 tok) |
-|---|---|---|---|---|
-| Referencia bf16 | no disponible | 16 | 5,4322 | 2,3760 |
-| Este repositorio (mezcla leCore) | 26,79 | 3,038 | 10,3008 | 4,9791 |
-| MLX 3-bit uniforme, grupo 64 | 30,87 | 3,500 | 9,4365 | 4,3447 |
-
-Evaluacion con lm-eval-harness 0.4.9 sobre subconjuntos (MMLU 5-shot con las 10 primeras preguntas de cada una de las 57 materias; GSM8K 5-shot con los 100 primeros problemas de test, greedy, 320 tokens nuevos, sin plantilla de chat; el autor advierte de un ruido de muestreo de ±2 a ±4 puntos):
-
-| Modelo | MMLU (5-shot) | GSM8K strict | GSM8K flexible |
+| Modelo | MMLU (5-shot) | GSM8K estricto | GSM8K flexible |
 |---|---|---|---|
-| Mezcla leCore (este repositorio) | 72,6 % | 82,0 % | 84,0 % |
-| MLX 3-bit affine uniforme, grupo 64 (simulado) | 24,2 % | 0,0 % | 0,0 % |
+| leCore mix (este repo) | 72,6 % | 82,0 % | 84,0 % |
+| MLX 3-bit affine estándar, grupo 64 (simulado) | 24,2 % | 0,0 % | 0,0 % |
 
-No se han publicado resultados de benchmarks independientes ni del modelo base en la informacion disponible. La comparacion con la cuantizacion uniforme simulada procede del propio autor y no ha sido replicada.
+Perplejidad en contexto corto (secuencia 512), calculada sobre los pesos exactos publicados:
+
+| Modelo | Tamaño (GB, pesos) | bpw | WikiText-2 ppl (32.704 tok) | Código Python ppl (8.176 tok) |
+|---|---|---|---|---|
+| Referencia bf16 | – | 16 | 5,4322 | 2,3760 |
+| Este repo (leCore Unicron mix) | 26,79 | 3,038 | 10,3008 | 4,9791 |
+| MLX 3-bit estándar, grupo 64 | 30,87 | 3,500 | 9,4365 | 4,3447 |
+
+El autor no ejecutó benchmarks de tareas downstream (HumanEval, MBPP, etc.) y advierte de que la perplejidad en contexto corto no predice del todo la calidad de salida.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 26,79 GB solo de pesos; el autor indica un total de 27,45 GiB incluyendo overhead. Para contexto de 8.192 tokens hay que sumar la cache KV, no cuantificada en esta publicacion.
-- Caben en 36 GB de memoria unificada (Mac con M-series Pro/Max) y en 128 GB (Mac Studio, Strix Halo). No caben en 24 GB.
-- En un Mac de 36 GB puede ser necesario elevar el limite de memoria cableada de la GPU: `sudo sysctl iogpu.wired_limit_mb=30000`.
-- GPU recomendadas: no hay datos para CUDA; el artefacto esta pensado para Apple Silicon. El soporte de ROCm y MPS via TensorFold figura como pendiente y sin validar.
-- Despliegue: `mlx-lm` es la unica via documentada y funcional (`mlx_lm.generate --model staccs/Llama-3.3-70B-Instruct-lecore-mlx`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria: pesos de 26,79 GB en 6 shards; la model card indica 27,45 GB totales incluyendo el resto de archivos. En un Mac de 24 GB no cabe; en uno de 36 GB sí, subiendo el límite de memoria cableada de la GPU; en un Strix Halo de 128 GB también.
+- GPU recomendadas: Apple Silicon con memoria unificada (Mac de 36 GB o más). No se documenta soporte para A100, H100 ni RTX 4090: el formato es MLX y los loaders para ROCm/MPS están en PRs abiertos sin probar.
+- Cabe en GPU de consumo: solo en Apple Silicon de gama alta (36 GB o más). No cabe en RTX 4090 (24 GB) ni en GPUs NVIDIA de 24 GB.
+- Opciones de despliegue: `mlx-lm` en Apple Silicon (único soportado según la model card). vLLM, llama.cpp, Ollama y TGI no se mencionan como compatibles con este checkpoint.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Peso | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este repositorio | 70,55 B | no confirmado (base: 128k) | MLX mixta 2-8 bits, 3,038 bpw | 26,79 GB | llama3.3 | Hugging Face, requiere `mlx-lm` |
-| `meta-llama/Llama-3.3-70B-Instruct` | 70,55 B | 128.000 | bf16 | ~141 GB | llama3.3 | Hugging Face, repo con acceso restringido |
-| MLX 3-bit uniforme del mismo base | 70,55 B | no disponible | MLX affine 3 bits, grupo 64 | 30,87 GB | llama3.3 | disponible como receta de `mlx_lm.convert` |
-| Otros 70B cuantizados (GGUF Q4_K_M, AWQ, GPTQ) | 70,55 B | 128.000 | 4 bits | ~40 GB | llama3.3 | llama.cpp, vLLM, TGI |
+| Modelo | Parámetros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este repo (Llama-3.3-70B-Instruct-lecore-mlx) | 70B, 3 bits MLX | no disponible | MMLU 72,6 % (subconjunto), GSM8K 82 % (subconjunto), ppl WikiText-2 10,30 | llama3.3 | Hugging Face, solo MLX |
+| meta-llama/Llama-3.3-70B-Instruct (bf16) | 70B | no disponible en esta ficha | ppl WikiText-2 5,43 (referencia en la propia model card) | llama3.3 | Hugging Face, repo con acceso restringido (gated) |
+| MLX 3-bit estándar, grupo 64 (simulado) | 70B, 3 bits MLX | no disponible | ppl WikiText-2 9,44; MMLU 24,2 % (simulado) | llama3.3 | no disponible como repo concreto |
+| Otros modelos de 70B de la familia Llama 3.x | 70B | no disponible en esta ficha | no disponible en esta ficha | llama3.x | Hugging Face |
 
-La ventaja frente a la cuantizacion uniforme de MLX es el menor tamano (26,79 frente a 30,87 GB) y, segun el autor, una calidad muy superior en MMLU y GSM8K, aunque esa comparacion se hizo contra una simulacion. Frente a GGUF de 4 bits, esta version ocupa menos pero solo funciona en Apple Silicon y no tiene ecosistema de servidores.
+La comparación con el bf16 de referencia muestra el coste de la cuantización: la perplejidad en WikiText-2 casi se duplica (10,30 frente a 5,43) y la de código pasa de 2,38 a 4,98. Frente a la cuantización 3-bit estándar, este repo ocupa unos 4 GB menos (26,79 frente a 30,87 GB) a cambio de una perplejidad algo peor (10,30 frente a 9,44), aunque la comparación de MMLU con la versión estándar simulada (72,6 % frente a 24,2 %) sugiere que la asignación mixta preserva mucho mejor las capacidades de razonamiento.
 
 ## Limitaciones y advertencias
 
-- La model card incluye afirmaciones no verificadas: un fichero `model-qwencoin-circuits.safetensors` sin manifiesto, referencias a "circuits mode" y a un "gate" de validacion cuyas dos filas (`stock-loader` y `base-identity`) figuran como pendientes por errores 403 al acceder al repo restringido de Meta. El propio autor retira afirmaciones anteriores sobre circuitos embebidos en los pesos.
-- El estado de validacion es incompleto: no se ha confirmado la identidad del modelo base ni que los pesos carguen correctamente con el loader estandar.
-- Los benchmarks son subconjuntos pequenos (570 preguntas de MMLU, 100 de GSM8K) con ruido declarado de ±2 a ±4 puntos; no sustituyen a una evaluacion completa.
-- La perplexity de WikiText-2 empeora un 89 % respecto a bf16 (10,3008 frente a 5,4322), y la de codigo Python se duplica (4,9791 frente a 2,3760). La cuantizacion introduce degradacion medible.
-- La comparacion con la cuantizacion uniforme simulada (24,2 % en MMLU, 0,0 % en GSM8K) es tan extrema que deberia tratarse con cautela hasta que sea replicada de forma independiente.
-- Solo se declara ingles; no hay evidencia de comportamiento multilingue en esta version.
-- La licencia llama3.3 impone restricciones de uso comercial y requiere aceptar los terminos de Meta; al derivar de un repo con acceso restringido, el cumplimiento recae en el usuario.
-- Riesgo de alucinacion y sesgos: no documentados especificamente para esta cuantizacion; deben asumirse los del modelo base.
-- El soporte fuera de Apple Silicon (ROCm, MPS) esta anunciado pero no validado; no se ha generado ningun token desde esos checkpoints segun el autor.
-- El repositorio tiene muy poca traccion (655 descargas, 1 like) y no hay senales de mantenimiento independiente.
+- Solo inglés según la model card (`language: en`); no se garantiza calidad en castellano ni en otros idiomas.
+- La cuantización a 2–3 bits degrada la calidad: la perplejidad en WikiText-2 es de 10,30 frente a 5,43 en bf16, y la de código Python de 4,98 frente a 2,38. Riesgo de alucinación y errores factuales mayor que en el modelo original.
+- Los resultados de MMLU y GSM8K son sobre subconjuntos (10 preguntas por asignatura y 100 problemas), con ruido de ±2–4 puntos; no equivalen a las cifras oficiales de Llama 3.3 70B Instruct.
+- La model card contiene secciones de un proyecto personal ("open bake", "circuits", "Qwencoin", "Leanify", "TensorFold") con verificaciones en estado `pending` (por ejemplo, `stock-loader` y `base-identity` fallan con GatedRepoError 403 al intentar acceder al repo base). El propio autor retira afirmaciones previas sobre circuitos en los pesos. No hay evidencia de que esas afirmaciones sean ciertas.
+- El archivo `model-qwencoin-circuits.safetensors` se incluye sin manifiesto que lo cubra; su función no está documentada.
+- Compatibilidad limitada: solo `mlx-lm` en Apple Silicon. Los loaders para ROCm y MPS están en PRs abiertos y no se ha generado ningún token desde esos checkpoints.
+- Licencia `llama3.3`: impone restricciones de uso comercial y requiere aceptar los términos de la licencia de Llama 3.3 de Meta; además, el modelo base es un repo con acceso restringido (gated), por lo que la redistribución de derivados debe revisarse con cuidado.
+- En un Mac de 36 GB es necesario ajustar `iogpu.wired_limit_mb`; sin ello la carga puede fallar.
+- No se han ejecutado benchmarks de tareas downstream (código, razonamiento largo, tool calling); no hay datos de latencia ni throughput.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/staccs/Llama-3.3-70B-Instruct-lecore-mlx
+- Repositorio en Hugging Face: https://huggingface.co/staccs/Llama-3.3-70B-Instruct-lecore-mlx
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct
-- PRs de TensorFold para ROCm, MLX y MPS: https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
-- Libreria de inferencia MLX: https://github.com/ml-explore/mlx-lm
-- Paper de referencia de Llama 3 (no citado en la model card): no disponible en la informacion proporcionada.
+- PRs de TensorFold mencionados en la model card: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
+- Enlace promocional incluido en la model card (no relacionado con el modelo): https://fullstacc.fun
+- Nota: las búsquedas web sobre "staccs" devuelven resultados de un juego de cartas homónimo (BoardGameGeek, STICCY, Amazon), sin relación con este modelo.

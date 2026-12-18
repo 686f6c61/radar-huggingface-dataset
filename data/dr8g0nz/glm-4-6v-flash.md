@@ -2,91 +2,85 @@
 
 ## Resumen
 
-GLM-4.6V-Flash es la variante ligera de la familia GLM-4.6V de modelos de vision-lenguaje (VLM) desarrollada por Z.ai (zai-org). Con aproximadamente 10.300 millones de parametros, esta disenada para despliegue local y aplicaciones de baja latencia, frente a los 106.000 millones de la version completa GLM-4.6V orientada a clusters de alto rendimiento. El modelo procesa entradas de imagen y texto y genera respuestas de texto, con una ventana de contexto de 128.000 tokens en entrenamiento.
+GLM-4.6V-Flash es un modelo de visión-lenguaje (VLM) de la familia GLM-4.6V, desarrollado por Zhipu AI (zai-org). El repositorio analizado, `Dr8g0nZ/GLM-4.6V-Flash`, es un espejo (mirror) personal creado por el usuario Dr8g0nZ que replica los pesos en formato Transformers safetensors sin añadir cambios ni derechos adicionales. El modelo original reside en `zai-org/GLM-4.6V-Flash`.
 
-Su relevancia tecnica radica en la integracion nativa de Function Calling multimodal: imagenes, capturas de pantalla y paginas de documentos pueden pasarse directamente como entradas de herramientas sin conversion previa a texto. Ademas, soporta generacion de contenido intercalado imagen-texto, comprension de documentos extensos con maquetacion compleja y replicacion de interfaces frontend a partir de capturas. Se publica bajo licencia MIT en Hugging Face, lo que facilita su adopcion comercial y su integracion en pipelines de agentes multimodales.
+Se trata de un modelo de clase 9B (10.292.777.472 parámetros según los metadatos del Hub) orientado a tareas image-text-to-text, con soporte para conversación multimodal en chino e inglés. Su relevancia radica en que ofrece capacidades de visión y lenguaje en un tamaño manejable para GPUs de gama alta de consumo o profesionales, con licencia MIT.
+
+El repositorio ocupa 20,61 GB en safetensors (4 shards), lo que indica pesos en precisión completa (probablemente BF16), y no está pensado para dispositivos móviles. Existe además un espejo GGUF Q4_K_M separado bajo el mismo autor, aunque sin archivo mmproj.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GLM-4V (transformer multimodal, clase `Glm4vForConditionalGeneration`) |
+| Arquitectura | GLM-4V (vision-language transformer); detalles internos no disponibles |
 | Parametros totales | 10.292.777.472 (~10,3B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 128.000 tokens (en entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers/vLLM) |
-| Idiomas soportados | chino (zh), ingles (en) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | safetensors (precisión completa); existe espejo GGUF Q4_K_M sin mmproj |
+| Idiomas soportados | zh, en |
 | Licencia | MIT |
-| Formato de pesos | safetensors (tamano del repo: 20,6 GB) |
+| Formato de pesos | safetensors (4 shards), transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia GLM-V, presentada en el articulo "GLM-4.1V-Thinking and GLM-4.5V: Towards Versatile Multimodal Reasoning with Scalable Reinforcement Learning" (arXiv:2507.01006). Se implementa como un modelo de la clase `Glm4vForConditionalGeneration` de la libreria transformers, con pipeline `image-text-to-text`. La arquitectura concreta del codificador visual, el proyector multimodal y el backbone de lenguaje no se detalla en la informacion disponible.
+La información disponible no detalla la arquitectura interna más allá de la etiqueta `glm4v` y el pipeline `image-text-to-text`. Se trata de un modelo de visión-lenguaje de la familia GLM-4V de Zhipu AI, con 10,3B parámetros totales y pesos distribuidos en 4 shards safetensors. El repositorio incluye tokenizer, chat template y configuraciones de preprocesador de imagen y vídeo, lo que confirma soporte multimodal (imagen y vídeo como entrada).
 
-La model card indica que la familia GLM-4.6V escala la ventana de contexto hasta 128.000 tokens durante el entrenamiento y que introduce por primera vez capacidades nativas de Function Calling. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en esta version concreta. La card menciona que en iteraciones posteriores se mitigaron problemas como salidas de razonamiento repetitivas y errores de formato, lo que sugiere un proceso de ajuste iterativo con feedback de la comunidad.
+No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset, ni si se aplicaron técnicas de RLHF/DPO. Tampoco hay información sobre innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). Todo ello debe consultarse en la model card upstream de `zai-org/GLM-4.6V-Flash`.
 
 ## Capacidades
 
-- Comprension de imagen y texto: procesa imagenes, capturas de pantalla y paginas de documentos como entrada junto con instrucciones en lenguaje natural.
-- Function Calling multimodal nativo: permite pasar imagenes, capturas y paginas como entradas directas de herramientas, e interpretar salidas visuales (graficos, imagenes de busqueda, paginas renderizadas) dentro de la cadena de razonamiento.
-- Generacion intercalada de imagen y texto: sintetiza contenido mixto coherente a partir de contextos multimodales, pudiendo invocar herramientas de busqueda y recuperacion durante la generacion.
-- Comprension de documentos extensos: hasta 128.000 tokens de entrada en documentos multiples o largos, interpretando texto, maquetacion, graficos, tablas y figuras de forma conjunta.
-- Replicacion de frontend y edicion visual: reconstruye HTML/CSS a partir de capturas de interfaz y aplica ediciones guiadas por lenguaje natural.
-- Razonamiento multimodal: la familia GLM-V se presenta como orientada a razonamiento multimodal escalable mediante aprendizaje por refuerzo.
-- Soporte multilingue limitado a chino e ingles.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica integracion con la infraestructura de inference endpoints de Hugging Face.
+- Generación de texto y conversación multimodal (image-text-to-text).
+- Comprensión de imágenes y vídeo (según los preprocesadores incluidos en el repositorio).
+- Soporte multilingüe en chino e inglés.
+- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
+- Capacidades de razonamiento, código, matemáticas, tool calling o agentes: no disponibles en la información proporcionada.
+- Modo thinking, audio u otras capacidades especiales: no disponibles.
 
 ## Casos de uso
 
-- Automatizacion de atencion al cliente con soporte visual: el modelo puede recibir capturas de pantalla o fotos enviadas por usuarios (por ejemplo, errores de una aplicacion o productos defectuosos) y responder en conversaciones multi-turno aprovechando la ventana de 128.000 tokens para mantener contexto extenso.
-- Extraccion de datos de documentos complejos: procesa facturas, informes con tablas y graficos o formularios escaneados como imagenes, interpretando maquetacion y figuras sin necesidad de OCR previo ni conversion a texto plano, lo que simplifica pipelines de digitalizacion.
-- Agentes multimodales con ejecucion de herramientas: gracias al Function Calling nativo, un agente puede analizar una captura de pantalla y decidir invocar APIs o busquedas web, integrando las imagenes devueltas por las herramientas en el razonamiento posterior.
-- Replicacion de interfaces para desarrollo frontend: a partir de una captura de una UI, el modelo genera HTML/CSS y permite iterar con instrucciones en lenguaje natural, util en prototipado rapido y migracion de interfaces.
-- Asistente de escritorio local: la variante Flash esta optimizada para despliegue local y baja latencia, adecuada para aplicaciones de escritorio que requieran analisis de pantalla sin enviar datos a la nube (existe una app de demostracion en Hugging Face Spaces).
-- Generacion de contenido visual intercalado: creacion de informes o materiales que combinen texto e imagenes, con capacidad de recuperar y curar contenido adicional mediante herramientas de busqueda durante la generacion.
-- Moderacion y analisis de contenido visual en pipelines de CI/CD: revision automatica de capturas de interfaz o artefactos visuales generados en un flujo de integracion continua, comparando resultados contra especificaciones.
+- Descripción y análisis de imágenes en aplicaciones de accesibilidad: el modelo puede recibir una imagen y generar descripciones en chino o inglés, útil para lectores de pantalla o catalogación automática.
+- Moderación de contenido visual: clasificación y descripción de imágenes subidas por usuarios en plataformas UGC, aprovechando el pipeline image-text-to-text.
+- Extracción de información de documentos escaneados: el modelo puede procesar capturas o páginas de documentos y responder preguntas sobre su contenido en un flujo conversacional.
+- Asistentes conversacionales multimodales: integración en chatbots que reciben imágenes del usuario y mantienen diálogo multi-turno, con soporte para chino e inglés.
+- Análisis de vídeo para resúmenes automáticos: gracias a los preprocesadores de vídeo incluidos, puede emplearse para generar descripciones o resúmenes de clips.
+- Prototipado e investigación en VLMs: al estar en safetensors y con licencia MIT, es adecuado para fine-tuning experimental y evaluación comparativa en entornos de investigación.
+- Despliegue en endpoints gestionados: la etiqueta `endpoints_compatible` facilita su uso en infraestructura de Hugging Face Inference Endpoints.
 
 ## Benchmarks y rendimiento
-
-La model card incluye una imagen de benchmarks (`bench_46v.jpeg`) y afirma que el modelo alcanza rendimiento SoTA en comprension visual entre modelos de escala de parametros comparable, pero los valores numericos no estan disponibles en la informacion proporcionada.
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con ~10,3B parametros en precision completa (fp16/bf16) se estiman del orden de 20-22 GB de VRAM; el tamano del repo (20,6 GB) es coherente con pesos en bf16. En cuantizacion de 8 bits cabria en ~12-14 GB y en 4 bits en ~7-9 GB, aunque el modelo no documenta cuantizaciones especificas.
-- GPU recomendadas: no se especifican en la informacion disponible. Para la variante completa (106B) se mencionan escenarios de cluster de alto rendimiento; la variante Flash esta optimizada para despliegue local.
-- Cabe en GPU de consumo: previsiblemente si en GPUs de 24 GB (por ejemplo, RTX 4090) en bf16, y en GPUs de 12-16 GB con cuantizacion, aunque esto no esta confirmado en la documentacion.
-- Opciones de despliegue: vLLM (>=0.12.0 con transformers >=5.0.0rc0), SGLang (>=0.5.6.post1 con nvidia-cudnn-cu12==9.16.0.29 y ffmpeg), y transformers directamente con `AutoProcessor` y `Glm4vForConditionalGeneration`. SGLang se recomienda para tareas de video.
-- Parametros de decodificacion recomendados para reproducir resultados: top_p 0.6, top_k 2, temperature 0.8, repetition_penalty 1.1, max_generate_tokens 16K.
+- VRAM estimada para inferencia en precisión completa (BF16): aproximadamente 20-22 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda un mínimo de 24-32 GB.
+- GPU recomendadas: A100 40GB/80GB, H100, L40S, RTX 4090 (24 GB, ajustado en BF16), RTX A6000.
+- En GPU de consumo: cabe en RTX 4090 (24 GB) en BF16 con margen limitado; para GPUs de 16 GB sería necesario cuantizar (existe espejo GGUF Q4_K_M, aunque sin mmproj, lo que limita el uso multimodal).
+- Opciones de despliegue: Transformers (librería declarada), vLLM y TGI si el modelo GLM-4V está soportado por esas herramientas; llama.cpp/Ollama solo vía el espejo GGUF (con la caveat del mmproj ausente).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| GLM-4.6V-Flash (este modelo) | ~10,3B | 128k | MIT | Variante ligera para despliegue local; Function Calling multimodal nativo |
-| GLM-4.6V | 106B | 128k | MIT (familia) | Variante completa para cloud y clusters de alto rendimiento |
-| Alternativas de ~10B VLM | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
+| GLM-4.6V-Flash (este) | ~10,3B | no disponible | MIT | VLM zh/en, safetensors |
+| Qwen2.5-VL-7B | ~7B | no disponible | Apache 2.0 | VLM multilingüe de Alibaba |
+| InternVL2-8B | ~8B | no disponible | MIT | VLM de OpenGVLab |
+| Llama-3.2-11B-Vision | ~11B | no disponible | Llama 3.2 Community | VLM de Meta |
+
+Nota: los datos de contexto y benchmarks de los modelos comparables no se han verificado en la información proporcionada; se listan como referencia de categoría.
 
 ## Limitaciones y advertencias
 
-- Capacidades de QA solo texto: la model card reconoce explicitamente que el rendimiento en preguntas y respuestas de texto puro tiene "un margen de mejora significativo", por lo que no es la opcion adecuada para tareas puramente textuales.
-- Idiomas: solo se declaran chino e ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- Problemas conocidos de iteraciones previas: salidas de razonamiento repetitivas y errores de formato, mitigados parcialmente en esta version pero no eliminados segun el propio autor.
-- Riesgo de alucinacion: no se documenta una evaluacion especifica; como VLM generativo es susceptible de errores en la interpretacion de documentos y graficos.
-- Sesgos: no se proporciona informacion sobre sesgos conocidos.
-- Repositorio no oficial: el ID del repositorio (`Dr8g0nZ/GLM-4.6V-Flash`) no coincide con la organizacion `zai-org` referenciada en la model card y en los ejemplos de codigo (`zai-org/GLM-4.6V-Flash`), con 0 descargas y 0 likes. Conviene verificar la procedencia de los pesos antes de usarlos en produccion y priorizar el repositorio oficial.
-- Licencia MIT: permisiva para uso comercial, pero sin garantias; el autor no ofrece soporte ni responsabilidad.
-- El contenido de la model card esta truncado en la informacion disponible ("our primary..."), por lo que puede haber limitaciones adicionales no recogidas aqui.
+- Este repositorio es un espejo no oficial creado por Dr8g0nZ; no añade derechos ni documentación propia. Para uso en producción se recomienda acudir al repositorio upstream `zai-org/GLM-4.6V-Flash`.
+- El espejo GGUF Q4_K_M asociado carece de archivo mmproj, por lo que la funcionalidad multimodal puede no estar operativa en esa variante.
+- Idiomas soportados limitados a chino e inglés; el rendimiento en castellano no está garantizado.
+- Riesgo de alucinación inherente a modelos de lenguaje; no se han publicado evaluaciones de fiabilidad en la información disponible.
+- Sesgos conocidos: no disponibles.
+- Licencia MIT permite uso comercial, pero el usuario debe verificar los términos del repositorio upstream y los archivos LICENSE/NOTICE incluidos.
+- Longitud de contexto no documentada en este espejo; debe consultarse upstream antes de diseñar flujos con contexto largo.
+- Tamaño de 20,61 GB en safetensors: no apto para dispositivos móviles ni GPUs de menos de 16 GB sin cuantización.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/Dr8g0nZ/GLM-4.6V-Flash
-- Repositorio oficial referenciado en la card: https://huggingface.co/zai-org/GLM-4.6V-Flash
-- Blog GLM-4.6V: https://z.ai/blog/glm-4.6v
-- Paper (arXiv:2507.01006): https://huggingface.co/papers/2507.01006
-- Repositorio GitHub: https://github.com/zai-org/GLM-V
-- Demo online: https://chat.z.ai/
-- Documentacion de API (Z.ai Open Platform): https://docs.z.ai/guides/vlm/glm-4.6v
-- Aplicacion de escritorio (Space de demostracion): https://huggingface.co/spaces/zai-org/GLM-4.5V-Demo-App
+- Repositorio espejo: https://huggingface.co/Dr8g0nZ/GLM-4.6V-Flash
+- Repositorio upstream: https://huggingface.co/zai-org/GLM-4.6V-Flash

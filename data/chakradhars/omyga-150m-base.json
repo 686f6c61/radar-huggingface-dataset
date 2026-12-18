@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "ChakradharS/Omyga-150m-base",
+  "slug": "chakradhars-omyga-150m-base",
+  "author": "ChakradharS",
+  "url": "https://huggingface.co/ChakradharS/Omyga-150m-base",
+  "created_at": "2026-09-14T15:38:06.000Z",
+  "updated_at": "2026-12-17T21:29:28.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "omyga",
+    "text-generation",
+    "causal-lm",
+    "pretrained",
+    "from-scratch",
+    "150m",
+    "custom_code",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 23,
+  "trending_score": 0,
+  "parameters": 149341696,
+  "parameters_human": "149.3M",
+  "storage_bytes": 1196435493,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

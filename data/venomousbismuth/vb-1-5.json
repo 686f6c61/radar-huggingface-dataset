@@ -54,5 +54,11 @@
   "renamed_to": "venomousBismuth/vB-3.0",
   "renamed_at": "2026-12-17T17:38:09.379Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "venomousBismuth/vB-1.5 · Hugging Face",
+      "url": "https://huggingface.co/venomousBismuth/vB-1.5",
+      "snippet": "Model tree for venomousBismuth/vB-1.5 Base model Qwen/Qwen2.5-1.5B Finetuned Qwen/Qwen2.5-Coder-1.5B Finetuned (80) this …"
+    }
+  ]
 }

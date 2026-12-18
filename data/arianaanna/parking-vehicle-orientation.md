@@ -2,60 +2,60 @@
 
 ## Resumen
 
-`arianaanna/parking-vehicle-orientation` es un detector de objetos de dos clases basado en YOLO26, desarrollado por el usuario arianaanna y publicado en Hugging Face, que determina si cada vehículo presente en una imagen de vigilancia de aparcamiento muestra su parte delantera (`front`) o trasera (`rear`) hacia la cámara. El modelo devuelve la caja delimitadora del vehículo completo junto con la etiqueta de orientación, y se distribuye en dos variantes de distinto tamaño: `yolo26n` (unos 5,4 MB en pesos PyTorch, 9,6 MB en ONNX) y `yolo26s` (unos 20,3 MB).
+`arianaanna/parking-vehicle-orientation` es un modelo de deteccion de objetos basado en la familia YOLO26 de Ultralytics, publicado por el usuario arianaanna. Resuelve una tarea muy concreta dentro de la vision por computador aplicada a vigilancia: determinar si cada vehiculo de un aparcamiento muestra al camara su parte frontal (`front`) o trasera (`rear`). Se distribuye en dos variantes, `yolo26n` (2,38 M de parametros) y `yolo26s` (9,47 M de parametros), ambas entrenadas a resolucion de entrada de 960 px sobre imagenes de camaras de vigilancia de 1920x1080.
 
-El problema que resuelve es la clasificación de orientación en escenas de parking con cámaras fijas, un paso previo habitual en tareas de control de accesos, análisis de flujo de vehículos o verificación de matrículas. La relevancia actual radica en que ofrece un modelo pequeño, con licencia AGPL-3.0 y métricas publicadas sobre un conjunto de validación propio, entrenado con 140 imágenes de 14 cámaras de un mismo aparcamiento y con una separación temporal de los datos para evitar fuga entre fotogramas adyacentes.
+El modelo es relevante porque cubre un nicho poco servido: la orientacion de vehiculos en aparcamientos, util para logica de acceso, control de aforo, analitica de ocupacion y sistemas de gestion de plazas. La variante `yolo26n` ocupa apenas 5,4 MB en pesos PyTorch (9,6 MB en ONNX) y alcanza unos 7 ms por imagen en una RTX 3090, lo que permite despliegues en tiempo real sobre hardware modesto.
 
-No se trata de un modelo de lenguaje ni de un modelo multimodal generativo: es un detector puramente visual, por lo que las secciones de arquitectura, capacidades y benchmarks se centran en visión por computador.
+La informacion disponible es limitada en varios frentes: el conjunto de datos es privado, el repositorio pesa 0,0 GB y no se publican detalles del dataset de preentrenamiento de los modelos base YOLO26. Ademas, la licencia AGPL-3.0 condiciona de forma importante su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26 (familia Ultralytics), detector de objetos de una etapa |
-| Parametros totales | no disponible (no se publican recuentos de parametros; se indica el tamano de los pesos: 5,4 MB en `yolo26n` y 20,3 MB en `yolo26s`) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision; tamano de entrada recomendado `imgsz=960`) |
-| Tipos de cuantizacion | no disponible (se distribuye en PyTorch `.pt` y exportacion ONNX en FP32/FP16 sin detallar; no se documentan variantes INT8) |
-| Idiomas soportados | zh, en (solo aplica a la documentacion; las clases son `front` y `rear`) |
+| Arquitectura | YOLO26 (detector de objetos de una etapa, familia Ultralytics) |
+| Parametros totales | 2,38 M (`yolo26n`) / 9,47 M (`yolo26s`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos PyTorch `.pt` y ONNX `.onnx` sin cuantizar) |
+| Idiomas soportados | zh, en (etiquetas de documentacion; las clases son `front` y `rear`) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | `.pt` (PyTorch, Ultralytics) y `.onnx` (solo para `yolo26n`, entrada 960x960) |
+| Formato de pesos | PyTorch (`best.pt`) y ONNX (`best.onnx`, solo variante `yolo26n`, entrada 960x960) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un detector YOLO26 de Ultralytics, una arquitectura de deteccion de una etapa que predice cajas y clases en un unico pase hacia delante. Se entrenaron dos variantes partiendo de los pesos preentrenados `yolo26n.pt` y `yolo26s.pt`, con las mismas hiperparametros: 100 epocas, batch 16, paciencia 30, optimizador automatico, tasa de aprendizaje inicial 0,01, `close_mosaic` 10, semilla 0, precision mixta (AMP) y tamano de entrada 960x960. El entrenamiento se realizo con Ultralytics 8.4.161 sobre una NVIDIA RTX 3090.
+El modelo es un detector YOLO26 de dos clases, entrenado mediante fine-tuning sobre los checkpoints `yolo26n.pt` y `yolo26s.pt` de Ultralytics. La salida es una caja delimitadora del vehiculo completo etiquetada como `front` (id 0) o `rear` (id 1), no un recorte de la parte frontal o trasera. La arquitectura interna de YOLO26 (backbone, cuello y cabeza) no se detalla en la informacion proporcionada; si se indica que la funcion de perdida emplea `l1_loss` en lugar de DFL, un cambio respecto a generaciones anteriores de YOLO.
 
-El conjunto de datos consta de 140 imagenes de 1920x1080 procedentes de 14 camaras fijas de un mismo aparcamiento, con 898 cajas anotadas en total (558 de clase `front` y 340 de clase `rear`). La particion es temporal: 112 imagenes y 722 cajas para entrenamiento (primeros 8 dias de cada camara) y 28 imagenes y 176 cajas para validacion (ultimos 2 dias), lo que evita la fuga entre fotogramas contiguos. No se documenta el uso de tecnicas de refuerzo como RLHF ni DPO, algo ajeno a un detector visual. No se incluyen imagenes, videos ni anotaciones en el repositorio por motivos de privacidad; solo se publican curvas agregadas y matrices de confusion en la carpeta `metrics/`.
+Ambas variantes se entrenaron con la misma configuracion: 100 epocas, batch 16, `imgsz=960`, optimizador `auto`, learning rate inicial 0,01, `close_mosaic=10`, `patience=30`, seed 0 y precision AMP, sobre una NVIDIA RTX 3090 con Ultralytics 8.4.161. El dataset de entrenamiento es privado y consta de 140 imagenes de 1920x1080 con 898 cajas anotadas (558 `front` y 340 `rear`), divididas por tiempo en 112 imagenes de entrenamiento (722 cajas) y 28 de validacion (176 cajas) para evitar fuga entre fotogramas adyacentes. No se especifica el dataset de preentrenamiento de los modelos base ni si hubo tecnicas de aumento adicionales mas alla del pipeline estandar de Ultralytics.
 
 ## Capacidades
 
-- Deteccion de objetos de dos clases: `0 = front` (parte delantera visible) y `1 = rear` (parte trasera visible).
-- Devuelve la caja delimitadora del vehiculo completo, no un recorte de la parte delantera o trasera.
-- Inferencia sobre imagenes individuales y lotes mediante la libreria Ultralytics, tanto en Python como por linea de comandos.
-- Exportacion a ONNX (disponible para `yolo26n`, entrada 960x960) para ejecucion con onnxruntime u otros motores compatibles.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de lenguaje; es exclusivamente un modelo de vision.
-- No incorpora modo de razonamiento, audio ni otras modalidades.
+- Deteccion de vehiculos en imagenes de camaras de vigilancia de aparcamientos, con caja completa y clasificacion de orientacion (`front` / `rear`).
+- Inferencia en tiempo real: aproximadamente 7 ms por imagen en RTX 3090 a `imgsz=960` (unos 140 FPS), desglosados en 2,5 ms de preprocesado, 3,5 ms de inferencia y 1,0 ms de postprocesado.
+- Exportacion a ONNX para la variante `yolo26n` (entrada 960x960), util para despliegue con `onnxruntime` u otros runtimes.
+- Integracion directa con el ecosistema Ultralytics: API Python (`YOLO(...).predict(...)`) y CLI (`yolo predict`).
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling ni agentes: es exclusivamente un detector de objetos.
+- No se documentan capacidades multilingues mas alla de las etiquetas de clase y la documentacion bilingue zh/en.
 
 ## Casos de uso
 
-- Control de accesos en aparcamientos: el detector permite identificar si un vehiculo entra de frente o de espaldas a la camara, informacion util para decidir si se ha situado en el sentido correcto de la via o para activar barreras y sistemas de registro.
-- Analisis de flujo y ocupacion: combinando la orientacion con la posicion en la escena se puede estimar la direccion de circulacion en pasillos y detectar maniobras en contra del sentido permitido.
-- Verificacion previa al reconocimiento de matricula: al conocer si el vehiculo muestra su parte trasera, se puede seleccionar la camara o el recorte adecuado para el OCR de la matricula, que suele estar en la parte posterior en muchos paises.
-- Auditoria de plazas de aparcamiento: en parkings con plazas en bateria, la orientacion ayuda a comprobar si los vehiculos estan estacionados correctamente o si invaden carriles.
-- Integracion con el modelo complementario de tipo de vehiculo (`arianaanna/parking-vehicle-type`): ejecutando ambos detectores por separado y emparejando cajas por IoU (umbral recomendado >= 0,5) se obtiene simultaneamente el tipo (coche, camion, furgoneta) y la orientacion.
-- Monitorizacion en tiempo real en el borde: con la variante `yolo26n` y la exportacion ONNX, el modelo puede ejecutarse a unos 7 ms por imagen en una RTX 3090 (unos 140 FPS), lo que permite procesar varias camaras a la vez en un servidor modesto.
-- Filtrado de eventos en sistemas de videovigilancia: la orientacion sirve como condicion previa para descartar falsos positivos en alertas de entrada o salida, reduciendo el numero de eventos que llegan a un operador humano.
+- Control de acceso en aparcamientos: el modelo permite saber si un vehiculo entra de frente o de espaldas, lo que puede alimentar logica de apertura de barreras o de registro direccional en camaras de entrada y salida.
+- Analitica de ocupacion y rotacion de plazas: clasificar la orientacion de cada vehiculo en una imagen fija permite inferir si una plaza esta ocupada y en que sentido, util para paneles de gestion de aparcamientos.
+- Deteccion de maniobras anómalas: en combinacion con seguimiento multiobjeto (no incluido en el modelo), la etiqueta `front`/`rear` ayuda a distinguir maniobras de marcha atras o giros en pasillos estrechos.
+- Auditoria de plazas reservadas: verificar que un vehiculo ocupa una plaza en la orientacion esperada (por ejemplo, plazas de carga o minusvalidos con acceso trasero) en imagenes capturadas periodicamente.
+- Sistemas de vision en el borde: la variante `yolo26n` en ONNX (9,6 MB) cabe en dispositivos embebidos o mini-PC con GPU integrada para procesar camaras de aparcamiento a baja latencia.
+- Prototipado rapido de pipelines de vision: gracias a la API de Ultralytics, se puede integrar en notebooks o scripts de investigacion para etiquetar automaticamente nuevos fotogramas de aparcamientos y acelerar el etiquetado asistido.
+- Monitorizacion de flotas en parkings corporativos: contar entradas y salidas por orientacion para conciliar inventario de vehiculos en instalaciones con camaras fijas.
 
 ## Benchmarks y rendimiento
 
-Metricas publicadas por el autor sobre el conjunto de validacion (28 imagenes, 176 cajas):
+Los datos publicados corresponden a la validacion sobre 28 imagenes (176 cajas) del conjunto privado. No hay comparacion con modelos externos.
 
-| Variante | Mejor epoca | Precision | Recall | mAP50 | mAP50-95 | Epoca 100 (mAP50 / mAP50-95) |
+| Version | Precision | Recall | mAP50 | mAP50-95 | Mejor epoca | GFLOPs @640 / @960 |
 |---|---|---|---|---|---|---|
-| `yolo26n` | 85 | 0,938 | 0,937 | 0,958 | 0,890 | 0,937 / 0,868 |
-| `yolo26s` | 82 | 0,915 | 0,896 | 0,957 | 0,895 | 0,946 / 0,875 |
+| `yolo26n` | 0,938 | 0,937 | 0,958 | 0,890 | 85 | 5,3 / 12,3 |
+| `yolo26s` | 0,915 | 0,896 | 0,957 | 0,895 | 82 | 20,8 / 47,4 |
 
-Desglose por clase de `yolo26n` (revalidacion con los pesos subidos, RTX 3090, `imgsz=960`, Ultralytics 8.4.161):
+Desglose por clase de `yolo26n` (revalidado con los pesos subidos, RTX 3090, `imgsz=960`, Ultralytics 8.4.161):
 
 | Clase | Instancias | Precision | Recall | mAP50 | mAP50-95 |
 |---|---|---|---|---|---|
@@ -63,40 +63,44 @@ Desglose por clase de `yolo26n` (revalidacion con los pesos subidos, RTX 3090, `
 | front | 120 | 0,962 | 0,933 | 0,976 | 0,917 |
 | rear | 56 | 0,913 | 0,940 | 0,941 | 0,863 |
 
-Velocidad medida para `yolo26n` en RTX 3090 con `imgsz=960`: 2,5 ms de preprocesado, 3,5 ms de inferencia y 1,0 ms de postprocesado, aproximadamente 7 ms por imagen (unos 140 FPS). No se publica la velocidad de `yolo26s`. No hay comparaciones con otros modelos en la informacion disponible.
+En la epoca 100 los valores caen ligeramente: `yolo26n` obtiene 0,937 / 0,868 (mAP50 / mAP50-95) y `yolo26s` 0,946 / 0,875. No se han publicado resultados de benchmarks estandar (COCO, MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano de los pesos (5,4 MB en `yolo26n`, 20,3 MB en `yolo26s`) y el tamano de entrada 960x960, el consumo es bajo y cabe en cualquier GPU con al menos 2-4 GB de VRAM.
-- GPU recomendadas: el autor valida sobre NVIDIA RTX 3090; variantes como A100, H100, RTX 4090 o RTX 3060 son igualmente validas para inferencia.
-- Cabe en GPU de consumo: si, en cualquier GPU moderna con 4 GB o mas de VRAM; tambien es viable en CPU para procesamiento por lotes no critico en latencia.
-- Opciones de despliegue: Ultralytics (Python y CLI), ONNX Runtime mediante la exportacion `best.onnx` de `yolo26n`, y otros motores compatibles con ONNX como TensorRT u OpenVINO (no documentados por el autor).
-- Latencia y throughput: unos 7 ms por imagen (aprox. 140 FPS) para `yolo26n` en RTX 3090 con `imgsz=960`. No se publican datos para `yolo26s` ni para CPU.
+- VRAM estimada para inferencia: no disponible de forma explicita. Por tamano de pesos (5,4 MB en `yolo26n`, 20,3 MB en `yolo26s`) y resolucion de entrada 960x960, el consumo es bajo, del orden de cientos de MB a 1-2 GB segun batch y runtime; no se proporciona una cifra oficial.
+- GPU recomendadas: RTX 3090 es la GPU empleada para entrenamiento y validacion; cualquier GPU NVIDIA con soporte CUDA es adecuada para inferencia.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU consumer moderna (RTX 3060 o superior) e incluso en hardware integrado para `yolo26n` en ONNX, aunque no se aportan mediciones fuera de la RTX 3090.
+- Opciones de despliegue: Ultralytics (PyTorch), `onnxruntime` para la variante ONNX de `yolo26n`, y previsiblemente exportaciones adicionales de Ultralytics (TensorRT, OpenVINO) no documentadas en la ficha.
+- Latencia y throughput: unos 7 ms por imagen en RTX 3090 a `imgsz=960` (2,5 ms preprocesado + 3,5 ms inferencia + 1,0 ms postprocesado), aproximadamente 140 FPS para `yolo26n`. La velocidad de `yolo26s` no se midio por separado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `arianaanna/parking-vehicle-orientation` (`yolo26n`) | Detector YOLO26, 2 clases | 5,4 MB (ONNX 9,6 MB) | Entrada 960x960 | mAP50-95 0,890 | AGPL-3.0 | Hugging Face |
-| `arianaanna/parking-vehicle-orientation` (`yolo26s`) | Detector YOLO26, 2 clases | 20,3 MB | Entrada 960x960 | mAP50-95 0,895 | AGPL-3.0 | Hugging Face |
-| `arianaanna/parking-vehicle-type` | Detector YOLO26, 3 clases (car/truck/van) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| YOLO26 preentrenado (Ultralytics) | Detector generico COCO | no disponible | Configurable | No especifico para orientacion | AGPL-3.0 / Enterprise | Ultralytics |
+No se dispone de comparativas publicadas frente a otros detectores en la informacion proporcionada. Como referencia estructural, se puede contrastar con los modelos base de la propia familia y con detectores genericos:
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a tamano, licencia y disponibilidad.
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `parking-vehicle-orientation` (`yolo26n`) | 2,38 M | 960x960 | mAP50-95 0,890 (validacion propia, 28 imagenes) | AGPL-3.0 | Hugging Face |
+| `parking-vehicle-orientation` (`yolo26s`) | 9,47 M | 960x960 | mAP50-95 0,895 (validacion propia, 28 imagenes) | AGPL-3.0 | Hugging Face |
+| YOLO26n / YOLO26s base (Ultralytics) | 2,38 M / 9,47 M | 640 (estandar) | no disponible en la informacion | AGPL-3.0 (uso comercial requiere licencia Ultralytics) | Ultralytics |
+| Detectores genericos COCO (p. ej. YOLOv8n) | no disponible | 640 | no comparable: no predicen orientacion front/rear | AGPL-3.0 | Ultralytics |
+
+La comparativa con otros detectores especializados en orientacion de vehiculos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Escenario unico: los datos proceden de un unico aparcamiento con 14 camaras fijas; no se ha validado la generalizacion a otras instalaciones, angulos de camara o condiciones de iluminacion.
-- Conjunto de datos muy pequeno: solo 140 imagenes y 176 cajas en validacion; las metricas presentan fluctuaciones entre epocas y conviene revalidar con datos propios antes de desplegar.
-- Comparacion entre variantes no concluyente: `yolo26n` y `yolo26s` se entrenaron de forma independiente, sin multiples semillas ni validacion cruzada; la diferencia de en torno a 0,5 puntos de mAP50-95 no debe sobreinterpretarse.
-- Significado de la orientacion: `front` y `rear` indican que parte del vehiculo es visible hacia la camara, no la orientacion absoluta ni la direccion cardinal del vehiculo.
-- Riesgo de alucinacion en deteccion: como cualquier detector, puede producir falsos positivos en vehiculos parcialmente ocultos, lejanos o con iluminacion adversa; el autor recomienda `imgsz=960` y `conf=0.25`, ya que bajar a 640 degrada notablemente los resultados en vehiculos pequenos.
-- Restriccion de licencia: AGPL-3.0 impone obligaciones de liberacion de codigo en productos derivados; para uso comercial en productos cerrados es necesario obtener una licencia enterprise de Ultralytics.
-- Uso previsto: solo investigacion y asistencia; no es adecuado para escenarios criticos de seguridad.
-- No se incluyen imagenes ni anotaciones en el repositorio por motivos de privacidad, lo que dificulta la reproduccion exacta de los resultados.
+- Unica escena: los datos provienen de un unico aparcamiento y no se ha validado la generalizacion a otras instalaciones, angulos de camara, iluminaciones o condiciones meteorologicas.
+- Dataset muy pequeno: 140 imagenes y 176 cajas de validacion; las metricas tienen alta varianza y no se realizo validacion cruzada ni multiples seeds, por lo que diferencias de decimas entre `yolo26n` y `yolo26s` no deben sobreinterpretarse.
+- Sensibilidad a la resolucion: el autor advierte que reducir `imgsz` de 960 a 640 degrada notablemente el rendimiento porque los vehiculos lejanos ocupan pocos pixeles en imagenes 1920x1080.
+- Riesgo de alucinacion y falsos positivos: como todo detector, puede producir cajas espurias o clasificar mal la orientacion en vehiculos parcialmente ocultos, con poca luz o con angulos muy oblicuos; no se aportan tasas de error especificas por condicion.
+- Sesgos: no se documentan sesgos demograficos ni geograficos, pero el conjunto proviene de un unico pais y tipo de aparcamiento, lo que puede sesgar el rendimiento hacia tipos de vehiculo y senalizacion locales.
+- Licencia AGPL-3.0: cualquier uso en red (SaaS, API publica) obliga a liberar el codigo fuente derivado; para uso comercial propietario se requiere una licencia comercial de Ultralytics o una exencion expresa. Es un caveat critico para produccion.
+- Dependencia de Ultralytics: el modelo se distribuye en formato Ultralytics y hereda sus condiciones de uso y su ecosistema; no se garantiza compatibilidad con otros frameworks sin exportacion.
+- El repositorio no incluye imagenes reales ni anotaciones por privacidad (los datos de entrenamiento contienen matriculas y vehiculos identificables), lo que impide reproducir el entrenamiento o auditar el dataset.
+- No se documentan pesos cuantizados (INT8, FP16) ni versiones TensorRT/OpenVINO, lo que limita el despliegue optimizado en el borde sin trabajo adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arianaanna/parking-vehicle-orientation
-- Modelo complementario de tipo de vehiculo: https://huggingface.co/arianaanna/parking-vehicle-type
-- Ultralytics (framework): https://github.com/ultralytics/ultralytics
+- Documentacion de Ultralytics YOLO: https://docs.ultralytics.com/
+- Repositorio de Ultralytics: https://github.com/ultralytics/ultralytics
+- No se han encontrado en la informacion proporcionada articulos, papers, blogs, demos ni repositorios adicionales especificos de este modelo.

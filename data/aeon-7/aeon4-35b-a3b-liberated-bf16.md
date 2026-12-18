@@ -1,92 +1,109 @@
 # AEON-7/AEON4-35B-A3B-LIBERATED-BF16
 
 ## Resumen
-AEON4-35B-A3B-LIBERATED-BF16 es un finetune del modelo Qwen4-35B-A3B de Alibaba, publicado por AEON-7 (AEON Forge). Se trata de un modelo de mezcla de expertos (MoE) de 35.000 millones de parametros totales y unos 3.000 millones activos por token, con capacidad de entrada imagen-texto. El cambio principal respecto al modelo base es la eliminacion de los rechazos ("abliteration"): segun la model card, pasa de rechazar 87 de 108 prompts dificiles a rechazar 0 de 108, y de rechazar 19 de 90 peticiones inofensivas a responderlas todas.
 
-La relevancia de esta ficha radica en que es la variante de precision completa (BF16) que sirve como referencia de peso para las demas cuantizaciones del mismo autor (FP8 y NVFP4), y en que sus cifras de memoria y rendimiento estan medidas sobre hardware GB10 (DGX Spark), con soporte de decodificacion especulativa mediante MTP y DFlash. El repositorio pesa 113,7 GB en el Hub y los metadatos del Hub informan de 56.823.261.843 parametros de pesos, aunque la model card describe el modelo base como "35B totales / 3B activos".
+AEON4-35B-A3B-LIBERATED-BF16 es un fine-tune del modelo Qwen4-35B-A3B de Alibaba (familia Qwen), un transformer de mezcla de expertos (MoE) con 56.823.261.843 parámetros totales según metadatos del Hub (la model card indica 35B totales y ~3B activos por token) y capacidad multimodal de entrada imagen-texto. Lo publica el usuario AEON-7 bajo licencia Apache 2.0. Su rasgo diferencial no es arquitectónico sino de alineamiento: es una variante "abliterated" en la que se han modificado pesos para eliminar los rechazos (refusals) del modelo base, manteniendo el resto del comportamiento de Qwen.
 
-## Especificaciones tecnicas
+El problema que resuelve es la tasa de rechazo del modelo original en tareas legítimas: según la model card, el Qwen4 stock rechaza 87 de 108 prompts difíciles y 19 de 90 peticiones inocuas, mientras que esta versión reporta 0/108 y 90/90. Al mismo tiempo, la evaluación de capacidad sobre 240 ítems pasa de 85,0% (stock) a 89,2% en puntuación laxa, aunque baja de 77,9% a 76,7% en puntuación estricta.
 
-| Parametro | Valor |
+Es relevante ahora porque combina tres cosas poco frecuentes: es un MoE grande con solo ~3B activos (rápido en hardware modesto), es multimodal, y está optimizado para despliegue en NVIDIA DGX Spark (GB10, ARM64, Blackwell) con decodificación especulativa (MTP, DFlash) y soporte de tool calling. El repo pesa 113,7 GB, de los cuales 72,7 GB son pesos BF16 y ~41 GB una tabla n-gram (PLE) que se mapea en disco y no ocupa VRAM.
+
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), tipo qwen4_moe; modelo multimodal image-text-to-text |
-| Parametros totales | 35B segun la model card; 56.823.261.843 segun metadatos del Hub |
-| Parametros activos | Aproximadamente 3B por token |
-| Longitud de contexto | No disponible en la ficha; las recetas medidas usan 65.536 tokens por conversacion |
-| Tipos de cuantizacion | BF16 (esta build); el autor publica ademas builds FP8 y NVFP4 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE (tipo `qwen4_moe`), multimodal imagen-texto |
+| Parámetros totales | 56.823.261.843 (metadatos Hub); la model card indica 35B |
+| Parámetros activos | ~3B por token (tag `3b-active`) |
+| Longitud de contexto | No disponible como cifra oficial; los ejemplos de despliegue usan contextos de 64k tokens |
+| Tipos de cuantización | BF16 (este repo), FP8 y NVFP4 (repos hermanos del mismo autor) |
+| Idiomas soportados | Inglés (`en` en la model card); resto no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria transformers); requiere tabla n-gram (PLE) adicional de 41,0 GB en disco |
+| Formato de pesos | Safetensors (librería `transformers`) |
+| Tamaño del repo | 113,7 GB (72,7 GB pesos BF16 + ~41 GB tabla n-gram/PLE) |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Pipeline | `image-text-to-text` |
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer con arquitectura de mezcla de expertos (MoE) derivada de Qwen4-35B-A3B: 35.000 millones de parametros totales y unos 3.000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso equivalente. La modalidad declarada en el Hub es image-text-to-text, es decir, acepta imagenes y texto como entrada. La model card menciona soporte de decodificacion especulativa mediante MTP (multi-token prediction, con una "cabeza MTP" integrada en la build NVFP4) y DFlash2, asi como una tabla n-gram (PLE) de 160.003.584 entradas x 128 en BF16 (40,96 GB) que se carga en disco mediante memory-mapping y no ocupa memoria de GPU.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base. El finetune de AEON-7 modifica una parte pequena de los pesos para eliminar los rechazos y deja el resto como lo construyo Qwen. Segun la model card, la evaluacion se realizo sobre 240 items con los mismos jueces que el modelo base: 89,2% en puntuacion permisiva frente a 85,0% del stock, y 76,7% en puntuacion estricta frente a 77,9% (-1,2 puntos, 3 items).
+La arquitectura es un transformer de mezcla de expertos (`qwen4_moe`) con 35B parámetros totales y aproximadamente 3B activos por token, lo que reduce el coste de decodificación frente a un modelo denso del mismo tamaño. Incluye una tabla n-gram (PLE) de 41,0 GB que forma parte de la descarga, se mapea en disco y no consume VRAM, pero exige disco local rápido y al menos 20 GiB de memoria de sistema libre para su caché de páginas. El modelo es multimodal: acepta imagen y texto como entrada.
+
+El entrenamiento del modelo base (Qwen4-35B-A3B) no está detallado en la información disponible: no se indican número de tokens, composición del dataset ni si hubo RLHF/DPO. El fine-tune de AEON-7 es de tipo "abliteration": modifica una parte pequeña de los pesos para suprimir la tendencia a rechazar peticiones, sin reentrenar el modelo completo. La model card describe innovaciones de despliegue más que de entrenamiento: soporte de decodificación especulativa con MTP (multi-token prediction) y DFlash2, y recetas optimizadas para vLLM en DGX Spark (GB10, ARM64, Blackwell). No se mencionan detalles sobre atención lineal ni otras modificaciones arquitectónicas.
 
 ## Capacidades
-- Generacion de texto y razonamiento multimodal (entrada de imagen y texto).
-- Codigo y matematicas: capacidades inherentes al modelo base Qwen4-35B-A3B, no documentadas de forma especifica en la model card.
-- Tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
-- Capacidades multilingues: no disponibles.
-- Modo "thinking": no documentado.
-- Decodificacion especulativa: soporte de MTP y DFlash2 segun la model card y las recetas de despliegue.
-- Eliminacion de rechazos: 0/108 rechazos en prompts dificiles y 0/90 en peticiones inofensivas, segun la model card.
-- Compatibilidad con endpoints (tag endpoints_compatible) y con vLLM.
+
+- Generación de texto conversacional multi-turno con contexto largo (recetas medidas con 64k tokens por conversación).
+- Razonamiento y modo "thinking" (etiquetas think), con tags `reasoning` y `thinking`.
+- Tool calling / function calling (tag `tool-calling`), orientado a flujos agénticos (`agentic`).
+- Capacidad multimodal de entrada imagen-texto (`vision`, pipeline `image-text-to-text`).
+- Decodificación especulativa mediante MTP y DFlash para acelerar la inferencia.
+- Eliminación de rechazos: 0/108 en prompts difíciles y 90/90 en peticiones inocuas según la model card.
+- Multilingüe: solo inglés declarado; otros idiomas no disponibles.
+- Compatible con endpoints (`endpoints_compatible`) y despliegue en vLLM.
 
 ## Casos de uso
-- Investigacion sobre alineacion y rechazo: el modelo permite estudiar el comportamiento de un MoE de 35B sin mecanismos de rechazo, comparando directamente con el modelo base Qwen4-35B-A3B sobre los mismos 240 items de evaluacion.
-- Evaluacion de cuantizaciones: al ser la build BF16 de referencia, sirve para medir la perdida de calidad de las builds FP8 y NVFP4 del mismo autor en tareas de razonamiento y generacion.
-- Despliegue en DGX Spark / GB10: con 65,6 GiB de pesos en memoria en un solo nodo y 35,6 GiB por nodo en TP=2, es adecuado para prototipos locales de modelos MoE de gran tamano con contexto de 64k tokens.
-- Procesamiento de imagenes y texto: al declarar pipeline image-text-to-text, puede emplearse en tareas de descripcion, extraccion de informacion o respuesta sobre imagenes, aunque la model card no detalla el rendimiento en vision.
-- Generacion de codigo y asistencia tecnica en entornos sin restricciones de contenido: util en pipelines internos donde los filtros de rechazo del modelo base interrumpen tareas legitimas (la model card reporta 19 rechazos evitables en el stock).
-- Servicio de alto rendimiento con decodificacion especulativa: las recetas medidas reportan 543 tok/s en un DGX Spark y 931 tok/s en dos con la build NVFP4, y 54-66 tok/s por usuario individual, lo que permite servir multiples usuarios con contexto largo.
-- Benchmarking de infraestructura: las cifras detalladas de memoria (pesos, activaciones, CUDA graph, KV cache) permiten validar configuraciones de vLLM y TP=2 en hardware GB10.
+
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 64k tokens y tool calling para consultar sistemas internos (pedidos, tickets, estado de cuenta), gracias a su ventana larga y a la supresión de rechazos en consultas legítimas.
+- Generación de código en producción: integrado en pipelines de CI/CD mediante function calling, puede generar parches, revisar diffs y ejecutar herramientas; el MoE con ~3B activos mantiene latencia baja en GPU única.
+- Agentes autónomos multi-paso: con soporte agéntico y tool calling, se usa como planificador que descompone tareas, llama a herramientas y verifica resultados en bucles de varios pasos.
+- Análisis de documentos con imágenes: al ser imagen-texto, extrae información de capturas, diagramas o formularios y la combina con texto en un mismo flujo.
+- Asistencia a investigación sin filtros de rechazo: para análisis de seguridad, red teaming o estudio de contenido sensible donde el modelo stock rechaza peticiones legítimas (0/108 rechazos reportados).
+- Despliegue edge en DGX Spark: el autor reporta 543 tok/s en un DGX Spark y 931 tok/s en dos con MTP-1 a 64 y 128 peticiones concurrentes, lo que lo hace viable para inferencia local de alto rendimiento.
+- Chatbot de razonamiento con modo thinking: para tareas de matemáticas y lógica donde se necesita traza de razonamiento antes de la respuesta.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Stock Qwen4-35B-A3B | AEON4 BF16 |
-|---|---|---|
-| Rechazos en 108 prompts dificiles | 87/108 | 0/108 |
-| Rechazos en 90 peticiones inofensivas | 19/90 | 0/90 |
-| Capacidad, 240 items (permisivo) | 85,0% | 89,2% (+4,2 pts) |
-| Capacidad, 240 items (estricto) | 77,9% | 76,7% (-1,2 pts, 3 items) |
+Datos publicados en la model card (evaluados sobre los mismos 240 ítems que el Qwen4-35B-A3B stock, con los mismos jueces):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras de rendimiento de inferencia citadas por el autor (543 tok/s en un DGX Spark, 931 tok/s en dos, 54-66 tok/s por usuario) corresponden a la build NVFP4 bajo vLLM, no a la build BF16.
+| Métrica | Qwen4 stock | AEON4 BF16 |
+|---|---|---|
+| Capacidad (240 ítems, laxa) | 85,0% | 89,2% (+4,2 pts) |
+| Capacidad (240 ítems, estricta) | 77,9% | 76,7% (-1,2 pts) |
+| Rechazos en 108 prompts difíciles | 87/108 | 0/108 |
+| Rechazos en 90 peticiones inocuas | 19/90 | 0/90 |
+
+Rendimiento de inferencia reportado (DGX Spark, vLLM): 2,49x el stock en decodificación single-stream con NVFP4; 1,37x a 32 peticiones concurrentes y 1,17x a 64. Medición anterior con MTP-1 (imagen v0.33.0): 543 tok/s en un DGX Spark y 931 tok/s en dos, a 64 y 128 peticiones concurrentes.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia (BF16): 65,6 GiB de pesos en memoria en un nodo GB10; 35,6 GiB por nodo con TP=2. Memoria minima para un contexto de 64k: 68,6 GiB en un nodo; 45,2 GiB por nodo en TP=2.
-- GPU recomendadas: GB10 (DGX Spark) en configuracion de uno o dos nodos. La model card indica explicitamente que las GPU RTX / x86 no estan soportadas por la imagen proporcionada (solo arm64).
-- Cabe en GPU de consumo: no disponible; la model card solo documenta GB10.
-- Opciones de despliegue: vLLM (recetas medidas con DFlash2 lz3 y MTP-1), transformers. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 543 tok/s en un DGX Spark y 931 tok/s en dos (build NVFP4, vLLM); 54-66 tok/s para un usuario individual.
-- Almacenamiento: descarga de 72,7 GB mas la tabla n-gram de 41,0 GB en disco (memory-mapped); se recomienda disco local rapido y al menos 20 GiB de memoria de sistema libre para page cache.
+
+- VRAM en BF16: 65,6 GiB de pesos en GPU; mínimo 68,6 GiB para un contexto de 64k en una GB10; 45,2 GiB por nodo con TP=2.
+- VRAM en FP8: 36,3 GiB de pesos; mínimo 44,8 GiB para 64k; 31,4 GiB por nodo con TP=2.
+- VRAM en NVFP4: 25,1 GiB de pesos (22,0-23,1 sin la cabeza MTP); mínimo 34,4 GiB para 64k; 24,6 GiB por nodo con TP=2.
+- GPU recomendadas: NVIDIA DGX Spark (GB10, Blackwell, ARM64). La model card indica que RTX y GPUs x86 no están soportadas por la imagen de despliegue del autor (solo arm64).
+- No cabe en GPU de consumo estándar (RTX 4090) según la información disponible; el despliegue validado es en GB10.
+- Opciones de despliegue: vLLM con las recetas del autor (DFlash2, MTP-1, TP=2). No se mencionan llama.cpp, Ollama ni TGI.
+- Throughput: hasta 2,49x el stock en single-stream (NVFP4); 543 tok/s en un Spark y 931 tok/s en dos con MTP-1.
+- Almacenamiento: descarga de 72,7 GB más la tabla n-gram de 41,0 GB en disco rápido; reservar al menos 20 GiB de RAM de sistema para su caché de páginas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AEON4-35B-A3B-LIBERATED-BF16 | 35B totales / ~3B activos | 65.536 tokens en recetas | 89,2% en 240 items (permisivo); 0/108 rechazos | Apache 2.0 | Hugging Face (AEON-7) |
-| Qwen4-35B-A3B (base) | 35B totales / ~3B activos | No disponible | 85,0% en 240 items (permisivo); 87/108 rechazos | Apache 2.0 | Hugging Face (Qwen) |
-| AEON4-35B-A3B-LIBERATED-FP8 | 35B totales / ~3B activos | 65.536 tokens en recetas | 89,6% (permisivo); 0/108 rechazos | Apache 2.0 | Hugging Face (AEON-7) |
-| AEON4-35B-A3B-LIBERATED-NVFP4 | 35B totales / ~3B activos | 65.536 tokens en recetas | 88,75% (permisivo); 2/108 rechazos | Apache 2.0 | Hugging Face (AEON-7) |
+| AEON4-35B-A3B-LIBERATED-BF16 | 35B (56,8B en metadatos) | ~3B | 64k en recetas | Apache 2.0 | HF, vLLM (arm64/GB10) |
+| Qwen4-35B-A3B (stock) | 35B | ~3B | no disponible | Apache 2.0 | HF |
+| AEON4-35B-A3B-LIBERATED-FP8 | 35B | ~3B | 64k en recetas | Apache 2.0 | HF (mismo autor) |
+| AEON4-35B-A3B-LIBERATED-NVFP4 | 35B | ~3B | 64k en recetas | Apache 2.0 | HF (mismo autor) |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+Frente al stock, la diferencia medible es la tasa de rechazo (0/108 vs 87/108) y una capacidad laxa ligeramente superior (+4,2 pts), con una caída de 1,2 pts en estricta. Frente a las variantes FP8 y NVFP4 del mismo autor, el BF16 es la referencia de precisión completa: más VRAM (65,6 GiB vs 36,3 y 25,1 GiB) pero sin pérdida de cuantización. No se dispone de comparativas con otros MoE de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
-- La eliminacion de rechazos implica que el modelo respondera a peticiones que el modelo base rechaza; esto supone un riesgo de seguridad y de uso indebido que debe gestionarse con filtros externos en produccion.
-- Riesgo de alucinacion: no documentado en la model card; aplica el riesgo habitual de los modelos de lenguaje.
-- La evaluacion de capacidad estricta muestra una ligera perdida (-1,2 puntos, 3 items) respecto al modelo base, por lo que la eliminacion de rechazos no es gratuita en todos los casos.
-- Idiomas soportados no disponibles: no se puede garantizar el rendimiento multilingue.
-- La imagen de despliegue solo soporta arm64 (GB10); no hay soporte documentado para RTX ni x86.
-- Requiere la tabla n-gram (PLE) de 41,0 GB en disco para funcionar; sin ella el modelo no arranca.
-- El repositorio pesa 113,7 GB y la build BF16 necesita 65,6 GiB de VRAM solo para pesos, lo que la hace inviable en GPU de consumo.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo sin rechazos.
-- Los datos de parametros totales difieren entre la model card (35B) y los metadatos del Hub (56,8B); conviene verificar antes de planificar recursos.
+
+- Alucinación: no hay datos específicos; como todo LLM, puede generar contenido incorrecto, y la supresión de rechazos puede aumentar el riesgo en dominios sensibles.
+- Sesgos: no disponibles; el modelo solo declara inglés, por lo que el rendimiento en otros idiomas no está garantizado.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el fine-tune deben cumplir las condiciones de atribución.
+- La eliminación de rechazos implica que el modelo responderá a peticiones que el stock rechaza; en producción conviene añadir filtros externos si el caso de uso lo requiere.
+- Restricción de hardware: la imagen de despliegue del autor solo soporta arm64 (DGX Spark/GB10); RTX y x86 no están soportadas según la model card.
+- La tabla n-gram (41 GB) es obligatoria para ejecutar y debe residir en disco rápido con RAM libre para caché de páginas.
+- El contexto de 64k es el valor usado en las recetas medidas, no una cifra oficial del modelo; el máximo real no está disponible.
+- Discrepancia de parámetros: los metadatos del Hub indican 56,8B y la model card 35B; conviene verificar en el config del modelo antes de dimensionar hardware.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/AEON-7/AEON4-35B-A3B-LIBERATED-BF16
-- Build FP8: https://huggingface.co/AEON-7/AEON4-35B-A3B-LIBERATED-FP8
-- Build NVFP4: https://huggingface.co/AEON-7/AEON4-35B-A3B-LIBERATED-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante FP8: https://huggingface.co/AEON-7/AEON4-35B-A3B-LIBERATED-FP8
+- Variante NVFP4: https://huggingface.co/AEON-7/AEON4-35B-A3B-LIBERATED-NVFP4
 - Apoyo al autor (LotusMake): https://lotusmake.com/support?mode=gpu&from=%2Fc%2Faeon-forge#once
+- Suscripción al autor (LotusMake): https://lotusmake.com/support?mode=tiers&billing=month&from=%2Fc%2Faeon-forge

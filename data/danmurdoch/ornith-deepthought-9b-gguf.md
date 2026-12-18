@@ -2,65 +2,55 @@
 
 ## Resumen
 
-Ornith-DeepThought-9B-GGUF es la version cuantizada en formato GGUF de Ornith-DeepThought-9B, un merge de tipo SLERP componente a componente entre Ornith-1.5-9B-Heretic y Qwen3.5-9B-DeepThought-STEM, ambos construidos sobre la arquitectura compartida Qwen3.5-9B (qwen3_5). El autor es DanMurdoch y el modelo se publica bajo licencia Apache 2.0.
+Ornith-DeepThought-9B-GGUF es la version cuantizada en formato GGUF de DanMurdoch/Ornith-DeepThought-9B, un modelo de lenguaje de 9.197.093.888 parametros construido mediante un merge SLERP por componentes de dos modelos: DanMurdoch/Ornith-1.5-9B-Heretic (orientado a programacion agentica, tool calling y razonamiento general) y xtools-at/Qwen3.5-9B-DeepThought-STEM (orientado a conocimiento cientifico, matematico y farmacologico). Ambos comparten la arquitectura base Qwen/Qwen3.5-9B, lo que permite el merge sin problemas de compatibilidad de pesos.
 
-El objetivo del merge es combinar las capacidades de codigo agentico, tool calling y razonamiento general de Ornith-1.5-9B-Heretic con el conocimiento cientifico, matematico y farmacologico de DeepThought-STEM. El resultado es un modelo de 9.197.093.888 parametros con 33 capas, contexto de 262.144 tokens, soporte multimodal (vision) mediante un proyector mmproj independiente y soporte de decodificacion especulativa mediante MTP (multi-token prediction).
+El modelo combina las capas de atencion (self_attn y linear_attn) ancladas hacia Ornith con las capas MLP intermedias inclinadas hacia DeepThought-STEM, buscando sinergia en fundamento factual y generacion de codigo sin perder las capacidades de razonamiento e instrucciones del modelo base. Incluye soporte multimodal de vision mediante un encoder mmproj separado y Multi-Token Prediction (MTP) para decodificacion especulativa.
 
-Su relevancia radica en que, segun los benchmarks publicados por el autor, el merge supera a ambos modelos progenitores en la media de seis tareas (83,01% frente a 81,89% y 73,90%), con mejoras destacadas en TruthfulQA y HumanEval. Ademas, al estar etiquetado como "abliterated" y "uncensored", se orienta a casos de uso donde se requiere menor rechazo en respuestas.
+Es relevante porque ofrece un modelo de 9B con contexto de 262.144 tokens, capacidades de vision, tool calling y un promedio de 83,01% en seis benchmarks, superando a ambos modelos padre, todo bajo licencia Apache 2.0 y con cuantizaciones listas para ejecutar en hardware de consumo mediante llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3.5-9B (qwen3_5), con MTP (nextn_predict_layers = 1) |
+| Arquitectura | Transformer Qwen3.5 (qwen3_5), 33 capas, con atencion lineal y MTP |
 | Parametros totales | 9.197.093.888 |
-| Parametros activos | No aplica (modelo denso) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_K_M; proyector vision en F16 y Q8_0 |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_K_M; encoder vision en F16 y Q8_0 |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
-| Capas (block_count) | 33 |
-| Tamano del repositorio | 44,4 GB |
-| MTP | Si (nextn_predict_layers = 1) |
-| Vision | Si, mediante mmproj (F16 ~876 MB, Q8_0 ~596 MB) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un merge componente a componente mediante SLERP (spherical linear interpolation) de dos modelos: DanMurdoch/Ornith-1.5-9B-Heretic y xtools-at/Qwen3.5-9B-DeepThought-STEM, ambos derivados de Qwen/Qwen3.5-9B. La receta de merge, segun la model card, inclina las capas MLP intermedias hacia DeepThought-STEM para mejorar el anclaje factual y la generacion de codigo, mientras que ancla las capas de atencion (self_attn y linear_attn) hacia Ornith para preservar sus fortalezas en razonamiento y seguimiento de instrucciones.
+El modelo es un merge SLERP por componentes (component-wise SLERP) realizado con mergekit sobre la arquitectura Qwen3.5 de 9B, que consta de 33 capas y soporta MTP (Multi-Token Prediction) con `nextn_predict_layers = 1`. La estrategia de merge ancla las capas de atencion (self_attn y linear_attn) hacia Ornith-1.5-9B-Heretic y desplaza las capas MLP intermedias hacia Qwen3.5-9B-DeepThought-STEM. El resultado es un modelo que conserva las capacidades agenticas y de codigo del primero mientras gana fundamento factual y generacion de codigo del segundo.
 
-La arquitectura subyacente es la de Qwen3.5-9B, con 33 capas y una ventana de contexto de 262.144 tokens. Incluye una cabeza MTP (nextn) que habilita decodificacion especulativa en llama.cpp mediante `--spec-type draft-mtp`. El modelo soporta vision a traves de un proyector multimodal separado (mmproj) que debe pasarse junto al GGUF de texto. No se dispone de datos sobre el numero de tokens de entrenamiento original de los modelos base ni sobre si hubo RLHF o DPO en las etapas previas al merge.
-
-Las cuantizaciones se generaron con `llama-imatrix` a partir del GGUF BF16 del merge, usando como datos de calibracion `calibration_datav5.txt` de Bartowski (2048 fragmentos, contexto 2048). Los tensores nextn se fijan en Q8_0 en las cuantizaciones Q6_K y Q4_K_M.
+No se dispone de informacion sobre el entrenamiento original de los modelos padre (numero de tokens, composicion del dataset, RLHF/DPO). El proceso de cuantizacion a GGUF se realizo con llama.cpp usando una importance matrix (imatrix) generada a partir del GGUF BF16 del merge, con el dataset de calibracion `calibration_datav5.txt` de Bartowski (2048 chunks, contexto 2048). Los tensores `nextn` se fijan a Q8_0 en las cuantizaciones Q6_K y Q4_K_M para preservar el soporte de MTP.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Generacion de codigo, con resultados destacados en HumanEval (89,63%) y MBPP (73,00%).
-- Razonamiento matematico, con GSM8K al 93,93%.
-- Seguimiento de instrucciones (IFEval 73,01%).
-- Tool calling y function calling, heredados de la rama Ornith-1.5-9B-Heretic.
-- Capacidades agenticas y razonamiento multi-paso.
-- Soporte multimodal de vision mediante el proyector mmproj.
-- Modo de razonamiento con etiquetas think, separables en la API compatible con OpenAI mediante `--reasoning-format deepseek`.
-- Decodificacion especulativa mediante MTP para acelerar la inferencia.
-- Conocimiento cientifico, matematico y farmacologico aportado por la rama DeepThought-STEM.
-- Comportamiento "abliterated" y "uncensored", con menor tasa de rechazos.
+- Generacion de texto conversacional y razonamiento multi-paso con modo thinking (etiquetas think separables mediante `--reasoning-format deepseek`).
+- Generacion de codigo con soporte de tool calling y function calling, orientado a flujos agenticos.
+- Razonamiento matematico (GSM8K 93,93%) y cientifico/STEM.
+- Capacidades multimodales de vision mediante el encoder mmproj (F16 o Q8_0), invocado junto al GGUF de texto en llama-server.
+- Decodificacion especulativa mediante MTP (`--spec-type draft-mtp`).
+- Contexto largo de hasta 262.144 tokens.
+- Capacidades multilingues: no disponibles (no se especifican idiomas).
+- Modelo abliterated/uncensored segun las etiquetas del repositorio.
 
 ## Casos de uso
 
-- Asistente de programacion en pipelines de CI/CD: el modelo puede generar y revisar codigo con HumanEval al 89,63% y soporte de tool calling, integrándose en flujos de revision automatizada de pull requests.
-- Atencion al cliente automatizada: la ventana de 262.144 tokens permite mantener conversaciones multi-turno con historial extenso y documentos de referencia largos sin truncar el contexto.
-- Analisis de documentos cientificos y farmacologicos: la rama DeepThought-STEM aporta conocimiento de dominio y el modelo puede resumir, extraer datos y responder preguntas sobre literatura tecnica.
-- Agentes autonomos con razonamiento multi-paso: el soporte de tool calling y el modo de razonamiento con etiquetas think permiten planificar y ejecutar tareas encadenadas.
-- Procesamiento de imagenes con preguntas en lenguaje natural: el proyector mmproj habilita tareas de vision-lenguaje como descripcion de imagenes o extraccion de informacion de capturas y diagramas.
-- Generacion de codigo en produccion con baja latencia: la decodificacion especulativa MTP reduce el tiempo por token en llama.cpp, adecuada para entornos de autocompletado interactivo.
-- Analisis de repositorios completos: el contexto de 262.144 tokens permite cargar bases de codigo extensas para tareas de refactorizacion o auditoria.
-- Evaluacion de modelos y experimentos de merge: el repositorio incluye el imatrix y todas las cuantizaciones, util para reproducir o generar cuantizaciones personalizadas.
+- Asistente de programacion en produccion: el modelo soporta tool calling y generacion de codigo con 89,63% en HumanEval, por lo que puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests y correccion automatizada de errores.
+- Atencion al cliente automatizada: con 262.144 tokens de contexto puede gestionar conversaciones multi-turno largas con historial extenso y documentacion de referencia, manteniendo coherencia en hilos prolongados.
+- Analisis de documentos cientificos y farmacologicos: el merge incorpora el conocimiento STEM de DeepThought, adecuado para extraer y resumir informacion tecnica de articulos y fichas tecnicas.
+- Agentes autonomos multi-paso: el soporte de MTP, tool calling y razonamiento thinking permite construir agentes que planifican, ejecutan herramientas y verifican resultados en tareas complejas.
+- Asistente multimodal de soporte tecnico: combinando el GGUF de texto con el mmproj de vision, puede analizar capturas de pantalla, diagramas o imagenes de errores para diagnosticar problemas.
+- Generacion aumentada por recuperacion (RAG) sobre corpus extensos: el contexto de 262.144 tokens permite inyectar grandes volúmenes de documentos sin fragmentacion agresiva.
+- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M (6,2 GB) y Q6_K (7,6 GB) permiten ejecutar el modelo en GPUs consumer con llama.cpp u Ollama para prototipado y uso local.
 
 ## Benchmarks y rendimiento
 
-Resultados obtenidos por el autor en una unica pasada con la cuantizacion Q8_0:
+Resultados obtenidos en una unica pasada con GGUF Q8_0 sobre seis conjuntos de tareas:
 
 | Dataset | Metrica | Muestras | Ornith-1.5-9B-Heretic | Qwen3.5-9B-DeepThought-STEM | Ornith-DeepThought-9B |
 |---|---|---:|---:|---:|---:|
@@ -70,45 +60,43 @@ Resultados obtenidos por el autor en una unica pasada con la cuantizacion Q8_0:
 | IFEval | score | 541 | 73,94% | 56,01% | 73,01% |
 | MBPP | score | 500 | 74,20% | 64,80% | 73,00% |
 | TruthfulQA | score | 817 | 63,53% | 70,75% | 71,24% |
-| Media de 6 benchmarks | | | 81,89% | 73,90% | 83,01% |
+| Promedio 6 benchmarks | | | 81,89% | 73,90% | 83,01% |
 
-El merge supera a ambos progenitores en la media (83,01%), con mejoras de +7,71 puntos en TruthfulQA y +1,83 puntos en HumanEval respecto a Ornith-1.5-9B-Heretic, manteniendo ARC, GSM8K, IFEval y MBPP a menos de un punto del baseline de Ornith.
+El merge supera a ambos modelos padre en el promedio (83,01%), con mejoras destacadas en TruthfulQA (+7,71 puntos sobre Ornith) y HumanEval (+1,83 puntos sobre Ornith), manteniendo ARC, GSM8K, IFEval y MBPP dentro de aproximadamente 1 punto del baseline Ornith.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: BF16 ~18 GB, Q8_0 ~9,2 GB, Q6_K ~7,6 GB, Q4_K_M ~6,2 GB. Anadir ~876 MB (F16) o ~596 MB (Q8_0) si se usa vision.
-- GPU recomendadas: A100 o H100 para BF16 y contextos muy largos; RTX 4090 (24 GB) para Q8_0 con contexto amplio; RTX 3090/4080 (16-24 GB) para Q6_K o Q4_K_M.
-- Cabe en GPU de consumo: si, en tarjetas de 8-12 GB con Q4_K_M y contexto moderado; en 24 GB con Q8_0.
-- Opciones de despliegue: llama.cpp (llama-server), con soporte de MTP para decodificacion especulativa y de mmproj para vision. No se indica compatibilidad con vLLM, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles de forma numerica; el uso de `--spec-type draft-mtp --spec-draft-n-max 4` reduce la latencia en decodificacion.
+- VRAM estimada para inferencia segun cuantizacion: BF16 ~18 GB, Q8_0 ~9,2 GB, Q6_K ~7,6 GB, Q4_K_M ~6,2 GB; el encoder de vision anade ~876 MB (F16) o ~596 MB (Q8_0).
+- GPU recomendadas: A100 o H100 para BF16 y contexto completo de 262.144 tokens; RTX 4090 (24 GB) para Q8_0 con contexto amplio; GPUs consumer de 8-12 GB para Q4_K_M y Q6_K con contexto reducido.
+- Cabe en GPU consumer: si, en RTX 3060 12 GB, RTX 4070, RTX 4080 y RTX 4090 con cuantizaciones Q4_K_M o Q6_K; en GPUs de 8 GB solo con Q4_K_M y contexto limitado.
+- Opciones de despliegue: llama.cpp (llama-server con `--mmproj` para vision y `--spec-type draft-mtp` para decodificacion especulativa), Ollama y cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Media 6 benchmarks | Licencia | Vision | MTP |
-|---|---|---:|---:|---|---|---|
-| Ornith-DeepThought-9B (este) | 9,2 B | 262.144 | 83,01% | Apache 2.0 | Si (mmproj) | Si |
-| Ornith-1.5-9B-Heretic | ~9 B | No disponible | 81,89% | No disponible | No disponible | No disponible |
-| Qwen3.5-9B-DeepThought-STEM | ~9 B | No disponible | 73,90% | No disponible | No disponible | No disponible |
-
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Promedio 6 benchmarks | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| Ornith-DeepThought-9B (este) | 9,2B | 262.144 | 83,01% | Apache 2.0 | GGUF y safetensors |
+| Ornith-1.5-9B-Heretic | 9B | no disponible | 81,89% | no disponible | Hugging Face |
+| Qwen3.5-9B-DeepThought-STEM | 9B | no disponible | 73,90% | no disponible | Hugging Face |
+| Qwen/Qwen3.5-9B (base) | 9B | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks proceden de una unica pasada con Q8_0; el autor indica que no hay medias de multiples ejecuciones, por lo que la varianza no esta caracterizada.
-- El modelo esta etiquetado como "abliterated" y "uncensored": puede producir contenido que otros modelos rechazarian, lo que exige filtros y politicas de moderacion en produccion.
-- Riesgo de alucinacion: aunque TruthfulQA mejora respecto a Ornith, el valor absoluto (71,24%) deja margen de error factual.
-- Prompts estrictos o contradictorios pueden disparar cadenas de razonamiento largas con etiquetas think; se recomienda un presupuesto de `max_tokens` de 4096 o superior cuando el razonamiento esta activado.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingue equivalente al ingles.
-- El modelo es un merge derivado de modelos base; la licencia Apache 2.0 se aplica al repositorio, pero conviene verificar las condiciones de los modelos progenitores antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion externa de la comunidad.
-- El despliegue con vision requiere cargar el mmproj adicional, lo que incrementa el consumo de memoria y anade un paso de configuracion.
+- El modelo es un merge abliterated/uncensored, lo que puede reducir la seguridad en respuestas sensibles y aumentar el riesgo de contenido inapropiado en produccion.
+- Riesgo de alucinacion inherente a modelos de 9B; TruthfulQA de 71,24% indica margen de mejora en fundamento factual.
+- Los benchmarks provienen de una unica pasada, sin promedios multi-pasada, por lo que la varianza no esta caracterizada.
+- No se especifican los idiomas soportados; el rendimiento multilingue no esta verificado.
+- El modo thinking puede generar cadenas largas en prompts contradictorios; se recomienda un presupuesto de `max_tokens` de 4096 o superior.
+- La licencia Apache 2.0 aplica al repositorio GGUF, pero las licencias de los modelos padre no estan confirmadas en la informacion disponible.
+- El contexto de 262.144 tokens requiere memoria considerable; en GPUs consumer habra que reducir `--ctx-size`.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/DanMurdoch/Ornith-DeepThought-9B-GGUF
-- Modelo base del merge (sin cuantizar): https://huggingface.co/DanMurdoch/Ornith-DeepThought-9B
-- Progenitor Ornith: https://huggingface.co/DanMurdoch/Ornith-1.5-9B-Heretic
-- Progenitor DeepThought-STEM: https://huggingface.co/xtools-at/Qwen3.5-9B-DeepThought-STEM
-- Documentacion de cuantizacion en llama.cpp: https://github.com/ggml-org/llama.cpp/blob/f5b4584c7f76af92728f642124a0043436cafbc3/tools/quantize/README.md
+- Modelo base: https://huggingface.co/DanMurdoch/Ornith-DeepThought-9B
+- Modelo padre Ornith: https://huggingface.co/DanMurdoch/Ornith-1.5-9B-Heretic
+- Modelo padre DeepThought-STEM: https://huggingface.co/xtools-at/Qwen3.5-9B-DeepThought-STEM
 - Documentacion de decodificacion especulativa en llama.cpp: https://github.com/ggml-org/llama.cpp/blob/master/docs/speculative.md
+- Guia de cuantizacion de llama.cpp: https://github.com/ggml-org/llama.cpp/blob/f5b4584c7f76af92728f642124a0043436cafbc3/tools/quantize/README.md
 - Herramienta gguf_dump.py: https://github.com/ggml-org/llama.cpp/blob/master/gguf-py/README.md

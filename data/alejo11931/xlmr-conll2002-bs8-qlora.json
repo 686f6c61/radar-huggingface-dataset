@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Alejo11931/XLMR-CoNLL2002-bs8-QLoRA",
+  "slug": "alejo11931-xlmr-conll2002-bs8-qlora",
+  "author": "Alejo11931",
+  "url": "https://huggingface.co/Alejo11931/XLMR-CoNLL2002-bs8-QLoRA",
+  "created_at": "2026-12-17T20:39:22.000Z",
+  "updated_at": "2026-12-17T20:39:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "token-classification",
+  "library": "peft",
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "ner",
+    "lora",
+    "bitsandbytes",
+    "token-classification",
+    "es",
+    "base_model:FacebookAI/xlm-roberta-large",
+    "base_model:adapter:FacebookAI/xlm-roberta-large",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 50542351,
+  "storage_human": "51 MB",
+  "context_length": null,
+  "base_model": "FacebookAI/xlm-roberta-large",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

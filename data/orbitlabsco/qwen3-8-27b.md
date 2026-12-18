@@ -1,108 +1,83 @@
 # OrbitLabsCo/Qwen3.8-27B
 
 ## Resumen
+Qwen3.8-27B es un modelo de lenguaje causal con codificador de visión, publicado en el repositorio de Hugging Face OrbitLabsCo/Qwen3.8-27B bajo licencia Apache 2.0. Según la model card, se presenta como la generación más capaz de la familia Qwen de modelos abiertos, construida sobre la base arquitectónica de Qwen3.5 y orientada a tareas de programación, trabajo profesional, investigación y tareas agénticas de largo horizonte. Es un modelo denso de 27.000 millones de parámetros, con 64 capas, dimensión oculta de 5120 y un vocabulario de 248.320 tokens.
 
-Qwen3.8-27B es un modelo de lenguaje y visión de tipo denso (27.000 millones de parámetros) publicado por OrbitLabsCo bajo licencia Apache 2.0 y distribuido en formato nativo de Hugging Face Transformers. Según la model card, se presenta como la generación más reciente de la familia Qwen de modelos abiertos, construida sobre la base arquitectónica de Qwen3.5 y orientada a tareas de programación, trabajo profesional, investigación y flujos agénticos de largo horizonte. El repositorio, sin embargo, aparece vacío en el momento de la consulta (0,0 GB, 0 descargas, 0 likes), por lo que los pesos no están efectivamente disponibles.
+La arquitectura combina capas de atención lineal Gated DeltaNet con capas de Gated Attention en un patrón repetido 16 veces, e incorpora Multi-Token Prediction (MTP) entrenado con múltiples pasos. La longitud de contexto nativa es de 262.144 tokens, extensible hasta 1.000.000. El modelo soporta comprensión nativa de imágenes y vídeos, control flexible del modo de razonamiento (etiquetas think activadas por defecto, desactivables por petición, con parámetros `reasoning_effort` y `preserve_thinking`) y está pensado para integrarse en harnesses y herramientas de desarrollo habituales.
 
-El modelo combina un codificador visual con un transformer causal que alterna capas de atención lineal (Gated DeltaNet) y atención completa con compuertas (Gated Attention) en un patrón de 16 bloques de 4 capas. Declara una longitud de contexto nativa de 262.144 tokens, extensible hasta 1.000.000, y un vocabulario de 248.320 entradas. Incorpora control flexible de razonamiento mediante modo thinking activable por petición, un parámetro `reasoning_effort` para ajustar la profundidad y `preserve_thinking` para conservar el contexto de razonamiento entre turnos.
+Su relevancia radica en ofrecer capacidades de nivel frontera en un formato denso de 27B, desplegable en infraestructura propia, con contexto muy largo y soporte multimodal nativo, lo que lo hace adecuado para agentes autónomos y flujos de trabajo complejos sin depender de APIs gestionadas.
 
-La relevancia del modelo radica en su propuesta de modelo denso compacto con capacidades nativas de visión y vídeo, pensado para despliegues sin infraestructura masiva y para integración en herramientas de desarrollo. No obstante, conviene tratar la ficha con cautela: la información procede exclusivamente de la model card del autor y no hay verificación independiente ni artefactos publicados.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con codificador visual; híbrido de Gated DeltaNet (atención lineal) y Gated Attention |
-| Parámetros totales | 27B |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.000.000 |
-| Tipos de cuantización | No disponible |
+| Arquitectura | Causal Language Model con Vision Encoder; híbrido de Gated DeltaNet (atención lineal) y Gated Attention, patrón 16 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) |
+| Parametros totales | 27B |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens nativos, extensible hasta 1.000.000 |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (Transformers); compatible con vLLM, SGLang y TokenSpeed según la model card |
-| Dimensión oculta | 5.120 |
-| Número de capas | 64 |
-| Layout de capas | 16 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) |
-| Cabezas de atención lineal | 48 para V, 16 para QK; dimensión 128 |
-| Cabezas de atención completa | 24 para Q, 4 para KV; dimensión 256 |
-| Dimensión RoPE | 64 |
-| Dimensión intermedia FFN | 17.408 |
-| Vocabulario | 248.320 (con padding) |
-| MTP (Multi-Token Prediction) | Entrenado con múltiples pasos |
+| Formato de pesos | Safetensors en formato Hugging Face Transformers (compatible con Transformers, vLLM, SGLang, TokenSpeed) |
+
+Datos adicionales de arquitectura: dimensión oculta 5120; 64 capas; token embedding y LM output de 248.320 (padded); Gated DeltaNet con 48 cabezas lineales para V y 16 para QK, dimensión de cabeza 128; Gated Attention con 24 cabezas para Q y 4 para KV, dimensión de cabeza 256, dimensión de RoPE 64; FFN con dimensión intermedia 17.408; MTP entrenado con múltiples pasos.
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer causal híbrido que alterna bloques de Gated DeltaNet (atención lineal con estado recurrente) y bloques de Gated Attention clásica en una proporción de 3 a 1, repetida 16 veces a lo largo de 64 capas. Esta combinación busca reducir el coste computacional y de memoria de la atención a contextos muy largos (hasta 1M de tokens) manteniendo la calidad de recuperación de la atención completa. Incorpora Multi-Token Prediction (MTP) entrenado con múltiples pasos, una técnica que permite decodificación especulativa nativa y mejora el throughput de generación. El codificador de visión es nativo, no un adaptador externo, lo que habilita comprensión de imágenes y vídeos de hasta una hora de duración según la model card.
 
-La arquitectura es un transformer causal con codificador visual que intercala dos tipos de capas: Gated DeltaNet, una forma de atención lineal con 48 cabezas para V y 16 para QK con dimensión 128, y Gated Attention convencional con 24 cabezas de consulta y 4 de clave-valor con dimensión 256. El patrón se repite 16 veces en bloques de tres capas lineales seguidas de una capa de atención completa, lo que sugiere un diseño orientado a reducir el coste computacional en contextos largos manteniendo capacidad de atención global periódica. La dimensión oculta es de 5.120 y la FFN intermedia de 17.408.
-
-El entrenamiento se describe en dos fases, preentrenamiento y postentrenamiento, sin que la model card detalle el número de tokens, la composición del dataset ni si se emplearon RLHF o DPO. Se menciona el uso de Multi-Token Prediction (MTP) entrenado con múltiples pasos, una técnica que permite predecir varios tokens por paso y que habitualmente se asocia a decodificación especulativa para acelerar la inferencia. También se declara control flexible de razonamiento mediante modo thinking, `reasoning_effort` y `preserve_thinking`. No hay información sobre innovaciones adicionales ni sobre la metodología de alineación.
+El entrenamiento pasa por fases de pre-entrenamiento y post-entrenamiento. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF, DPO u otras técnicas de alineación específicas. Sí se menciona que el modelo se construye sobre la base arquitectónica de Qwen3.5 y que Qwen3.8 introduce mejoras en programación, trabajo profesional, investigación y tareas agénticas de largo horizonte, con mejor planificación autónoma y manejo de retroalimentación del entorno.
 
 ## Capacidades
-
-- Generación de texto, razonamiento y tareas de conocimiento general y profesional.
-- Programación: la model card destaca mejoras en coding y en tareas agénticas de terminal (Terminal Bench 2.1).
-- Razonamiento matemático y científico, con soporte de diagramas STEM según la descripción de visión.
-- Comprensión nativa de imágenes y vídeo, incluyendo documentos y vídeos de hasta una hora de duración.
-- Modo thinking activado por defecto, desactivable por petición, con profundidad de razonamiento ajustable mediante `reasoning_effort`.
-- Retención de contexto de razonamiento entre mensajes históricos mediante `preserve_thinking`.
-- Ejecución agéntica: planificación autónoma y manejo de retroalimentación del entorno para completar tareas de extremo a extremo.
-- Compatibilidad con harnesses y herramientas de desarrollo populares, según la model card.
-- Soporte de tool calling y function calling: no se detalla explícitamente en la información disponible, aunque la orientación agéntica y la mención de herramientas integradas en la versión alojada sugieren capacidad en este sentido; no confirmado.
+- Generación de texto y razonamiento con modo de pensamiento flexible: etiquetas think activadas por defecto, desactivables por petición, con control de profundidad mediante `reasoning_effort` y retención de contexto de razonamiento histórico mediante `preserve_thinking`.
+- Programación y tareas de terminal agénticas (la model card cita Terminal Bench 2.1 Terminus).
+- Comprensión nativa de imágenes y vídeos, incluyendo diagramas STEM, documentos y vídeos de hasta una hora.
+- Ejecución agéntica autónoma: planificación, manejo de retroalimentación del entorno y completado de tareas de múltiples pasos.
+- Compatibilidad con harnesses y herramientas de desarrollo populares.
 - Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no se detalla explícitamente en la model card, aunque se menciona compatibilidad con herramientas y herramientas integradas en la versión gestionada.
 
 ## Casos de uso
-
-- Automatización de tareas de terminal y CI/CD: el modelo está entrenado para Terminal Bench 2.1 y puede integrarse en pipelines para interpretar salidas de comandos, corregir errores y ejecutar pasos de compilación o despliegue de forma autónoma.
-- Asistencia a programadores en IDE: con 262.144 tokens de contexto nativo puede cargar repositorios completos o varios ficheros y razonar sobre dependencias entre módulos sin truncar.
-- Análisis de documentos técnicos con imágenes: el codificador visual permite procesar diagramas de arquitectura, gráficas y tablas escaneadas junto al texto, útil en ingeniería y documentación técnica.
-- Procesamiento de vídeo de larga duración: la ventana extensible hasta 1.000.000 de tokens y el soporte de vídeos de hasta una hora permiten resumir reuniones, clases o grabaciones de incidencias.
-- Agentes autónomos de investigación: el modo thinking y `preserve_thinking` permiten cadenas de razonamiento multi-paso con memoria del contexto previo, adecuado para tareas de búsqueda y síntesis de información.
-- Atención al cliente con contexto largo: la ventana de 262.000 tokens permite gestionar conversaciones multi-turno con historial extenso y documentación adjunta sin perder coherencia.
-- Generación de código en producción: la compatibilidad declarada con vLLM, SGLang y TokenSpeed facilita el despliegue en servicios de inferencia con throughput alto.
-- Análisis de vídeo para control de calidad industrial: la comprensión de vídeo nativa permite detectar anomalías en grabaciones de procesos sin pipelines externos de visión.
+- Agentes de programación autónomos: el modelo puede operar en entornos de terminal y editores, planificar cambios de código y reaccionar a la salida de comandos gracias a su entrenamiento en tareas agénticas de terminal y su contexto de 262K tokens.
+- Análisis de documentación técnica y diagramas: con su codificador de visión nativo, puede extraer información de diagramas STEM, planos y documentos escaneados en flujos de investigación o ingeniería.
+- Procesamiento de vídeo de larga duración: la comprensión de vídeos de hasta una hora permite resumir reuniones, analizar grabaciones de vigilancia o extraer eventos de material audiovisual extenso.
+- Asistentes de investigación con contexto masivo: la ventana extensible a 1M tokens permite cargar corpus completos de papers o bases de código y hacer preguntas sobre ellos sin fragmentación.
+- Automatización de tareas profesionales multi-paso: elaboración de informes, análisis financiero o revisión de contratos donde el modelo debe mantener coherencia a lo largo de muchos turnos y con razonamiento intermedio.
+- Integración en pipelines de CI/CD y herramientas de desarrollo: su compatibilidad con Transformers, vLLM, SGLang y TokenSpeed facilita el despliegue en infraestructura existente para revisión de código, generación de tests o triaje de incidencias.
+- Atención al cliente técnica con multimodalidad: puede gestionar conversaciones multi-turno con capturas de pantalla o vídeos de errores, manteniendo contexto largo entre interacciones.
 
 ## Benchmarks y rendimiento
-
-La model card incluye una tabla comparativa con Qwen3.6-27B, Qwen3.7-Plus, Muse Glimmer-30B y Opus4.6 Max, organizada por categorías (Coding, etc.). Sin embargo, en la información proporcionada solo aparece la cabecera y la primera fila (Agentic terminal coding, Terminal Bench 2.1) sin valores numéricos visibles. No se dispone de cifras verificables para MMLU, HumanEval, GSM8K ni el resto de benchmarks mencionados.
+La model card incluye una tabla comparativa con las columnas Qwen3.8-27B, Qwen3.6-27B, Qwen3.7-Plus, Muse Glimmer-30B y Opus4.6 Max, organizada por categorías (Coding, con Terminal Bench 2.1 Terminus como primera métrica visible). Sin embargo, los valores numéricos de las celdas no están presentes en la información proporcionada, por lo que no es posible reproducir los resultados.
 
 No se han publicado resultados de benchmarks completos en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa para un modelo denso de 27B, en FP16 serían necesarios aproximadamente 54 GB solo para pesos, y en cuantización de 8 bits unos 27 GB; estas cifras son estimaciones generales, no datos del autor.
-- GPU recomendadas: no especificadas. Por tamaño, un modelo de 27B en precisión completa requiere GPUs de clase A100 80 GB o H100; en cuantización podría ejecutarse en una RTX 4090 de 24 GB, aunque no hay confirmación del autor.
-- ¿Cabe en GPU de consumo? No confirmado. Dependerá de la cuantización disponible, que no se detalla.
-- Opciones de despliegue: la model card menciona compatibilidad con Hugging Face Transformers, vLLM, SGLang y TokenSpeed.
-- Latencia y throughput: no disponibles.
-- Existe una versión alojada en Qwen Cloud con contexto de 1M por defecto y herramientas integradas, según la model card, pero el servicio figura como "coming soon".
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa para un modelo denso de 27B, en FP16/BF16 se requerirían aproximadamente 54 GB de pesos más KV cache; en cuantización de 8 bits, alrededor de 27 GB; en 4 bits, alrededor de 14-16 GB. Estas cifras son estimaciones genéricas por tamaño, no datos publicados del modelo.
+- GPU recomendadas: no especificadas en la model card. Por tamaño, cabría esperar despliegue en A100 80GB, H100 80GB o H200 para FP16 con contexto largo; en consumer, RTX 4090 (24 GB) solo con cuantización agresiva y contexto reducido.
+- Cabe en consumer GPU: previsiblemente en RTX 4090/5090 con cuantización de 4 bits, aunque no hay confirmación oficial.
+- Opciones de despliegue: Hugging Face Transformers, vLLM, SGLang, TokenSpeed (citados explícitamente en la model card). No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
+La model card incluye una tabla comparativa con los siguientes modelos, aunque sin valores numéricos visibles:
 
-La model card incluye una tabla comparativa con los siguientes modelos, aunque sin valores numéricos visibles en la información disponible:
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen3.8-27B | 27B denso | 262.144 (ext. 1M) | Apache 2.0 | Repositorio vacío en HF |
-| Qwen3.6-27B | 27B (según nombre) | No disponible | No disponible | No disponible |
-| Qwen3.7-Plus | No disponible | No disponible | No disponible | No disponible |
-| Muse Glimmer-30B | 30B (según nombre) | No disponible | No disponible | No disponible |
-| Opus4.6 Max | No disponible | No disponible | No disponible | No disponible |
+| Qwen3.8-27B | 27B denso | 262K nativo, hasta 1M | Apache 2.0 | Multimodal nativo, MTP, modo think flexible |
+| Qwen3.6-27B | No disponible | No disponible | No disponible | Generación anterior de la familia |
+| Qwen3.7-Plus | No disponible | No disponible | No disponible | Variante Plus de la familia |
+| Muse Glimmer-30B | 30B (según nombre) | No disponible | No disponible | Comparativa en la model card |
+| Opus4.6 Max | No disponible | No disponible | No disponible | Comparativa en la model card |
 
-No se dispone de datos de rendimiento comparativo verificables en la información proporcionada.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparados en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- El repositorio de Hugging Face aparece con 0,0 GB y sin descargas ni likes: los pesos podrían no estar realmente publicados o el repositorio estar incompleto. Verificar antes de cualquier uso en producción.
-- La model card está redactada en un tono promocional y remite a un servicio en la nube propio; parte de la información (benchmarks, disponibilidad) no es verificable de forma independiente.
-- No se detallan los datos de entrenamiento, la composición del dataset ni el proceso de alineación, lo que impide evaluar sesgos conocidos.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad.
-- Idiomas soportados no declarados: no hay garantía de calidad multilingüe más allá del inglés.
-- Aunque la licencia es Apache 2.0, conviene revisar los términos de los componentes preentrenados y del codificador visual antes de uso comercial.
-- El modo thinking activado por defecto incrementa el coste de inferencia y la latencia; en producción puede requerir desactivación selectiva.
-- No hay información sobre cuantizaciones oficiales (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware de consumo.
-- El contexto extensible a 1.000.000 de tokens se anuncia para la versión alojada; la extensión en local no está documentada.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no se documenta explícitamente; como todo LLM, es un riesgo a mitigar en producción.
+- Limitaciones de contexto o idioma: el contexto nativo es de 262.144 tokens; la extensión a 1M puede degradar la calidad y aumentar el coste de memoria. Los idiomas soportados no están listados en la información disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y sin garantías.
+- Caveats para producción: el repositorio aparece con 0 descargas y 0 likes y un tamaño de repo de 0.0 GB en los metadatos de Hugging Face, lo que sugiere que los pesos pueden no estar subidos o que el repositorio es reciente/incompleto; conviene verificarlo antes de usarlo. La versión gestionada en Qwen Cloud con contexto de 1M por defecto y herramientas integradas está marcada como "coming soon". No se detallan técnicas de alineación ni composición del dataset de entrenamiento, lo que limita la evaluación de riesgos.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/OrbitLabsCo/Qwen3.8-27B
-- Qwen Cloud (servicio alojado, según model card): https://www.qwencloud.com
-- Página del modelo en Qwen Cloud: https://www.qwencloud.com/models/qwen3.8-27b
+- Qwen Cloud (servicio gestionado): https://www.qwencloud.com
+- Qwen3.8-27B Overview en Qwen Cloud: https://www.qwencloud.com/models/qwen3.8-27b

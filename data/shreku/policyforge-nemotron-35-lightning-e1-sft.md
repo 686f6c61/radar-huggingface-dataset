@@ -2,93 +2,92 @@
 
 ## Resumen
 
-`policyforge-nemotron-35-lightning-e1-sft` es un adaptador LoRA (PEFT) publicado por el usuario `shreku` sobre el modelo base `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`. Su propósito es la compilación de enmiendas de políticas escritas a funciones Python restringidas y verificables (`decide(case)`), un dominio conocido como "PolicyForge" o compilación de políticas verificada por ejecución. El adaptador se entrenó mediante SFT sobre un conjunto de 685 filas (`shreku/policyforge-nemotron-e1-sft-clean`) y se presenta como participación en la competición White Circle Halo 2026 (track `ft-nemotron`).
+PolicyForge Nemotron-35-Lightning E1-SFT es un adaptador LoRA (PEFT) entrenado mediante supervisión fina (SFT) sobre el modelo base NVIDIA Nemotron-3.5-Lightning-30B-A3B-BF16, un transformer híbrido de 30.000 millones de parámetros totales con 3.000 millones activos (MoE). Lo desarrolla el usuario shreku en el marco de la competición White Circle Halo 2026 (track ft-nemotron), y su propósito es especializar el modelo base en la compilación verificada de enmiendas de políticas a funciones Python restringidas y deterministas (`decide(case)`), comprobadas en un sandbox AST.
 
-El modelo hereda la arquitectura híbrida del base: 52 capas compuestas por 23 capas Mamba-2 (SSM), 23 capas MoE y 6 capas de atención, con un total de 30B parámetros y 3B activos (A3B). El adaptador ocupa 34,90 MB en formato safetensors y está pensado para cargarse sobre el modelo base en BF16. Su relevancia radica en que demuestra mejoras medibles en tareas de compilación de políticas y retención de capacidades generales (GSM8K, MMLU-Pro, IFEval) con un coste de adaptación muy reducido.
+El adaptador ocupa 34,90 MB y se entrenó con un dataset de 685 filas. Es relevante porque demuestra que un ajuste LoRA de bajo rango sobre un modelo híbrido Mamba-2 + MoE + Attention puede mejorar simultáneamente tareas de dominio (compilación de políticas, +2,49 pp en dev) y capacidades generales (GSM8K pasa de 23/200 a 135/200), sin degradar la retención en MMLU-Pro e IFEval. Además, el trabajo documenta una ley empírica de congelación de capas Mamba-2 (r=0) que reduce la deriva de anclaje 2,35× a costa de capacidad en RLVR multicláusula.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 23 capas Mamba-2 (SSM) + 23 capas MoE + 6 capas de atención (base: Nemotron-3.5-Lightning-30B-A3B) |
-| Parametros totales | 30B (modelo base); adaptador LoRA de 34,90 MB |
-| Parametros activos | 3B (MoE, modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (adaptador en safetensors; el base se distribuye en BF16) |
-| Idiomas soportados | en |
+| Arquitectura | Transformer híbrido Mamba-2 SSM + MoE + Attention (52 capas: 23 Mamba-2, 23 MoE, 6 Attention) |
+| Parametros totales | 30.000 millones (modelo base); adaptador LoRA de 34,90 MB |
+| Parametros activos | 3.000 millones (MoE, modelo base) |
+| Longitud de contexto | no disponible (el estudio evalúa a @1024 tokens) |
+| Tipos de cuantizacion | no disponible (se evaluó en BF16 con vLLM; el adaptador es PEFT/LoRA en safetensors) |
+| Idiomas soportados | inglés (en) |
 | Licencia | openmdw-1.1 |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); modelo base en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`, un modelo híbrido de 52 capas que combina 23 capas Mamba-2 (State Space Model), 23 capas de mezcla de expertos (MoE) y 6 capas de atención clásica. El entrenamiento del adaptador es un SFT (supervised fine-tuning) con LoRA sobre el dataset `shreku/policyforge-nemotron-e1-sft-clean` (685 filas), ejecutado con el framework White Circle Halo 1.3.0 sin modificaciones del núcleo. El checkpoint publicado corresponde a `checkpoint-86`, semilla `s303`.
+El modelo base es un híbrido de 52 capas que combina 23 capas Mamba-2 (SSM), 23 capas MoE y 6 capas de atención, con 30.000 millones de parámetros totales y 3.000 millones activos. Sobre él se aplica un adaptador LoRA de rango compacto (34,90 MB) entrenado con SFT supervisado sobre el dataset `shreku/policyforge-nemotron-e1-sft-clean` (685 filas), en el checkpoint-86 con semilla s303.
 
-La model card documenta además un estudio de "Mamba-2 Freeze Law": congelar las capas Mamba-2 (`r=0`, solo atención, 7,13 MB) reduce el `anchor_jsd` en un factor de 2,35× (de 4,87e-4 a 2,07e-4), mejora la retención en `B6 Macro` (74,95 %, sin olvido) y en `Tool-Use-80` (71/80), pero reduce la capacidad de RLVR multi-cláusula frente a Mamba-2 sin congelar. También se documenta una bifurcación de modo de razonamiento (`think=True` frente a `think=False`) a `@1024` tokens: el modo con razonamiento alcanza 171/200 en GSM8K con el 100 % de los límites de política, mientras que el modo sin razonamiento restaura `real_statutes` (65,4 %) e IFEval (38/42) a costa de bajar a 24/200 en GSM8K. Se menciona además un experimento V9.4 con atención `r=64` que fue rechazado por regresión en `real_statutes` (-15,75 pp) y en la tasa de falsos positivos de herramientas (3,1 % → 21,9 %).
+El entrenamiento se centra en compilación de políticas: transformar enmiendas de texto normativo en funciones Python restringidas y ejecutables, verificadas en un sandbox AST (C1). El trabajo incluye un estudio de congelación de capas Mamba-2 bajo RLVR con Trace-CISPO, SBFL 2D y Anchor-KL: congelar Mamba-2 (r=0, solo atención, 7,13 MB) reduce la divergencia de anclaje (anchor_jsd) 2,35× (de 4,87e-4 a 2,07e-4) y logra el mejor B6 Macro (74,95%) y Tool-Use-80 (71/80), aunque reduce la capacidad de RLVR multicláusula frente a Mamba-2 descongelado. También se documenta una bifurcación de modo thinking a @1024: con think=True el modelo base alcanza 171/200 en GSM8K pero 0% en estatutos; con think=False recupera estatutos (65,4%) e IFEval (38/42) a costa de GSM8K (24/200). Una variante V9.4 con atención r=64 fue rechazada por regresión en real_statutes (-15,75 pp) y en falsos positivos de tool calling (3,1% → 21,9%).
 
 ## Capacidades
 
-- Compilación de enmiendas de políticas escritas a funciones Python restringidas y verificables por ejecución (`decide(case)`).
-- Generación de texto en inglés.
-- Razonamiento con modo de pensamiento (`think=True`/`think=False`, etiquetas think).
-- Retención de capacidades generales: GSM8K, MMLU-Pro e IFEval.
-- Uso de herramientas (tool calling) evaluado en `Tool-Use-80`, con mejora en el slice `competing_tools` (43,8 % → 87,5 %).
-- Ejecución verificada en sandbox C1 AST (restricted-Python).
-- Soporte de agentes y trayectorias multi-paso (dataset `shreku/policyforge-agent-trajectories`).
-- Capacidad multilingüe: limitada a inglés según la model card.
+- Generación de texto en inglés con razonamiento y modo thinking (etiquetas think).
+- Compilación de enmiendas de políticas a funciones Python deterministas y ejecutables (`decide(case)`), verificadas en sandbox AST.
+- Razonamiento matemático (GSM8K: 135/200 tras SFT, frente a 23/200 del base).
+- Seguimiento de instrucciones (IFEval: 37/42).
+- Conocimiento general y razonamiento (MMLU-Pro: 129/200).
+- Tool calling / function calling (Tool-Use-80: 69/80; 87,5% en competing_tools).
+- Capacidades multilingües: solo inglés declarado.
+- Capacidad de agente y razonamiento multi-paso en el dominio de compilación de políticas.
 
 ## Casos de uso
 
-- Compilación de políticas regulatorias a código ejecutable: el modelo transforma enmiendas de estatutos federales (17 eCFR + Catala) en funciones `decide(case)` verificables, con un 100 % de ejecutabilidad en el conjunto `real_statutes`.
-- CI/CD de políticas ("Compile-Once Policy CI/CD"): integrar el adaptador en un pipeline que compile cambios normativos y valide las funciones generadas dentro de un sandbox AST antes de desplegarlas.
-- Auditoría y verificación de cumplimiento: generar funciones deterministas que permitan reproducir decisiones regulatorias y auditar su lógica paso a paso.
-- Asistencia a equipos legales y de compliance: traducir texto normativo enmendado a lógica ejecutable que pueda revisarse y probarse automáticamente.
-- Evaluación de retención de capacidades generales: usar el adaptador como caso de estudio de SFT con LoRA sobre modelos híbridos SSM+MoE, midiendo GSM8K, MMLU-Pro e IFEval.
-- Investigación en post-entrenamiento eficiente: reproducir el estudio de congelación de Mamba-2 y la bifurcación de modo de razonamiento con un adaptador de 34,90 MB sobre el base BF16.
-- Generación de trayectorias de agente: emplear el modelo en entornos donde se registran trayectorias multi-paso para análisis posterior (dataset de trayectorias publicado por el autor).
+- Compilación de normativa a código ejecutable: el modelo transforma enmiendas de políticas escritas en funciones Python restringidas y deterministas, verificadas en sandbox AST, lo que permite auditar y ejecutar reglas de negocio sin intervención manual.
+- CI/CD de políticas (Policy CI/CD): integrado en pipelines, el adaptador compila cambios normativos una sola vez y genera artefactos ejecutables verificables, reduciendo el riesgo de regresiones en reglas de cumplimiento.
+- Gestión de cumplimiento normativo federal: con un 79,83% de precisión en 17 estatutos federales reales (eCFR + Catala) y 100% de ejecutabilidad, es adecuado para prototipos de traducción de normativa a lógica ejecutable.
+- Asistentes con tool calling: su 69/80 en Tool-Use-80 y 87,5% en selección entre herramientas competidoras lo hacen útil en agentes que deben elegir y invocar funciones correctamente.
+- Evaluación de razonamiento matemático en pipelines de verificación: el salto en GSM8K (de 23 a 135/200) permite usarlo en tareas de comprobación aritmética dentro de flujos de validación de políticas con cláusulas numéricas.
+- Generación de código restringido y seguro: el sandbox AST y la naturaleza determinista de las funciones generadas lo hacen apto para entornos donde el código producido debe ser auditable y sin efectos laterales.
+- Investigación en post-entrenamiento de modelos híbridos SSM/MoE: el estudio de congelación Mamba-2 y la bifurcación de modo thinking sirven como referencia reproducible para experimentos de estabilidad-plasticidad.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card (no verificados externamente):
+Datos declarados por el autor (no verificados):
 
-| Tarea | Dataset | Metrica | Valor | Notas |
+| Tarea | Dataset | Metrica | Valor | Comparacion vs Base |
 |---|---|---|---|---|
-| Execution-Verified Policy Amendment Compilation | PolicyForge dev (E1-SFT s303) | accuracy | 93,39 | Family-Macro B1; +2,49 pp vs Base 90,90 %; media de 3 semillas 94,06 % |
-| Real Federal Statutes Compilation | Real Federal Statutes (17 eCFR + Catala) | accuracy | 79,83 | Family-Macro B1; +7,24 pp vs Base 72,59 %; 100 % ejecutable |
-| Complex Policy Amendment Compilation | PolicyForge dev-hard (E1-SFT s303) | accuracy | 12,34 | Family-Macro B1; +7,03 pp vs Base 5,31 %; caps 55→16; p<1e-12 |
-| General Capability Retention (B6 Macro & GSM8K) | PolicyForge B6 (442 items: IFEval + GSM8K + MMLU-Pro) | accuracy | 73,37 | B6 Macro; +22,80 pp vs Base 50,57 %; GSM8K 23→135/200 = +56,00 pp |
+| Compilacion de enmiendas de politica | PolicyForge dev (E1-SFT s303) | Family-Macro B1 | 93,39% | +2,49 pp vs 90,90% (media 3 semillas 94,06%) |
+| Compilacion de estatutos federales reales | Real Federal Statutes (17 eCFR + Catala) | Family-Macro B1 | 79,83% | +7,24 pp vs 72,59%, 100% ejecutable |
+| Compilacion compleja de enmiendas | PolicyForge dev-hard (E1-SFT s303) | Family-Macro B1 | 12,34% | +7,03 pp vs 5,31% (caps 55→16, p<1e-12) |
+| Retencion de capacidad general | PolicyForge B6 (442 items: IFEval + GSM8K + MMLU-Pro) | B6 Macro | 73,37% | +22,80 pp vs 50,57%; GSM8K 23→135/200 (+56,00 pp) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base es de 30B parámetros en BF16 (aproximadamente 60 GB de pesos), por lo que la inferencia en BF16 requiere GPUs de gama alta.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño del base, se requerirían A100/H100 de 80 GB para BF16 sin cuantizar.
-- Cabe en consumer GPU: no disponible; el base de 30B en BF16 no cabe en GPUs de consumo sin cuantización, y no se documentan cuantizaciones del adaptador.
-- Opciones de despliegue: la model card menciona inferencia con vLLM en BF16 offline (`mamba_ssm_cache_dtype=float32`, decodificación greedy). No se documentan otras opciones (llama.cpp, Ollama, TGI).
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base de 30B en BF16 requiere aproximadamente 60 GB de VRAM, y el adaptador LoRA añade solo 34,90 MB.
+- GPU recomendadas: no disponible en la información proporcionada; la evaluación se realizó con vLLM offline en BF16 con `mamba_ssm_cache_dtype=float32`.
+- Cabe en GPU de consumo: no disponible; un modelo de 30B en BF16 no cabe en GPU de consumo estándar sin cuantización, y no se documentan opciones de cuantización.
+- Opciones de despliegue: vLLM (usado en la evaluación); PEFT para cargar el adaptador sobre el base.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para una comparativa con alternativas de la misma categoría. La información proporcionada solo incluye comparaciones frente al modelo base `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` (Base E0 s303: dev 90,90 %, real_statutes 72,59 %, dev-hard 5,31 %, B6 Macro 50,57 %). No se han publicado comparativas con otros adaptadores o modelos de compilación de políticas en la información disponible.
+No se han publicado comparativas con modelos alternativos en la información disponible. El único punto de referencia es el propio modelo base NVIDIA Nemotron-3.5-Lightning-30B-A3B-BF16, frente al cual el adaptador mejora en todas las suites evaluadas (dev +2,49 pp, real_statutes +7,24 pp, dev-hard +7,03 pp, B6 Macro +22,80 pp).
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado y evaluado únicamente en inglés; no se documenta soporte multilingüe.
-- Los benchmarks son declarados por el autor y figuran como `verified: false`; no hay verificación externa.
-- El rendimiento en `dev-hard` es bajo en términos absolutos (12,34 %), aunque mejora respecto al base (5,31 %).
-- El adaptador depende del modelo base `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` en una revisión concreta (`a9904d24bcc1d289a1950fa9d2b978c47cf903b9`); cambios de revisión pueden afectar la compatibilidad.
-- La licencia `openmdw-1.1` debe revisarse para uso comercial; la model card enlaza a https://openmdw.ai/license/1-1/.
-- El estudio documenta que congelar Mamba-2 mejora la retención pero reduce la capacidad de RLVR multi-cláusula, y que el experimento V9.4 con atención `r=64` regresó en `real_statutes` y en la tasa de falsos positivos de herramientas; estos resultados deben tenerse en cuenta al reentrenar.
-- Riesgo de alucinación en la generación de funciones `decide(case)` fuera del dominio de políticas: la verificación por ejecución en sandbox AST es la salvaguarda principal.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
-- No se documentan sesgos conocidos más allá de la limitación a inglés.
+- Solo soporta inglés; no hay capacidades multilingües declaradas.
+- El rendimiento en compilación compleja (dev-hard) es bajo en términos absolutos (12,34%), aunque mejora respecto al base.
+- Riesgo de alucinación en la generación de código ejecutable: aunque se verifica en sandbox AST, las funciones generadas pueden ser sintácticamente válidas pero semánticamente incorrectas.
+- La bifurcación de modo thinking implica un compromiso: think=True mejora GSM8K pero anula la compilación de estatutos (0%); think=False recupera estatutos pero degrada GSM8K.
+- La congelación de capas Mamba-2 mejora la estabilidad pero reduce la capacidad de RLVR multicláusula.
+- Licencia openmdw-1.1: es necesario revisar sus términos para uso comercial, ya que no es una licencia permisiva estándar como Apache 2.0 o MIT.
+- El adaptador depende de una revisión fijada del modelo base (a9904d24bcc1d289a1950fa9d2b978c47cf903b9); cambios en el base pueden romper la compatibilidad.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente.
 
 ## Enlaces
 
-- Hugging Face (modelo): https://huggingface.co/shreku/policyforge-nemotron-35-lightning-e1-sft
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+- Hugging Face: https://huggingface.co/shreku/policyforge-nemotron-35-lightning-e1-sft
 - Dataset de entrenamiento: https://huggingface.co/datasets/shreku/policyforge-nemotron-e1-sft-clean
-- Dataset de trayectorias de agente: https://huggingface.co/datasets/shreku/policyforge-agent-trajectories
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
 - Framework White Circle Halo: https://github.com/whitecircle/halo
-- Rama de envío: https://github.com/shrreku/halo/tree/sub/ft-nemotron
+- Rama de submission: https://github.com/shrreku/halo/tree/sub/ft-nemotron
 - Writeup e Interactive Lab: https://policyforges.lovable.app/tracks/ft-nemotron
-- Publicación en X: https://x.com/shreyashh_s/status/2132383173707489483
+- Space unificado: https://huggingface.co/spaces/shreku/policyforge
+- Post en X: https://x.com/shreyashh_s/status/2132383173707489483
 - Licencia openmdw-1.1: https://openmdw.ai/license/1-1/

@@ -2,86 +2,96 @@
 
 ## Resumen
 
-`Faikhadut/magni-il-group34` es un repositorio de modelo publicado en Hugging Face por el usuario Faikhadut, con licencia MIT y etiquetado para la región `us`. La model card asociada es prácticamente vacía: solo declara la licencia MIT, sin descripción, sin arquitectura, sin datos de entrenamiento ni instrucciones de uso. No se especifica pipeline, idiomas soportados, tamaño de parámetros ni longitud de contexto.
+Magni imitation learning: Group 34 es un repositorio de políticas de aprendizaje por imitación para un robot móvil diferencial Magni simulado en MuJoCo, desarrollado por el Grupo 34 del curso Agentic Robotics, Programming Assignment 2 de la Universidad de Stuttgart (IAS). El modelo resuelve una tarea de navegación guiada por lenguaje: el robot debe conducir hasta la bandera de color indicada en la instrucción utilizando la cámara frontal, el LiDAR y el estado medido `[v, w]`.
 
-Por el identificador del repositorio (`magni-il-group34`), el nombre sugiere un artefacto vinculado a un grupo o ejercicio (posiblemente un proyecto académico o de un curso), pero esta interpretación no está confirmada por ninguna información del autor. El repositorio no registra descargas ni likes en el momento de la consulta, y su fecha de creación y actualización es la misma (3 de diciembre de 2026), lo que indica que no ha recibido mantenimiento posterior.
+El repositorio contiene dos políticas finales: una política ACT (Action Chunking Transformer) para la tarea 3 y una política SmolVLA (variante B, con cámara frontal e imagen de LiDAR) para la tarea 4, ambas entrenadas sobre el dataset v2 de 260 episodios teleoperados. No es un modelo de lenguaje generalista, sino un conjunto de pesos y datos de robótica (LeRobotDataset v3) orientado a la reproducción de experimentos de imitación en entornos simulados.
 
-Dada la ausencia total de documentación técnica, esta ficha no puede confirmar que el modelo sea funcional, que tenga pesos publicados en un formato estándar ni que sea apto para uso en producción. Se recomienda tratar el repositorio como no verificado hasta que el autor publique una model card completa.
+La relevancia es académica y experimental: muestra la comparación entre ACT y SmolVLA en una tarea concreta de navegación con instrucción de color, con resultados de evaluación en layouts de validación no vistos durante el entrenamiento y una debilidad conocida documentada en el uso del color de la instrucción por parte de SmolVLA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | ACT (Action Chunking Transformer) y SmolVLA (variante B: cámara frontal + imagen LiDAR, estado `[v, w]`) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoints en `.pt` y safetensors) |
+| Idiomas soportados | no disponibles |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors y checkpoints `.pt` (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo MoE, un SSM o una arquitectura híbrida, ni si deriva de un modelo base conocido mediante fine-tuning, destilación o entrenamiento desde cero.
+El repositorio incluye dos familias de políticas. La política ACT emplea un transformador de chunking de acciones con ensamblado temporal (`temporal_ensemble`, m = 0,01) y se entrenó sobre el split `train` del dataset v2 (122 episodios), con configuraciones K = 20 y K = 1. La política SmolVLA, variante B, combina la cámara frontal, una imagen derivada del LiDAR y el estado `[v, w]`, y se entrenó sobre `train` y `train_multi` (230 episodios), con `n_action_steps` de 10, 15 y 25 en las pruebas.
 
-Tampoco hay datos sobre el corpus de entrenamiento (número de tokens, composición, idiomas), sobre el proceso de alineación (RLHF, DPO, SFT) ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Cualquier afirmación al respecto sería especulativa.
+Los datos provienen de teleoperación humana: el dataset v2 contiene 260 episodios (140 `train` + 120 `train_multi`) en formato LeRobotDataset v3, con metadatos `meta/magni_episodes.jsonl` y `splits.json`. Existe un dataset v3 con 76 episodios adicionales de `train_multi` (30 de Johanna, 46 de Faik) empleado solo en experimentos posteriores de la tarea 4, no en los modelos finales. No se documenta en la información disponible el número de tokens de entrenamiento ni el uso de RLHF o DPO, ya que no se trata de un modelo de lenguaje.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas del modelo.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte de razonamiento multi-paso ni de uso como agente.
-- No consta capacidad multilingüe declarada.
-- No consta modo de razonamiento (thinking mode), visión, audio ni otras modalidades.
-- No se puede confirmar que el repositorio contenga pesos utilizables.
+- Navegación de un robot diferencial Magni en MuJoCo hacia una bandera de color indicada en la instrucción.
+- Aprendizaje por imitación a partir de demostraciones teleoperadas (LeRobotDataset v3).
+- Política ACT con chunking de acciones y ensamblado temporal para ejecución en bucle cerrado.
+- Política SmolVLA con entrada multimodal: cámara frontal, imagen LiDAR y estado `[v, w]`.
+- Soporte de instrucciones de lenguaje para selección de objetivo (multi-goal), aunque con la debilidad documentada de que SmolVLA apenas usa el color de la instrucción.
+- Evaluación reproducible mediante `scripts/eval_policy.py` con layouts de validación no vistos.
+- No se documentan capacidades de generación de texto, código, matemáticas, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin información verificable sobre arquitectura, tamaño, contexto y calidad del modelo. Los siguientes escenarios solo serían aplicables si el autor publicase una model card completa y pesos funcionales:
-
-- Evaluación interna de artefactos de Hugging Face: el repositorio puede servir como ejemplo de estructura mínima de publicación, útil para auditar qué información falta antes de adoptar un modelo.
-- Pruebas de carga en pipelines de Hugging Face: si existen pesos, se podría intentar cargarlos con `transformers` para verificar el formato, aunque sin garantías.
-- Docencia y ejercicios de grupo: el identificador sugiere un contexto de grupo o práctica, por lo que podría usarse como material de referencia en un curso.
-- Comparación de metadatos: útil para ilustrar la diferencia entre un repositorio documentado y uno sin model card.
-- Archivado histórico: por su fecha de creación, puede conservarse como registro de publicaciones de ese periodo.
-- No se recomienda su uso en atención al cliente, generación de código, análisis de documentos ni ninguna tarea de producción.
+- Reproducción académica de experimentos de imitación: el repositorio permite descargar el dataset v2 y los checkpoints finales para replicar las evaluaciones de ACT y SmolVLA en los layouts de validación con `eval_policy.py --extra-variants 2`.
+- Comparación de políticas en robótica simulada: sirve para contrastar ACT (sin entrada de instrucción) frente a SmolVLA (con instrucción de lenguaje) en la misma tarea de navegación a bandera.
+- Estudio de fallos en condicionamiento por lenguaje: el caso documentado de SmolVLA (51 % de acierto con dos banderas en vista, frente al 50 % de adivinar) es un caso de análisis concreto para investigar sesgos en el uso de instrucciones.
+- Desarrollo de pipelines de evaluación en MuJoCo: los scripts y splits permiten integrar la evaluación de políticas en flujos de experimentación con entornos simulados.
+- Docencia y formación en aprendizaje por imitación: el material incluye datasets v1, v2 y v3, configuraciones de entrenamiento, historiales y gráficas de entrenamiento.
+- Punto de partida para extender a nuevos objetivos: el dataset multi-goal (120 episodios `train_multi`) permite entrenar variantes con instrucciones de color adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados en layouts de validación no vistos (bucle cerrado, `eval_policy.py --extra-variants 2`; corchetes: intervalo del 95 %):
+
+| Política | Single-goal (36 episodios) | Multi-goal (24 episodios) |
+|---|---|---|
+| ACT `k20_v2`, `temporal_ensemble` | 91,7 % [78, 97] | no posible (sin entrada de instrucción) |
+| ACT `k1_v2` (sin chunking) | 0,0 % [0, 10] | - |
+| SmolVLA B, step 10 000, `n_action_steps` 10 | 83,3 % [68, 92] | 62,5 % [43, 79] |
+
+Prueba ampliada de SmolVLA final sobre 576 poses iniciales nuevas en los mismos layouts: single-goal 83,3 % (180/216), multi-goal 57,2 % (206/360) [52, 62].
+
+Debilidad conocida documentada: SmolVLA prácticamente no usa el color de la instrucción; con dos banderas en vista gira hacia la nombrada en el 51 % de 210 casos (adivinar sería el 50 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el tamaño del modelo).
-- GPU recomendadas: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada.
+- GPU recomendadas: no disponibles.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se ha confirmado que existan pesos en formatos compatibles.
-- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue: inferencia mediante los scripts del repositorio de código (`eval_policy.py`) con checkpoints `.pt` y safetensors; no se documentan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles.
+- Tamaño del repositorio: 2,1 GB.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen parámetros, contexto, rendimiento y formato del modelo. A modo de referencia estructural, se comparan repositorios con distinto nivel de documentación:
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Magni IL Group 34 (ACT) | Política de imitación robótica | no disponible | no disponible | 91,7 % single-goal | MIT | Hugging Face |
+| Magni IL Group 34 (SmolVLA B) | Política de imitación robótica multimodal | no disponible | no disponible | 83,3 % single-goal; 57,2 % multi-goal | MIT | Hugging Face |
+| ACT (referencia original) | Política de imitación robótica | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SmolVLA (referencia original) | Política de imitación robótica multimodal | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| Faikhadut/magni-il-group34 | no disponible | no disponible | MIT | Model card vacía |
-| Repositorio con model card estándar | declarado por el autor | declarado por el autor | declarada | Completa |
-| Repositorio sin pesos publicados | no disponible | no disponible | declarada | Mínima |
-
-No se dispone de alternativas comparables de la misma categoría porque la categoría del modelo no está definida.
+No se dispone de datos comparativos de los modelos de referencia en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se puede verificar qué hace el modelo ni cómo se entrenó.
-- Riesgo de que el repositorio no contenga pesos utilizables o que estos estén en un formato no estándar.
-- Imposibilidad de evaluar sesgos, alucinación o calidad lingüística sin información ni pruebas.
-- La licencia MIT permite uso comercial y modificación, pero al no haber documentación no se puede garantizar el cumplimiento de posibles licencias de modelos base subyacentes.
-- Sin idiomas declarados, no se puede asegurar un rendimiento adecuado en castellano ni en ninguna otra lengua.
-- Sin descargas ni likes, no hay señal de validación por parte de la comunidad.
-- No apto para producción sin una auditoría previa del contenido del repositorio y de los pesos.
+- SmolVLA prácticamente no utiliza el color de la instrucción: con dos banderas en vista acierta el 51 % de 210 casos, equivalente a adivinar.
+- ACT `k1_v2` sin chunking obtiene 0,0 % en single-goal, lo que indica dependencia crítica del chunking de acciones y del ensamblado temporal.
+- ACT no admite instrucciones de lenguaje, por lo que no puede resolver la tarea multi-goal.
+- El modelo está entrenado y evaluado únicamente en simulación (MuJoCo) con el robot Magni; no hay evidencia de transferencia a hardware real.
+- El repositorio incluye datasets y checkpoints de distintas versiones (v1, v2, v3) con splits y propósitos diferentes; usar la versión incorrecta invalida las comparaciones.
+- Licencia MIT: permite uso comercial, pero el modelo es un artefacto académico sin garantías de robustez en producción.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones de idioma porque no es un modelo de lenguaje; los idiomas figuran como no disponibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Faikhadut/magni-il-group34
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Código: repositorio TIK GitHub, carpeta `ex2_imitation_learning/` (no se proporciona URL en la información disponible)
+- Notas de diseño: `design_notes.md` en el repositorio de código (no se proporciona URL en la información disponible)

@@ -2,49 +2,49 @@
 
 ## Resumen
 
-EfficientStream-4B-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo EfficientStream-4B, publicada por el usuario mradermacher. El repositorio actua como espejo estatico de cuantizaciones del modelo original alojado en `ahmedheakl/EfficientStream-4B`, lo que facilita su ejecucion en entornos con recursos limitados mediante motores compatibles con GGUF como llama.cpp, Ollama o LM Studio.
+EfficientStream-4B-GGUF es la version cuantizada en formato GGUF del modelo EfficientStream-4B, desarrollado originalmente por ahmedheakl y distribuida por mradermacher. Se trata de un modelo multimodal especializado en comprension de video en streaming y respuesta proactiva, con 4.022.468.096 parametros (aproximadamente 4B) y licencia MIT. La cuantizacion la realiza mradermacher, un conocido distribuidor de versiones GGUF para su uso en llama.cpp y entornos de inferencia local.
 
-La informacion disponible en la model card es minima: unicamente se listan los tipos de cuantizacion generados y la referencia al modelo base. No se documentan en este repositorio ni la arquitectura, ni los datos de entrenamiento, ni los benchmarks del modelo original. El tamano del repositorio es de 1,3 GB, lo que resulta coherente con cuantizaciones de un modelo de aproximadamente 4.000 millones de parametros, aunque el autor advierte explicitamente de que el recuento de parametros no esta verificado.
+El modelo esta etiquetado para transformers, gguf, streaming-video, video-understanding, proactive-response y efficientstream, lo que indica que su proposito principal es procesar flujos de video de forma eficiente y generar respuestas proactivas ante eventos detectados. El repositorio incluye tanto los archivos de pesos cuantizados como los suplementos multimodales (mmproj) necesarios para procesar las entradas visuales.
 
-El modelo resulta relevante por su formato de despliegue: al ofrecerse en multiples niveles de cuantizacion (desde Q2_K hasta F16, incluyendo variantes IQ4_XS y Q8_0), permite ajustar el equilibrio entre calidad y consumo de memoria en hardware de consumo. Sin embargo, la ausencia de documentacion tecnica en este repositorio obliga a consultar el modelo base para evaluar su idoneidad en produccion.
+La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de 4B en hardware de consumo mediante cuantizacion GGUF, con opciones desde Q2_K (1,8 GB) hasta f16 (8,2 GB), facilitando el despliegue local de aplicaciones de analisis de video en tiempo real sin depender de infraestructura en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere 4B, no verificado) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo multimodal con soporte de video en streaming; arquitectura exacta no especificada en la informacion) |
+| Parametros totales | 4.022.468.096 (~4B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (convertido desde pesos Hugging Face, `convert_type: hf`) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (transformers/gguf) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura, los datos de entrenamiento ni las tecnicas de optimizacion (RLHF, DPO, decodificacion especulativa, atencion lineal, etc.) en la informacion disponible de este repositorio. La model card unicamente indica que se trata de cuantizaciones estaticas del modelo `ahmedheakl/EfficientStream-4B`, generadas con `quantize_version: 2` y `output_tensor_quantised: 1`.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base EfficientStream-4B en la documentacion proporcionada. Los metadatos indican que es un modelo multimodal (se incluyen archivos mmproj de suplemento multimodal) orientado a comprension de video en streaming y respuesta proactiva. El numero de parametros totales es de 4.022.468.096, lo que corresponde a un modelo de aproximadamente 4B parametros.
 
-Para obtener detalles sobre arquitectura, regimen de entrenamiento y posibles innovaciones tecnicas, es necesario consultar la model card del modelo base en `ahmedheakl/EfficientStream-4B`, que no forma parte de la informacion proporcionada.
+No se especifican en la informacion disponible los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) ni innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. La unica referencia a la eficiencia es el propio nombre del modelo y la etiqueta "efficientstream", que sugiere un diseno optimizado para procesar video en streaming de forma eficiente, pero no se aportan detalles tecnicos que lo confirmen.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada en la documentacion disponible, aunque es la capacidad esperada de un modelo de lenguaje de tipo causal.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo de razonamiento): no disponible.
+- Comprension de video en streaming: el modelo esta disenado para procesar flujos de video y entender su contenido.
+- Respuesta proactiva: capacidad de generar respuestas ante eventos detectados en el video sin necesidad de una consulta explicita.
+- Procesamiento multimodal: incluye suplementos mmproj para manejar entradas visuales junto con texto.
+- Generacion de texto conversacional: etiquetado como "conversational" en los metadatos del Hub.
+- Soporte en ingles: el unico idioma declarado es "en".
+- No se documenta soporte de tool calling, function calling, agentes, modo thinking, audio ni otras capacidades especiales en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue local en equipos de desarrollo: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar el modelo en GPUs de consumo con 8-12 GB de VRAM mediante llama.cpp u Ollama, ideal para prototipado offline sin depender de APIs externas.
-- Evaluacion comparativa de cuantizaciones: al ofrecerse 12 niveles de cuantizacion distintos, el repositorio facilita experimentos controlados para medir la degradacion de calidad frente a la reduccion de memoria, algo util en investigacion aplicada.
-- Integracion en aplicaciones de escritorio: el formato GGUF es compatible con LM Studio, GPT4All y llama-cpp-python, lo que permite incrustar el modelo en herramientas de escritorio sin infraestructura de servidor.
-- Prototipado de pipelines de generacion de texto: para pruebas preliminares de prompts, plantillas y flujos conversacionales antes de migrar a un modelo mayor o a un servicio en la nube.
-- Inferencia en entornos con CPU: las variantes Q2_K y Q3_K_S reducen el peso del modelo lo suficiente para ejecutarlo en CPU con memoria RAM moderada, util en entornos sin GPU.
-- Educacion y experimentacion: sirve como ejemplo practico de cuantizacion GGUF y de comparacion entre esquemas de cuantizacion (K-quants frente a I-quants como IQ4_XS) para quienes estudian tecnicas de compresion de modelos.
+- Vigilancia y deteccion de eventos en video en tiempo real: el modelo puede procesar un flujo de video continuo y emitir respuestas proactivas cuando detecta eventos relevantes, gracias a su orientacion especifica a "streaming-video" y "proactive-response".
+- Analisis de video para accesibilidad: generar descripciones o alertas automaticas de contenido visual para personas con discapacidad visual, aprovechando la capacidad multimodal y el procesamiento en streaming.
+- Monitorizacion de procesos industriales: analizar video de camaras en plantas o almacenes para detectar anomalias y responder de forma proactiva, desplegando el modelo en local con cuantizacion Q4_K_M (2,6 GB) en una GPU de consumo.
+- Asistentes de reunion en tiempo real: procesar la transmision de video de una videollamada para generar resumenes o alertas proactivas sobre temas tratados, con el modelo ejecutandose en un equipo local.
+- Moderacion de contenido en directo: analizar flujos de video en plataformas de streaming para detectar contenido inapropiado y activar respuestas automaticas, usando la version Q8_0 (4,4 GB) para mayor fidelidad.
+- Analisis de trafico y seguridad vial: procesar video de camaras de trafico para detectar incidentes y emitir alertas proactivas, desplegando el modelo en hardware edge con cuantizacion Q3_K_M (2,2 GB).
+- Prototipado de aplicaciones de vision por computador: servir como base para experimentar con comprension de video en streaming en entornos de investigacion, gracias a la licencia MIT y a la disponibilidad de multiples cuantizaciones.
 
 ## Benchmarks y rendimiento
 
@@ -52,27 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa no verificada, un modelo de 4B en Q4_K_M suele ocupar en torno a 2,5-3 GB, y en F16 en torno a 8 GB, pero estos valores no estan confirmados en la documentacion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada, aunque el formato GGUF y el tamano del repositorio (1,3 GB) sugieren compatibilidad con GPUs de consumo de gama media; no se especifican modelos concretos.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, GPT4All y cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (segun cuantizacion, solo pesos del modelo): Q2_K ~1,8 GB; Q3_K_S ~2,0 GB; Q3_K_M ~2,2 GB; Q3_K_L ~2,3 GB; IQ4_XS ~2,4 GB; Q4_K_S ~2,5 GB; Q4_K_M ~2,6 GB; Q5_K_S ~2,9 GB; Q5_K_M ~3,0 GB; Q6_K ~3,4 GB; Q8_0 ~4,4 GB; f16 ~8,2 GB. A estos valores hay que sumar el suplemento multimodal mmproj (0,6 GB en Q8_0 o 0,9 GB en f16) y el overhead de contexto y activaciones.
+- GPU recomendadas: no se especifican en la informacion. Por el tamano de los pesos, el modelo cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070 (12 GB) o RTX 4090 (24 GB) en practicamente todas las cuantizaciones, incluyendo f16 con margen. Para entornos de servidor, cabe holgadamente en A100, H100 o L40S.
+- Cabe en GPU de consumo: si, en la mayoria de GPUs con 8 GB o mas de VRAM usando cuantizaciones Q4_K_M o inferiores; las cuantizaciones Q8_0 y f16 requieren 6-10 GB adicionales considerando mmproj y contexto.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama, y cualquier runtime compatible con GGUF; los archivos mmproj son necesarios para el procesamiento multimodal. No se documenta soporte especifico de vLLM o TGI para esta variante GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan establecer una comparativa rigurosa con alternativas de la misma categoria.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. La comparativa se limita a caracteristicas objetivas conocidas:
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| EfficientStream-4B-GGUF | ~4B | no disponible | MIT | GGUF | Especializado en video en streaming y respuesta proactiva; multimodal |
+| Modelos comparables de 4B multimodales | no disponible | no disponible | no disponible | no disponible | No se dispone de informacion suficiente para establecer una comparativa rigurosa |
+
+No se identifican en la informacion proporcionada alternativas concretas de la misma categoria (modelos multimodales de ~4B especializados en video en streaming) con datos verificables para comparar parametros, contexto, rendimiento y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia de documentacion tecnica: no se detallan arquitectura, datos de entrenamiento, licencia ni idiomas, lo que impide evaluar riesgos de sesgo, alucinacion o cumplimiento legal antes de su uso.
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; es imprescindible consultar la licencia del modelo base `ahmedheakl/EfficientStream-4B`.
-- Recuento de parametros no verificado: el propio autor advierte de que el numero de parametros no esta verificado, por lo que no deben inferirse requisitos de VRAM a partir del nombre del repositorio.
-- Cuantizaciones de baja precision: las variantes Q2_K y Q3_K pueden degradar notablemente la calidad de generacion frente a Q5_K_M o Q8_0; se recomienda validar en la tarea concreta antes de usarlas en produccion.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; debe asumirse el riesgo habitual de los modelos de lenguaje de este tamano.
-- Idiomas soportados desconocidos: no se garantiza un rendimiento adecuado en castellano ni en otros idiomas distintos del que se haya usado en el entrenamiento original.
-- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni validacion externa del funcionamiento de estas cuantizaciones.
+- Sesgos conocidos: no se documentan en la informacion disponible; al ser un modelo entrenado principalmente en ingles, es previsible un sesgo linguistico y cultural hacia ese idioma.
+- Riesgo de alucinacion: no se cuantifica en la informacion; como todo modelo generativo, existe riesgo de generar descripciones o respuestas inexactas sobre el contenido del video.
+- Limitaciones de contexto o idioma: solo se declara soporte de ingles ("en"); la longitud de contexto no esta disponible, lo que impide evaluar su idoneidad para videos largos o conversaciones extensas.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, modificacion y redistribucion con atribucion; no obstante, el modelo base y los pesos cuantizados deben conservar el aviso de copyright y la licencia.
+- Caveats para produccion: la cuantizacion GGUF introduce perdida de calidad respecto al modelo original en f16, especialmente en cuantizaciones bajas (Q2_K, Q3_K); para aplicaciones criticas se recomienda Q5_K_M o superior. El repositorio ocupa 37,7 GB en total, por lo que conviene descargar solo la cuantizacion necesaria. No se dispone de datos de latencia ni throughput para planificar despliegues en produccion. La fecha de creacion del repositorio (2026-12-14) y el bajo numero de likes (1) sugieren un modelo poco validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/EfficientStream-4B-GGUF
+- Repositorio GGUF en Hugging Face: https://huggingface.co/mradermacher/EfficientStream-4B-GGUF
 - Modelo base: https://huggingface.co/ahmedheakl/EfficientStream-4B
+- Pagina de descargas y vision general: https://hf.tst.eu/model#EfficientStream-4B-GGUF
+- FAQ y solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de archivos GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa patrocinadora de mradermacher: https://www.nethype.de/

@@ -2,48 +2,51 @@
 
 ## Resumen
 
-`spoomplesmaxx-stagemaker-35B-A3B-i1-GGUF` es una colección de cuantizaciones GGUF generadas por el usuario mradermacher a partir del modelo base `aimeri/spoomplesmaxx-stagemaker-35B-A3B`. El nombre indica una arquitectura de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, aunque los metadatos del Hub solo reportan 99.759.009 parámetros de pesos completos, una cifra que no concuerda con la nomenclatura del modelo.
+`mradermacher/spoomplesmaxx-stagemaker-35B-A3B-i1-GGUF` es una colección de cuantizaciones GGUF (generadas con imatrix y el método i1 de mradermacher) del modelo base `aimeri/spoomplesmaxx-stagemaker-35B-A3B`, un modelo de tipo Mixture of Experts (MoE) con 35 mil millones de parámetros en total y aproximadamente 3 mil millones activos por token, derivado de la familia Qwen4 (etiqueta `qwen4` en la model card). El modelo base está orientado a roleplay, escritura creativa y conversación, con formato de prompt ChatML y licencia Apache 2.0.
 
-El repositorio contiene únicamente pesos cuantizados en formato GGUF, pensados para su uso con motores de inferencia locales como llama.cpp u Ollama. La model card no aporta información sobre arquitectura, datos de entrenamiento, licencia, idiomas ni benchmarks; se limita a listar el conjunto de cuantizaciones disponibles (desde IQ1_S hasta Q6_K) y a referenciar el modelo original.
+El repositorio cuantizado publica 26 variantes GGUF, desde IQ1_S (20,1 GB) hasta Q5_K_M (41,6 GB), además del fichero imatrix (0,5 GB) para quien quiera generar sus propias cuantizaciones. La model card indica que se trata de un modelo con capacidad de visión, con ficheros mmproj alojados en el repositorio estático del mismo autor. El repositorio acumula 4.781 descargas y 0 likes, con fecha de creación en diciembre de 2026.
 
-Por su tamaño de repositorio (0,4 GB) y la ausencia de documentación técnica, la ficha debe tratarse como una referencia de disponibilidad de pesos más que como una evaluación de capacidades del modelo. Cualquier uso en producción requeriría consultar la ficha del modelo base para obtener datos fiables.
+La relevancia práctica de esta ficha es que permite ejecutar un MoE de 35B en hardware de consumo: al activar solo ~3B parámetros por token, la inferencia es sustancialmente más rápida que la de un modelo denso de tamaño equivalente, y las cuantizaciones de 4 bits (Q4_K_M, 36,7 GB) caben en configuraciones de 48 GB de VRAM o en sistemas con RAM suficiente para descarga parcial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (según nomenclatura A3B; no confirmada en la model card) |
-| Parámetros totales | 35B según nombre del modelo; 99.759.009 según metadatos del Hub (discrepancia no resuelta) |
-| Parámetros activos | ~3B (según nomenclatura A3B; no confirmado) |
+| Arquitectura | Transformer Mixture of Experts (MoE), derivado de Qwen4; etiqueta `moe` en la model card |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); ~35B según el nombre del modelo |
+| Parametros activos | ~3B (según el sufijo A3B del nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_XXS, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small-IQ4_NL), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix ponderada) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M (más imatrix) |
+| Idiomas soportados | inglés (`en` en la model card); resto no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors/transformers |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo base. La nomenclatura `35B-A3B` sugiere un transformer de mezcla de expertos con 35.000 millones de parámetros totales y unos 3.000 millones activos por token, patrón habitual en modelos tipo MoE de ese rango (por ejemplo, Qwen3-30B-A3B o similares). No obstante, no hay confirmación en la documentación proporcionada.
+El modelo base es un transformer con arquitectura Mixture of Experts, etiquetado como `qwen4` y `moe` en la model card. El nombre indica 35B parámetros totales con ~3B activos por token (A3B). Los metadatos del Hub reportan 56.376.690.560 parámetros en los pesos completos, cifra que no coincide con los 35B del nombre; no hay información disponible que explique la discrepancia. La model card menciona compatibilidad con `transformers` y el pipeline de cuantización de mradermacher (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`).
 
-El proceso de cuantización empleado por mradermacher utiliza cuantizaciones ponderadas con matriz de importancia (imatrix), lo que suele mejorar la calidad de las cuantizaciones de baja precisión (Q2, IQ2, IQ3) respecto a cuantizaciones sin ponderar. La model card indica `quantize_version: 2` y `convert_type: hf`, lo que confirma que los pesos se convirtieron desde un checkpoint en formato Hugging Face. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF, DPO, etc.).
+No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o SFT. Las etiquetas indican especialización en roleplay, escritura creativa y conversación con formato ChatML. No se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.). Las cuantizaciones i1 emplean el fichero imatrix publicado en el mismo repositorio, lo que permite reproducir o generar cuantizaciones propias con pesos ponderados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: capacidades esperables en un modelo de su categoría, pero no documentadas en la model card.
-- Generación de código y matemáticas: no confirmado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto conversacional y de escritura creativa, con especialización declarada en roleplay.
+- Formato de prompt ChatML (etiqueta `chatml`).
+- Capacidad de visión: la model card indica "This is a vision model", con ficheros mmproj en el repositorio estático (`mradermacher/spoomplesmaxx-stagemaker-35B-A3B-GGUF`).
+- Arquitectura MoE que reduce el coste de inferencia al activar ~3B parámetros por token.
+- Soporte de cuantización GGUF para ejecución en llama.cpp y derivados.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se documenta modo de razonamiento extendido ni capacidades de audio.
+- Idiomas: inglés; no hay información sobre otros idiomas.
 
 ## Casos de uso
 
-- Inferencia local en equipos con GPU de consumo: las cuantizaciones Q2_K a Q4_K_M permiten ejecutar un modelo de 35B (o el tamaño real que corresponda) en GPUs de 12-24 GB de VRAM mediante llama.cpp u Ollama, útil para prototipado y pruebas sin conexión.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece más de 20 variantes de cuantización, lo que permite medir el impacto de la precisión (de IQ1_S a Q6_K) en calidad y velocidad sobre una misma tarea.
-- Despliegue en entornos con memoria limitada: las variantes IQ2/IQ3 permiten ejecutar el modelo en hardware con poca VRAM, a costa de una pérdida de calidad que debe validarse empíricamente.
-- Investigación sobre cuantización con imatrix: útil para estudiar cómo afecta la ponderación por importancia a la perplejidad y a tareas downstream en modelos MoE.
-- Generación de texto en pipelines offline: integrable en scripts con llama-cpp-python para tareas de resumen, clasificación o generación por lotes sin dependencia de servicios en la nube.
-- Base para ajuste fino o destilación: los pesos GGUF no son adecuados para entrenamiento, pero las cuantizaciones de mayor precisión (Q5_K_M, Q6_K) pueden servir como referencia de inferencia para comparar con adaptadores entrenados sobre el modelo base.
+- Roleplay y ficción interactiva: el modelo está etiquetado explícitamente para `roleplay` y `creative-writing`, con prompt ChatML, por lo que encaja en aplicaciones de personajes conversacionales con turnos largos.
+- Escritura creativa asistida: generación de relatos, diálogos y borradores narrativos en inglés, aprovechando la especialización declarada del modelo base.
+- Chat conversacional en local: las cuantizaciones Q4_K_M (36,7 GB) o Q4_K_S (35,3 GB) permiten desplegar un MoE de 35B en estaciones de trabajo con 48 GB de VRAM o en configuraciones con descarga parcial a RAM.
+- Prototipado de asistentes con entrada de imagen: al ser un modelo de visión con mmproj, puede usarse para descripción de imágenes y conversación multimodal en inglés.
+- Evaluación de cuantizaciones: el repositorio incluye 26 variantes y el fichero imatrix, útil para comparar calidad frente a tamaño en un mismo modelo base.
+- Despliegue en entornos con recursos limitados: las variantes IQ2/IQ3 (22-31 GB) permiten ejecutar el modelo en GPUs de 24 GB con descarga parcial, a costa de calidad.
+- Fine-tuning o investigación sobre el modelo base: el repositorio base (`aimeri/spoomplesmaxx-stagemaker-35B-A3B`) en formato transformers sirve como punto de partida para adaptaciones.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +54,41 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende del tamaño real de los pesos. Para un modelo de 35B, las cuantizaciones Q4_K_M ocupan aproximadamente 20-22 GB, Q5_K_M ~24-26 GB, Q6_K ~28-30 GB, Q3_K_M ~16-18 GB, Q2_K ~13-15 GB e IQ1_S ~7-9 GB. Si los metadatos del Hub (99,7 M de parámetros) fueran correctos, el modelo cabría en cualquier GPU consumer, pero la discrepancia con el nombre impide dar cifras fiables.
-- GPU recomendadas: para un 35B en Q4_K_M, se requiere una GPU de 24 GB (RTX 3090/4090) o superior; para Q6_K, A6000, A100 40GB o H100. Las variantes IQ2/IQ3 pueden caber en GPUs de 12-16 GB.
-- GPU consumer: sí, en función de la cuantización elegida; las variantes de baja precisión (Q2, IQ2, IQ3) están pensadas para GPUs de 8-16 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier motor compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponibles.
+- VRAM estimada según cuantización (tamaño del fichero GGUF): IQ1_S 20,1 GB; IQ2_M 24,4 GB; IQ3_M 28,2 GB; IQ4_XS 31,6 GB; Q4_K_S 35,3 GB; Q4_K_M 36,7 GB; Q5_K_M 41,6 GB. Añadir ~1-2 GB para contexto y overhead.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB para las cuantizaciones mayores sin descarga; RTX 4090 (24 GB) solo con cuantizaciones IQ2/IQ3 y descarga parcial a RAM; RTX A6000 / RTX 6000 Ada (48 GB) para Q4_K_M completa.
+- Cabe en GPU de consumo: sí, con cuantizaciones IQ2/IQ3 en RTX 4090 (24 GB) usando descarga parcial; Q4_K_M requiere 48 GB o descarga parcial.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base en transformers para vLLM/TGI (no verificado para este modelo).
+- Latencia y throughput: no disponibles. Al ser MoE con ~3B activos, se espera throughput superior a un denso de 35B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| spoomplesmaxx-stagemaker-35B-A3B (este) | 35B (A3B) según nombre | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| Modelo base aimeri/spoomplesmaxx-stagemaker-35B-A3B | 35B (A3B) según nombre | no disponible | no disponible | safetensors (probable) | Hugging Face |
-| Qwen3-30B-A3B (referencia de categoría) | 30,5B (3,3B activos) | 32K-128K | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Mixtral 8x7B (referencia de categoría) | 46,7B (12,9B activos) | 32K | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| spoomplesmaxx-stagemaker-35B-A3B (i1-GGUF) | 35B totales / ~3B activos (MoE) | no disponible | sin benchmarks publicados | Apache 2.0 | GGUF en HF (26 cuantizaciones) |
+| Qwen4-35B-A3B (modelo de referencia de la familia) | 35B totales / ~3B activos (MoE) | no disponible | no disponible en esta ficha | Apache 2.0 (según license_link) | no disponible |
+| Modelos densos de ~30-35B (p. ej. familia Qwen de 32B) | ~32B densos | no disponible | no disponible en esta ficha | variable | no disponible |
 
-La comparativa con modelos de referencia de la misma categoría (MoE de ~30-45B) es orientativa: no hay datos de rendimiento del modelo evaluado que permitan una comparación cuantitativa.
+La comparativa se limita a la familia Qwen4 porque la model card enlaza la licencia de `Qwen/Qwen4-35B-A3B`; no hay datos de benchmarks ni de contexto para establecer diferencias cuantitativas con alternativas.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de parámetros: el nombre indica 35B-A3B, pero los metadatos del Hub reportan 99.759.009 parámetros de pesos completos. Es imprescindible verificar el tamaño real antes de planificar despliegues.
-- Sin licencia declarada: la licencia no está disponible, lo que impide confirmar si se permite uso comercial. Consultar la ficha del modelo base antes de cualquier uso en producción.
-- Sin información de idiomas: no se puede garantizar el soporte de castellano ni de otros idiomas.
-- Sin benchmarks: no hay evidencia publicada de calidad, por lo que no se recomienda su uso en tareas críticas sin evaluación previa.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay documentación sobre mitigaciones.
-- Cuantizaciones de baja precisión (IQ1, IQ2): pueden degradar notablemente la calidad y la coherencia; validar siempre la variante elegida frente a Q4_K_M o superior.
-- Model card mínima: la ausencia de documentación sobre arquitectura, entrenamiento y alineación limita la trazabilidad y la reproducibilidad.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validación por terceros.
+- No hay benchmarks publicados: no es posible verificar calidad frente a otros modelos.
+- Discrepancia de parámetros: los metadatos del Hub reportan 56,4B parámetros mientras el nombre indica 35B; conviene verificar antes de planificar hardware.
+- Idiomas: solo inglés declarado; el rendimiento en castellano no está documentado.
+- Longitud de contexto no disponible: no se puede garantizar el manejo de conversaciones largas.
+- Riesgo de alucinación: no evaluado; en roleplay y escritura creativa el modelo puede generar contenido ficticio plausible.
+- Sesgos: no documentados; los modelos de roleplay pueden reproducir estereotipos presentes en los datos de entrenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero la model card enlaza la licencia del modelo base Qwen4; verificar términos del modelo base antes de producción.
+- Cuantizaciones IQ1/IQ2 marcadas por el propio autor como "for the desperate" o "very low quality": no recomendadas para producción.
+- El repositorio ocupa 687,6 GB; descargar solo la variante necesaria.
+- Los ficheros mmproj (visión) están en el repositorio estático, no en este.
+- Fecha de creación en diciembre de 2026 y 0 likes: modelo reciente y sin validación comunitaria.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/spoomplesmaxx-stagemaker-35B-A3B-i1-GGUF
+- Repositorio GGUF i1: https://huggingface.co/mradermacher/spoomplesmaxx-stagemaker-35B-A3B-i1-GGUF
+- Repositorio GGUF estático (incluye mmproj): https://huggingface.co/mradermacher/spoomplesmaxx-stagemaker-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/aimeri/spoomplesmaxx-stagemaker-35B-A3B
+- Página de descargas del autor: https://hf.tst.eu/model#spoomplesmaxx-stagemaker-35B-A3B-i1-GGUF
+- Licencia del modelo base (Qwen4-35B-A3B): https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

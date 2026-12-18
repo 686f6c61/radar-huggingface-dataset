@@ -2,90 +2,92 @@
 
 ## Resumen
 
-Qwen4-Small-MoE-Q4T es una cuantización de 4 bits del modelo multimodal Qwen4-35B-A3B, publicada por mavis-ai como derivado sin entrenamiento (data-free) del checkpoint oficial de Qwen Team (Alibaba Group). El modelo base es un mixture-of-experts multimodal con 35.000 millones de parámetros totales y 3.000 millones activos por token, que además incorpora una tabla de embeddings de n-gramas de 20.000 millones de parámetros (bigramas y trigramas, leída en la capa 2) y un módulo MTP de 2.000 millones para decodificación especulativa.
+`mavis-ai/Qwen4-Small-MoE-Q4T` es una cuantizacion derivada del checkpoint oficial `Qwen/Qwen4-35B-A3B` del equipo Qwen (Alibaba Group), publicada por mavis-ai para su sistema R.E.V.I.S. en Apple silicon. No es un fine-tune: se trata de una cuantizacion data-free, sin datos de calibracion, que comprime los expertos enrutados del modelo MoE a 4 bits mediante codificacion trellis (formato Q4T) y mantiene el resto de matrices lineales en 8 bits afines con grupo de tamano 64. El modelo base es multimodal (texto, imagen y video) con 35.000 millones de parametros totales y 3.000 millones activos por token, mas una tabla de embeddings n-gram de 20.000 millones de parametros y un modulo MTP de 2.000 millones.
 
-La particularidad de esta build es su formato Q4T: los 256 expertos enrutados de cada una de las 40 capas se almacenan como tensores con codificación trellis a 4 bits por peso, mientras que el resto de matrices lineales del modelo de texto (416 matrices, incluidas embeddings y LM head) usan cuantización afín de 8 bits con group size 64. El resultado ocupa 20,20 GB (18,8 GiB) en disco, lo que permite ejecutar un MoE de 35B con contexto nativo de 1.048.576 tokens en Apple Silicon.
+La relevancia de esta ficha radica en que el paquete no es autonomo: requiere descargar por separado una de las dos tablas n-gram (`mavis-ai/Qwen4-Small-NGram-Q8`, 23,04 GB, o `mavis-ai/Qwen4-Small-NGram`, 40,96 GB en BF16) y solo se ejecuta en R.E.V.I.S. v1.3.5 o superior sobre macOS 27 o posterior, mediante el motor Q.E.L.V.A.R.I., que aporta los kernels de decodificacion trellis. No funciona en `mlx-lm`, `mlx-vlm`, `transformers` ni vLLM.
 
-Es relevante ahora porque demuestra una vía de compresión agresiva para MoE multimodales de contexto largo orientada a hardware de consumo (Mac), aunque con una contrapartida importante: requiere un motor de inferencia específico (R.E.V.I.S. v1.3.5 o superior en macOS 27+) y un repositorio NGram externo obligatorio, por lo que no es ejecutable en mlx-lm, transformers ni vLLM.
+El contexto nativo declarado es de 1.048.576 tokens y la licencia es Apache 2.0. El repositorio ocupa 22,3 GB y los pesos cuantizados suman 20,20 GB (18,8 GiB), a los que hay que anadir el borrador MTP incluido (1,14 GB) y la tabla n-gram externa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal híbrida: 40 capas (30 Gated DeltaNet + 10 Qwen Sparse Attention), cada una seguida de mezcla de expertos; hidden size 2048; 256 expertos enrutados con 8 activos por token + 1 experto compartido; expert intermediate size 512 |
-| Parametros totales | 35B en el modelo base (3B activos), más 20B de tabla de embeddings de n-gramas y 2B del módulo MTP |
-| Parametros activos | 3B |
-| Longitud de contexto | 1.048.576 tokens (nativo) |
-| Tipos de cuantizacion | Q4T: expertos enrutados en trellis 4 bits; resto de lineales en afín 8 bits (group size 64); router, gates, proyecciones Gated DeltaNet, indexer, normas y tensores de estado en BF16; vision tower en BF16; KV cache en 8 bits en runtime |
+| Arquitectura | MoE hibrida: 40 capas (30 Gated DeltaNet + 10 Qwen Sparse Attention), cada una seguida de mezcla de expertos; hidden size 2048; 256 expertos enrutados con 8 activos por token mas 1 experto compartido; expert intermediate size 512; vocabulario 248320 |
+| Parametros totales | 35B en el modelo base (35B-A3B), mas 20B de tabla n-gram y 2B de modulo MTP |
+| Parametros activos | 3B (modelo base 35B-A3B) |
+| Longitud de contexto | 1.048.576 tokens (nativa) |
+| Tipos de cuantizacion | Q4T: expertos enrutados en trellis K4 (4 bits por peso) + lineas no-expertas en 8 bits afines (grupo 64); router, gates, proyecciones Gated DeltaNet `in_proj_a`/`in_proj_b`, indexer, normas y tensores de estado en BF16; torre de vision en BF16; KV cache en 8 bits en tiempo de ejecucion |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model-core-00001-of-00001 + 8 ficheros de expertos); librería `trellis` |
+| Formato de pesos | safetensors (1 archivo core de 3,94 GB + 8 archivos de expertos de 2,03 GB cada uno); tokenizer tiktoken; requiere tabla n-gram externa en repositorio aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B combina dos mecanismos de atención en una pila de 40 capas: 30 capas de Gated DeltaNet (atención lineal con estado recurrente) y 10 capas de Qwen Sparse Attention, cada una seguida de un bloque de mezcla de expertos con 256 expertos enrutados (8 activos por token más 1 compartido) y tamaño intermedio de 512. El vocabulario es de 248.320 tokens. A esta pila se añade una tabla de embeddings de n-gramas de 20B parámetros (160.003.584 filas de 128 valores) leída en la capa 2, y un módulo MTP de 2B parámetros que actúa como drafter para decodificación especulativa.
+El modelo base `Qwen4-35B-A3B` es un transformer hibrido de mezcla de expertos con 40 capas: 30 capas Gated DeltaNet (atencion lineal con estado recurrente) y 10 capas Qwen Sparse Attention, cada una seguida de un bloque MoE con 256 expertos enrutados (8 activos por token) y 1 experto compartido, con tamano intermedio de 512 y hidden size de 2048. Ademas del backbone, el modelo lee una tabla de embeddings n-gram de bigramas y trigramas de 20.000 millones de parametros en la capa 2, almacenada como 160.003.584 filas de 128 valores, e incorpora un modulo MTP (multi-token prediction) de 2.000 millones de parametros que actua como borrador para decodificacion especulativa.
 
-Esta build Q4T no aplica ningún tipo de entrenamiento ni ajuste: es una cuantización data-free del checkpoint BF16 oficial (revisión `c06f0c19d9411aba77f8d5948f69ae825c7161cb`). Los expertos enrutados se codifican con trellis a 4 bits por peso, que exige un kernel de decodificación trellis específico; el resto de matrices lineales se cuantizan en afín de 8 bits con group size 64, con escala y sesgo reajustados por mínimos cuadrados. El paquete incluye además el drafter MTP `Qwen4-35B-A3B-Draft-Q8` junto con un `ProposalHead` (1,14 GB en total) para acelerar la generación mediante decodificación especulativa.
+Esta publicacion concreta no implica entrenamiento alguno: es una cuantizacion data-free del checkpoint BF16 oficial (revision `c06f0c19d9411aba77f8d5948f69ae825c7161cb`). Los expertos enrutados se almacenan como tensores codificados en trellis a 4 bits, que exigen los kernels de decodificacion trellis de Q.E.L.V.A.R.I.; el resto de matrices lineales del modelo de texto (416 matrices, incluidos embeddings de token y LM head) se cuantizan a 8 bits afines con grupo 64, con escala y sesgo reajustados por minimos cuadrados. Los componentes sensibles (router, gate del experto compartido, gates de escritura residual, proyecciones `in_proj_a`/`in_proj_b` de Gated DeltaNet, proyeccion del indexer, normas y tensores de estado) permanecen en BF16, igual que la torre de vision. El paquete incluye un borrador MTP `Qwen4-35B-A3B-Draft-Q8` con `ProposalHead` (1,14 GB en total) para decodificacion especulativa.
 
 ## Capacidades
 
-- Entrada multimodal: texto, imágenes y vídeo (pipeline `image-text-to-text`).
-- Generación de texto y razonamiento con contexto nativo de más de un millón de tokens.
-- Decodificación especulativa mediante el módulo MTP incluido en el paquete.
-- Uso de tabla de n-gramas (bigramas y trigramas) como mecanismo adicional de modelado del lenguaje.
-- Soporte de cuantización trellis para expertos y afín 8 bits para el resto.
-- Capacidades de tool calling, agentes o multi-step reasoning: no disponibles en la información proporcionada.
-- Capacidades multilingües específicas: no disponibles.
+- Generacion de texto multimodal: acepta texto, imagenes y video como entrada (pipeline `image-text-to-text`).
+- Razonamiento y generacion de codigo y matematicas: capacidades heredadas del modelo base Qwen4-35B-A3B, no verificadas de forma independiente en esta cuantizacion.
+- Contexto largo: ventana nativa de 1.048.576 tokens, adecuada para documentos extensos y conversaciones multi-turno largas.
+- Decodificacion especulativa: el borrador MTP incluido permite acelerar la generacion mediante propuestas de tokens verificadas por el modelo principal.
+- Procesamiento de video: el paquete incluye `video_preprocessor_config.json`, lo que indica soporte de entrada de video en el pipeline.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada; el modelo esta disenado para el sistema multi-agente R.E.V.I.S., pero no se detallan capacidades concretas de function calling.
+- Capacidades multilingues: no disponible (el campo de idiomas no esta informado en la model card).
 
 ## Casos de uso
 
-- Agentes locales en Mac: el paquete está diseñado para R.E.V.I.S., un sistema operativo cognitivo local para IA multiagente en macOS, de modo que encaja en flujos de agentes que deben ejecutarse íntegramente en el dispositivo sin salida a la nube.
-- Análisis de documentos e imágenes de gran extensión: con 1.048.576 tokens de contexto nativo y entrada de imagen, permite procesar expedientes, informes o repositorios completos en una sola pasada.
-- Procesamiento de vídeo con preguntas abiertas: la entrada de vídeo combinada con contexto largo sirve para resumir o consultar grabaciones extensas sin trocear el material.
-- Asistencia de programación en local: un MoE de 3B activos con contexto de un millón de tokens es adecuado para trabajar sobre repositorios completos en un equipo de sobremesa Apple Silicon.
-- Investigación sobre cuantización trellis: el paquete sirve como referencia reproducible de cuantización data-free a 4 bits de un MoE de 35B, con métricas KLD y de velocidad publicadas por el autor.
-- Evaluación de decodificación especulativa: el drafter MTP incluido permite medir el impacto del speculative decoding en latencia sobre hardware de consumo.
-- Despliegue de demostraciones privadas: al ser Apache 2.0 y ejecutarse en local, es apto para prototipos con datos sensibles que no pueden salir del dispositivo.
+- Asistente local multimodal en Mac: el modelo esta disenado para R.E.V.I.S., un sistema operativo cognitivo 100 % local para IA multi-agente en Apple silicon; se usaria como motor de razonamiento y comprension de imagen/video sin salida a la nube, aprovechando la cuantizacion Q4T para reducir el peso a 18,8 GiB.
+- Analisis de documentos extensos: con 1.048.576 tokens de contexto nativo, el modelo puede ingerir libros completos, expedientes o bases de codigo y responder preguntas sobre ellos en una sola pasada sin troceado.
+- Comprension de video y transcripcion visual: el pipeline image-text-to-text con preprocesador de video permite describir escenas, extraer informacion de fotogramas o resumir grabaciones dentro de R.E.V.I.S.
+- Agentes multi-paso en local: el sistema R.E.V.I.S. esta orientado a IA multi-agente; el modelo actuaria como cerebro de agentes que planifican y ejecutan tareas sobre el Mac, con la decodificacion especulativa del borrador MTP reduciendo la latencia por token.
+- Generacion de codigo asistida en entornos aislados: para desarrolladores que trabajan con datos sensibles y no pueden usar APIs en la nube, el modelo ofrece generacion de codigo local en Apple silicon, siempre que se acepte la dependencia de R.E.V.I.S. y de la tabla n-gram externa.
+- Prototipado de investigacion sobre cuantizacion trellis: el paquete sirve como referencia reproducible de cuantizacion Q4T data-free de un MoE de 35B con expertos a 4 bits, util para estudiar el impacto de la codificacion trellis en calidad y velocidad frente a cuantizaciones afines convencionales.
+- Evaluacion de decodificacion especulativa con MTP: el borrador incluido permite medir ganancias de throughput de un esquema MTP sobre un MoE cuantizado en hardware Apple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona que las cifras de KLD y velocidad se midieron con la tabla NGram de 8 bits (`mavis-ai/Qwen4-Small-NGram-Q8`), pero no se incluyen los valores en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que las cifras de KLD y velocidad se midieron con la tabla `Qwen4-Small-NGram-Q8`, pero no se incluyen valores numericos en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: pesos del paquete 20,20 GB (18,8 GiB); tabla NGram obligatoria adicional de 23,04 GB (21,5 GiB) en versión Q8 o 40,96 GB (38,1 GiB) en versión de bits completos; drafter MTP 1,14 GB.
-- Memoria total mínima razonable: alrededor de 45 GB en disco con la tabla Q8, más el espacio de la KV cache en 8 bits en runtime.
-- GPU recomendadas: no disponible. El paquete está orientado explícitamente a Apple Silicon (tag `apple-silicon`) y a macOS 27 o superior.
-- Cabe en GPU de consumo: no está diseñado para GPU NVIDIA; no se indica compatibilidad con CUDA.
-- Opciones de despliegue: únicamente R.E.V.I.S. v1.3.5 o superior, que aporta los kernels trellis y lee la tabla NGram desde un directorio hermano. No funciona en mlx-lm, mlx-vlm, transformers ni vLLM.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/ memoria unificada estimada para inferencia: los pesos cuantizados ocupan 20,20 GB (18,8 GiB) en 9 archivos safetensors; el borrador MTP anade 1,14 GB; la tabla n-gram externa ocupa 23,04 GB (21,5 GiB) en su version Q8 o 40,96 GB (38,1 GiB) en BF16. En total, el minimo practico ronda los 45 GB de memoria con la tabla Q8, mas la KV cache en 8 bits.
+- GPU recomendadas: no disponible. El modelo esta dirigido a Apple silicon (tag `apple-silicon`) y no se documentan GPU NVIDIA.
+- Cabe en GPU consumer: no disponible; el requisito de memoria unificada de aproximadamente 45 GB o mas excede las configuraciones consumer habituales de 24 GB, por lo que en la practica apunta a Mac con memoria unificada alta.
+- Opciones de despliegue: exclusivamente R.E.V.I.S. v1.3.5 o superior con el motor Q.E.L.V.A.R.I. sobre macOS 27 o posterior. No es compatible con `mlx-lm`, `mlx-vlm`, `transformers` ni vLLM.
+- Latencia y throughput estimados: no disponible. La model card indica que existen cifras de velocidad medidas con la tabla Q8, pero no se proporcionan valores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad / motor |
-|---|---|---|---|---|
-| mavis-ai/Qwen4-Small-MoE-Q4T | 35B totales (3B activos) + 20B n-gram + 2B MTP | 1.048.576 | Apache 2.0 | Solo R.E.V.I.S. v1.3.5+ en macOS 27+; requiere repositorio NGram externo |
-| Qwen/Qwen4-35B-A3B (base, BF16) | 35B totales (3B activos) + 20B n-gram + 2B MTP | 1.048.576 | Apache 2.0 | Checkpoint oficial; ejecutable en motores estándar compatibles con Qwen4 |
-| mavis-ai/Qwen4-Small-NGram-Q8 | Tabla de n-gramas de 20B | no aplica | Apache 2.0 | Repositorio auxiliar obligatorio para esta build (23,04 GB) |
-| mavis-ai/Qwen4-Small-NGram | Tabla de n-gramas de 20B en BF16 | no aplica | Apache 2.0 | Repositorio auxiliar alternativo (40,96 GB) |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| mavis-ai/Qwen4-Small-MoE-Q4T | 35B totales, 3B activos (+20B n-gram, +2B MTP) | 1.048.576 | Q4T (trellis 4 bits en expertos + 8 bits afines) | Apache 2.0 | Solo R.E.V.I.S. / Q.E.L.V.A.R.I. en macOS 27+ |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos (+20B n-gram, +2B MTP) | 1.048.576 | BF16 | Apache 2.0 | Ecosistema estandar (transformers, vLLM, etc.) |
+| mavis-ai/Qwen4-Small-NGram-Q8 | Tabla n-gram de 20B | no aplica | 8 bits afines, grupo 32, 23,04 GB | Apache 2.0 (derivada) | Requerida junto al paquete Q4T |
+| mavis-ai/Qwen4-Small-NGram | Tabla n-gram de 20B | no aplica | BF16, 40,96 GB | Apache 2.0 (derivada) | Opcional, alternativa de maxima precision |
+
+No se dispone de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad muy restringida: no funciona en mlx-lm, mlx-vlm, transformers ni vLLM; requiere R.E.V.I.S. v1.3.5 o superior y macOS 27 o posterior.
-- Dependencia externa obligatoria: sin una carpeta NGram hermana (`Qwen4-Small-NGram-Q8` o `Qwen4-Small-NGram`) la carga se rechaza con el código `unsupportedProfile`. Una carpeta NGram colocada dentro del directorio del paquete tampoco se lee.
-- No es un fine-tune: es una cuantización data-free, por lo que conserva los sesgos y limitaciones del modelo base Qwen4-35B-A3B.
-- Riesgo de alucinación: no se documenta ninguna mitigación específica en la información disponible.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingüe.
-- Licencia Apache 2.0: permite uso comercial, pero el autor declara no tener derechos sobre el modelo subyacente, cuyos derechos permanecen en Qwen Team.
-- Almacenamiento elevado: entre 45 y 63 GB en disco contando la tabla NGram en su versión estándar o de bits completos.
-- Sin métricas publicadas de calidad (KLD, benchmarks) en la información disponible, lo que dificulta evaluar la pérdida de precisión frente al BF16.
-- La tabla de parámetros del repositorio no está verificada y no debe usarse para inferir el tamaño de los pesos.
+- Dependencia obligatoria de una tabla n-gram externa: sin `Qwen4-Small-NGram-Q8` o `Qwen4-Small-NGram` colocada en una carpeta hermana del paquete, la carga se rechaza con el codigo `unsupportedProfile`. Una tabla colocada dentro del directorio del paquete tampoco se lee.
+- Compatibilidad muy restringida: no funciona en `mlx-lm`, `mlx-vlm`, `transformers` ni vLLM; requiere R.E.V.I.S. v1.3.5 o superior, el motor Q.E.L.V.A.R.I. y macOS 27 o posterior. Esto limita gravemente su uso en produccion fuera del ecosistema mavis-ai.
+- Requisito de memoria elevado: aproximadamente 45 GB con la tabla Q8 y mas de 60 GB con la tabla BF16, lo que excluye la mayoria de equipos consumer.
+- Cuantizacion data-free: no se uso datos de calibracion, por lo que no hay garantia de que la perdida de calidad frente al BF16 sea minima; no se publican metricas de KLD en la informacion disponible.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad para esta cuantizacion.
+- Idiomas soportados: no informados en la model card; no se puede asumir cobertura multilingue concreta.
+- Sesgos conocidos: no disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero mavis-ai declara no tener la propiedad del modelo y los derechos subyacentes permanecen con el equipo Qwen; conviene revisar el archivo `LICENSE` incluido.
+- Alucinacion y calidad tras cuantizacion: al ser una derivacion no entrenada, cualquier regresion de calidad respecto al checkpoint oficial no esta cuantificada en la informacion disponible.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/mavis-ai/Qwen4-Small-MoE-Q4T
+- Repositorio Hugging Face: https://huggingface.co/mavis-ai/Qwen4-Small-MoE-Q4T
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Tabla NGram 8 bits: https://huggingface.co/mavis-ai/Qwen4-Small-NGram-Q8
-- Tabla NGram bits completos: https://huggingface.co/mavis-ai/Qwen4-Small-NGram
+- Tabla n-gram Q8 (estandar): https://huggingface.co/mavis-ai/Qwen4-Small-NGram-Q8
+- Tabla n-gram BF16: https://huggingface.co/mavis-ai/Qwen4-Small-NGram
 - Web oficial de R.E.V.I.S.: https://mavis-ai.co.jp/revis/
-- Cuenta de X del autor: https://x.com/mavis_ai_jp
+- Cuenta de X de mavis-ai: https://x.com/mavis_ai_jp

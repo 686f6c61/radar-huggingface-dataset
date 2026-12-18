@@ -1,96 +1,100 @@
 # ArifiLabs/Cohere-Transcribe-2.0-GGUF
 
 ## Resumen
-Cohere Transcribe 2.0 (GGUF) es una cuantizacion en formato GGUF del modelo de reconocimiento automatico del habla CohereLabs/cohere-transcribe-2.0, publicada por Arifi Labs para su propio runtime nativo en C++20, llama-voice.cpp. El modelo original lo desarrolla Cohere Labs y esta orientado a transcripcion de voz (ASR/STT) con soporte de diarizacion de hablantes y marcas de tiempo a nivel de palabra. Esta version GGUF elimina la dependencia de Python y PyTorch, lo que permite ejecutar el modelo en CPU, GPU Vulkan, Metal o CUDA con un unico binario.
 
-El modelo cuenta con aproximadamente 2.147 millones de parametros (unos 2,1 mil millones) y se distribuye en una unica cuantizacion Q5_0 de 1,40 GiB. Soporta 14 idiomas (entre ellos espanol, ingles, frances, aleman, italiano, portugues, chino, japones, coreano y arabe) y esta pensado para transcripcion local de reuniones, dictado y generacion de subtitulos con coste cero de API.
+Cohere-Transcribe-2.0-GGUF es una cuantizacion en formato GGUF del modelo de reconocimiento automatico del habla (ASR) CohereLabs/cohere-transcribe-2.0, un sistema de 2.147 millones de parametros desarrollado originalmente por Cohere Labs. El modelo realiza transcripcion de voz a texto en 14 idiomas y ha sido convertido y empaquetado por ArifiLabs para su uso con el runtime nativo en C++20 llama-voice.cpp, basado en ggml-vulkan, sin dependencias de Python.
 
-Su relevancia actual radica en que ofrece una alternativa de inferencia local y privada a los servicios en la nube de ASR, con un rendimiento declarado de 57,7x tiempo real en Vulkan y 37,3x tiempo real con diarizacion, ademas de una tasa de error de palabra (WER) del 6,5% en uso de voz y del 3,4% en nombres personalizados. La licencia Apache-2.0 facilita su uso comercial.
+El artefacto principal es un unico fichero Q5_0 de 1.40 GiB (1.43 GiB segun la model card) que, segun el autor, alcanza 57,7 veces tiempo real en transcripcion por lotes con Vulkan, genera marcas de tiempo por palabra con CTC disperso a 10 ms de resolucion y presenta un 3,4% de error en nombres propios personalizados. Su relevancia actual radica en ofrecer un ASR multilingue de calidad cercana a produccion que puede ejecutarse en local sobre hardware de consumo, sin GPU de datacenter ni pila Python.
+
+La ficha se centra en la version GGUF distribuida por ArifiLabs; los datos de arquitectura y entrenamiento del modelo original no se detallan en la informacion disponible y se indican como no disponibles cuando corresponde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer (modelo base Cohere Transcribe 2.0), cuantizado a GGUF para llama-voice.cpp |
-| Parametros totales | 2.147.056.119 (aprox. 2,1 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; procesa audio en fragmentos, con troceado automatico para grabaciones de mas de 35 segundos |
-| Tipos de cuantizacion | Q5_0 (unica incluida en este repo); existe una variante Nano Q4_K en otro repositorio |
+| Arquitectura | Modelo ASR basado en transformer (detalles internos no disponibles); formato GGUF para llama-voice.cpp |
+| Parametros totales | 2.147.056.119 (~2,15 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q5_0 (unico fichero publicado en el repositorio) |
 | Idiomas soportados | en, fr, de, it, es, pt, el, nl, pl, ar, vi, zh, ja, ko (14 idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (fichero cohere-transcribe-2.0-q5_0.gguf, 1,40 GiB) |
+| Formato de pesos | GGUF (1.40 GiB en disco) |
 
 ## Arquitectura y entrenamiento
-El modelo base es Cohere Transcribe 2.0, un sistema de reconocimiento del habla basado en arquitectura Conformer (combinacion de convoluciones y atencion). Esta version es una conversion a GGUF mediante la libreria ggml para el runtime llama-voice.cpp de Arifi Labs, que implementa el modelo en C++20 nativo sin Python ni PyTorch. El runtime incorpora un modo de batching 4D con relleno (padded Conformer batching) y decodificacion dinamica con reduccion del lote activo, lo que permite procesar lotes de audio con paridad exacta respecto a la inferencia con tamano de lote 1.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original dentro de la informacion proporcionada. La model card del GGUF destaca innovaciones del runtime mas que del entrenamiento: troceado automatico de audio largo (mas de 35 segundos), marcas de tiempo a nivel de palabra de 10 ms, refuerzo de terminos clave (keyterm boosting) con ajuste fonetico, y auto-correccion en vivo ("amber frontier auto-correction") introducida en la version 0.6.0.
+El modelo base es CohereLabs/cohere-transcribe-2.0, un sistema ASR de 2B parametros y 14 idiomas. La informacion disponible no detalla la arquitectura interna (tipo de encoder/decoder, atencion, capas) ni los datos de entrenamiento (numero de tokens, composicion del corpus, uso de RLHF o DPO). La model card del GGUF unicamente indica que la conversion fue realizada por ArifiLabs mediante el script tools/convert_cohere_asr_to_gguf.py y el modulo src/models/cohere_asr.cpp de llama-voice.cpp.
+
+La innovacion tecnica destacable de esta distribucion es el runtime nativo en C++20 sobre ggml-vulkan, que elimina el runtime Python y permite transcripcion por lotes a 57,7x tiempo real. El sistema emplea CTC disperso para producir marcas de tiempo por palabra con resolucion de 10 ms, y el autor reporta un 3,4% de error en nombres propios personalizados. No se dispone de informacion sobre tecnicas de decodificacion especulativa, atencion lineal u otras optimizaciones del modelo original.
 
 ## Capacidades
-- Transcripcion automatica del habla (ASR/STT) en 14 idiomas, incluido el espanol.
-- Diarizacion de multiples hablantes, integrada de forma nativa con ArifiLabs/WeSpeaker-ResNet34-LM-GGUF.
-- Marcas de tiempo a nivel de palabra con precision de 10 ms.
-- Exportacion de transcripciones a formatos .SRT, .VTT y .JSON con etiquetas de hablante.
-- Refuerzo de terminos clave y ajuste fonetico para nombres propios, jerga tecnica y dispositivos de domotica (3,4% de error en nombres).
-- Troceado automatico de grabaciones largas (mas de 35 segundos) con batching de audio largo.
-- Procesamiento por lotes (batched STT) mediante el endpoint POST /v1/batches/transcriptions con JSON y SSE.
-- Servidor local compatible con la API de OpenAI en /v1/audio/transcriptions, con consola de voz web integrada.
-- Ejecucion en Vulkan, Metal, CUDA y CPU con AVX2/AVX-512, sin dependencias de Python.
+
+- Transcripcion de voz a texto (ASR) en 14 idiomas: ingles, frances, aleman, italiano, espanol, portugues, griego, neerlandes, polaco, arabe, vietnamita, chino, japones y coreano.
+- Marcas de tiempo a nivel de palabra con resolucion de 10 ms mediante CTC disperso.
+- Transcripcion por lotes con throughput de 57,7x tiempo real en Vulkan.
+- Reconocimiento de nombres propios personalizados con 3,4% de error reportado.
+- Ejecucion sin runtime Python (binario nativo C++20).
+- No se dispone de informacion sobre soporte de tool calling, agentes, razonamiento multi-paso, vision, audio de entrada adicional o modo thinking.
 
 ## Casos de uso
-- Transcripcion de reuniones y generacion de actas: el modelo combina ASR con diarizacion para etiquetar a cada hablante y exportar un .SRT o .JSON con marcas de tiempo de 10 ms, adecuado para actas automaticas en entornos corporativos.
-- Generacion de subtitulos para video: la exportacion nativa a .SRT y .VTT y el troceado automatico de audio largo permiten subtitular grabaciones de varios minutos sin intervencion manual.
-- Dictado por voz local y privado: al ejecutarse en un unico binario sin nube ni coste de API, encaja en flujos de dictado en los que la confidencialidad del audio es critica.
-- Asistentes de domotica 24/7: el refuerzo de terminos clave y el ajuste fonetico reducen errores en nombres de dispositivos y comandos, lo que mejora la fiabilidad de un asistente de voz local.
-- Transcripcion de atencion al cliente: el procesamiento por lotes (POST /v1/batches/transcriptions) permite transcribir grandes volumenes de llamadas grabadas en servidores propios con la API compatible de OpenAI.
-- Accesibilidad y documentacion de audio: la transcripcion multilingue (14 idiomas) con marcas de tiempo facilita la generacion de transcripciones accesibles de podcasts, clases y entrevistas.
-- Investigacion en procesamiento de voz: al ser un runtime C++ nativo con paridad exacta frente a la inferencia por lotes, sirve para experimentar con cuantizacion y despliegue en hardware modesto.
+
+- Dictado de escritorio: el modelo Q5_0 de 1,40 GiB cabe en memoria de una GPU de consumo y permite dictado en tiempo real con marcas de tiempo por palabra, adecuado para herramientas de productividad que requieren baja latencia y ejecucion local.
+- Transcripcion de reuniones: con 57,7x tiempo real en modo lote y marcas de tiempo por palabra a 10 ms, un fichero de audio de una hora se procesa en aproximadamente un minuto, facilitando actas y busqueda por segmentos.
+- Subtitulado multilingue: los 14 idiomas soportados permiten generar subtitulos con sincronizacion por palabra para contenido en ingles, espanol, frances, aleman, chino, japones, coreano, arabe, etc.
+- Atencion al cliente con grabaciones: transcripcion local de llamadas para analitica de calidad y cumplimiento, sin enviar audio a servicios en la nube, relevante por la licencia Apache-2.0 y la ejecucion en C++.
+- Servidores de hogar inteligente: el autor recomienda la variante Nano para servidores siempre activos y portatiles de 8-16 GB; la version 2B es adecuada para equipos con mas VRAM donde se prioriza la precision.
+- Reconocimiento de nombres propios en dominios especificos: con 3,4% de error en nombres personalizados, es util en transcripcion de soporte tecnico, sanidad o legal donde aparecen nombres y terminos propios frecuentes.
+- Pipeline de accesibilidad: generacion de transcripciones para contenido audiovisual en entornos sin conectividad o con requisitos de privacidad, al ejecutarse en local con llama-voice-cli.
 
 ## Benchmarks y rendimiento
-Los datos disponibles son los declarados por el autor en la model card; no se han verificado de forma independiente.
 
-| Metrica | Valor declarado |
-|---|---|
-| WER en uso de voz | 6,5% |
-| Error en nombres personalizados | 3,4% |
-| Precision de marcas de tiempo | 10 ms por palabra |
-| Rendimiento (Vulkan, 2B) | 57,7x tiempo real |
-| Rendimiento con batching de audio largo (>35 s) | 49,3x tiempo real |
-| Rendimiento con diarizacion | 37,3x tiempo real |
-| Paridad de batching | 100% exacta frente a B=1 |
+Los unicos datos de rendimiento publicados en la informacion disponible son los reportados por el autor de la conversion:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, LibriSpeech u otros) en la informacion disponible.
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Throughput | 57,7x tiempo real | Transcripcion por lotes con Vulkan |
+| WER | 6,5% | Reportado por el autor (conjunto no especificado) |
+| Error en nombres propios | 3,4% | Nombres personalizados |
+| Resolucion de timestamps | 10 ms | CTC disperso por palabra |
+| Tamano del fichero | 1,40 GiB | Cuantizacion Q5_0 |
+
+No se han publicado resultados de benchmarks estandar (p. ej. LibriSpeech, Common Voice, FLEURS) en la informacion disponible. Los valores anteriores proceden de la model card del autor y no especifican el conjunto de evaluacion ni el metodo de calculo.
 
 ## Requisitos de hardware
-- VRAM estimada: el fichero Q5_0 ocupa 1,40 GiB; con overhead del runtime se puede estimar un uso de memoria en torno a 2 GB, aunque no se proporciona una cifra oficial.
-- GPU recomendadas: cualquier GPU compatible con Vulkan, Metal o CUDA; el autor cita ejecucion en GPU AMD/NVIDIA y en iGPU Vulkan.
-- Cabe en GPU de consumo: si, al tratarse de un modelo de 2,1 mil millones de parametros en Q5_0 de 1,40 GiB; tambien funciona en CPU con AVX2/AVX-512.
-- Opciones de despliegue: llama-voice.cpp (CLI llama-voice-cli y servidor llama-voice-server), con endpoint compatible con OpenAI; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 57,7x tiempo real en Vulkan para el modelo de 2B y 49,3x tiempo real con batching de audio largo; la variante Nano alcanza 38,9x en CPU y 56,4x en iGPU Vulkan.
+
+- VRAM estimada para inferencia: aproximadamente 1,5-2 GB para el fichero Q5_0 de 1,40 GiB, mas overhead del runtime ggml-vulkan.
+- GPU recomendadas: cualquier GPU con soporte Vulkan; el autor no especifica modelos concretos. Por tamano, cabe en GPU de consumo como RTX 3060, RTX 4060, RTX 4090 o integradas con Vulkan.
+- Cabe en GPU de consumo: si, al ser un modelo de ~2B parametros cuantizado a Q5_0.
+- Opciones de despliegue: llama-voice.cpp (runtime nativo C++20 con ggml-vulkan), mediante llama-voice-cli. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: 57,7x tiempo real en modo lote con Vulkan (dato del autor); latencia por peticion no disponible.
+- Descarga y ejecucion: llama-voice-cli --download cohere-full --models-dir models y llama-voice-cli --stt models/cohere-transcribe-2.0-q5_0.gguf --in meeting.wav --word-timestamps.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Cohere Transcribe 2.0 GGUF (este) | 2,1 mil millones | no disponible (troceado >35 s) | 14 | Apache-2.0 | GGUF |
-| Cohere Transcribe 2.0 Nano GGUF (Arifi Labs) | no disponible | no disponible | no disponible | Apache-2.0 | GGUF (Q4_K, 273 MiB) |
-| CohereLabs/cohere-transcribe-2.0 (original) | 2,1 mil millones | no disponible | 14 | Apache-2.0 | safetensors (presumiblemente) |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Cohere-Transcribe-2.0-GGUF (este) | ~2,15B | No disponible | 14 | Apache-2.0 | GGUF Q5_0 | 57,7x RT, 6,5% WER (autor), timestamps 10 ms |
+| Cohere-Transcribe-2.0-Nano-GGUF | No disponible | No disponible | No disponible | Apache-2.0 (presumible) | GGUF | Variante para portatiles 8-16 GB y servidores de hogar |
+| CohereLabs/cohere-transcribe-2.0 | 2B | No disponible | 14 | Apache-2.0 | Pesos originales | Modelo base sin cuantizar |
+| Whisper large-v3 (referencia) | ~1,55B | No disponible | ~99 | MIT | Multiples | No incluido en la informacion proporcionada; se cita como referencia de categoria |
 
-No se dispone de datos de benchmarks comparativos con otros sistemas ASR (Whisper, etc.) en la informacion proporcionada.
+No se dispone de datos comparativos de benchmarks frente a Whisper u otros sistemas ASR en la informacion proporcionada. La comparativa se limita a las variantes del propio modelo y a la referencia de categoria.
 
 ## Limitaciones y advertencias
-- No se han publicado datos sobre sesgos del modelo en la informacion disponible.
-- Riesgo de alucinacion en audio de baja calidad, ruido de fondo o solapamiento de hablantes; no se cuantifica en la model card.
-- El rendimiento en idiomas distintos del ingles puede variar; la WER del 6,5% no especifica el idioma de evaluacion.
-- La longitud de contexto no esta documentada; el modelo depende del troceado automatico para audio de mas de 35 segundos.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base CohereLabs/cohere-transcribe-2.0.
-- Los benchmarks de rendimiento y WER son declaraciones del autor y no se han verificado de forma independiente.
-- Requiere el runtime propietario llama-voice.cpp; no se menciona compatibilidad con llama.cpp, vLLM u otros motores estandar.
+
+- Los datos de WER (6,5%) y error en nombres propios (3,4%) proceden del autor y no especifican conjunto de evaluacion ni metodologia; deben tratarse como cifras no verificadas de forma independiente.
+- La longitud de contexto y la arquitectura interna del modelo original no estan documentadas en la informacion disponible, lo que dificulta estimar el limite de duracion de audio por segmento.
+- Solo se publica una cuantizacion (Q5_0); no hay variantes Q4, Q8 o FP16 en este repositorio, lo que limita el ajuste fino de precision frente a memoria.
+- El runtime llama-voice.cpp es un proyecto de ArifiLabs; la madurez, soporte y mantenimiento del proyecto no estan documentados en la informacion disponible.
+- El modelo esta orientado exclusivamente a ASR; no se documentan capacidades de traduccion, diarizacion de hablantes ni puntuacion automatica.
+- Aunque la licencia Apache-2.0 permite uso comercial, conviene revisar los terminos del modelo base CohereLabs/cohere-transcribe-2.0 antes de desplegar en produccion.
+- No se dispone de informacion sobre sesgos por idioma, acento o dominio; los 14 idiomas no implican el mismo rendimiento en todos ellos.
+- Riesgo de alucinacion en audio con ruido, silencios largos o solapamiento de voces: no documentado por el autor.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/ArifiLabs/Cohere-Transcribe-2.0-GGUF
+
+- Repositorio GGUF: https://huggingface.co/ArifiLabs/Cohere-Transcribe-2.0-GGUF
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
 - Runtime llama-voice.cpp: https://github.com/ArifiLabs/llama-voice.cpp
-- Variante Nano: https://huggingface.co/ArifiLabs/Cohere-Transcribe-2.0-Nano-GGUF
-- Modelo de diarizacion WeSpeaker: https://huggingface.co/ArifiLabs/WeSpeaker-ResNet34-LM-GGUF
-- Bundle integral de voz: https://huggingface.co/ArifiLabs/llama-voice-gguf
-- Perfil del autor: https://huggingface.co/ArifiLabs
+- Coleccion de GGUFs de voz: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Hub del producto: https://arifilabs.com/llama-voice-cpp/

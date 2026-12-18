@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Kitchoon-Reforged-26B-A4B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo Kitchoon-Reforged-26B-A4B, publicado por el usuario mradermacher en Hugging Face. El modelo base, alojado en la cuenta SubMaroon, sigue una nomenclatura de tipo Mixture of Experts (MoE) con 26.000 millones de parametros totales y aproximadamente 4.000 millones de parametros activos por token, segun se deduce del sufijo "26B-A4B".
+Kitchoon-Reforged-26B-A4B es un modelo de lenguaje de tipo Mixture of Experts (MoE) con arquitectura Gemma 4, afinado para roleplay y conversacion sin censura. Lo desarrolla el usuario SubMaroon y esta cuantizado en formato GGUF por mradermacher. El modelo cuenta con 25.233.142.046 parametros totales (aproximadamente 25,2 mil millones) y la nomenclatura "A4B" indica que activa unos 4 mil millones de parametros por token, lo que reduce el coste computacional en inferencia frente a un modelo denso del mismo tamano.
 
-La ficha del repositorio no incluye model card descriptiva, licencia, idiomas soportados ni pipeline declarado, por lo que la mayor parte de la informacion tecnica debe inferirse de los metadatos de cuantizacion y de la nomenclatura del modelo base. El repositorio ofrece un conjunto amplio de cuantizaciones (desde Q2_K hasta Q8_0, pasando por Q4_K_M, Q5_K_M, IQ4_XS y x-f16), lo que permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo hasta servidores.
-
-Su relevancia radica en que facilita el uso de un modelo MoE de 26B en entornos con recursos limitados mediante cuantizacion GGUF, compatible con motores de inferencia como llama.cpp u Ollama. Al no existir documentacion adicional, esta ficha se limita a los datos verificables y marca explicitamente como "no disponible" todo lo que no consta.
+El modelo esta disenado para casos de uso conversacionales y de roleplay, con enfasis en la ausencia de filtros de contenido ("uncensored", "heretic") y compatibilidad con frontends como SillyTavern. Se distribuye bajo licencia Apache 2.0, lo que permite uso comercial y modificacion. La relevancia actual radica en que ofrece una alternativa abierta y cuantizable para despliegue local en escenarios de generacion conversacional donde se requiere control total sobre el comportamiento del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la nomenclatura "26B-A4B" sugiere Mixture of Experts) |
-| Parametros totales | 26B (segun el nombre del modelo) |
-| Parametros activos | ~4B (segun el sufijo "A4B") |
+| Arquitectura | Mixture of Experts (MoE) basada en Gemma 4 |
+| Parametros totales | 25.233.142.046 (~25,2 B) |
+| Parametros activos | ~4 B (segun la nomenclatura A4B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
-| Version de cuantizacion | quantize_version 2, output_tensor_quantised 1, convert_type hf |
-| skip_mmproj | 1 (sin proyector multimodal incluido) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (tambien disponibles quants con imatrix en el repo i1-GGUF) |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado desde safetensors del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo base Kitchoon-Reforged-26B-A4B en los datos disponibles. La nomenclatura "26B-A4B" es consistente con un transformer de tipo Mixture of Experts con 26.000 millones de parametros totales y aproximadamente 4.000 millones activos por token, pero no se dispone de confirmacion oficial en la model card.
+El modelo es una mezcla de expertos (MoE) de la familia Gemma 4, con 25,2 mil millones de parametros totales y aproximadamente 4 mil millones activos por token. Esta arquitectura permite un rendimiento cercano al de un modelo denso de mayor tamano con un coste de inferencia mucho menor, ya que solo se activa una fraccion de los parametros en cada paso. La model card no detalla el numero de expertos, la dimension del estado oculto ni el mecanismo de enrutamiento.
 
-Tampoco constan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion. El repositorio GGUF es una conversion estatica del modelo base alojado en SubMaroon/Kitchoon-Reforged-26B-A4B, realizada con la herramienta de conversion de Hugging Face a GGUF y cuantizada con la version 2 del pipeline de cuantizacion de llama.cpp. El campo skip_mmproj indica que no se incluye proyector multimodal en las cuantizaciones.
+Los datos de entrenamiento incluidos en la model card son OpenAssistant/oasst2, HuggingFaceH4/no_robots, openbmb/UltraData-SFT-2605 y openai/gsm8k, lo que sugiere un proceso de ajuste supervisado (SFT) orientado a conversacion, instrucciones generales y matematicas. No se especifica el numero total de tokens de entrenamiento, ni si se aplico RLHF o DPO. Las etiquetas "heretic" y "uncensored" indican que el modelo fue modificado para eliminar o reducir los mecanismos de rechazo y filtros de contenido del modelo base.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, asumiendo un modelo de lenguaje de tipo transformer/MoE.
-- Razonamiento y generacion de codigo: no confirmado en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades multimodales: no disponibles; el campo skip_mmproj indica que no se incluye proyector de vision.
-- Modo de razonamiento extendido (thinking): no disponible.
+- Generacion de texto conversacional multi-turno, orientada a roleplay y personajes.
+- Razonamiento y respuesta a instrucciones generales (segun datasets de SFT como no_robots y oasst2).
+- Resolucion de problemas matematicos basicos (dataset gsm8k incluido en el entrenamiento).
+- Comportamiento sin censura: el modelo esta disenado para no rechazar solicitudes por contenido sensible, segun las etiquetas "uncensored" y "heretic".
+- Compatibilidad con frontends de roleplay como SillyTavern.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles segun la model card.
+- Capacidades de vision o audio: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: las cuantizaciones Q4_K_M y Q3_K_M permiten cargar un modelo de 26B en GPUs con 12-16 GB de VRAM, gracias a los ~4B parametros activos por token del esquema MoE. Adecuado para prototipado y pruebas offline.
-- Despliegue en servidores con llama.cpp: el formato GGUF es compatible con llama.cpp, lo que permite servir el modelo en CPU o GPU con cuantizaciones Q5_K_M o Q6_K para mayor fidelidad.
-- Integracion en Ollama: los archivos GGUF pueden importarse en Ollama para uso interactivo desde linea de comandos o mediante API local, util para asistentes de desarrollo en estaciones de trabajo.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes de cuantizacion, lo que permite medir el impacto de la precision en calidad y latencia para elegir el punto de equilibrio adecuado.
-- Experimentacion en investigacion: util para estudiar el comportamiento de modelos MoE cuantizados en tareas de generacion de texto, siempre que se respete la licencia del modelo base (no disponible).
-- Prototipado de aplicaciones de chat: con un contexto no confirmado, puede emplearse como backend de chatbots locales en entornos sin acceso a la nube.
+- Roleplay conversacional en local: el modelo puede gestionar conversaciones multi-turno con personajes, gracias a su ajuste especifico para roleplay y su compatibilidad con SillyTavern. Es adecuado porque elimina los rechazos por contenido sensible que otros modelos aplican.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa interactiva donde se necesita libertad de contenido. El ajuste "uncensored" evita bloqueos en temas adultos o controvertidos.
+- Asistente personal conversacional en hardware de consumo: con cuantizaciones Q4_K_M (16,9 GB) o Q3_K_M (13,4 GB) puede ejecutarse en GPUs de consumo con 16-24 GB de VRAM, ofreciendo respuestas de calidad razonable.
+- Prototipado de chatbots de personaje: desarrolladores que necesitan un modelo base para construir aplicaciones de chat con personalidad definida, aprovechando el ajuste SFT sobre oasst2 y no_robots.
+- Investigacion sobre alineacion y censura: el modelo sirve como caso de estudio de tecnicas "heretic" para eliminar mecanismos de rechazo, util en investigacion sobre comportamiento de modelos.
+- Generacion de texto en ingles para tareas generales: dado su entrenamiento en gsm8k y datasets de instrucciones, puede usarse para preguntas y respuestas basicas y problemas aritmeticos sencillos.
+- Despliegue en entornos con recursos limitados mediante cuantizacion agresiva: la version Q2_K (10,7 GB) permite ejecutar el modelo en GPUs de 12 GB, aunque con perdida de calidad.
 
 ## Benchmarks y rendimiento
 
@@ -54,41 +53,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (26B parametros totales, ~4B activos):
-  - Q2_K: aproximadamente 10-12 GB.
-  - Q3_K_M: aproximadamente 13-15 GB.
-  - Q4_K_M: aproximadamente 16-18 GB.
-  - Q5_K_M: aproximadamente 19-21 GB.
-  - Q6_K: aproximadamente 22-24 GB.
-  - Q8_0: aproximadamente 28-30 GB.
-  - x-f16: aproximadamente 52-55 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M o Q5_K_M; A100 40 GB o H100 para Q8_0 o x-f16; RTX 3090/4080 (16-24 GB) para cuantizaciones Q3-Q4.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090, RTX 4080 y GPUs con 16 GB o mas usando Q3_K_M o Q4_K_M. En GPUs de 12 GB solo con Q2_K o descarga parcial a RAM.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (koboldcpp, text-generation-webui con backend llama.cpp). vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput estimados: no disponibles. Al ser MoE con ~4B activos, se espera un throughput superior al de un modelo denso de 26B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~10,7 GB; Q3_K_S ~12,3 GB; Q3_K_M ~13,4 GB; Q3_K_L ~13,9 GB; IQ4_XS ~14,2 GB; Q4_K_S ~15,6 GB; Q4_K_M ~16,9 GB; Q5_K_S ~18,1 GB; Q5_K_M ~19,2 GB; Q6_K ~22,7 GB; Q8_0 ~27,0 GB. A estos valores hay que anadir el overhead de contexto y KV cache.
+- GPU recomendadas: para Q4_K_M o superiores, GPUs con 24 GB de VRAM (RTX 3090, RTX 4090) o superiores; para cuantizaciones Q3 o Q2, GPUs de 12-16 GB (RTX 3060 12 GB, RTX 4070 Ti). En entornos de servidor, A100 o H100 permiten ejecutar Q8_0 con contexto amplio.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 con cuantizaciones Q4_K_M o inferiores; en GPUs de 12 GB solo con Q2_K o Q3_K_S y contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; tambien vLLM si se usa el modelo base en safetensors (no el GGUF).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Kitchoon-Reforged-26B-A4B-GGUF | 26B totales / ~4B activos | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| Modelo base Kitchoon-Reforged-26B-A4B | 26B totales / ~4B activos | no disponible | no disponible | safetensors (presumible) | Hugging Face (SubMaroon) |
-| Alternativas MoE comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Kitchoon-Reforged-26B-A4B | 25,2 B totales / ~4 B activos | no disponible | Apache 2.0 | GGUF, safetensors | MoE Gemma 4, roleplay sin censura |
+| Mixtral 8x7B | 46,7 B totales / ~12,9 B activos | 32K | Apache 2.0 | GGUF, safetensors | MoE generalista, no afinado para roleplay |
+| Gemma 2 27B | 27 B densos | 8K | Gemma license | GGUF, safetensors | Denso, con filtros de seguridad |
+| Qwen2.5 32B | 32,5 B densos | 128K | Apache 2.0 | GGUF, safetensors | Denso, multilingue, contexto largo |
 
-No se dispone de informacion suficiente para identificar modelos comparables de la misma categoria con datos verificables.
+La comparativa se basa en caracteristicas publicas conocidas de esos modelos; no hay datos de benchmarks del modelo evaluado para comparar rendimiento numerico.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card: no hay documentacion sobre sesgos, datos de entrenamiento ni comportamiento esperado en dominios sensibles.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible consultar la licencia del modelo base en SubMaroon/Kitchoon-Reforged-26B-A4B antes de cualquier despliegue en produccion.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin benchmarks ni evaluaciones publicadas no es posible cuantificarlo.
-- Idiomas soportados no confirmados: no se puede garantizar un rendimiento adecuado en castellano u otros idiomas.
-- Longitud de contexto desconocida: limita el diseno de aplicaciones que requieran ventanas largas.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan la calidad de forma notable; para produccion se recomienda Q4_K_M o superior.
-- El campo skip_mmproj confirma que no hay soporte multimodal en estas cuantizaciones.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni validacion externa.
+- Sesgos conocidos: no disponible en la informacion proporcionada; al estar entrenado principalmente con datasets en ingles (oasst2, no_robots), puede presentar sesgos propios de esos corpus.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; como todo modelo de lenguaje, puede generar contenido factualmente incorrecto.
+- Limitaciones de contexto o idioma: solo se declara soporte de ingles; la longitud de contexto no esta documentada. El uso en otros idiomas puede degradar la calidad.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, siempre que se incluya el aviso de licencia y atribucion.
+- Caveat importante: el modelo esta etiquetado como "uncensored" y "heretic", lo que implica que no aplica filtros de seguridad. En produccion, el operador debe implementar sus propias salvaguardas para contenido sensible, legal y etico.
+- El modelo es una cuantizacion GGUF de un modelo base; las cuantizaciones Q2 y Q3 pueden degradar notablemente la calidad de generacion.
+- El repo ocupa 182,9 GB en total por incluir todas las cuantizaciones; descargar solo el archivo necesario.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Kitchoon-Reforged-26B-A4B-GGUF
+- Modelo GGUF en Hugging Face: https://huggingface.co/mradermacher/Kitchoon-Reforged-26B-A4B-GGUF
 - Modelo base: https://huggingface.co/SubMaroon/Kitchoon-Reforged-26B-A4B
+- Quants con imatrix: https://huggingface.co/mradermacher/Kitchoon-Reforged-26B-A4B-i1-GGUF
+- Pagina de descarga del cuantizador: https://hf.tst.eu/model#Kitchoon-Reforged-26B-A4B-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Datasets de entrenamiento: https://huggingface.co/datasets/OpenAssistant/oasst2, https://huggingface.co/datasets/HuggingFaceH4/no_robots, https://huggingface.co/datasets/openbmb/UltraData-SFT-2605, https://huggingface.co/datasets/openai/gsm8k

@@ -5,7 +5,7 @@
   "author": "BobClawblaw",
   "url": "https://huggingface.co/BobClawblaw/Qwen3.8-Flash-Next-EXL3-4bpw",
   "created_at": "2026-12-14T13:06:25.000Z",
-  "updated_at": "2026-12-17T03:05:53.000Z",
+  "updated_at": "2026-12-17T08:50:33.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": null,
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 50,
+  "downloads_30d": 63,
   "trending_score": 0,
   "parameters": 89638944659,
   "parameters_human": "89.64B",

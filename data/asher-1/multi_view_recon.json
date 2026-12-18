@@ -5,7 +5,7 @@
   "author": "Asher-1",
   "url": "https://huggingface.co/Asher-1/multi_view_recon",
   "created_at": "2026-09-27T10:08:05.000Z",
-  "updated_at": "2026-12-14T15:43:05.000Z",
+  "updated_at": "2026-12-17T04:23:07.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -16,7 +16,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 6381,
+  "downloads_30d": 6306,
   "trending_score": 0,
   "parameters": 571170440,
   "parameters_human": "571.2M",
@@ -36,5 +36,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "100+ \"Laura Ali\" profiles | LinkedIn",
+      "url": "https://www.linkedin.com/pub/dir/laura/ali",
+      "snippet": "View the profiles of professionals named \"Laura Ali\" on LinkedIn. There are 100+ professionals named \"Laura Ali\", who use LinkedIn …"
+    },
+    {
+      "title": "100+ \"Laura Alì\" profiles | LinkedIn",
+      "url": "https://www.linkedin.com/pub/dir/Laura/Al%C3%AC+",
+      "snippet": "View the profiles of professionals named &quot;Laura Alì&quot; on LinkedIn. There are 100+ professionals named &quot;Laura …"
+    }
+  ]
 }

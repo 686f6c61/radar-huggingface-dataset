@@ -2,122 +2,109 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-EXL3-3.0bpw-dense6bpw-mcg es una cuantizacion EXL3 de terceros del modelo DeepSeek-V4.1-Flash-1214, publicada por el usuario BobClawblaw. El modelo base lo desarrolla DeepSeek y el trabajo de cuantizacion lo realiza la comunidad con el objetivo de ejecutar un modelo de arquitectura MoE disperso de gran tamano en Apple Silicon de 512 GB (M3 Ultra / M5 Ultra) manteniendo una ventana de contexto de 1M tokens (1.048.576).
+DeepSeek-V4.1-Flash-1214-EXL3-3.0bpw-dense6bpw-mcg es una cuantizacion EXL3 de tercera generacion del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario BobClawblaw. No es un modelo entrenado desde cero, sino un checkpoint cuantizado con EXL3 (ExLlamaV3) orientado especificamente a Apple Silicon de 256 GB y 512 GB (M3 Ultra / M5 Ultra) mediante el runtime TensorFold con backend Metal 4 NAX Wave 5. El objetivo es reducir un modelo nativo de 475,3 GiB (FP8 denso + FP4 en expertos enrutados) a unos 199,0 GiB de pesos residentes en memoria unificada, manteniendo una ventana de contexto de 1M (1.048.576) tokens.
 
-La cuantizacion emplea un esquema mixto: los expertos MoE enrutados se comprimen a 3,0 bpw con codebook `mcg` (`halves=6`), las proyecciones densas a 6,0 bpw (`halves=12`) y la LM head a 8,0 bpw (`mul1_16`), mientras que embeddings, normas, routers, torre de vision y los modulos DSpark `mtp.0..2` se mantienen en su precision nativa. El resultado es un repo de 222,2 GB con pesos en safetensors, licencia MIT y soporte especifico para kernels Metal 4 NAX bajo TensorFold `dsv41_metal`.
-
-Su relevancia actual radica en que demuestra que un modelo del nivel de DeepSeek-V4.1-Flash puede ejecutarse en hardware de consumo profesional (Mac Studio con 512 GB unificados) con perdida de perplejidad muy contenida (+0,815% global, -0,091% en codigo) y con decodificacion especulativa activa que duplica el throughput.
+La cuantizacion emplea un esquema mixto: 3,0 bpw EXL3 para los expertos MoE enrutados (384 expertos, top-6), 6,0 bpw EXL3 para las proyecciones densas y 8,0 bpw EXL3 para el LM head, dejando sin modificar embeddings, normas, routers, torre de vision y los cabezales DSpark mtp.0..2. El codebook mcg con halves=6 habilita kernels Metal 4 NAX alineados a 8 bytes sin sobrecarga ALU. Segun la model card, la perdida de fidelidad es muy baja: +0,815 % de Delta PPL global y -0,091 % en codigo frente al modelo nativo FP8+FP4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso con expertos enrutados (384 expertos, top-6), proyecciones densas, torre de vision y modulos DSpark `mtp.0..2` |
-| Parametros totales | No disponible (el recuento del repo no esta verificado; no se infiere tamano a partir de el) |
-| Parametros activos | No disponible (top-6 de 384 expertos segun la model card) |
-| Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | EXL3 mixto: 3,0 bpw en expertos MoE (`mcg_6`), 6,0 bpw en densas (`mcg_12`), 8,0 bpw en LM head (`mul1_16`); embeddings, normas, routers, vision y DSpark en precision nativa |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE con atencion densa y expertos enrutados (top-6 de 384), mas cabezales DSpark mtp.0..2 y torre de vision |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.048.576 tokens (1M) con pool KV compartido (TF_DSV41_POOL_TOKENS=1048576) |
+| Tipos de cuantizacion | EXL3 mixta: 3,0 bpw (expertos enrutados, halves=6, mcg_6), 6,0 bpw (proyecciones densas, halves=12, mcg_12), 8,0 bpw (lm_head, halves=16, mul1_16); embeddings, normas, routers, vision y DSpark en nativo |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 222,2 GB) |
+| Formato de pesos | safetensors (EXL3), con tablas Engram externas empaquetadas en SSD (model-00047/00048) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4.1-Flash-1214 emplea una arquitectura MoE con 384 expertos enrutados y seleccion top-6, proyecciones densas (atencion, expertos compartidos, `engram.wkv`), una torre de vision y modulos DSpark `mtp.0..2`. El upstream se distribuye en precision nativa FP8 para las densas (escalas UE8M0 32x32) y FP4 para los expertos enrutados, con embeddings, normas, router gates y torre de vision en BF16, sumando 475,3 GiB. Incluye tablas externas Engram (`L1`, `L14`) en los shards `model-00047/00048` (~188 GiB) que se mantienen sin modificar y se cargan desde SSD.
+El modelo base DeepSeek-V4.1-Flash-1214 es un transformer MoE con 384 expertos enrutados y top-6 activos, proyecciones densas en atencion y shared_experts, y un modulo Engram con tablas externas L1 y L14. Incluye ademas una torre de vision (259 tensores consolidados en el shard 1), cabezales DSpark mtp.0..2 para decodificacion especulativa y un vocabulario de 129.280 tokens. El checkpoint upstream se distribuye en FP8 denso con escalas UE8M0 32x32 y FP4 en los expertos enrutados, con embeddings, normas, routers y torre de vision en BF16.
 
-La cuantizacion de BobClawblaw aplica EXL3 con calibracion mediante Hessianas en cascada sobre 256 muestras mixtas de prosa, codigo, matematicas y razonamiento. El codebook `mcg` permite kernels Metal 4 NAX (`mcg_6`) con cero sobrecoste ALU en los expertos enrutados. La residencia en memoria Metal para 8x1M de KV completo mas DSpark queda en 199,0 GiB de pesos + 5,4 GiB NAX + 27,1 GiB KV + 8,1 GiB DSpark. Se soporta decodificacion especulativa DSpark con copias, que segun la model card alcanza 2,03x de aceleracion (101,5 frente a 49,9 tok/s, 2,88 tok/ronda, 61% de aceptacion).
+Esta ficha no entrena el modelo: aplica cuantizacion EXL3 con Hessianos completos en cascada sobre 256 muestras mixtas de prosa, codigo, matematicas y razonamiento. El codebook mcg_6 permite kernels Metal 4 NAX alineados a 8 bytes sin sobrecarga ALU. La residencia en memoria unificada se gestiona con iogpu.wired_limit_mb=235520, y las tablas Engram se mantienen en SSD sin ocupar RAM cableada. No se dispone de datos sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking on/off (etiquetas think).
-- Generacion de codigo, con evaluacion especifica en el split Code y en tareas ASM.
-- Matematicas: GSM8K-50 con 98,0% de acierto en thinking off.
-- Vision integrada: torre de vision nativa con 6/6 PASS en la evaluacion del autor.
-- Tool calling y function calling (modulo `tools` PASS en la evaluacion).
-- Razonamiento agente multi-paso: modulo Agentic Hermes de 12K a 22K con PASS, 88,8% de acierto de cache caliente.
-- Contexto largo de hasta 1M tokens con KV cache completo en Metal.
-- Decodificacion especulativa DSpark integrada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto y razonamiento en modo thinking on/off (la model card menciona etiquetas think).
+- Generacion de codigo con fidelidad practicamente identica al modelo nativo (96,08 % Top-1 en el split Code).
+- Razonamiento matematico: 50/50 en GSM8K-50 con thinking off segun la model card.
+- Capacidades multimodales de vision: torre de vision nativa con soporte para hasta 64 imagenes.
+- Decodificacion especulativa mediante cabezales DSpark (mtp.0..2).
+- Contexto largo de hasta 1M tokens con pool KV compartido.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistente de codigo en local sobre Mac Studio: el modelo mantiene 96,08% de Top-1 en el split Code frente al nativo y 128,2 tok/s en generacion de codigo a c=1, lo que permite usarlo como copiloto en un flujo de desarrollo sin salida a la nube.
-- Analisis de repositorios completos: con 1M de contexto y 51,5K de prefill en frio a 2.633 tok/s, es viable cargar arboles de codigo extensos o documentacion tecnica completa en una sola pasada.
-- Atencion al cliente automatizada multi-turno: la ventana de 1M tokens permite mantener historiales largos y contexto de producto sin truncar, con tool calling para consultar sistemas internos.
-- Agentes autonomos con memoria extendida: el modulo Agentic Hermes PASS y la cache caliente del 88,8% lo hacen adecuado para tareas de varios pasos que releen contexto frecuentemente.
-- Procesamiento de documentos con vision: la torre de vision nativa permite extraer informacion de capturas, diagramas o paginas escaneadas integrandola en el mismo pipeline de texto.
-- Razonamiento matematico y tecnico: GSM8K-50 al 98,0% y MMLU-57 al 87,7% en thinking off lo hacen apto para asistencia en calculo y resolucion de problemas tecnicos.
-- Servicio de inferencia por lotes en Mac Studio: a c=8 en codigo alcanza 282,5 tok/s agregados con 35,3 tok/s por stream y 477 ms de TTFT maximo, suficiente para equipos pequenos.
+- Analisis de repositorios completos en local: con 1M tokens de contexto, el modelo puede cargar arboles de codigo extensos y responder preguntas sobre arquitectura o dependencias sin trocear el contexto, todo en un Mac de 256 GB.
+- Asistente de programacion offline en Apple Silicon: la fidelidad en codigo (-0,091 % Delta PPL, 96,08 % Top-1) permite usar el modelo como copiloto local sin depender de APIs externas.
+- Procesamiento de documentacion tecnica extensa: el split Technical muestra +1,629 % Delta PPL, suficiente para resumen y extraccion sobre manuales largos.
+- Razonamiento matematico asistido: GSM8K-50 al 100 % con thinking off lo hace apto para tutoria o verificacion de ejercicios en entornos educativos locales.
+- Analisis de imagenes tecnicas: la torre de vision con hasta 64 imagenes permite revisar capturas de pantalla, diagramas o figuras de papers en un flujo multimodal.
+- Evaluacion de modelos y benchmarking local: el checkpoint sirve para reproducir comparativas EXL3 frente a FP8+FP4 en hardware Apple, con dossiers y gates publicados por el autor.
+- Despliegue en estaciones de trabajo con memoria unificada: 199,0 GiB de pesos mas 8,6 GiB de KV compartido y 8,1 GiB de DSpark caben en 221,1 GiB cableados en un M5 Ultra de 256 GB.
 
 ## Benchmarks y rendimiento
 
-Evaluacion de logits en FP64 sobre 65.472 tokens y vocabulario completo de 129.280 tokens, comparando la cuantizacion `3.0 bpw mcg` con el nativo `1214` FP8+FP4:
+Evaluacion de logits en FP64 sobre 65.472 tokens y el vocabulario completo de 129.280 tokens, comparando la cuantizacion 3.0 bpw mcg con el modelo nativo 1214 FP8+FP4:
 
-| Split | PPL nativo | PPL 3.0 bpw | Delta PPL | KL FP64 | Top-1 | Top-5 |
+| Split | PPL nativo | PPL 3.0 bpw mcg | Delta PPL | KL FP64 | Top-1 | Top-5 |
 |---|---:|---:|---:|---:|---:|---:|
-| Overall | 7,204 | 7,262 | +0,815% | 0,0462 | 92,23% | 99,63% |
-| Code | 2,228 | 2,226 | -0,091% | 0,0347 | 96,08% | 99,74% |
-| Wiki | 7,148 | 7,190 | +0,584% | 0,0526 | 91,10% | 99,62% |
-| C4 | 13,507 | 13,662 | +1,144% | 0,0501 | 90,90% | 99,51% |
-| Technical | 12,515 | 12,719 | +1,629% | 0,0477 | 90,85% | 99,63% |
+| Overall | 7,204 | 7,262 | +0,815 % | 0,0462 | 92,23 % | 99,63 % |
+| Code | 2,228 | 2,226 | -0,091 % | 0,0347 | 96,08 % | 99,74 % |
+| Wiki | 7,148 | 7,190 | +0,584 % | 0,0526 | 91,10 % | 99,62 % |
+| C4 | 13,507 | 13,662 | +1,144 % | 0,0501 | 90,90 % | 99,51 % |
+| Technical | 12,515 | 12,719 | +1,629 % | 0,0477 | 90,85 % | 99,63 % |
 
-Evaluacion funcional en Apple M5 Ultra 512 GB con contexto 1M y DSpark activo:
+Cualificacion en Apple M5 Ultra de 256 GB con contexto de 1M y DSpark activado:
 
-| Prueba | Resultado |
-|---|---|
-| 10-Question Logic Gate (thinking off) | 10/10 PASS, 58,1 tok/s |
-| 10-Question Logic Gate (thinking on) | 10/10 PASS, 50,9 tok/s |
-| GSM8K-50 (thinking off) | 49/50 (98,0%), 49,9 tok/s |
-| MMLU-57 estratificado (thinking off) | 50/57 (87,7%) |
-| Vision integrada | 6/6 PASS (100%), 32,9 tok/s |
-| Agentic Hermes (12K a 22K) | PASS, 4/4 modulos, 88,8% cache caliente |
-| ASM | 4/4 PASS, 109,4 tok/s |
-| Chain | 4/4 PASS, 120,4 tok/s |
-| Sampling | 9/9 PASS |
-| Tools | 1/1 PASS |
-| TTFT hello | 52 ms frio / 6 ms caliente |
-| Decodificacion especulativa | 101,5 vs 49,9 tok/s (2,03x) |
-
-Throughput con `bench_dsv41.py` (`--parallel 8`): 71,3 tok/s en prosa narrativa, 83,65 tok/s en ensayo tecnico, 128,2 tok/s en codigo, 157,3 tok/s en JSON, 125,7 tok/s en codigo con thinking; a c=4 en codigo 240,3 tok/s y a c=8 282,5 tok/s. Prefill en frio: 2.121 tok/s (4K), 2.503 tok/s (8K), 2.731 tok/s (16K), 2.812 tok/s (32K) y 2.633 tok/s a 51,5K.
+- Logic Gate de 10 preguntas: 10/10 con thinking off (64,2 tok/s) y 10/10 con thinking on (58,6 tok/s).
+- GSM8K-50 con thinking off: 50/50 (100 %).
+- No se han publicado resultados de MMLU, HumanEval u otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory: 199,0 GiB de pesos + 5,4 GiB NAX + 27,1 GiB de KV para 8x1M + 8,1 GiB DSpark; el objetivo declarado es Apple Silicon de 512 GB (M3 Ultra / M5 Ultra). Existe una variante de 2,5 bpw orientada a Macs de 256 GB.
-- GPU recomendadas: Apple M3 Ultra o M5 Ultra con 512 GB de memoria unificada y soporte Metal 4 NAX. No se documenta ejecucion en GPUs NVIDIA o AMD.
-- GPU de consumo: no cabe en GPUs consumer convencionales (RTX 4090, etc.) por el volumen de pesos y el requisito de memoria unificada.
-- Despliegue: TensorFold `dsv41-metal-serve` con `TF_EXPERIMENTAL=deepseek` y las variables `TF_DSV41_ENGRAM_DIR` y `TF_DSV41_ASSETS` apuntando a las tablas Engram empaquetadas. Requiere TensorFold PR #7717 para soporte `NAX v6`.
-- Almacenamiento: las tablas Engram externas (~188 GiB) se cargan desde SSD y no consumen RAM cableada.
-- Latencia y throughput: TTFT de 52 ms en frio y 6 ms en caliente; 71,3 a 157,3 tok/s segun tarea a c=1; 282,5 tok/s agregados a c=8 en codigo; prefill de hasta 2.812 tok/s a 32K.
+- VRAM/RAM cableada estimada: 199,0 GiB de pesos mas 5,4 GiB de kernels NAX, 8,6 GiB de KV compartido (1M) y 8,1 GiB de DSpark, total 221,1 GiB en un Mac de 256 GB; en 512 GB con 8 pools de 1M, 27,1 GiB de KV.
+- GPU recomendadas: Apple M3 Ultra o M5 Ultra con 256 GB o 512 GB de memoria unificada. No hay soporte documentado para GPU NVIDIA.
+- GPU de consumo: no cabe en ninguna GPU consumer (RTX 4090, etc.) por el tamano de pesos.
+- Opciones de despliegue: TensorFold con backend Metal 4 NAX Wave 5 (commit 8cf1d914ad), con variables TF_DSV41_POOL_TOKENS, TF_DSV41_ENGRAM_DIR y TF_DSV41_ASSETS; iogpu.wired_limit_mb=235520. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Throughput medido: 64,2 tok/s con thinking off y 58,6 tok/s con thinking on en M5 Ultra de 256 GB.
+- Requisito adicional: empaquetar las tablas Engram 1214 (model-00047/00048) en SSD con el Engram packer de TensorFold.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relativo | Licencia | Disponibilidad |
+| Modelo | Tamano en disco | Contexto | Licencia | Hardware objetivo | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-EXL3-3.0bpw-dense6bpw-mcg | No disponible | 1M | +0,815% PPL global, 96,08% Top-1 en codigo frente al nativo | MIT | Hugging Face (0 descargas, 0 likes) |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (nativo FP8+FP4) | No disponible | 1M | Referencia gold; 475,3 GiB | No disponible en la informacion | Hugging Face |
-| DeepSeek-V4.1-Flash-1214-EXL3-2.5bpw-dense6bpw-mcg | No disponible | 1M | No disponible | MIT | Hugging Face (orientado a 256 GB) |
+| DeepSeek-V4.1-Flash-1214 (nativo FP8+FP4) | 475,3 GiB | 1M | MIT | Servidores con GPU | Referencia de calidad; no cabe en Mac de 256 GB |
+| DeepSeek-V4.1-Flash-1214-EXL3-3.0bpw-dense6bpw-mcg | 222,2 GB de repo; 199,0 GiB residentes | 1M | MIT | Apple Silicon 256/512 GB | Esta ficha; +0,815 % Delta PPL global |
+| DeepSeek-V4.1-Flash-1214-EXL3-2.5bpw-dense6bpw-mcg | no disponible | 1M | MIT | Apple Silicon 256 GB con mas margen | Version de menor bpw para mas headroom de macOS |
 
-No se dispone de datos de rendimiento de la variante 2,5 bpw ni de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros del repo no esta verificado; no se debe inferir tamano ni VRAM a partir de el.
-- La cuantizacion introduce perdida medida: +0,815% de PPL global y hasta +1,629% en el split Technical.
-- Requiere las tablas Engram actualizadas de `1214` (`model-00047/00048`), distintas de las de `1017`; un empaquetado incorrecto impide la carga.
-- Depende de TensorFold y de kernels Metal 4 NAX especificos de Apple Silicon; no hay soporte documentado en otras plataformas.
-- El repo tiene 0 descargas y 0 likes, por lo que no existe validacion independiente de la comunidad.
-- Los resultados de benchmarks proceden del propio autor y no de una evaluacion externa.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- Idiomas soportados: no disponibles; no se garantiza cobertura multilingue.
-- Licencia MIT: permite uso comercial, pero la licencia del modelo base no se detalla en la informacion proporcionada y conviene verificarla antes de produccion.
-- El despliegue en produccion exige 512 GB de memoria unificada y ~188 GiB adicionales de SSD para las tablas Engram.
+- Es una cuantizacion, no un modelo original: la calidad depende del modelo base y de la calibracion; el split Technical pierde +1,629 % de PPL frente al nativo.
+- Requiere hardware Apple Silicon de gama alta (M3/M5 Ultra con 256 GB o mas); no es desplegable en GPU NVIDIA ni en equipos de consumo.
+- Depende de una version concreta de TensorFold (commit 8cf1d914ad) y de variables de entorno especificas; cambios de version pueden romper la carga.
+- Las tablas Engram 1214 son distintas de las de la version 1017 y deben empaquetarse aparte; usar tablas incorrectas degrada el modelo.
+- El recuento de parametros del repo no esta verificado y no debe usarse para estimar VRAM.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico de esta cuantizacion.
+- Licencia MIT: permite uso comercial, pero el modelo base y las dependencias (TensorFold) pueden tener sus propias condiciones.
+- El checkpoint tiene 195 descargas y 0 likes; es un artefacto de nicho sin validacion comunitaria amplia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BobClawblaw/DeepSeek-V4.1-Flash-1214-EXL3-3.0bpw-dense6bpw-mcg
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Variante 2,5 bpw: https://huggingface.co/BobClawblaw/DeepSeek-V4.1-Flash-1214-EXL3-2.5bpw-dense6bpw-mcg
-- Live Telemetry Dossier: https://recipes.c21r.com/target/dsv41-1214-exl3-3bpw-mcg-m5-ultra/20261214-225417-quick/
-- 10-Question Logic Gate: https://recipes.c21r.com/logic/dsv41-1214-exl3-3bpw-mcg-m5-ultra/
-- Recipe Repo: https://github.com/BobClawblaw/deepseek-v41-flash-1214-exl3-m5-ultra
+- Version 2.5 bpw: https://huggingface.co/BobClawblaw/DeepSeek-V4.1-Flash-1214-EXL3-2.5bpw-dense6bpw-mcg
+- Recipe turnkey: https://recipes.c21r.com/recipe/deepseek-v41-flash-1214-exl3-m5-ultra/
+- Dossier 256 GB M5 Ultra: https://recipes.c21r.com/target/dsv41-1214-exl3-3bpw-mcg-m5/20261215-032352-quick/
+- Gate de prefill 128K: https://recipes.c21r.com/target/dsv41-1214-exl3-3bpw-mcg-m5/20261215-032227-prefill/
+- Logic Gate de 10 preguntas: https://recipes.c21r.com/logic/dsv41-1214-exl3-3bpw-mcg-m5/
+- Dossier 512 GB: https://recipes.c21r.com/target/dsv41-1214-exl3-3bpw-mcg-m5-ultra/20261214-225417-quick/
+- Repo de recetas: https://github.com/BobClawblaw/deepseek-v41-flash-1214-exl3-m5-ultra
 - TensorFold PR #7717: https://github.com/ashhart/TensorFold/pull/7717
+- Commit de TensorFold: https://github.com/BobClawblaw/TensorFold/commit/8cf1d914ad42f8560ef261d3cef69e86ce924db8
+- Mirror de TensorFold: https://recipes.c21r.com/BobClawblaw/TensorFold/

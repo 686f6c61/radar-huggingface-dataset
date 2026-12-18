@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "int3/zeroberry",
+  "slug": "int3-zeroberry",
+  "author": "int3",
+  "url": "https://huggingface.co/int3/zeroberry",
+  "created_at": "2026-12-17T22:37:01.000Z",
+  "updated_at": "2026-12-17T23:05:48.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "reinforcement-learning",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "reinforcement-learning",
+    "self-play",
+    "board-games",
+    "scrabble",
+    "pytorch",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 130741902,
+  "storage_human": "131 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "INT (x86 instruction) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/INT_(x86_instruction)",
+      "snippet": "The INT3 instruction is a one-byte-instruction defined for use by debuggers to temporarily replace an instruction in a running program …Read more"
+    },
+    {
+      "title": "3x Intel (INTC) Long ETP | Daily Leveraged INTC | INT3",
+      "url": "https://leverageshares.com/en-eu/etps/leverage-shares-3x-long-intel-etp/",
+      "snippet": "6 days ago · It trades on the following exchanges, each with the ticker (s) to search on that exchange: London Stock Exchange: INT3 …Read more"
+    },
+    {
+      "title": "INT3",
+      "url": "https://int3.com/",
+      "snippet": "A one-byte-instruction used by debuggers to temporarily set a code breakpoint in a running program (Wikipedia). The Israeli founders …Read more"
+    },
+    {
+      "title": "Leverage Shares 3x Long Intel (INTC) ETP Securities (INT3)",
+      "url": "https://www.investing.com/etfs/int3",
+      "snippet": "Get detailed information about the Leverage Shares 3x Long Intel (INTC) Securities ETF. View the current INT3 stock price chart, …Read more"
+    },
+    {
+      "title": "INT3 - x86-64 instruction reference",
+      "url": "https://asm-editor.specy.app/documentation/x86/instruction/int3",
+      "snippet": "INT1 and INT3 are short one-byte forms of the instructions INT 1 and INT 3 (see INT). They perform a similar function to their longer …Read more"
+    }
+  ]
+}

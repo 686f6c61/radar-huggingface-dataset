@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Vesper-31B-Nocturne-exl3-mtp es un paquete de pesos cuantizados en formato exl3 para el modelo base ReadyArt/Vesper-31B-Nocturne, un ajuste fino de 31.000 millones de parametros construido sobre la familia Gemma. Lo publica el usuario jancirnodziewiaty y su proposito es ofrecer una version lista para ejecutar en hardware de consumo, concretamente en tarjetas graficas con 16 GB de VRAM, mediante una cuantizacion de 2,5 bits por peso.
+Vesper 31B Nocturne - exl3 + MTP es una cuantizacion en formato EXL3 del modelo base ReadyArt/Vesper-31B-Nocturne, publicada por el usuario jancirnodziewiaty. El repositorio incluye los pesos cuantizados del modelo en dos variantes (4.0 y 2.5 bits por peso) junto con un drafter MTP (multi-token prediction) de 4 capas convertido tambien a EXL3, pensado para acelerar la decodificacion especulativa mediante exllamav3.
 
-El paquete incluye dos componentes: los pesos del modelo cuantizado (carpeta `exl3-2.5bpw/`, 12,6 GiB en dos shards) y un drafter MTP de cuatro capas (carpeta `mtp-b4/`, 0,31 GiB) derivado de google/gemma-4-31B-it-assistant, que habilita decodificacion especulativa multi-token. El conjunto ocupa 13,9 GB en el repositorio.
+El objetivo del paquete es reducir los requisitos de VRAM de un modelo de 31.000 millones de parametros hasta niveles compatibles con GPUs de consumo: la variante de 4 bpw ocupa 17,7 GiB y la de 2,5 bpw ocupa 12,6 GiB, permitiendo ejecutar el modelo con contexto de aproximadamente 131.000 tokens en tarjetas de 24 GB y 16 GB respectivamente, siempre con el drafter MTP activado.
 
-Es relevante para desarrolladores que quieran desplegar un modelo de 31B en una unica GPU consumer con contexto largo (hasta unos 131.000 tokens segun la model card) sin renunciar a tecnicas de aceleracion de inferencia. El unico runtime soportado es exllamav3, por lo que no es compatible con llama.cpp, Ollama ni vLLM.
+La relevancia de esta publicacion radica en que ofrece un shelf de cuantizacion listo para usar con exllamav3 sobre un finetune de la familia Gemma (el drafter proviene de google/gemma-4-31B-it-assistant), lo que facilita el despliegue local de un modelo de 31B con contexto largo en hardware asequible. No obstante, la model card no documenta arquitectura, datos de entrenamiento, licencia ni benchmarks del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Gemma (familia Gemma 4 de 31B, segun el drafter de referencia); detalles exactos no disponibles |
-| Parametros totales | 31.000 millones (aproximado, segun el nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta ~131.000 tokens con MTP en 16 GB de VRAM (segun la model card) |
-| Tipos de cuantizacion | exl3 a 2,5 bits por peso (scale mul 1.25) |
+| Arquitectura | no disponible (el drafter MTP deriva de google/gemma-4-31B-it-assistant) |
+| Parametros totales | 31B (segun el nombre del modelo base; no se detalla desglose) |
+| Parametros activos | no disponible |
+| Longitud de contexto | ~131.000 tokens (con MTP drafting, segun la model card) |
+| Tipos de cuantizacion | EXL3 a 4.0 bits por peso (scale mul 1) y 2.5 bits por peso (scale mul 1.25); drafter MTP en EXL3 |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible; hereda la licencia del modelo base ReadyArt/Vesper-31B-Nocturne |
-| Formato de pesos | safetensors en formato exl3 (exllamav3), en dos shards mas indice; drafter MTP en exl3 |
+| Licencia | no disponible (hereda la licencia del modelo base, no especificada) |
+| Formato de pesos | safetensors en formato EXL3 (exllamav3); 4bpw: tres shards + indice (17,7 GiB); 2.5bpw: dos shards + indice (12,6 GiB); mtp-b4: 0,31 GiB |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta el entrenamiento del modelo base: no se indican numero de tokens, composicion del dataset ni si hubo RLHF o DPO. Lo unico deducible es que Vesper-31B-Nocturne es un ajuste fino de un modelo de la familia Gemma de 31B, dado que el drafter MTP procede de google/gemma-4-31B-it-assistant y la serie de cuantizaciones comparte ese mismo cabezal entre todos los ajustes basados en Gemma.
+No se dispone de informacion sobre la arquitectura del modelo base Vesper-31B-Nocturne ni sobre su proceso de entrenamiento (datos, numero de tokens, composicion del dataset, RLHF/DPO). El unico dato tecnico relevante es que el drafter MTP incluido en `mtp-b4/` es una cabeza de prediccion multi-token de 4 capas convertida a EXL3, cuyo origen es google/gemma-4-31B-it-assistant. Segun la model card, este drafter es compartido entre las cuantizaciones basadas en Gemma de la misma serie y no se ajusta especificamente para cada finetune.
 
-La innovacion tecnica del paquete es la combinacion de cuantizacion agresiva (2,5 bpw) con un drafter MTP de cuatro capas para decodificacion especulativa multi-token. El drafter no esta ajustado por finetune: es un cabezal generico convertido a exl3 y compartido en la serie. Esta combinacion es la que permite, segun el autor, mantener contexto de ~131k tokens en una GPU de 16 GB. El runtime exllamav3 es obligatorio; los pesos no son cargables en otros motores de inferencia.
+La innovacion tecnica principal del paquete es la combinacion de cuantizacion EXL3 (formato de exllamav3) con decodificacion especulativa mediante MTP, lo que permite mantener un contexto de ~131k tokens dentro de 24 GB (4 bpw) o 16 GB (2.5 bpw) de VRAM. El uso requiere cargar el modelo desde la carpeta de cuantizacion y adjuntar el drafter desde `mtp-b4/` con el cargador exllamav3.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: heredadas del modelo base Gemma 4 de 31B, aunque la model card no detalla capacidades concretas.
-- Decodificacion especulativa multi-token mediante el drafter MTP incluido, que acelera la generacion.
-- Contexto largo: hasta aproximadamente 131.000 tokens en configuracion de 16 GB con MTP.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling y function calling: no disponibles.
+- Generacion de texto autoregresiva con decodificacion especulativa acelerada mediante el drafter MTP.
+- Contexto largo de aproximadamente 131.000 tokens con MTP drafting activado.
+- Capacidades especificas del finetune Vesper-31B-Nocturne: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Vision, audio o modo thinking: no disponibles.
-- Codigo y matematicas: no disponibles de forma explicita; dependen del modelo base, sin datos publicados aqui.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Despliegue local en GPU consumer: el paquete esta disenado para caber en una tarjeta de 16 GB con contexto de ~131k tokens, lo que permite ejecutar un modelo de 31B en estaciones de trabajo sin GPUs de datacenter.
-- Procesamiento de documentos largos: con ventana de ~131k tokens se pueden analizar contratos, informes o bases de codigo extensas en una sola pasada, siempre que el modelo base rinda bien en tareas de comprension long-context.
-- Generacion asistida de texto en local: escritura, resumen y reescritura en entornos sin conexion o con requisitos de privacidad, gracias a que todo el pipeline corre en una sola GPU.
-- Prototipado de aplicaciones con decodificacion especulativa: util para evaluar el impacto del drafter MTP en latencia antes de invertir en infraestructura mayor.
-- Experimentacion e investigacion: comparar el rendimiento de un ajuste fino de 31B cuantizado a 2,5 bpw frente a versiones de mayor precision en tareas concretas.
-- Base para pipelines de inferencia con exllamav3: integrable en servicios propios que ya usen este runtime y necesiten un modelo de 31B con contexto largo y baja huella de VRAM.
+- Despliegue local de un modelo de 31B en GPU de consumo: la variante 2.5bpw (12,6 GiB) permite ejecutar el modelo con MTP en tarjetas de 16 GB, y la variante 4bpw (17,7 GiB) en tarjetas de 24 GB, habilitando inferencia local sin depender de servicios en la nube.
+- Procesamiento de documentos largos: el contexto de ~131k tokens permite analizar contratos, informes o libros completos en una sola pasada sin fragmentar el texto, util para resumen y extraccion de informacion.
+- Asistentes conversacionales de contexto extendido: mantener historiales de conversacion muy largos (multi-turno) sin truncar, gracias a la ventana de ~131k tokens y a la aceleracion MTP que reduce la latencia en generaciones largas.
+- Investigacion sobre cuantizacion y decodificacion especulativa: el repositorio sirve como referencia reproducible para evaluar el impacto de EXL3 a 4.0 y 2.5 bpw y del drafter MTP en calidad y velocidad de inferencia.
+- Entornos con VRAM limitada para prototipado: la variante 2.5bpw permite probar un modelo de 31B en estaciones de trabajo modestas antes de escalar a hardware mayor.
+- Integracion en pipelines con exllamav3: al requerir exclusivamente el cargador exllamav3, encaja en flujos que ya usan este runtime para servir modelos cuantizados con baja latencia.
+- Generacion de codigo o razonamiento: no se puede confirmar su idoneidad porque la model card no documenta capacidades especificas del finetune base.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12,6 GiB para los pesos del modelo mas 0,31 GiB del drafter; en total unos 13 GiB, que dejan margen para cache KV en una GPU de 16 GB.
-- GPU recomendadas: RTX 4090, RTX 4080, RTX 4070 Ti Super y otras tarjetas de 16 GB o mas; en GPUs de datacenter (A100, H100) cabe con holgura y permite contextos mayores.
-- Cabe en GPU consumer: si, en tarjetas de 16 GB con MTP y contexto de ~131k tokens segun el autor.
-- Opciones de despliegue: exclusivamente exllamav3 (https://github.com/turboderp-org/exllamav3). No compatible con llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: no disponibles; el drafter MTP esta pensado para reducir la latencia de decodificacion, pero no se publican cifras.
+- VRAM estimada: 17,7 GiB para la variante 4bpw (19,0 GB decimales) y 12,6 GiB para la 2.5bpw (13,5 GB decimales), mas 0,31 GiB del drafter MTP y el overhead de contexto KV.
+- GPU recomendadas: tarjetas de 24 GB para 4bpw (por ejemplo RTX 3090, RTX 4090 o reparto con 24 GB de VRAM total) y tarjetas de 16 GB para 2.5bpw.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (4bpw) y en GPUs de 16 GB (2.5bpw), segun la model card.
+- Opciones de despliegue: exllamav3 (unico runtime indicado; requiere cargar el modelo desde la carpeta de cuantizacion y adjuntar el drafter de `mtp-b4/`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; la model card solo indica que el MTP drafting permite alcanzar ~131k de contexto en los tamanos de VRAM citados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Runtime | Licencia |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Vesper-31B-Nocturne-exl3-mtp | ~31B | ~131k (16 GB) | exl3 2,5 bpw | exllamav3 | no disponible (hereda del base) |
-| ReadyArt/Vesper-31B-Nocturne | ~31B | no disponible | pesos completos | segun runtime | no disponible |
-| google/gemma-4-31B-it-assistant | 31B (drafter) | no disponible | no disponible | no disponible | no disponible |
+| Vesper 31B Nocturne exl3 (este repo) | 31B | ~131k (con MTP) | EXL3 4.0/2.5 bpw + drafter MTP | no disponible | Requiere exllamav3; 17,7 GiB (4bpw) / 12,6 GiB (2.5bpw) |
+| ReadyArt/Vesper-31B-Nocturne | 31B | no disponible | safetensors (base) | no disponible | Modelo base del que derivan los pesos cuantizados |
+| google/gemma-4-31B-it-assistant | no disponible | no disponible | no disponible | no disponible | Origen del drafter MTP de 4 capas incluido en `mtp-b4/` |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2,5 bits por peso puede degradar la calidad respecto a los pesos originales del modelo base; no se publican evaluaciones que cuantifiquen esa perdida.
-- Dependencia exclusiva de exllamav3: no hay soporte para otros motores, lo que limita la portabilidad y el despliegue en infraestructura estandar (vLLM, TGI).
-- El drafter MTP es generico y compartido entre la serie de cuantizaciones; no esta ajustado especificamente para este finetune, por lo que la tasa de aceptacion de tokens especulativos puede variar.
-- Licencia no declarada en el repositorio: hereda la del modelo base, que no se detalla; verificar antes de cualquier uso comercial.
-- Idiomas soportados no documentados; no se puede asumir un rendimiento multilingue concreto.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad, riesgo de alucinacion o sesgos.
-- Repositorio sin descargas ni likes en el momento de la consulta; proyecto de autor individual sin validacion de la comunidad.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; en produccion conviene validar las salidas y acotar el contexto efectivo.
+- La model card no documenta la licencia del modelo base; el autor indica que los pesos heredan la licencia upstream, pero esta no se especifica, por lo que el uso comercial no puede confirmarse.
+- No hay informacion sobre sesgos, idiomas soportados ni calidad del finetune base Vesper-31B-Nocturne.
+- Riesgo de alucinacion: no evaluado; no hay benchmarks ni evaluaciones publicadas.
+- La cuantizacion a 2.5 bpw puede degradar la calidad respecto a 4 bpw o al modelo base en precision completa; no se aportan mediciones.
+- El paquete solo es utilizable con exllamav3; no se garantiza compatibilidad con otros runtimes (vLLM, llama.cpp, TGI).
+- El drafter MTP no esta ajustado especificamente para este finetune, segun la propia model card, lo que puede limitar la tasa de aceptacion de la decodificacion especulativa.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- La fecha de creacion del repositorio (diciembre de 2026) y la ausencia de documentacion adicional aconsejan verificar la integridad de los pesos antes de usarlos en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jancirnodziewiaty/Vesper-31B-Nocturne-exl3-mtp
+- Hugging Face: https://huggingface.co/jancirnodziewiaty/Vesper-31B-Nocturne-exl3-mtp
 - Modelo base: https://huggingface.co/ReadyArt/Vesper-31B-Nocturne
-- Origen del drafter MTP: https://huggingface.co/google/gemma-4-31B-it-assistant
-- Runtime exllamav3: https://github.com/turboderp-org/exllamav3
+- Drafter MTP (origen): https://huggingface.co/google/gemma-4-31B-it-assistant
+- Cargador exllamav3: https://github.com/turboderp-org/exllamav3

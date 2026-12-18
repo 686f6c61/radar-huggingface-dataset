@@ -1,78 +1,90 @@
 # staccs/lecore-qwen35-9b-assimilated
 
 ## Resumen
-`staccs/lecore-qwen35-9b-assimilated` es un repositorio derivado de `Qwen/Qwen3.5-9B`, publicado por el usuario `staccs` bajo el paraguas de un proyecto denominado leCore (etiquetas HRR, FHRR, holographic, Unicron, assimilate). No es un modelo entrenado desde cero ni un fine-tune convencional: la model card lo describe como un "open bake", un experimento en curso que pretende inyectar circuitos ejecutables (SHA-256, QWork/1, Leanify/1) en los pesos del modelo base mediante tensores adicionales de tipo HRR.
 
-El estado declarado del repositorio es explícitamente incompleto: la propia model card indica que el "bake" está abierto, que la construcción no ha superado el gate de verificación y que la revisión actual es solo de tarjeta ("card revision, no weights changed"). Varias filas del gate figuran como `fail` o `pending`, incluyendo el cargador estándar, la lectura del circuito en el forward pass y las conformidades SHA-256/Leanify.
+`staccs/lecore-qwen35-9b-assimilated` es un checkpoint publicado por el usuario staccs sobre el modelo base `Qwen/Qwen3.5-9B`. Se presenta como un "open bake": un experimento de asimilacion de circuitos holograficos (etiquetas HRR, FHRR, lecore, unicron) dentro de los pesos de un transformer de 9.653.104.368 parametros. El repositorio ocupa 22,4 GB e incluye cuatro shards de safetensors de 19,31 GB en total, tokenizer y ficheros de configuracion.
 
-Por tamaño (9.653.104.368 parámetros según metadatos del Hub), el modelo encaja en la categoría de 9B y su interés práctico, a día de hoy, es más documental y de investigación sobre inyección de circuitos en transformers que de uso en producción. La licencia declarada es Apache 2.0, heredada del modelo base.
+Su relevancia es limitada y debe interpretarse con cautela: la propia model card declara el estado de la bake como "OPEN" y documenta que la puerta de validacion (gate) falla en varios puntos criticos. En concreto, `stock-loader` falla porque el `config.json` declara la clase `Qwen3_5ForConditionalGeneration` mientras la receta apunta a `Qwen3_5ForCausalLM`, y `forward-reads-circuit` falla porque el checkpoint no contiene un mapa de pesos que materialice el circuito. El autor retira explicitamente afirmaciones de versiones anteriores de la card sobre circuitos SHA-256, QWork/1 o Leanify/1 presentes en los pesos.
+
+Por tanto, no debe tratarse como un modelo listo para produccion ni como una mejora demostrada sobre Qwen3.5-9B: es un artefacto de investigacion en estado incompleto, con 159 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5 (familia `Qwen3_5ForConditionalGeneration`, `model_type: qwen3_5`); la model card menciona Gated DeltaNet + SwiGLU como host |
+| Arquitectura | Transformer Qwen3.5 (familia `Qwen3_5ForConditionalGeneration`, `model_type: qwen3_5`), con capas de atencion lineal Gated DeltaNet y SwiGLU segun la model card |
 | Parametros totales | 9.653.104.368 |
-| Parametros activos | no disponible (no se declara MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; la model card menciona "HRR gates" y "full-precision only", sin GGUF cuantizado en el repo |
-| Idiomas soportados | inglés (`en`) según la model card; el resto no disponible |
+| Tipos de cuantizacion | no disponible en el repo (solo safetensors en precision completa, 17,98 GiB de pesos); la card menciona "HRR gates" como tipo de cuantizacion, sin detalle |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (4 shards, ~19,31 GB en total; 17,98 GiB de pesos) |
+| Formato de pesos | safetensors (4 shards, 19,31 GB totales) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `Qwen/Qwen3.5-9B` (commit upstream `c202236235762e1c871ad0ccb60c8ee5ba337b9a`) y se distribuye con la misma familia declarada, `Qwen3_5ForConditionalGeneration`. La model card cita como "host" una combinación de Gated DeltaNet y SwiGLU, lo que sugiere una arquitectura híbrida con capas de atención lineal, aunque no se aportan detalles de número de capas, dimensión oculta ni configuración de atención.
 
-No hay información sobre datos de entrenamiento, número de tokens, composición del dataset, ni sobre fases de RLHF o DPO. El repositorio no documenta un proceso de entrenamiento nuevo: lo que describe es un intento de "asimilación" (assimilate) mediante tensores HRR/FHRR añadidos, con la intención de que el forward pass del modelo ejecute circuitos de SHA-256, QWork/1 y Leanify/1. La model card reconoce que la construcción actual no ha producido tensores ejecutables ("a construction that produced no tensors is not a bake") y que el merge `rv1` existente ensancha y renombra tensores base, lo que impide cumplir la condición de identidad byte a byte con el modelo original.
+El checkpoint deriva de `Qwen/Qwen3.5-9B` (commit upstream `c202236235762e1c871ad0ccb60c8ee5ba337b9a`) y conserva su arquitectura de transformer con capas de atencion lineal Gated DeltaNet y bloques SwiGLU. La model card indica que el "circuit site" previsto son las capas extra de atencion lineal, pero tambien advierte que el merge `rv1` existente ensancha y renombra tensores base, lo que impide cumplir la fila de identidad byte a byte con el modelo original.
+
+No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO. El proceso descrito es una "asimilacion" mediante el motor leCore 0.2.11 (Unicron assimilate + sample eval), operada por stacc el 2026-08-12. La card incluye una tabla de degradacion HRR referenciada al README de leCore y a `tests/test_degradation_table.py`, pero no se aportan cifras en la informacion disponible. El estado de la bake es "OPEN" y el modo declarado es "card revision (no weights changed)".
 
 ## Capacidades
-- Generación de texto conversacional, heredada del modelo base Qwen3.5-9B.
-- Procesamiento image-text-to-text según los tags del Hub (`image-text-to-text`), aunque la model card no detalla la modalidad visual.
-- Soporte de tool calling previsto vía la sintaxis nativa `qwen_hermes`/`qwen35_xml` (`<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>`), según el ítem `tool-slot` de la work list.
-- Objetivo declarado (no verificado) de emitir `sha256(hex)` y `leanify(fragment)` en el slot de herramienta nativo.
-- Capacidades multilingües: solo se declara inglés.
-- No se documentan capacidades de razonamiento multi-paso, modo thinking, visión funcional ni audio más allá de los tags del Hub.
+
+- Generacion de texto conversacional en ingles, heredada del modelo base Qwen3.5-9B.
+- Capacidad multimodal de entrada imagen-texto a texto segun el pipeline declarado (`image-text-to-text` en los tags del Hub), aunque la card no detalla el soporte.
+- Soporte previsto de tool calling con sintaxis nativa qwen_hermes/qwen35_xml (`<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>`), pendiente de cablear segun la lista de trabajo abierta.
+- Soporte de agentes y razonamiento multi-paso: no verificado en este commit.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles o no verificadas.
+- Circuitos holograficos HRR/FHRR: planificados pero no demostrados; la fila `forward-reads-circuit` falla.
 
 ## Casos de uso
-- Investigación sobre inyección de circuitos en transformers: el repositorio sirve como banco de pruebas para estudiar si es posible añadir tensores HRR/FHRR a un modelo Qwen3.5-9B sin alterar los pesos base, útil para grupos que trabajan en interpretabilidad y memorización de algoritmos en redes neuronales.
-- Auditoría de reproducibilidad de "bakes": la model card incluye un gate con filas (`stock-loader`, `base-identity`, `forward-reads-circuit`, `sha256-trace`, `leanify-trace`, `node-invariant`, `card`) que puede reutilizarse como plantilla de verificación en proyectos similares.
-- Estudio de compatibilidad de cargadores: el fallo documentado entre `Qwen3_5ForConditionalGeneration` (config) y `Qwen3_5ForCausalLM` (recipe) es un caso concreto para depurar pipelines de carga en transformers y vLLM.
-- Evaluación de degradación de pesos: el repo incluye `runs/wikitext_ppl.log`, lo que permite medir perplejidad en WikiText antes y después de aplicar transformaciones HRR.
-- Referencia negativa en guías internas: útil como ejemplo documentado de qué no es un fine-tune válido (construcción sin tensores, gate en `fail`, claims retirados).
-- No se recomienda su uso en producción para atención al cliente, generación de código, agentes ni tareas de razonamiento, dado que la model card declara que el circuito no está probado en los pesos que se ejecutan.
+
+- Investigacion sobre circuitos holograficos en transformers: el repositorio sirve como banco de pruebas para estudiar si es posible inyectar memorias asociativas HRR/FHRR en capas de atencion lineal de un modelo Qwen3.5-9B, siempre que se complete la lista de trabajo abierta.
+- Evaluacion de tecnicas de asimilacion (Unicron/leCore): util para reproducir el pipeline `assimilate` y comparar la degradacion HRR frente al modelo base usando `tests/test_degradation_table.py`.
+- Analisis de conformidad y trazabilidad: el gate documentado (filas `stock-loader`, `base-identity`, `sha256-trace`, `leanify-trace`, `node-invariant`) sirve como ejemplo de protocolo de verificacion para checkpoints experimentales.
+- Estudio de compatibilidad de loaders: permite investigar el desajuste entre `Qwen3_5ForConditionalGeneration` y `Qwen3_5ForCausalLM` en transformers y vLLM.
+- Base para experimentos de tool calling estructurado: si se completa `tool-slot`, podria usarse para probar emision de llamadas `sha256(hex)` y `leanify(fragment)` en la ranura nativa de herramientas de Qwen.
+- Referencia negativa en auditorias de modelos: util para ilustrar como una model card puede declarar estado "OPEN" y retirar afirmaciones previas no verificadas.
+
+No se recomienda su uso en atencion al cliente, generacion de codigo en produccion, agentes autonomos ni ninguna aplicacion con requisitos de fiabilidad mientras el gate no este en verde.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye un fichero `runs/wikitext_ppl.log` y `runs/qwen72b_report.json`, pero no se proporcionan sus valores numéricos.
+
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye `runs/wikitext_ppl.log` (2,5 KB) y `runs/qwen72b_report.json` (1,7 KB), pero no se reproducen sus cifras en la model card ni en los metadatos consultados.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en precisión completa (safetensors, 17,98 GiB de pesos): aproximadamente 18-20 GB solo para pesos, más overhead de activaciones y KV cache; la model card indica compatibilidad con 24 GB, 36 GB y 128 GB (Strix Halo).
-- GPU recomendadas: la model card confirma que cabe en 24 GB (p. ej. RTX 4090, RTX 3090) y en 36 GB (A6000, L40S); para 128 GB se cita Strix Halo.
-- Consumer GPU: sí, en GPUs de 24 GB o más en precisión completa; no hay GGUF cuantizado en este repositorio, por lo que no se puede reducir huella con llama.cpp sin cuantizar por cuenta propia.
-- Opciones de despliegue: transformers y vLLM con safetensors según la model card. TensorFold (ROCm, MLX, MPS) está en PRs abiertos (#4, #5, #6) y, según la propia tarjeta, "no se ha generado ningún token desde ningún checkpoint".
-- Latencia y throughput: no disponible.
+
+- VRAM estimada para inferencia en safetensors de precision completa: aproximadamente 18,23 GiB totales segun la tabla de la card (17,98 GiB de pesos + overhead), lo que exige al menos 24 GB de VRAM.
+- GPU recomendadas: la card indica compatibilidad con 24 GB, 36 GB y 128 GB (Strix Halo). En la practica, RTX 4090 (24 GB), A6000 (48 GB), A100 (40/80 GB), H100 (80 GB) y AMD Strix Halo con 128 GB de memoria unificada.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en precision completa; no hay GGUF cuantizado en el repo, por lo que no se puede ejecutar en GPUs de 8-16 GB sin cuantizar por cuenta propia.
+- Opciones de despliegue: transformers y vLLM con safetensors. TensorFold (ROCm, MLX, MPS) esta en PRs abiertos (#4, #5, #6) y, segun la card, ningun checkpoint ha generado tokens aun.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| staccs/lecore-qwen35-9b-assimilated | 9,65 B | no disponible | apache-2.0 | Experimental, gate en `fail`/`pending` |
-| Qwen/Qwen3.5-9B (base) | ~9 B | no disponible en esta ficha | apache-2.0 | Modelo upstream estable |
-| Otros derivados de Qwen3.5-9B | no disponible | no disponible | variable | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Estado | Notas |
+|---|---|---|---|---|---|
+| `staccs/lecore-qwen35-9b-assimilated` | 9,65 B | no disponible | apache-2.0 | experimental, gate en rojo | derivado de Qwen3.5-9B, sin benchmarks |
+| `Qwen/Qwen3.5-9B` | ~9 B | no disponible en esta ficha | no disponible en esta ficha | estable | modelo base upstream; la comparativa directa no es posible sin datos de contexto y benchmarks |
+| Alternativas de ~9 B (p. ej. Llama 3.1 8B, Mistral 7B) | 7-8 B | no disponible en esta ficha | licencias variables | estables | no se dispone de datos comparativos verificados en la informacion proporcionada |
 
-La comparación directa más relevante es con el propio `Qwen/Qwen3.5-9B`: mismo tamaño y licencia, pero el derivado no añade capacidades verificadas y su model card retira claims previos (fleet bookends, secciones de circuito generadas, afirmación de SHA-256/QWork/1/Leanify/1 en los pesos).
+No hay datos suficientes en la informacion proporcionada para una comparativa cuantitativa fiable con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
-- Estado experimental: la model card declara explícitamente que el circuito no está probado en los pesos ejecutables y que la revisión actual no cambia pesos ("card revision (no weights changed)").
-- Gate incompleto: `stock-loader` en `fail`, `forward-reads-circuit` en `fail`, y `base-identity`, `sha256-trace`, `leanify-trace`, `node-invariant` en `pending`.
-- Incompatibilidad documentada entre la clase declarada en `config.json` (`Qwen3_5ForConditionalGeneration`) y la receta (`Qwen3_5ForCausalLM`), lo que impide cargar con el loader estándar.
-- La work list reconoce que el merge `rv1` ensancha y renombra tensores base, incumpliendo la condición de identidad byte a byte del modelo original.
-- No hay plantilla de chat upstream ("Chat template: none upstream"), lo que complica el uso conversacional directo.
-- No hay pesos cuantizados (GGUF) en el repositorio; el despliegue en hardware limitado requiere cuantización propia.
-- Solo se declara inglés; no hay información sobre sesgos, alucinación ni evaluación de seguridad.
-- Riesgo de confusión: el nombre y las etiquetas (lecore, unicron, assimilate, qwencoin) pueden sugerir capacidades que la propia model card retira o deja en `pending`.
-- Licencia Apache 2.0 permite uso comercial del artefacto, pero el estado técnico del repositorio hace desaconsejable su uso en producción.
+
+- Estado experimental: la bake esta marcada como "OPEN" y varias filas del gate fallan (`stock-loader`, `forward-reads-circuit`) o estan pendientes (`base-identity`, `sha256-trace`, `leanify-trace`, `node-invariant`).
+- El `config.json` declara `Qwen3_5ForConditionalGeneration` mientras la receta usa `Qwen3_5ForCausalLM`; el modelo puede no cargar correctamente con el loader estandar.
+- No hay mapa de pesos que materialice el circuito holografico; las afirmaciones previas sobre circuitos SHA-256, QWork/1 y Leanify/1 en los pesos han sido retiradas por el autor.
+- La card advierte que "una card no hace una bake; el forward pass si", lo que subraya que las capacidades declaradas no estan verificadas.
+- Solo ingles declarado; sin datos de sesgos ni de riesgo de alucinacion especificos (heredados del modelo base, no documentados aqui).
+- Licencia apache-2.0 permisiva para uso comercial, pero el estado tecnico del checkpoint desaconseja cualquier despliegue en produccion.
+- No hay versiones cuantizadas (GGUF) en el repositorio; el despliegue en hardware de consumo requiere cuantizar manualmente.
+- Los enlaces de la model card apuntan a un sitio externo (fullstacc.fun) y a un repositorio de GitHub (staccDOTsol/TensorFold) sin relacion tecnica directa con el modelo; deben tratarse con cautela.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/staccs/lecore-qwen35-9b-assimilated
+
+- Modelo en Hugging Face: https://huggingface.co/staccs/lecore-qwen35-9b-assimilated
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
+- Repositorio TensorFold (PRs #4, #5, #6): https://github.com/staccDOTsol/TensorFold
+- Sitio externo mencionado en la card: https://fullstacc.fun
+- Resultados de busqueda web: los enlaces encontrados corresponden a un juego de cartas llamado STACCS (boardgamegeek.com, sticcy.cc, amazon.com/fr) y no guardan relacion con el modelo.

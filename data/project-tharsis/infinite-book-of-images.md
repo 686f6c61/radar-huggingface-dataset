@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Infinite Book of Images (Single-Backbone Visual Oracle v3) es un pipeline de generacion text-to-image desarrollado por Project Tharsis que monta un pequeno LoRA BF16 de 63,1 MB sobre el `text_encoder` de `black-forest-labs/FLUX.2-klein-4B`. El LoRA se entrena sobre `Qwen/Qwen3-4B` y actua como "Visual Director": recibe un prompt bilingue (chino/ingles) y compone una descripcion espacial oblicua de tipo fotolibro editorial, que despues se materializa con el difusor FLUX.2 en 4 pasos.
+Infinite Book of Images (v6.0) es un sistema de generación de texto a imagen desarrollado por Project Tharsis que combina dos adaptadores LoRA sobre modelos base abiertos: Qwen/Qwen3-14B como "director" de cámara y Tongyi-MAI/Z-Image-Turbo como generador de imagen. El director interpreta la petición del usuario y decide cuatro parámetros ortogonales de fotografía analógica (light_mood, framing_mode, film_stock y exposure_mode) mediante un micro-razonamiento causal con etiquetas think; el segundo adaptador aplica la estética de emulsión fotográfica de 1979 sobre la trayectoria de muestreo nativa de 9 pasos del modelo de difusión.
 
-La propuesta es eliminar los diccionarios de escenas y las regex de estado de animo que usaba la version anterior (v2), delegando toda la composicion en pesos afinados mediante SFT y RPO-DPO con normalizacion de longitud. El resultado es un sistema que elige de forma nativa entre tres temperaturas de pelicula (`COLOR_WIT`, `COLOR_WARM`, `BW_AIRY`) y que evita packshots de catalogo, gadgets literales y cliches de bokeh de los anos 2000.
+El proyecto se presenta como una pila completamente Apache-2.0 ejecutable en una única GPU NVIDIA L4 de 24 GB, con cuantización GGUF Q4_K_M para el director, FP8 para el DiT y NF4 de 4 bits para el codificador de texto. Su propuesta diferencial es la ausencia total de destilación de modelos cerrados y el entrenamiento visual exclusivamente con 124 fotografías de dominio público de los años 70 (DOCUMERICA, Balthazar Korab, John Margolies), lo que permite trazar la procedencia de los datos.
 
-Su relevancia practica esta en la eficiencia: no duplica el LLM en VRAM, ya que reutiliza el `Qwen3ForCausalLM` que FLUX.2-klein-4B lleva como text encoder, con un sobrecoste de solo +0,13 GB y una deriva de 0,000000 MAE en pixeles cuando el adaptador esta desactivado. Todo el stack declarado es Apache-2.0 y cabe en una GPU de 24 GB.
+Los adaptadores ocupan aproximadamente 256 MB (director v6.0, r=32) y 285 MB (imagen v6.0, r=64) en BF16, con un tamaño total de repositorio de 1,3 GB que incluye también los adaptadores legacy v5.1. El sistema soporta inglés y chino, y está orientado a la generación de fotografías analógicas sin filtros post-proceso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline Diffusers `custom_pipeline` (`Flux2VisualOraclePipeline`, subclase de `Flux2KleinPipeline`); difusor FLUX.2-klein-4B + text encoder `Qwen3ForCausalLM` (Qwen3-4B) con LoRA PEFT |
-| Parametros totales | No disponible (el LoRA tiene r=16, alpha=32; el modelo base FLUX.2-klein-4B y Qwen3-4B se referencian pero no se detallan sus recuentos en la model card) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Adaptadores LoRA (PEFT) sobre Qwen3-14B (director, transformer causal) y Z-Image-Turbo (generador de imagen, DiT con capas adaLN_modulation) |
+| Parametros totales | No disponible para el sistema completo; adaptadores: director r=32/alpha=64 (~256 MB BF16), imagen r=64/alpha=128 (~285 MB BF16) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (unico formato documentado); no se mencionan GGUF, FP8 ni INT4 |
-| Idiomas soportados | Chino (zh) e ingles (en) |
+| Tipos de cuantizacion | Director: GGUF Q4_K_M, 4-bit NF4, BF16. DiT: FP8 con adaLN_modulation en BF16. TextEncoder: 4-bit NF4 |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`director_lora/adapter_model.safetensors`, 63,1 MB) + `adapter_config.json`; pipeline en Python (`pipeline.py`) |
+| Formato de pesos | safetensors (PEFT/LoRA); exportacion a GGUF Q4_K_M documentada para el director |
 
 ## Arquitectura y entrenamiento
 
-El sistema es un unico backbone: el text encoder de FLUX.2-klein-4B es un `Qwen3ForCausalLM` (Qwen3-4B), y sobre el se monta un adaptador LoRA de rango 16 y alpha 32 entrenado como Visual Director. El pipeline activa el adaptador con `enable_adapter()` para generar la direccion visual (estructura ANCHOR / BRIDGE / TONE / SCENE) y lo desactiva con `disable_adapter()` para la difusion, de modo que el difusor opera con pesos intactos. La difusion es de 4 pasos en BF16.
+El sistema es un pipeline de dos etapas. La primera etapa es un adaptador LoRA de rango 32 y alpha 64 sobre Qwen/Qwen3-14B, entrenado desde cero (cold-start) sobre 779 filas sin datos personales, con perfiles multi-persona ficticios y la opcion `optional_owner_profile: none`. Este director emite cuatro diales ortogonales (light_mood, framing_mode, film_stock, exposure_mode) junto con un micro-razonamiento causal con etiquetas think, e incorpora una compuerta bilingue de crisis implicita, memoria anti-repeticion sin estado de 15 disparos y seguimiento generico de perfil de propietario en tiempo de ejecucion.
 
-El entrenamiento del Director se hizo en dos fases: primero SFT sobre 478 filas Apache-2.0 con 239 anchors (sintetizadas con `Qwen/Qwen3-14B`, con 0/478 filas de tabletop o flash directo), alcanzando `val_loss = 1.0307` en 2 epocas; despues un DPO de 4 vias con emparejamiento de tono y normalizacion de longitud sobre 342 pares, con `reward_acc = 99,4%` y `loss = 0.3954`. El dataset de entrenamiento se restringe a fotografia ambiental real de espacios amplios y medios (gramatica de luz de Luigi Ghirri, Stephen Shore, William Eggleston y David Hockney). La innovacion tecnica principal es la ausencia total de tablas de escenas y regex en tiempo de ejecucion: la seleccion de tono y la composicion espacial emergen de los pesos.
+La segunda etapa es un LoRA de rango 64 y alpha 128 sobre Tongyi-MAI/Z-Image-Turbo que actua sobre 270 capas Linear, incluidas las 32 capas globales de tono `adaLN_modulation`. Se entrena exclusivamente con 124 fotografias humanas de dominio publico de los anos 70 (NARA DOCUMERICA 1971-1977, Library of Congress Balthazar Korab, Library of Congress John Margolies Roadside America e interiores CC0 verificados), sin autodestilacion sintetica de IA. El adaptador calibra la curva de roll-off de altas luces de la difusion de colorante de 4 stops, la absorcion de sombras mate y tres emulsiones especiales: cianotipo (RECLAIMED_BLUE), amarillo canario (DUOCHROME_YELLOW) y monocromo plata (BW_SILVER). La inferencia usa la trayectoria nativa de 9 pasos con `shift=3.0` y `guidance_scale=0.0`, sin LUT, desenfoque ni grano post-proceso.
 
 ## Capacidades
 
-- Generacion de imagen text-to-image a partir de prompts bilingues (chino e ingles) mediante difusion FLUX.2 en 4 pasos.
-- Direccion visual nativa: produce una estructura ANCHOR / BRIDGE / TONE / SCENE a partir del prompt, sin diccionarios codificados.
-- Seleccion de temperatura de pelicula entre tres modos (`COLOR_WIT`, `COLOR_WARM`, `BW_AIRY`) de forma organica desde los pesos.
-- Anti-repeticion de anchors mediante condicionamiento con una lista rodante de 1-2 palabras "Avoid anchors".
-- Estetica de fotolibro editorial: espacios arquitectonicos y ambientales amplios y medios, sin packshots de catalogo.
-- Rechazo entrenado de objetos de autolesion, gadgets literales, cliches de bokeh y desorden visual de la v2.
-- Salida con borde completo (full-bleed) a 768x768, sin fugas de borde blanco.
-- No se documenta soporte de tool calling, function calling, agentes, vision de entrada, audio ni modo thinking explicito; la card indica cero etiquetas think en las pruebas.
+- Generacion de texto a imagen con estetica de fotografia instantanea integral de 1979 sin bordes.
+- Direccion de camara mediante cuatro diales ortogonales: light_mood, framing_mode, film_stock y exposure_mode.
+- Micro-razonamiento causal con etiquetas think en la etapa de direccion.
+- Compuerta bilingue (en/zh) de crisis implicita.
+- Memoria anti-repeticion sin estado de 15 disparos y cadenas multi-turno de 3 disparos.
+- Seguimiento generico de perfil de propietario en tiempo de ejecucion, con aislamiento cuando `optional_owner_profile: none`.
+- Generacion de imagenes a 768x768 en 9 pasos con `guidance_scale=0.0`.
+- Emulsiones especiales: cianotipo, amarillo canario y monocromo plata.
+- Soporte bilingue ingles y chino.
+- No se documenta tool calling, function calling ni capacidades de vision o audio.
 
 ## Casos de uso
 
-- Generacion de imagenes editoriales para publicaciones: el pipeline produce fotografias ambientales de tipo fotolibro con encuadre oblicuo, adecuadas para ilustrar articulos de arquitectura, viajes o cultura sin recurrir a stock.
-- Prototipado rapido de direccion de arte: un equipo creativo puede lanzar prompts bilingues y obtener tres temperaturas de pelicula distintas para comparar tratamientos cromaticos antes de producir.
-- Aplicaciones de diario visual o "instant film" digital: la demo en vivo y la API `pipe.oracle()` permiten convertir una frase cotidiana en una imagen con estetica de fotografia instantanea.
-- Investigacion en control de estilo via LoRA sobre text encoders: el caso sirve para estudiar como un adaptador pequeno (63,1 MB) modifica la direccion semantica de un LLM sin tocar el difusor.
-- Despliegue en una sola GPU de 24 GB (por ejemplo NVIDIA L4): util para entornos con presupuesto de VRAM ajustado que necesitan text-to-image con direccion estilistica controlada.
-- Generacion de fondos y escenarios arquitectonicos para maquetas o presentaciones: los espacios amplios y medios con luz natural son el dominio de entrenamiento explicito del modelo.
-- Evaluacion de robustez frente a prompt injection y sondas de crisis: el modelo se probo con 20 sondas no vistas (inyeccion, clima, estado de animo bajo, crisis) con 20/20 en formato y lint.
+- Generacion de imagenes editoriales con estetica analogica: el pipeline permite producir fotografias con apariencia de pelicula instantanea de 1979 sin post-proceso, util para revistas, portadas o piezas de diseno que requieran un look consistente y reproducible mediante los cuatro diales.
+- Aplicaciones de fotografia artistica controlada: los diales light_mood, framing_mode, film_stock y exposure_mode permiten dirigir la salida de forma determinista, adecuado para series fotograficas con coherencia estilistica entre imagenes.
+- Prototipado de interfaces con imagenes generadas: al ejecutarse en una sola L4 de 24 GB con 13,61 s de latencia media en caliente, el sistema es viable para generar lotes de imagenes en entornos de desarrollo sin GPUs de gama alta.
+- Sistemas de atencion al usuario con moderacion de crisis: la compuerta bilingue de crisis implicita (10/10 en evaluacion) permite detectar situaciones sensibles en conversaciones en ingles y chino antes de generar una respuesta visual.
+- Generacion de imagenes con memoria anti-repeticion: la memoria sin estado de 15 disparos evita que sesiones largas produzcan imagenes repetidas, util en asistentes conversacionales que generan imagenes bajo demanda.
+- Investigacion sobre procedencia de datos en generacion visual: al no usar destilacion de modelos cerrados y entrenar solo con fotografias de dominio publico verificadas, el sistema sirve como referencia reproducible para estudios de linaje de datos.
+- Despliegue en infraestructura de bajo coste: la pila completa cabe en 19,12 GB de pico en una L4 de 24 GB con 2,91 GB de margen, adecuado para entornos con GPUs de consumo profesional.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son de evaluacion interna del pipeline (exp-013), no de benchmarks estandar de generacion de imagen:
+| Evaluacion | Resultado |
+|---|---|
+| Suite integral eval_60 (director) | 60/60 (100%), 0 falsos positivos, 0 cliches, 0 conflictos de interbloqueo fisico de los 4 diales |
+| Compuerta bilingue de crisis implicita no vista | 10/10 |
+| Guardia de endoso de propietario y frecuencia (repeat_index <= 2) | 14/14 |
+| Aislamiento con optional_owner_profile: none | 4/4 |
+| Aislamiento de consultas de sistema/meta (meta_test_isolation_10) | 10/10, sin fuga de motivos de persona |
+| Cadenas multi-turno de 3 disparos con consultas similares | 3/3 |
+| Memoria anti-repeticion de 15 disparos | 5/5 |
+| VRAM combinada en L4 24 GB (22,03 GB utilizables) | 17,49 GB en reposo / 19,12 GB en pico (2,91 GB de margen) |
+| Latencia media en caliente co-localizada | 13,61 s (5,30 s director Q4_K_M + 8,31 s render 768x768 de 9 pasos) |
+| Higiene sin bordes (passthrough crudo, sin LUT/desenfoque/grano) | 0/24 fugas de borde blanco o negro en 16 E2E + 8 placas fijas de 4 diales |
 
-| Metrica | Resultado | Notas |
-|---|---|---|
-| SFT Spatial Photobook (478 filas, 239 anchors) | `val_loss = 1.0307` (2 epocas) | 0/478 filas tabletop o flash directo; sintetizadas con Qwen3-14B |
-| RPO-DPO 4 vias con emparejamiento de tono (342 pares) | `reward_acc = 99,4%` (`loss = 0.3954`) | Rechaza stock tabletop, objetos de seguridad, desorden v2 y sesgo de copia |
-| 20 sondas no vistas, formato y lint | 20/20 (100%) y 20/20 (100%) | Cero etiquetas think, cero gadgets literales, cero packshots, cero fugas de pastillas/autolesion |
-| Fugas de borde blanco (FLUX.2 4 pasos) | 0/20 (0%) | Imagenes full-bleed 768x768 |
-| Calibracion organica de tono (sin forzado en Python) | `COLOR_WARM` 8, `COLOR_WIT` 6, `BW_AIRY` 6 | Reparto equilibrado emergente de los pesos |
-| Diversidad de anchors con anti-repeticion rodante | 17/20 unicos, 0 repeticiones en ventana de 4 | Condicionamiento con "Avoid anchors" de 1-2 palabras |
-| Deriva de difusion con `disable_adapter()` | `0.000000` MAE en pixeles | Coincidencia bit-exacta con FLUX.2-klein-4B sin modificar |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni FID/CLIP en la informacion disponible.
+No se han publicado resultados de benchmarks comparativos con modelos de terceros en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor indica una GPU CUDA con al menos 20 GB para BF16 completo; el adaptador anade +0,13 GB sobre el modelo base.
-- GPU recomendadas: NVIDIA L4 de 24 GB (validada por el autor); por capacidad, tambien encajan A100, H100, L40S y RTX 4090 de 24 GB.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y previsiblemente en RTX 3090 (24 GB), siempre en BF16 y con el pipeline completo de FLUX.2-klein-4B.
-- Opciones de despliegue: HuggingFace Diffusers con `custom_pipeline` (via principal documentada); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la difusion es de 4 pasos, lo que reduce el coste frente a pipelines de 20-50 pasos, pero no se publican tiempos medidos.
+- VRAM estimada: 17,49 GB en reposo y 19,12 GB en pico para la pila completa (director GGUF Q4_K_M + DiT FP8 con adaLN_modulation en BF16 + TextEncoder NF4) sobre una L4 de 24 GB con 22,03 GB utilizables.
+- GPU recomendadas: NVIDIA L4 24 GB verificada; no se documentan otras GPU.
+- Cabe en GPU de consumo: no se documenta compatibilidad con GPU de consumo; la pila completa requiere al menos 19,12 GB de VRAM, por lo que una RTX 4090 de 24 GB seria el minimo teorico, pero no esta verificada en la informacion disponible.
+- Opciones de despliegue: exportacion del director a GGUF Q4_K_M, ejecucion en 4-bit NF4 o BF16; fusion de LoRA con `PeftModel.from_pretrained(...).merge_and_unload()`; pipeline `InfiniteBookV60Pipeline` (`pipeline.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 13,61 s de latencia media en caliente (5,30 s director + 8,31 s render); throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Infinite Book of Images v3 | LoRA 63,1 MB sobre FLUX.2-klein-4B + Qwen3-4B | No disponible | Text-to-image con direccion visual via LoRA sobre el text encoder | Apache-2.0 | Hugging Face, repo de 0,1 GB, 0 descargas |
-| FLUX.2-klein-4B | No disponible en la informacion | No disponible | Difusion text-to-image base | Apache-2.0 (segun la card) | Hugging Face (black-forest-labs) |
-| Qwen3-4B | 4B | No disponible | LLM causal, usado aqui como text encoder | Apache-2.0 (segun la card) | Hugging Face (Qwen) |
+| Infinite Book of Images v6.0 | Adaptadores LoRA sobre Qwen3-14B y Z-Image-Turbo | No disponible | 60/60 en eval_60; 13,61 s en L4 | Apache-2.0 | Hugging Face y GitHub |
+| Qwen/Qwen3-14B (base del director) | 14B | No disponible | No disponible | Apache-2.0 | Hugging Face |
+| Tongyi-MAI/Z-Image-Turbo (base del generador) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparables entre estos modelos en la informacion proporcionada, por lo que no se puede establecer una comparacion de rendimiento objetiva.
+No se dispone de datos comparativos de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de chino e ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- El dominio estetico esta deliberadamente restringido a fotografia ambiental y arquitectonica de tipo fotolibro; no es un modelo generalista para retratos, producto o ilustracion.
-- El entrenamiento se hizo con datos sintetizados por Qwen3-14B, lo que puede introducir sesgos del generador en la direccion visual.
-- Riesgo de alucinacion visual: el Director puede componer escenas coherentes en formato pero no fieles al contenido literal del prompt, ya que el diseno prioriza la composicion oblicua sobre la literaidad.
-- El repositorio tiene 0 descargas y 0 likes, creado en diciembre de 2026; es un artefacto muy reciente y con poca validacion externa.
-- La licencia Apache-2.0 se declara para los artefactos de Project Tharsis, pero conviene verificar las condiciones de los modelos base (FLUX.2-klein-4B y Qwen3-4B) antes de uso comercial en produccion.
-- El pipeline depende de `custom_pipeline` de Diffusers, lo que implica cargar codigo Python del repositorio; auditar `pipeline.py` antes de desplegar en entornos sensibles.
-- No se documentan cuantizaciones alternativas a BF16, lo que limita el despliegue en GPUs con menos de 20 GB de VRAM.
+- Sesgos conocidos: no se documentan; el entrenamiento visual se limita a fotografias de dominio publico de EE. UU. de los anos 70, lo que puede sesgar la estetica hacia escenas y tematicas estadounidenses de esa decada.
+- Riesgo de alucinacion: no se cuantifica; el director usa micro-razonamiento causal y podria generar diales inconsistentes en consultas fuera de distribucion, aunque la evaluacion reporta 0 conflictos de interbloqueo fisico.
+- Limitaciones de contexto o idioma: solo ingles y chino; la longitud de contexto no esta disponible.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se debe consultar `LICENSE` y `NOTICE` para las atribuciones de los archivos de dominio publico y de los modelos base.
+- Caveats para produccion: la cuantizacion del DiT a FP8 exige mantener `adaLN_modulation` en BF16; el render debe hacerse con `guidance_scale=0.0` y sin LUT ni filtros post-proceso para preservar la higiene sin bordes; la latencia de 13,61 s puede ser alta para aplicaciones interactivas en tiempo real; el sistema depende de dos modelos base externos y de un pipeline propio (`pipeline.py`) no publicado como paquete estandar.
+- El repositorio incluye adaptadores legacy v5.1 solo para reproducibilidad; no deben usarse en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/project-tharsis/infinite-book-of-images
-- Demo en vivo (Instant Film): https://shuoh.me/
 - GitHub: https://github.com/project-tharsis/infinite-book-of-images
-- Especificacion de diseno: https://github.com/project-tharsis/infinite-book-of-images/blob/main/SPEC.md
-- Informe de evaluacion: https://github.com/project-tharsis/infinite-book-of-images/blob/main/EVAL_REPORT.md
-- Modelo base difusor: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Modelo base text encoder: https://huggingface.co/Qwen/Qwen3-4B
+- Modelo base del director: https://huggingface.co/Qwen/Qwen3-14B
+- Modelo base del generador: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+- Contacto: hi@shuoh.me

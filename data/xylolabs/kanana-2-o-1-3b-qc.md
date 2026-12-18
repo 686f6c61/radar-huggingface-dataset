@@ -2,101 +2,104 @@
 
 ## Resumen
 
-kanana-2-o-1.3b-QC es un paquete de inferencia precompilado para el NPU Qualcomm Hexagon HTP v68 del modelo omnimodal kakaocorp/kanana-2-o-1.3b (1.3B parametros, 32 capas, contexto de 1024 tokens). Lo publica Xylolabs, que ha cuantizado y compilado los binarios de contexto QNN y ha incluido runners en Python puro (NumPy, Pillow, soundfile y ONNX Runtime QNN) para ejecutar texto, vision y audio sin PyTorch en placas con SoC Qualcomm.
+kanana-2-o-1.3b-QC es una distribucion cuantizada del modelo multimodal kakaocorp/kanana-2-o-1.3b, publicada por Xylolabs, que empaqueta el modelo base en binarios de contexto QNN para ejecutarse sobre la NPU Hexagon de Qualcomm. El paquete incluye tres componentes separados: un text decoder en W4A16 con KV en UINT8 y longitud de contexto de 1024, una torre de vision de 384x384 en W8A16 y una torre de audio en W8A16. El modelo base es un modelo omni (texto, imagen y audio) de 1,3 mil millones de parametros con soporte de coreano e ingles.
 
-El modelo base es un transformer omnimodal con torre de vision (98.7M parametros, entrada 384x384 que se proyecta a 144 tokens con M-RoPE 3D entrelazado), torre de audio (122M parametros, 128 bins log-mel, ventanas de 5.12 s que se proyectan a 64 tokens) y decodificador de texto de 32 capas. La cuantizacion emplea W4A16 en las proyecciones lineales, cache KV en UINT8 y cabeza LM en W8A16, con todas las modalidades ejecutandose al 100 % en el NPU (sin fallback a CPU).
+La relevancia de esta ficha es practica: no es un modelo nuevo, sino una ruta de despliegue en hardware movil y de borde con aceleracion NPU, orientada a dispositivos Qualcomm como la plataforma QCS6490 DragonWing (Hexagon HTP v68). Para desarrolladores que necesitan inferencia local de bajo consumo en coreano e ingles con entrada de imagen y audio, el paquete ofrece artefactos listos para `onnxruntime-qnn` con mediciones de latencia y paridad numerica frente al modelo original.
 
-Es relevante porque demuestra inferencia omnimodal completamente en dispositivo (edge) sobre hardware Qualcomm de gama media, con cifras medidas en placa real (QCS6490 DragonWing): 130.54 tokens/s en prefill y 6.95 tokens/s en decodificacion para el decodificador de texto, y una fidelidad prácticamente idéntica al modelo BF16 de referencia en coreano e inglés.
+El repositorio ocupa 1,9 GB y se distribuye bajo la Kanana Open License Agreement del modelo base, por lo que las condiciones de uso comercial dependen de esa licencia y no de una licencia permisiva estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer omnimodal (decodificador de texto de 32 capas + torre de vision + torre de audio), compilado a binarios de contexto QNN para Hexagon HTP v68 |
-| Parametros totales | 1.29B en el decodificador de texto, 98.7M en la torre de vision, 122M en la torre de audio |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens (ctx_len=1024) |
-| Tipos de cuantizacion | W4A16 (INT4 per-channel simetrico con activaciones UINT16) en proyecciones lineales; W8A16 en cabeza LM, torre de vision y torre de audio; cache KV en UINT8; embeddings en FP16 mapeados en memoria |
-| Idiomas soportados | Coreano (ko) e ingles (en) |
-| Licencia | Kanana Open License (license: other, license_name: kanana-open-license) |
-| Formato de pesos | Binarios de contexto QNN para Hexagon HTP v68 (shards de 8 capas), ONNX wrappers, `embed_tokens.fp16.npy`, `rope_tables.npz`, `mel_filters_128.npy`; tokenizer y config de Hugging Face |
+| Arquitectura | no disponible en detalle (modelo multimodal omni con text decoder, vision tower y audio tower; el paquete usa ONNX Runtime con backend QNN) |
+| Parametros totales | 1,3 mil millones (segun el nombre del modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 1024 tokens (`ctx_len=1024` en el text decoder) |
+| Tipos de cuantizacion | W4A16 para el text decoder con KV en UINT8; W8A16 para las torres de vision y audio |
+| Idiomas soportados | coreano (ko) e ingles (en) |
+| Licencia | kanana-open-license (Kanana Open License Agreement, heredada de kakaocorp/kanana-2-o-1.3b) |
+| Formato de pesos | binarios de contexto QNN (Qualcomm Hexagon NPU) para onnxruntime-qnn; no se distribuyen safetensors ni GGUF en este repo |
+| Tamano del repo | 1,9 GB |
+| Resolucion de vision | 384x384 |
+| Backend de ejecucion | onnxruntime + onnxruntime-qnn |
+| Modelo base | kakaocorp/kanana-2-o-1.3b (commit 5112669c1f03) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base kakaocorp/kanana-2-o-1.3b es un transformer omnimodal de 1.3B parametros con decodificador de texto de 32 capas y dos torres perceptuales: vision (98.7M, entrada 384x384, 144 tokens con M-RoPE 3D entrelazado) y audio (122M, 128 bins log-mel, ventana de 5.12 s, 64 tokens). El paquete QC divide el decodificador de texto en cuatro shards de 8 capas compilados para `AR=64` (prefill) y `AR=1` (decodificacion), con `soc_model=93`, `htp_arch=68` y `vtcm_mb=2`.
+El paquete no aporta informacion sobre el entrenamiento del modelo base: no se detallan el numero de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO. Lo que si se documenta es la arquitectura de despliegue: el modelo se divide en tres subgrafos ONNX compilados como binarios de contexto QNN, uno por modalidad. El text decoder opera en W4A16 con cache KV cuantizada a UINT8 y una ventana fija de 1024 tokens; las torres de vision y audio se mantienen en W8A16, lo que preserva mayor precision en los encoders perceptivos donde la cuantizacion agresiva suele degradar mas la calidad.
 
-Los detalles de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada. La innovacion tecnica destacable del paquete QC es la ejecucion 100 % en NPU con `session.disable_cpu_ep_fallback=1`, cuantizacion mixta W4A16/W8A16 con cache KV en UINT8, y runners autocontenidos sin dependencia de PyTorch en placa. Los binarios ocupan 740 MB (AR=1 + cabeza) y 605 MB (AR=64) para texto, 129.2 MB para vision y 121.8 MB para audio.
+La innovacion tecnica del paquete es la especializacion para la NPU Hexagon: los binarios estan compilados para el HTP v68 en modo `burst`, con el objetivo de maximizar el rendimiento en el acelerador neural en lugar de ejecutar en CPU o GPU. El repositorio incluye un script de inferencia (`run_kanana_omni.py`) que orquesta la carga de los tres componentes y la generacion, y el modelo base dispone de codigo personalizado (`custom_code`) en su definicion original.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en coreano e ingles con contexto de 1024 tokens.
-- Comprension de imagenes (image-text-to-text) con entrada de 384x384 proyectada a 144 tokens mediante M-RoPE 3D entrelazado.
-- Comprension de audio (speech-to-text) con ventanas de hasta 5.12 s a 16 kHz mono, 128 bins log-mel y 64 tokens de salida.
-- Razonamiento multimodal combinando texto, imagen y audio en una misma conversacion.
-- Modo conversacional multi-turno (pipeline image-text-to-text, tag conversational).
-- Inferencia completamente en dispositivo sobre NPU Qualcomm Hexagon HTP v68, sin fallback a CPU.
-- No se mencionan tool calling, function calling ni capacidades de agentes en la informacion disponible.
+- Generacion de texto conversacional en coreano e ingles.
+- Comprension de imagen: el pipeline declarado es `image-text-to-text`, con torre de vision a 384x384.
+- Comprension de audio: el paquete incluye una torre de audio W8A16, por lo que el modelo base es omni (texto, imagen y audio).
+- Razonamiento multimodal de un solo turno o multi-turno dentro de la ventana de 1024 tokens.
+- Ejecucion en NPU Qualcomm Hexagon mediante `onnxruntime-qnn`, sin necesidad de GPU dedicada.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento extendido en la informacion disponible.
+- No se documenta capacidad de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes de voz en dispositivo: el modelo procesa audio de hasta 5.12 s (16 kHz mono) y responde en texto con 63.9 ms de latencia mediana en el codificador de audio, adecuado para interfaces conversacionales en placas Qualcomm sin conexion a la nube.
-- Descripcion de imagenes en camaras o dispositivos IoT: la torre de vision acepta 384x384 y produce 144 tokens en 748.3 ms, permitiendo generar descripciones o responder preguntas sobre capturas en el propio dispositivo.
-- Traduccion y asistencia coreano-ingles: el modelo base soporta ambos idiomas y el paquete QC mantiene coincidencia exacta en decodificacion greedy frente a PyTorch BF16 en coreano e ingles, lo que lo hace apto para tareas linguisticas en produccion.
-- Aplicaciones de accesibilidad: lectura de documentos o pantallas (imagen) y transcripcion de voz (audio) combinadas con generacion de texto, todo en un SoC de gama media con 12 GB de RAM.
-- Prototipado de IA en el borde (edge AI): los runners `run_qnn_llm.py` y `run_kanana_omni.py` permiten validar pipelines omnimodales en placas como Radxa Dragon Q6A con Ubuntu 24.04 y `/dev/fastrpc-cdsp` habilitado.
-- Evaluacion de cuantizacion y compilacion QNN: el paquete incluye manifiesto con digests SHA-256 y benchmarks por modalidad, util para comparar precision y latencia entre configuraciones de NPU.
-- Benchmarking de NPU: el script `--bench` mide throughput pp128/tg32 y permite comparar el rendimiento entre distintos SoC Qualcomm con HTP v68.
+- Asistentes de voz o audio en dispositivos de borde: la torre de audio W8A16 (121,8 MB, 63,9 ms en QCS6490) permite transcribir o interpretar audio localmente y pasar el resultado al text decoder sin salir del dispositivo, util en entornos sin conectividad o con requisitos de privacidad.
+- Descripcion de imagenes en aplicaciones moviles: con el pipeline image-text-to-text y la torre de vision a 384x384 (129,2 MB, 748,3 ms), el modelo puede generar descripciones o respuestas sobre fotos capturadas por la camara del dispositivo, por ejemplo para accesibilidad o etiquetado rapido.
+- Asistente conversacional coreano-ingles en hardware embebido: la ventana de 1024 tokens es suficiente para dialogos cortos de atencion al cliente o comandos por voz en coreano e ingles, con la ventaja de ejecutarse en NPU de bajo consumo.
+- Clasificacion y extraccion de informacion sobre documentos escaneados: la combinacion de vision y texto permite leer una imagen de un formulario o recibo y devolver campos estructurados en texto, dentro de los 1024 tokens de contexto.
+- Automatizacion de terminales industriales o IoT con Qualcomm: el paquete QNN encaja en equipos con SoC QCS6490 o similares, donde no hay GPU pero si NPU Hexagon, para tareas de inspeccion visual o resumen de lecturas de sensores.
+- Prototipado de pipelines multimodales en local: el script `run_kanana_omni.py` y las dependencias minimas (`onnxruntime`, `onnxruntime-qnn`, `tokenizers`, `pillow`, `soundfile`) permiten validar un flujo imagen/audio-texto en un portatil o placa de desarrollo antes de portarlo a produccion.
+- Evaluacion de cuantizacion para investigacion: los datos de paridad (coseno 0,9860 en vision, 0,9907 en audio, paridad exacta KO/EN en texto) sirven como referencia para estudiar el impacto de W4A16 y W8A16 en modelos omni pequenos.
 
 ## Benchmarks y rendimiento
 
-Mediciones en QCS6490 DragonWing (Radxa Dragon Q6A, Hexagon HTP v68, 12 GB RAM, Radxa OS R2, kernel `6.18.2-3-qcom`), modo QNN `burst`, sin fallback a CPU:
+Mediciones publicadas por el autor en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`):
 
-| Componente | Precision | Tamano binario | Latencia / throughput | Paridad vs referencia | RSS / Temp |
+| Componente | Hardware | Precision | Binario | Velocidad / latencia | Paridad |
 |---|---|---|---|---|---|
-| Decodificador de texto (1.29B, 32L, ctx=1024) | W4A16 + KV UINT8 + cabeza W8 | 740 MB (AR=1) / 605 MB (AR=64) | pp128: 130.54 tok/s (980.5 ms); tg32: 6.95 tok/s (143.9 ms/token) | Coincidencia greedy exacta en coreano e ingles vs PyTorch BF16 | 230 MB / 50.8 °C |
-| Torre de vision (98.7M, 384x384) | W8A16 per-channel | 129.2 MB | 748.3 ms mediana (747.9 ms min) | 0.9860 coseno vs FP32 (0.9906 vs QDQ) | 79 MB / 48.9 °C |
-| Torre de audio (122M, 5.12 s) | W8A16 per-channel | 121.8 MB | 63.9 ms mediana (62.8 ms min, RTF 0.0125) | 0.9907 coseno vs FP32 (0.9912 vs QDQ) | 73 MB / 48.9 °C |
+| Text decoder | QCS6490 DragonWing | W4A16 + UINT8 KV | 740 MB (AR=1) | pp128 130,54 / tg32 6,95 | exacta KO/EN |
+| Vision tower | QCS6490 DragonWing | W8A16 | 129,2 MB | 748,3 ms | 0,9860 cos |
+| Audio tower | QCS6490 DragonWing | W8A16 | 121,8 MB | 63,9 ms | 0,9907 cos |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las cifras anteriores miden rendimiento y fidelidad numerica de la cuantizacion, no calidad de tarea.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el paquete completo ocupa 1.9 GB en disco; en ejecucion el decodificador de texto consume 230 MB de RSS, la torre de vision 79 MB y la de audio 73 MB. El dispositivo de referencia tiene 12 GB de RAM.
-- GPU/NPU recomendados: Qualcomm Hexagon HTP v68 (QCS6490 DragonWing, Radxa Dragon Q6A). Los binarios estan compilados para `soc_model=93`, `htp_arch=68`, `vtcm_mb=2`.
-- No cabe en GPU consumer convencional: los binarios son especificos de QNN/HTP v68 y no son ejecutables en CUDA, ROCm ni Metal.
-- Despliegue: ONNX Runtime QNN (`onnxruntime==1.27.0`, `onnxruntime-qnn==2.9.0`) sobre Linux con `/dev/fastrpc-cdsp` habilitado. Requiere Python con NumPy, Pillow, soundfile, tokenizers y huggingface-hub; no requiere PyTorch en placa.
-- Latencia y throughput estimados: 130.54 tok/s en prefill (pp128) y 6.95 tok/s en decodificacion (tg32) para texto; 748.3 ms por imagen 384x384; 63.9 ms por ventana de audio de 5.12 s.
-- No se mencionan opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible.
+- VRAM/RAM: el text decoder ocupa 740 MB, la torre de vision 129,2 MB y la torre de audio 121,8 MB; el repo completo son 1,9 GB. No se indica huella de memoria en ejecucion mas alla del tamano de los binarios.
+- GPU recomendadas: no aplica; el paquete esta compilado para NPU Qualcomm Hexagon (HTP v68). No se documenta ejecucion en GPU NVIDIA o AMD.
+- Compatibilidad consumer: no esta pensado para GPU de consumo; el objetivo son SoC Qualcomm con Hexagon, como QCS6490 DragonWing.
+- Opciones de despliegue: `onnxruntime` con el proveedor `onnxruntime-qnn`; el script incluido `run_kanana_omni.py` gestiona la inferencia. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para estos binarios.
+- Latencia y throughput: en QCS6490, pp128 de 130,54 y tg32 de 6,95 para el text decoder (unidades segun la model card, sin aclarar si son tokens/s o tiempo); vision 748,3 ms; audio 63,9 ms.
+- Dependencias: `onnxruntime`, `onnxruntime-qnn`, `numpy`, `tokenizers`, `pillow`, `soundfile`, `huggingface-hub`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidades | Formato / backend | Licencia |
 |---|---|---|---|---|---|
-| kanana-2-o-1.3b-QC (Xylolabs) | 1.29B texto + 98.7M vision + 122M audio | 1024 | Texto, imagen, audio | Kanana Open License | Hugging Face, binarios QNN para HTP v68 |
-| kakaocorp/kanana-2-o-1.3b (base) | 1.3B | no disponible en la informacion | Texto, imagen, audio | Kanana Open License | Hugging Face |
-| Alternativas de 1-2B en NPU Qualcomm | no disponible | no disponible | no disponible | no disponible | no disponible |
+| kanana-2-o-1.3b-QC (este) | 1,3B | 1024 | texto, imagen, audio | QNN / onnxruntime-qnn (NPU Hexagon) | kanana-open-license |
+| kakaocorp/kanana-2-o-1.3b (base) | 1,3B | no disponible en la informacion | texto, imagen, audio | pesos originales (custom_code) | kanana-open-license |
+| Alternativas de ~1-3B omni en NPU | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada; la comparativa con alternativas de la misma categoria queda como no disponible.
+No se dispone de datos de modelos comparables en la informacion proporcionada; la comparativa relevante es frente al modelo base, del que este paquete es una version cuantizada para NPU con perdida de contexto (1024 tokens) y cuantizacion W4A16/W8A16.
 
 ## Limitaciones y advertencias
 
-- Solo soporta coreano e ingles; no hay datos de otros idiomas.
-- Contexto limitado a 1024 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Ventana de audio maxima de 5.12 s por segmento; audios mas largos requieren troceado.
-- Resolucion de imagen fija en 384x384 con 144 tokens de salida.
-- Riesgo de alucinacion inherente a modelos de 1.3B; no se han publicado evaluaciones de fidelidad factual.
-- Sesgos conocidos no documentados en la informacion disponible.
-- Licencia Kanana Open License: es necesario revisar los terminos del archivo LICENSE antes de uso comercial; no es una licencia permisiva estandar.
-- Los binarios estan compilados exclusivamente para Qualcomm Hexagon HTP v68; no son portables a otras plataformas sin recompilacion.
-- Dependencia de versiones concretas de ONNX Runtime QNN (1.27.0 / 2.9.0) y de `/dev/fastrpc-cdsp`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
-- El paquete no incluye soporte de tool calling ni agentes segun la informacion disponible.
+- La ventana de contexto esta fijada en 1024 tokens, muy por debajo de modelos contemporaneos; los dialogos largos o documentos extensos no caben y requieren truncado o troceado.
+- La cuantizacion W4A16 del text decoder introduce perdida de precision; el autor reporta paridad exacta en KO/EN, pero no se han publicado evaluaciones de calidad de tarea tras cuantizar.
+- Solo se soportan coreano e ingles; no hay soporte documentado de castellano.
+- La licencia es la Kanana Open License Agreement, no una licencia permisiva estandar; hay que revisar sus terminos antes de uso comercial y cumplir el NOTICE.
+- El paquete esta compilado para Hexagon HTP v68 (QCS6490 DragonWing); no hay garantia de funcionamiento en otras versiones de HTP ni en CPU/GPU sin recompilacion.
+- No se documenta soporte de tool calling, agentes ni modo de razonamiento, lo que limita su uso en pipelines automatizados complejos.
+- Riesgo de alucinacion inherente a un modelo de 1,3B; no hay datos de evaluacion de fiabilidad en la informacion disponible.
+- Proyecto comunitario independiente: no esta afiliado ni respaldado por Qualcomm; Qualcomm, Dragonwing y Hexagon son marcas de Qualcomm Incorporated.
+- El repositorio tiene 65 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es practicamente inexistente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-QC
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-o-1.3b
-- Benchmarks del paquete: BENCHMARKS.md (en el repositorio de Hugging Face)
-- Manifiesto: MANIFEST (en el repositorio de Hugging Face)
-- Datos cross-NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio de herramientas de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Commit del modelo base referenciado: https://huggingface.co/kakaocorp/kanana-2-o-1.3b/tree/5112669c1f031c13c2e648c23fdaaa6e33ad88e3
+- Benchmarks detallados: BENCHMARKS.md (en el repositorio de Hugging Face)
+- Licencia: LICENSE (Kanana Open License Agreement, en el repositorio)
+- Aviso de marcas: NOTICE (en el repositorio)
+- Repositorio de assets del autor: https://github.com/XylolabsInc/tensix-bfp-gptq

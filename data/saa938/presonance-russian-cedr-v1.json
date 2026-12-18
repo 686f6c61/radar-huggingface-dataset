@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "saa938/presonance-russian-cedr-v1",
+  "slug": "saa938-presonance-russian-cedr-v1",
+  "author": "saa938",
+  "url": "https://huggingface.co/saa938/presonance-russian-cedr-v1",
+  "created_at": "2026-12-17T20:57:38.000Z",
+  "updated_at": "2026-12-17T21:00:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "sentence-transformers",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "bert",
+    "emotion-recognition",
+    "multilabel-classification",
+    "ru",
+    "dataset:mteb/CEDRClassification",
+    "base_model:sergeyzh/BERTA",
+    "base_model:finetune:sergeyzh/BERTA",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 128345088,
+  "parameters_human": "128.3M",
+  "storage_bytes": 513418260,
+  "storage_human": "513 MB",
+  "context_length": null,
+  "base_model": "sergeyzh/BERTA",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

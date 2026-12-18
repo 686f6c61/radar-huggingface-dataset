@@ -2,78 +2,93 @@
 
 ## Resumen
 
-El modelo `329H/pi-fpl` es un repositorio publicado en Hugging Face por el usuario 329H bajo licencia Apache 2.0. La model card asociada es prácticamente vacía: únicamente declara la licencia, sin aportar información sobre arquitectura, tamaño, datos de entrenamiento, idiomas ni capacidades. El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) en el momento de la consulta, y la fecha de creación y actualización coincide (7 de diciembre de 2026), lo que sugiere un artefacto recién subido o de carácter experimental.
+πFPL (pi-fpl) es un checkpoint de política robótica de tipo vision-language-action (VLA) publicado por el usuario 329H en Hugging Face. Se trata del checkpoint final con media móvil exponencial (EMA) utilizado como profesor (teacher) para el modelo πLAD. La política acepta una tarea y objetivos numéricos de recompensa para velocidad, aceleración y altura de transporte, lo que permite controlar el comportamiento del robot a partir de consignas cuantitativas o de lenguaje natural.
 
-No es posible determinar qué problema resuelve ni por qué sería relevante, ya que no hay documentación técnica ni artefactos de pesos descritos. El identificador "pi-fpl" no se corresponde con ninguna familia de modelos conocida, y el autor no tiene presencia documentada en el ecosistema open source. A efectos prácticos, esta ficha debe tratarse como una evaluación de un repositorio sin información verificable: cualquier dato no declarado se marca explícitamente como "no disponible".
+El modelo no es un LLM generativo al uso, sino una política de control construida sobre la base π₀.₅ de Physical Intelligence (OpenPI). El repositorio incluye los pesos entrenables nativos (adaptadores LoRA y módulos de proyección entrenados), un fichero de configuración de política (`fpl_policy.json`) y las estadísticas de normalización del entrenamiento (`fpl_train_stats.json`). El tamaño total del repositorio es de 14,6 GB, de los cuales la mayor parte corresponde a la conversión opcional a FP32 de la base π₀.₅ (14,47 GB).
 
-La ausencia de pipeline declarado, de idiomas y de cualquier descripción funcional impide clasificar el modelo por tarea (texto, visión, audio, etc.). Se recomienda precaución antes de cualquier uso en producción hasta que el autor publique documentación o artefactos verificables.
+Su relevancia radica en que demuestra un enfoque de alineación de preferencias aplicado a robótica: en lugar de ajustar la política con recompensas escalares clásicas, se condiciona la política a objetivos numéricos por eje (velocidad, aceleración, altura), obteniendo una satisfacción de preferencia media de 58,30/100 frente a 14,21/100 con instrucciones directas en inglés sobre un panel de 260 casos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Vision-language-action (VLA) basada en π₀.₅ de Physical Intelligence (OpenPI) con adaptadores LoRA y módulos de proyección entrenados |
+| Parametros totales | No disponible (el repo pesa 14,6 GB; la base π₀.₅ en FP32 ocupa 14,47 GB) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; la base se distribuye en FP32) |
+| Idiomas soportados | No disponible (la política acepta instrucciones en inglés según la model card) |
+| Licencia | Apache 2.0 (con términos de Gemma aplicables a la base PaliGemma) |
+| Formato de pesos | safetensors (`trainable_weights.safetensors`) más JSON de configuración y estadísticas |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura híbrida con capas de estado (SSM) o cualquier otra variante. Tampoco hay datos sobre el número de parámetros, la longitud de contexto nativa ni la tokenizador empleado.
+La política se construye sobre la base π₀.₅ de Physical Intelligence, distribuida originalmente en `gs://openpi-assets/checkpoints/pi05_base` y convertida aquí a FP32 (14,47 GB). El checkpoint liberado contiene únicamente los pesos entrenables nativos: adaptadores LoRA y módulos de proyección entrenados, junto con `fpl_policy.json` (configuración de la política) y `fpl_train_stats.json` (estadísticas de normalización del entrenamiento). El cargador requiere además la base π₀.₅ convertida en `/data/pi05_base` (SHA-256 `af249ac2ce5dbe4da3a21e25ed1d3b12ca6d65968351bf8ab9b347d882e79f97`) y el tokenizador PaliGemma en `/data/tokenizers/paligemma-3b-pt-224`.
 
-Respecto al entrenamiento, no se declara el volumen de tokens, la composición del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. La única etiqueta técnica presente en los metadatos es `region:us`, que indica la región de almacenamiento del repositorio y no aporta información sobre el modelo. Cualquier afirmación sobre el proceso de entrenamiento sería especulativa y, por tanto, se omite.
+El entrenamiento sigue un esquema de alineación de preferencias con objetivos numéricos por eje (FPL, presumiblemente "preference learning" con objetivos numéricos). La política acepta una tarea y objetivos numéricos de recompensa para velocidad, aceleración y altura de transporte. Tanto la línea base de objetivos numéricos como la de inglés directo utilizaron exactamente estos pesos. No se dispone de información sobre el número de tokens, la composición del dataset de entrenamiento ni sobre el uso de RLHF o DPO en el sentido habitual de LLMs.
 
 ## Capacidades
 
-- No se declara ninguna capacidad en la model card: no hay mención a generación de texto, razonamiento, código, matemáticas, visión o audio.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No se especifican capacidades multilingües ni idiomas cubiertos.
-- No se documenta ningún modo especial (thinking mode, visión, audio u otros).
-- La ausencia de pipeline declarado impide asignar una tarea canónica (text-generation, image-text-to-text, etc.).
+- Control robótico guiado por lenguaje: acepta una descripción de tarea en inglés y objetivos numéricos de recompensa.
+- Condicionamiento numérico por eje: velocidad, aceleración y altura de transporte como objetivos cuantitativos (perfiles `fpl-numeric` y `fpl-english`).
+- Perfil `fpl-numeric`: objetivos numéricos P5/P95 por eje, con satisfacción de preferencia media de 58,30/100 en el panel de 260 casos de chocolate-pudding.
+- Perfil `fpl-english`: instrucciones directas en inglés, con satisfacción de preferencia media de 14,21/100 en el mismo panel.
+- Integración con el entorno OpenPI: carga mediante `load_policy`, `make_preprocessor` y `make_postprocessor` del proyecto 329H.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
+- No se documentan capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin información sobre las capacidades del modelo. Los siguientes escenarios quedan condicionados a que el autor publique documentación verificable; en su estado actual no se recomienda su uso en ninguno de ellos:
-
-- Evaluación exploratoria en laboratorio: solo tendría sentido si el repositorio contiene pesos descargables y una arquitectura identificable, algo que no consta.
-- Integración en pipelines de generación de texto: no se puede confirmar que el modelo genere texto ni con qué calidad.
-- Atención al cliente automatizada: requiere contexto largo y multilingüismo documentados, ausentes en la ficha.
-- Generación de código en producción: requiere soporte de tool calling y benchmarks de código, no disponibles.
-- Razonamiento matemático o agentes multi-paso: sin datos de entrenamiento ni evaluaciones, no es viable.
-- Despliegue en edge o consumer GPU: se desconoce el tamaño del modelo y, por tanto, los requisitos de memoria.
+- Manipulación robótica con control de velocidad y aceleración: la política permite fijar objetivos numéricos por eje (P5/P95) para ajustar el perfil dinámico de una tarea de transporte, algo útil en entornos donde los límites de seguridad imponen aceleraciones máximas.
+- Transporte de objetos con altura controlada: los objetivos de altura de transporte permiten adaptar la trayectoria a la altura de estanterías, mesas o cintas transportadoras sin reentrenar la política.
+- Evaluación de alineación de preferencias en robótica: el checkpoint sirve como profesor para πLAD y como referencia para comparar métodos de condicionamiento (numérico frente a lenguaje directo) sobre el mismo panel de 260 casos.
+- Investigación en VLA sobre OpenPI: al compartir la base π₀.₅ con πLAD, permite reproducir experimentos de destilación o ajuste fino con adaptadores LoRA sobre una base común.
+- Benchmarking de políticas condicionadas por recompensa: el panel de chocolate-pudding con satisfacción discreta media de 58,30/100 frente a 14,21/100 constituye una referencia cuantitativa para comparar nuevas variantes.
+- Integración en pipelines de simulación LIBERO: las etiquetas del repositorio incluyen `libero`, lo que sugiere evaluación en el benchmark LIBERO de manipulación robótica, aunque no se detallan resultados por tarea.
+- Control de robots en entornos de laboratorio con GPU: el despliegue requiere CUDA y la base π₀.₅ montada en `/data/pi05_base`, por lo que encaja en estaciones de trabajo con GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Satisfaccion de preferencia media (panel chocolate-pudding, 260 casos, perfil `fpl-numeric`) | 58,30/100 |
+| Satisfaccion de preferencia media (panel chocolate-pudding, 260 casos, perfil `fpl-english`) | 14,21/100 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los datos anteriores son métricas de satisfacción de preferencia específicas del panel de evaluación del proyecto, no benchmarks estándar de LLM.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta que existan pesos en formatos compatibles como safetensors o GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. La base π₀.₅ en FP32 ocupa 14,47 GB, por lo que se requiere al menos esa cantidad de VRAM más el overhead de los adaptadores LoRA y del tokenizador; en la práctica, una GPU con 24 GB o más es el mínimo razonable.
+- GPU recomendadas: no disponibles en la documentación. Por el tamaño de la base (14,47 GB en FP32) y el uso de CUDA (`device="cuda"`), se necesitan GPU de gama alta con al menos 24 GB (A100, H100, RTX 4090 o similares).
+- Cabe en GPU de consumo: previsiblemente en RTX 4090 (24 GB) con la base en FP32, aunque no se documenta soporte de cuantización ni requisitos exactos.
+- Opciones de despliegue: el cargador nativo del proyecto 329H (`src.fpl_model.policy.load_policy`) sobre CUDA; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un LLM generativo estándar.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables sin conocer la categoría, el tamaño ni la tarea del modelo `329H/pi-fpl`. La comparación con alternativas de la misma familia o tamaño requeriría, como mínimo, el número de parámetros y la arquitectura, datos que no se han publicado.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| πFPL (329H/pi-fpl) | VLA sobre π₀.₅ | No disponible (base 14,47 GB FP32) | No disponible | 58,30/100 en panel chocolate-pudding (perfil numérico) | Apache 2.0 | Hugging Face, requiere base π₀.₅ y tokenizador PaliGemma |
+| π₀.₅ base (Physical Intelligence) | VLA | No disponible (14,47 GB FP32) | No disponible | No disponible | No disponible en la información proporcionada | `gs://openpi-assets/checkpoints/pi05_base` y OpenPI |
+| πLAD | VLA (destilado de πFPL) | No disponible | No disponible | No disponible | No disponible | Proyecto 329H |
+
+No se dispone de datos suficientes para comparar con otros modelos VLA de la literatura (por ejemplo, OpenVLA o RT-2) en parámetros, contexto o rendimiento, por lo que se indica "no disponible" para esas alternativas.
 
 ## Limitaciones y advertencias
 
-- Información insuficiente: la model card solo declara la licencia; no hay descripción funcional, arquitectura ni datos de entrenamiento.
-- Riesgo de alucinación: no evaluable, al no conocerse las capacidades ni el proceso de alineación.
-- Sesgos conocidos: no documentados; la ausencia de información sobre el dataset impide evaluar sesgos de género, idioma o dominio.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia: Apache 2.0 permite uso comercial y modificación, pero al no existir artefactos ni documentación verificables, la licencia por sí sola no garantiza que el repositorio contenga un modelo utilizable.
-- Repositorio sin tracción: 0 descargas y 0 likes, creado y actualizado en la misma fecha, lo que sugiere un artefacto experimental o vacío.
-- Para producción: no se recomienda su uso hasta que el autor publique pesos, arquitectura y evaluaciones reproducibles.
+- No es un modelo de propósito general: es una política de control robótico, no un LLM; no debe evaluarse con benchmarks de texto.
+- Dependencia obligatoria de la base π₀.₅ de Physical Intelligence y del tokenizador PaliGemma (gated), lo que condiciona la reproducibilidad y el despliegue.
+- La licencia Apache 2.0 del repositorio convive con los términos de Gemma y la Gemma Prohibited Use Policy aplicables a la base PaliGemma; es necesario revisar ambas antes de uso comercial.
+- El rendimiento en el panel chocolate-pudding con perfil `fpl-english` es muy bajo (14,21/100), lo que sugiere que las instrucciones directas en inglés no son un mecanismo fiable de control sin objetivos numéricos.
+- No se documentan sesgos, tasas de alucinación ni comportamiento fuera de distribución para tareas robóticas distintas a las evaluadas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en diciembre de 2026; se trata de un artefacto de investigación sin validación comunitaria extensa.
+- No se documentan requisitos de cuantización ni soporte para despliegue en entornos sin CUDA.
+- El uso de la política requiere montar la base en una ruta concreta (`/data/pi05_base`) y el tokenizador en `/data/tokenizers/paligemma-3b-pt-224`, lo que añade fricción operativa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/329H/pi-fpl
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Hugging Face: https://huggingface.co/329H/pi-fpl
+- Proyecto 329H (repositorio GitHub): https://github.com/jt701/329H
+- OpenPI (Physical Intelligence): https://github.com/Physical-Intelligence/openpi
+- Tokenizador PaliGemma: https://huggingface.co/google/paligemma-3b-pt-224
+- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy

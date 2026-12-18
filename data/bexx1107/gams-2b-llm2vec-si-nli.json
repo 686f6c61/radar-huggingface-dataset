@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 112,
+  "downloads_30d": 194,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -54,6 +54,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Natural language inference",
+      "dataset": "SloBench Slovenian natural language inference (SI-NLI hidden test, 998 pairs)",
+      "metric": "Accuracy",
+      "value": 0.8697
+    },
+    {
+      "task": "Natural language inference",
+      "dataset": "SloBench Slovenian natural language inference (SI-NLI hidden test, 998 pairs)",
+      "metric": "F1 (entailment)",
+      "value": 0.8588
+    },
+    {
+      "task": "Natural language inference",
+      "dataset": "SloBench Slovenian natural language inference (SI-NLI hidden test, 998 pairs)",
+      "metric": "F1 (neutral)",
+      "value": 0.8399
+    },
+    {
+      "task": "Natural language inference",
+      "dataset": "SloBench Slovenian natural language inference (SI-NLI hidden test, 998 pairs)",
+      "metric": "F1 (contradiction)",
+      "value": 0.9128
+    }
+  ],
   "sources": []
 }

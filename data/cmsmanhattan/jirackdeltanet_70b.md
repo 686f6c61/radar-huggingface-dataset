@@ -2,93 +2,92 @@
 
 ## Resumen
 
-JiRackDeltaNet_70b es un modelo de generacion de texto desarrollado por CMSManhattan, publicado en Hugging Face bajo una licencia propietaria (`jirack-proprietary`) y con acceso restringido que requiere aceptar condiciones en la plataforma. Se presenta como un derivado del modelo base Qwen/Qwen3.8-27B, sobre el que se aplica una cuantizacion ternaria (aproximadamente 1,58 bits por peso) bajo un esquema que el autor denomina "JiRack" y "DeltaNet", con el objetivo declarado de reducir el consumo de memoria y permitir inferencia eficiente en CPU.
+JiRackDeltaNet_70b es un modelo de generación de texto de 69.934.845.440 parámetros (aproximadamente 70B) desarrollado por CMSManhattan y publicado en Hugging Face bajo acceso restringido. Según los metadatos del repositorio, se trata de una variante cuantizada en formato ternario (1,58 bits) del modelo base Qwen/Qwen3.8-27B, orientada a inferencia eficiente en CPU y entornos de baja memoria mediante una arquitectura denominada DeltaNet combinada con pesos ternarios al estilo BitNet.
 
-El modelo combina dos propuestas tecnicas: pesos ternarios inspirados en BitNet (valores -1, 0 y +1) y una arquitectura de atencion de tipo DeltaNet, orientada a reducir el coste computacional del mecanismo de atencion clasico. A pesar de la nomenclatura "70b", el recuento real de parametros segun los ficheros safetensors es de 69.934.845.440, es decir, unos 69,9 mil millones de parametros, lo que resulta coherente con el nombre comercial.
+El modelo se distribuye en formatos safetensors y GGUF, con soporte declarado para despliegue en Ollama y una interfaz web propia, e incluye capacidades de enrutamiento, tool calling y aplicaciones de robótica. El repositorio ocupa 347,0 GB y declara soporte para trece idiomas, entre ellos español, inglés, chino, japonés, coreano, francés, portugués, alemán, italiano, ruso, árabe, vietnamita y tailandés.
 
-La relevancia del modelo reside en su propuesta de eficiencia: pesos ternarios, soporte declarado para CPU, integracion con Ollama, una interfaz web propia y capacidades de enrutamiento y tool calling orientadas a agentes y robotica. No obstante, la informacion publica disponible es escasa: no se han divulgado resultados de benchmarks, detalles del dataset de entrenamiento ni una model card completa en la informacion proporcionada, lo que limita cualquier evaluacion rigurosa de su rendimiento real.
+Su relevancia actual radica en la combinación de un tamaño nominal de 70B con cuantización ternaria de 1,58 bits y optimizaciones para CPU, una línea de trabajo que busca reducir el coste de memoria y cómputo de modelos grandes sin recurrir exclusivamente a GPU. No obstante, la ficha se basa únicamente en los metadatos disponibles del repositorio, ya que no se ha proporcionado model card detallada ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion DeltaNet y pesos ternarios (segun tags: deltanet, ternary-transformer) |
-| Parametros totales | 69.934.845.440 (aproximadamente 69,9 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | DeltaNet (transformer con atención lineal de tipo delta), según tags del repositorio |
+| Parametros totales | 69.934.845.440 (aproximadamente 70B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Ternaria (aproximadamente 1,58 bits por peso); se distribuyen ficheros GGUF |
+| Tipos de cuantizacion | Ternaria (1,58 bits), según tags; formatos safetensors y GGUF |
 | Idiomas soportados | en, zh, ja, ko, fr, es, pt, de, it, ru, ar, vi, th |
-| Licencia | jirack-proprietary (propietaria, acceso restringido) |
+| Licencia | jirack-proprietary (etiqueta license:other en el Hub) |
 | Formato de pesos | safetensors, GGUF |
 | Modelo base | Qwen/Qwen3.8-27B |
-| Tamano del repositorio | 347,0 GB |
 | Libreria | pytorch |
+| Tamano del repositorio | 347,0 GB |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
 | Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo parte de Qwen/Qwen3.8-27B y se transforma mediante cuantizacion ternaria, con pesos restringidos al conjunto {-1, 0, +1} y una huella aproximada de 1,58 bits por parametro. Los tags del repositorio mencionan "deltanet" y "ternary-transformer", lo que sugiere la sustitucion o modificacion del mecanismo de atencion por una variante DeltaNet, un tipo de atencion lineal recurrente que reduce el coste cuadratico del transformer clasico. Tambien aparecen etiquetas relacionadas con "routing" y "tool-call", lo que apunta a un entrenamiento o ajuste orientado al enrutamiento de herramientas y a casos de uso agenticos.
+Los metadatos indican que el modelo emplea una arquitectura DeltaNet, una familia de transformers con atención lineal basada en reglas delta, etiquetada en el repositorio como "deltanet" y "ternary-transformer". Los pesos se describen como ternarios (1,58 bits), en la línea de BitNet, lo que implica que las matrices de pesos se representan con valores discretos de baja precisión para reducir el uso de memoria y facilitar la inferencia en CPU. El modelo se presenta como derivado o cuantizado a partir de Qwen/Qwen3.8-27B, aunque no se detalla el procedimiento exacto de destilación, cuantización ni conversión.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado adicional tras la cuantizacion. Tampoco se detalla el proceso de destilacion o calibracion empleado para convertir los pesos originales de Qwen3.8-27B a representacion ternaria, ni como se preserva la calidad en ese proceso. Cualquier afirmacion sobre innovaciones adicionales (decodificacion especulativa, atencion lineal concreta, metodos de cuantizacion post-entrenamiento) no puede confirmarse con la informacion proporcionada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF, DPO u otras técnicas de alineación, ni sobre innovaciones concretas como decodificación especulativa. Tampoco se especifica si el modelo conserva la arquitectura completa del base o si aplica modificaciones estructurales adicionales más allá de la cuantización ternaria y la atención DeltaNet. Toda esta información debe considerarse no disponible a partir de los datos proporcionados.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun el tag "conversational".
-- Soporte declarado de tool calling y function calling (tags "tool-call" y "routing").
-- Orientacion a flujos agenticos y enrutamiento de tareas (tags "web-ui", "routing").
-- Capacidades para robotica segun el tag "robotics", sin detalle adicional disponible.
-- Soporte multilingue declarado para 13 idiomas: ingles, chino, japones, coreano, frances, espanol, portugues, aleman, italiano, ruso, arabe, vietnamita y tailandes.
-- Inferencia eficiente en CPU y bajo consumo de memoria (tags "cpu", "efficient", "low-memory").
-- Compatibilidad con Ollama y con endpoints compatibles (tags "ollama", "endpoints_compatible").
-- No se ha confirmado soporte de vision, audio ni modo de razonamiento explicito con etiquetas think.
+- Generación de texto conversacional en trece idiomas declarados (en, zh, ja, ko, fr, es, pt, de, it, ru, ar, vi, th).
+- Soporte de tool calling y function calling, según los tags "tool-call" y "routing".
+- Capacidades de enrutamiento (routing), orientadas a la selección de herramientas o flujos dentro de pipelines.
+- Aplicaciones declaradas en robótica, según el tag "robotics".
+- Inferencia eficiente en CPU y en entornos de baja memoria, gracias a la cuantización ternaria de 1,58 bits.
+- Compatibilidad con endpoints y despliegue mediante Ollama, según los tags "ollama" y "endpoints_compatible".
+- Interfaz web propia (tag "web-ui").
+- No se declaran capacidades de visión, audio ni modo de razonamiento explícito (thinking mode) en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en CPU para entornos sin GPU: gracias a los pesos ternarios y a la huella reducida por parametro, el modelo puede ejecutarse en servidores convencionales mediante Ollama, lo que facilita prototipos y entornos de desarrollo sin acelerador dedicado.
-- Agentes con tool calling: el soporte declarado de function calling y enrutamiento permite construir asistentes que consulten APIs, bases de datos o servicios externos en pipelines multi-paso.
-- Atencion al cliente multilingue: los 13 idiomas declarados permiten atender conversaciones en espanol, ingles, chino, arabe y otros mercados desde un unico modelo, siempre que la calidad por idioma se valide empiricamente.
-- Enrutamiento de consultas en sistemas RAG: el tag "routing" sugiere su uso como clasificador o enrutador que decida que herramienta o fuente de conocimiento emplear antes de generar la respuesta final.
-- Robotica y control de bajo nivel: el tag "robotics" apunta a integraciones en las que el modelo traduce instrucciones en lenguaje natural a comandos o llamadas a herramientas de control, aunque no se detalla la interfaz concreta.
-- Interfaz web conversacional: la etiqueta "web-ui" indica que el autor proporciona o contempla una interfaz web para interactuar con el modelo, util para demos internas y pruebas de concepto.
-- Procesamiento por lotes en infraestructura limitada: la combinacion de GGUF y cuantizacion ternaria permite ejecutar tareas de generacion por lotes en maquinas con poca memoria, reduciendo el coste frente a modelos de precision completa.
+- Atención al cliente multilingüe: el modelo cubre trece idiomas, incluido el español, lo que permite gestionar conversaciones multi-turno en mercados internacionales sin cambiar de modelo. La longitud de contexto no está documentada, por lo que habría que validarla antes de producción.
+- Despliegue en servidores sin GPU: la cuantización ternaria de 1,58 bits y el soporte explícito de CPU permiten ejecutar un modelo de 70B en infraestructura convencional, reduciendo costes frente a despliegues basados en GPU.
+- Integración en pipelines con tool calling: los tags de tool-call y routing sugieren su uso como orquestador de llamadas a funciones o APIs dentro de flujos automatizados, por ejemplo en asistentes internos que consultan bases de datos o servicios REST.
+- Prototipado de agentes en robótica: el tag "robotics" indica que el modelo está pensado para escenarios de control o planificación de alto nivel, donde el enrutamiento y el tool calling permiten traducir instrucciones en lenguaje natural a acciones concretas.
+- Asistente conversacional autoalojado con interfaz web: el tag "web-ui" y la compatibilidad con Ollama facilitan montar una demo o herramienta interna accesible desde navegador sin desarrollar front-end propio.
+- Evaluación de arquitecturas de atención lineal: investigadores interesados en DeltaNet y en modelos ternarios pueden usar este checkpoint para estudiar el equilibrio entre precisión y eficiencia de memoria en comparación con transformers densos.
+- Generación de texto en entornos con restricciones de memoria: el formato GGUF y la cuantización ternaria permiten ejecutar el modelo en equipos con RAM limitada, útil para pruebas locales o entornos embebidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Con pesos ternarios de aproximadamente 1,58 bits por parametro y 69,9 mil millones de parametros, el peso teorico de los pesos se situa en torno a 14 GB, aunque el repositorio ocupa 347 GB e incluye safetensors y GGUF, por lo que el consumo real depende del formato y del runtime.
-- GPU recomendadas: no especificadas por el autor. Por tamano, un despliegue en GPU requeriria aceleradores con memoria suficiente para el formato elegido; no hay datos confirmados sobre A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: no confirmado. El enfasis del modelo en CPU y bajo consumo de memoria sugiere que el objetivo principal es la inferencia sin GPU, pero no se aportan cifras verificables.
-- Opciones de despliegue: Ollama (tag explicito), llama.cpp mediante GGUF, y potencialmente vLLM o TGI si los pesos safetensors son compatibles, extremo no confirmado.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada para inferencia: no disponible de forma oficial. Como referencia teórica, un modelo de 70B en pesos ternarios de 1,58 bits ocuparía del orden de 14 GB solo en pesos, pero los metadatos no confirman el tamaño real de los artefactos ni el overhead de activaciones.
+- GPU recomendadas: no disponible. El modelo está etiquetado para CPU, por lo que no se especifican GPU objetivo.
+- Cabe en GPU de consumo: no confirmado. La cuantización ternaria sugiere que podría caber en GPU de 24 GB o superiores, pero no hay datos oficiales que lo verifiquen.
+- Opciones de despliegue: Ollama (tag explícito), GGUF para llama.cpp y compatibilidad con endpoints. No se mencionan vLLM ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JiRackDeltaNet_70b | 69,9 mil millones | no disponible | Ternaria (1,58 bits), GGUF | jirack-proprietary (restringida) | Gated en Hugging Face |
-| Qwen/Qwen3.8-27B (modelo base) | no disponible en la informacion | no disponible | Completa | no disponible en la informacion | Publico en Hugging Face |
-| BitNet b1.58 (referencia de pesos ternarios) | variantes de 700M a 3,9B en la literatura | no disponible | Ternaria (1,58 bits) | no disponible en la informacion | Publico |
+| JiRackDeltaNet_70b | 69,9B | no disponible | Ternaria (1,58 bits) | jirack-proprietary | Gated en Hugging Face |
+| Qwen/Qwen3.8-27B (base) | 27B (según nombre) | no disponible | no disponible | no disponible | Hugging Face |
+| BitNet b1.58 (referencia de la familia ternaria) | no disponible | no disponible | Ternaria (1,58 bits) | no disponible | no disponible |
 
-La comparacion con el modelo base Qwen3.8-27B es la mas directa, ya que JiRackDeltaNet_70b deriva de el mediante cuantizacion ternaria y posiblemente modificaciones arquitectonicas. No se dispone de datos de rendimiento que permitan cuantificar la perdida de calidad respecto al original. Frente a propuestas ternarias de referencia como BitNet, la diferencia principal es la escala (70B frente a modelos de pocos miles de millones) y el caracter propietario de la licencia.
+La comparación con alternativas concretas no está disponible en la información proporcionada. El modelo base Qwen/Qwen3.8-27B es la referencia más directa, pero no se detallan sus especificaciones ni su licencia en los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio esta gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Licencia propietaria: la licencia `jirack-proprietary` no es una licencia open source reconocida; el uso comercial, la redistribucion y la modificacion quedan sujetos a los terminos del autor, que no se detallan en la informacion disponible.
-- Falta de benchmarks: no hay resultados publicados de MMLU, HumanEval, GSM8K ni otras evaluaciones, por lo que el rendimiento real es desconocido.
-- Riesgo de degradacion por cuantizacion ternaria: la conversion a 1,58 bits puede introducir perdida de calidad respecto al modelo base, especialmente en tareas de razonamiento y codigo; no se aportan mediciones.
-- Sesgos: no se documentan sesgos conocidos ni procesos de alineacion posteriores a la cuantizacion.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin evaluaciones publicadas no puede acotarse su magnitud.
-- Contexto desconocido: no se especifica la longitud de ventana, lo que impide planificar casos de uso con documentos largos.
-- Idiomas: aunque se declaran 13 idiomas, no hay evidencia publicada de calidad por idioma; el espanol figura en la lista pero sin validacion conocida.
-- Modelo base inusual: el identificador Qwen/Qwen3.8-27B no corresponde a una denominacion estandar ampliamente documentada, lo que dificulta verificar la procedencia y las capacidades heredadas.
-- Madurez: el repositorio se creo en octubre de 2026 y se actualizo en diciembre de 2026, con 455 descargas y 0 likes, lo que indica una adopcion muy limitada y poca validacion por parte de la comunidad.
+- Licencia propietaria (jirack-proprietary): el uso comercial está sujeto a las condiciones del autor y no se detallan en la información disponible. Es imprescindible revisar los términos antes de cualquier despliegue en producción.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la distribución y la reproducibilidad.
+- Ausencia de benchmarks: no hay datos publicados de rendimiento que permitan validar la calidad del modelo frente a alternativas.
+- Longitud de contexto no documentada: no se puede garantizar el comportamiento en conversaciones o documentos largos.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de tasas de alucinación; debe asumirse el riesgo habitual en modelos generativos.
+- Sesgos: no se dispone de información sobre sesgos conocidos ni sobre la composición del dataset de entrenamiento.
+- Cuantización ternaria: aunque reduce el uso de memoria, puede degradar la precisión respecto al modelo base; no hay datos que cuantifiquen esa pérdida.
+- Documentación escasa: los metadatos no incluyen model card detallada, por lo que muchos aspectos técnicos quedan sin verificar.
+- Compatibilidad de ecosistema: no se confirma soporte en vLLM o TGI, lo que puede complicar el despliegue en infraestructuras estándar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CMSManhattan/JiRackDeltaNet_70b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

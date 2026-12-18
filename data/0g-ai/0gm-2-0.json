@@ -5,7 +5,7 @@
   "author": "0G-AI",
   "url": "https://huggingface.co/0G-AI/0GM-2.0",
   "created_at": "2026-09-20T15:09:41.000Z",
-  "updated_at": "2026-12-17T07:11:43.000Z",
+  "updated_at": "2026-12-17T07:47:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 16,
   "trending_score": 0,
   "parameters": 35184931968,
   "parameters_human": "35.18B",

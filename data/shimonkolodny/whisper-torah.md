@@ -2,110 +2,116 @@
 
 ## Resumen
 
-whisper-torah es una familia de modelos de reconocimiento automatico del habla (ASR) derivados de Whisper, desarrollada por el usuario shimonkolodny y publicada en Hugging Face bajo licencia Apache 2.0. Su proposito es transcribir shiurim (clases) de Torah en ingles yeshivi, un registro del ingles que mezcla de forma natural terminos en hebreo, arameo y yiddish (gemara, halacha, parsha, mussar). La particularidad del modelo es que esas palabras no hebreas se escriben en transliteracion con letras latinas, lo que lo aleja de un Whisper generico que tenderia a escribirlas en alfabeto hebreo o a corromperlas.
+whisper-torah es una familia de modelos de reconocimiento automático del habla (ASR) derivados de Whisper, desarrollada por shimonkolodny y publicada en Hugging Face. Resuelve un problema muy concreto: transcribir shiurim (clases) de Torá impartidos en inglés yeshiví, una variante del inglés que mezcla de forma sistemática términos en hebreo, arameo y yiddish (gemara, halacha, parsha, mussar). Las palabras hebreas y arameas se escriben en transliteración latina, lo que evita depender de alfabetos no latinos en la salida.
 
-El repositorio incluye cuatro variantes organizadas en dos familias: Legacy (basada en Whisper Large, con pesos CTranslate2 int8 de 1,5 GB y un adaptador LoRA de 230 MB) y Lightweight (basada en Whisper Small, con pesos bf16 de 1,5 GB). Cada familia ofrece una version "plain" (transcripcion con puntuacion) y una version "cc" (segmentos cortos con marcas de tiempo, pensados como subtitulos automaticos). El tamano total del repositorio es de 6,7 GB.
+La familia se organiza en tres tamaños (Legacy de 1,5B, Large de 2B y Lightweight de 0,6B), y cada uno tiene dos variantes: una versión "plain" que produce una transcripción con puntuación y una versión "cc" que genera segmentos cortos con marcas de tiempo, pensados como subtítulos automáticos. El repositorio ocupa 18,1 GB y se distribuye en pesos safetensors en bf16, además de conversiones a CTranslate2 int8 y adaptadores LoRA para el modelo Legacy.
 
-El modelo es relevante para un nicho muy concreto: productores de contenido de estudio de Torah que necesitan transcripciones o subtitulos de clases largas con vocabulario tecnico-judio. No es un modelo de proposito general; es un ajuste fino especializado cuyo valor esta en la gestion del lexico transliterado y en el rendimiento medido sobre audio real de shiur.
+Es relevante ahora porque cubre un nicho lingüístico que los modelos ASR generalistas (Whisper estándar, por ejemplo) transcriben mal: la mezcla code-switching inglés-hebreo-arameo con transliteración consistente. El modelo se publica con licencia Apache 2.0, lo que facilita su uso comercial y su integración en pipelines de transcripción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper), con adaptador LoRA en la variante Legacy |
-| Parametros totales | No disponible (Legacy deriva de Whisper Large; Lightweight de Whisper Small) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; la variante Lightweight procesa clips de hasta unos 30 segundos |
-| Tipos de cuantizacion | Legacy: CTranslate2 int8 (y adaptador LoRA); Lightweight: bf16 |
-| Idiomas soportados | Ingles (registro yeshivi con terminos en hebreo, arameo y yiddish transliterados) |
+| Arquitectura | Transformer encoder-decoder de tipo Whisper (familia Whisper, según la model card) |
+| Parametros totales | 0,6B (Lightweight), 1,5B (Legacy), 2B (Large) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventana de audio de hasta ~30 segundos por clip (el modelo no procesa audio más largo sin segmentación previa) |
+| Tipos de cuantizacion | bf16 (pesos originales), int8 (conversión CTranslate2 para Legacy), LoRA (adaptadores de 230 MB) |
+| Idiomas soportados | Inglés (inglés yeshiví con términos en hebreo, arameo y yiddish transliterados) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CTranslate2 int8, adaptador LoRA y safetensors (bf16) |
+| Formato de pesos | safetensors (bf16), CTranslate2 int8, adaptadores LoRA |
 
 ## Arquitectura y entrenamiento
 
-La familia se construye sobre la arquitectura Whisper, un transformer encoder-decoder para ASR. La variante Legacy parte de un modelo Whisper Large y se distribuye en dos piezas: pesos convertidos a CTranslate2 en int8 para inferencia con faster-whisper y un adaptador LoRA de 230 MB, lo que sugiere un ajuste fino mediante LoRA sobre el modelo base. La variante Lightweight parte de Whisper Small y se distribuye como pesos bf16 completos de 1,5 GB, acompanados de un pequeno script auxiliar (`transcribe.py`) para su uso.
+La model card indica que los modelos son de tipo Whisper, es decir, un transformer encoder-decoder para ASR con ventana de audio de unos 30 segundos. La familia incluye tres configuraciones de tamaño (0,6B, 1,5B y 2B parámetros) y dos variantes funcionales por tamaño: "plain" (transcripción con puntuación) y "cc" (segmentos con marcas de tiempo para subtítulos).
 
-No se han publicado en la informacion disponible detalles sobre el volumen de datos de entrenamiento, la composicion exacta del dataset, el uso de RLHF/DPO ni innovaciones tecnicas mas alla del ajuste fino. La evaluacion se realizo sobre 550 clips de audio de shiur a 16 kHz de hablantes no vistos, con normalizacion de texto (se ignoran mayusculas y puntuacion). El autor advierte que las transcripciones de referencia no fueron revisadas completamente por humanos y que parte del error contabilizado corresponde a variacion ortografica en la transliteracion del hebreo y el arameo.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicó RLHF o DPO. Tampoco se especifican innovaciones técnicas concretas más allá del ajuste fino sobre Whisper y de la conversión a CTranslate2 int8 y adaptadores LoRA para el modelo Legacy. La model card sí menciona que el modelo Large debe decodificarse con un límite de repetición de frases y 5 beams para evitar bucles de repetición, lo que sugiere que el ajuste fino introdujo cierta inestabilidad en la decodificación por defecto.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en ingles yeshivi con terminologia de hebreo, arameo y yiddish transliterada.
-- Generacion de transcripcion con puntuacion (variantes "plain").
-- Generacion de subtitulos con marcas de tiempo por segmento (variantes "cc"), aptas para visualizacion en pantalla.
-- Deteccion de actividad de voz (VAD) en el flujo de inferencia con faster-whisper.
-- Procesamiento por lotes mediante corte de audio largo en fragmentos (necesario en la variante Lightweight, limitada a clips de unos 30 segundos).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio de entrada distinto de voz ni modo de razonamiento.
+- Reconocimiento automático del habla en inglés yeshiví con mezcla de hebreo, arameo y yiddish.
+- Transliteración a letras latinas de términos hebreos y arameos (gemara, halacha, parsha, mussar).
+- Transcripción con puntuación (variante "plain").
+- Generación de subtítulos con marcas de tiempo de inicio y fin por segmento (variante "cc").
+- Procesamiento de clips de audio de hasta ~30 segundos; para audio más largo se requiere segmentación previa por detección de actividad de voz.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripcion de shiurim completos: dividir la clase en fragmentos mediante VAD y transcribir cada uno con la variante Legacy para obtener un texto punteado listo para revision editorial.
-- Generacion de subtitulos para videos de clases de Torah: usar la variante "cc" con `without_timestamps=False` para obtener segmentos con inicio y fin que encajen en pantalla.
-- Archivo y busqueda de contenido docente: transcribir un catalogo de clases para indexar y permitir busqueda por texto sobre terminos como gemara o parsha.
-- Produccion de material de estudio: convertir clases en notas escritas que respeten la transliteracion habitual del publico objetivo.
-- Despliegue en equipos modestos: la variante Legacy en CTranslate2 int8 funciona con una GPU NVIDIA de 6 GB o mas, y la Lightweight con 4 GB o mas, lo que permite ejecutarla en estaciones de trabajo no dedicadas.
-- Procesamiento en CPU: la variante Legacy tambien se ejecuta en CPU (mucho mas lenta que tiempo real), util para transcripciones por lotes sin GPU.
-- Accesibilidad: generar subtitulos para personas con dificultades auditivas en contenido de estudio religioso con vocabulario especializado.
+- Transcripción de shiurim de Torá: el modelo convierte grabaciones de clases en inglés yeshiví en texto con términos hebreos y arameos transliterados de forma consistente, algo que los modelos ASR generalistas suelen escribir de forma errática o traducir.
+- Generación de subtítulos para vídeo educativo: la variante "cc" produce segmentos cortos con marcas de tiempo (`start --> end text`) aptos para incrustar como subtítulos automáticos en plataformas de vídeo.
+- Archivado y búsqueda de clases: al transcribir con puntuación y transliteración uniforme, el texto resultante se puede indexar y buscar por términos como "gemara" o "parsha" sin depender de la grafía original del ponente.
+- Accesibilidad para contenido religioso: permite ofrecer transcripciones a personas con discapacidad auditiva en un dominio donde las herramientas genéricas fallan por la mezcla de idiomas.
+- Investigación lingüística sobre code-switching: el modelo sirve como base para estudiar la mezcla inglés-hebreo-arameo en habla real, ya que normaliza la transliteración.
+- Pipeline de publicación de transcripciones: con revisión humana posterior, el modelo acelera la producción de transcripciones de clases que antes se hacían manualmente, usando la variante Legacy en GPU de 6 GB o la Lightweight en GPU de 4 GB.
+- Procesamiento por lotes en servidores modestos: la versión Legacy en CTranslate2 int8 (1,5 GB) y la Lightweight (1,5 GB en bf16) permiten desplegar transcripción en GPUs consumer de gama media.
 
 ## Benchmarks y rendimiento
 
-Tasa de error por palabra (WER, menor es mejor) sobre 550 clips de audio de shiur a 16 kHz de hablantes no vistos, con normalizacion de texto.
+La model card publica tasas de error por palabra (WER, menor es mejor) sobre 550 clips reservados de audio de shiur a 16 kHz de hablantes no vistos, tras normalización estándar de texto (se ignoran mayúsculas y puntuación).
+
+**Transcripción plain**
 
 | Modelo | WER |
 |---|---|
-| Legacy / whisper-torah-eng (plain) | 15,1 % |
-| Lightweight / whisper-torah-eng (plain) | 19,2 % |
-| Legacy / whisper-torah-eng-cc (con marcas de tiempo) | 18,9 % |
-| Lightweight / whisper-torah-eng-cc (con marcas de tiempo) | 20,0 % |
+| Legacy / whisper-torah-eng | 15,1% |
+| Large / whisper-torah-eng | 15,3% |
+| Lightweight / whisper-torah-eng | 18,8% |
 
-WER por hablante en transcripcion plain (en %):
+**Modelos de subtítulos, decodificación con marcas de tiempo**
 
-| Hablante | Legacy | Lightweight |
-|---|---|---|
-| Friedman | 8,9 | 10,9 |
-| Glatstein | 8,1 | 11,3 |
-| Hofstedter | 17,5 | 21,6 |
-| Mansour | 10,4 | 15,6 |
-| Reisman | 26,1 | 32,8 |
-| Stefansky | 18,5 | 22,4 |
-| Otros hablantes (450 clips) | 14,1 | 18,3 |
+| Modelo | WER |
+|---|---|
+| Large / whisper-torah-eng-cc | 16,1% |
+| Lightweight / whisper-torah-eng-cc | 18,4% |
+| Legacy / whisper-torah-eng-cc | 18,9% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no aplican a un modelo ASR.
+**Por hablante, transcripción plain (WER %)**
+
+| Hablante | Legacy | Large | Lightweight |
+|---|---|---|---|
+| Friedman | 8,9 | 9,0 | 10,8 |
+| Glatstein | 8,1 | 9,2 | 10,5 |
+| Hofstedter | 17,5 | 17,9 | 22,0 |
+| Mansour | 10,4 | 11,0 | 14,4 |
+| Reisman | 26,1 | 26,0 | 31,6 |
+| Stefansky | 18,5 | 18,0 | 22,7 |
+| Otros hablantes (450 clips) | 14,1 | 14,5 | 17,8 |
+
+La model card advierte de que las transcripciones de referencia no fueron revisadas íntegramente por humanos, por lo que los WER frente a una referencia humana diferirán, y parte de lo contado como error es variación de grafía en la transliteración de hebreo y arameo. El modelo Large se midió con los ajustes de decodificación de su script auxiliar (límite de repetición de frases y 5 beams); con la decodificación por defecto de la librería puede quedarse repitiendo una frase en algunos clips, empeorando el WER del modelo plain en unos 2 puntos.
 
 ## Requisitos de hardware
 
-- Legacy (`ct2-int8`): GPU NVIDIA con 6 GB o mas de memoria, CUDA 12 y cuDNN 9. Tambien se ejecuta en CPU, mucho mas lenta que tiempo real.
-- Lightweight: aproximadamente 1,5 GB de pesos; GPU NVIDIA con 4 GB o mas de memoria.
-- Cabe en GPUs de consumo: la Legacy en int8 requiere al menos 6 GB (por ejemplo, RTX 3060 de 12 GB o superiores); la Lightweight con 4 GB o mas.
-- Opciones de despliegue: faster-whisper con CTranslate2 para la variante Legacy; script `transcribe.py` incluido en el repositorio para la variante Lightweight. No se documentan vLLM, TGI, llama.cpp ni Ollama (no aplican a ASR de este tipo).
-- Latencia y throughput: no disponibles en la informacion proporcionada; solo se indica que en CPU la Legacy es mucho mas lenta que tiempo real.
+- Legacy, `ct2-int8`: GPU NVIDIA con 6 GB o más de memoria, CUDA 12 y cuDNN 9; también funciona en CPU, mucho más lento que el tiempo real.
+- Large: unos 4 GB de pesos; GPU NVIDIA con 8 GB o más de memoria.
+- Lightweight: unos 1,5 GB de pesos; GPU NVIDIA con 4 GB o más de memoria.
+- Cabe en GPUs consumer de gama media (por ejemplo, RTX 3060 de 12 GB o superior para Legacy y Large; GPUs de 4-6 GB para Lightweight).
+- Opciones de despliegue: CTranslate2 mediante `faster-whisper` para Legacy; scripts auxiliares `transcribe.py` con `requirements.txt` para Large y Lightweight.
+- Latencia y throughput: no disponible (la model card solo indica que en CPU es "mucho más lento que el tiempo real"; no da cifras de throughput).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | WER en dominio | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto de audio | WER en dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| whisper-torah (Legacy) | No disponible (Whisper Large + LoRA) | Clips de audio de shiur | 15,1 % (plain) | Apache 2.0 | Hugging Face |
-| whisper-torah (Lightweight) | No disponible (Whisper Small) | Clips de hasta ~30 s | 19,2 % (plain) | Apache 2.0 | Hugging Face |
-| Whisper Large (original) | ~1.550 M | 30 s por ventana | No disponible para este dominio | MIT | OpenAI / Hugging Face |
-| Whisper Small (original) | ~244 M | 30 s por ventana | No disponible para este dominio | MIT | OpenAI / Hugging Face |
+| whisper-torah (Legacy) | 1,5B | ~30 s por clip | 15,1% (su benchmark) | Apache 2.0 | Hugging Face |
+| whisper-torah (Large) | 2B | ~30 s por clip | 15,3% (su benchmark) | Apache 2.0 | Hugging Face |
+| whisper-torah (Lightweight) | 0,6B | ~30 s por clip | 18,8% (su benchmark) | Apache 2.0 | Hugging Face |
+| Whisper estándar (OpenAI) | 0,039B–1,55B | ~30 s por clip | no disponible en este dominio | MIT | Hugging Face / OpenAI |
 
-No se dispone de datos de WER de los modelos Whisper originales sobre el corpus de shiur utilizado por el autor, por lo que la comparacion cuantitativa directa no esta disponible.
+No se han publicado en la información disponible resultados de benchmarks frente a Whisper estándar ni frente a otros modelos ASR en el mismo dominio, por lo que la comparativa de rendimiento se limita a los propios modelos de la familia.
 
 ## Limitaciones y advertencias
 
-- Solo ingles, y afinado especificamente para el registro yeshivi; no probado con audio muy ruidoso, musica, grabaciones telefonicas ni clases impartidas mayoritariamente en hebreo, yiddish u otro idioma.
-- La ortografia de los terminos transliterados sigue una convencion concreta y puede diferir de la que use el usuario.
-- Como otros modelos de voz, puede repetir o inventar texto en silencios largos o con musica.
+- Solo inglés, ajustado a inglés de estilo yeshiví; no se ha probado con audio muy ruidoso, música, grabaciones de calidad telefónica ni clases impartidas mayoritariamente en hebreo, yiddish u otro idioma.
+- La ortografía de los términos transliterados sigue una única convención y puede diferir de la que use el usuario.
+- Como otros modelos de voz, pueden repetir o inventar texto en silencios largos o música.
 - Las transcripciones deben revisarse antes de publicarse como texto autoritativo de un shiur.
-- Las transcripciones de referencia de la evaluacion no fueron revisadas completamente por humanos, por lo que las tasas de error frente a una referencia humana diferiran.
-- Parte del error medido corresponde a variacion ortografica en la transliteracion, no a errores de reconocimiento propiamente dichos.
-- La variante Lightweight esta limitada a clips de unos 30 segundos, lo que obliga a segmentar el audio.
-- No se documentan sesgos especificos mas alla del dominio y el idioma.
-- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; conviene revisar las condiciones de la licencia del modelo base Whisper utilizado.
+- El modelo Large puede quedarse repitiendo una frase con la decodificación por defecto; requiere los ajustes del script auxiliar (límite de repetición y 5 beams).
+- Las transcripciones de referencia del benchmark no están totalmente revisadas por humanos, por lo que los WER publicados son aproximados y parte del error corresponde a variación de grafía.
+- Los clips deben ser de unos 30 segundos como máximo; audio más largo requiere segmentación previa por detección de actividad de voz.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones adicionales, pero conviene revisar las obligaciones de la licencia en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/shimonkolodny/whisper-torah
-- Repositorio referenciado en el codigo de ejemplo: https://huggingface.co/skmadd/whisper-torah
-- faster-whisper (libreria de inferencia): https://github.com/SYSTRAN/faster-whisper
-- CTranslate2: https://github.com/OpenNMT/CTranslate2
-- Whisper (modelo base de OpenAI): https://github.com/openai/whisper
+- Hugging Face: https://huggingface.co/shimonkolodny/whisper-torah
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

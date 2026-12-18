@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Glistening-Citrus-31B-i1-GGUF es una cuantizacion en formato GGUF del modelo Vortex5/Glistening-Citrus-31B, un modelo de lenguaje de aproximadamente 30.700 millones de parametros orientado a roleplay, narrativa y conversacion. La cuantizacion la ha realizado mradermacher, un autor conocido en el ecosistema de Hugging Face por publicar versiones GGUF de modelos open source, en este caso empleando cuantizacion con matriz de importancia (imatrix) para preservar la calidad en tamanos reducidos.
+Glistening-Citrus-31B-i1-GGUF es una coleccion de cuantizaciones GGUF con calibracion imatrix del modelo Vortex5/Glistening-Citrus-31B, un modelo de lenguaje de aproximadamente 30.700 millones de parametros (30,7 B) orientado a roleplay, narrativa y contenido conversacional para adultos (etiqueta nsfw). La publica mradermacher, un conocido generador de cuantizaciones GGUF de la comunidad, a partir del modelo base de Vortex5.
 
-El modelo base esta etiquetado como vision y dispone de 30.697.345.596 parametros segun los metadatos del Hub. Su proposito principal es la generacion de texto conversacional y creativo, con enfasis en roleplay y storytelling, incluyendo contenido NSFW (marcado como not-for-all-audiences). La licencia declarada es Apache 2.0 y el idioma soportado es unicamente ingles.
+El modelo resuelve el problema de ejecutar un modelo de 31 B en hardware de consumo mediante cuantizaciones de 1 a 6 bits, desde ficheros de 7,3 GB (IQ1_S) hasta 25,3 GB (Q6_K). Las cuantizaciones i1 (imatrix) suelen ofrecer mejor perplejidad que las estaticas de tamano equivalente, lo que permite desplegar el modelo en GPUs de 12-24 GB de VRAM con perdida controlada de calidad.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de 31B en hardware de consumo mediante cuantizacion GGUF, aunque la informacion disponible sobre arquitectura, contexto y entrenamiento es muy limitada: la model card original no detalla estos aspectos.
+Su relevancia radica en que democratiza el acceso a un modelo de roleplay de 31 B en local, con licencia Apache 2.0 y compatibilidad con el ecosistema GGUF (llama.cpp, Ollama, LM Studio, etc.), aunque con una advertencia clara: los contenidos son no aptos para todos los publicos y el modelo solo declara soporte para ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer segun el ecosistema, sin detalle en la model card) |
-| Parametros totales | 30.697.345.596 (aproximadamente 31B) |
+| Arquitectura | no disponible (modelo base de tipo transformer, no confirmado en la informacion) |
+| Parametros totales | 30.697.345.596 (aprox. 30,7 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-IQ3_M (listados en la model card); el autor menciona que existen mas cuantizaciones en el repositorio estatico |
+| Tipos de cuantizacion | GGUF i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; versiones estaticas en repo separado |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (con fichero imatrix adicional para crear cuantizaciones propias) |
+| Formato de pesos | GGUF (con fichero imatrix .gguf adicional para crear cuantizaciones propias) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base en la model card proporcionada. Los metadatos del Hub indican que el modelo base es Vortex5/Glistening-Citrus-31B, con 30.697.345.596 parametros, y que la libreria asociada es transformers. La model card menciona que se trata de un modelo de vision, lo que sugiere la presencia de un componente multimodal, aunque no se especifican detalles del encoder visual ni de los ficheros mmproj.
+No se dispone de informacion sobre la arquitectura interna del modelo base Vortex5/Glistening-Citrus-31B en la documentacion proporcionada: no se indica si es un transformer denso, MoE o hibrido, ni el numero de capas, dimensiones de atencion o mecanismo de atencion empleado. Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion del dataset), ni sobre procesos de ajuste como RLHF, DPO o fine-tuning supervisado.
 
-Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. La cuantizacion realizada por mradermacher emplea imatrix (matriz de importancia) para mejorar la calidad de las cuantizaciones de baja precision, y el autor indica que los ficheros mmproj, si existen, se encuentran en el repositorio estatico de cuantizaciones (Glistening-Citrus-31B-GGUF).
+Lo unico documentado es el proceso de cuantizacion: mradermacher genera cuantizaciones ponderadas con imatrix (i1), usando un fichero imatrix derivado del modelo base para mejorar la asignacion de bits por tensor. La model card menciona que el modelo es de vision ("This is a vision model") y que los ficheros mmproj, si existen, estarian en el repositorio de cuantizaciones estaticas; sin embargo, no se detalla el componente visual ni su arquitectura.
 
 ## Capacidades
 
-- Generacion de texto conversacional y creativo en ingles.
-- Roleplay y storytelling, segun las etiquetas de la model card.
-- Contenido NSFW (marcado como not-for-all-audiences).
-- Capacidad multimodal de vision segun la model card ("This is a vision model"), aunque no se detallan las tareas concretas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
-- Modo de razonamiento o thinking: no disponible.
+- Generacion de texto conversacional en ingles, con enfasis en roleplay y narrativa (storytelling).
+- Contenido para adultos (nsfw), segun las etiquetas declaradas por el autor.
+- Conversaciones multi-turno (etiqueta conversational).
+- Capacidad de vision declarada por el autor de la cuantizacion, aunque los ficheros mmproj no estan en este repositorio.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: solo ingles declarado.
+- Modo thinking: no disponible en la informacion.
 
 ## Casos de uso
 
-- Roleplay interactivo: el modelo esta etiquetado especificamente para roleplay, por lo que puede utilizarse en aplicaciones de personajes conversacionales o juegos de texto donde se mantenga una personalidad coherente a lo largo de la conversacion.
-- Escritura creativa y narrativa: adecuado para generar relatos, dialogos y ficcion interactiva en ingles, aprovechando su orientacion a storytelling.
-- Generacion de contenido NSFW controlado: para plataformas que permitan contenido para adultos, el modelo puede generar narrativa y dialogos de ese tipo, siempre que se respeten las politicas de la plataforma.
-- Experimentacion con cuantizacion GGUF: util para desarrolladores que quieran evaluar el impacto de distintas cuantizaciones (i1-Q2_K, i1-IQ3_M) en la calidad de un modelo de 31B en hardware limitado.
-- Despliegue local en estaciones de trabajo: al estar en formato GGUF, puede ejecutarse con llama.cpp u Ollama en equipos con GPU de consumo, lo que permite prototipar aplicaciones conversacionales sin depender de la nube.
-- Analisis de imagenes (si se dispone del fichero mmproj del repositorio estatico): el modelo se declara como vision, por lo que podria usarse para tareas de descripcion o dialogo sobre imagenes, aunque no se especifican detalles.
-- Benchmarking de cuantizaciones: el fichero imatrix permite generar cuantizaciones propias y comparar perplejidad y calidad frente a las publicadas.
+- Roleplay interactivo en local: el modelo esta etiquetado especificamente para roleplay; con cuantizaciones Q4_K_M (18,8 GB) o IQ4_XS (16,8 GB) puede ejecutarse en una GPU de 24 GB y mantener personajes consistentes en conversaciones largas, siempre que la ventana de contexto del modelo base lo permita.
+- Escritura creativa y narrativa asistida: generacion de ficcion, dialogos y tramas en ingles; la etiqueta storytelling y el entrenamiento orientado a conversacion lo hacen adecuado para borradores de relatos o guiones.
+- Generacion de contenido para adultos: el modelo declara explicitamente soporte nsfw, por lo que puede usarse en plataformas de ficcion para adultos con las salvaguardas legales y de moderacion oportunas.
+- Despliegue en estaciones de trabajo sin GPU de datacenter: las cuantizaciones IQ3_M (14,5 GB) o Q3_K_M (15,4 GB) caben en GPUs consumer de 16 GB, y las IQ2_M (11,0 GB) o Q2_K (12,0 GB) en GPUs de 12 GB, permitiendo inferencia local con llama.cpp.
+- Integracion en pipelines de generacion de texto por lotes: usando el formato GGUF con llama.cpp o servidores compatibles (por ejemplo, llama-server con API compatible con OpenAI), se pueden procesar lotes de prompts narrativos en un servidor propio.
+- Experimentacion con cuantizaciones: el fichero imatrix incluido (0,1 GB) permite a investigadores generar sus propias cuantizaciones y comparar curvas de perplejidad entre tipos de cuantizacion.
+- Evaluacion de modelos de roleplay en investigacion: util para estudiar comportamiento conversacional, sesgos y seguridad en modelos de 31 B ajustados para roleplay, comparando variantes de cuantizacion.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +54,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para las cuantizaciones listadas, i1-Q2_K ocupa 12,0 GB e i1-IQ3_M ocupa 14,5 GB en disco; la VRAM necesaria sera similar mas el overhead de contexto.
-- GPU recomendadas: no disponible de forma especifica; por tamano, una RTX 4090 (24 GB) o una A100/H100 permitirian ejecutar las cuantizaciones listadas con margen.
-- Cabe en GPU de consumo: si, en GPUs con al menos 16-24 GB de VRAM para las cuantizaciones i1-Q2_K e i1-IQ3_M; cuantizaciones mayores requeririan mas memoria o descarga parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama u otros runners compatibles con GGUF; el repositorio es compatible con endpoints (tag endpoints_compatible).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin contar KV cache): desde 7,3 GB (IQ1_S) hasta 25,3 GB (Q6_K); las cuantizaciones recomendadas Q4_K_M (18,8 GB) e IQ4_XS (16,8 GB) requieren aproximadamente 19-21 GB de VRAM incluyendo overhead y contexto moderado.
+- GPU recomendadas: para Q6_K, Q5_K_M o Q4_K_M, GPUs de 24 GB o mas (RTX 3090, RTX 4090, A6000, A100 40/80 GB, H100). Para IQ3_M o Q3_K_M, GPUs de 16 GB (RTX 4080, RTX 4060 Ti 16 GB). Para IQ2_M o Q2_K, GPUs de 12 GB (RTX 3060 12 GB, RTX 4070).
+- Cabe en GPU consumer: si, en RTX 3060 12 GB con cuantizaciones IQ2/Q2, en RTX 4080/4060 Ti 16 GB con IQ3/Q3, y en RTX 3090/4090 24 GB con Q4/Q5.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-server y cualquier runtime compatible con GGUF; el modelo tambien declara compatibilidad con endpoints (tag endpoints_compatible).
+- Latencia y throughput estimados: no disponibles en la informacion.
+- Nota: el repositorio completo ocupa 334,8 GB porque contiene todas las variantes; conviene descargar solo el fichero GGUF deseado.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente sobre el modelo base ni sobre alternativas comparables en la documentacion proporcionada. Como referencia generica de categoria (modelos de ~30B en GGUF para roleplay), podrian considerarse otros modelos de la misma familia de cuantizaciones de mradermacher, pero no se aportan datos concretos de parametros, contexto, rendimiento ni licencia para establecer una comparativa rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Glistening-Citrus-31B-i1-GGUF | 30,7 B | no disponible | Apache 2.0 | GGUF (i1/imatrix) | Roleplay/nsfw, solo ingles |
+| Glistening-Citrus-31B (base) | 30,7 B | no disponible | Apache 2.0 | safetensors (presumible) | Modelo original de Vortex5 |
+| Glistening-Citrus-31B-GGUF (estaticas) | 30,7 B | no disponible | Apache 2.0 | GGUF estatico | Mismo modelo, cuantizaciones sin imatrix |
+| Otros modelos de roleplay de ~30 B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Glistening-Citrus-31B-i1-GGUF | ~30,7B | no disponible | apache-2.0 | Hugging Face (GGUF) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparativa con alternativas concretas de la misma categoria (modelos de roleplay de 30-34 B en GGUF) no esta disponible en la informacion proporcionada. Las unicas alternativas documentadas son las otras dos variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles, lo que limita su uso en aplicaciones en castellano u otros idiomas.
-- Contenido NSFW y etiqueta not-for-all-audiences: requiere controles de moderacion si se despliega en productos publicos.
-- La model card no documenta arquitectura, contexto, datos de entrenamiento ni evaluaciones, lo que dificulta validar su calidad de forma objetiva.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay datos de evaluacion que lo cuantifiquen.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base podria tener condiciones adicionales no reflejadas en esta ficha; conviene revisar la model card del modelo base Vortex5/Glistening-Citrus-31B.
-- Las cuantizaciones de baja precision (Q2_K, IQ3_M) pueden degradar la calidad respecto al modelo original en fp16/bf16.
-- El modelo se declara de vision, pero los ficheros mmproj no estan en este repositorio, sino en el repositorio estatico; sin ellos no funcionara la parte multimodal.
-- No hay informacion sobre sesgos conocidos ni sobre el proceso de alineacion.
+- Contenido no apto para todos los publicos: el modelo esta etiquetado como nsfw y not-for-all-audiences; no debe desplegarse en entornos sin moderacion ni para usuarios no adultos.
+- Solo ingles: el modelo declara exclusivamente el idioma en; el rendimiento en castellano no esta garantizado ni documentado.
+- Riesgo de alucinacion: al ser un modelo de roleplay y narrativa, es probable que genere contenido ficticio convincente; no debe usarse como fuente factual sin verificacion.
+- Sesgos conocidos: no documentados en la informacion; los modelos de roleplay ajustados con datos de ficcion suelen arrastrar sesgos de genero y estereotipos, pero no hay datos especificos de este modelo.
+- Contexto: la longitud de contexto no esta documentada, lo que impide planificar despliegues que dependan de ventanas largas.
+- Licencia: Apache 2.0 permite uso comercial, pero el contenido nsfw puede incumplir politicas de plataformas o normativa local; revisar antes de produccion.
+- Cuantizaciones de baja precision: IQ1_S, IQ1_M, IQ2_XXS y Q2_K_S tienen calidad muy reducida segun el propio autor ("for the desperate", "very low quality"); no son adecuadas para produccion.
+- Vision: aunque el autor menciona que es un modelo de vision, los ficheros mmproj no estan en este repositorio, por lo que la capacidad visual no esta disponible directamente aqui.
+- Repositorio de 334,8 GB: requiere seleccionar el fichero concreto; descargar el repo completo es impractical en la mayoria de entornos.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizacion i1-GGUF): https://huggingface.co/mradermacher/Glistening-Citrus-31B-i1-GGUF
-- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Glistening-Citrus-31B-GGUF
+- Hugging Face (este repositorio): https://huggingface.co/mradermacher/Glistening-Citrus-31B-i1-GGUF
 - Modelo base: https://huggingface.co/Vortex5/Glistening-Citrus-31B
-- Pagina de descripcion del modelo (mradermacher): https://hf.tst.eu/model#Glistening-Citrus-31B-i1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Glistening-Citrus-31B-GGUF
+- Pagina de resumen del autor: https://hf.tst.eu/model#Glistening-Citrus-31B-i1-GGUF
+- Solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de comparacion de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- nethype GmbH: https://www.nethype.de/
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del autor de las cuantizaciones: https://www.nethype.de/

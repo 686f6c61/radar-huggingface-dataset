@@ -5,7 +5,7 @@
   "author": "ARTPARK-IISc",
   "url": "https://huggingface.co/ARTPARK-IISc/SraVaani-1.5",
   "created_at": "2026-12-09T04:19:17.000Z",
-  "updated_at": "2026-12-16T08:52:47.000Z",
+  "updated_at": "2026-12-17T14:08:09.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -70,7 +70,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 5,
+  "likes": 7,
   "downloads_30d": 21,
   "trending_score": 0,
   "parameters": null,

@@ -2,91 +2,84 @@
 
 ## Resumen
 
-SAX-NeRF (Structure-Aware Sparse-View X-ray 3D Reconstruction) es un modelo de reconstruccion tomografica y sintesis de vistas noveles para imagen de rayos X, presentado en CVPR 2024. No es un modelo de lenguaje: se trata de una representacion neuronal de campos de radiodensidad que, a partir de un conjunto reducido de proyecciones de rayos X en vistas dispersas (sparse-view), reconstruye un volumen tridimensional y permite renderizar nuevas proyecciones y cortes CT desde cualquier direccion de vision. Lo desarrolla Cai Yuanhao y se distribuye bajo licencia Apache 2.0 con pesos en formato PyTorch.
+SAX-NeRF es un modelo de reconstruccion 3D de rayos X a partir de vistas dispersas (sparse-view), presentado en CVPR 2024 y desarrollado por Cai Yuanhao. No es un modelo de lenguaje, sino un campo neuronal de radiodensidad (neural radiodensity field) que reconstruye volumenes de tomografia computarizada (CT) a partir de un numero reducido de proyecciones de rayos X, resolviendo el problema de la reconstruccion 3D con datos escasos y sin necesidad de un escaner de rotacion completa.
 
-El modelo aborda un problema clasico de la tomografia computarizada: la reconstruccion a partir de pocas proyecciones, donde los metodos tradicionales como FDK o SART producen artefactos severos. SAX-NeRF introduce el modulo Lineformer, que modela las lineas de rayos X como secuencias y explota la estructura geometrica de la escena para regularizar la reconstruccion. El repositorio incluye 15 escenas preentrenadas que cubren desde especimenes anatomicos (torax, craneo, pelvis, pierna, pancreas) hasta objetos no medicos (bonsai, carpa, mochila, caja).
+La arquitectura combina un modulo Lineformer, que modela la estructura lineal de los rayos X a lo largo de las trayectorias de proyeccion, con un campo neuronal de radiodensidad que permite tanto la reconstruccion volumetrica como la sintesis de nuevas vistas (novel view synthesis). El repositorio incluye 15 escenas preentrenadas (torax, pie, cabeza, abdomen, pancreas, pelvis, mandibula, pierna, entre otras) y ocupa 2,6 GB.
 
-El interes actual reside en su aplicacion a imagen medica de baja dosis y a inspeccion no destructiva: reducir el numero de proyecciones necesarias disminuye la radiacion administrada al paciente y el tiempo de adquisicion. El modelo ocupa 2,6 GB en el repositorio y se ofrece con una demo interactiva en Gradio para explorar las reconstrucciones.
+Su relevancia actual radica en la reduccion de dosis de radiacion en imagen medica: al requerir menos proyecciones que la CT convencional, permite reconstrucciones 3D utiles con menor exposicion del paciente. El modelo se distribuye bajo licencia Apache 2.0 con pesos en formato PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Neural radiodensity field con modulo Lineformer (representacion neuronal implicita para rayos X) |
+| Arquitectura | SAX-NeRF: Lineformer + campo neuronal de radiodensidad (neural radiodensity field) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision 3D, no de texto) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no aplica (modelo de vision 3D, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos PyTorch en precision completa) |
 | Idiomas soportados | no aplica |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (checkpoints, libreria pytorch) |
+| Formato de pesos | PyTorch (checkpoints), tamano del repo 2,6 GB |
 
 ## Arquitectura y entrenamiento
 
-SAX-NeRF se basa en una representacion neuronal implicita de campos de radiodensidad, en la linea de NeRF pero adaptada a la fisica de atenuacion de rayos X en lugar de la emision de luz visible. El componente central es Lineformer, un modulo que procesa las lineas de proyeccion como secuencias para capturar dependencias globales a lo largo del rayo, lo que permite regularizar la reconstruccion cuando el numero de vistas es muy reducido. La representacion resultante es un volumen continuo de densidad que puede consultarse en cualquier punto del espacio tridimensional.
+SAX-NeRF es un modelo de reconstruccion neuronal de volumen disenado para tomografia computarizada con vistas dispersas. Su componente principal, Lineformer, modela explicitamente la estructura de las lineas de proyeccion de rayos X, lo que permite aprender representaciones de radiodensidad coherentes con la fisica de la atenuacion. Sobre esa representacion se construye un campo neuronal de radiodensidad que puede consultarse en cualquier punto del volumen, habilitando tanto la reconstruccion CT como la sintesis de proyecciones de rayos X desde angulos no observados.
 
-El entrenamiento se realiza por escena: el modelo se optimiza sobre las proyecciones de rayos X disponibles de cada especimen, y los 15 checkpoints publicados corresponden a otras tantas escenas (torax, craneo, pelvis, pierna, pie, mandibula, pancreas, aneurisma, ademas de objetos como bonsai, carpa, mochila y caja). El repositorio no detalla en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO, que por otra parte no aplican a este tipo de modelo. La innovacion tecnica destacable es el uso de la estructura geometrica de la escena como senal de regularizacion durante la optimizacion.
+El entrenamiento se realiza por escena (por eso el repositorio incluye 15 escenas preentrenadas independientes) a partir de conjuntos de proyecciones dispersas. No se dispone en la informacion proporcionada de datos sobre el numero de tokens, composicion del dataset ni si se emplearon tecnicas de RLHF o DPO, que por otra parte no aplican a este tipo de modelo. La innovacion tecnica destacable es el uso de la estructura lineal de los rayos X como inductivo bias, que mejora la reconstruccion con muy pocas vistas frente a enfoques NeRF genericos.
 
 ## Capacidades
 
-- Reconstruccion tomografica 3D a partir de vistas dispersas de rayos X (sparse-view CT).
-- Sintesis de vistas noveles: renderizado de proyecciones de rayos X desde direcciones de vision no observadas durante el entrenamiento.
-- Generacion de cortes CT navegables mediante un plano de corte transparente en la demo interactiva.
-- Representacion de densidad volumetrica continua consultable en cualquier coordenada del espacio.
-- Modelado de escenas anatomicas y de objetos no medicos (15 escenas preentrenadas).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step: no es un modelo de lenguaje.
-- No dispone de capacidades multilingues ni de modo thinking.
-- No procesa texto, audio ni vision 2D convencional; su entrada son proyecciones radiograficas y su salida es un campo de densidad 3D.
+- Reconstruccion 3D de volumenes CT a partir de proyecciones de rayos X dispersas.
+- Sintesis de nuevas vistas: renderizado de proyecciones de rayos X neuronales desde direcciones de vision arbitrarias.
+- Generacion de mallas 3D del volumen reconstruido (demo interactiva con rotacion de malla CT).
+- Navegacion por cortes (slices) CT mediante un plano de corte transparente en la demo.
+- Modelado de radiodensidad en 3D coherente con la fisica de atenuacion de rayos X.
+- 15 escenas preentrenadas listas para usar: torax, pie, cabeza, abdomen, pancreas, pelvis, mandibula, pierna, entre otras.
+- No dispone de tool calling, agentes, capacidades multilingues ni modos de razonamiento, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reconstruccion CT de baja dosis en imagen medica: el modelo permite reconstruir volumenes anatomicos a partir de un numero reducido de proyecciones, lo que se traduciria en menor radiacion para el paciente y menor tiempo de adquisicion en el escaner.
-- Inspeccion no destructiva industrial: reconstruir la geometria interna de piezas (cajas, mochilas, componentes) a partir de pocas radiografias, reduciendo el coste y el tiempo frente a una tomografia completa.
-- Planificacion quirurgica: generar vistas CT navegables de estructuras oseas (craneo, pelvis, mandibula, pierna) para estudiar la anatomia antes de una intervencion.
-- Docencia y visualizacion anatomica: la demo Gradio permite rotar la malla CT reconstruida y desplazar el plano de corte para explorar la anatomia de forma interactiva.
-- Investigacion en reconstruccion dispersa: servir como baseline reproducible (CVPR 2024, codigo y pesos publicos) para comparar nuevos metodos de sparse-view CT.
-- Arqueologia y conservacion patrimonial: reconstruir objetos delicados (bonsai, especimenes) sin manipularlos, empleando radiografias de baja exposicion.
-- Prototipado de pipelines de vision 3D: integrar los checkpoints PyTorch en flujos de renderizado neuronal para experimentar con sintesis de vistas en el dominio de rayos X.
+- Reconstruccion CT de baja dosis: el modelo reconstruye volumenes 3D a partir de un numero reducido de proyecciones, lo que permite reducir la exposicion del paciente en exploraciones repetidas o en cribado.
+- Planificacion quirurgica: a partir de la malla 3D reconstruida se pueden visualizar estructuras anatomicas (mandibula, pelvis, pierna) para planificar intervenciones con menor dosis de radiacion.
+- Simulacion de proyecciones de rayos X: la sintesis de nuevas vistas permite generar proyecciones desde angulos no adquiridos, util para entrenar o validar algoritmos de imagen medica.
+- Educacion y demostracion anatomica: la demo interactiva de Gradio permite rotar la malla CT y explorar cortes, adecuada para docencia y comunicacion cientifica.
+- Investigacion en imagen medica: como linea base reproducible (codigo y pesos publicos, CVPR 2024) para comparar metodos de reconstruccion con vistas dispersas.
+- Prototipado de pipelines de reconstruccion: los 15 checkpoints por escena permiten integrar rapidamente la reconstruccion en flujos de investigacion sin reentrenar desde cero.
+- Analisis de estructuras oseas: escenas como pie, mandibula o pierna permiten estudiar morfologia osea con reconstrucciones 3D obtenidas con pocas proyecciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia el paper de CVPR 2024 (arXiv:2311.10959) como fuente de las metricas, pero no incluye cifras en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio pesa 2,6 GB, lo que da una orientacion del orden de magnitud de los checkpoints, pero no de la memoria necesaria en ejecucion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; los modelos de campos neuronales implicitos suelen requerir GPU dedicada para renderizado interactivo.
-- Opciones de despliegue: PyTorch como libreria principal; la demo interactiva se ejecuta con Gradio, tanto en el Space de Hugging Face como en local segun el repositorio GitHub.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio de pesos ocupa 2,6 GB, por lo que el checkpoint en si cabe en GPUs de consumo, pero el coste de renderizado neuronal por escena depende de la resolucion y del numero de muestras por rayo.
+- GPU recomendadas: no disponible; por el tipo de modelo (NeRF/CT neuronal) se recomienda GPU con soporte CUDA, aunque no se especifican modelos concretos en la informacion.
+- Cabe en consumer GPU: no confirmado en la informacion disponible.
+- Opciones de despliegue: inferencia via PyTorch (libreria declarada); demo interactiva en Hugging Face Spaces (Gradio) y ejecucion local segun el repositorio de GitHub. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Categoria | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SAX-NeRF | Reconstruccion CT sparse-view | Neural radiodensity field + Lineformer | Apache 2.0 | Pesos y codigo publicos |
-| NeRF clasico | Sintesis de vistas noveles | Campos implicitos para luz visible | MIT (implementacion original) | Codigo publico |
-| Metodos FDK / SART | Reconstruccion CT tradicional | Retroproyeccion analitica / iterativa | Variable | Implementaciones multiples |
-
-La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada. SAX-NeRF se distingue por adaptar el paradigma NeRF al dominio de rayos X y por el modulo Lineformer especifico para vistas dispersas.
+No disponible. La informacion proporcionada no incluye resultados comparativos frente a otros metodos de reconstruccion CT con vistas dispersas ni frente a otros modelos NeRF.
 
 ## Limitaciones y advertencias
 
-- Modelo por escena: cada checkpoint esta entrenado para un especimen concreto; no generaliza a escenas nuevas sin reoptimizacion.
-- No es un modelo de lenguaje ni un asistente conversacional; no debe evaluarse con criterios de LLM.
-- Riesgo de artefactos en la reconstruccion cuando el numero de vistas es extremadamente bajo; la calidad depende de la geometria de adquisicion.
-- Uso medico: no se documenta validacion clinica ni certificacion regulatoria; cualquier aplicacion diagnostica requeriria validacion independiente.
-- Sesgos: no documentados en la informacion disponible; al entrenarse por escena, el sesgo esta ligado a los especimenes concretos.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre idoneidad clinica o industrial.
-- El repositorio no detalla requisitos de hardware ni tiempos de optimizacion, lo que dificulta planificar despliegues en produccion.
+- Modelo por escena: los 15 checkpoints estan entrenados para escenas concretas; no se indica capacidad de generalizacion a anatomias o pacientes no vistos.
+- No es un modelo de lenguaje: no soporta texto, codigo, tool calling ni agentes.
+- Riesgo de artefactos en la reconstruccion con vistas muy dispersas: no se cuantifica en la informacion disponible.
+- Uso clinico: no se declara validacion regulatoria ni aptitud para diagnostico medico; debe tratarse como herramienta de investigacion.
+- Licencia Apache 2.0: permite uso comercial con atribucion, pero el autor no ofrece garantias sobre el rendimiento clinico.
+- Idiomas y sesgos: no aplica; al ser un modelo de imagen medica, los sesgos potenciales serian de dominio anatomico y de poblacion de entrenamiento, no documentados en la informacion disponible.
+- El repositorio tiene 62 descargas y 2 likes, lo que indica una adopcion muy limitada y poca validacion externa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CaiYuanhao/SAX-NeRF
-- Dataset: https://huggingface.co/datasets/CaiYuanhao/SAX-NeRF
-- Demo interactiva: https://huggingface.co/spaces/CaiYuanhao/SAX-NeRF
+- Hugging Face (modelo): https://huggingface.co/CaiYuanhao/SAX-NeRF
+- Hugging Face (dataset): https://huggingface.co/datasets/CaiYuanhao/SAX-NeRF
+- Demo Gradio: https://huggingface.co/spaces/CaiYuanhao/SAX-NeRF
 - Paper (arXiv): https://arxiv.org/abs/2311.10959
 - Pagina del proyecto: https://caiyuanhao1998.github.io/project/SAX-NeRF/
-- Codigo en GitHub: https://github.com/caiyuanhao1998/SAX-NeRF
-- Video: https://www.youtube.com/watch?v=oVVUaBY61eo
-- Interpretacion en chino (Zhihu): https://zhuanlan.zhihu.com/p/702702109
+- Codigo (GitHub): https://github.com/caiyuanhao1998/SAX-NeRF
+- Video (YouTube): https://www.youtube.com/watch?v=oVVUaBY61eo
+- Explicacion en zhihu: https://zhuanlan.zhihu.com/p/702702109

@@ -81,50 +81,104 @@
     {
       "task": "Automatic Speech Recognition",
       "dataset": "FLEURS-TR Fixed (tr_tr, test, 743 clips)",
-      "metric": "WER (fixed-v1, balbal-normalizer)",
+      "metric": "Fixed WER",
       "value": 3.23
     },
     {
       "task": "Automatic Speech Recognition",
       "dataset": "FLEURS-TR Fixed (tr_tr, test, 743 clips)",
-      "metric": "CER (fixed-v1, balbal-normalizer)",
+      "metric": "Fixed CER",
       "value": 0.89
     },
     {
       "task": "Automatic Speech Recognition",
       "dataset": "FLEURS (tr_tr, test, 743 clips)",
-      "metric": "WER (original refs, balbal-normalizer)",
+      "metric": "TR-Norm WER (original references)",
       "value": 4.06
     },
     {
       "task": "Automatic Speech Recognition",
       "dataset": "FLEURS (tr_tr, test, 743 clips)",
-      "metric": "WER (TR-Norm v1)",
+      "metric": "WER (Std)",
+      "value": 6.77
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS (tr_tr, test, 743 clips)",
+      "metric": "WER (TR-v1)",
       "value": 5.26
     },
     {
       "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS (tr_tr, test, 743 clips)",
+      "metric": "WER (TR-v2)",
+      "value": 5
+    },
+    {
+      "task": "Automatic Speech Recognition",
       "dataset": "MediaSpeech (tr, local dev subset, 252 clips)",
-      "metric": "WER (TR-Norm v1)",
+      "metric": "WER (Std)",
+      "value": 8.94
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "MediaSpeech (tr, local dev subset, 252 clips)",
+      "metric": "WER (TR-v1)",
       "value": 8.42
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "μ-Bench Turkish (846 clips)",
-      "metric": "WER (Balbal metrics_v2 normalizer)",
-      "value": 10.05
+      "dataset": "MediaSpeech (tr, local dev subset, 252 clips)",
+      "metric": "WER (TR-v2)",
+      "value": 8.18
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "MediaSpeech (tr, local dev subset, 252 clips)",
+      "metric": "TR-Norm WER",
+      "value": 7.3
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "MediaSpeech (tr, local dev subset, 252 clips)",
+      "metric": "TR-Norm CER",
+      "value": 3.03
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Speech-MASSIVE (tr-TR, validation, 1,892 clips)",
+      "metric": "TR-Norm WER",
+      "value": 7.24
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Speech-MASSIVE (tr-TR, validation, 1,892 clips)",
+      "metric": "TR-Norm CER",
+      "value": 2.04
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Speech-MASSIVE (tr-TR, validation, 1,892 clips)",
+      "metric": "TR-v7 WER",
+      "value": 10.68
     },
     {
       "task": "Automatic Speech Recognition",
       "dataset": "μ-Bench Turkish (846 clips)",
-      "metric": "CER (Balbal metrics_v2 normalizer)",
-      "value": 4.86
-    },
-    {
-      "task": "Automatic Speech Recognition",
-      "dataset": "μ-Bench Turkish (846 clips)",
-      "metric": "WER (TR-v7 normalizer)",
+      "metric": "TR-v7 WER",
       "value": 18.3
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "μ-Bench Turkish (846 clips)",
+      "metric": "FP-Spoken WER (FP-TR-Spoken)",
+      "value": 9.11
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "μ-Bench Turkish (846 clips)",
+      "metric": "FP-Spoken CER (FP-TR-Spoken)",
+      "value": 5.08
     }
   ],
   "sources": []

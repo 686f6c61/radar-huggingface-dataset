@@ -1,87 +1,82 @@
 # el4s/photo-editing-layer-based-qwen2b-lora
 
 ## Resumen
+Polaroid es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por el usuario el4s, que traduce una instruccion de edicion fotografica en lenguaje natural a un objeto JSON con cinco ajustes de capa enteros en el rango -100..100 (brightness, contrast, saturation, warmth y tint). No edita pixeles: actua como planificador de ajustes para el editor de escritorio Snapcut, que aplica esos valores como capas de ajuste no destructivas.
 
-`el4s/photo-editing-layer-based-qwen2b-lora` es un adaptador LoRA (PEFT) entrenado sobre el modelo base `Qwen/Qwen3.5-2B` por el usuario `el4s`. Su funcion es convertir una instruccion de edicion fotografica en lenguaje natural (por ejemplo, "haz el cielo mas vibrante") en una descripcion textual del plan de ajustes por capas que habria que aplicar: exposicion, tono, color y correcciones no destructivas similares, en lugar de reemplazos completos de imagen.
+El adaptador se entrena con instrucciones supervisadas sobre unos 2.000 pares de imagenes antes/despues (derivados de InstructPix2Pix filtrado y LOL-v2), convirtiendo cada delta visual en valores numericos objetivo. Su relevancia practica radica en que demuestra un patron de uso muy concreto de modelos pequenos: sustituir la generacion de texto libre por una salida estructurada restringida a un esquema JSON fijo, lo que simplifica la integracion en pipelines de edicion de imagen.
 
-El adaptador es exclusivamente textual: no consume imagenes. Aunque el modelo base Qwen3.5-2B incluye una torre de vision, los modulos de vision quedaron excluidos del entrenamiento LoRA, por lo que el adaptador mapea instrucciones escritas a planes de edicion escritos. El repositorio ocupa aproximadamente 0,1 GB y se publica bajo licencia Apache 2.0 con fecha de creacion en diciembre de 2026.
-
-Su relevancia es acotada: se trata de un adaptador experimental de bajo tamano (r=16) con 0 descargas y 0 likes en el momento de la consulta, orientado a prototipos de asistentes de edicion fotografica y herramientas internas, no a un modelo de proposito general.
+Al estar construido sobre un modelo de 2B parametros con licencia Apache 2.0 y un adaptador de ~0,1 GB, es ligero y puede ejecutarse en hardware de consumo, aunque con las limitaciones propias de un modelo pequeno y de un dominio muy acotado.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer causal Qwen3.5-2B; `task_type=CAUSAL_LM` |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 2B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
-
-Configuracion LoRA: r=16, alpha=32, dropout=0.0, modulos objetivo `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`.
+| Arquitectura | Transformer (modelo base Qwen/Qwen3.5-2B) + adaptador LoRA (PEFT) |
+| Parametros totales | 2B en el modelo base; parametros del adaptador no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base admite las cuantizaciones habituales de Qwen3.5-2B) |
+| Idiomas soportados | ingles (instrucciones); otros idiomas no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador LoRA PEFT); el modelo base se carga aparte |
 
 ## Arquitectura y entrenamiento
+El modelo es un adaptador LoRA de rango r=32, alpha=64 y dropout=0,05 aplicado sobre Qwen/Qwen3.5-2B mediante PEFT. El entrenamiento consistio en ajuste fino supervisado por instrucciones (supervised instruction tuning) sobre aproximadamente 2.000 pares de fotos antes/despues procedentes de InstructPix2Pix-clip-filtered y LOL-v2. Para cada par se derivo un delta numerico de ajuste que constituye el objetivo de salida, de modo que el adaptador aprende a mapear la instruccion del usuario a los cinco valores enteros del esquema JSON.
 
-El adaptador se entrena mediante ajuste supervisado (SFT) sobre el modelo base `Qwen/Qwen3.5-2B`, un transformer causal de 2.000 millones de parametros. El entrenamiento se realizo con la plataforma Adaption AutoScientist en tres iteraciones de aumento de datos, entrenamiento y evaluacion, alcanzando una tasa de victoria maxima ("win rate") de 0,691 frente a un objetivo de 0,70. No se especifica el numero de tokens de entrenamiento ni la composicion completa del dataset.
-
-El conjunto de datos `photo-editing-layer-based` consta de 2.000 pares de edicion antes/despues ensamblados a partir de fuentes publicas y ampliados con datos adaptativos. Las fuentes citadas son `timbrooks/instructpix2pix-clip-filtered` (instrucciones de edicion nativas) y `okhater/lolv2-real` (pares de baja luminosidad con instrucciones sintetizadas). Cada fila incluye tres campos: `requested_change` (la instruccion de edicion, usada como prompt), `change_description` (el plan de edicion por capas, usado como completion) y `edit_type`, que siempre toma el valor `layer_adjustment`. El adaptador se entreno unicamente sobre las columnas de texto, excluyendo los modulos de vision del modelo base.
+La innovacion principal es la restriccion de salida a un esquema JSON compacto de cinco claves (-100..100) condicionada por un system prompt especifico. El entrenamiento se realizo en la plataforma Adaption Labs AutoScientist. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto: produce descripciones en lenguaje natural de ajustes de edicion por capas a partir de una instruccion.
-- Mapeo instruccion -> plan de edicion: traduce peticiones como "haz el cielo mas vibrante" en descripciones de ajustes de exposicion, tono, color y correcciones no destructivas.
-- Edicion no destructiva: el modelo se orienta a ajustes por capas, no a reemplazos completos de imagen.
-- Sin vision: no procesa imagenes; no puede localizar ediciones en regiones concretas ni reaccionar al contenido real de los pixeles.
+- Generacion de texto orientada a una tarea concreta: conversion de instrucciones de edicion fotografica en ajustes de capa.
+- Salida estructurada en JSON con cinco claves enteras (brightness, contrast, saturation, warmth, tint) en rango -100..100.
+- Interpretacion de instrucciones en ingles de edicion de imagen (por ejemplo, "brighten this dark photo and make it warmer").
+- Planificacion de ajustes no destructivos para su aplicacion posterior en un editor de imagenes (Snapcut).
+- No realiza edicion de pixeles ni genera imagenes.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (los idiomas soportados no se especifican).
-- Capacidades especiales: no se documentan modos de pensamiento, audio ni vision en el adaptador.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
-
-- Prototipos de asistente de edicion fotografica: el adaptador recibe la instruccion escrita del usuario y devuelve un plan de ajustes por capas que una interfaz de edicion puede mostrar como sugerencia o aplicar mediante un motor de capas.
-- Generacion de planes de edicion para herramientas de revelado: integrado en un editor con modelo de capas (exposicion, curva de tonos, saturacion, temperatura de color), el adaptador produce la descripcion del ajuste que luego se traduce a parametros concretos.
-- Automatizacion de flujos de postprocesado: en un pipeline que procesa lotes de imagenes con instrucciones predefinidas, el adaptador genera descripciones de ajustes reutilizables para cada lote.
-- Asistencia en interfaces conversacionales de edicion: el adaptador puede gestionar peticiones en lenguaje natural y devolver una explicacion del cambio propuesto antes de que el usuario lo aplique.
-- Educacion y documentacion: generar descripciones didacticas de que ajustes por capas corresponden a una instruccion dada, utiles para tutoriales o para explicar decisiones de edicion.
-- Generacion de datos sinteticos de edicion: usar el adaptador para producir descripciones de planes de edicion que alimenten otros sistemas de entrenamiento o evaluacion.
-- Integracion en herramientas de edicion por capas basadas en texto: el adaptador sirve como componente de traduccion instruccion -> plan en un editor que ya dispone de un motor de capas y solo necesita la descripcion del ajuste.
+- Edicion asistida en aplicaciones de escritorio: integrar el adaptador en Snapcut o en un editor propio para que el usuario escriba una instruccion en ingles y la aplicacion aplique directamente las capas de ajuste devueltas en JSON.
+- Automatizacion de correccion de fotos en lote: procesar una lista de instrucciones predefinidas ("make it warmer", "reduce contrast") y aplicar los valores resultantes a lotes de imagenes mediante capas no destructivas, sin reentrenar el modelo.
+- Preprocesado en pipelines de vision por computador: usar los ajustes como paso de normalizacion previo a tareas de clasificacion o deteccion, aplicando los valores de brillo, contraste y saturacion de forma reproducible.
+- Prototipado rapido de interfaces de edicion por lenguaje natural: validar la viabilidad de un asistente de edicion conversacional con un modelo de 2B y un adaptador de ~0,1 GB antes de invertir en modelos mayores.
+- Generacion de presets de edicion personalizados: convertir descripciones de estilo ("vintage, calido, poco saturado") en valores numericos reutilizables como plantillas de ajuste.
+- Investigacion sobre salidas estructuradas en modelos pequenos: usar el adaptador como caso de estudio de ajuste fino supervisado para forzar JSON valido con un system prompt y clamping de valores.
+- Herramientas de ensenanza o demos: mostrar en un tutorial como un LoRA de bajo coste especializa un modelo base de 2B en una tarea de dominio acotado.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de evaluacion proporcionado es la tasa de victoria maxima de 0,691 (objetivo 0,70) alcanzada durante el entrenamiento con Adaption AutoScientist en tres iteraciones.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma especifica; depende del modelo base Qwen3.5-2B. Un modelo de 2B en precision completa (fp16/bf16) requiere aproximadamente 4-5 GB de VRAM, y en cuantizacion de 4 bits alrededor de 1,5-2 GB, mas el adaptador LoRA (0,1 GB).
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano del modelo base, cabria en GPU de consumo como RTX 3060 12 GB, RTX 4070 o RTX 4090, y en GPU de datacenter como A100 o H100.
-- Cabe en GPU de consumo: si, previsiblemente en GPU con 6 GB o mas de VRAM en cuantizacion de 4 bits, aunque no se documenta en la ficha.
-- Opciones de despliegue: el ejemplo de uso emplea `peft.AutoPeftModelForCausalLM` y `transformers.AutoTokenizer`. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este adaptador.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el modelo base de 2B en precision completa (fp16/bf16) requiere aproximadamente 4-5 GB de VRAM; con cuantizacion de 4 bits puede bajar a unos 1,5-2 GB. El adaptador LoRA anade una cantidad marginal (~0,1 GB en disco).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para el modelo base en bf16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes, siendo las consumer las mas adecuadas por el tamano del modelo.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas en bf16 y en tarjetas con 2 GB o mas si se cuantiza.
+- Opciones de despliegue: transformers + peft (segun el ejemplo de la model card); vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador en la informacion disponible.
+- Latencia y throughput estimados: no disponibles. La generacion esta limitada a max_new_tokens=90 en el ejemplo de uso, lo que sugiere respuestas muy cortas y baja latencia en GPU de consumo.
 
 ## Comparativa con modelos similares
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia estructural, el propio modelo base Qwen/Qwen3.5-2B es la alternativa directa sin adaptador, pero no se han publicado datos comparativos de rendimiento.
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA de edicion fotografica basados en texto) ni datos de rendimiento frente a alternativas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Polaroid (el4s/photo-editing-layer-based-qwen2b-lora) | 2B base + LoRA | no disponible | apache-2.0 | Hugging Face (24 descargas) |
+| Qwen/Qwen3.5-2B (base) | 2B | no disponible | no disponible en la informacion | Hugging Face |
+| Alternativas de edicion por instrucciones | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Modelo exclusivamente textual: no mira la imagen, por lo que no puede localizar ediciones en regiones especificas ni reaccionar al contenido real de los pixeles.
-- Modelo base pequeno (2B): los resultados deben tratarse como sugerencias, no como ediciones deterministas.
-- Datos parcialmente sintetizados: parte de las instrucciones proviene de la fuente de baja luminosidad (`okhater/lolv2-real`) y fue sintetizada, lo que sesga la formulacion de las salidas.
-- Sesgos conocidos: no se documentan sesgos especificos mas alla del sesgo de formulacion derivado de los datos sintetizados.
-- Riesgo de alucinacion: no se documenta de forma explicita, pero al ser un modelo de 2B con instrucciones sintetizadas existe riesgo de generar descripciones de ajustes inexistentes o poco precisas.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el adaptador depende del modelo base Qwen3.5-2B, cuyas condiciones deben verificarse por separado.
-- Advertencia para produccion: el repositorio tiene 0 descargas y 0 likes, y el adaptador se publica como resultado experimental; no se recomienda su uso en produccion sin evaluacion adicional.
-- El adaptador no incluye los modulos de vision del modelo base, por lo que no debe esperarse comportamiento multimodal.
+- Modelo base pequeno (2B): los valores devueltos son estimaciones direccionales, no ediciones calibradas por imagen.
+- Requiere el system prompt JSON especifico; sin el, el modelo base revierte a texto en prosa.
+- Solo acepta instrucciones en ingles.
+- Puede sobrepasar el rango -100..100 ocasionalmente; es necesario aplicar clamping en el lado de la aplicacion (Snapcut ya lo hace).
+- No edita pixeles: solo planifica ajustes; la calidad final depende del editor que aplique las capas.
+- Riesgo de alucinacion en instrucciones ambiguas o fuera de dominio, ya que el entrenamiento se limita a unos 2.000 pares de imagenes.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen/Qwen3.5-2B por separado.
+- El repositorio tiene muy pocas descargas (24) y 0 likes, lo que indica un proyecto reciente y poco validado por la comunidad.
+- La fecha de creacion del repositorio (2026-12-14) y el modelo base Qwen3.5-2B deben verificarse antes de usarlo en produccion.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/el4s/photo-editing-layer-based-qwen2b-lora
+- Repositorio Snapcut: https://github.com/EliasL-git/Snapcut
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Dataset de instrucciones nativas: https://huggingface.co/datasets/timbrooks/instructpix2pix-clip-filtered
-- Dataset de pares de baja luminosidad: https://huggingface.co/datasets/okhater/lolv2-real
-- Plataforma de entrenamiento: https://adaptionlabs.ai
+- Enlace de busqueda web sin relacion con el modelo (Facebook): https://fr-fr.facebook.com/AvionsChasse/photos/

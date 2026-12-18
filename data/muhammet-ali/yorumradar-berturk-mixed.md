@@ -2,86 +2,108 @@
 
 ## Resumen
 
-YorumRadar BERTurk (mixed split) es un modelo de clasificación de texto en turco obtenido mediante fine-tuning de `dbmdz/bert-base-turkish-cased` sobre reseñas de comercio electrónico. Desarrollado por Muhammet-Ali en el contexto de un proyecto académico (CIF425), su objetivo es asignar cada reseña a una de seis categorías temáticas (envío, defecto de producto, devolución/atención al cliente, precio, neutra o positiva) utilizando únicamente el texto de la reseña, sin emplear la puntuación por estrellas como señal de entrada.
+YorumRadar BERTurk (mixed split) es un modelo de clasificación de texto en turco obtenido mediante fine-tuning de `dbmdz/bert-base-turkish-cased`, un encoder BERT con 110,6 millones de parámetros y vocabulario en turco. Lo desarrolla el usuario Muhammet-Ali como proyecto de fin de asignatura (CIF425) y su propósito es clasificar reseñas de comercio electrónico en seis categorías: incidencias de envío, defectos de calidad del producto, devoluciones y atención al cliente, precio y valoración general, neutro y positivo.
 
-El modelo cuenta con 110,6 millones de parámetros y una ventana de contexto de 128 tokens, suficiente para reseñas cortas típicas de plataformas de comercio electrónico. Su relevancia radica en que aborda una tarea concreta y poco cubierta en turco: la clasificación automática de quejas y opiniones de clientes, un caso de uso habitual en analítica de experiencia del cliente y enrutamiento de tickets de soporte.
+El modelo se entrena únicamente con el texto de la reseña, sin utilizar la puntuación por estrellas como entrada, lo que lo hace útil cuando la valoración numérica no está disponible o no es fiable. La arquitectura es un transformer encoder estándar con longitud de contexto de 512 tokens (aunque el entrenamiento se realizó con `max_length=128`), pesos en formato safetensors y licencia CC BY-SA 4.0.
 
-El modelo se publica bajo licencia CC BY-SA 4.0, con pesos en formato safetensors y un tamaño de repositorio de 0,4 GB. No obstante, sus etiquetas fueron generadas por un LLM (ChatGPT) siguiendo una guía escrita y no han sido verificadas por anotadores humanos, lo que condiciona su fiabilidad en producción.
+Su relevancia es acotada: se trata de un modelo pequeño, especializado en un dominio concreto (reseñas turcas de e-commerce) y con etiquetas generadas por un LLM sin verificación humana. Es adecuado como punto de partida o baseline para tareas de análisis de opiniones en turco, no como modelo de propósito general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder, base, cased) |
-| Parametros totales | 110.621.958 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128 tokens (longitud máxima de entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan versiones cuantizadas) |
+| Arquitectura | BERT (transformer encoder), base turca con cased |
+| Parámetros totales | 110.621.958 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (entrenado con `max_length=128`) |
+| Tipos de cuantización | no disponible (pesos en safetensors; admite cuantización dinámica estándar de transformers) |
 | Idiomas soportados | turco (tr) |
 | Licencia | CC BY-SA 4.0 |
 | Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Modelo base | dbmdz/bert-base-turkish-cased |
+| Tamaño del repositorio | 0,4 GB |
+| Dataset de entrenamiento | turkish-nlp-suite/MusteriYorumlari |
+| Clases | 0 shipping_delivery, 1 product_quality_defect, 2 return_customer_service, 3 price_general, 4 neutral, 5 positive |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `dbmdz/bert-base-turkish-cased`, un transformer encoder de tipo BERT en su variante base con 110,6 millones de parámetros y tokenización cased para turco. Sobre esa base se realizó un fine-tuning supervisado para clasificación multiclase con seis etiquetas: `shipping_delivery`, `product_quality_defect`, `return_customer_service`, `price_general`, `neutral` y `positive`.
+El modelo es un fine-tuning completo de `dbmdz/bert-base-turkish-cased`, un BERT base con 12 capas, atención multi-cabeza y tokenizador WordPiece en turco. La cabeza de clasificación es la estándar de `AutoModelForSequenceClassification` con 6 etiquetas. No hay innovaciones arquitectónicas: es un encoder clásico sin decodificación especulativa, atención lineal ni mecanismos híbridos.
 
-Los datos provienen del dataset `turkish-nlp-suite/MusteriYorumlari` (CC BY-SA 4.0). El split es group-aware, de modo que un mismo texto nunca aparece en dos particiones: 3.250 ejemplos de entrenamiento, 480 de validación (80 por clase) y 600 de test (100 por clase). Las etiquetas fueron producidas por ChatGPT siguiendo una guía escrita (v3) y no están verificadas por humanos. El entrenamiento usó learning rate 2e-5, 4 épocas, batch size 16, longitud máxima 128, warmup 0.1, weight decay 0.01, semilla 42 y sin pesos de clase; la mejor época se seleccionó por macro F1 de validación. Se realizó una única ejecución sobre una GPU Colab T4.
+El entrenamiento se realizó sobre reseñas del dataset `turkish-nlp-suite/MusteriYorumlari` (CC BY-SA 4.0), con etiquetas generadas por ChatGPT siguiendo una guía escrita (v3) y sin verificación humana. El split es group-aware, de modo que ninguna reseña aparece en dos particiones. El reparto es: 3.250 filas de entrenamiento (máximo 573 por clase, la clase 2 tiene 414), 480 de validación (80 por clase) y 600 de test (100 por clase). Hiperparámetros: learning rate 2e-5, 4 épocas, batch size 16, `max_length=128`, warmup 0.1, weight decay 0.01, semilla 42, sin pesos de clase. La mejor época se eligió por macro F1 de validación (época 3, macro F1 0,8275). El entrenamiento se ejecutó en una Colab T4 en 231 segundos. La pérdida de validación subió ligeramente en la época 4 (de 0,4987 a 0,5102).
 
 ## Capacidades
 
-- Clasificación de texto en turco en seis clases temáticas de reseñas de comercio electrónico.
-- Clasificación basada únicamente en el texto de la reseña, sin usar la puntuación por estrellas.
-- Detección de quejas relacionadas con envío, defectos de producto, devoluciones y atención al cliente, precio, y reseñas neutras o positivas.
-- Salida de etiqueta única por reseña (clasificación multiclase).
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No tiene modo de pensamiento (thinking) ni capacidades de visión o audio.
-- Capacidad multilingüe limitada al turco; no se documenta rendimiento en otros idiomas.
+- Clasificación de reseñas de comercio electrónico en turco en seis categorías mutuamente excluyentes.
+- Uso exclusivo del texto de la reseña: no requiere ni utiliza la puntuación por estrellas.
+- Predicción con probabilidades por clase (salida estándar de `text-classification` con `top_k=None`), apta para aplicar umbrales de confianza.
+- No incluye clase "uncertain": las predicciones de baja confianza deben gestionarse en la aplicación con un umbral.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multimodales (ni visión, ni audio) ni modo de razonamiento extendido.
+- Capacidad multilingüe limitada al turco; no se ha evaluado en otros idiomas.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: clasificar automáticamente reseñas o mensajes de clientes turcos en categorías como envío, devolución o defecto de producto para dirigirlos al equipo correspondiente, aprovechando la ventana de 128 tokens adecuada para mensajes breves.
-- Analítica de experiencia del cliente: agregar volúmenes de reseñas de comercio electrónico por categoría temática para detectar qué tipo de queja predomina en un periodo o producto.
-- Monitorización de calidad de producto: identificar reseñas etiquetadas como `product_quality_defect` para alertar a los equipos de calidad o de catálogo.
-- Priorización de incidencias logísticas: detectar reseñas de `shipping_delivery` para medir el impacto de retrasos o problemas de entrega en la percepción del cliente.
-- Filtrado de reseñas positivas y neutras: separar automáticamente las reseñas `positive` y `neutral` de las que contienen quejas, reduciendo el volumen que requiere revisión manual.
-- Investigación académica en PLN turco: servir como línea base reproducible para experimentos de clasificación de reseñas en turco, dado que el autor documenta split, hiperparámetros y semilla.
+- Enrutado de quejas en atención al cliente: clasificar cada reseña entrante en `shipping_delivery`, `product_quality_defect`, `return_customer_service` o `price_general` para dirigirla al equipo correspondiente, aplicando un umbral de confianza y marcando para revisión humana las predicciones dudosas.
+- Análisis de sentimiento agregado en paneles de e-commerce: separar reseñas `positive` de `neutral` y del resto de quejas para calcular tasas de satisfacción por producto o vendedor.
+- Monitorización de incidencias logísticas: detectar automáticamente reseñas de `shipping_delivery` para activar alertas con el transportista cuando aumente su frecuencia en una ventana temporal.
+- Priorización de tickets de devolución: usar la clase `return_customer_service` para enrutar solicitudes de devolución antes que quejas de precio o calidad.
+- Etiquetado asistido de datasets: pre-anotar grandes volúmenes de reseñas turcas y revisar manualmente solo las predicciones de baja confianza, reduciendo el coste de anotación.
+- Filtrado de reseñas en pipelines de moderación: descartar o marcar reseñas clasificadas como `product_quality_defect` o `return_customer_service` para revisión antes de publicarlas en la ficha del producto.
+- Baseline en investigación: servir como referencia reproducible (macro F1 0,832 en test) frente a la cual comparar modelos más grandes o enfoques con LLM en tareas de clasificación de reseñas turcas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye marcadores sin rellenar (`[value]`, `[low]`, `[high]`) para macro F1, intervalo de confianza bootstrap al 95 %, accuracy, subconjunto natural de 376 filas, F1 de la clase más débil (`product_quality_defect`) y la línea base TF-IDF + LogReg, por lo que no hay cifras verificables que reportar.
+Resultados publicados en la model card sobre el conjunto de test (600 filas):
+
+| Métrica | Valor |
+|---|---|
+| Macro F1 (test, 600 filas) | 0,832 (IC bootstrap 95 %: 0,802-0,863) |
+| Accuracy (test, 600 filas) | 0,832 |
+| Macro F1 en subconjunto natural (376 filas) | 0,828 (IC 95 %: 0,787-0,864) |
+| Peor clase (`product_quality_defect`) | F1 0,712 |
+| Baseline TF-IDF + LogReg | macro F1 0,709 |
+| Mejora sobre baseline | +0,123 (IC 95 %: 0,086-0,159) |
+| Macro F1 de validación (mejor época) | 0,8275 |
+
+No se publican resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) porque el modelo es un clasificador especializado, no un modelo generativo. El macro F1 del subconjunto "model-picked" (224 filas) no se reporta porque contiene solo 2 filas de la clase 1 y 9 de la clase 0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5-1 GB en fp32 para 110,6 millones de parámetros, y menos de 0,5 GB en fp16 o int8.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo se entrenó en una Colab T4, por lo que una T4 es suficiente.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090, etc.) e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: transformers (PyTorch), ONNX Runtime, y exportación a otros runtimes estándar de BERT; no se documenta soporte específico de vLLM, llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponible; el autor no publica mediciones de latencia ni de throughput.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB para los pesos (110,6 M de parámetros), más overhead de activaciones y tokenizador; en la práctica cabe en cualquier GPU con 2 GB o más.
+- En fp16/bf16: alrededor de 0,22 GB de pesos.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es sobrada; también funciona en CPU para lotes pequeños.
+- Cabe en GPU consumer sin problema, e incluso en entornos sin GPU (Colab CPU, portátiles).
+- Opciones de despliegue: `transformers` (pipeline `text-classification`), Text Embeddings Inference (el tag `text-embeddings-inference` está presente), endpoints compatibles de Hugging Face, y exportación a ONNX o cuantización dinámica para reducir latencia en CPU.
+- Latencia y throughput: no disponibles en la información proporcionada. El entrenamiento completo en una T4 tardó 231 segundos para 4 épocas sobre 3.250 filas, lo que da una idea del orden de magnitud del coste de cómputo, pero no se reportan cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YorumRadar BERTurk (mixed split) | 110,6 M | 128 tokens | Clasificación de reseñas turcas en 6 clases | CC BY-SA 4.0 | Hugging Face |
-| dbmdz/bert-base-turkish-cased | 110,6 M | 512 tokens (BERT base) | Modelo base turco sin fine-tuning | no disponible en la informacion | Hugging Face |
-| TF-IDF + LogReg (línea base del autor) | no aplica | no aplica | Clasificación de reseñas turcas | no disponible | No publicada |
+| YorumRadar BERTurk (mixed) | 110,6 M | 512 tokens | Clasificación de reseñas turcas (6 clases) | CC BY-SA 4.0 | Hugging Face |
+| dbmdz/bert-base-turkish-cased | 110,6 M | 512 tokens | Modelo base turco (sin cabeza de clasificación) | MIT (según el repositorio original) | Hugging Face |
+| Muhammet-Ali/yorumradar-berturk (stage-1) | 110,6 M | 512 tokens | Clasificación de reseñas turcas (versión anterior, superada) | CC BY-SA 4.0 | Hugging Face |
+| Baseline TF-IDF + LogReg | no aplica | no aplica | Clasificación de reseñas turcas | no disponible | Referencia interna del autor |
 
-El modelo base `dbmdz/bert-base-turkish-cased` comparte arquitectura y número de parámetros, pero no está ajustado a la tarea de clasificación de reseñas; YorumRadar añade las seis clases específicas de comercio electrónico. La línea base TF-IDF + LogReg mencionada por el autor no tiene métricas publicadas, por lo que no es posible comparar rendimiento. No se dispone de otros modelos comparables en la información proporcionada.
+El modelo supera al baseline TF-IDF + LogReg en +0,123 de macro F1 (IC 95 %: 0,086-0,159). Frente al modelo base `dbmdz/bert-base-turkish-cased`, la diferencia es que este último no está fine-tuneado para la tarea y requiere una cabeza de clasificación entrenada. La versión stage-1 queda superada por esta versión mixed. No se dispone de comparativas con otros clasificadores turcos de reseñas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las etiquetas provienen de un LLM (ChatGPT) siguiendo una guía escrita, no de anotadores humanos, por lo que pueden contener errores sistemáticos.
-- Parte de las filas de validación y test fueron seleccionadas mediante patrones regex o un modelo base, lo que puede hacerlas más fáciles que datos del mundo real.
-- El modelo no ha sido evaluado en datos externos; el autor indica que falta esa evaluación.
-- La clase más débil reportada es `product_quality_defect`, aunque no se publica su valor de F1.
-- La longitud máxima de entrenamiento es de 128 tokens, por lo que reseñas más largas se truncan.
-- El modelo solo está entrenado y evaluado en turco; no se documenta comportamiento en otros idiomas.
-- La licencia CC BY-SA 4.0 impone obligaciones de atribución y compartir-igual para obras derivadas, lo que debe revisarse antes de uso comercial.
-- No se documentan sesgos específicos más allá de los derivados del dataset de origen y del etiquetado por LLM.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de clasificación errónea en reseñas ambiguas o fuera de dominio.
+- Las etiquetas de entrenamiento fueron generadas por ChatGPT, no por anotadores humanos, por lo que heredan los sesgos y errores del modelo generador.
+- Parte de las filas de validación y test se seleccionaron mediante patrones regex o un modelo baseline, por lo que pueden ser más fáciles que datos reales del mundo.
+- El modelo no se ha evaluado en datos externos al dataset de entrenamiento.
+- La clase `product_quality_defect` es la menos fiable (F1 0,712) y se confunde a menudo con las otras clases de queja.
+- No existe clase "uncertain": las predicciones de baja confianza deben filtrarse con un umbral en la aplicación; sin ese umbral, el modelo forzará una de las seis clases.
+- La licencia CC BY-SA 4.0 impone compartir bajo la misma licencia las obras derivadas y exige atribución; conviene revisar las implicaciones antes de uso comercial propietario.
+- El contexto efectivo de entrenamiento fue de 128 tokens, aunque la arquitectura soporte 512; reseñas más largas pueden degradar la precisión si no se truncan adecuadamente.
+- Solo soporta turco; no hay evaluación multilingüe.
+- El modelo tiene 53 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
+- Los scripts de entrenamiento se escribieron con asistencia de IA (Claude) y fueron revisados y ejecutados por el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Muhammet-Ali/yorumradar-berturk-mixed
+- Modelo en Hugging Face: https://huggingface.co/Muhammet-Ali/yorumradar-berturk-mixed
+- Versión anterior (stage-1): https://huggingface.co/Muhammet-Ali/yorumradar-berturk
 - Modelo base: https://huggingface.co/dbmdz/bert-base-turkish-cased
-- Dataset: https://huggingface.co/datasets/turkish-nlp-suite/MusteriYorumlari
+- Dataset de entrenamiento: https://huggingface.co/datasets/turkish-nlp-suite/MusteriYorumlari

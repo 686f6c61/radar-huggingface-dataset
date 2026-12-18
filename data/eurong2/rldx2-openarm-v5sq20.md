@@ -2,50 +2,53 @@
 
 ## Resumen
 
-RLDX-2 OpenArm es una política robótica bimano especializada, obtenida mediante fine-tuning de RLDX-2 (release de noviembre de 2026, con backbone Cosmos3-Nano) sobre el robot OpenArm. El modelo no es un LLM de propósito general, sino un modelo de control visomotor que recibe imágenes RGB (y opcionalmente un render del robot) más el estado articular de 28 dimensiones, y emite comandos de 28 dimensiones a 20 Hz en secuencias de 32 pasos. Lo publica el usuario Eurong2 en Hugging Face con el identificador `rldx2-openarm-v5sq20`.
+RLDX-2 OpenArm policies (v5sq20) es un conjunto de politicas de robotica bimanual publicadas por el usuario Eurong2 sobre el backbone Cosmos3-Nano, adaptadas mediante fine-tuning a la plataforma OpenArm. El modelo genera comandos de articulacion de 28 dimensiones en secuencias de 32 pasos a 20 Hz, es decir, una politica de control de accion continua para tareas de pick-and-place con dos brazos. El problema que resuelve es el control visuomotor de un manipulador bimanual a partir de observaciones RGB (y opcionalmente un render del robot), sin necesidad de disenar controladores especificos por tarea.
 
-El problema que resuelve es el pick-and-place bimano en un entorno de sobremesa con consigna de destino variable: el objeto puede arrancar en cualquier punto de un área de 0,15-0,55 m en x y ±0,20 m en y, y el contenedor puede estar encima o a la derecha. Para ello se entrenó con 7.412 episodios simulados de aumentación posicional (v5, hasta 20 episodios por cada cuadrado de 5 cm × 5 cm de posición inicial) mezclados con 348 episodios reales de teleoperación (`openarm_teleop_v3`) muestreados al 10 %.
+El repositorio agrupa tres ejecuciones de entrenamiento (60k pasos, batch 32) que difieren en la entrada de la politica: solo RGB, RGB mas render del robot, y RGB actual mas render del robot. Se publican checkpoints intermedios cada 10k pasos de las ejecuciones que siguen entrenando. El entrenamiento combina 7.412 episodios simulados de pick-and-place generados con aumento de posicion v5 (como maximo 20 episodios por cuadrado de 5 cm x 5 cm de posicion inicial) con 348 episodios reales de teleoperacion muestreados al 10 %.
 
-Es relevante ahora porque el repositorio se actualiza de forma incremental con checkpoints cada 10.000 pasos de los runs aún en entrenamiento, e incluye variantes con cabeza auxiliar de objetivo (esquinas o máscara) que permiten servir información adicional del target. El tamaño del repo (1.332,6 GB) refleja que acumula múltiples runs y checkpoints en formato DCP, no un único conjunto de pesos.
+La relevancia actual es de nicho: se trata de un artefacto de investigacion en robotica, no de un modelo de lenguaje, con un tamano de repositorio de 666,2 GB y sin descargas ni likes en el momento de la consulta. No hay informacion publicada sobre licencia, idiomas ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RLDX-2 (backbone Cosmos3-Nano) adaptado como política visomotora bimano; salida de 28-D articulares en 32 pasos a 20 Hz |
+| Arquitectura | Backbone Cosmos3-Nano con fine-tuning como politica visuomotora (detalles internos no disponibles) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica como contexto de texto; ventana de observación por clip) |
-| Tipos de cuantizacion | no disponible (pesos en DCP, sin GGUF ni cuantizaciones publicadas) |
-| Idiomas soportados | no disponible (entrada de texto limitada a un campo `caption` por item) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en formato DCP, sin cuantizacion publicada) |
+| Idiomas soportados | no disponible (modelo de robotica, no de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | DCP (`.metadata` + `__*_0.distcp`) dentro de `checkpoints/iter_<N>/model/` |
+| Formato de pesos | DCP (.metadata + ficheros `__*_0.distcp`) |
+| Dimension de accion | 28 comandos de articulacion (bimanual) |
+| Horizonte de prediccion | 32 pasos a 20 Hz |
+| Entradas de la politica | RGB (y render del robot en las ejecuciones `oursie` y `rgbcurie`) |
+| Tamano del repositorio | 666,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de RLDX-2, un release de noviembre de 2026 construido sobre el backbone Cosmos3-Nano, y se ajusta fino como política de imitación para el robot OpenArm. La interfaz de control es de 28 dimensiones articulares con horizontes de 32 pasos a 20 Hz. Existen dos familias de runs: las que consumen solo RGB y las que consumen RGB más un render del propio robot (`oursie`), además de variantes con cabeza auxiliar de objetivo (`target_aux`) que predicen esquinas (`corners`) o máscara (`mask`) del destino y se sirven con las variables de entorno `OA_TARGET_AUX=1` y `OA_TARGET_MODE=<corners|centre|mask>`.
+El modelo parte del backbone Cosmos3-Nano y se fine-tunea como politica de control para el robot OpenArm. La salida es un tensor de acciones de forma [32, 28]: 32 pasos temporales a 20 Hz con 28 comandos de articulacion por paso, lo que cubre 1,6 segundos de trayectoria por inferencia. Las tres ejecuciones publicadas se diferencian en la modalidad de entrada: `oa_v5sq20_v3_norender_rel_b32_60k` usa solo RGB; `oa_v5sq20_v3_oursie_rel_b32_60k` anade un render del robot; `oa_v5sq20_v3_rgbcurie_rel_b32_60k` usa RGB actual mas render del robot. Todas se entrenaron 60k pasos con batch 32.
 
-El entrenamiento se realizó durante 60.000 pasos con batch 32. Los datos combinan 7.412 episodios simulados de pick-and-place generados con aumentación posicional v5 y 348 episodios reales de teleoperación muestreados al 10 %. La aumentación de imagen aplicada en el split de entrenamiento es `OA_RGB_AUG=crop_weak`: un recorte de área 0,9 en posición aleatoria reescalado al tamaño original, con brillo, contraste y saturación escalados cada uno por U(0,8, 1,2), una extracción por clip. El servidor de política aplica por su cuenta el recorte central de 0,9, por lo que debe enviarse la imagen completa de cámara.
+Los datos de entrenamiento son 7.412 episodios simulados de pick-and-place con aumento de posicion v5: el objeto puede aparecer en cualquier punto de la mesa con x entre 0,15 y 0,55 m e y de +-0,20 m, con el contenedor arriba o a la derecha, y con un maximo de 20 episodios por (objeto, posicion de contenedor) dentro de cada cuadrado de 5 cm x 5 cm. A esto se suman 348 episodios reales de teleoperacion (`openarm_teleop_v3`) muestreados al 10 %. El aumento de imagen aplicado en entrenamiento (solo split de train, un sorteo por clip) es un recorte de area 0,9 en posicion aleatoria reescalado al tamano original, con brillo, contraste y saturacion escalados cada uno por U(0,8, 1,2) (`OA_RGB_AUG=crop_weak`). El servidor de politica aplica por su cuenta el recorte central de 0,9, por lo que debe enviarse la imagen completa de camara. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Control visomotor bimano de pick-and-place con comandos articulares de 28 dimensiones y horizonte de 32 pasos a 20 Hz.
-- Generalización posicional sobre un área de sobremesa de 0,15-0,55 m en x y ±0,20 m en y, con destino en dos configuraciones (encima o a la derecha).
-- Entrada multimodal: imagen RGB obligatoria, render del robot opcional en los runs `oursie`, estado articular de 28 dimensiones y un campo de texto `caption` por item.
-- Cabeza auxiliar de objetivo en las variantes `target_aux`, con modos `corners`, `centre` y `mask`.
-- Servido como servidor HTTP con endpoint `POST /act` que acepta lotes de items y devuelve acciones.
-- Control de inferencia mediante `num_steps` (por defecto 4) y `guidance` (por defecto 3,0).
-- No se documentan capacidades de tool calling, razonamiento multi-paso simbólico, visión general, audio ni otras tareas fuera del pick-and-place.
+- Generacion de comandos de articulacion bimanual de 28 dimensiones en secuencias de 32 pasos a 20 Hz.
+- Control visuomotor de pick-and-place a partir de imagenes RGB.
+- Soporte opcional de render del robot como entrada adicional en las ejecuciones `oursie` y `rgbcurie`.
+- Modo target-aux en las ejecuciones `target_aux`: con `OA_TARGET_AUX=1` y `OA_TARGET_MODE` en `corners`, `centre` o `mask` se activa una rama auxiliar de objetivo.
+- Servidor HTTP de inferencia (`policy_server_openarm.py`) con endpoint `POST /act` que acepta RGB en base64, estado de 28 dimensiones y caption.
+- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, vision general, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Automatización de pick-and-place en laboratorio: el modelo recibe la imagen de cámara y el estado articular y emite la trayectoria de 32 pasos directamente, lo que permite montar una celda de manipulación bimano sin diseñar un planificador geométrico a medida.
-- Evaluación de aumentación posicional: al haber sido entrenado con hasta 20 episodios por cuadrado de 5 cm, sirve para medir en simulación cuánto mejora la cobertura espacial frente a políticas entrenadas con menos densidad de datos.
-- Mezcla sim-a-real: la inclusión del 10 % de teleoperación real (`openarm_teleop_v3`) permite estudiar la transferencia de políticas simuladas al robot físico con un presupuesto reducido de datos reales.
-- Servido por red en pipelines de robótica: el endpoint `POST /act` con lotes de items encaja en arquitecturas cliente-servidor donde el bucle de control corre en el robot y la inferencia en una GPU separada.
-- Investigación en cabezas auxiliares: las variantes `target_aux` con `corners` o `mask` permiten comparar si la supervisión explícita del objetivo mejora la precisión de colocación en el contenedor.
-- Reproducción de experimentos: los `config.yaml` de cada run guardan las rutas al checkpoint base, al VAE y a `OA_INDEX`, lo que facilita reentrenar o auditar la configuración exacta usada.
-- Comparación de entradas (RGB solo frente a RGB + render): los runs `norender` y `oursie` permiten aislar el efecto de proporcionar el render del robot en el rendimiento final.
+- Control de pick-and-place simulado en OpenArm: la politica recibe la imagen RGB de la camara y devuelve 32 comandos de articulacion a 20 Hz, suficiente para ejecutar un ciclo de agarre y colocacion en un entorno simulado con objetos en la mesa.
+- Transferencia sim-a-real con teleoperacion: los 348 episodios reales muestreados al 10 % permiten evaluar la brecha de dominio entre simulacion y robot fisico antes de desplegar en hardware.
+- Evaluacion de aumento de posicion: las ejecuciones v5sq20 permiten medir la robustez de la politica frente a la posicion inicial del objeto, ya que el entrenamiento cubre explicitamente una rejilla de 5 cm x 5 cm en x 0,15-0,55 m e y +-0,20 m.
+- Servido remoto de politica: el servidor HTTP expone `POST /act` con RGB en base64 y estado de 28 dimensiones, lo que permite integrar la politica en un bucle de control externo que envia observaciones y ejecuta las acciones devueltas.
+- Comparativa de modalidades de entrada: las tres ejecuciones (solo RGB, RGB mas render, RGB actual mas render) permiten medir el impacto de anadir el render del robot en el exito de la tarea.
+- Investigacion en politicas visuomotoras bimanuales: el repositorio publica checkpoints intermedios cada 10k pasos de las ejecuciones en curso, util para estudiar la evolucion del aprendizaje y la estabilidad del entrenamiento.
+- Rama target-aux: con `OA_TARGET_AUX=1` y modo `corners`, `centre` o `mask` se puede condicionar la politica a la localizacion del objetivo, util para tareas donde el objeto destino se especifica externamente.
 
 ## Benchmarks y rendimiento
 
@@ -53,29 +56,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repo (1.332,6 GB) corresponde a la acumulación de runs y checkpoints, no a los pesos de un único modelo, por lo que no permite derivar requisitos.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 666,2 GB, pero no se indica el tamano de un checkpoint individual ni el consumo en inferencia.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: servidor propio del repositorio, `rj/policy_server_openarm.py`, invocado como `.venv/bin/python rj/policy_server_openarm.py <run dir> <iter> <port> [num_steps=4] [guidance=3.0]`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. Se conoce la frecuencia de control de la política (20 Hz, 32 pasos por inferencia), pero no el tiempo de cómputo del servidor.
+- Opciones de despliegue: servidor propio `rj/policy_server_openarm.py` del repositorio `https://github.com/EuroMinyoung186/openarm-mine`, invocado con `.venv/bin/python rj/policy_server_openarm.py <run dir> <iter> <port> [num_steps=4] [guidance=3.0]`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros modelos de política robótica comparables ni datos de rendimiento que permitan establecer una comparación.
+No disponible. La informacion proporcionada no incluye modelos comparables de robotica bimanual ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy restringido: solo pick-and-place bimano sobre una mesa con un área de arranque y dos posiciones de contenedor definidas. No es un modelo de propósito general.
-- Licencia no especificada: no puede asumirse uso comercial sin consultar al autor.
-- Los checkpoints se publican de forma incremental cada 10.000 pasos mientras los runs siguen entrenando; los resultados pueden cambiar entre iteraciones y no hay garantía de que un checkpoint concreto sea el mejor.
-- El servidor aplica un recorte central de 0,9 sobre la imagen, por lo que enviar una imagen ya recortada degradará la inferencia.
-- Las variantes `target_aux` requieren servir desde el directorio `target_aux/` y definir `OA_TARGET_AUX=1` y `OA_TARGET_MODE`; un uso incorrecto de estas variables produce un comportamiento distinto al entrenado.
-- Los `config.yaml` contienen rutas de clúster (checkpoint base, VAE, `OA_INDEX`) que deben reajustarse al entorno local.
-- No se documentan sesgos, tasas de alucinación ni evaluación en idiomas, al no ser un modelo de lenguaje.
-- Sin métricas publicadas de éxito en simulación o en el robot real, no es posible estimar la fiabilidad en producción.
-- El tamaño del repositorio exige planificación de almacenamiento y descarga selectiva por run y checkpoint.
+- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribucion de los pesos.
+- El modelo es una politica de robotica, no un modelo de lenguaje: no procesa texto libre ni mantiene conversaciones; el campo `caption` del endpoint `/act` es una entrada adicional no documentada en detalle.
+- Dominio de tarea muy restringido: pick-and-place bimanual con objetos en una mesa de x 0,15-0,55 m e y +-0,20 m; no hay evidencia de generalizacion fuera de ese rango.
+- Entrenamiento mayoritariamente simulado (7.412 episodios simulados frente a 348 reales al 10 %): riesgo de brecha sim-a-real no cuantificada en la informacion disponible.
+- El servidor aplica un recorte central de 0,9 sobre la imagen; enviar una imagen ya recortada degradaria la entrada respecto al entrenamiento.
+- Los checkpoints se publican en formato DCP (`.metadata` + `__*_0.distcp`), no en safetensors ni GGUF, lo que complica su carga fuera del codigo del autor.
+- El `config.yaml` de cada ejecucion contiene rutas de cluster (checkpoint base, VAE, `OA_INDEX`), por lo que la reproducibilidad fuera de ese entorno no esta garantizada.
+- Riesgo de alucinacion: no aplica en el sentido habitual de modelos de lenguaje; el riesgo equivalente es la generacion de trayectorias invalidas o inseguras para el robot, sin mecanismo de seguridad documentado.
+- Sin descargas ni likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Eurong2/rldx2-openarm-v5sq20
-- Código: https://github.com/EuroMinyoung186/openarm-mine (directorios `base/` y `target_aux/`)
+- Codigo: https://github.com/EuroMinyoung186/openarm-mine
+- Model card del autor: incluida en la pagina de Hugging Face del repositorio

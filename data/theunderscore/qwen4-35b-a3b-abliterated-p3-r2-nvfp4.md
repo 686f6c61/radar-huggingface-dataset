@@ -2,93 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-P3-r2-NVFP4 es un checkpoint derivado de Qwen/Qwen4-35B-A3B, un modelo MoE multimodal (image-text-to-text) de la familia Qwen4. El autor, TheUnderscore, parte del modelo base en BF16, le aplica un merge con el LoRA de abliteración "abliterated-P3 r2" de SC117 (que elimina los mecanismos de rechazo del modelo base) y posteriormente cuantiza el resultado a NVFP4 con nvidia-modelopt 0.48.0. El resultado pasa de 113,7 GB en BF16 a 47,0 GB en NVFP4, con 42.730.400.403 parámetros totales según los metadatos del Hub.
+Qwen4-35B-A3B-abliterated-P3-r2-NVFP4 es una cuantización en NVFP4 (float4 de 4 bits con grupos de 16) de un merge entre el modelo base Qwen/Qwen4-35B-A3B y un LoRA de "abliteration" (eliminación de rechazos) denominado abliterated-P3 r2, procedente de SC117/Qwen4-35B-A3B-abliterated-UD-GGUF. Lo publica el usuario TheUnderscore en Hugging Face y el resultado reduce el checkpoint de 113,7 GB en BF16 a 47,0 GB manteniendo en BF16 las capas sensibles (atención, embeddings, normas, lm_head y MTP).
 
-El interés de este checkpoint es doble: por un lado, ofrece una versión abliterada del modelo base, orientada a casos de uso donde el filtrado de contenido del modelo original resulta limitante; por otro, demuestra una pipeline reproducible de merge de LoRA en formato GGUF y exportación inversa a safetensors de Hugging Face, validada bit a bit (912/912 tensores idénticos), lo que permite cuantizar con nvidia-modelopt sin perder equivalencia numérica respecto a una cuantización directa del modelo fusionado.
+El modelo es un MoE multimodal de tipo image-text-to-text con arquitectura Qwen4 (etiqueta `qwen4_moe`) y dispone de mecanismo de decodificación especulativa MTP (multi-token prediction). Su relevancia práctica radica en que permite ejecutar un modelo de 35B totales con solo ~3B activos en dos GPU V100 de 16 GB mediante el runtime ReVolta, algo imposible con vLLM estándar en SM70.
 
-La cuantización NVFP4 es idéntica en esquema a la empleada por RadixArk/Venus para sus releases de Qwen4-35B-A3B, por lo que los shards resultantes son numéricamente intercambiables con un pack de RadixArk sobre los mismos pesos base; la única diferencia son los pesos del merge LoRA. Requiere 1Cat-vLLM (build Volta/SM70) para las rutas MoE fusionadas en SM70.
+La ficha describe el checkpoint cuantizado, no el modelo original: el autor remite a la model card de Qwen/Qwen4-35B-A3B para instrucciones de prompting y detalles de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (qwen4_moe / qwen4exp), multimodal image-text-to-text |
-| Parametros totales | 42.730.400.403 (metadatos Hub) |
-| Parametros activos | no disponible (el nombre indica A3B, ~3B activos, no confirmado en la informacion proporcionada) |
-| Longitud de contexto | no disponible (el ejemplo de uso fija max_model_len=8192) |
-| Tipos de cuantizacion | NVFP4 (float4, grupo 16) en expertos MoE; FP8 E4M3 per-tensor en tabla n-gram (PLE/Engram); BF16 en atención, embeddings, norms, lm_head, MTP y hyper-connections |
+| Arquitectura | Transformer MoE (etiqueta `qwen4_moe`), con MTP y "hyper-connections" |
+| Parametros totales | 35B (según el nombre del modelo; el recuento del Hub no está verificado) |
+| Parametros activos | ~3B (según el nombre del modelo; no verificado) |
+| Longitud de contexto | 131.072 tokens (valor usado en el comando de ejemplo con `--max-model-len 131072`) |
+| Tipos de cuantizacion | NVFP4 (float4, grupo 16) en expertos MoE; FP8 E4M3 por tensor en tabla n-gram (PLE/Engram); BF16 en atención, embeddings, normas, lm_head, MTP y hyper-connections |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers), con `hf_quant_config.json` (producer: modelopt 0.48.0, `quant_algo: MIXED_PRECISION`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal de la familia Qwen4, con arquitectura `qwen4_moe`/`qwen4exp`, que incluye expertos MoE, una tabla n-gram (PLE/Engram) de aproximadamente 20 GB del payload, capas MTP (multi-token prediction) con sus propios expertos, y hyper-connections. El checkpoint aquí descrito no ha sido entrenado desde cero: es el resultado de fusionar el modelo base BF16 con un LoRA de abliteración (156 tensores F16, "abliterated-P3 r2" de SC117) mediante `llama-export-lora`, exportar el GGUF fusionado de vuelta a safetensors HF con un exportador inverso escrito a mano y validado mediante round-trip bit-exacto (912/912 tensores), y cuantizar finalmente con `nvidia-modelopt` 0.48.0.
+El checkpoint es un merge de dos fuentes en BF16 GGUF: el modelo base Qwen/Qwen4-35B-A3B (912 tensores, 112,8 GB) y el LoRA abliterated-P3 r2 en F16 (156 tensores) de SC117. El merge se realizó con `llama-export-lora`, se revirtió a safetensors mediante un exportador inverso GGUF->HF escrito a mano (`step3b_export_hf.py`) y se validó bit a bit (912/912 tensores idénticos) antes de cuantizar. La cuantización se hizo con `nvidia-modelopt` 0.48.0, con cuantizadores basados en amax y sin datos (data-free), en streaming por CPU y experto a experto.
 
-La cuantización emplea `NVFP4QTensor.quantize` con tamaño de grupo BLOCK 16 sobre el bloque fusionado gate+up y sobre `down_proj`, un `weights_scaling_factor_2` derivado de amax igual a `amax / (6 * 448)`, `input_scale` fijado a 1.0, expertos MTP en BF16 y la tabla n-gram en FP8 E4M3 per-tensor. El proceso es data-free, basado en amax, con streaming en CPU y un experto cada vez. El bloque fusionado gate/up comparte una única escala global para satisfacer la comprobación de escalas finas (skinny-scale) de SM70. No se dispone de datos sobre tokens de entrenamiento, composición del dataset ni si el modelo base empleó RLHF/DPO.
+La innovación técnica principal es la cuantización fusionada de gate_proj y up_proj de cada experto como un único tensor con escala global compartida (`amax / (6 * 448)`), requisito del camino "skinny MoE" de ReVolta en SM70; si se cuantizan por separado, ReVolta cae al fallback TurboMind, que añade ~1,45 GiB por GPU y no cabe en 2x16 GB. La tabla n-gram (PLE/Engram) se cuantiza a FP8 E4M3 por tensor y pesa ~20 GB del total, quedando fijada en RAM durante la inferencia. No hay datos en la información proporcionada sobre el entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (image-text-to-text) heredados del modelo base Qwen4-35B-A3B.
-- Procesamiento de imágenes junto con texto en la entrada, según el pipeline `image-text-to-text`.
-- Comportamiento "abliterado": el merge con el LoRA de abliteración reduce o elimina los mecanismos de rechazo del modelo base, lo que amplía el rango de prompts que el modelo responde sin negativa.
-- Capacidades de código y matemáticas del modelo base: no disponibles en detalle en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles explícitamente en la información proporcionada.
-- Capacidades multilingües: no disponibles (los idiomas no figuran en los metadatos).
-- Etiquetas think: la model card no las menciona; se remite al modelo base para instrucciones de prompting.
-- Parámetros de muestreo recomendados por el finetune base: temperature 1.0, top_p 0.95, top_k 20, min_p 0, presence_penalty 0, repetition_penalty 1.0.
+- Generación de texto y razonamiento en modo multimodal image-text-to-text (pipeline `image-text-to-text`).
+- Decodificación especulativa mediante MTP (multi-token prediction), configurable con `num_speculative_tokens` (3 en el ejemplo del autor).
+- Contexto largo de hasta 131.072 tokens con KV cache en host (`long_context_kv` con `host_store_gib: 28`).
+- Comportamiento "uncensored" derivado del LoRA de abliteration, que elimina los mecanismos de rechazo del modelo base.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- Capacidades de tool calling, agentes o multilingüismo: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en hardware Volta (SM70): el checkpoint está específicamente construido para las rutas MoE fusionadas de SM70 en 1Cat-vLLM, por lo que es adecuado para entornos con GPUs Volta (por ejemplo, V100) donde otras cuantizaciones NVFP4 no disponen de kernels optimizados.
-- Inferencia con memoria limitada mediante tensor parallelism: con `tensor_parallel_size=2` cabe en 2x16 GB, lo que permite servir el modelo en configuraciones de dos GPUs consumer o de gama media con 16 GB cada una.
-- Offloading de la tabla n-gram: el payload de ~20 GB correspondiente a la tabla PLE puede sacarse de VRAM con `-lzm on` (lazy mmap) o `-ot per_layer_token_embd=CPU`, lo que facilita ejecutar el modelo en GPUs con VRAM ajustada (nunca combinando ambas opciones).
-- Investigación sobre abliteración y seguridad: el checkpoint permite estudiar el efecto del merge LoRA "abliterated-P3 r2" sobre el comportamiento de rechazo del modelo base, comparando respuestas frente a Qwen/Qwen4-35B-A3B sin modificar.
-- Evaluación de pipelines de cuantización NVFP4: al ser numéricamente intercambiable con los packs de RadixArk/Venus sobre los mismos pesos base, sirve como referencia para validar herramientas de cuantización y comparar precisión entre BF16, FP8 y NVFP4.
-- Reproducción de merges LoRA en GGUF: los scripts incluidos (`step1_convert.sh`, `step2_merge.sh`, `step3b_export_hf.py`, `step4_roundtrip.sh`) permiten reproducir y auditar el flujo completo de conversión HF->GGUF, merge y exportación inversa con validación bit-exacta.
-- Aplicaciones multimodales image-text-to-text: al heredar el pipeline del modelo base, puede emplearse en tareas de descripción de imágenes, VQA o diálogo con imágenes, siempre que el hardware y el runtime (1Cat-vLLM) estén disponibles.
+- Inferencia local en hardware legacy: despliegue en 2x V100-16GB con ReVolta y tensor parallelism 2, aprovechando la cuantización NVFP4 para reducir el checkpoint de 113,7 GB a 47,0 GB y el offload de la tabla PLE a RAM.
+- Procesamiento de documentos largos con imágenes: el contexto de 131.072 tokens y el pipeline image-text-to-text permiten analizar informes extensos con figuras en una sola pasada, con KV cache en host para no agotar la VRAM.
+- Generación de código y asistencia técnica sin filtros de contenido: el merge abliterated permite respuestas sin rechazos en dominios sensibles (seguridad ofensiva, análisis de malware) donde el modelo base se negaría.
+- Servicio de chat con throughput moderado: `--max-num-seqs 4` y decodificación especulativa MTP de 3 tokens reducen la latencia por token en un entorno de 2 GPU.
+- Experimentación en investigación sobre abliteration y cuantización extrema: el repositorio incluye los scripts de merge y validación round-trip, útiles para reproducir el pipeline con otros LoRA.
+- Evaluación de cuantización mixta NVFP4/FP8/BF16: sirve como caso de estudio de cómo mantener en BF16 las capas críticas (atención, lm_head, MTP) mientras se cuantizan los expertos MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 47,0 GB; la tabla n-gram (PLE) representa ~20 GB del payload y puede sacarse de VRAM con `-lzm on` o `-ot per_layer_token_embd=CPU` (no combinar ambas).
-- Configuración mínima documentada: 2x16 GB con `tensor_parallel_size=2` usando 1Cat-vLLM.
-- GPU recomendadas: no disponibles en la información proporcionada; el checkpoint está optimizado para SM70 (Volta, por ejemplo V100) mediante el build de 1Cat-vLLM.
-- Cabe en GPU consumer: sí, en el escenario documentado de 2x16 GB con tensor parallelism; no se indica si cabe en una única GPU consumer.
-- Opciones de despliegue: 1Cat-vLLM (build Volta/SM70, obligatorio para las rutas MoE fusionadas SM70); vLLM estándar no está confirmado en la información proporcionada.
+- VRAM: el checkpoint ocupa 47,0 GB; el autor lo ejecuta en 2x V100-16GB con `tensor_parallel_size=2`, `gpu-memory-utilization 0.93`, `cpu-offload-gb 1` y `cpu-offload-params embed_tokens`.
+- RAM del host: la tabla n-gram (PLE) de ~20 GB queda fijada en RAM; el KV cache de contexto largo usa `host_store_gib: 28`.
+- GPU recomendadas: V100-16GB (SM70, probado con ReVolta 0.3.0). No hay datos de otras GPU.
+- Runtime obligatorio: ReVolta (probado en 0.3.0). vLLM estándar no puede cargar `modelopt_mixed` en SM70 (capacidad mínima 89 según el autor).
+- Configuración de ejemplo: `--kernel-config` con `long_context_kv` en host, `--kv-transfer-config` con `TieringOffloadingSpec` y `--speculative-config` con `method: mtp`, `num_speculative_tokens: 3`, `attention_backend: FLASH_ATTN_V100`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TheUnderscore/Qwen4-35B-A3B-abliterated-P3-r2-NVFP4 | 42.730.400.403 totales | no disponible | NVFP4 + FP8 + BF16 (safetensors) | apache-2.0 | Merge abliterado + cuantización NVFP4; requiere 1Cat-vLLM SM70 |
-| Qwen/Qwen4-35B-A3B (base) | no disponible en la informacion | no disponible | BF16 | apache-2.0 | Modelo base sin abliterar; referencia de prompting |
-| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | no disponible | no disponible | GGUF (incluye LoRA F16) | no disponible | Fuente del LoRA abliterated-P3 r2 |
-| Packs NVFP4 de RadixArk/Venus para Qwen4-35B-A3B | no disponible | no disponible | NVFP4 | no disponible | Esquema de cuantización idéntico; shards numéricamente intercambiables salvo por los pesos del merge |
+| Qwen4-35B-A3B-abliterated-P3-r2-NVFP4 (este) | 35B totales / ~3B activos | 131.072 | NVFP4 + FP8 + BF16 mixta | Apache 2.0 | Hugging Face, 87 descargas |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | BF16 (113,7 GB) | Apache 2.0 | Hugging Face |
+| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B totales / ~3B activos | no disponible | GGUF (UD) | no disponible | Hugging Face |
+
+El checkpoint cuantizado es el único de los tres diseñado para ejecutarse en SM70 con 2x16 GB; el base en BF16 requiere 113,7 GB y la variante GGUF de SC117 no declara cuantización NVFP4 ni el camino de ReVolta.
 
 ## Limitaciones y advertencias
 
-- El merge de abliteración elimina o reduce los mecanismos de rechazo del modelo base; esto puede producir respuestas a prompts que el modelo original rechazaría, con implicaciones de seguridad y cumplimiento que deben evaluarse antes de usar en producción.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas del checkpoint; el comportamiento del modelo base en este aspecto no está cuantificado en la información disponible.
-- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingüe más allá de lo que ofrezca el modelo base.
-- Longitud de contexto no disponible; el ejemplo de uso limita `max_model_len` a 8192, lo que sugiere que contextos mayores pueden requerir configuración adicional o no estar soportados en este despliegue.
-- Dependencia de runtime: requiere 1Cat-vLLM (build Volta/SM70) para las rutas MoE fusionadas; no se garantiza funcionamiento en vLLM estándar ni en otros runtimes.
-- La cuantización NVFP4 puede degradar la precisión respecto al BF16 original; no se han publicado métricas de degradación.
-- Restricciones de licencia: apache-2.0 según los metadatos, pero la licencia del LoRA de abliteración de SC117 no está disponible en la información proporcionada; conviene verificarla antes de uso comercial.
-- El checkpoint no incluye datos de benchmarks propios; cualquier afirmación de rendimiento debe basarse en evaluaciones externas.
-- La tabla n-gram (PLE) de ~20 GB condiciona el despliegue: sin offloading, la VRAM necesaria es considerablemente mayor que la de los pesos cuantizados.
+- El merge abliterated elimina los rechazos del modelo base: puede generar contenido dañino o inapropiado sin filtros, lo que exige controles adicionales en producción.
+- La cuantización NVFP4/FP8 puede degradar la calidad respecto al BF16 original; no hay benchmarks publicados que lo cuantifiquen.
+- Dependencia exclusiva de ReVolta: no funciona con vLLM estándar en SM70 y no hay datos de compatibilidad con otras GPU o runtimes.
+- La tabla PLE de ~20 GB debe residir en RAM del host, lo que impone un requisito de memoria del sistema elevado.
+- El autor advierte de que el recuento de parámetros del Hub no está verificado; los 35B/3B proceden del nombre del modelo.
+- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingüe.
+- Licencia Apache 2.0 heredada del base, pero el LoRA de abliteration no declara licencia propia en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TheUnderscore/Qwen4-35B-A3B-abliterated-P3-r2-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Repositorio del LoRA de abliteración: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+- Repositorio del LoRA: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
 - LoRA F16: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/resolve/main/Qwen4-35B-A3B-abliterated-P3-LoRA-r2-F16.gguf
-- Documentación del pipeline de merge: https://huggingface.co/TheUnderscore/Qwen4-35B-A3B-abliterated-P3-r2-NVFP4/blob/main/apply_lora_gguf.md
-- Runtime 1Cat-vLLM: https://github.com/1CatAI/1Cat-vLLM
+- Documentación del merge: https://huggingface.co/TheUnderscore/Qwen4-35B-A3B-abliterated-P3-r2-NVFP4/blob/main/apply_lora_gguf.md
+- Licencia: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Runtime ReVolta: https://github.com/Leonccaa/ReVolta

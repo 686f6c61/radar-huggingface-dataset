@@ -5,7 +5,7 @@
   "author": "1ason",
   "url": "https://huggingface.co/1ason/Gemma3-12B-b0.1-r16-e3-v2-GGUF",
   "created_at": "2026-12-17T02:29:33.000Z",
-  "updated_at": "2026-12-17T07:32:42.000Z",
+  "updated_at": "2026-12-17T08:06:54.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "1ason/Gemma3-12B-b01-r16-e3-v2-GGUF",
+  "renamed_at": "2026-12-18T02:09:29.311Z",
   "benchmarks": [],
   "sources": []
 }

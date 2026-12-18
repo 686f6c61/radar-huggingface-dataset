@@ -2,88 +2,97 @@
 
 ## Resumen
 
-wav2vec2-large-xlsr-53-english-ONNX es una conversión a formato ONNX del modelo de reconocimiento automático del habla (ASR) jonatasgrosman/wav2vec2-large-xlsr-53-english, publicado por el usuario Younicorn. El modelo original es un wav2vec2-large fine-tuneado sobre XLSR-53 (preentrenamiento multilingüe con 53 idiomas) y ajustado para transcripción de inglés. Esta versión empaqueta los grafos ONNX en varias precisiones (fp16, int16, q8f16) para su uso directo con ONNX Runtime en Python, C++, C#, WebGPU, WASM o transformers.js.
+`Younicorn/wav2vec2-large-xlsr-53-english-ONNX` es una conversión a formato ONNX del modelo de reconocimiento automático del habla (ASR) `jonatasgrosman/wav2vec2-large-xlsr-53-english`, un wav2vec2-large fine-tuneado sobre XLSR-53 para inglés. Lo publica el usuario Younicorn y su aportación principal no es un nuevo entrenamiento, sino empaquetar en un único repositorio los grafos ONNX del modelo base en tres precisiones (`fp16`, `q8f16` e `int16`), con pesos externos en ficheros `*.onnx_data`.
 
-La relevancia de esta conversión radica en que permite desplegar un modelo ASR de ~300M de parámetros en entornos donde PyTorch no está disponible o no es deseable, incluyendo navegador (WASM/WebGPU) y dispositivos con NPU. El repositorio ocupa 1,3 GB e incluye pesos externos (*.onnx_data) junto a cada grafo. La licencia es Apache 2.0, heredada del modelo base.
+El objetivo es el despliegue ubicuo: cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js) puede cargar los grafos directamente, incluyendo ejecución en navegador vía WebGPU y WASM con onnxruntime-web 1.30 o superior. El modelo transcribe audio en inglés y está pensado para integrarse en aplicaciones donde no se quiere depender de PyTorch ni de un servidor dedicado.
+
+El repositorio ocupa 1,3 GB e incluye las variantes cuantizadas que el autor consideró que mantenían calidad suficiente; las que perdían fidelidad o no aportaban nada fueron eliminadas. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (transformer encoder sobre representaciones convolucionales de audio) |
-| Parametros totales | no disponible (modelo base wav2vec2-large, ~300M estimados) |
+| Arquitectura | wav2vec2-large (transformer encoder sobre representaciones convolucionales de audio), fine-tune de XLSR-53 |
+| Parametros totales | no disponible (el modelo base wav2vec2-large ronda los 300 M, dato no confirmado en la informacion proporcionada) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio dependiente de la tarea ASR) |
-| Tipos de cuantizacion | fp16, int16 (A16W8: activaciones int16, pesos int8), q8f16 (pesos 8 bits, computo float16) |
-| Idiomas soportados | ingles (modelo ajustado para ingles; base XLSR-53 multilingue) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX con pesos externos (*.onnx_data) |
+| Longitud de contexto | no disponible (modelo de audio; ventana dependiente de la duracion del clip, no especificada) |
+| Tipos de cuantizacion | fp16, q8f16 (pesos 8-bit, computo fp16), int16 (activaciones int16, pesos int8, A16W8) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`); un grafo por componente y precision (`onnx/{component}_{precision}.onnx`) |
+| Tamano del repositorio | 1,3 GB |
+| Libreria | onnx |
+| Pipeline | automatic-speech-recognition |
 
 ## Arquitectura y entrenamiento
 
-El modelo base jonatasgrosman/wav2vec2-large-xlsr-53-english sigue la arquitectura wav2vec2-large: un extractor de características convolucional seguido de un encoder transformer de 24 capas. El preentrenamiento XLSR-53 se realizó de forma auto-supervisada sobre audio de 53 idiomas, y posteriormente se hizo fine-tuning supervisado para transcripción de inglés (probablemente sobre Common Voice, aunque la model card no lo detalla). No se dispone de información sobre el número de tokens de audio, composición del dataset ni si hubo técnicas de alineación o decodificación especulativa.
+El modelo subyacente es `jonatasgrosman/wav2vec2-large-xlsr-53-english`, un wav2vec2-large preentrenado con el esquema XLSR-53 (multilingue) y posteriormente fine-tuneado para reconocimiento de voz en ingles. La arquitectura es la estándar de wav2vec2: un extractor de características convolucional seguido de un encoder transformer que produce representaciones de audio, con una cabeza de clasificación CTC para la transcripción. No hay detalles en la información disponible sobre el número exacto de tokens de entrenamiento, la composición del dataset de fine-tuning ni si se aplicaron técnicas de RLHF o DPO (no aplican habitualmente a ASR CTC).
 
-La conversión a ONNX ha sido realizada por Younicorn, que publica tres precisiones: fp16 (pesos y cómputo float16), int16 (activaciones int16 con pesos int8) y q8f16 (pesos de 8 bits con cómputo float16). La model card indica que las variantes que perdían calidad o no aportaban ganancia fueron eliminadas, y que los grafos float32 de referencia no se publican. La fidelidad se mide como similitud coseno frente al grafo float32 en entradas reales.
+La aportación de este repositorio es la conversión a ONNX y la cuantización. El autor generó grafos en tres precisiones y midió la fidelidad como similitud coseno de las salidas frente al grafo float32 de referencia sobre entradas reales (1 = idéntico). Según la model card, las variantes que perdían calidad o no aportaban ganancia fueron descartadas, y los grafos float32 de referencia no se publican. Las mediciones se hicieron en una NVIDIA RTX 4070 Ti (12 GB) con CUDA y en un Intel i7-8700K para CPU, usando ONNX Runtime 1.29.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en inglés: transcripción de audio a texto.
-- Ejecución en múltiples backends mediante ONNX Runtime: Python, C++, C#, WebGPU, WASM y transformers.js.
-- Soporte de cuantización para despliegue en GPU, CPU, NPU (int16) y WebNN/WASM.
-- No se documentan capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes.
-- No se documenta modo de pensamiento ni capacidades multimodales más allá del audio de entrada.
+- Reconocimiento automático del habla (ASR) en inglés, con salida de transcripción vía CTC.
+- Ejecución en múltiples backends: GPU (CUDA), CPU, WebGPU, WASM, NPU y WebNN según la precisión.
+- Carga directa desde ONNX Runtime en Python, C++, C# y transformers.js.
+- Ejecución en navegador con onnxruntime-web 1.30 o superior (WebGPU y WASM).
+- Tres niveles de precisión para ajustar calidad, tamaño y consumo de memoria.
+- No soporta tool calling, agentes, visión, audio generativo ni razonamiento multi-paso: es un modelo puramente de transcripción.
 
 ## Casos de uso
 
-- Transcripción de reuniones y llamadas en inglés: el modelo convierte audio a texto en tiempo casi real (7,5 clips/s en GPU según la model card) y puede integrarse en pipelines de actas automáticas.
-- Subtitulado automático de vídeo en inglés: al ejecutarse en ONNX Runtime, puede desplegarse en servidores sin PyTorch o en el navegador vía transformers.js para subtitulado en cliente.
-- Procesamiento de audio en el navegador: la precisión fp16 soporta WebGPU y WASM, permitiendo transcripción local sin enviar audio a servidores, útil para aplicaciones de privacidad.
-- Despliegue en dispositivos con NPU: la precisión int16 (A16W8) está pensada para NPU, CPU, WebNN y WASM, adecuada para edge computing en dispositivos con acelerador neuronal.
-- Análisis de grabaciones de atención al cliente: transcripción por lotes de llamadas para extraer métricas y búsqueda de texto sobre audio archivado.
-- Accesibilidad y dictado por voz: integración en aplicaciones de escritorio (C#/C++) que necesitan transcripción local sin dependencias de Python.
-- Generación de datasets etiquetados: transcripción masiva de audio en inglés para construir corpus de texto a partir de fuentes habladas.
+- Transcripción de audio en aplicaciones de escritorio: cargar el grafo `fp16` o `q8f16` con ONNX Runtime en Python o C++ para transcribir grabaciones en inglés sin dependencia de PyTorch, con 632 MB o 348 MB de pesos respectivamente.
+- Transcripción en el navegador: usar `q8f16` o `fp16` con onnxruntime-web (WebGPU o WASM) para dictado o subtitulado en cliente, evitando enviar audio a un servidor.
+- Subtitulado de vídeo en inglés: procesar clips de audio con el grafo `fp16` (7,5 clips/s en GPU según la model card) para generar transcripciones en pipelines de postproducción.
+- Integración en dispositivos con NPU: emplear la variante `int16` (A16W8) en hardware con aceleración de red neuronal o WebNN, donde el autor la orienta específicamente.
+- Atención al cliente con voz: transcribir llamadas o mensajes de voz en inglés antes de pasarlos a un sistema de análisis o a un LLM, usando `q8f16` para reducir memoria (795 MB en carga ligera).
+- Procesamiento por lotes en servidor: desplegar el grafo `fp16` en un servicio ONNX Runtime con CUDA para transcribir lotes de audio en inglés con throughput medido de 7,5 clips/s en una RTX 4070 Ti.
+- Aplicaciones embebidas o de bajo consumo: la variante `int16` reduce el tamaño a 356 MB y está pensada para CPU, NPU, WebNN y WASM, útil en entornos sin GPU.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de fidelidad (similitud coseno frente al grafo float32) y de calidad de alineación sobre fleurs-en_us, así como velocidad y memoria medidas en una NVIDIA RTX 4070 Ti (12 GB) e Intel i7-8700K con ONNX Runtime 1.29:
+La model card no publica resultados de benchmarks estándar (WER en Common Voice, FLEURS, etc.). Sí incluye métricas de fidelidad y rendimiento de las conversiones ONNX medidas por el autor:
 
-| Precision | Tamano | Ejecuta en | Calidad (alineacion fleurs-en_us, %) | Velocidad | Memoria |
+| Precision | Tamano | Ejecuta en | Calidad (similitud coseno vs float32, %) | Velocidad | Memoria |
 |---|---|---|---|---|---|
 | fp16 | 632 MB | GPU, CPU, WebGPU, WASM | 99,73 | 7,5 clips/s (GPU) | 1.065 MB |
+| q8f16 | 348 MB | GPU, CPU, WebGPU, WASM | 99,29 | 7,1 clips/s (GPU) | 795 MB |
 | int16 | 356 MB | NPU, CPU, WebNN, WASM | 98,75 | no disponible | no disponible |
-| q8f16 | 348 MB | GPU, CPU, WASM | 99,29 | 7,1 clips/s (GPU) | 795 MB |
 
-No se han publicado resultados de benchmarks estándar (WER sobre Common Voice, LibriSpeech, etc.) en la información disponible.
+La calidad se midió como similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = idéntico). La memoria corresponde al proceso en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más. Las celdas vacías de velocidad y memoria para `int16` indican que no se midieron en las condiciones de esa precisión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en fp16 (1.065 MB medidos en carga ligera), 795 MB en q8f16; int16 no tiene memoria medida pero su tamaño de fichero es de 356 MB.
-- GPU recomendadas: la model card midió en una NVIDIA RTX 4070 Ti (12 GB) con CUDA; cualquier GPU con soporte CUDA y al menos 2 GB de VRAM debería ser suficiente para fp16.
-- Cabe en GPU de consumo: sí, en tarjetas con 2 GB o más de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060, RTX 4070 Ti).
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, WebGPU, WASM, WebNN), transformers.js; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo ASR).
-- Latencia y throughput estimados: 7,5 clips/s en GPU con fp16 y 7,1 clips/s con q8f16, medidos en RTX 4070 Ti con ONNX Runtime 1.29; no se proporcionan latencias por clip ni rendimiento en CPU.
+- VRAM/memoria estimada: 1.065 MB de proceso en carga ligera con `fp16`; 795 MB con `q8f16`; `int16` sin medición publicada (tamaño de pesos 356 MB).
+- GPU recomendadas: el autor midió en una NVIDIA RTX 4070 Ti (12 GB) con CUDA; cabe holgadamente en GPUs consumer con 8 GB o más en `fp16` y `q8f16`.
+- CPU: probado en un Intel i7-8700K; `int16` está orientado a CPU, NPU, WebNN y WASM.
+- Navegador: WebGPU y WASM requieren onnxruntime-web 1.30 o superior; con el import `onnxruntime-web` antiguo las capas de 8 bits (`q8f16`) no cargan y algunos grafos `fp16` dan salidas incorrectas.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, onnxruntime-web (WebGPU/WASM), WebNN. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo ASR ONNX).
+- Throughput medido: 7,5 clips/s (GPU) con `fp16` y 7,1 clips/s (GPU) con `q8f16` en RTX 4070 Ti. Latencia por clip no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/audio | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/wav2vec2-large-xlsr-53-english-ONNX | ~300M (estimado, no disponible) | no disponible | 99,73 % fidelidad fp16 vs float32; 7,5 clips/s en RTX 4070 Ti | Apache 2.0 | Hugging Face, ONNX |
-| jonatasgrosman/wav2vec2-large-xlsr-53-english | ~300M (estimado, no disponible) | no disponible | no disponible en la informacion | Apache 2.0 | Hugging Face, PyTorch |
-| whisper-large-v3 (referencia ASR) | no disponible | no disponible | no disponible en la informacion | no disponible | no disponible |
+| Younicorn/wav2vec2-large-xlsr-53-english-ONNX | no disponible (base wav2vec2-large) | no disponible | fidelidad 98,75-99,73 % vs float32; 7,1-7,5 clips/s GPU | apache-2.0 | ONNX en HF |
+| jonatasgrosman/wav2vec2-large-xlsr-53-english | no disponible (base wav2vec2-large) | no disponible | no disponible en la informacion | apache-2.0 | PyTorch en HF |
+| Whisper (variantes) | no disponible en la informacion | no disponible | no disponible en la informacion | MIT (segun conocimiento general, no confirmado aqui) | multiples formatos |
 
-No se dispone de datos comparativos de WER ni de otros modelos ASR en la información proporcionada; la comparativa se limita al modelo base y a la versión ONNX del mismo.
+La comparación directa con Whisper u otros ASR no está respaldada por datos en la información proporcionada; solo se confirma que este repositorio es una conversión ONNX del modelo de jonatasgrosman, por lo que su calidad de transcripción es la del modelo base, no medida aquí en términos de WER.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés: el modelo base está ajustado para inglés, aunque el preentrenamiento XLSR-53 sea multilingüe; no se garantiza transcripción correcta en otros idiomas.
-- Riesgo de alucinación en ASR: como todo modelo de transcripción, puede producir palabras inexistentes en audio ruidoso o con acentos no representados en el entrenamiento.
-- Sesgos conocidos: no se documentan sesgos específicos, pero el modelo base puede tener sesgos derivados de los datos de preentrenamiento y fine-tuning (no detallados en la model card).
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se indican restricciones adicionales.
-- Caveats para producción: los grafos float32 de referencia no se publican, por lo que no es posible verificar la fidelidad frente al modelo original en PyTorch; las mediciones de memoria son en carga ligera y con el pool de memoria por defecto de ONNX Runtime pueden aumentar; la precisión int16 no tiene velocidad ni memoria medidas.
-- No se documentan limitaciones de contexto de audio (duración máxima de clip) ni el pipeline de decodificación (CTC, atención) en la información disponible.
+- Solo inglés: el modelo está fine-tuneado para `en`; no transcribe otros idiomas.
+- No se publican métricas de WER ni benchmarks ASR estándar; la calidad solo se reporta como fidelidad frente al grafo float32, no como precisión de transcripción.
+- Los grafos float32 de referencia no se publican, por lo que no se puede reproducir la comparación de fidelidad desde el repositorio.
+- En navegador, usar el import `onnxruntime-web` antiguo provoca fallos con `q8f16` y salidas incorrectas en algunos grafos `fp16`; es obligatorio onnxruntime-web 1.30 o superior para WebGPU.
+- La memoria medida es en carga ligera; lotes grandes o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- La variante `int16` no tiene mediciones publicadas de velocidad ni memoria.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base `jonatasgrosman/wav2vec2-large-xlsr-53-english` y de los datasets usados en su entrenamiento (Common Voice 6.0, robust-speech-event) si se redistribuye o se usa en producción.
+- Riesgo de alucinación propio de ASR CTC en audio ruidoso o con acentos no vistos; no hay datos en la información sobre sesgos específicos.
+- El repositorio tiene pocas descargas (86) y 0 likes en el momento de la consulta; es una conversión de terceros, no oficial del autor del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Younicorn/wav2vec2-large-xlsr-53-english-ONNX
 - Modelo base: https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-english
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

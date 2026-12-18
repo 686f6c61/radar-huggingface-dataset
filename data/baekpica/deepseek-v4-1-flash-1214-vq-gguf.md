@@ -2,58 +2,59 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-VQ-GGUF es una cuantizacion experimental en formato GGUF del modelo DeepSeek-V4.1-Flash-1214, publicada por el usuario Baekpica. Se trata de una conversion de baja precision (aproximadamente 1,6 bits por peso en los expertos enrutados) disenada para ejecutarse en un unico DGX Spark con CUDA, manteniendo el layout, el tamano y el runtime de las releases VQ anteriores del mismo autor.
+DeepSeek-V4.1-Flash-1214-VQ-GGUF es una cuantización vectorial (VQ) en formato GGUF del checkpoint DeepSeek-V4.1-Flash-1214 de DeepSeek, publicada por el usuario Baekpica. El modelo base es un transformer de tipo mixture-of-experts (MoE) con capacidad multimodal image-text-to-text, ventana de contexto de 1.048.576 tokens y soporte para inglés, chino y coreano. La conversión aplica una receta de tres etapas (base VQ, iVQ con codebooks ponderados por calibración y hVQ con realimentación de error estilo GPTQ/GPTVQ) que comprime los expertos enrutados a aproximadamente 1,6 bits por peso.
 
-El modelo base es un transformer de mezcla de expertos (MoE) multimodal de DeepSeek con 40 capas, ventana de contexto de 1.048.576 tokens, soporte de vision (pipeline image-text-to-text), torres de borrador MTP para decodificacion especulativa y tablas Engram. La cuantizacion emplea una receta en tres fases (VQ base, iVQ y hVQ) con codebooks E4M3 por capa, asignacion ponderada por calibracion y realimentacion de error estilo GPTQ sobre la correlacion de entrada de cada experto.
+El resultado es un GGUF de 113.556.639.424 bytes distribuido en 40 partes, con un sidecar de visión y tablas Engram, pensado para ejecutarse en una única DGX Spark (GB10) mediante el runtime ds4-dfm-rs, o alternativamente con ds4-server. Es relevante porque permite servir un MoE de contexto de un millón de tokens y capacidades de visión en hardware de escritorio con aceleración CUDA, algo inviable con los pesos originales en FP4/FP8.
 
-Su relevancia radica en que permite ejecutar un modelo de contexto de 1M tokens y arquitectura MoE en hardware de escritorio de gama alta (DGX Spark), algo inviable con los pesos originales en FP4/FP8. No obstante, la publicacion se encuentra en estado de conversion en curso y no incluye mediciones de fidelidad ni de rendimiento de la propia cuantizacion.
+Se trata de una release experimental de bajo bit: las métricas publicadas miden fidelidad teacher-forced respecto al modelo original, no precisión en tareas ni calidad de muestreo. El modelo se publica bajo licencia MIT y la conversión mantiene la arquitectura, tokenizador y código de inferencia de referencia del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con vision, MTP y Engram (segun la model card del base) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal image-text-to-text, con torres MTP de borrador para decodificación especulativa y tablas Engram |
+| Parametros totales | 485.283.840 (según metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | GGUF; esqueleto q4_K, expertos enrutados a ~1,6 bits/peso con VQ de 13 bits (K=8192) en capas 0-13 y 12 bits (K=4096) en capas 14-39; codebooks E4M3 y ganancias F16 por fila |
+| Longitud de contexto | 1.048.576 tokens (1M) |
+| Tipos de cuantizacion | GGUF híbrido: esqueleto q4_K, expertos enrutados en VQ de 8 dimensiones con codebook E4M3 por capa (13 bits K=8192 en capas 0-13; 12 bits K=4096 en capas 14-39), ganancia F16 por fila; ~1,6 bits por peso en expertos enrutados |
 | Idiomas soportados | en, zh, ko |
 | Licencia | MIT |
-| Formato de pesos | GGUF (40 partes, ~113,5 GB segun la release 1017) |
+| Formato de pesos | GGUF (40 partes, 113.556.639.424 bytes) + sidecar de visión + tablas Engram + SHA256SUMS |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4.1-Flash-1214 es un transformer de mezcla de expertos con 40 capas y 384 expertos enrutados, vision integrada (image-text-to-text), torres MTP (multi-token prediction) para decodificacion especulativa y tablas Engram. El contexto declarado es de 1.048.576 tokens. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El modelo base DeepSeek-V4.1-Flash-1214 es un transformer MoE multimodal con 40 capas (según la asignación de bits descrita: capas 0-13 y 14-39), 384 expertos enrutados por capa, tablas Engram, torres MTP (multi-token prediction) para decodificación especulativa y un módulo de visión separado (vision.py). El checkpoint original se distribuye en FP4/FP8 y esta conversión preserva `config.json`, el tokenizador y el código de inferencia de referencia (`model.py`, `kernel.py`, `engram.py`, `vision.py`) de forma byte-idéntica.
 
-La cuantizacion de Baekpica sigue la receta hVQ en tres etapas sobre los pesos 1214: primero un VQ base con esqueleto q4_K y codebooks E4M3 por capa (compartidos por los 384 expertos y las proyecciones gate/up/down), con una ganancia F16 por fila de salida; despues iVQ, que pondera el entrenamiento de codebooks y la asignacion por la energia de entrada por canal de cada experto sobre un conjunto de calibracion; y por ultimo hVQ, que refita indices y ganancias con realimentacion de error estilo GPTQ/GPTVQ a traves de la correlacion de entrada del experto, con `t = 1`, damping 0 y shrink de expertos raros a 4.096 tokens. La calibracion cubre web, matematicas, codigo, chat multilingue, razonamiento, llamadas a herramientas DSML, SWE, programacion competitiva y finanzas de contexto largo.
+La cuantización se aplica en tres etapas. Primero, una base VQ con la receta `vq8sh14-q4k-mtpnative` de YoungAi: esqueleto q4_K, tres torres MTP de borrador y expertos enrutados divididos en vectores de 8 pesos a lo largo de cada fila, cada uno reemplazado por uno de K codewords compartidos por capa (K=8192 en las capas 0-13, K=4096 en las 14-39). Segundo, iVQ: se ejecuta el checkpoint sobre un conjunto de calibración y se ponderan los codebooks, la asignación y las ganancias por fila según la energía de entrada por canal (Lloyd ponderado). Tercero, hVQ: con los codebooks fijos, se reajustan los índices y ganancias con realimentación de error GPTQ/GPTVQ a través de la correlación de entrada (`t = 1`, damping 0, shrink de expertos raros a 4.096 tokens), asignando bloques de 8 columnas en orden con la métrica 8×8 del bloque.
+
+El conjunto de calibración, heredado sin cambios de la release 1017, consta de 3.095 secuencias y 3.653.893 tokens de web, matemáticas, código, chat multilingüe, razonamiento, tool calls DSML, SWE, programación competitiva y finanzas de contexto largo. El esqueleto q4_K, las torres MTP, normas, routers, sidecar de visión y tablas Engram no se modifican en la fase de calibración.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en contexto de hasta 1.048.576 tokens.
-- Capacidades de vision: el pipeline es image-text-to-text y el repo incluye un sidecar de vision.
-- Soporte de llamadas a herramientas en paralelo (parallel tool calling), segun la model card de DeepSeek.
-- Razonamiento de multiples pasos y uso en entornos agente (los benchmarks de DeepSeek incluyen Terminal-Bench, SWE-sweep y OSWorld).
-- Codigo y tareas de ingenieria de software.
-- Matematicas e investigacion (THU-ResearchMath en los datos de DeepSeek).
-- Multilinguee en ingles, chino y coreano.
-- Decodificacion especulativa mediante torres MTP.
-- No se menciona soporte de audio ni de modo de pensamiento explicito en la informacion disponible.
+- Generación de texto y razonamiento multi-turno con ventana de contexto de 1.048.576 tokens.
+- Procesamiento multimodal image-text-to-text mediante el sidecar de visión.
+- Tool calling y function calling, con llamadas a herramientas en paralelo (según la model card del modelo base, 1214 usa paralelismo para reducir rondas de tool calls).
+- Razonamiento agéntico y multi-paso orientado a tareas de terminal, SWE y automatización de escritorio.
+- Matemáticas y razonamiento científico de nivel investigación (los benchmarks del modelo base incluyen THU-ResearchMath).
+- Decodificación especulativa nativa mediante tres torres MTP de borrador.
+- Capacidades multilingües en inglés, chino y coreano.
+- Modo de razonamiento extendido (etiquetas think) según la model card del modelo base.
 
 ## Casos de uso
 
-- Asistente de programacion en local: el modelo puede usarse en un DGX Spark con ds4-dfm-rs para autocompletado, refactorizacion y generacion de codigo, aprovechando el soporte de tool calling y los benchmarks de SWE de DeepSeek.
-- Analisis de repositorios completos: con 1M tokens de contexto, es viable cargar arboles de codigo extensos y documentos tecnicos en una sola ventana para tareas de revision y auditoria.
-- Agentes autonomos con herramientas: las llamadas a herramientas en paralelo reducen las rondas de interaccion, lo que resulta util en flujos de automatizacion tipo SWE-sweep u OSWorld.
-- Razonamiento matematico y cientifico: los resultados de THU-ResearchMath de DeepSeek (65,7 en 1214) sugieren utilidad en resolucion de problemas de investigacion, siempre que la cuantizacion conserve la fidelidad.
-- Atencion al cliente multilinguee en ingles, chino y coreano: el contexto largo permite conversaciones multi-turno con historial extenso.
-- Procesamiento de documentos con imagenes: el pipeline image-text-to-text permite extraer informacion de capturas, diagramas o paginas escaneadas.
-- Despliegue en hardware de un solo nodo: el tamano (~113,5 GB en 40 partes segun la release 1017) encaja en un DGX Spark, lo que habilita prototipos de modelos MoE grandes sin infraestructura de centro de datos.
+- Agentes de terminal y automatización de sistemas: el modelo base reporta 61,1 en Terminal-Bench 4.1 y 46,5 en Terminal-Bench Science 0.1; con tool calling y 1M de contexto puede ejecutar sesiones largas de shell, depuración y scripting en una DGX Spark.
+- Ingeniería de software agéntica (SWE): con 13,1 en SWE-sweep del modelo base y contexto de un millón de tokens, es adecuado para recorrer repositorios completos, aplicar parches y validar con herramientas en pipelines de CI/CD.
+- Automatización de escritorio: OSWorld V2.1 (subconjunto offline) reporta 83,3 en el modelo base; el modelo puede controlar interfaces gráficas mediante tool calls y visión.
+- Análisis de documentos y finanzas de contexto largo: la ventana de 1.048.576 tokens permite procesar informes extensos, contratos o series financieras en una sola pasada sin troceado.
+- Atención al cliente multilingüe: soporte de conversaciones multi-turno en inglés, chino y coreano con contexto largo y llamadas a herramientas para consultar sistemas internos.
+- Investigación matemática y científica asistida: 65,7 en THU-ResearchMath en el modelo base; útil para derivaciones, verificación simbólica y exploración de hipótesis con razonamiento extendido.
+- Asistente multimodal de imagen y texto: el pipeline image-text-to-text y el sidecar de visión permiten describir, analizar y razonar sobre imágenes dentro de flujos de trabajo textuales.
 
 ## Benchmarks y rendimiento
 
-La model card recoge los numeros publicados por DeepSeek para los pesos originales (no para esta cuantizacion):
+Los únicos datos publicados corresponden a mediciones de DeepSeek sobre los pesos originales del modelo base (no de esta conversión):
 
-| Benchmark (numeros de DeepSeek, pesos originales) | 1214 | 1017 |
+| Benchmark (modelo base, pesos originales) | 1214 | 1017 |
 |---|---:|---:|
 | Terminal-Bench 4.1 | 61,1 | 39,2 |
 | Terminal-Bench Science 0.1 | 46,5 | 11,3 |
@@ -61,35 +62,35 @@ La model card recoge los numeros publicados por DeepSeek para los pesos original
 | OSWorld V2.1 (subconjunto offline) | 83,3 | 74,9 |
 | THU-ResearchMath | 65,7 | 42,7 |
 
-No se han publicado mediciones de fidelidad ni de rendimiento de esta conversion VQ/hVQ concreta; la model card indica que se anadiran cuando la conversion este verificada.
+No se han publicado resultados de benchmarks de esta cuantización VQ/hVQ; la model card indica explícitamente que las métricas de la conversión describen fidelidad teacher-forced respecto al modelo FP4/FP8 original, no precisión en tareas ni calidad de muestreo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 203,1 GB en total; el GGUF base son 40 partes de unos 113,5 GB segun la release 1017, mas el sidecar de vision y las tablas Engram.
-- GPU recomendadas: DGX Spark (GB10) con CUDA, segun la model card; no se mencionan otras GPU.
-- No cabe en GPU de consumo convencionales (RTX 4090, etc.) por el tamano del modelo.
-- Opciones de despliegue: ds4-dfm-rs (runtime del autor, CUDA) y ds4-server de YoungAi, que lee el mismo layout.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el GGUF ocupa 113.556.639.424 bytes (~105,8 GiB) en 40 partes; se requiere memoria unificada o VRAM suficiente para cargar ese tamaño más el sidecar de visión y las tablas Engram.
+- Hardware objetivo: una DGX Spark (GB10) con CUDA, según la model card; el runtime ds4-dfm-rs está diseñado para ese equipo.
+- GPU recomendadas: DGX Spark / GB10; no se documentan pruebas en A100, H100 ni RTX 4090, y el tamaño del modelo supera la VRAM de cualquier GPU de consumo individual.
+- Opciones de despliegue: ds4-dfm-rs (CUDA, DGX Spark) y ds4-server de YoungAi, que lee el mismo layout; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card señala que la release aún no se ha servido en una DGX Spark y que el rendimiento está por medir.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (original) | no disponible | 1.048.576 | MIT (segun este repo) | Pesos FP4/FP8; requiere mas memoria |
-| DeepSeek-V4.1-Flash-1017-hVQ-GGUF | no disponible | 1.048.576 | MIT | Release anterior del mismo autor, misma receta y layout |
-| DeepSeek-V4.1-Flash-1017 VQ / iVQ | no disponible | 1.048.576 | MIT | Etapas publicadas por separado de la receta 1017 |
-
-No se dispone de datos de parametros ni de comparativas con modelos de otros fabricantes en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-VQ-GGUF (esta) | 485.283.840 (metadatos Hub) | 1.048.576 | MIT | GGUF VQ/hVQ (~1,6 bits en expertos) | Release experimental, runtime ds4-dfm-rs |
+| DeepSeek-V4.1-Flash-1017-hVQ-GGUF | no disponible | 1.048.576 | MIT | GGUF hVQ | Mismo layout, receta y runtime; pesos de 1017 |
+| DeepSeek-V4.1-Flash-1214 (original) | no disponible | 1.048.576 | no disponible | FP4/FP8 | Pesos de referencia del modelo base |
+| DeepSeek-V4.1-Flash-1017 (original) | no disponible | 1.048.576 | no disponible | FP4/FP8 | Checkpoint anterior con benchmarks inferiores en terminal y matemáticas |
 
 ## Limitaciones y advertencias
 
-- Release experimental de baja precision: los expertos enrutados estan a ~1,6 bits por peso, con riesgo de degradacion de calidad frente al modelo original.
-- Estado de conversion en curso en el momento de la publicacion: faltan las partes GGUF, el sidecar de vision, las tablas Engram 1214 y SHA256SUMS.
-- No hay mediciones publicadas de fidelidad ni de benchmarks de esta conversion.
-- Idiomas limitados a ingles, chino y coreano; no se declara soporte de castellano.
-- Riesgo de alucinacion y sesgos no evaluados en la informacion disponible.
-- Licencia MIT declarada en el repo, pero conviene verificar las condiciones del modelo base de DeepSeek antes de uso comercial.
-- Requiere runtime especifico (ds4-dfm-rs o ds4-server) y hardware DGX Spark; no hay soporte documentado para llama.cpp, vLLM u Ollama.
+- Release experimental de bajo bit: los expertos enrutados están a ~1,6 bits por peso; la fidelidad teacher-forced no garantiza precisión en tareas ni calidad de salida muestreada.
+- El rendimiento en DGX Spark (velocidad y comportamiento de servicio) no se ha medido todavía.
+- Los benchmarks publicados son de DeepSeek sobre los pesos originales, no de esta cuantización.
+- Idiomas limitados a inglés, chino y coreano; no se documenta soporte para español.
+- Riesgo de alucinación y sesgos no evaluados en la model card; no hay análisis de sesgos publicado.
+- El despliegue depende de runtimes específicos (ds4-dfm-rs, ds4-server); no se ofrece integración con ecosistemas estándar como vLLM o llama.cpp.
+- La licencia MIT se declara en el repositorio de la conversión; conviene verificar las condiciones del modelo base de DeepSeek antes de uso comercial.
+- Los parámetros totales reportados por el Hub (485.283.840) no coinciden con el tamaño del GGUF (113,5 GB), lo que sugiere que el metadato puede ser incompleto o referirse a otra magnitud; no hay dato de parámetros activos.
 
 ## Enlaces
 
@@ -97,4 +98,5 @@ No se dispone de datos de parametros ni de comparativas con modelos de otros fab
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - Release 1017 hVQ: https://huggingface.co/Baekpica/DeepSeek-V4.1-Flash-1017-hVQ-GGUF
 - Runtime ds4-dfm-rs: https://github.com/Baekpica/ds4-dfm-rs
-- Discusiones: https://huggingface.co/Baekpica/DeepSeek-V4.1-Flash-1214-VQ-GGUF/discussions
+- Receta (RECIPE.md): https://huggingface.co/Baekpica/DeepSeek-V4.1-Flash-1214-VQ-GGUF/blob/main/RECIPE.md
+- Discusiones de la comunidad: https://huggingface.co/Baekpica/DeepSeek-V4.1-Flash-1214-VQ-GGUF/discussions

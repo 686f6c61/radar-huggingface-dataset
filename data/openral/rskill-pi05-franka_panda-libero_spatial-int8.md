@@ -2,110 +2,98 @@
 
 ## Resumen
 
-rskill-pi05-franka_panda-libero_spatial-int8 es un paquete rSkill de OpenRAL que empaqueta el modelo vision-language-action π0.5 (desarrollado por Physical Intelligence) afinado sobre el benchmark LIBERO y cuantizado a int8 mediante LLM.int8 de bitsandbytes. El objetivo del paquete es permitir la ejecucion de un modelo VLA de 3.400 millones de parametros en GPUs de consumo con 8 GB de VRAM, un escenario en el que la version bf16 no cabe (pico de 8,06 GB de memoria de dispositivo).
+rskill-pi05-franka_panda-libero_spatial-int8 es un paquete de inferencia robótica ("rSkill") publicado por OpenRAL que empaqueta π0.5 de Physical Intelligence, un modelo vision-language-action (VLA) de tipo flow-matching con backbone PaliGemma de 3 B de parámetros, afinado sobre el benchmark LIBERO. El paquete está especializado en el embodiment Franka Panda y en tareas de manipulación del subconjunto LIBERO-Spatial.
 
-El modelo base es `lerobot/pi05_libero_finetuned_v044`, un fine-tune de π0.5 sobre LIBERO v0.44 para manipulacion robotica en simulacion con el brazo Franka Panda. La arquitectura combina un backbone PaliGemma de aproximadamente 3 B de parametros con una cabeza de acciones basada en flow-matching, lo que permite generar trayectorias de accion continuas a partir de observaciones visuales e instrucciones en lenguaje natural.
+Su rasgo diferencial es la cuantización: los pesos se cargan en bf16 y se cuantizan en el momento de la carga con LLM.int8 (bitsandbytes `Linear8bitLt` sobre capas Linear con al menos 4 M de elementos), lo que reduce el pico de memoria de 8,06 GB a 6,35 GB y permite ejecutar el modelo en GPUs de 8 GB donde bf16 no llega a cargar. El coste es notable: la tasa de éxito baja del 95 % al 62 % y la latencia por paso se multiplica por 2,6.
 
-La relevancia de este paquete es doble: por un lado, demuestra una ruta de despliegue de VLAs en hardware asequible; por otro, documenta de forma explicita el coste de esa decision, ya que la cuantizacion int8 reduce la tasa de exito en LIBERO-Spatial del 95 % (bf16) al 62 % y multiplica por 2,6 la latencia por paso. El autor recomienda usar bf16 siempre que haya al menos 9 GB de VRAM disponibles.
+Es relevante porque documenta de forma explícita el compromiso entre memoria y precisión en VLA cuantizados, y porque los pesos de π0.5 no son Apache-2.0: la licencia es de investigación permisiva y el uso comercial exige un acuerdo con Physical Intelligence.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA): backbone PaliGemma ~3 B + cabeza de acciones flow-matching |
-| Parametros totales | ~3,4 B (backbone de 3 B segun la model card) |
+| Arquitectura | VLA: backbone PaliGemma de 3 B + cabeza de acciones flow-matching (π0.5) |
+| Parametros totales | 3,4 B (backbone); total del paquete no disponible |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (LLM.int8 / bitsandbytes `Linear8bitLt`), bf16 (via override), NF4 4-bit (descartado por perdida de rendimiento), FP8 via TensorRT (openral-pro) |
+| Tipos de cuantizacion | LLM.int8 (8-bit, cuantizacion en carga); NF4 4-bit soportado pero descartado por perdida de politica; TensorRT FP8 via openral-pro |
 | Idiomas soportados | en |
 | Licencia | permissive-research (Physical Intelligence); uso comercial requiere acuerdo con el proveedor |
-| Formato de pesos | safetensors (checkpoint bf16 cuantizado en carga; no hay pack pre-cuantizado) |
+| Formato de pesos | checkpoint bf16 de LeRobot (sin pack pre-cuantizado); cuantizacion aplicada al cargar |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un VLA construido sobre el backbone PaliGemma de aproximadamente 3 B de parametros, que procesa imagenes y texto, y una cabeza de acciones basada en flow-matching que genera trayectorias de accion continuas para el robot. El fine-tune se realizo sobre el benchmark LIBERO (version v0.44), concretamente sobre la suite LIBERO-Spatial, con el embodiment Franka Panda. El modelo base es `lerobot/pi05_libero_finetuned_v044`, a su vez derivado de `lerobot/pi05_base`.
+El modelo sigue la arquitectura π0.5: un backbone vision-language PaliGemma de 3 B de parámetros que procesa observaciones visuales e instrucciones en lenguaje natural, acoplado a una cabeza de acciones entrenada con flow-matching que genera trayectorias de control continuas para el robot. El modelo base es `lerobot/pi05_libero_finetuned_v044`, es decir, π0.5 ya afinado sobre LIBERO en formato LeRobot v0.44; este paquete no reentrena, sino que cuantiza ese checkpoint al cargarlo.
 
-La innovacion tecnica del paquete no esta en el entrenamiento sino en el despliegue: la cuantizacion LLM.int8 se aplica en carga sobre todas las capas Lineales con al menos 4 millones de elementos de peso, partiendo del checkpoint bf16. No existe un pack pre-cuantizado; la conversion ocurre en tiempo de carga. El autor documenta que NF4 4-bit destruye la politica (0/5 en libero_spatial) y que int8 es el minimo viable en 8 GB. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
+La innovación técnica del paquete es la estrategia de cuantización. LLM.int8 aplica descomposición de precisión mixta (`Linear8bitLt`) solo a capas Linear con 4 M o más elementos de peso, y se ejecuta en el momento de la carga desde el checkpoint bf16, sin necesidad de un pack pre-cuantizado. El autor descarta NF4 4-bit porque, aunque cabe en memoria, obtiene 0/5 en `libero_spatial` y destruye la política por completo. No se dispone de datos sobre el número de tokens de entrenamiento ni sobre el uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Manipulacion robotica en simulacion: genera acciones continuas para el brazo Franka Panda a partir de observaciones visuales e instrucciones en lenguaje natural.
-- Comprension vision-lenguaje: integra el backbone PaliGemma para interpretar escenas e instrucciones.
-- Control de politica cerrado (closed-loop): ejecuta tareas de manipulacion en el simulador LIBERO con evaluacion paso a paso.
-- Ejecucion en hardware de consumo: funciona en GPUs de 8 GB gracias a la cuantizacion int8 (pico de 6,35 GB).
-- Override de precision: permite cambiar a bf16 mediante `OPENRAL_QUANTIZATION_DTYPE=bf16` o `policy_extras.dtype` si hay memoria suficiente.
-- Aceleracion con TensorRT: soporte de motor FP8 via openral-pro (`OPENRAL_PI05_TRT=1`, `OPENRAL_PI05_TRT_PRECISION=fp8_bf16_attn`).
-- Tool calling / function calling: no disponible.
-- Capacidades de agente multi-paso: no disponible.
-- Capacidades multilingues: solo ingles.
-- Modo thinking, vision adicional o audio: no disponible.
+- Generación de acciones de manipulación robótica a partir de observaciones visuales e instrucciones en lenguaje natural (pipeline `robotics`).
+- Control de un robot Franka Panda en tareas de pick-and-place del benchmark LIBERO-Spatial.
+- Comprensión de instrucciones en inglés (único idioma declarado).
+- Ejecución de episodios completos en simulación MuJoCo: el ejemplo documentado resuelve la tarea 0 de LIBERO-Spatial en 77 pasos.
+- Carga con cuantización int8 en el momento de la inferencia para ajustarse a GPUs de 8 GB.
+- Override de precisión por ejecución (`OPENRAL_QUANTIZATION_DTYPE=bf16`) y ruta acelerada con TensorRT FP8 en hardware NVIDIA mediante openral-pro.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general fuera del bucle de control ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Evaluacion de VLAs en hardware asequible: permite a investigadores sin acceso a GPUs de datacenter ejecutar un π0.5 afinado en LIBERO sobre una tarjeta de 8 GB, a costa de una tasa de exito del 62 % en lugar del 95 %.
-- Prototipado de pipelines de manipulacion robotica: sirve para validar integraciones de OpenRAL con el simulador LIBERO antes de invertir en hardware con mas VRAM.
-- Benchmarking de estrategias de cuantizacion: el paquete documenta comparativas medidas entre bf16, int8, NF4 y FP8, util para estudiar el compromiso precision-memoria en VLAs.
-- Educacion y demos: el modelo cabe en una GPU de consumo, lo que facilita demostraciones de politicas VLA en cursos y talleres.
-- Pruebas de regresion en CI: con una latencia de 24,8 ms por paso en int8, se pueden ejecutar suites cortas de evaluacion en runners modestos.
-- Comparacion de runtimes: permite contrastar PyTorch eager (bf16, 190 ms por llamada) frente a TensorRT FP8 (78,9 ms por llamada) con el mismo modelo base.
-- Investigacion sobre robustez de cuantizacion: la fuerte variacion por tarea (22 %-82 %) lo convierte en un caso de estudio sobre la sensibilidad de las cabezas de accion a la cuantizacion.
+- Evaluación de políticas VLA en GPUs de gama consumer: el paquete permite ejecutar π0.5 en tarjetas de 8 GB donde bf16 no carga, útil para reproducir experimentos de LIBERO en equipos modestos aceptando la caída de éxito al 62 %.
+- Investigación en cuantización de modelos robóticos: sirve como caso de estudio controlado del compromiso memoria-precisión, con datos medidos de 300 episodios y comparativa directa bf16 frente a int8.
+- Prototipado de tareas de manipulación con Franka Panda en simulación: el escenario LIBERO-Spatial y el ejemplo de MuJoCo permiten validar pipelines de percepción-acción antes de pasar a hardware real.
+- Integración en el runtime OpenRAL: el paquete se instala como rSkill y se lanza con `openral sim run`, lo que facilita incorporarlo a flujos de benchmark reproducibles con configuración YAML.
+- Referencia para despliegue acelerado: la ruta TensorRT FP8 de openral-pro alcanza 78,9 ms por llamada de política con 49/50 de éxito, idéntico a bf16, y sirve de guía para entornos de producción con NVIDIA.
+- Docencia y formación en robótica basada en aprendizaje: el modelo y sus scripts de benchmark ilustran el ciclo completo de un VLA, desde la observación visual hasta la acción continua, con métricas públicas y reproducibles.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en `libero_spatial`, tareas 0/1/2, seed 42, `max_steps=220`, n=50 por tarea y brazo (300 episodios), en una GB10:
+Mediciones del autor sobre LIBERO-Spatial, tareas 0/1/2, semilla 42, `max_steps=220`, n=50 por tarea y por brazo (300 episodios en total), en una GB10:
 
 | dtype | Tarea 0 | Tarea 1 | Tarea 2 | Total | Latencia media por paso | Memoria pico |
 |---|---|---|---|---|---|---|
 | bf16 | 98 % | 94 % | 94 % | 143/150 = 95 % | 9,6 ms | 8,06 GB |
 | int8 | 76 % | 22 % | 82 % | 93/150 = 62 % | 24,8 ms | 6,35 GB |
 
-El coste de int8 es de aproximadamente 33 puntos de exito (p = 4e-13, test exacto de Fisher) y un factor de 2,6 en latencia por paso. La varianza por tarea es elevada: int8 oscila entre 22 % y 82 %, mientras que bf16 se mantiene estable (98/94/94).
+La diferencia de éxito entre bf16 e int8 es de unos 33 puntos (Fisher exacto, p = 4e-13) y la latencia por paso es 2,6 veces mayor en int8. La varianza por tarea es alta en int8 (22 % a 82 %), por lo que el autor advierte de que un spot-check de una sola tarea puede resultar engañoso.
 
-Con TensorRT en hardware NVIDIA, un motor FP8 alcanza 78,9 ms por llamada de politica frente a los 190 ms de bf16 eager, con una puntuacion de 49/50, identica a bf16.
+Con TensorRT FP8 en NVIDIA (openral-pro), la política alcanza 78,9 ms por llamada frente a los 190 ms de bf16 eager, con 49/50 de éxito, idéntico a bf16.
 
-Nota de alcance: los datos cubren tres de las diez tareas de LIBERO-Spatial, por lo que deben interpretarse como comparacion like-for-like y no como puntuacion completa de la suite. La cifra antigua de "0,5-0,7 en ejecuciones de 10 episodios" se considera demasiado ruidosa (desviacion tipica binomial de ~0,16).
+El alcance de estas cifras son tres de las diez tareas de LIBERO-Spatial, por lo que deben leerse como comparación equivalente entre precisiones, no como puntuación de suite. El autor descarta la cifra antigua de "0,5-0,7 en ejecuciones de 10 episodios" por ruido excesivo (desviación binomial de ~0,16 con n=10). NF4 4-bit obtiene 0/5 en `libero_spatial`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6,35 GB en int8; 8,06 GB en bf16 (no cabe en 8 GB tras el driver).
-- VRAM minima declarada: 6,4 GB.
-- GPUs recomendadas: cualquier GPU con 8 GB o mas para int8; se recomienda bf16 en hosts con 9 GB o mas; TensorRT FP8 en NVIDIA para maxima velocidad.
-- GPU de consumo: si, en tarjetas de 8 GB (por ejemplo, gama RTX x060/x070 con 8 GB); en 8 GB solo es viable int8.
-- Opciones de despliegue: runtime OpenRAL (PyTorch), OpenRAL Pro con TensorRT (`OPENRAL_PI05_TRT=1`). vLLM, llama.cpp, Ollama y TGI no estan soportados para este paquete segun la informacion disponible.
-- Latencia: 24,8 ms por paso en int8 frente a 9,6 ms en bf16; 190 ms por llamada de politica en bf16 eager y 78,9 ms con TensorRT FP8.
+- VRAM mínima: 8,1 GB según el manifiesto (`min_vram_gb`), aunque el pico medido en int8 es de 6,35 GB y en bf16 de 8,06 GB; bf16 no carga en una GPU de 8 GB tras el driver.
+- GPU recomendadas: cualquier GPU con 8 GB o más para int8; con 9 GB o más se recomienda bf16; TensorRT FP8 requiere NVIDIA con soporte de FP8.
+- Cabe en GPU consumer de 8 GB solo en int8; el ejemplo documentado se ejecutó en una RTX 5090 y las mediciones de precisión en una GB10.
+- Opciones de despliegue: runtime OpenRAL con librería LeRobot; `openral sim run` para simulación MuJoCo; openral-pro con TensorRT (`OPENRAL_PI05_TRT=1`, `OPENRAL_PI05_TRT_PRECISION=fp8_bf16_attn`). No se documentan vLLM, llama.cpp u Ollama, que no aplican a un VLA.
+- Latencia: 24,8 ms por paso en int8, 9,6 ms en bf16 (GB10); 78,9 ms por llamada de política con TensorRT FP8 y 190 ms con bf16 eager. El manifiesto declara `latency_ms: 200.0`.
 - Throughput: no disponible.
-- Requisito de licencia en carga: variable `OPENRAL_ALLOW_NONCOMMERCIAL=1` o flag `--non-commercial`; el paquete int8 requiere ademas OpenRAL Pro (ADR-0123).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento LIBERO-Spatial | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rskill-pi05-franka_panda-libero_spatial-int8 (este) | ~3,4 B | no disponible | 62 % (int8, 3 tareas) | permissive-research | Hugging Face, requiere OpenRAL Pro |
-| pi05-libero (bf16, mismo base) | ~3,4 B | no disponible | 95 % (bf16, 3 tareas) | permissive-research | Hugging Face |
-| pi05-libero con TensorRT FP8 | ~3,4 B | no disponible | 49/50 (identico a bf16) | permissive-research | openral-pro |
-| pi05-libero NF4 4-bit | ~3,4 B | no disponible | 0/5 en libero_spatial | permissive-research | descartado por el autor |
+| rskill-pi05-franka_panda-libero_spatial-int8 | 3,4 B (backbone) | no disponible | 62 % en 3 tareas LIBERO-Spatial (int8) | permissive-research (no comercial) | Hugging Face, runtime OpenRAL |
+| lerobot/pi05_libero_finetuned_v044 (bf16) | 3,4 B (backbone) | no disponible | 95 % en las mismas 3 tareas | permissive-research | Hugging Face, LeRobot |
+| openral-pro TensorRT FP8 de π0.5 | 3,4 B (backbone) | no disponible | 49/50, idéntico a bf16 | permissive-research | openral-pro |
 
-No se dispone de datos de otros VLAs comparables (por ejemplo, OpenVLA u otros) en la informacion proporcionada.
+No se dispone de datos de otros VLA comparables (por ejemplo, familias distintas a π0.5) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Perdida de precision severa: int8 reduce la tasa de exito en 33 puntos frente a bf16 y la varianza por tarea es alta (22 %-82 %); un chequeo en una sola tarea puede enganar.
-- Latencia: int8 es aproximadamente 2,6 veces mas lento por paso que bf16 (24,8 ms frente a 9,6 ms).
-- Licencia no comercial: los pesos de π0.5 no son Apache-2.0; el uso comercial requiere un acuerdo con Physical Intelligence. El cargador exige `OPENRAL_ALLOW_NONCOMMERCIAL=1`.
-- Dependencia de OpenRAL Pro: los formatos sub-16-bit (int8, fp8, int4/NF4) requieren el paquete de cuantizacion de OpenRAL Pro segun ADR-0123.
-- Alcance limitado de evaluacion: los resultados cubren tres de las diez tareas de LIBERO-Spatial; no constituyen una puntuacion completa de la suite.
-- Idioma: solo ingles.
-- Dominio restringido: afinado para manipulacion en simulacion con Franka Panda sobre LIBERO; no hay evidencia de transferencia a robots reales o a otras tareas.
-- Riesgo de alucinacion: no documentado en la informacion disponible; en VLAs el riesgo se manifiesta como acciones fisicamente invalidas o no alineadas con la instruccion.
-- Sesgos conocidos: no disponible.
-- NF4 no es una alternativa valida para este backbone: destruye la politica por completo (0/5).
+- La cuantización int8 degrada la precisión de forma dependiente de la tarea: 22 % en la tarea 1 frente a 82 % en la tarea 2, con una media del 62 %.
+- La latencia por paso es 2,6 veces mayor en int8 que en bf16 (24,8 ms frente a 9,6 ms).
+- NF4 4-bit no es una alternativa viable: obtiene 0/5 y destruye la política.
+- Licencia no comercial: los pesos de π0.5 son de investigación permisiva; el despliegue comercial exige un acuerdo con Physical Intelligence y la carga requiere `OPENRAL_ALLOW_NONCOMMERCIAL=1`.
+- Requiere OpenRAL Pro para formatos sub-16-bit: bajo la ADR-0123, la versión open source de OpenRAL solo carga fp32, fp16 y bf16.
+- Solo inglés y un único embodiment (Franka Panda); el alcance de los benchmarks son tres de las diez tareas de LIBERO-Spatial.
+- Riesgo de alucinación y sesgos: no hay datos publicados en la información disponible; al tratarse de un modelo de control, los fallos se manifiestan como acciones incorrectas más que como texto inventado.
+- No hay flag CLI por ejecución para cambiar el dtype; el override debe hacerse mediante `OPENRAL_QUANTIZATION_DTYPE` o `policy_extras.dtype` en el manifiesto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OpenRAL/rskill-pi05-franka_panda-libero_spatial-int8
-- README del paquete: https://huggingface.co/OpenRAL/rskill-pi05-franka_panda-libero_spatial-int8/blob/main/README.md
-- Repositorio GitHub de OpenRAL (rskills/pi05-libero-int8): https://github.com/OpenRAL/openral/tree/master/rskills/pi05-libero-int8/
 - Modelo base: https://huggingface.co/lerobot/pi05_libero_finetuned_v044
-- Modelo base de origen: https://huggingface.co/lerobot/pi05_base
-- Proyecto LIBERO: https://libero-project.github.io/
-- Paper de referencia (arXiv 2410.24164): https://arxiv.org/abs/2410.24164
+- Benchmark LIBERO: https://libero-project.github.io/
+- Paper referenciado (arXiv:2410.24164): https://arxiv.org/abs/2410.24164

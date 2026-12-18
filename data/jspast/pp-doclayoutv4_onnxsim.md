@@ -2,84 +2,90 @@
 
 ## Resumen
 
-PP-DocLayoutV4_onnxsim es una versión optimizada con ONNX Runtime y simplificación de grafo del modelo PP-DocLayoutV4, un detector de layout documental desarrollado por el equipo de PaddleOCR (PaddlePaddle). El modelo resuelve la tarea de detección de regiones en documentos (layout detection) y orden de lectura (reading order), un paso previo fundamental en pipelines de OCR para segmentar páginas antes de aplicar reconocimiento de texto.
+PP-DocLayoutV4_onnxsim es una versión simplificada con onnxsim del modelo de detección de layout documental PP-DocLayoutV4 de PaddlePaddle, exportado a ONNX y publicado por el usuario jspast. El modelo detecta regiones de layout en páginas de documentos (títulos, párrafos, tablas, figuras, fórmulas, referencias, etc.) y calcula el orden de lectura relativo entre las regiones detectadas, una tarea clave en pipelines de OCR y extracción de documentos.
 
-El repositorio, publicado por el usuario jspast, redistribuye el modelo base PaddlePaddle/PP-DocLayoutV4_onnx en formato ONNX simplificado, lo que permite su despliegue con ONNX Runtime en entornos de producción sin depender del framework PaddlePaddle nativo. El tamaño del repositorio es de aproximadamente 0,1 GB, lo que indica un modelo ligero orientado a inferencia eficiente en CPU o GPU de gama media.
+Se trata de un modelo de detección de objetos con 25 clases de layout, entrada fija de 800×800 píxeles y salidas que incluyen detecciones, logits de orden de lectura y geometría de página. La versión publicada mantiene exactamente los mismos pesos, entradas y salidas que el original, pero reduce el grafo de 6759 a 1844 nodos eliminando inicializadores no usados, lo que acelera la carga y la inferencia con OpenCV DNN.
 
-Su relevancia radica en que los modelos de layout detection son componentes críticos en sistemas de digitalización de documentos, extracción de información estructurada y automatización de procesos documentales, y esta variante ONNX facilita la integración en stacks heterogéneos.
+Es relevante porque permite desplegar el modelo con ONNX Runtime o OpenCV DNN sin dependencias de PaddlePaddle, con un coste de inferencia de unos 420 ms en CPU (i5-10400, batch 1), y con una licencia Apache-2.0 permisiva para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de detección de objetos basado en PaddleOCR) |
+| Arquitectura | Detector de objetos basado en transformer con decoder de queries (DETR-like), según las salidas de queries y logits de orden de lectura |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (formato ONNX simplificado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | no disponible (pesos ONNX en precisión original) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (simplificado con onnxsim) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (grafo simplificado con onnxsim v0.8.1) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo en la información proporcionada. Se trata de un modelo de detección de objetos orientado a layout documental, perteneciente a la familia PP-DocLayoutV4 de PaddleOCR, distribuido en formato ONNX tras un proceso de simplificación de grafo (onnxsim). El modelo base es PaddlePaddle/PP-DocLayoutV4_onnx, lo que indica que la versión original ya estaba exportada a ONNX y esta variante aplica optimizaciones adicionales sobre el grafo computacional.
+El modelo sigue un esquema de detección de objetos tipo DETR: un backbone de visión procesa la imagen de entrada de 800×800 píxeles y un decoder con 300 queries produce las detecciones. Las salidas incluyen, además de las detecciones (clase, score y cuatro esquinas de un cuadrilátero), matrices de logits de orden de lectura relativo y de sucesor directo entre queries, así como la geometría de página (roll, shear, perspectiva kx y ky). Esta combinación permite resolver detección de layout y orden de lectura en una sola pasada.
 
-No se han proporcionado datos sobre el número de tokens de entrenamiento, composición del dataset, ni si se emplearon técnicas de ajuste como RLHF o DPO, dado que no es un modelo de lenguaje.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO; el modelo base es PaddlePaddle/PP-DocLayoutV4_onnx (commit 70eac53). La única modificación respecto al original es la simplificación del grafo con onnxsim v0.8.1: se pasa de 6759 a 1844 nodos, se eliminan inicializadores no usados y las salidas coinciden con las del original dentro de 1.3e-3 (redondeo de coma flotante por constant folding).
 
 ## Capacidades
 
-- Detección de layout documental: identificación de regiones como texto, títulos, tablas, figuras, encabezados y pies de página.
-- Orden de lectura (reading order): determinación de la secuencia de lectura de las regiones detectadas.
-- Procesamiento de imágenes de documentos como entrada (pipeline object-detection).
-- Integración en pipelines de OCR como etapa de segmentación previa.
-- Ejecución mediante ONNX Runtime, compatible con múltiples backends y plataformas.
-- No dispone de capacidades de generación de texto, razonamiento, código, tool calling ni agentes.
+- Detección de layout documental con 25 clases: abstract, algorithm, aside_text, chart, content, display_formula, doc_title, figure_title, footer, footer_image, footnote, formula_number, header, header_image, image, inline_formula, number, paragraph_title, reference, reference_content, seal, table, text, vertical_text y vision_footnote.
+- Detección de regiones con coordenadas en píxeles de la imagen original (cuadriláteros de cuatro esquinas, no solo cajas axis-aligned).
+- Cálculo de orden de lectura relativo entre regiones mediante logits antisimétricos (`[i, j] > 0` indica que i se lee antes que j).
+- Cálculo de sucesor directo entre regiones mediante logits de sucesión.
+- Estimación de geometría de página: rotación (roll), shear, perspectiva (kx, ky) y confianza de cuadrante.
+- No incluye reconocimiento de texto (OCR); es exclusivamente un detector de layout.
+- No dispone de tool calling, modo thinking, visión generativa ni capacidades multilingües declaradas.
 
 ## Casos de uso
 
-- Digitalización de documentos empresariales: el modelo segmenta páginas escaneadas en regiones (texto, tablas, imágenes) antes de aplicar OCR, permitiendo reconstruir la estructura del documento original.
-- Extracción de información estructurada: en pipelines de procesamiento de facturas o formularios, el detector identifica las zonas relevantes para que módulos posteriores extraigan campos concretos.
-- Automatización de archivo y clasificación documental: la detección de layout y orden de lectura facilita la conversión de PDFs e imágenes a texto estructurado para sistemas de gestión documental.
-- Procesamiento de publicaciones académicas: identificación de columnas, figuras y tablas en artículos científicos para su indexación y extracción de metadatos.
-- Integración en sistemas OCR multi-etapa: como primer eslabón de un pipeline PaddleOCR, el modelo delimita regiones para que el reconocedor de texto opere sobre recortes específicos, mejorando la precisión.
-- Despliegue en entornos con recursos limitados: al estar en formato ONNX simplificado, puede ejecutarse en CPU o GPUs de gama media mediante ONNX Runtime, adecuado para servicios de digitalización en la nube o en dispositivo.
-- Preprocesado para sistemas de lectura asistida: el orden de lectura detectado permite generar salidas accesibles (por ejemplo, texto en orden correcto para lectores de pantalla).
+- Digitalización de documentos escaneados: el modelo detecta las regiones de layout (texto, tablas, figuras, encabezados) y su orden de lectura, lo que permite segmentar la página antes de pasar cada región por un motor de OCR y reconstruir el documento en orden correcto.
+- Extracción de tablas y fórmulas en documentos técnicos: al identificar las clases table, display_formula e inline_formula con coordenadas precisas, se pueden recortar esas regiones y enviarlas a módulos especializados de reconocimiento de tablas o de fórmulas.
+- Procesamiento de artículos científicos: las clases abstract, reference, reference_content y formula_number permiten separar secciones y referencias bibliográficas para indexación o extracción de citas.
+- Pipeline de OCR en producción con OpenCV DNN: al ser un ONNX simplificado, puede integrarse en aplicaciones C++ o Python que ya usan OpenCV DNN sin añadir PaddlePaddle, con una carga de 0.38 s y una inferencia de 504 ms en CPU (i5-10400, batch 1).
+- Análisis de documentos con orientación incorrecta: la salida de geometría de página (roll, shear, perspectiva) permite detectar páginas rotadas o con perspectiva y corregirlas antes del OCR.
+- Indexación y búsqueda documental: el orden de lectura calculado a partir de los logits permite generar texto lineal coherente a partir de páginas complejas, útil para motores de búsqueda o RAG sobre documentos escaneados.
+- Verificación de sellos y firmas: la clase seal permite localizar sellos en documentos administrativos para validación o auditoría.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks de precisión (mAP u otras métricas) en la información disponible. Sí se publican medidas de latencia en CPU (i5-10400, batch 1) comparando la versión original con la simplificada:
+
+| Escenario | Original | Simplificada |
+|---|---:|---:|
+| ONNX Runtime: carga | 0.56 s | 0.35 s |
+| ONNX Runtime: inferencia | 427 ms | 420 ms |
+| OpenCV DNN: carga | 1.21 s | 0.38 s |
+| OpenCV DNN: inferencia | 688 ms | 504 ms |
+
+Las salidas de la versión simplificada coinciden con las del original dentro de 1.3e-3.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0,1 GB) sugiere un modelo ligero que probablemente puede ejecutarse en CPU o en GPUs con poca memoria.
-- GPU recomendadas: no disponible en la información proporcionada; al ser un modelo ONNX de detección de objetos de tamaño reducido, es plausible su ejecución en GPUs consumer (RTX 3060, RTX 4090) y en GPUs de datacenter (A100, H100), aunque no se confirma.
-- Cabe en consumer GPU: probablemente sí, dado el tamaño del repositorio, pero no confirmado.
-- Opciones de despliegue: ONNX Runtime (formato nativo del repositorio); también podría integrarse en pipelines PaddleOCR. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de visión/detección.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño del repositorio es de 0.1 GB, por lo que el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; al ser un modelo de 0.1 GB, cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 4090, A100, H100) puede ejecutarlo, aunque los datos publicados son de CPU.
+- Cabe en GPU consumer: sí, dado el tamaño del repositorio (0.1 GB).
+- Opciones de despliegue: ONNX Runtime y OpenCV DNN (ambos medidos en la model card); también es posible usar el modelo original con PaddleOCR o la implementación de Transformers (PPDocLayoutV4ImageProcessor).
+- Latencia y throughput estimados: en CPU i5-10400 con batch 1, 420 ms por imagen con ONNX Runtime y 504 ms con OpenCV DNN. No hay datos de latencia en GPU ni de throughput con batch mayor.
+- Entrada fija de 800×800 píxeles RGB, reescalada con interpolación bicúbica sin mantener el ratio de aspecto, escalada a [0, 1] y sin normalización mean/std.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| jspast/PP-DocLayoutV4_onnxsim | Detección de layout (ONNX simplificado) | ~0,1 GB (repo) | apache-2.0 | Hugging Face |
-| PaddlePaddle/PP-DocLayoutV4_onnx | Detección de layout (ONNX) | no disponible | no disponible en la información | Hugging Face (modelo base) |
-| Otros modelos de layout detection de PaddleOCR (familia PP-DocLayout) | Detección de layout | no disponible | no disponible | Hugging Face / PaddleOCR |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks ni de comparativas publicadas con otros modelos de detección de layout en la información proporcionada. Como referencia estructural, el modelo base es PaddlePaddle/PP-DocLayoutV4_onnx (mismo modelo sin simplificar, con 6759 nodos frente a 1844); no se dispone de información sobre alternativas como DocLayout-YOLO, LayoutLMv3 o DiT para comparar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- No se dispone de información sobre sesgos del modelo ni sobre el dataset de entrenamiento.
-- Riesgo de alucinación no aplica directamente al ser un modelo de detección, pero sí existe riesgo de falsos positivos o negativos en la detección de regiones.
-- Limitaciones de idioma: no disponible; el modelo opera sobre imágenes, por lo que la dependencia de idioma reside en el OCR posterior.
-- Restricciones de licencia: apache-2.0 permite uso comercial con atribución y sin garantías; revisar los términos completos de la licencia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una redistribución reciente y poco validada por la comunidad.
-- Al ser una variante simplificada con onnxsim, conviene verificar que el proceso de simplificación no haya alterado la precisión respecto al modelo base.
-- No se proporcionan métricas de precisión (mAP, etc.) en la información disponible.
+- No realiza reconocimiento de texto: solo detecta regiones y orden de lectura; necesita un motor de OCR adicional para extraer contenido.
+- La entrada es fija a 800×800 con reescalado que no mantiene el ratio de aspecto, lo que puede degradar la detección en documentos con proporciones extremas.
+- Las detecciones no aplican umbral ni NMS: se devuelven las 300 mejores parejas (query, clase) por imagen, sin recortar coordenadas a los límites de la imagen; el usuario debe aplicar su propio umbral (por ejemplo, 0.5) y postprocesado.
+- El orden de lectura se obtiene a partir de matrices de logits de 300×300; la decodificación correcta requiere seguir la implementación de PPDocLayoutV4ImageProcessor.post_process_object_detection.
+- Si solo se necesitan las detecciones, ONNX Runtime sigue calculando las seis salidas; se puede podar el grafo para eliminar las salidas 2 a 5 y ahorrar aproximadamente un 2 % del tiempo de inferencia.
+- No se declaran idiomas soportados ni sesgos conocidos; al ser un modelo de visión, el rendimiento puede variar según el tipo de documento y la calidad del escaneo.
+- Licencia Apache-2.0: permite uso comercial con atribución y sin garantías; el modelo se distribuye tal cual, sin soporte del autor.
+- No hay información sobre el dataset de entrenamiento ni sobre posibles sesgos en la detección de ciertas clases o tipos de documento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jspast/PP-DocLayoutV4_onnxsim
+- Modelo en Hugging Face: https://huggingface.co/jspast/PP-DocLayoutV4_onnxsim
 - Modelo base: https://huggingface.co/PaddlePaddle/PP-DocLayoutV4_onnx
-- Repositorio PaddleOCR (referencia de la librería): no disponible en la información proporcionada.
+- Herramienta onnxsim: https://github.com/onnxsim/onnxsim

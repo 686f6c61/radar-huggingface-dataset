@@ -2,109 +2,115 @@
 
 ## Resumen
 
-ZAYA1.5-8B-Diffusion es un modelo de lenguaje de arquitectura mixture-of-experts (MoE) desarrollado por Zyphra, con 8.840.069.624 parámetros totales de los cuales aproximadamente 1.300 millones están activos por token. Está entrenado específicamente para tareas de programación, uso de agentes y razonamiento, y se distribuye bajo licencia Apache 2.0. La versión aquí documentada es una cuantización GGUF creada por el usuario Me-Daniel, orientada a ejecución local con llama.cpp y optimizada para Apple Silicon y GPU de consumo.
+ZAYA1.5-8B-Diffusion-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Zyphra/ZAYA1.5-8B-Diffusion, publicada por el usuario Me-Daniel. El modelo base es un mixture-of-experts de 8.840.069.624 parametros totales con 1.3B activos por token, disenado por Zyphra para programacion, tareas de agente y razonamiento. Cada una de sus 40 capas combina un bloque de atencion convolucional comprimida con 16 expertos, de los que se activa uno por token (mas una opcion rara de omitir expertos).
 
-El modelo destaca por su diseño MoE poco convencional: cada una de sus 40 capas combina un bloque de atención convolucional comprimida con 16 expertos, y enrutamiento de un solo experto por token (más una opción rara de omitir expertos). La cuantización GGUF de Me-Daniel introduce mejoras técnicas notables frente a cuantizaciones estándar: mantiene la atención en 8 bits (q y k a 6 bits en los archivos más pequeños) y compensa con menor precisión en las proyecciones descendentes de los expertos, logrando una divergencia KL hasta 3,3 veces menor que cuantizaciones estándar del mismo tamaño.
+La aportacion principal de esta publicacion no es el modelo en si, sino el proceso de cuantizacion: el autor mantiene las matrices de atencion en 8 bits (q y k a 6 bits en los ficheros de 4.2 y 3.7 GB) y compensa el coste reduciendo la precision en las proyecciones down de los expertos. Con ello logra ficheros de 3.7 a 6.5 GB que, segun sus mediciones de divergencia KL frente a BF16, son entre 1.6x y 3.3x mas fieles que las cuantizaciones estandar del mismo tamano.
 
-La relevancia actual reside en que resuelve un problema conocido de las cuantizaciones publicadas de ZAYA: la división incorrecta de las etiquetas de tool-call y tool-result por parte del convertidor de llama.cpp, que provocaba que el modelo leyera su propio historial de forma distinta a como fue entrenado en conversaciones multi-turno con herramientas. Esta versión corrige ese fallo y ofrece archivos de 3,7 a 6,5 GB aptos para Macs de 8 a 16 GB y GPU de 8 a 12 GB.
+Ademas, el autor detecto y corrigio un fallo del conversor de llama.cpp que partia las etiquetas de tool-call y tool-result del modelo, degradando gravemente el uso de herramientas en conversaciones multi-turno (de 145/149 llamadas correctas a 36/150). El arreglo se propuso upstream en llama.cpp (issues #34689 y PR #34690). La licencia es Apache 2.0 y el unico idioma declarado es ingles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) con atención convolucional comprimida; 40 capas, 16 expertos por capa, enrutamiento top-1 por token |
-| Parámetros totales | 8.840.069.624 |
-| Parámetros activos | Aproximadamente 1.300 millones por token |
-| Longitud de contexto | Hasta 64K tokens (32K y 64K documentados en memoria de carga); 8K en el archivo de 3,7 GB para Macs de 8 GB |
-| Tipos de cuantización | Q5_K_M, Q4_K_M, IQ3_M, IQ3_XXS (con atención Q8_0; q/k a Q6_K en los archivos de 4,2 y 3,7 GB) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Mixture-of-experts: 40 capas, cada una con bloque de atencion convolucional comprimida seguido de 16 expertos (routing top-1 con opcion de omitir expertos) |
+| Parametros totales | 8.840.069.624 (8.8B) |
+| Parametros activos | 1.3B por token |
+| Longitud de contexto | No disponible en la informacion proporcionada (las tablas de memoria asumen 32K y 64K) |
+| Tipos de cuantizacion | GGUF: Q5_K_M (6.5 GB), Q4_K_M (5.6 GB, por defecto), IQ3_M (4.2 GB), IQ3_XXS (3.7 GB); atencion en Q8_0 (q y k a 6 bits en los dos menores); imatrix |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con imatrix y compatibilidad con endpoints |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-ZAYA1.5-8B-Diffusion emplea una arquitectura MoE de 40 capas en la que cada capa consta de un bloque de atención convolucional comprimida seguido de 16 expertos. A diferencia de la mayoría de modelos MoE, ZAYA enruta cada token a un único experto por capa, con una rara 17.ª opción para omitir los expertos en ese token. El modelo está entrenado para programación, trabajo con agentes y razonamiento, e incluye un modo de pensamiento (etiquetas think) activado en la generación de referencia.
+El modelo base ZAYA1.5-8B-Diffusion emplea una arquitectura mixture-of-experts peculiar: 40 capas donde cada una contiene un bloque de atencion convolucional comprimida seguido de 16 expertos. A diferencia de la mayoria de MoE, ZAYA enruta cada token a un unico experto por capa (top-1), con una decimosepima opcion poco frecuente para saltar los expertos en ese token. El modelo esta entrenado para codigo, trabajo de agente y razonamiento, y en su plantilla de chat contempla un modo de razonamiento (thinking) activable.
 
-Los detalles sobre el número de tokens de entrenamiento, la composición del dataset y si hubo RLHF o DPO no están disponibles en la información proporcionada. La cuantización GGUF de Me-Daniel se construyó con un enfoque de asignación de bits por componente: atención en Q8_0 en todas las capas, proyecciones descendentes de expertos en Q5_K o Q4_K según el archivo, gate/up en Q6_K o Q5_K, embeddings y cabeza de salida compartida en Q6_K, y routers en F32. Cada cambio de precisión se valoró en términos de KL por byte sobre las propias respuestas del modelo. Además, la versión corrige el bug de llama.cpp que fragmentaba las etiquetas de tool-call y tool-result (issue #34689, PR #34690).
+Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, si hubo RLHF o DPO) no estan disponibles en la informacion proporcionada. Lo que si documenta esta publicacion es el proceso de cuantizacion: el autor observo que en este modelo los pesos de atencion concentran la mayor parte del error de cuantizacion, de modo que subir solo la atencion a 8 bits elimina aproximadamente dos tercios de la brecha respecto al original. Los ficheros aplican ese criterio y trasladan el ahorro a las proyecciones down de los expertos, que toleran menos bits. El autor indica que la cuantizacion se valido con un conjunto separado de 64 chats para elegir los layouts y otro de 128 chats retenidos (matematicas, codigo, peticiones generales y tool calls generados por el modelo BF16 con thinking activado) para medir la divergencia KL.
 
 ## Capacidades
 
-- Generación de texto en inglés con modo de pensamiento (etiquetas think) activado por defecto en el chat template.
-- Razonamiento matemático: el modelo obtiene resultados competitivos en GSM8K según la evaluación incluida en la model card.
-- Programación y trabajo con código, uno de los dominios de entrenamiento declarados.
-- Tool calling y function calling, con soporte corregido para conversaciones multi-turno con herramientas.
-- Uso en agentes y razonamiento multi-paso.
-- Capacidades conversacionales multi-turno.
-- No se documentan capacidades de visión, audio ni multilingüismo más allá del inglés.
+- Generacion de texto conversacional en ingles con plantilla de chat.
+- Razonamiento con modo thinking (etiquetas think en la plantilla del modelo base).
+- Generacion de codigo y resolucion de problemas matematicos (verificado en GSM8K).
+- Tool calling y function calling, con correccion especifica de las etiquetas de tool-call y tool-result para que el modelo lea su propio historial igual que durante el entrenamiento.
+- Uso de herramientas en conversaciones multi-turno (hasta 2.048 tokens por turno en las pruebas del autor).
+- Trabajo de agente y razonamiento multi-paso, segun la descripcion del modelo base.
+- Capacidad multilingue limitada al ingles (unico idioma declarado).
+- Compatible con endpoints de Hugging Face (tag `endpoints_compatible`) y con llama.cpp / llama-server.
 
 ## Casos de uso
 
-- Asistente de programación local en Mac: el archivo Q4_K_M de 5,6 GB cabe en Macs de 16 GB y GPU de 8 GB, permitiendo autocompletado, explicación de código y generación de funciones sin conexión a la nube.
-- Agentes con tool calling en producción: la corrección de las etiquetas de tool-call y tool-result permite integrar el modelo en pipelines de agentes multi-turno donde el modelo debe interpretar correctamente su propio historial de llamadas a herramientas.
-- Atención al cliente automatizada: con ventana de hasta 64K tokens (32K con 8,4 GB en el archivo de 6,5 GB), el modelo puede gestionar conversaciones largas con contexto extenso y seguimiento de estado.
-- Razonamiento matemático asistido: el modo de pensamiento y el rendimiento en GSM8K lo hacen adecuado para resolución de problemas paso a paso en entornos educativos o de análisis.
-- Despliegue en portátiles Apple Silicon: los archivos de 3,7 y 4,2 GB están diseñados para Macs de 8 y 12 GB respectivamente, con contexto de hasta 8K en el caso más pequeño, habilitando inferencia local en hardware muy limitado.
-- Evaluación y experimentación con cuantizaciones: el repositorio documenta metodología de medición de KL sobre respuestas propias del modelo, útil para investigadores que comparan técnicas de cuantización.
-- Servidor local con llama.cpp: los comandos `llama-server -hf` permiten levantar un endpoint compatible con la API de chat directamente desde Hugging Face.
+- Agentes de codigo en local: el modelo puede ejecutar bucles de tool calling multi-turno en una maquina de 16 GB de RAM unificada o una GPU de 8 GB, usando el fichero de 5.6 GB, con las etiquetas de herramienta corregidas para que las llamadas se parseen correctamente.
+- Asistentes de programacion en portatiles Apple Silicon: los ficheros de 4.2 y 3.7 GB caben en Macs de 8 y 12 GB con contexto de hasta 32K o 64K, permitiendo autocompletado y explicacion de codigo sin conexion.
+- Razonamiento matematico de apoyo: el modelo mantiene el rendimiento en GSM8K (86-88 aciertos sobre 100 en todas las cuantizaciones probadas), por lo que sirve para tutoria o resolucion de problemas paso a paso con modo thinking.
+- Automatizacion de tareas con herramientas en entornos con poca VRAM: con 8 GB de GPU y el fichero Q4_K_M, se pueden encadenar llamadas a APIs o funciones internas en sesiones de hasta 60 turnos, que es el regimen donde el autor midio la tasa de exito.
+- Despliegue en servidor ligero con llama-server: el comando `llama-server -hf Me-Daniel/ZAYA1.5-8B-Diffusion-GGUF` levanta un endpoint compatible con la API de OpenAI-style de llama.cpp, util para prototipos de agentes en CPU o GPU modesta.
+- Evaluacion comparativa de cuantizaciones: los datos de KL frente a BF16 y la tabla de memoria por contexto permiten elegir el fichero segun el presupuesto de memoria (de 5.6 GB a 9.8 GB segun contexto y tamano) en pipelines de investigacion sobre cuantizacion de MoE.
+- Chat conversacional en ingles de uso personal en Mac de 16 GB: el fichero de 6.5 GB ocupa 8.4 GB con 32K de contexto y 9.8 GB con 64K, dejando margen para el sistema.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una evaluación de GSM8K con 100 preguntas reservadas, con respuestas permitidas hasta 6.144 tokens y modo de pensamiento activado:
+El autor publica divergencia KL frente al modelo BF16 sobre 128 chats retenidos generados por el propio modelo (respuestas, decodificacion autorregresiva, thinking activado). Menor es mejor.
 
-| Modelo / archivo | GSM8K (100 preguntas) |
+| Fichero | Tamano | KL a BF16 | Fichero de comparacion | Su KL | Diferencia |
+|---|---|---|---|---|---|
+| 6.5G Q5_K_M | 6.5 GB | 0.042 | Q5_K_M (Zyphra), 6.5 GB | 0.097 | 63% menor KL [59, 67], mismo tamano |
+| 5.6G Q4_K_M | 5.6 GB | 0.071 | Q4_K_M (Zyphra), 5.6 GB | 0.237 | 72% menor KL [69, 74], mismo tamano |
+| 5.6G Q4_K_M | 5.6 GB | 0.071 | Q4_K_M (mradermacher i1), 5.6 GB | 0.340 | 71% menor KL [67, 75], mismo tamano |
+| 4.2G IQ3_M | 4.2 GB | 0.362 | IQ3_M (mradermacher i1), 4.2 GB | 0.584 | 43% menor KL [37, 48], mismo tamano |
+| 3.7G IQ3_XXS | 3.7 GB | 0.498 | IQ3_XXS (mradermacher i1), 4.2 GB | 1.049 | 60% menor KL [55, 64], mismo tamano |
+
+Referencia de escala: un Q8_0 de los mismos pesos (9.5 GB) queda en 0.017 de KL. Los intervalos son del 95% con bootstrap emparejado sobre los 98 fragmentos puntuados.
+
+Comprobacion de tarea con GSM8K (100 preguntas retenidas, hasta 6.144 tokens, thinking activado):
+
+| Modelo | Aciertos / 100 |
 |---|---|
-| BF16 (original) | 86 |
-| 6,5G Q5_K_M | 87 |
-| 5,6G Q4_K_M | 86 |
-| 4,2G IQ3_M | 87 |
-| 3,7G IQ3_XXS | 88 |
+| BF16 | 86 |
+| 6.5G Q5_K_M | 87 |
+| 5.6G Q4_K_M | 86 |
+| 4.2G IQ3_M | 87 |
+| 3.7G IQ3_XXS | 88 |
 | Q4_K_M (Zyphra) | 84 |
 | IQ3_M (mradermacher i1) | 83 |
 
-La model card advierte que 100 preguntas no permiten separar estadísticamente estos resultados. También se reporta la divergencia KL respecto a BF16 sobre 128 chats reservados generados por el propio modelo:
+El autor advierte que 100 preguntas no permiten separar estas diferencias.
 
-| Archivo | Tamaño | KL a BF16 | Comparación | KL comparación | Diferencia |
-|---|---|---|---|---|---|
-| 6,5G Q5_K_M | 6,5 GB | 0,042 | Q5_K_M (Zyphra), 6,5 GB | 0,097 | 63% menor KL |
-| 5,6G Q4_K_M | 5,6 GB | 0,071 | Q4_K_M (Zyphra), 5,6 GB | 0,237 | 72% menor KL |
-| 5,6G Q4_K_M | 5,6 GB | 0,071 | Q4_K_M (mradermacher i1), 5,6 GB | 0,340 | 71% menor KL |
-| 4,2G IQ3_M | 4,2 GB | 0,362 | IQ3_M (mradermacher i1), 4,2 GB | 0,584 | 43% menor KL |
-| 3,7G IQ3_XXS | 3,7 GB | 0,498 | IQ3_XXS (mradermacher i1), 4,2 GB | 1,049 | 60% menor KL |
-
-Como referencia de escala, un Q8_0 de los mismos pesos (9,5 GB) se sitúa en KL 0,017. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la información disponible.
+Prueba de tool calling (60 sesiones multi-turno, 149-150 llamadas correctas en el fichero de 5.6 GB con etiquetas corregidas frente a 36/150 con etiquetas partidas; fallos sobre 360 turnos del 24% al 59%).
 
 ## Requisitos de hardware
 
-- VRAM estimada en carga: 8,4 GB (32K) / 9,8 GB (64K) para el archivo de 6,5 GB; 7,5 / 8,9 GB para el de 5,6 GB; 6,1 / 7,5 GB para el de 4,2 GB; 5,6 / 7,0 GB para el de 3,7 GB (4,6 GB con contexto de 8K).
-- GPU recomendadas: el archivo de 6,5 GB apunta a GPU de 12 GB; el de 5,6 GB a GPU de 8 GB; los de 4,2 y 3,7 GB también a GPU de 8 GB.
-- Apple Silicon: 16 GB para los archivos de 6,5 y 5,6 GB; 12 GB para el de 4,2 GB; 8 GB para el de 3,7 GB (hasta 8K de contexto).
-- Opciones de despliegue: llama.cpp (llama-server con `-hf`), compatible con Metal en Apple Silicon y con endpoints compatibles.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Memoria GPU/RAM unificada al cargar, segun el autor: 6.5G Q5_K_M, 8.4 GB con 32K de contexto y 9.8 GB con 64K; 5.6G Q4_K_M, 7.5 GB y 8.9 GB; 4.2G IQ3_M, 6.1 GB y 7.5 GB; 3.7G IQ3_XXS, 5.6 GB y 7.0 GB (4.6 GB hasta 8K de contexto).
+- Macs: los cuatro ficheros estan pensados para Apple Silicon; el de 6.5 GB para Macs de 16 GB, el de 5.6 GB para Macs de 16 GB, el de 4.2 GB para Macs de 12 GB y el de 3.7 GB para Macs de 8 GB.
+- GPUs: el fichero de 6.5 GB esta indicado para tarjetas graficas de 12 GB; los de 5.6 y 4.2 GB para tarjetas de 8 GB. No se mencionan A100, H100 ni RTX 4090 en la informacion disponible.
+- Opciones de despliegue: llama.cpp / llama-server, con soporte Metal para Apple Silicon; el repo incluye tags de llama.cpp, metal y apple-silicon, y es compatible con endpoints de Hugging Face.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ZAYA1.5-8B-Diffusion GGUF (este) | 8,84B totales / ~1,3B activos | Hasta 64K | Apache 2.0 | GGUF en Hugging Face |
-| ZAYA1.5-8B-Diffusion (original, Zyphra) | 8,84B totales / ~1,3B activos | Hasta 64K | Apache 2.0 | Pesos originales en Hugging Face |
-| Cuantizaciones Q4_K_M / IQ3_M de mradermacher i1 | 8,84B totales / ~1,3B activos | Hasta 64K | Apache 2.0 | GGUF en Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento / nota | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ZAYA1.5-8B-Diffusion-GGUF (esta publicacion) | 8.8B totales, 1.3B activos | No disponible (pruebas a 32K/64K) | KL 0.042-0.498 segun fichero; GSM8K 86-88/100 | Apache 2.0 | GGUF en Hugging Face |
+| Zyphra/ZAYA1.5-8B-Diffusion (base) | 8.8B totales, 1.3B activos | No disponible | Referencia BF16; GSM8K 86/100 | Apache 2.0 | Hugging Face |
+| Q4_K_M de Zyphra (cuantizacion estandar) | 8.8B totales, 1.3B activos | No disponible | KL 0.237; GSM8K 84/100 | Apache 2.0 | GGUF en Hugging Face |
+| Q4_K_M de mradermacher (i1) | 8.8B totales, 1.3B activos | No disponible | KL 0.340; IQ3_M 0.584; IQ3_XXS 1.049 | Apache 2.0 | GGUF en Hugging Face |
 
-La comparativa de rendimiento se limita a las métricas de KL y GSM8K reportadas en la model card; no se dispone de comparaciones con otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de modelos de otra familia para comparar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documentan capacidades multilingües.
-- En texto web genérico el modelo se comporta cerca de adivinar (perplejidad en miles según la model card), por lo que su uso está pensado para conversación y tareas estructuradas, no para modelado de lenguaje general.
-- Riesgo de alucinación inherente a modelos de este tamaño; no se documentan mitigaciones específicas.
-- La evaluación GSM8K con 100 preguntas no es estadísticamente concluyente para diferenciar cuantizaciones.
-- El archivo de 3,7 GB limita el contexto a 8K en Macs de 8 GB.
-- La cuantización corrige un bug de llama.cpp (issue #34689) que afecta a otras cuantizaciones publicadas; usar versiones antiguas del convertidor puede reintroducir el problema de tool calling.
-- Licencia Apache 2.0 permite uso comercial, pero no se documentan restricciones adicionales ni sesgos conocidos específicos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria amplia.
+- El modelo solo declara soporte de ingles; no hay datos de rendimiento en castellano.
+- El autor indica que sobre texto web plano el modelo base esta cerca de adivinar (perplejidad en los miles), por lo que su utilidad se concentra en conversacion y tareas estructuradas, no en modelado de documentos genericos.
+- Riesgo de alucinacion propio de modelos de 8.8B con 1.3B activos; no se han publicado evaluaciones de factualidad en la informacion disponible.
+- Las cuantizaciones de 3.7 y 4.2 GB tienen una divergencia KL notablemente mayor (0.498 y 0.362) que las de 5.6 y 6.5 GB (0.071 y 0.042); para tool calling en produccion conviene usar los ficheros mayores.
+- Las etiquetas de tool-call y tool-result solo estan correctas en esta publicacion; otras cuantizaciones generadas con el conversor de llama.cpp sin el parche pueden fallar al parsear llamadas en multi-turno.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base es de Zyphra y conviene revisar sus terminos adicionales si los hubiera (no disponibles en la informacion proporcionada).
+- El benchmark GSM8K se hizo con 100 preguntas y thinking activado hasta 6.144 tokens; no es representativo de otros regimenes de decodificacion.
+- No hay datos publicados de latencia, throughput ni consumo energetico.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Me-Daniel/ZAYA1.5-8B-Diffusion-GGUF
 - Modelo base: https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion
-- Issue de llama.cpp sobre tool calling: https://github.com/ggml-org/llama.cpp/issues/34689
-- Pull request con la corrección: https://github.com/ggml-org/llama.cpp/pull/34690
+- Issue de llama.cpp sobre las etiquetas partidas: https://github.com/ggml-org/llama.cpp/issues/34689
+- Pull request con el arreglo: https://github.com/ggml-org/llama.cpp/pull/34690

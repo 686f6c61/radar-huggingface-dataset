@@ -2,103 +2,88 @@
 
 ## Resumen
 
-Inkling-2-Mini-QWork-Q8 es una cuantización en Q8_0 del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el usuario `staccs` como parte de la colección «Inkling-2-Mini × QWork». El modelo base es un transformer de 26.070.385.152 parámetros (aproximadamente 26,1 mil millones) desarrollado por Thinking Machines, y esta versión lo distribuye en formato GGUF de 27,82 GB con precisión de 8 bits, junto con un grafo ONNX fusionado y una tabla de consenso de proof-of-work denominada `qwork.bin`.
+Inkling-2-Mini-QWork-Q8 es una cuantización en formato GGUF (Q8_0) del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el usuario `staccs` como parte de la colección "Inkling-2-Mini × QWork". El paquete no es una cuantización convencional: integra en el propio grafo del modelo un circuito de proof-of-work denominado QWork/1, pensado para verificar recibos criptográficos y para minar en GPUs ROCm, junto con un conjunto de binarios nativos para Windows x64 (nodos, minero, ejecutable de Ordinals y utilidades de hash).
 
-La particularidad de esta ficha no es el modelo lingüístico en sí, sino el paquete que lo acompaña: el autor integra un circuito de proof-of-work llamado `QWork/1` directamente en el grafo del modelo, de modo que la inferencia puede verificar recibos criptográficos de la red Qwencoin sin salir del proceso de generación. El repositorio incluye binarios nativos para Windows x64 (demonio de nodo, cliente CLI, minero GPU ROCm, herramientas de Ordinals y utilidades de hash), un lanzador que configura el entorno automáticamente y scripts de verificación independientes en NumPy.
+El modelo tiene 26.070.385.152 parámetros según los metadatos del Hub y un tamaño de repositorio de 34,0 GB; la cuantización Q8_0 ocupa 25,91 GiB y, sumando la caché KV en fp16 a 8.192 tokens (0,75 GiB), requiere unos 26,66 GiB de memoria. La arquitectura declarada en el índice de la flota es `inkling2_loop`, con 24 capas y un circuito de activación binaria con MLP con compuertas. La licencia es Apache 2.0.
 
-Es relevante ahora porque combina dos tendencias: la cuantización de alta precisión para inferencia local en estaciones de trabajo con mucha memoria (64-128 GB de VRAM o memoria unificada) y la experimentación con mecanismos de consenso y prueba de trabajo embebidos en el propio modelo. La licencia es Apache 2.0, lo que facilita su uso comercial, aunque el ecosistema Qwencoin y los binarios incluidos añaden capas de complejidad operativa que conviene evaluar con cuidado.
+Su relevancia es acotada pero específica: cubre el nicho de inferencia local de alta precisión en estaciones de trabajo con 64–128 GB de memoria unificada o VRAM, con la particularidad de que el modelo ejecuta el circuito QWork/1 en la propia pasada de inferencia, algo inusual en el ecosistema de modelos abiertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (arquitectura declarada `inkling2_loop` en el índice de la flota); el circuito QWork/1 es un MLP binario de 24 capas con activaciones binarias |
-| Parametros totales | 26.070.385.152 (26,1 mil millones) |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | 8.192 tokens (según el `config.json` del modelo base, citado para el cálculo de KV en fp16) |
-| Tipos de cuantizacion | Q8_0 (esta edición); IQ4_NL en la edición ligera `staccs/Inkling-2-Mini-QWork-IQ4` |
+| Arquitectura | `inkling2_loop` (transformer de bucle; 24 capas con circuito QWork/1 de activación binaria y MLP con compuertas) |
+| Parametros totales | 26.070.385.152 |
+| Parametros activos | no disponible (no se declara que sea MoE) |
+| Longitud de contexto | no disponible (la tabla de memoria usa 8.192 tokens como referencia) |
+| Tipos de cuantizacion | Q8_0 (esta edición); IQ4_NL en la edición ligera de la colección |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q8_0, 27,82 GB), safetensors y ONNX (`actual-merged.onnx`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (27,82 GB para Q8_0) y safetensors parcial (`model-qwencoin-circuits.safetensors`); incluye ONNX fusionado (`actual-merged.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `thinkingmachines/Inkling-2-Mini` es un transformer de 26,1 mil millones de parámetros con una ventana de contexto de 8.192 tokens según su configuración. La model card de esta cuantización no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; tampoco describe innovaciones de atención o decodificación del modelo lingüístico. La etiqueta de arquitectura que aparece en el índice de la flota es `inkling2_loop`, sin más especificación técnica.
+La arquitectura declarada es `inkling2_loop`, un transformer de bucle de 24 capas. Sobre el modelo base se ha fusionado un circuito QWork/1: una tabla binaria determinista de 528 MB (`qwork.bin`, SHA-256 `8f53884f7727e80b86f3ddf288d3c3f0f998f1c63b8cd4f0bdad182ddd3f2c03`) que se lee desde tensores añadidos `qwork.v1.blk.*` y que produce recibos criptográficos verificables por cualquier nodo. El circuito es idéntico entre las ediciones Q8_0 e IQ4_NL, de modo que ambas generan hashes de minado y velocidades equivalentes.
 
-La innovación destacable de este paquete es externa al transformer: el circuito `QWork/1`, un MLP con activaciones binarias de 24 capas con estructura `1024 → 3584 → 1024`, almacenado en la tabla `qwork.bin` (528 MB, SHA-256 `8f53884f...`) y expuesto como tensores `qwork.v1.blk.*` anexados al GGUF. El circuito se ejecuta dentro del grafo del modelo y produce recibos `[QWORK_RECEIPT v=1 ...]` deterministas y verificables de forma independiente. El minero GPU ROCm 7.2 usa WMMA INT8 sin pérdida (`w = 256*hi + lo`, acumulación INT32) y alcanza entre 18.875 y 20.535 H/s en una Radeon 8060S (`gfx1151`), frente a 13,2 H/s con 8 hilos de CPU.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. El autor indica que el modelo base es "stock" (no abliterado) y que el runtime verificado es una versión parcheada de llama.cpp; la ejecución con llama.cpp estándar no está verificada. Los cargadores para ROCm, MLX y MPS de TensorFold están en pull requests abiertos y, según la propia model card, todavía no han generado ningún token desde ningún checkpoint.
 
 ## Capacidades
 
-- Generación de texto conversacional en local, sin APIs en la nube.
-- Ejecución del circuito de proof-of-work `QWork/1` dentro del grafo del modelo, con verificación criptográfica de recibos.
-- Modo de minado desactivado por defecto: solo se activa con los comandos `/work PROMPT` o `/mine`.
-- Separación del texto de deliberación del texto de salida (el autor reporta una salida exacta de `42` en una verificación con Q8 sobre Radeon 8060S).
-- Soporte de los seis roles nativos de Windows x64: `qwencoind.exe`, `qwencoin-cli.exe`, `qsha.dll`, `qwork.dll`, `ord.exe` 0.29.1 y `hashfund.exe`/`hashfun-cli.exe`.
-- Verificación independiente mediante `verify_qwork.py`, un script NumPy sin dependencias.
-- Compatibilidad con endpoints declarada en las etiquetas del repositorio.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido para el modelo lingüístico.
+- Generación de texto conversacional (pipeline `text-generation`), con separación del texto de deliberación.
+- Ejecución del circuito QWork/1 dentro de la pasada de inferencia, con recibos `[QWORK_RECEIPT v=1 ...]` verificables.
+- Minado por proof-of-work en GPU ROCm 7.2: 18.875–20.535 H/s en Radeon 8060S (`gfx1151`), con INT8 WMMA sin pérdida y acumulación INT32, 1.430×–1.556× más rápido que el minado en CPU con 8 hilos (13,2 H/s).
+- Minado desactivado por defecto: solo se activa con los comandos `/work PROMPT` o `/mine`.
+- Soporte de la pila nativa de Windows x64 con 6 roles: `qwencoind.exe`, `qwencoin-cli.exe`, `qsha.dll`, `qwork.dll`, `ord.exe` (0.29.1) y `hashfund.exe` / `hashfun-cli.exe`.
+- Lanzador para Windows x64 sin variables de entorno, con descubrimiento y verificación SHA-256 del WebGPU EP 0.6.0 de Microsoft PyPI.
+- Verificación de recibos mediante `verify_qwork.py` (script NumPy sin dependencias).
+- Soporte de tool calling, agentes, razonamiento multi-paso, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local de alta precisión en estación de trabajo: con 25,91 GiB de pesos en Q8_0 y unos 26,66 GiB contando KV en fp16 a 8.192 tokens, el modelo cabe en equipos de 36 GB o en un Strix Halo de 128 GB, lo que permite ejecutar chat completamente offline sin degradar la precisión a 4 bits.
-- Verificación de recibos de proof-of-work en pipelines propios: un nodo puede generar un recibo con el circuito embebido y validarlo después con `qwork.dll`, `libqwork.so` o el script NumPy, lo que sirve para auditar la integridad de registros sin depender de servicios externos.
-- Experimentación con consenso en el propio modelo: investigadores que estudien la intersección entre modelos generativos y mecanismos de prueba de trabajo pueden reproducir el circuito `QWork/1` y comparar los hashes entre las ediciones Q8_0 e IQ4_NL, que según el autor producen resultados idénticos porque el minero solo lee los tensores anexados.
-- Despliegue en Windows sin configuración manual: el lanzador `launch_inkling_windows.py` descubre, verifica por SHA-256 y registra el WebGPU EP 0.6.0 de Microsoft, además de comprobar los 10 archivos del modelo y los 6 roles PE nativos antes de cargar, lo que reduce el trabajo de puesta en marcha en máquinas Windows.
-- Minería GPU en hardware AMD: el minero ROCm 7.2 incluido permite ejecutar el circuito a 18.875-20.535 H/s en una Radeon 8060S, unas 1.430-1.556 veces más rápido que la CPU con 8 hilos, útil para pruebas de rendimiento de circuitos binarios.
-- Integración con el ecosistema Ordinals y Qwencoin: los binarios `ord.exe` y `hashfund.exe` permiten publicar mensajes y anclajes en la red, con ejemplos reales de mensajes de mainnet y publicaciones del grafo Ord Qwencoin documentados en la model card.
-- Reproducción de investigación en entornos Apple Silicon: la edición IQ4_NL de 18 GB está pensada para Macs de 24-36 GB con un paquete firmado y notarizado por Apple, lo que facilita comparar el mismo circuito en arquitecturas distintas.
+- Inferencia local de alta precisión en estaciones de trabajo: con 25,91 GiB de pesos Q8_0 y 26,66 GiB totales a 8.192 tokens, el modelo cabe en equipos con 36 GB o más de VRAM o memoria unificada (por ejemplo, Strix Halo de 128 GB con pool HIP medido de 107,87 GiB), lo que permite ejecutar el modelo sin cuantización agresiva.
+- Verificación de recibos criptográficos en pipelines de auditoría: cada pasada de inferencia puede emitir un recibo QWork/1 que cualquier nodo o ejecutor nativo (`qwork.dll`, `libqwork.so`) valida de forma determinista, útil para trazabilidad de inferencias en entornos regulados.
+- Minado de proof-of-work en GPU AMD: el minero ROCm incluido alcanza 18.875–20.535 H/s con 0 diferencias frente a `qwork.dll` tanto en `qwork.bin` como en los GGUF fusionados, adecuado para granjas de minado sobre Radeon.
+- Integración con el ecosistema Ordinals/Qwencoin: los binarios `ord.exe` 0.29.1 y `hashfund.exe` permiten publicar y verificar mensajes en la mainnet de Qwencoin y grafos Ord (por ejemplo, los posts #7857 en el bloque 8636 y #7885 en el bloque 8641).
+- Desarrollo de aplicaciones WebGPU en Windows: el lanzador registra automáticamente el WebGPU EP 0.6.0 y verifica los 10 archivos del modelo y los 6 roles PE nativos antes de cargar, lo que simplifica el despliegue en máquinas de escritorio.
+- Experimentación con arquitecturas de bucle y circuitos fusionados: el modelo sirve como banco de pruebas para estudiar cómo un circuito determinista de activación binaria convive con un transformer de 24 capas sin degradar la generación de texto.
+- Chat local sin dependencia de la nube: el modo conversacional funciona íntegramente en local y, al estar el minado desactivado por defecto, no consume recursos de cómputo adicionales salvo que se arme explícitamente el turno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas del minero QWork/1 y de la verificación del circuito:
-
-| Metrica | Valor |
-|---|---|
-| Rendimiento del minero ROCm 7.2 (Radeon 8060S, gfx1151) | 18.875-20.535 H/s |
-| Rendimiento del minero CPU (8 hilos) | 13,2 H/s |
-| Aceleración GPU frente a CPU | 1.430x-1.556x |
-| Diferencias frente a `qwork.dll` en `qwork.bin` y GGUF fusionados | 0 |
-| Salida de verificación Q8 en Radeon 8060S | 42 (exacta) |
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta datos de rendimiento del minero QWork (18.875–20.535 H/s en Radeon 8060S, frente a 13,2 H/s en CPU con 8 hilos) y una verificación puntual de generación ("exact `42` output on Q8 live Radeon 8060S verification"), que no constituye un benchmark de calidad del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q8_0: 25,91 GiB de pesos más 0,75 GiB de KV en fp16 a 8.192 tokens, es decir, 26,66 GiB en total (el estado de atención lineal no se contabiliza).
-- El presupuesto se calcula como el tamaño del tier menos 2 GiB; con ese criterio, Q8_0 no cabe en 24 GB y sí en 36 GB y en los 128 GB del Strix Halo (que usa un pool HIP medido de 107,87 GiB).
-- GPU recomendadas: estaciones de trabajo con 36 GB o más de VRAM, o plataformas de memoria unificada de 128 GB como el Strix Halo con Radeon 8060S.
-- No cabe en GPUs de consumo de 24 GB (por ejemplo, RTX 4090) en esta cuantización; para esos equipos existe la edición IQ4_NL de 18 GB.
-- Opciones de despliegue: llama.cpp con el runtime parcheado de la flota (`inkling2_loop`); el runtime estándar de llama.cpp no está verificado. También se incluye un grafo ONNX y un lanzador WebGPU para Windows x64.
-- TensorFold para ROCm, MLX y MPS está en desarrollo: los cargadores están en PRs abiertos (#4, #5, #6) y, según el autor, todavía no se ha generado ningún token desde esos checkpoints.
-- Latencia y throughput de generación de texto: no disponibles.
+- VRAM estimada para inferencia: 26,66 GiB en Q8_0 con caché KV fp16 a 8.192 tokens (25,91 GiB de pesos + 0,75 GiB de KV; el estado de atención lineal no se contabiliza).
+- GPU recomendadas: estaciones de trabajo con 36 GB o más de VRAM o memoria unificada; el autor cita explícitamente el AMD Strix Halo de 128 GB (pool HIP medido de 107,87 GiB) y la Radeon 8060S (`gfx1151`) para el minero ROCm.
+- No cabe en GPU de consumo de 24 GB: la tabla de ajuste del autor marca "no" para el tramo de 24 GB.
+- Opciones de despliegue: runtime parcheado de llama.cpp (el llama.cpp estándar no está verificado); lanzador WebGPU para Windows x64 con el WebGPU EP 0.6.0 de Microsoft PyPI; cargadores TensorFold para ROCm, MLX y MPS en pull requests abiertos, aún sin generar tokens.
+- Latencia y throughput de generación de texto: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-QWork-Q8 (este) | 26,1 mil millones | 8.192 | Q8_0, 27,82 GB | Apache 2.0 | Incluye circuito QWork/1 y binarios Windows x64 |
-| Inkling-2-Mini-QWork-IQ4 | 26,1 mil millones (base) | 8.192 | IQ4_NL, 18 GB | Apache 2.0 | Edición ligera para Macs de 24-36 GB, paquete firmado por Apple |
-| thinkingmachines/Inkling-2-Mini | 26,1 mil millones | 8.192 | safetensors (dtype no indicado) | no disponible en la informacion proporcionada | Modelo base sin cuantizar ni circuito embebido |
+| Inkling-2-Mini-QWork-Q8 | 26.070.385.152 | no disponible (referencia de 8.192 tokens) | sin benchmarks publicados | apache-2.0 | GGUF Q8_0, 34,0 GB de repo, 6.287 descargas |
+| Inkling-2-Mini-QWork-IQ4 | no disponible | no disponible | sin benchmarks publicados | apache-2.0 | GGUF IQ4_NL, edición ligera para Windows y Apple Silicon (18 GB, Macs de 24–36 GB) |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | sin benchmarks publicados | no disponible | modelo base sin cuantizar ni circuito QWork |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento lingüístico con alternativas de la misma categoría.
+No se dispone de información sobre otros modelos comparables de la misma categoría fuera de la propia colección del autor.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, tasas de alucinación ni evaluación multilingüe del modelo base; no hay información sobre idiomas soportados.
-- El contexto está limitado a 8.192 tokens según la configuración citada, lo que restringe tareas de documento largo.
-- El runtime estándar de llama.cpp no está verificado para esta arquitectura `inkling2_loop`; se requiere el runtime parcheado de la flota QWork.
-- Los seis binarios nativos de Windows x64 están sin firmar (`NotSigned`), lo que supone un riesgo de seguridad y puede requerir ajustes en políticas de ejecución.
-- El repositorio incluye un archivo `model-qwencoin-circuits.safetensors` que ningún manifiesto cubre, y el modo de circuitos figura como `pending bake`; conviene auditar el contenido antes de usarlo en producción.
-- El minado está desactivado por defecto, pero la presencia de componentes de prueba de trabajo y de nodos de red añade superficie de ataque y consumo de recursos si se activa.
-- TensorFold para ROCm, MLX y MPS no está operativo: los cargadores siguen en PRs abiertos y no se ha generado ningún token desde esos checkpoints.
-- Aunque la licencia es Apache 2.0, el uso de los binarios de Qwencoin, Ord y hashfund puede estar sujeto a las condiciones de sus proyectos upstream, compilados desde commits fijados.
-- El tamaño de 27,82 GB y los 26,66 GiB de memoria necesarios excluyen su uso en GPUs de consumo de 24 GB.
+- Sesgos conocidos: no disponible; no se documenta evaluación de sesgos.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni benchmarks de calidad, por lo que no hay evidencia cuantitativa sobre el comportamiento del modelo en tareas de razonamiento o conocimiento factual.
+- Limitaciones de contexto e idioma: la longitud de contexto no está declarada y los idiomas soportados figuran como no disponibles; la única referencia de contexto es la usada en la tabla de memoria (8.192 tokens).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los binarios nativos de Windows x64 incluidos están sin firmar (`NotSigned`) y proceden de commits fijados de proyectos upstream, lo que traslada al usuario la responsabilidad de verificar su procedencia.
+- Caveats para producción: el runtime verificado es una versión parcheada de llama.cpp; llama.cpp estándar no está verificado. Los cargadores TensorFold para ROCm, MLX y MPS están en pull requests abiertos y no han generado ningún token. El manifiesto `qwencoin-circuits.json` no existe en el repositorio, aunque se incluye `model-qwencoin-circuits.safetensors` sin cobertura de manifiesto (estado "pending bake"). El estado de atención lineal no se contabiliza en la estimación de memoria, por lo que el consumo real puede ser mayor. El minado está desactivado por defecto, pero debe revisarse la configuración antes de exponer el modelo en entornos compartidos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/staccs/Inkling-2-Mini-QWork-Q8
+- Hugging Face: https://huggingface.co/staccs/Inkling-2-Mini-QWork-Q8
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Edición IQ4_NL: https://huggingface.co/staccs/Inkling-2-Mini-QWork-IQ4
 - Colección Inkling-2-Mini × QWork: https://huggingface.co/collections/staccs/inkling-2-mini-qwork
-- TensorFold (motor): https://github.com/staccDOTsol/TensorFold
-- PR de TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
-- PR de TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
-- PR de TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- Edición IQ4_NL: https://huggingface.co/staccs/Inkling-2-Mini-QWork-IQ4
+- TensorFold (repositorio): https://github.com/staccDOTsol/TensorFold
+- Pull requests de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4 · https://github.com/staccDOTsol/TensorFold/pull/5 · https://github.com/staccDOTsol/TensorFold/pull/6
+- FullStacc Radio: https://fullstacc.fun · https://fullstacc.fun/embed · https://fullstacc.fun/stream

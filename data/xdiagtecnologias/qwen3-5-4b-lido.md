@@ -2,90 +2,87 @@
 
 ## Resumen
 
-Qwen3.5 4B lido es un adaptador LoRA (PEFT) publicado por XdiagTecnologias sobre el modelo base Qwen/Qwen3.5-4B, especializado en protocolos clínicos y directrices terapéuticas (PCDT) del Sistema Único de Saúde (SUS) de Brasil. El objetivo es mejorar la respuesta a preguntas en portugués brasileño sobre documentos normativos sanitarios, tanto en formato abierto como de verdadero/falso. El autor lo describe como "lido" (bien leído) tras un entrenamiento continuado sobre 17.279 textos públicos que suman 62,5 millones de tokens.
+Qwen3.5 4B lido es un adaptador LoRA (no un modelo completo) publicado por XdiagTecnologias sobre el modelo base Qwen/Qwen3.5-4B, de licencia Apache 2.0. El adaptador se ha entrenado mediante lectura continuada (continued pre-training con LoRA) sobre 17.279 textos publicos del sistema publico de salud de Brasil (SUS), en concreto los Protocolos Clinicos e Directrizes Terapeuticas (PCDT) del Ministerio de Salud brasileiro, que suman 62,5 millones de tokens. El objetivo es mejorar la respuesta a preguntas en portugues de Brasil sobre esos protocolos, tanto en formato abierto como de verdadero/falso.
 
-El adaptador se entrenó con LoRA de rango 48 en todas las capas lineales, ventanas de 1.024 tokens y una sola época, sobre una RTX 3080 Ti a 180 W. El repositorio (0,4 GB) contiene únicamente el adaptador y la model card; no se publican datos de pacientes ni informes clínicos. La licencia es Apache 2.0, heredada del modelo base.
+El proyecto forma parte de la iniciativa "nanotest" de Xdiag y se presenta como un modelo de investigacion. Segun la propia model card, ninguna version de este modelo esta en uso hoy: el estudio E49 del proyecto indica que la lectura continuada empeoro la conducta clinica (clinical management) respecto al modelo base, y que el proyecto ha derivado hacia la variante S5-nano sin lectura. El adaptador se entreno en una unica RTX 3080 Ti a 180 W, con LoRA de rango 48 en todas las capas lineales, ventanas de 1.024 tokens y una sola epoca.
 
-La relevancia actual es doble: por un lado, muestra un caso de ajuste eficiente (LoRA) para dominio regulatorio sanitario con evaluación anti-atajo (split de test de PCDT-QA no visto en entrenamiento); por otro, el propio autor advierte que es un modelo de investigación y que la versión en uso hoy es "S5-nano lido", no esta.
+Su relevancia actual es metodologica: documenta un caso de estudio sobre adaptacion de dominio en un modelo de 4B con recursos de consumo, con evaluacion contra atajos (test split no visto de PCDT-QA y juez LLM para respuestas abiertas) y con resultados que muestran tanto mejoras en conocimiento declarativo como degradaciones en tareas clinicas mas amplias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.5-4B |
-| Parametros totales | No disponible (solo adaptador; base 4B) |
+| Arquitectura | Adaptador LoRA sobre transformer Qwen/Qwen3.5-4B (PEFT) |
+| Parametros totales | No disponible (adaptador LoRA de rango 48 sobre todas las capas lineales; tamano del repo 0,4 GB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrenamiento con ventanas de 1.024 tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Portugues (pt), variante brasileña |
+| Longitud de contexto | No disponible en la model card; el entrenamiento uso ventanas de 1.024 tokens |
+| Tipos de cuantizacion | No disponible (el repo contiene el adaptador en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Portugues de Brasil (pt) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 48 aplicado a todas las capas lineales del modelo base Qwen/Qwen3.5-4B (transformer, 4B parámetros). El entrenamiento consistió en lectura continuada (continued pre-training) de 17.279 textos públicos del "paquete A": PCDT y otros protocolos del SUS, con un total de 62,5 millones de tokens. Se usaron ventanas de 1.024 tokens, una única época y una RTX 3080 Ti a 180 W. No se menciona RLHF, DPO ni decodificación especulativa.
+El modelo es un adaptador LoRA de rango 48 aplicado a todas las capas lineales del modelo base Qwen/Qwen3.5-4B. El entrenamiento consistio en una lectura continuada (continued pre-training) sobre 17.279 textos publicos del "paquete A" del proyecto, con un total de 62,5 millones de tokens correspondientes a PCDT y otros protocolos del SUS. Se realizo una sola epoca, con ventanas de 1.024 tokens, en una unica GPU RTX 3080 Ti limitada a 180 W. No se mencionan datos sobre RLHF, DPO ni otras etapas de alineacion adicionales.
 
-La evaluación se diseñó para evitar atajos: se utiliza el split de test de PCDT-QA que el modelo nunca vio, y las respuestas abiertas se puntúan con Claude Opus 5.5 como juez. El autor reporta estudios internos del proyecto (E23, E28, E29) que documentan tanto las mejoras como una regresión en anamnesis clínica.
+La evaluacion se diseno para evitar atajos: se utiliza el split de test de PCDT-QA, que el modelo no ha visto durante el entrenamiento, y las respuestas abiertas se puntuan con Claude Opus 5.5 como juez. La model card cita los estudios del proyecto E23 y E28 para los resultados de esta version, y E29 para la degradacion en anamnesis (clinical history taking).
 
 ## Capacidades
 
-- Respuesta a preguntas en portugués brasileño sobre protocolos clínicos y directrices terapéuticas del SUS (PCDT).
-- Evaluación en formato verdadero/falso sobre contenido normativo sanitario.
-- Respuestas abiertas en texto sobre los mismos documentos.
-- Conocimiento inducido mediante lectura continuada (no es un ajuste instructivo general).
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
-- Capacidad multilingüe limitada al portugués brasileño según la model card.
+- Generacion de texto en portugues de Brasil a partir de preguntas.
+- Respuesta a preguntas de verdadero/falso sobre protocolos clinicos del SUS.
+- Respuesta a preguntas abiertas sobre PCDT y directrices terapeuticas del Ministerio de Salud de Brasil.
+- Conocimiento de dominio especifico adquirido por lectura continuada de 62,5 millones de tokens de protocolos publicos.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidad multilingue limitada al portugues de Brasil segun la model card (idioma declarado: pt).
 
 ## Casos de uso
 
-- Consulta de protocolos PCDT en atención primaria: un profesional sanitario formula una pregunta en portugués sobre un protocolo concreto y el adaptador responde con el contenido del documento, aprovechando que el entrenamiento cubrió 62,5 millones de tokens de PCDT y protocolos SUS.
-- Verificación de afirmaciones clínicas (verdadero/falso): útil para validar enunciados sobre dosis, criterios de inclusión o flujos de derivación definidos en los protocolos, con una precisión reportada del 68,1 % frente al 59,8 % del base.
-- Formación y repaso de residentes: generación de respuestas abiertas sobre directrices terapéuticas para estudio, con la advertencia de que la precisión en preguntas abiertas es del 61,4 %.
-- Evaluación comparativa de adaptadores de dominio: sirve como referencia para medir el efecto de LoRA sobre un base de 4B en un corpus regulatorio cerrado, dado que el autor publica splits de test no vistos.
-- Investigación en PLN clínico en portugués: base para experimentos de continued pre-training con LoRA de rango 48 sobre corpus sanitarios públicos.
-- Prototipado de asistentes documentales internos: integrable como adaptador PEFT sobre Qwen3.5-4B en pipelines de consulta documental, siempre con revisión humana.
+- Consulta de protocolos clinicos del SUS: un profesional o investigador formula una pregunta en portugues sobre un PCDT concreto y el adaptador responde con el contenido del protocolo, aprovechando los 62,5 millones de tokens de lectura continuada sobre esos documentos.
+- Evaluacion de conocimiento declarativo en salud publica: el modelo puede usarse para generar respuestas de verdadero/falso sobre directrices terapeuticas, con un rendimiento medido del 68,1% frente al 59,8% del modelo base.
+- Investigacion en adaptacion de dominio con recursos limitados: sirve como referencia reproducible de un entrenamiento LoRA de rango 48 en una RTX 3080 Ti a 180 W, util para estudiar el coste y el efecto de la lectura continuada en modelos de 4B.
+- Generacion de preguntas abiertas de evaluacion: el adaptador mejora las respuestas abiertas del 22% al 61,4% segun la model card, por lo que puede emplearse como generador de respuestas de referencia en conjuntos de evaluacion de PCDT-QA.
+- Estudio de efectos colaterales del ajuste de dominio: el modelo documenta una degradacion en anamnesis (70,5 frente a 77,5 del base), lo que lo convierte en un caso de analisis para investigar como la lectura continuada de protocolos afecta a tareas clinicas mas amplias.
+- Prototipado de asistentes de consulta documental en portugues: integrado sobre el modelo base mediante PEFT, puede servir para experimentar con interfaces de pregunta-respuesta sobre normativa sanitaria brasileira antes de pasar a una version en produccion.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Base Qwen3.5-4B | Qwen3.5 4B lido | S5-nano lido (version en uso) |
+| Benchmark | Qwen3.5 4B lido | Qwen3.5 4B (base) | Notas |
 |---|---|---|---|
-| PCDT-QA verdadero/falso | 59,8 % | 68,1 % | 71,2 % (base 65,6 %) |
-| PCDT-QA preguntas abiertas | 22,0 % | 61,4 % | 68,5 % (base 39,3 %) |
-| Anamnesis clinica | 77,5 | 70,5 | No disponible |
-
-Los datos provienen de los estudios E23 y E28 del proyecto (y E29 para anamnesis). Las respuestas abiertas se evaluaron con Claude Opus 5.5 como juez. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible.
+| PCDT-QA verdadero/falso | 68,1% | 59,8% | Split de test no visto; estudio E23/E28 |
+| PCDT-QA preguntas abiertas | 61,4% | 22% | Juez: Claude Opus 5.5; estudio E23/E28 |
+| Anamnesis (clinical history taking) | 70,5 | 77,5 | Estudio E29; la lectura empeoro la tarea |
+| CondutaBench (conducta clinica) | No disponible para esta version | No disponible para esta version | Dato citado solo para S5-nano lido: 48,9 frente a 67,4 del base, con dano en 19,7% frente a 10,9% (E49) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; el adaptador pesa 0,4 GB y se carga sobre el base de 4B. Como referencia orientativa, un modelo de 4B en fp16 requiere del orden de 8-9 GB de VRAM, y en cuantización de 4 bits alrededor de 3-4 GB (estimación general, no publicada por el autor).
-- GPU recomendadas: no disponible. El entrenamiento se realizó en una RTX 3080 Ti a 180 W, lo que indica que el ajuste LoRA cabe en una GPU de consumo de gama alta.
-- Cabe en GPU de consumo: sí, según el equipo de entrenamiento (RTX 3080 Ti); no se detallan otras.
-- Opciones de despliegue: librería PEFT (según el repositorio). No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. El adaptador ocupa 0,4 GB en el repo; el modelo base Qwen3.5-4B requiere VRAM adicional segun la cuantizacion elegida (no especificada en la model card).
+- GPU recomendadas: no disponible. El entrenamiento se realizo en una RTX 3080 Ti a 180 W, lo que indica que el ajuste LoRA cabe en una GPU de consumo de gama alta.
+- Cabe en GPU de consumo: si, segun la evidencia del entrenamiento en RTX 3080 Ti; no se detallan requisitos de inferencia.
+- Opciones de despliegue: no disponible en la model card. Al ser un adaptador PEFT en safetensors, el despliegue depende del soporte de PEFT/LoRA del framework elegido sobre el modelo base.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento PCDT-QA | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5 4B lido (este) | Adaptador sobre 4B | No disponible | V/F 68,1 %; abiertas 61,4 % | Apache 2.0 | Hugging Face (PEFT) |
-| Qwen/Qwen3.5-4B (base) | 4B | No disponible | V/F 59,8 %; abiertas 22,0 % | Apache 2.0 | Hugging Face |
-| S5-nano lido (Maritaca AI) | No disponible | No disponible | V/F 71,2 %; abiertas 68,5 % | No disponible | No disponible |
-
-El autor indica que S5-nano lido es la versión en uso y supera a este adaptador en preguntas abiertas (68,5 % frente a 61,4 %). No se dispone de otras alternativas comparables en la información proporcionada.
+| Qwen3.5 4B lido (este) | Adaptador LoRA sobre 4B | No disponible (entrenado con ventanas de 1.024 tokens) | V/F 68,1%; abiertas 61,4% | Apache 2.0 | Hugging Face (11 descargas, 0 likes) |
+| Qwen3.5 4B (base) | 4B | No disponible | V/F 59,8%; abiertas 22% | Apache 2.0 | Hugging Face (Qwen/Qwen3.5-4B) |
+| S5-nano lido | No disponible | No disponible | V/F 71,2%; abiertas 68,5%; CondutaBench 48,9 (base 67,4) | No disponible | Version guardada del proyecto nanotest (E49) |
 
 ## Limitaciones y advertencias
 
-- Regresión en anamnesis clínica: la lectura continuada empeoró la capacidad de toma de historia clínica del mismo modelo (70,5 frente a 77,5).
-- Precisión limitada en preguntas abiertas (61,4 %), inferior a la versión S5-nano lido.
-- Modelo de investigación: el autor declara explícitamente que no sustituye al examen ni al informe del médico.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinación: no cuantificado en la model card; al ser un adaptador de dominio cerrado, las respuestas fuera del corpus PCDT pueden degradarse.
-- Limitación de idioma: solo portugués brasileño.
-- Restricción de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el adaptador deben cumplir las condiciones de Qwen/Qwen3.5-4B.
-- Solo se publica el adaptador y la model card; no hay pantallas de ecografía, informes ni datos de pacientes.
-- No se documentan cuantizaciones, contexto máximo de inferencia ni benchmarks generales.
+- La model card advierte de que la lectura continuada empeoro la anamnesis del mismo modelo (70,5 frente a 77,5 del base, estudio E29).
+- En preguntas abiertas, la version S5-nano lido supero a este adaptador (68,5% frente a 61,4%).
+- Segun el estudio E49, la conducta clinica empeoro con la lectura y el proyecto ha derivado a la version S5-nano sin lectura; ninguna version de este modelo esta en uso hoy.
+- Modelo de investigacion: no sustituye el examen ni el informe del medico.
+- El adaptador solo cubre portugues de Brasil; no se documenta soporte de otros idiomas.
+- Riesgo de alucinacion no cuantificado en la model card; las respuestas abiertas se evaluaron con un juez LLM (Claude Opus 5.5), lo que introduce dependencia del juez.
+- Licencia Apache 2.0 en el adaptador y en el modelo base; no se indican restricciones adicionales de uso comercial.
+- Solo se publican el adaptador y la model card; no se publican datos de pacientes, informes ni capturas de ecografia.
+- El repositorio tiene 11 descargas y 0 likes, lo que indica una validacion externa muy limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/XdiagTecnologias/qwen3.5-4b-lido
+- Hugging Face: https://huggingface.co/XdiagTecnologias/qwen3.5-4b-lido
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

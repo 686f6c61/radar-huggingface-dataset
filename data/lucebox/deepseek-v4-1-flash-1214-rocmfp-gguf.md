@@ -2,100 +2,111 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-ROCMFP-GGUF es una compilación cuantizada en formato GGUF del modelo DeepSeek-V4.1-Flash-1214 (revisión `8108c1f4`) de DeepSeek, publicada por Lucebox para su motor de inferencia DS4.1 sobre hardware AMD (Radeon AI PRO R9700 y Ryzen AI Max). El modelo base es un transformer de mezcla de expertos (MoE) con 754.638.867.584 parámetros totales según los metadatos del Hub, y esta build redistribuye los expertos enrutados en formatos de bloque propietarios ROCMFP (`Q2_0_ROCMFP2` y `Q3_0_ROCMFPX`) calibrados con una matriz de importancia de 262.144 tokens recogida directamente sobre los pesos 1214.
+DeepSeek-V4.1-Flash-1214-ROCMFP-GGUF es un conjunto de cuantizaciones GGUF del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` (revision `8108c1f4`), publicadas por Lucebox para su motor de inferencia ROCm `luce_server`. El modelo es un transformer de tipo MoE (mixture of experts) con decodificacion especulativa (DSpark) y modo de razonamiento conciso (concise-reasoning), orientado a generacion de texto y tareas de razonamiento, codigo y matematicas.
 
-La relevancia de esta publicación es doble: por un lado, ofrece una cuantización de muy baja precisión (2,5 y 3,5 bits por peso en los expertos enrutados) que reduce el modelo a 388 GB o 405 GB de tamaño total, con 164 GiB o 179 GiB de expertos, permitiendo que un modelo de más de 750.000 millones de parámetros quepa residente en placas de 192 GB; por otro, incluye artefactos auxiliares completos: dos borradores de decodificación especulativa (`DSpark-draft`), un codificador de visión en BF16 (`mmproj`) y estadísticas de calibración y evaluación para reproducir las métricas.
+La relevancia de esta publicacion radica en las cuantizaciones personalizadas `ROCMFP` (formato propietario de baja precision para expertos, con `fp2s`/`fp3` y calibracion mediante una matriz de importancia de 262.144 tokens, `IM1214`), que reducen el peso de los expertos a 164-179 GiB y permiten ejecutar el modelo completo en configuraciones de 192 GB de VRAM (AMD Radeon AI PRO R9700 + Ryzen AI MAX+ PRO 495). La variante "Fast" reduce los tokens de salida un 21,7% de media (-38,9% en codigo) con una mejora de +2,3 pp de precision en el conjunto de evaluacion propio.
 
-La ficha se centra en la build cuantizada de Lucebox, no en el modelo base original de DeepSeek, cuyos detalles de entrenamiento y arquitectura interna no se documentan en la información disponible.
+El repositorio ocupa 1199,7 GB e incluye pesos cuantizados, un drafter especulativo DSpark y un encoder de vision `mmproj-BF16`. Se publica bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE); número de capas y dimensión de atención no disponibles (se mencionan 40 capas en la descripción de la cuantización y un ancho de modelo de 5120 en el proyector de visión) |
-| Parametros totales | 754.638.867.584 (metadatos del Hub) |
-| Parametros activos | no disponible (la descripción del borrador menciona 128 expertos enrutados con top-3 en el bloque `mtp.*`, pero no se indica el total de parámetros activos del modelo) |
-| Longitud de contexto | no disponible (la matriz de importancia se calibró con 262.144 tokens, lo que sugiere soporte de contexto largo, pero no se confirma como longitud máxima) |
-| Tipos de cuantizacion | `Q2_0_ROCMFP2` (tipo ggml 107, 10 bytes por 32 pesos, 2,5 bits, codebook {-1, 0, 1, 2} con escala ue4m3 cada 16 pesos); variante `fp2s` con bit 7 de la escala que invierte el codebook; `Q3_0_ROCMFPX` (tipo 104, 14 bytes por 32 pesos, 3,5 bits); atención, expertos compartidos y cabeza en Q8_0; borradores en Q2_K/Q4_K y MXFP4/Q8_0; proyector de visión en BF16 |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Transformer MoE con decodificacion especulativa (DSpark) y encoder de vision ViT de 32 capas |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (la matriz de importancia se calibro con 262.144 tokens) |
+| Tipos de cuantizacion | `ROCMFP2S` (`fp2s` expertos, `fp3` down L0-9), `ROCMFP23S` (`fp2s` gate/up, `fp3` down L0-39), `Q8_0` denso, `Q2_K`/`Q4_K` (drafter), `MXFP4`/`Q8_0` (drafter), `BF16` (mmproj) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors no disponible en esta publicación) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos de DeepSeek, en su actualización del 14 de diciembre de V4.1 Flash. La información disponible no detalla el número total de capas, la dimensión de las cabezas de atención ni la composición del dataset de entrenamiento; sí se sabe que el checkpoint original está en FP4 y que sirve de profesor de referencia para medir la degradación de la cuantización. La build de Lucebox conserva atención, expertos compartidos y cabeza en Q8_0, mientras que los expertos enrutados se comprimen a 2,5 o 3,5 bits por peso mediante formatos de bloque ROCMFP propietarios.
+El modelo base es un transformer de tipo MoE (mixture of experts) con una rama de vision basada en un ViT de 32 capas mas un aligner (266 tensores en `mmproj-BF16`). Incluye un modulo de decodificacion especulativa denominado DSpark, con tensores `mtp.*` del checkpoint 1214, que se distribuye como drafter independiente en dos cuantizaciones (`Q2_K`/`Q4_K` de 4,6 GiB y `MXFP4`/`Q8_0` de 7,4 GiB). Tambien incorpora tablas Engram embebidas que se leen in situ.
 
-La innovación técnica principal es el esquema de calibración y cuantización: cada bloque elige su escala mediante búsqueda exhaustiva que minimiza el error cuadrático ponderado por activaciones, usando una matriz de importancia de 262.144 tokens recogida directamente sobre los pesos 1214 (`imatrix/v41-1214-262144.dat`, mediana de 3.008 tokens por experto, 35 de 15.360 expertos sin enrutar). Además, la publicación incluye dos borradores de decodificación especulativa extraídos del bloque `mtp.*` del checkpoint (tres etapas, 128 expertos enrutados top-3): uno en Q2_K/Q4_K de 4,6 GiB y otro con expertos repackados bit a bit a MXFP4 y proyecciones densas en Q8_0 de 7,4 GiB. El proyector de visión es un ViT de 32 capas con aligner hacia el modelo de ancho 5120, exportado byte a byte en BF16.
+Las cuantizaciones ROCMFP se calibraron con una matriz de importancia de 262.144 tokens (`IM1214`) recogida directamente sobre los pesos 1214. La evaluacion de calidad de cuantizacion sobre 8.184 tokens retenidos frente al profesor FP4 muestra KL top-256 de 0,1947 (MIX10-IM1214, 80,2% Top-1, PPL 9,70) y 0,1576 (ROCMFP23S-IM1214, 82,5% Top-1, PPL 9,45). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en un modelo MoE de gran escala (el modelo base V4.1 Flash; no se documentan benchmarks específicos en esta publicación).
-- Decodificación especulativa nativa mediante bloques borradores `mtp.*` (tres etapas, 128 expertos enrutados top-3), empaquetados como GGUF independientes.
-- Entrada de imágenes: el proyector de visión `DeepSeek-V4.1-Flash-1214-mmproj-BF16.gguf` permite pasar imágenes como partes `image_url` en formato OpenAI, con comprobación de coincidencia de revisión en el motor.
-- Capacidades de "Computer Use" y visión, según la sección de entrada de imagen de la model card.
-- Contexto largo: la calibración con 262.144 tokens y la evaluación sobre 8.184 tokens retenidos indican manejo de ventanas extensas, aunque la longitud máxima no se especifica.
-- Soporte de tool calling, function calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto y razonamiento en ingles.
+- Razonamiento matematico (MATH-500: 80,0% en la variante Fast, 32/40).
+- Generacion de codigo con ejecucion verificada (HumanEval: 95,0% en Fast, 38/40).
+- Conocimiento general de nivel avanzado (MMLU-Pro: 90,0% en Fast, 45/50).
+- Tool calling / function calling en formato DSML (8/8 en el conjunto de pruebas propio).
+- Modos de esfuerzo de razonamiento (`reasoning_effort`): `none` emite 0 tokens de razonamiento; `low` y `high` conmutan de forma limpia (6/6).
+- Razonamiento conciso (concise-reasoning): reduce tokens de salida manteniendo o mejorando la precision.
+- Capacidades de vision y Computer Use mediante `mmproj-BF16` (encoder ViT de 32 capas).
+- Decodificacion especulativa con drafter DSpark (aceptacion ponderada por tokens del 71,1% en la variante Fast).
+- Cumplimiento de restricciones multi-regla en prompts largos (LongSysPrompt-12: 12/12 en Fast).
 
 ## Casos de uso
 
-- Despliegue de un MoE de más de 750.000 millones de parámetros en una sola placa de 192 GB: la build `MIX10-IM1214` (164 GiB de expertos, 388 GB totales) está pensada para quedar residente en configuraciones R9700 + Ryzen AI Max, evitando el particionado entre nodos.
-- Inferencia de máxima calidad en configuraciones de dos cajas: la build `ROCMFP23S-IM1214` (179 GiB de expertos, 405 GB totales) ofrece KL 0,158 frente al profesor FP4, adecuada cuando hay espacio para 179 GiB de expertos.
-- Aceleración de generación con decodificación especulativa: emparejando el objetivo 1214 con el borrador `DSpark-draft-Q2K-Q4K` (4,6 GiB) o `MXFP4-Q8` (7,4 GiB) se libera memoria en la R9700 para chunks de prefill más grandes; la model card advierte de que hay que emparejar siempre objetivo y borrador de la misma revisión (1214 con 1214).
-- Asistentes multimodales con entrada de imagen: añadiendo `--mmproj DeepSeek-V4.1-Flash-1214-mmproj-BF16.gguf` al servidor se habilitan entradas `image_url` en la API compatible con OpenAI, útil para tareas de visión y computer use.
-- Evaluación reproducible de cuantizaciones: el repositorio incluye `eval/` con log-probabilidades y tokens del profesor, `results/` con puntuaciones crudas y cabeceras de fichero, e `imatrix/` con estadísticas de calibración, de modo que cualquier equipo puede recalificar un fichero con el mismo harness.
-- Investigación en compresión extrema de MoE: los formatos ROCMFP (2,5 y 3,5 bits) y la comparación entre builds (`MIX10` frente a `ROCMFP23S`, y frente a las builds 1017 y de septiembre) sirven como referencia para estudiar el compromiso entre tamaño, KL y top-1 en modelos de este calibre.
-- Integración en pipelines de servidor local con API OpenAI: `luce_server` expone el modelo con perfil `ds41-r9700-gorgon`, borrador y proyector de visión como argumentos de línea de comandos, facilitando su uso como backend de aplicaciones existentes.
+- Generacion de codigo en produccion: con 95,0% en HumanEval y soporte de tool calling DSML, el modelo puede integrarse en pipelines de CI/CD para generar parches, tests y refactorizaciones, con un 38,9% menos de tokens de salida en la variante Fast.
+- Razonamiento matematico asistido: util en tutoria o verificacion de soluciones paso a paso (80,0% en MATH-500), con modo de razonamiento conciso para reducir coste por consulta.
+- Agentes multi-paso con herramientas: el soporte de function calling y los modos `reasoning_effort` permiten orquestar agentes que alternan razonamiento profundo y respuestas directas segun la tarea.
+- Atencion al cliente automatizada con restricciones: LongSysPrompt-12 al 100% en la variante Fast indica capacidad para seguir reglas multiples en prompts largos, adecuado para flujos con politicas estrictas.
+- Analisis de documentos e imagenes (Computer Use): el encoder ViT de 32 capas permite interpretar capturas de pantalla o documentos visuales en flujos de automatizacion de escritorio.
+- Evaluacion de modelos y benchmarking interno: el repositorio incluye drafter y pesos calibrados para reproducir las metricas publicadas en `luce_server`, util para validar despliegues antes de produccion.
+- Despliegue en hardware AMD de gran memoria: pensado para configuraciones de 192 GB (Radeon AI PRO R9700 + Ryzen AI MAX+ PRO 495) donde todos los expertos residen en memoria, evitando offload a CPU.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados comparan cada build cuantizada con el profesor FP4 1214 sobre 8.184 tokens retenidos y el mismo harness de referencia:
+Resultados publicados por el autor en `luce_server` con `MIX10-IM1214` + `DSpark-draft-Q2K-Q4K`, `reasoning_effort="high"`, `temp=0.0`, `max_tokens=4096`:
 
-| Fichero | Expertos enrutados | Bytes de expertos | Tamano | KL top-256 vs profesor | Top-1 | PPL |
-|---|---|---|---|---|---|---|
-| Profesor (checkpoint FP4, 1214) | - | 269 GiB | 510 GB | 0 | 100% | 8,73 |
-| `ROCMFP2S-MIX10-IM1214.gguf` | fp2s, fp3 en down de capas 0-9, IM1214 | 164 GiB | 388 GB | 0,195 | 80,2% | 9,70 |
-| `ROCMFP23S-IM1214.gguf` | fp2s en gate/up, fp3 down en todas las capas, IM1214 | 179 GiB | 405 GB | 0,158 | 82,5% | 9,45 |
+| Benchmark | Base MIX10-IM1214 | Fast MIX10-IM1214 | Delta precision | Delta tokens |
+|---|---:|---:|---:|---:|
+| MATH-500 (0:40, L1-5) | 32/40 (80,0%) · 29.892 tok | 32/40 (80,0%) · 24.606 tok | 0,0 pp | -17,7% |
+| HumanEval (0:40, exec) | 36/40 (90,0%) · 35.324 tok | 38/40 (95,0%) · 21.579 tok | +5,0 pp | -38,9% |
+| MMLU-Pro (0:50, 10-way) | 44/50 (88,0%) · 25.796 tok | 45/50 (90,0%) · 25.085 tok | +2,0 pp | -2,8% |
+| Combinado (130 problemas) | 112/130 (86,2%) · 91.012 tok | 115/130 (88,5%) · 71.270 tok | +2,3 pp | -21,7% |
+| LongSysPrompt-12 | 11/12 (91,7%) | 12/12 (100,0%) | +1 pass | — |
+| ToolCall-8 / EffortModes-6 / Integrity-6 | 19/20 (8/8, 6/6, 5/6) | 19/20 (8/8, 6/6, 5/6) | 0 drop | -14,4% TC |
 
-Como referencia, en los mismos tokens las builds 1017 (`-IM1017`) obtuvieron KL 0,238 / top-1 79,2% (`MIX10-IM1017`) y KL 0,194 / top-1 81,3% (`ROCMFP23S-IM1017`) frente al profesor 1017 (PPL 8,56). Según la model card, los pesos 1214 cuantizan notablemente mejor: `MIX10-IM1214` iguala a `ROCMFP23S` de 1017 con 164 GiB de expertos, y `ROCMFP23S-IM1214` baja el KL a 0,158. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Calidad de cuantizacion sobre 8.184 tokens retenidos frente al profesor FP4:
+
+| Build | Expertos enrutados | Bytes de expertos | Tamano | KL top-256 | Top-1 | PPL |
+|---|---|---:|---:|---:|---:|---:|
+| Profesor (1214 FP4) | Referencia | 269 GiB | 510 GB | 0,0000 | 100,0% | 8,73 |
+| ROCMFP2S-MIX10-IM1214 | fp2s, fp3 down L0-9, IM1214 | 164 GiB | 388 GB | 0,1947 | 80,2% | 9,70 |
+| ROCMFP23S-IM1214 | fp2s gate/up, fp3 down L0-39, IM1214 | 179 GiB | 405 GB | 0,1576 | 82,5% | 9,45 |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 388 GB totales (164 GiB de expertos) para `MIX10-IM1214`; 405 GB totales (179 GiB de expertos) para `ROCMFP23S-IM1214`. El profesor FP4 de referencia ocupa 510 GB (269 GiB de expertos).
-- Configuración recomendada: placa de 192 GB con Radeon AI PRO R9700 + Ryzen AI Max, con todos los expertos residentes (`--profile ds41-r9700-gorgon`).
-- Configuración de máxima calidad: dos cajas o placas con espacio para 179 GiB de expertos.
-- GPU consumer: no cabe en GPUs de consumo; el despliegue está orientado a hardware AMD profesional y APUs Ryzen AI Max.
-- Borradores: 4,6 GiB (`Q2K-Q4K`) o 7,4 GiB (`MXFP4-Q8`), pensados para dejar espacio en la R9700 a chunks de prefill mayores.
-- Proyector de visión: 0,90 GiB en BF16.
-- Opciones de despliegue: motor `luce_server` del repositorio Lucebox (https://github.com/Luce-Org/lucebox, guía en `server/docs/DS41.md`). Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible (los formatos ROCMFP requieren un lector que respete el bit 7 de la escala en `fp2s`; un lector que lo ignore produce basura).
+- VRAM estimada: las variantes principales ocupan 388 GB (MIX10-IM1214) y 405 GB (ROCMFP23S-IM1214) en disco, con 164-179 GiB de expertos. El drafter anade 4,6-7,4 GiB y el encoder de vision 0,90 GiB.
+- Configuracion recomendada por el autor: 192 GB de VRAM en un sistema Lucebox (AMD Radeon AI PRO R9700 + Ryzen AI MAX+ PRO 495) con todos los expertos residentes en memoria.
+- La variante ROCMFP23S-IM1214 (405 GB) se indica para configuraciones de dos cajas o mayores.
+- No cabe en GPUs de consumo (RTX 4090, 24 GB) ni en A100/H100 individuales (80 GB) sin offload masivo.
+- Motor de despliegue: `luce_server` (ROCm), con perfil `--profile ds41-r9700-gorgon` para el drafter recomendado.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad | Notas |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-ROCMFP-GGUF (esta build) | 754.638.867.584 totales | no disponible | MIT | GGUF para motor Lucebox | Cuantización ROCMFP 2,5/3,5 bits; KL 0,158-0,195 vs profesor FP4 |
-| DeepSeek-V4.1-Flash-1214 (base, FP4) | 754.638.867.584 totales | no disponible | no disponible | Checkpoint FP4 de 510 GB | Profesor de referencia; PPL 8,73 |
-| Builds 1017 de Lucebox (`MIX10-IM1017`, `ROCMFP23S-IM1017`) | no disponible | no disponible | MIT (según esta publicación) | GGUF para motor Lucebox | KL 0,238 / 0,194 y top-1 79,2% / 81,3% frente a su profesor 1017 (PPL 8,56) |
-| Builds de septiembre de V4.1 Flash de Lucebox | no disponible | no disponible | no disponible | GGUF para motor Lucebox | Mencionadas como referencia en el harness, sin métricas en esta ficha |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214 (base, revision 8108c1f4) | No disponible | No disponible | MIT | Hugging Face (`deepseek-ai/DeepSeek-V4.1-Flash-1214`) |
+| DeepSeek-V4.1-Flash-1214 ROCMFP2S-MIX10-IM1214 (este repo) | No disponible | No disponible | MIT | Hugging Face (`Lucebox/...`) |
+| DeepSeek-V4.1-Flash-1214 ROCMFP23S-IM1214 (este repo) | No disponible | No disponible | MIT | Hugging Face (`Lucebox/...`) |
+| Builds 1017 (septiembre/octubre, referencia del autor) | No disponible | No disponible | MIT | Hugging Face (`Lucebox/...`) |
 
-No se dispone de datos de modelos comparables de otros autores en la información proporcionada.
+No se dispone de datos de parametros ni contexto de los modelos comparados en la informacion proporcionada; las diferencias documentadas se limitan a la calidad de cuantizacion (KL, Top-1, PPL) y al tamano de los expertos.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce degradación medible: top-1 de 80,2% (`MIX10`) y 82,5% (`ROCMFP23S`) frente al 100% del profesor, con PPL de 9,70 y 9,45 frente a 8,73.
-- Los formatos `fp2s` usan el bit 7 de la escala para invertir el codebook; un motor que ignore ese bit produce salida corrupta. Es imprescindible usar una build del motor Lucebox que lo respete.
-- El emparejamiento de revisiones es obligatorio: borrador y proyector de visión deben ser de la revisión 1214; usar un borrador 1017 o de septiembre reduce la tasa de aceptación, y el motor comprueba la coincidencia de revisión del `mmproj`.
-- El despliegue requiere hardware específico (Radeon AI PRO R9700 + Ryzen AI Max, placa de 192 GB o dos cajas); no es viable en GPUs de consumo.
-- La licencia MIT se aplica a esta publicación de Lucebox; la licencia del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` no se indica en la información disponible y debe verificarse antes de uso comercial.
-- No se documentan idiomas soportados, sesgos conocidos, riesgos de alucinación ni longitud máxima de contexto; deben evaluarse antes de llevar el modelo a producción.
-- El repositorio ocupa 808,4 GB, lo que implica requisitos de almacenamiento y ancho de banda considerables para su descarga y carga.
-- La publicación tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validación comunitaria es mínima.
+- Solo soporta ingles (`en`); no hay datos de capacidades multilingues.
+- El modelo es una cuantizacion de baja precision (`fp2s`/`fp3` en expertos): la KL de 0,1576-0,1947 frente al profesor implica degradacion medible, con Top-1 del 80,2-82,5%.
+- Los benchmarks publicados son conjuntos propios del autor (130 preguntas oficiales de Hugging Face mas 32 comprobaciones de seguridad y tool calling), no evaluaciones independientes.
+- El despliegue requiere `luce_server` y hardware AMD ROCm especifico; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Requisitos de memoria muy elevados (388-405 GB en disco, 192 GB de VRAM recomendados): no apto para entornos de consumo.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- El repositorio ocupa 1199,7 GB; la descarga y el almacenamiento son costosos.
+- La licencia MIT se aplica al repositorio de cuantizacion; no se detallan restricciones adicionales del modelo base en la informacion disponible.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Lucebox/DeepSeek-V4.1-Flash-1214-ROCMFP-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Lucebox/DeepSeek-V4.1-Flash-1214-ROCMFP-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Motor y guía de Lucebox: https://github.com/Luce-Org/lucebox (documentación en `server/docs/DS41.md`)
-- Toolkit de cuantización: repositorio Lucebox, directorio `lucebox_training/quantization`
-- Artefactos incluidos en el repositorio: `drafter/` (borradores con sha256), `mmproj/` (proyector de visión), `imatrix/v41-1214-262144.dat`, `eval/` (log-probabilidades y tokens del profesor), `results/` (puntuaciones crudas y cabeceras)
+- Motor `luce_server`: https://github.com/Luce-Org/lucebox
+- LuceLoop 26B Fast: https://huggingface.co/Lucebox/LuceLoop-26B-Fast-GGUF
+- LuceQwen4-35B-Fast: https://huggingface.co/Lucebox/LuceQwen4-35B-Fast-GGUF

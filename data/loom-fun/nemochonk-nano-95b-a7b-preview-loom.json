@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "loom-fun/NemoChonk-Nano-95B-A7B-Preview-loom",
+  "slug": "loom-fun-nemochonk-nano-95b-a7b-preview-loom",
+  "author": "loom-fun",
+  "url": "https://huggingface.co/loom-fun/NemoChonk-Nano-95B-A7B-Preview-loom",
+  "created_at": "2026-12-17T23:20:42.000Z",
+  "updated_at": "2026-12-18T00:34:42.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "loom",
+    "loom-serve",
+    "gguf",
+    "strix-halo",
+    "arxiv:2610.32057",
+    "arxiv:2607.11976",
+    "base_model:loom-fun/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+    "base_model:finetune:loom-fun/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 16026886,
+  "storage_human": "16 MB",
+  "context_length": null,
+  "base_model": "loom-fun/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Log in to Loom | Loom",
+      "url": "https://www.loom.com/login",
+      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …"
+    },
+    {
+      "title": "Free screen recorder for Mac and PC | Loom",
+      "url": "https://www.loom.com/",
+      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …"
+    },
+    {
+      "title": "Moins mais mieux · Loom",
+      "url": "https://www.loom.fr/",
+      "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
+    },
+    {
+      "title": "Vêtements Homme · Loom",
+      "url": "https://www.loom.fr/fr-fr/collections/vestiaire-homme",
+      "snippet": "Vêtements homme de qualité, fabriqués au Portugal et en France."
+    },
+    {
+      "title": "Loom | Messagerie vidéo professionnelle | Atlassian",
+      "url": "https://www.atlassian.com/fr/software/loom",
+      "snippet": "La messagerie vidéo Loom vous aide à communiquer sur des tâches complexes grâce à une expérience d'enregistrement visuel …"
+    }
+  ]
+}

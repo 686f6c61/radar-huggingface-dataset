@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "mido-tamer/mido-model-gguf",
+  "slug": "mido-tamer-mido-model-gguf",
+  "author": "mido-tamer",
+  "url": "https://huggingface.co/mido-tamer/mido-model-gguf",
+  "created_at": "2026-12-18T01:14:57.000Z",
+  "updated_at": "2026-12-18T01:15:01.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3085938688,
+  "parameters_human": "3.09B",
+  "storage_bytes": 1929908480,
+  "storage_human": "1.9 GB",
+  "context_length": 32768,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "MIDO® | Swiss Watches since 1918 | MIDO® Watches International",
+      "url": "https://www.midowatches.com/en/",
+      "snippet": "Discover the MIDO watches for men and women. Innovative Swiss made watches with timeless design and superior quality …Read more"
+    },
+    {
+      "title": "MIDO® | Montres Suisses depuis 1918 | Montres MIDO® France",
+      "url": "https://www.midowatches.com/fr/",
+      "snippet": "Découvrez les montres MIDO pour homme et femme. Montres innovantes fabriquées en Suisse avec un design intemporel et des …Read more"
+    },
+    {
+      "title": "Montres Mido | Lepage Revendeur Officiel",
+      "url": "https://www.lepage.fr/fr/3058-mido",
+      "snippet": "Fondée en 1918 par Georges Schaeren, MIDO est une Maison horlogère suisse qui s'attache depuis plus d'un siècle à créer des …Read more"
+    },
+    {
+      "title": "MIDO Eyewear Show | 6 - 8 February 2027 - Milan Optical Fair",
+      "url": "https://www.mido.com/en/",
+      "snippet": "MIDO is the place to be: the only tradeshow in the world that represents the entire supply chain, the only one with over 1,200 …Read more"
+    },
+    {
+      "title": "Mido (montres) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Mido_(montres)",
+      "snippet": "Mido SA est une entreprise horlogère suisse, fondée en 1918, à Soleure, par Georges Schaeren. Connue pour être une pionnière …Read more"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "PaulZaff/depth_anything_v2_small_onnx",
+  "slug": "paulzaff-depth_anything_v2_small_onnx",
+  "author": "PaulZaff",
+  "url": "https://huggingface.co/PaulZaff/depth_anything_v2_small_onnx",
+  "created_at": "2026-12-18T03:44:39.000Z",
+  "updated_at": "2026-12-18T03:46:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 98993223,
+  "storage_human": "99 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

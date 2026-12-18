@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Andwwy/dream-lite-qwen3-1.7b-lora",
+  "slug": "andwwy-dream-lite-qwen3-1-7b-lora",
+  "author": "Andwwy",
+  "url": "https://huggingface.co/Andwwy/dream-lite-qwen3-1.7b-lora",
+  "created_at": "2026-12-18T01:53:16.000Z",
+  "updated_at": "2026-12-18T01:57:37.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "math",
+    "self-distillation",
+    "chain-of-thought",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3-1.7B-Base",
+    "base_model:adapter:Qwen/Qwen3-1.7B-Base",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 278973864,
+  "storage_human": "279 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-1.7B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

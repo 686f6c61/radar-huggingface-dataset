@@ -2,49 +2,57 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de tipo mixture of experts (MoE) de 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, desarrollado por el equipo Qwen. Esta ficha describe el artefacto de cuantización UD-IQ1_S en formato GGUF publicado por el usuario WaveCut, adaptado específicamente para el motor de inferencia NInfer-all (un fork de NInfer), no para motores estándar como llama.cpp o vLLM.
+Qwen4-35B-A3B es un modelo de mezcla de expertos (MoE) de 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, desarrollado por Qwen y distribuido en este repositorio por el usuario WaveCut como artefacto cuantizado de NInfer. El modelo combina 40 capas (30 de Gated DeltaNet y 10 de atención dispersa QSA) con 256 expertos enrutados por capa, de los que se activan ocho más un experto compartido, e incorpora un tower de visión y un bloque MTP para decodificación especulativa.
 
-El modelo combina 40 capas con dos mecanismos de atención distintos: 30 capas Gated DeltaNet (atención lineal con estado recurrente) y 10 capas de atención dispersa (QSA), además de un bloque MTP (multi-token prediction) para decodificación especulativa, una torre de visión y un embedding de n-gramas con hash. El artefacto ocupa 32,4 GB e incluye pesos cuantizados de forma mixta por tensor (IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, Q4_K, Q5_K, Q8_0 y BF16 según el componente).
+Este artefacto concreto es una cuantización mixta UD-IQ1_S derivada del GGUF de Unsloth, preparada específicamente para NInfer-all (un fork de NInfer mantenido por el propio autor). No es un modelo original: es un empaquetado de pesos en precisión mixta pensado para ejecutarse en GPUs de consumo como la RTX 3090 o la RTX A6000, con el objetivo de reducir el espacio en disco y la memoria necesaria manteniendo los bloques ggml originales byte a byte (salvo las matrices de hiperconexión, requantizadas de Q4_K a Q8_0).
 
-Su relevancia radica en que permite ejecutar un MoE multimodal de 35B en GPU de consumo (RTX 3090, RTX A6000) gracias a la cuantización agresiva a ~1 bit por peso en los expertos enrutados, aunque a costa de requerir un motor propietario y de una calidad degradada en los pesos más comprimidos.
+Su relevancia radica en que permite ejecutar un MoE multimodal de 35B en hardware de gama alta de consumo mediante una cuantización agresiva (IQ1_S/IQ1_M/IQ2_XXS en los expertos enrutados) y un motor de inferencia especializado que incluye decodificación especulativa con el bloque MTP.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida: 30 capas Gated DeltaNet + 10 capas de atención dispersa (QSA), con bloque MTP y torre de visión |
-| Parámetros totales | 35B (aproximado, según nombre del modelo) |
+| Arquitectura | MoE híbrida: 40 capas (30 Gated DeltaNet + 10 atención dispersa QSA), 256 expertos enrutados por capa, 8 activos + 1 compartido, tower de visión y bloque MTP |
+| Parámetros totales | 35B (35.000 millones) |
 | Parámetros activos | ~3B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Mixta por tensor: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, Q4_K, Q5_K, Q8_0, BF16 |
-| Idiomas soportados | no disponible (la card menciona 1.024 tokens rusos frecuentes en el corpus de ranking del cabezal de propuesta) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (NInfer v3, no compatible con llama.cpp estándar) |
+| Tipos de cuantización | Mixta: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, Q4_K, Q5_K, Q8_0, IQ4_NL, BF16, FP32 (según tensor) |
+| Idiomas soportados | no disponible (la model card menciona 1.024 tokens rusos frecuentes en el corpus de ranking del proposal head) |
+| Licencia | apache-2.0 |
+| Formato de pesos | NInfer v3 (basado en GGUF, con bloques ggml preservados; incluye mmproj-BF16 para visión) |
+| Tamaño del repositorio | 32,4 GB |
+| Librería | ninfer |
+| Pipeline | image-text-to-text |
+| Modelo base | unsloth/Qwen4-35B-A3B-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas que alterna dos mecanismos: 30 capas Gated DeltaNet (atención lineal con estado recurrente, eficiente en contexto largo) y 10 capas de atención dispersa QSA. Cada capa MoE contiene 256 expertos enrutados más un experto compartido; por token se activan 8 expertos enrutados y el compartido, lo que da los ~3B parámetros activos. Incluye además un embedding de n-gramas con hash, una torre de visión para entrada de imagen y vídeo, y un bloque MTP con su cabezal de propuesta para decodificación especulativa.
+La arquitectura es una mezcla de expertos híbrida de 40 capas. Treinta de ellas usan Gated DeltaNet (un mecanismo recurrente lineal tipo SSM/atención lineal) y diez usan atención dispersa QSA (Qwen Sparse Attention). Cada capa contiene 256 expertos enrutados, de los que se activan ocho por token junto con un experto compartido, lo que da unos 3.000 millones de parámetros activos sobre un total de 35.000 millones. El modelo incluye además un hashed n-gram embedding, un tower de visión (para entrada image-text-to-text) y un bloque MTP (Multi-Token Prediction) con su propia proposal head para decodificación especulativa.
 
-El artefacto de WaveCut conserva los bloques ggml del GGUF de Unsloth byte a byte, con dos excepciones: las 80 matrices de hiperconexión "up" se recuantizan de Q4_K a Q8_0 con el redondeo de referencia de ggml, y las matrices de hiperconexión "down" e "inject" se almacenan como Q8_0. Los expertos enrutados se distribuyen por tipo según capa y proyección: gate/up en IQ1_S (24 capas), IQ1_M (8) e IQ2_XXS (8); down en IQ2_XXS (32) e IQ2_XS (8). El cabezal de propuesta contiene 131.072 filas del cabezal de salida en Q4_K. La torre de visión es el `mmproj-BF16.gguf` de Unsloth (0,9 GB). No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO.
+En cuanto al entrenamiento, la información disponible no detalla el número de tokens, la composición del dataset ni si hubo RLHF o DPO. La model card sí indica que el bloque MTP fue actualizado por Qwen el 7 de diciembre de 2026 (commit `e45bb9529f` en el repositorio Qwen/Qwen4-35B-A3B), y que este artefacto incorpora esa actualización tomada del GGUF de Unsloth en la revisión `400b9113`. El resto de pesos permanece idéntico byte a byte respecto al GGUF original.
+
+La innovación técnica principal de este artefacto es la preservación de los bloques ggml del GGUF original (un tipo de cuantización por capa y proyección) y la requantización únicamente de las 80 matrices de hiperconexión (up matrices de atención y MLP) de Q4_K a Q8_0 con el redondeo de referencia de ggml. Los expertos enrutados se almacenan en orden expert-major, de modo que cada experto ocupa un rango contiguo de bytes, lo que facilita la carga selectiva. El proposal head usa 131.072 filas de la output head en sus bloques Q4_K, correspondientes a los tokens más frecuentes del corpus de ranking del repositorio.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multietapa gracias al bloque MTP y decodificación especulativa.
-- Comprensión de imagen y vídeo mediante la torre de visión incluida (pipeline image-text-to-text).
-- Generación de código y matemáticas (capacidades heredadas del modelo base Qwen4-35B-A3B, sin benchmarks publicados en esta ficha).
-- Decodificación especulativa nativa con el bloque MTP y su cabezal de propuesta.
-- Soporte multilingüe: no disponible (solo se mencionan tokens rusos en el corpus de ranking del cabezal de propuesta).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo de razonamiento extendido: no disponible.
+- Generación de texto y razonamiento en un modelo MoE de 35B con ~3B activos.
+- Procesamiento multimodal image-text-to-text mediante el tower de visión incluido (mmproj-BF16, 0,9 GB) con preprocesadores de imagen y vídeo.
+- Decodificación especulativa mediante el bloque MTP y su proposal head, que proyecta borradores a través de las filas más frecuentes de la output head y verifica cada borrador con la head completa.
+- Capacidades multilingües: no disponibles de forma explícita; la model card menciona 1.024 tokens rusos frecuentes en el corpus de ranking.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Inferencia multimodal en GPU de consumo: ejecutar un MoE de 35B con visión en una RTX 3090 o RTX A6000 usando NInfer-all, aprovechando la cuantización IQ1_S para caber en 24-48 GB de VRAM.
-- Decodificación especulativa de bajo coste: el bloque MTP incluido permite generar borradores de tokens y verificarlos con el cabezal completo, acelerando la generación en entornos con ancho de banda de memoria limitado.
-- Procesamiento de documentos con imagen: la torre de visión en BF16 permite extraer información de capturas, diagramas o documentos escaneados en pipelines locales.
-- Experimentación con arquitecturas híbridas SSM/atención: las 30 capas Gated DeltaNet hacen del modelo un banco de pruebas para investigar atención lineal frente a atención dispersa en contexto largo.
-- Despliegue en estaciones de trabajo con presupuesto de VRAM ajustado: el artefacto de 32,4 GB cabe en una A6000 (48 GB) con margen para el contexto y en una 3090 (24 GB) solo con offloading parcial o contexto reducido.
-- Evaluación comparativa de cuantizaciones extremas: útil para medir la degradación de calidad de IQ1_S frente a Q4_K o BF16 en tareas de razonamiento y visión.
+- Inferencia local de un MoE de 35B en GPU de consumo: el artefacto está diseñado para ejecutarse en RTX 3090 o RTX A6000 con NInfer-all, permitiendo desplegar un modelo de 35B en hardware de gama alta de consumo gracias a la cuantización IQ1_S/IQ2_XXS de los expertos enrutados.
+- Procesamiento de documentos con imágenes: al incluir el tower de visión y el pipeline image-text-to-text, el modelo puede realizar OCR, descripción de imágenes o respuesta a preguntas sobre capturas y diagramas en un flujo local.
+- Generación de texto asistida por decodificación especulativa: el bloque MTP con proposal head acelera la generación autoregresiva verificando borradores con la head completa, útil en aplicaciones interactivas donde la latencia importa.
+- Experimentación en investigación sobre cuantización extrema de MoE: el artefacto sirve como caso de estudio de precisión mixta (IQ1_S a Q8_0) y de preservación de bloques ggml, útil para investigadores que evalúan el impacto de cuantizaciones agresivas en modelos MoE.
+- Despliegue en entornos con memoria limitada: el tamaño de 32,4 GB del repositorio y la carga selectiva por experto (expert-major) permiten ejecutar el modelo en GPUs con 24 GB de VRAM mediante offloading parcial de expertos.
+- Integración en pipelines de visión por computador: el preprocesador de vídeo incluido permite alimentar el modelo con secuencias de vídeo para tareas de descripción o seguimiento de objetos en entornos locales.
+- Evaluación comparativa de motores de inferencia: al requerir NInfer-all (no compatible con NInfer upstream ni con llama.cpp estándar), sirve para comparar el rendimiento del motor fork frente a alternativas en la misma familia de modelos.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +60,41 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~32,4 GB de pesos más overhead de contexto y caché; en la práctica requiere ~34-40 GB para contexto moderado.
-- GPU recomendadas: RTX A6000 (48 GB) para carga completa; RTX 3090 (24 GB) solo con offloading parcial o contexto muy reducido.
-- Cabe en consumer GPU: sí, en RTX 3090 con cuantización IQ1_S y contexto limitado; no cabe en GPUs de 16 GB o menos.
-- Opciones de despliegue: exclusivamente NInfer-all (fork de iamwavecut/ninfer, commit `e626020593` o posterior) o la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. No es compatible con llama.cpp, vLLM, Ollama ni TGI estándar.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio ocupa 32,4 GB en disco; la VRAM necesaria depende de la cuantización y del offloading de expertos. Los tags mencionan RTX 3090 (24 GB) y RTX A6000 (48 GB) como GPUs objetivo, lo que sugiere que cabe en 24 GB con offloading parcial y en 48 GB con mayor holgura.
+- GPUs recomendadas: RTX 3090 (24 GB) y RTX A6000 (48 GB) según los tags del repositorio. No se mencionan A100 ni H100 en la información disponible.
+- Cabe en GPU de consumo: sí, en RTX 3090 (24 GB) con las estrategias de carga del motor NInfer-all.
+- Opciones de despliegue: exclusivamente NInfer-all (fork de iamwavecut/ninfer, rama master), desde sus releases de GitHub o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. NInfer upstream rechaza el archivo y llama.cpp estándar no está soportado según la model card.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Motor compatible | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (UD-IQ1_S, NInfer) | 35B totales / ~3B activos | no disponible | Apache 2.0 | NInfer-all | Hugging Face (WaveCut) |
-| Qwen4-35B-A3B (GGUF Unsloth) | 35B totales / ~3B activos | no disponible | Apache 2.0 | llama.cpp, Ollama | Hugging Face (unsloth) |
-| Qwen4-35B-A3B (original) | 35B totales / ~3B activos | no disponible | Apache 2.0 | Transformers, vLLM | Hugging Face (Qwen) |
+| Qwen4-35B-A3B (original) | 35B totales, ~3B activos | no disponible | apache-2.0 | Hugging Face (Qwen/Qwen4-35B-A3B) | Pesos completos en precisión original; requiere más VRAM |
+| Qwen4-35B-A3B-GGUF (Unsloth) | 35B totales, ~3B activos | no disponible | apache-2.0 | Hugging Face (unsloth/Qwen4-35B-A3B-GGUF) | GGUF estándar ejecutable en llama.cpp y motores compatibles |
+| Este artefacto (WaveCut NInfer v3) | 35B totales, ~3B activos | no disponible | apache-2.0 | Hugging Face (WaveCut/Qwen4-35B-A3B-UD-IQ1_S-NInfer.all) | Cuantización mixta IQ1_S/IQ2_XXS; solo NInfer-all |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El artefacto solo funciona con NInfer-all; las builds estándar de NInfer lo rechazan. No es portable a llama.cpp, vLLM ni Ollama.
-- La cuantización IQ1_S en los expertos enrutados (24 capas de gate/up) implica una degradación de calidad significativa frente al modelo en BF16 o Q4_K; no se han publicado evaluaciones que cuantifiquen esa pérdida.
-- El archivo incluye el bloque MTP actualizado el 7 de diciembre de 2026; descargas anteriores tienen el bloque antiguo y deben repetirse.
-- La caché de contexto en disco y los perfiles de expertos registrados con el archivo anterior no son compatibles con el nuevo artefacto.
-- Riesgo de alucinación no cuantificado en la información disponible.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles; la mención a 1.024 tokens rusos en el cabezal de propuesta sugiere un sesgo hacia el ruso en el corpus de ranking, sin más datos.
-- Uso comercial permitido por la licencia Apache 2.0, pero la dependencia de un fork comunitario (NInfer-all) sin garantías de mantenimiento es un riesgo para producción.
-- El autor solicita patrocinio para costear las GPU de desarrollo; no hay garantía de soporte continuado.
+- Compatibilidad restringida: el archivo solo funciona en NInfer-all (fork de iamwavecut/ninfer). NInfer upstream lo rechaza y llama.cpp estándar no está soportado. Esto limita su portabilidad y lo ata a un proyecto mantenido por un único autor.
+- Dependencia de un fork personal: el mantenimiento de NInfer-all depende de un desarrollador individual que solicita patrocinadores para cubrir los costes de alquiler de GPU; existe riesgo de discontinuidad.
+- Cuantización extrema: los expertos enrutados usan IQ1_S, IQ1_M e IQ2_XXS, lo que puede degradar la calidad respecto a los pesos originales en BF16/FP16. No hay benchmarks publicados que cuantifiquen esa pérdida.
+- Versión del bloque MTP: los archivos descargados antes del 7 de diciembre de 2026 contienen el bloque MTP antiguo; es necesario volver a descargar. Las cachés de contexto en disco o perfiles de expertos grabados con la versión anterior deben reiniciarse.
+- Idiomas: no se especifican los idiomas soportados; la única referencia es la inclusión de 1.024 tokens rusos frecuentes en el corpus de ranking del proposal head.
+- Sesgos y alucinación: no hay información disponible sobre sesgos conocidos ni tasas de alucinación.
+- Licencia: apache-2.0, que permite uso comercial, pero la licencia del modelo base (Qwen4-35B-A3B) debe verificarse por separado en su repositorio original.
+- Contexto: la longitud de contexto no está documentada en la información disponible, lo que impide planificar aplicaciones que dependan de ventanas largas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ1_S-NInfer.all
-- Modelo base GGUF (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ1_S-NInfer.all
+- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
 - NInfer (upstream): https://github.com/Neroued/ninfer
 - NInfer-all (fork): https://github.com/iamwavecut/ninfer-all
-- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
-- Commit del bloque MTP actualizado: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f
+- Release compatible (2026-12-17.4): https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
+- Commit de NInfer-all: https://github.com/iamwavecut/ninfer-all/commit/e626020593
+- Commit de actualización del MTP en Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f
 - Contacto del autor: https://selit.ski/#contact

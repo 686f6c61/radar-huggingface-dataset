@@ -2,84 +2,90 @@
 
 ## Resumen
 
-`wesjos/Qwen3.8-27B-gpt4o-LoRA-GGUF` es un adaptador LoRA en formato GGUF (f16, 992 tensores) para llama.cpp, derivado de `wesjos/Qwen3.8-27B-gpt4o-LoRA` y pensado para aplicarse sobre el modelo base `Qwen/Qwen3.8-27B`. No es un modelo completo: es una corrección direccional de bajo rango entrenada con DPO (Direct Preference Optimization) sobre preferencias destiladas de GPT-4o, orientada a alinear las respuestas del modelo base.
+Qwen3.8-27B-gpt4o-LoRA-GGUF es un adaptador LoRA en formato GGUF (f16, 992 tensores) para llama.cpp, publicado por el usuario wesjos, que se aplica sobre el modelo base Qwen/Qwen3.8-27B. El adaptador se entrenó mediante DPO (Direct Preference Optimization) sobre preferencias destiladas de GPT-4o, con el objetivo de transferir el estilo conversacional y el tono humano y cercano del modelo de OpenAI al modelo Qwen.
 
-El adaptador cubre las 12 clases objetivo del modelo base, incluidas las proyecciones Gated DeltaNet de la familia Qwen3.5 (`linear_attn.in_proj_qkv/z/b/a` y `out_proj`), lo que indica que el modelo base emplea una arquitectura híbrida con atención lineal de tipo DeltaNet. Se publica bajo licencia Apache-2.0 y con soporte declarado únicamente para inglés.
+El repositorio no contiene pesos completos del modelo, sino únicamente el adaptador (0,2 GB), que debe combinarse en tiempo de inferencia con un GGUF del modelo base Qwen3.8-27B, por ejemplo la cuantización UD-Q4_K_M de unsloth (16,5 GB). Cubre las 12 clases objetivo del adaptador, incluidas las proyecciones Gated DeltaNet de la familia Qwen3.5 (`linear_attn.in_proj_qkv/z/b/a`, `out_proj`), lo que indica que el modelo base emplea una arquitectura híbrida con componentes de atención lineal.
 
-Su relevancia práctica es acotada: el repositorio tiene 0 descargas y 0 likes, el tamaño del repo es de 0,2 GB (coherente con un adaptador y no con un modelo de 27B) y la model card advierte de que la aplicación sobre cuantizaciones distintas de la usada en entrenamiento (NF4) es una aplicación cruzada entre cuantizaciones que debe verificarse. Es, por tanto, un artefacto experimental de ajuste fino, no un modelo listo para producción.
+Su relevancia radica en que permite ajustar el comportamiento conversacional de un modelo de 27B sin reentrenar pesos completos, aplicando una corrección direccional de bajo rango sobre cuantizaciones GGUF existentes para despliegue local con llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer híbrido con proyecciones Gated DeltaNet (familia Qwen3.5/Qwen3.8); el adaptador en sí es un fichero GGUF f16 con 992 tensores |
-| Parametros totales | No disponible (el adaptador no declara número de parámetros; el modelo base se denomina Qwen3.8-27B, sin verificar) |
-| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | No disponible en la información proporcionada; la model card menciona una prueba con 8k de contexto en una RTX 4090 |
-| Tipos de cuantizacion | Adaptador en f16 GGUF; el modelo base se sugiere en UD-Q4_K_M (16,5 GB). El entrenamiento se realizó sobre el base cuantizado en NF4 |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0 (heredada de la línea del modelo base) |
+| Arquitectura | Adaptador LoRA sobre transformer híbrido Qwen3.8-27B (incluye proyecciones Gated DeltaNet / atención lineal) |
+| Parametros totales | No disponible (el adaptador tiene 992 tensores en f16; el modelo base es de 27B según su nombre) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Adaptador en f16 GGUF; el modelo base admite cuantizaciones GGUF (p. ej. UD-Q4_K_M); entrenado sobre base cuantizada NF4 |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 (heredada del modelo base) |
 | Formato de pesos | GGUF (adaptador LoRA para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA convertido a GGUF mediante `convert_lora_to_gguf.py` a partir de `wesjos/Qwen3.8-27B-gpt4o-LoRA`. El adaptador cubre las 12 clases objetivo del modelo base, incluidas las proyecciones de atención lineal Gated DeltaNet (`linear_attn.in_proj_qkv`, `in_proj_z`, `in_proj_b`, `in_proj_a` y `out_proj`), lo que confirma que el base combina atención estándar con capas de atención lineal de la familia Qwen3.5. El escalado efectivo es `alpha / r = 32/16 = 2.0`, que llama.cpp aplica automáticamente con `--lora-scale 1.0` por defecto.
+El adaptador es un LoRA de rango bajo convertido a GGUF mediante `convert_lora_to_gguf.py` a partir del adaptador PEFT `wesjos/Qwen3.8-27B-gpt4o-LoRA`. Cubre 12 clases objetivo, incluidas las proyecciones específicas de la familia Qwen3.5 Gated DeltaNet (`linear_attn.in_proj_qkv`, `z`, `b`, `a` y `out_proj`), lo que confirma que el modelo base Qwen3.8-27B incorpora mecanismos de atención lineal junto con atención estándar.
 
-El entrenamiento se realizó con DPO (Direct Preference Optimization) sobre preferencias destiladas de GPT-4o. La model card reporta una precisión de recompensa de test de 0,9966 (Σlogp, 291 pares). No se especifican el número de tokens de entrenamiento, la composición del dataset de preferencias ni si hubo etapas adicionales de SFT o RLHF más allá del DPO. El adaptador se entrenó sobre el modelo base cuantizado en NF4, por lo que aplicarlo sobre una cuantización Q4_K_M constituye una aplicación cruzada entre cuantizaciones: la propia model card recomienda verificar el comportamiento en los prompts propios.
+El entrenamiento se realizó con DPO sobre preferencias destiladas de GPT-4o, usando el dataset `trentmkelly/gpt-4o-distil`. La precisión de recompensa en test reportada es 0,9966 (Σlogp, 291 pares). El adaptador se entrenó sobre el modelo base cuantizado en NF4; aplicarlo sobre una cuantización Q4_K_M funciona como corrección direccional, pero constituye una aplicación entre cuantizaciones distintas que el autor recomienda verificar en los prompts propios.
 
 ## Capacidades
 
-- Generación de texto en inglés, con el modelo base Qwen3.8-27B como motor.
-- Alineación de preferencias orientada a respuestas más cercanas al estilo de GPT-4o, según el objetivo declarado del DPO con preferencias destiladas.
-- Soporte de razonamiento extendido mediante etiquetas think heredadas del modelo base: con `enable_thinking=False` el modelo puede seguir emitiendo un bloque de etiquetas think (19 de 20 generaciones greedy según la model card), por lo que conviene eliminarlo en el cliente si se necesitan respuestas directas.
-- Compatibilidad con llama.cpp y `llama-server`, incluyendo `--jinja` para plantillas de chat.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni multilingüismo más allá del inglés.
+- Generación de texto conversacional en inglés con estilo transferido de GPT-4o (tono humano y cercano).
+- Razonamiento con modo de pensamiento: el modelo base puede emitir bloques de etiquetas think; con `enable_thinking=False` el modelo sigue emitiendo el bloque en 19 de 20 generaciones greedy, según el autor.
+- Conversaciones multi-turno (heredadas del modelo base).
+- Capacidades de código y matemáticas del modelo base: no documentadas específicamente para este adaptador.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Ajuste de estilo de respuesta en un asistente en inglés: el adaptador corrige direccionalmente el comportamiento del base hacia preferencias destiladas de GPT-4o, útil para experimentar con alineación de tono y formato sin reentrenar el modelo completo.
-- Evaluación de técnicas de alineación en investigación: con 291 pares de preferencias y una precisión de recompensa reportada de 0,9966, sirve como caso de estudio reproducible de DPO con destilación de un profesor comercial.
-- Despliegue ligero con llama.cpp: al ser un adaptador de 0,2 GB, permite probar distintas variantes de ajuste sobre un mismo GGUF base sin duplicar el almacenamiento del modelo de 27B.
-- Servicio local en una única RTX 4090: la model card reporta un pico de unos 20,7 GB con base Q4_K_M, adaptador y 8k de contexto, lo que encaja en una GPU de consumo de 24 GB para prototipado.
-- Integración en pipelines de generación de texto en inglés con `llama-server` y la API compatible con OpenAI que expone, siempre que se valide la calidad tras la aplicación cruzada de cuantización.
-- Comparación de variantes de LoRA: el formato GGUF permite cargar y descargar adaptadores con `--lora` en la misma instancia de servidor, facilitando pruebas A/B entre adaptadores sobre el mismo base.
+- Asistente conversacional local con tono cercano: aplicar el adaptador sobre Qwen3.8-27B UD-Q4_K_M en llama-server para obtener respuestas con un estilo más natural y humano que el del modelo base, útil en chatbots de escritorio o prototipos.
+- Evaluación de transferencia de estilo: comparar respuestas del modelo base con y sin el adaptador para medir la fidelidad del estilo GPT-4o en tareas de chat abierto.
+- Investigación en DPO y destilación de preferencias: el adaptador sirve como referencia reproducible de un pipeline DPO sobre preferencias destiladas de GPT-4o con métrica de recompensa documentada (0,9966 en 291 pares).
+- Despliegue en hardware de consumo: al ser un LoRA f16 de 0,2 GB sobre un GGUF Q4_K_M de 16,5 GB, permite ajustar el comportamiento de un modelo de 27B en una única GPU consumer de gama alta sin reentrenar.
+- Generación de diálogo en inglés para prototipos de atención al cliente: el tono amigable transferido puede usarse en demos de conversación multi-turno, siempre que el caso de uso sea en inglés.
+- Fine-tuning iterativo sobre llama.cpp: el formato GGUF LoRA permite aplicar y retirar el adaptador con `--lora` en llama-server, facilitando experimentos A/B entre variantes de estilo sin duplicar pesos.
+- Integración en pipelines de inferencia local con cuantización: usar el adaptador como capa de personalización sobre despliegues existentes de Qwen3.8-27B en llama.cpp, verificando el comportamiento por la aplicación entre cuantizaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato numérico reportado es la precisión de recompensa de test del DPO (0,9966, Σlogp, 291 pares), que mide el ajuste al objetivo de preferencias y no el rendimiento en tareas estándar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado por el autor es la precisión de recompensa en test del entrenamiento DPO: 0,9966 (Σlogp, 291 pares).
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 20,7 GB de pico en una RTX 4090 de 24 GB con base Q4_K_M (16,5 GB), adaptador f16 y 8k de contexto, según la model card.
-- GPU recomendadas: RTX 4090 24 GB para el escenario validado por el autor; para contextos mayores o cuantizaciones más altas harían falta GPUs de 40-80 GB (A100, H100), aunque no se aportan medidas para esos casos.
-- Cabe en GPU de consumo: sí, en una RTX 4090 con Q4_K_M y 8k de contexto; en GPUs de 16 GB o menos no cabe con esta configuración.
-- Opciones de despliegue: llama.cpp y `llama-server` con `--lora`, `--n-gpu-layers 99`, `--flash-attn on` y `--jinja`. No se documenta soporte para vLLM, TGI u Ollama.
+- VRAM estimada: el adaptador f16 ocupa 0,2 GB; el modelo base en UD-Q4_K_M ocupa 16,5 GB, por lo que se necesita aproximadamente 17-19 GB de VRAM para inferencia con contexto moderado (estimación a partir del tamaño del GGUF base).
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño del GGUF base (16,5 GB), encaja en GPUs con 24 GB o más (p. ej. RTX 3090/4090) y en A100/H100 para mayor contexto o throughput.
+- Cabe en GPU consumer: sí, en GPUs de 24 GB con la cuantización Q4_K_M; en GPUs de 16 GB no cabe el modelo base completo en esa cuantización.
+- Opciones de despliegue: llama.cpp (`llama-server` con `--lora`), compatible con el ecosistema llama-cpp; no se documentan otras opciones (vLLM, TGI, Ollama) para este adaptador.
 - Latencia y throughput: no disponibles.
+- Comando de referencia del autor: `llama-server --model Qwen3.8-27B-UD-Q4_K_M.gguf --lora qwen38-27b-dpo-4o-lora-f16.gguf --host 0.0.0.0 --port 8080 --n-gpu-layers 99 --flash-attn on --jinja`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wesjos/Qwen3.8-27B-gpt4o-LoRA-GGUF | Adaptador LoRA GGUF sobre Qwen3.8-27B | No disponible | No disponible | Apache-2.0 | Hugging Face, 0 descargas |
-| wesjos/Qwen3.8-27B-gpt4o-LoRA | Adaptador LoRA original (origen de la conversión) | No disponible | No disponible | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.8-27B | Modelo base completo | 27B (según denominación, sin verificar) | No disponible | Apache-2.0 (según la model card) | Hugging Face |
+| wesjos/Qwen3.8-27B-gpt4o-LoRA-GGUF | Adaptador LoRA (992 tensores) sobre base 27B | No disponible | Recompensa DPO en test 0,9966 (291 pares) | Apache-2.0 | GGUF LoRA para llama.cpp |
+| wesjos/Qwen3.8-27B-gpt4o-LoRA | Adaptador LoRA PEFT sobre base 27B | No disponible | No disponible | Apache-2.0 | PEFT (safetensors) |
+| wesjos/Qwen3.8-27B-gpt4o | Pesos completos BF16 del modelo ajustado | No disponible | No disponible | Apache-2.0 | BF16 |
+| Qwen/Qwen3.8-27B (base) | 27B | No disponible | No disponible | Apache-2.0 | GGUF, pesos completos |
 
-No se dispone de datos de benchmarks ni de contexto para establecer una comparativa de rendimiento con alternativas de la misma categoría.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador, no un modelo autónomo: requiere cargar un GGUF del base Qwen3.8-27B (por ejemplo, UD-Q4_K_M de 16,5 GB) junto con `--lora`.
-- Aplicación cruzada de cuantización: el adaptador se entrenó sobre el base en NF4 y se recomienda usarlo sobre Q4_K_M; el autor advierte explícitamente de que hay que verificar el comportamiento en los prompts propios.
-- Fuga de razonamiento: con `enable_thinking=False` el modelo puede seguir emitiendo un bloque de etiquetas think (19 de 20 generaciones greedy), atribuido a un sesgo del base y no a la conversión a GGUF; hay que limpiarlo en el cliente.
-- Idioma: solo inglés declarado; no hay garantía de comportamiento en castellano ni en otros idiomas.
-- Sesgos: no se documentan sesgos específicos, pero el ajuste con preferencias destiladas de GPT-4o puede heredar los sesgos y el estilo del profesor, sin evaluación publicada al respecto.
-- Riesgo de alucinación: no evaluado; no hay benchmarks ni pruebas de fidelidad factual en la información disponible.
-- Licencia: Apache-2.0 heredada de la línea del modelo base; conviene verificar las condiciones del modelo base Qwen3.8-27B antes de uso comercial.
-- Madurez: repositorio con 0 descargas y 0 likes, creado y actualizado el mismo día (15 de diciembre de 2026), sin evidencia de uso en producción.
-- El recuento de parámetros del modelo base no está verificado y no debe inferirse de él el tamaño de pesos ni la VRAM.
+- El adaptador solo cubre inglés; no se documenta soporte multilingüe.
+- El modelo puede emitir bloques de etiquetas think aunque se desactive el modo de pensamiento (19 de 20 generaciones greedy según el autor); conviene eliminar el bloque en el cliente si se necesitan respuestas directas.
+- Aplicación entre cuantizaciones: el adaptador se entrenó sobre base NF4 y se aplica sobre Q4_K_M; el autor recomienda verificar el comportamiento en los prompts propios.
+- Riesgo de alucinación: no evaluado en la información disponible; es una limitación general de los modelos de lenguaje de este tamaño.
+- Sesgos conocidos: no documentados; el ajuste con preferencias destiladas de GPT-4o puede heredar sesgos de estilo y contenido del modelo profesor.
+- Restricciones de licencia: Apache-2.0 heredada del modelo base; permite uso comercial, pero conviene revisar la licencia del modelo base Qwen3.8-27B y del dataset de destilación.
+- El repositorio contiene solo el adaptador (0,2 GB); es imprescindible descargar un GGUF del modelo base Qwen3.8-27B compatible.
+- Uso en producción: no hay benchmarks ni evaluaciones de seguridad publicadas; se recomienda validación propia antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face (adaptador GGUF): https://huggingface.co/wesjos/Qwen3.8-27B-gpt4o-LoRA-GGUF
-- Adaptador LoRA original: https://huggingface.co/wesjos/Qwen3.8-27B-gpt4o-LoRA
+- Repositorio Hugging Face del adaptador GGUF: https://huggingface.co/wesjos/Qwen3.8-27B-gpt4o-LoRA-GGUF
+- Adaptador PEFT: https://huggingface.co/wesjos/Qwen3.8-27B-gpt4o-LoRA
+- Pesos completos BF16 y demos: https://huggingface.co/wesjos/Qwen3.8-27B-gpt4o
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Dataset de destilación: https://huggingface.co/datasets/trentmkelly/gpt-4o-distil

@@ -2,101 +2,111 @@
 
 ## Resumen
 
-Clef-2-LayerFit-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) del modelo de decisiones Cloudflare/clef-2, publicada por NetProjects el 12 de diciembre de 2026. El modelo original es un "decision model": recibe un estado (texto o JSON arbitrario) y una bateria de preguntas tipadas (`noul` si/no, `choice`, `score`), y devuelve en un unico forward pass una probabilidad para cada opcion permitida de cada pregunta, sin generar texto.
+Clef-2-LayerFit-MLX-4bit es una cuantizacion de 4 bits del modelo de decision Cloudflare/clef-2, preparada por NetProjects para Apple Silicon mediante la libreria MLX. El modelo base es un Qwen4-35B-A3B ajustado por Cloudflare al que se le anade una cabeza de esquema conjunta (joint schema head) que devuelve, en un unico forward pass, una probabilidad para cada opcion permitida de cada pregunta tipada (`noul` si/no, `choice`, `score`) sin generar texto libre.
 
-El backbone es un Qwen4-35B-A3B (arquitectura MoE) afinado por Cloudflare, sobre el que se anade una cabeza de esquema conjunta ("joint schema head") en BF16 que lee filas de tokens de opcion de la capa de salida. NetProjects aplica su receta LayerFit: mantiene en 8 bits los pesos usados por todos los tokens (atencion, expertos compartidos, hyper-connections, embeddings) y comprime solo los expertos enrutados, con redondeo guiado por una matriz de importancia medida sobre los pesos BF16 originales.
+La relevancia de esta variante es practica: permite ejecutar un modelo de decision de gran tamano en equipos Mac con memoria unificada, manteniendo los pesos criticos (atencion, expertos compartidos, hyper-connections y embeddings) en 8 bits y comprimiendo solo los expertos enrutados con la receta LayerFit. Incluye pesos de vision para aceptar una imagen PNG o JPEG junto al texto, y un runtime propio (`clef2_mlx`) con servidor HTTP en `/v1/systemone`.
 
-Es relevante porque permite ejecutar un modelo de clasificacion estructurada de gran tamano en hardware Apple Silicon con un runtime propio (`clef2_mlx`) que expone un servidor compatible con `/v1/systemone`, manteniendo un 97,3 % de coincidencia en la opcion top respecto a la referencia BF16 y una brecha media de probabilidad de 0,022.
+El repositorio ocupa 34,9 GB y se distribuye en formato safetensors para MLX. La model card reporta que, frente a la referencia MLX BF16, mantiene la misma opcion top en el 97,3% de las preguntas con una brecha media de probabilidad de 0,022.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (backbone Qwen4-35B-A3B) + joint schema head en BF16 |
-| Parametros totales | no disponible (el recuento de parametros de la ficha de HF no esta verificado; no se infiere tamano) |
-| Parametros activos | no disponible (el nombre del backbone sugiere ~3B activos, no confirmado en la informacion) |
+| Arquitectura | Transformer MoE (backbone Qwen4-35B-A3B) con joint schema head; tag `qwen4_moe` |
+| Parametros totales | no disponible (la model card no declara el recuento; el tag de arquitectura indica Qwen4-35B-A3B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (MLX); builds hermanos en 3, 6 y 8 bits; GGUF en repo aparte |
-| Idiomas soportados | no disponible (la model card menciona pruebas con texto en griego, sin lista oficial) |
+| Tipos de cuantizacion | 4-bit (LayerFit: pesos de uso por token en 8-bit, expertos enrutados comprimidos a 4-bit con matriz de importancia; joint head en BF16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX); `joint_head.safetensors` en BF16 |
+| Formato de pesos | safetensors (MLX); existe variante GGUF en netprojects/Clef-2-GGUF |
+| Libreria | mlx |
+| Pipeline | text-classification |
+| Tamano del repo | 34,9 GB |
+| Modelo base | Cloudflare/clef-2 |
+| Fecha de creacion | 12 de diciembre de 2026 |
+| Ultima actualizacion | 16 de diciembre de 2026 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Cloudflare/clef-2 combina un backbone Qwen4-35B-A3B (transformer MoE con expertos compartidos, hyper-connections y embeddings) con una cabeza de esquema conjunta que, dado un estado y un conjunto de preguntas tipadas, produce distribuciones de probabilidad sobre las opciones de cada pregunta en un solo paso hacia delante. No genera texto: la cabeza MTP del backbone se elimina en esta build porque no aplica a un modelo de decision.
+El modelo base Cloudflare/clef-2 es un backbone Qwen4-35B-A3B (arquitectura MoE) ajustado para funcionar como modelo de decision, al que Cloudflare anade una joint schema head. En lugar de generar texto, el modelo recibe un estado (cualquier JSON o texto) y un conjunto de preguntas tipadas, y devuelve en un solo forward pass una distribucion de probabilidad sobre las opciones permitidas de cada pregunta. La cabeza lee filas de tokens de opcion de la capa de salida.
 
-La cuantizacion LayerFit de NetProjects deja en 8 bits los pesos que usa cada token (atencion, expertos compartidos, hyper-connections, embeddings) y comprime unicamente los expertos enrutados a 4 bits, con redondeo guiado por una matriz de importancia calculada sobre los pesos BF16 de Clef-2. La joint head se distribuye sin cambios en BF16 y la capa de salida permanece en 8 bits. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO en el modelo original.
+La variante de NetProjects aplica la receta LayerFit de sus builds Qwen4-35B-A3B: los pesos que usa cada token (atencion, expertos compartidos, hyper-connections y embeddings) permanecen en 8 bits, y solo los expertos enrutados se comprimen a 4 bits, redondeados con una matriz de importancia medida sobre los pesos BF16 de Clef-2. La joint schema head se distribuye sin cambios en BF16 (`joint_head.safetensors`) y la capa de salida permanece en 8 bits. La cabeza MTP se omite porque Clef-2 no genera texto.
+
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esa informacion corresponde a la model card de Cloudflare/clef-2, no incluida en la informacion disponible.
 
 ## Capacidades
 
-- Clasificacion estructurada en un solo forward pass: preguntas de tipo `noul` (si/no), `choice` (seleccion entre opciones con criterios) y `score` (puntuacion ordinal).
-- Entrada de estado arbitraria: texto libre o JSON.
-- Salida de probabilidades por opcion para todas las preguntas simultaneamente.
-- Sin generacion de texto (la cabeza MTP se omite deliberadamente).
-- Soporte de multiples preguntas por peticion con esquemas tipados.
-- Runtime `clef2_mlx` con servidor HTTP en `/v1/systemone` y API Python (`ClefMLX(...).systemone(request)`).
-- Solo texto: no soporta imagenes ni video.
-- Compatible con `mlx-vlm>=0.8.4`; usa el runtime Qwen4 de oMLX si esta instalado.
-- Multilingue no documentado oficialmente; las pruebas de humo incluyen texto en griego.
+- Clasificacion y decision estructurada: responde preguntas tipadas (`noul` si/no, `choice` multiclase y `score` con criterios ordenados) devolviendo probabilidades por opcion.
+- Evaluacion conjunta: todas las preguntas de una peticion se resuelven en un unico forward pass, sin generacion de texto.
+- Entrada multimodal: acepta una imagen PNG o JPEG en linea junto al texto (pesos de vision incluidos, sin `mmproj` en MLX); no admite video.
+- Entrada de estado flexible: el estado puede ser texto libre o JSON arbitrario.
+- Servidor HTTP local: runtime `clef2_mlx` con endpoint `/v1/systemone`.
+- Integracion con `mlx-vlm` 0.8.4 y, si esta instalado oMLX, uso de su runtime Qwen4.
+- No soporta tool calling, agentes multi-paso ni generacion de texto; la model card indica explicitamente que Clef-2 no genera texto.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el ejemplo de la model card envia un mensaje de cliente ("me han cobrado dos veces el pedido #4411") con preguntas `choice` de intencion (`refund`, `shipping`, `other`), `noul` de enfado y `score` de urgencia, obteniendo las probabilidades de todas las etiquetas en una sola llamada.
-- Moderacion de contenido y deteccion de spam: clasificacion binaria (`noul`) y multietiqueta sobre texto de usuario sin coste de generacion, adecuada para volumen alto en pipelines de moderacion.
-- Triage de incidencias tecnicas: asignacion de categoria y severidad (`choice` + `score`) sobre descripciones de bugs o alertas, con umbral de confianza configurable a partir de las probabilidades devueltas.
-- Analisis de resenas de producto: extraccion de sentimiento, tema y prioridad mediante varias preguntas tipadas en una unica peticion.
-- Clasificacion de codigo: etiquetado de fragmentos (lenguaje, tipo de error, severidad) usando el estado como texto plano.
-- Enrutamiento de correo o formularios: decision entre departamentos o colas con criterios explicitos en la pregunta `choice`.
-- Clasificacion multilingue en local: el runtime MLX permite ejecutar el modelo en un MacBook Pro M5 Max sin GPU dedicada, util para procesar datos sensibles sin salir del dispositivo.
+- Triaje de tickets de soporte: el ejemplo de la model card envia el mensaje del cliente como estado y pregunta por `intent` (refund, shipping, other), `angry` (si/no) y `urgency` (score de cuatro niveles), obteniendo todas las etiquetas en una sola pasada.
+- Clasificacion de resenas y feedback: el smoke set de la model card incluye resenas; el modelo permite etiquetar sentimiento, categoria y severidad con probabilidades calibradas por opcion.
+- Enrutado de peticiones en un backend: usar `choice` para decidir a que cola o endpoint derivar una solicitud JSON, aprovechando que la salida es una probabilidad y no texto libre.
+- Moderacion y deteccion de riesgo: preguntas `noul` sobre presencia de contenido prohibido o `score` de gravedad, con umbral configurable sobre la probabilidad devuelta.
+- Inspeccion visual ligera: el ejemplo de la model card clasifica el color dominante de una imagen PNG o JPEG adjunta; sirve para verificaciones simples de imagen combinadas con texto.
+- Extraccion de campos estructurados desde JSON: pasar un registro como estado y preguntas `choice`/`score` para normalizar campos (tipo, prioridad, categoria) sin necesidad de un LLM generativo.
+- Servicio local en Mac: desplegar en un MacBook Pro con `clef2 serve` para prototipos o procesamiento offline de datos sensibles que no deben salir de la maquina.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks del modelo base en la informacion disponible. La model card solo reporta una comprobacion de fidelidad de la cuantizacion frente a la referencia BF16 sobre un conjunto de humo de 20 peticiones y 37 preguntas (tickets, resenas, spam, codigo, triage, texto griego):
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta comprobaciones internas de fidelidad frente a la referencia MLX BF16:
 
-| Build | Tamano | Coincidencia opcion top vs BF16 | Brecha media de probabilidad |
+| Build | Tamano | Misma opcion top que MLX BF16 | Brecha media de probabilidad |
 |---|---|---|---|
-| 3 bits | 30,6 GB | 97,3 % | 0,034 |
-| 4 bits (esta) | 34,9 GB | 97,3 % | 0,022 |
-| 6 bits | 48,2 GB | 97,3 % | 0,012 |
-| 8 bits | 61,4 GB | 100,0 % | 0,008 |
+| LayerFit MLX 3-bit | 30,6 GB | 97,3% | 0,034 |
+| LayerFit MLX 4-bit (este repo) | 34,9 GB | 97,3% | 0,022 |
+| LayerFit MLX 6-bit | 48,2 GB | 97,3% | 0,012 |
+| LayerFit MLX 8-bit | 61,4 GB | 100,0% | 0,008 |
+
+En el smoke test de texto del runtime, 36 de 37 opciones coincidieron con la referencia MLX BF16, con una brecha maxima media de probabilidad de 0,0218. En la prueba de imagen en un M5 Max, el servidor selecciono el color correcto en imagenes rojas, azules y rojas repetidas (0,998 cada una), y el control de facturacion se mantuvo en 0,9964 antes y despues de las imagenes. La propia model card advierte que este smoke test no mide precision general en imagenes.
 
 ## Requisitos de hardware
 
-- Repo de 34,9 GB en disco; la inferencia requiere cargar los pesos MLX en memoria unificada de Apple Silicon.
-- Probado en un MacBook Pro M5 Max con MLX 0.32.5; no se documentan pruebas en otras configuraciones.
-- No cabe en GPU consumer con VRAM dedicada convencional (24 GB o menos); esta orientado a Mac con memoria unificada amplia (>= 48 GB recomendable, no confirmado por el autor).
-- Opciones de despliegue: `mlx-vlm>=0.8.4` con el runtime `clef2_mlx` (`clef2 serve --model ... --port 8091`), API Python `ClefMLX`, y runtime Qwen4 de oMLX si esta instalado. Existe una build GGUF para llama.cpp en `netprojects/Clef-2-GGUF`.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria: el repo ocupa 34,9 GB en disco; en Apple Silicon se carga en memoria unificada. No se dispone de una cifra oficial de VRAM pico.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente para 34,9 GB de pesos mas overhead del runtime; la model card cita pruebas en un MacBook Pro M5 Max con MLX 0.32.5.
+- GPU consumer: no esta pensado para GPU NVIDIA; el formato es MLX (Apple Silicon). Para llama.cpp existe la variante GGUF Q4_K_M en netprojects/Clef-2-GGUF.
+- Despliegue: `clef2 serve` (runtime `clef2_mlx` incluido en el repo), `mlx-vlm>=0.8.4`, oMLX si esta instalado. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles. La model card no publica cifras de latencia ni tokens por segundo (el modelo no genera texto).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Clef-2-LayerFit-MLX-4bit | no disponible (backbone Qwen4-35B-A3B) | no disponible | Apache 2.0 | MLX safetensors 4-bit | Decision model, solo Apple Silicon |
-| Cloudflare/clef-2 (BF16) | no disponible | no disponible | Apache 2.0 | safetensors BF16 | Referencia original, PyTorch |
-| Clef-2-LayerFit-MLX-8bit | no disponible | no disponible | Apache 2.0 | MLX safetensors 8-bit | 100 % coincidencia top vs BF16, 61,4 GB |
-| Clef-2-GGUF (NetProjects) | no disponible | no disponible | Apache 2.0 | GGUF | Para llama.cpp, no MLX |
+| Clef-2-LayerFit-MLX-4bit (este repo) | no disponible (backbone Qwen4-35B-A3B) | no disponible | Modelo de decision multimodal (texto + imagen), 4-bit MLX | Apache 2.0 | Hugging Face, 259 descargas, 3 likes |
+| Cloudflare/clef-2 | no disponible | no disponible | Modelo de decision original en BF16 | no disponible en la informacion proporcionada | Hugging Face (modelo base) |
+| Clef-2-LayerFit-MLX-8bit | no disponible | no disponible | Misma receta, 8-bit, 61,4 GB | Apache 2.0 | Hugging Face (netprojects) |
+| Clef-2-GGUF | no disponible | no disponible | Variante GGUF Q4_K_M para llama.cpp | no disponible en la informacion proporcionada | Hugging Face (netprojects) |
 
-No se dispone de comparativas con modelos de clasificacion de proposito general en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de modelos comparables de otra familia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de decision: no genera texto; no debe usarse para tareas generativas.
-- Solo entrada de texto; sin soporte de imagenes ni video.
-- La comprobacion de fidelidad se basa en 20 peticiones y 37 preguntas, insuficiente para garantizar comportamiento en dominios no cubiertos.
-- No hay datos publicados de sesgos, alucinacion (aplicable a las probabilidades), idiomas soportados ni contexto maximo.
-- Requiere hardware Apple Silicon con MLX; no es portable a CUDA sin usar la build GGUF.
-- El recuento de parametros de la ficha de HF no esta verificado; no debe inferirse VRAM a partir de el.
-- Licencia Apache 2.0 con `NOTICE`; NetProjects no esta afiliado a Cloudflare, Alibaba Group ni al equipo Qwen. "LayerFit" es marca registrada de NetProjects.
-- El modelo base y la cabeza de esquema son de Cloudflare; el runtime `clef2_mlx` es de NetProjects y su mantenimiento no esta garantizado.
+- No genera texto: es un modelo de decision que devuelve probabilidades por opcion; no sirve para tareas generativas, tool calling ni agentes.
+- Solo admite una imagen PNG o JPEG en linea por peticion; no soporta video ni rutas locales o URL web para imagenes (debe enviarse data URI).
+- El smoke test de imagen es muy limitado (colores solidos) y la model card advierte explicitamente que no mide precision general en imagenes.
+- La verificacion frente a PyTorch se hizo capa a capa comparando la cabeza de decision con la de Cloudflare usando los mismos hidden states; no se ejecuto el modelo completo en PyTorch.
+- Idiomas soportados no disponibles; no se puede asumir cobertura multilingue.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia y condiciones del modelo base Cloudflare/clef-2, no disponibles en la informacion proporcionada.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- Requiere Apple Silicon y MLX; en otros entornos hay que usar la variante GGUF.
+- Al ser una cuantizacion de 4 bits, existe una brecha media de probabilidad de 0,022 frente a BF16 y un 2,7% de preguntas donde la opcion top difiere; en decisiones sensibles a umbrales conviene validar con el build de 8 bits.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de calibracion deficiente de probabilidades en dominios fuera de distribucion; no hay datos publicados al respecto.
 
 ## Enlaces
 
-- Repo Hugging Face: https://huggingface.co/netprojects/Clef-2-LayerFit-MLX-4bit
+- Hugging Face (este repo): https://huggingface.co/netprojects/Clef-2-LayerFit-MLX-4bit
 - Modelo base: https://huggingface.co/Cloudflare/clef-2
-- Build 3 bits: https://huggingface.co/netprojects/Clef-2-LayerFit-MLX-3bit
-- Build 6 bits: https://huggingface.co/netprojects/Clef-2-LayerFit-MLX-6bit
-- Build 8 bits: https://huggingface.co/netprojects/Clef-2-LayerFit-MLX-8bit
-- GGUF para llama.cpp: https://huggingface.co/netprojects/Clef-2-GGUF
-- Backbone de referencia: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-4bit
-- NetProjects: https://netprojects.com
+- Variante 3-bit: https://huggingface.co/netprojects/Clef-2-LayerFit-MLX-3bit
+- Variante 6-bit: https://huggingface.co/netprojects/Clef-2-LayerFit-MLX-6bit
+- Variante 8-bit: https://huggingface.co/netprojects/Clef-2-LayerFit-MLX-8bit
+- Variante GGUF: https://huggingface.co/netprojects/Clef-2-GGUF
+- Build de referencia Qwen4-35B-A3B LayerFit MLX: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-4bit
+- Sitio del autor: https://netprojects.com

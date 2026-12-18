@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "ddsiddharth/multitask-2024",
+  "slug": "ddsiddharth-multitask-2024",
+  "author": "ddsiddharth",
+  "url": "https://huggingface.co/ddsiddharth/multitask-2024",
+  "created_at": "2026-12-18T01:01:50.000Z",
+  "updated_at": "2026-12-18T01:01:55.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "flamingo",
+    "pytorch",
+    "multitask",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 24832,
+  "parameters_human": "24832",
+  "storage_bytes": 99808,
+  "storage_human": "99808 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "OmniVec2 -- A Novel Transformer based Network for Large Scale ...",
+      "url": "https://arxiv.org/abs/2507.13364",
+      "snippet": "06.07.2025 ... ... Multitask Learning, by Siddharth Srivastava and 1 other authors. View ... Computer Vision and Pattern Recognition (cs.CV); Artificial Intelligence ..."
+    },
+    {
+      "title": "Siddharth Choudhary",
+      "url": "http://go/v1/AYiVl31oxYdYaySGCAFZa6qieh4HoBrz9XSZiwxJgPrqHAGnRHYUPXe0XvE70wh-gwNiSxJy5017ztHcQ7JRgsRNwFb-AXk8GrDD-opct6DdVts_zIuDV3dYkyFKCQ15NugODLuH0RKcnhd_abP94qrqg2XXBEQIV4Jqth7b5JgSeb-zBfv9VwSqbw0",
+      "snippet": "RAVEN: Multitask Retrieval Augmented Vision-Language Learning Varun Nagaraj Rao, Siddharth Choudhary, Aditya Deshpande, Ravi Kumar Satzoda, Srikar Appalaraju, arXiv, 2024 &nbsp arXiv / web…"
+    }
+  ]
+}

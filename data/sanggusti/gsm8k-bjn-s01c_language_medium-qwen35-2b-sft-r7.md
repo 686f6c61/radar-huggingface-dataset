@@ -2,88 +2,99 @@
 
 ## Resumen
 
-`sanggusti/gsm8k-bjn-s01c_language_medium-qwen35-2b-sft-r7` es un checkpoint de ajuste fino supervisado (SFT) publicado en Hugging Face por el usuario `sanggusti`. El identificador sugiere que se trata de un fine-tuning de un modelo de la familia Qwen de aproximadamente 2.000 millones de parametros, entrenado sobre una variante del dataset GSM8K (el sufijo `bjn` apunta a bahasa Banjar, aunque no hay confirmacion en la model card) y con configuracion de "language medium". El repositorio esta etiquetado con `trl` y `sft`, lo que indica que el entrenamiento se realizo con la libreria TRL de Hugging Face mediante supervisión directa de respuestas conversacionales.
+`sanggusti/gsm8k-bjn-s01c_language_medium-qwen35-2b-sft-r7` es un checkpoint de ajuste fino mediante LoRA sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por el usuario sanggusti dentro de un estudio de ajuste por preferencias nativo (serie `s01c_language_medium`, semilla 77). El modelo está especializado en razonamiento aritmético de tipo GSM8K en lengua banjar (`bjn`), un idioma de Indonesia con pocos recursos, y se entrena con el método RFT-SFT (Rejection Fine-Tuning seguido de Supervised Fine-Tuning) sobre el conjunto de datos `sanggusti/gsm8k-bjn-rft`.
 
-El modelo se distribuye en formato `safetensors` bajo la arquitectura `qwen3_5_text` de Transformers, con un pipeline de `text-generation` y soporte de plantilla conversacional. El tamano del repositorio es de 3,9 GB, coherente con pesos en precision de 16 bits para un modelo de ~2B parametros, aunque el autor no ha verificado el recuento de parametros. La model card esta practicamente vacia: es la plantilla autogenerada por Hugging Face sin rellenar, por lo que no hay informacion sobre datos de entrenamiento, hiperparametros, evaluacion ni licencia.
+El problema que aborda es la mejora del rendimiento en un idioma de bajos recursos sin degradar en exceso el rendimiento en inglés. Según la evaluación del autor, el checkpoint mejora la precisión en banjar en +10,01 puntos porcentuales respecto al modelo base (0,4450 frente a 0,3450), con una regresión de -1,67 puntos en inglés (0,7741 frente a 0,7908). Es relevante como ejemplo reproducible de adaptación lingüística de bajo coste mediante LoRA sobre un modelo de 2B de parámetros, con datos, hiperparámetros y métricas documentados de forma transparente.
 
-Su relevancia es limitada en el estado actual: se trata de un experimento academico o de investigacion personal sin descargas ni likes, sin licencia declarada y sin documentacion tecnica. Resulta util unicamente como referencia de un pipeline SFT concreto sobre GSM8K, no como modelo listo para produccion.
+Se trata de un adaptador LoRA de investigación, no de un modelo de producción: el propio autor advierte de que el idioma de entrenamiento `bjn` es provisional y que el identificador de idioma (LID) queda por debajo del umbral de 0,90.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen3_5_text` (transformer decoder-only, segun tag de Transformers) |
-| Parametros totales | no disponible (el identificador sugiere ~2B, no verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion posterior no documentada) |
-| Idiomas soportados | no disponible (el sufijo `bjn` sugiere bahasa Banjar, no confirmado) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 3,9 GB |
-| Libreria | transformers |
-| Metodo de entrenamiento | SFT con TRL |
-| Pipeline | text-generation |
-| Plantilla | conversational |
+| Arquitectura | Transformer (familia Qwen3.5, tipo `qwen3_5_text`), con adaptador LoRA sobre el modelo base |
+| Parametros totales | No disponible (el recuento de parámetros del repo no está verificado; no se infiere del tamaño de pesos) |
+| Parametros activos | No disponible (no es un modelo MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Banjar (`bjn`) como idioma de entrenamiento; inglés evaluado como comprobación de olvido |
+| Licencia | MIT |
+| Formato de pesos | safetensors (librería `transformers`) |
+| Modelo base | Qwen/Qwen3.5-2B |
+| Metodo de ajuste | RFT-SFT con LoRA (r=16, alpha=32, dropout=0,05, todos los módulos lineales) |
+| Dataset de entrenamiento | `sanggusti/gsm8k-bjn-rft` (revisión `790e4430`, 529 filas) |
+| Tamano del repo | 3,9 GB |
+| Semilla | 77 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en los tags es `qwen3_5_text`, correspondiente a un transformer decoder-only de la familia Qwen 3.5 en su variante solo texto. El identificador incluye `qwen35-2b`, lo que sugiere un modelo base de aproximadamente 2.000 millones de parametros, pero el autor no confirma el recuento ni la configuracion exacta (numero de capas, dimensiones ocultas, cabezas de atencion, tipo de atencion o uso de atencion lineal).
+El modelo parte de Qwen/Qwen3.5-2B, un transformer de la familia Qwen3.5, y se ajusta mediante LoRA con `lora_r=16`, `lora_alpha=32`, `lora_dropout=0,05` y módulos objetivo que incluyen las proyecciones de atención y MLP (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) además de proyecciones internas del bloque (`in_proj_a`, `in_proj_b`, `in_proj_qkv`, `in_proj_z`, `out_proj`). El entrenamiento usa `batch_size=4`, tasa de aprendizaje 0,0002 con scheduler coseno (`scheduler_num_cycles=0,5`), `warmup_ratio=0,03`, `weight_decay=0,0`, `max_grad_norm=1,0` y 3 épocas, con `train_on_inputs=True`.
 
-El entrenamiento se realizo mediante ajuste fino supervisado (SFT) con la libreria TRL, segun los tags `trl` y `sft`. El nombre del checkpoint indica que el dataset de entrenamiento esta relacionado con GSM8K (problemas aritmeticos de primaria) y con una configuracion de "language medium", probablemente referida a un curriculum o filtro por dificultad linguistica. No hay informacion sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, hiperparametros (learning rate, batch size, epocas) ni regimen de precision (fp16, bf16, fp8). Tampoco se documenta ninguna innovacion tecnica adicional como decodificacion especulativa o atencion lineal.
+El método es RFT-SFT (Rejection Fine-Tuning seguido de SFT) sobre el dataset `sanggusti/gsm8k-bjn-rft`, con 529 filas y una cobertura de 0,529. La evaluación se realiza con el scorer `numeric_match_locale` a temperatura 0,0 y un máximo de 2048 tokens, con intervalos de confianza de Wilson al 95 %. No se detalla en la información disponible el número total de tokens de entrenamiento ni la composición completa del dataset más allá de las filas indicadas.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato de chat, segun el tag `conversational`.
-- Razonamiento aritmetico basico orientado a problemas de tipo GSM8K, inferido del nombre del checkpoint.
-- Fine-tuning supervisado sobre instrucciones, lo que suele mejorar el seguimiento de instrucciones respecto al modelo base.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingues: no disponible; el sufijo `bjn` podria indicar bahasa Banjar, pero no hay confirmacion.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
-- Vision, audio u otras modalidades: no disponibles (modelo solo texto).
+- Generación de texto conversacional en formato de chat (tag `conversational`).
+- Razonamiento aritmético y resolución de problemas matemáticos de tipo GSM8K, especialmente en banjar.
+- Capacidad multilingüe limitada: entrenado en `bjn` y evaluado también en inglés para medir olvido.
+- Ajuste por preferencias y SFT documentado, con hiperparámetros reproducibles.
+- Compatible con endpoints (`endpoints_compatible`) y con la librería `transformers`.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Evaluacion de pipelines SFT sobre GSM8K: el modelo sirve como referencia reproducible para comparar configuraciones de ajuste fino supervisado con TRL sobre un modelo base Qwen de ~2B. Es adecuado porque el identificador codifica explicitamente el dataset y la configuracion de entrenamiento.
-- Investigacion sobre adaptacion linguistica a bahasa Banjar: si el sufijo `bjn` confirma el idioma objetivo, el modelo podria emplearse para estudiar como un SFT con pocos datos afecta a una lengua de bajos recursos. Requiere validacion previa con hablantes nativos.
-- Generacion de respuestas conversacionales cortas en entornos de prototipado: al estar en formato `safetensors` y con plantilla conversacional, puede cargarse con `transformers` y `pipeline("text-generation")` para pruebas rapidas de dialogo.
-- Banco de pruebas para cuantizacion: con 3,9 GB de pesos en safetensors, es un candidato razonable para experimentar con cuantizacion (GGUF, AWQ, GPTQ) y medir perdida de calidad en tareas aritmeticas.
-- Docencia y formacion: util como ejemplo practico de como se estructura un repositorio de modelo en Hugging Face (tags, pipeline, plantilla) y de las carencias de una model card sin rellenar.
-- Comparativa de checkpoints intermedios: el sufijo `r7` sugiere una ronda o revision 7 de una serie de experimentos; puede usarse para analizar la evolucion del rendimiento entre rondas de SFT.
-- Generacion de datos sinteticos de problemas aritmeticos: si el SFT sobre GSM8K ha funcionado, el modelo puede producir variantes de problemas para aumentar datasets de entrenamiento, siempre con filtrado posterior.
+- Investigación en adaptación de modelos a idiomas de bajos recursos: el checkpoint sirve como punto de partida reproducible para estudiar el equilibrio entre mejora en banjar y olvido en inglés, con métricas y semilla documentadas.
+- Evaluación comparativa de métodos de ajuste (RFT-SFT frente a otras variantes): al pertenecer a una serie con configuraciones y revisiones fijadas, permite comparar condiciones experimentales de forma controlada.
+- Generación de respuestas matemáticas en banjar para entornos educativos locales: el modelo puede resolver problemas aritméticos de primaria en ese idioma, con la advertencia de que el idioma de entrenamiento es provisional.
+- Prototipado de asistentes conversacionales en banjar: el formato conversacional y la licencia MIT permiten integrarlo en pruebas de concepto de atención al cliente o tutoría en esa lengua.
+- Base para ajustes posteriores: al ser un adaptador LoRA de bajo coste, puede servir como punto de partida para experimentos adicionales de SFT o DPO en la misma serie.
+- Análisis de regresión lingüística: útil para medir cuánto olvido en inglés introduce el ajuste en banjar, con datos de evaluación públicos y revisiones fijadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación con scorer `numeric_match_locale`, temperatura 0,0, máximo 2048 tokens, intervalos de Wilson al 95 %:
+
+| Eval | Condicion | Precision | n | Base | Delta |
+|---|---|---|---|---|---|
+| bjn | nativo (idioma de entrenamiento y evaluación coinciden) | 0,4450 [0,418, 0,472] | 1319 | 0,3450 | +10,01 |
+| bjn (pro1) | nativo sobre la reinstanciación pro1 | 0,4132 [0,387, 0,440] | 1319 | 0,3161 | +9,70 |
+| en | regresión en inglés (comprobación de olvido) | 0,7741 [0,751, 0,796] | 1319 | 0,7908 | -1,67 |
+
+Los datos de evaluación proceden de `sanggusti/gsm8k-bjn@87328ed9`, `sanggusti/gsm8k-bjn-pro1@7133d325` y `sanggusti/gsm8k-en@7b1298ef`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentacion. Como referencia orientativa basada en el tamano del repositorio (3,9 GB en safetensors), la inferencia en fp16 requeriria del orden de 4-5 GB de VRAM, y en cuantizacion de 8 bits o 4 bits podria reducirse a 2-3 GB, pero estos valores son estimaciones no confirmadas por el autor.
-- GPU recomendadas: no disponible. Por tamano, cabria en GPUs consumer como RTX 3060 12 GB, RTX 4070, RTX 4090 o superiores, y en GPUs de datacenter como A100 o H100, aunque no hay datos de rendimiento que lo confirmen.
-- Cabe en consumer GPU: probablemente si, en GPUs con 6 GB o mas de VRAM en cuantizacion, pero no verificado.
-- Opciones de despliegue: al usar `transformers` y `safetensors`, es compatible con `transformers` (pipeline de text-generation), TGI y vLLM si la arquitectura `qwen3_5_text` esta soportada por esas herramientas. No hay conversion a GGUF publicada, por lo que llama.cpp u Ollama requeririan conversion manual.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada (el tamaño del repo es de 3,9 GB, pero el recuento de parámetros no está verificado y no se infiere de los pesos).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: `transformers` (librería declarada) y endpoints compatibles; no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni referencias a modelos comparables, y el autor no documenta la relacion con el modelo base Qwen 3.5 2B ni con otros fine-tunings sobre GSM8K.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este checkpoint (LoRA sobre Qwen3.5-2B) | No disponible (base 2B) | No disponible | bjn 0,4450; en 0,7741 | MIT | Hugging Face |
+| Qwen/Qwen3.5-2B (base) | 2B (según nombre del modelo) | No disponible | bjn 0,3450; en 0,7908 | No disponible | Hugging Face |
+| Otras variantes de la serie s01c_language_medium | No disponible | No disponible | No disponible | MIT (según este checkpoint) | No disponible |
+
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: la documentacion es la plantilla autogenerada de Hugging Face sin rellenar, por lo que no hay informacion sobre datos de entrenamiento, evaluacion ni uso previsto.
-- Licencia no declarada: sin licencia explicita, no se puede asumir permiso para uso comercial; ademas, la licencia del modelo base Qwen 3.5 podria imponer condiciones adicionales que no se han hecho constar.
-- Parametros no verificados: el recuento de parametros no esta confirmado por el autor; el identificador sugiere ~2B pero no debe tomarse como dato firme.
-- Riesgo de alucinacion: al ser un SFT pequeno sobre GSM8K, es probable que el modelo genere razonamientos plausibles pero incorrectos en problemas aritmeticos fuera de la distribucion de entrenamiento.
-- Sesgos conocidos: no documentados; al no haber informacion sobre el dataset de SFT ni sobre el modelo base, no es posible evaluar sesgos.
-- Limitaciones de idioma: no se especifican idiomas soportados; si el entrenamiento se centro en bahasa Banjar o en un subconjunto linguistico concreto, el rendimiento en castellano u otros idiomas puede ser pobre.
-- Sin datos de contexto: se desconoce la longitud maxima de contexto, lo que impide planificar usos con prompts largos.
-- Cero adopcion: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion ni de validacion por terceros.
-- No apto para produccion sin evaluacion previa: la ausencia de benchmarks, licencia y documentacion desaconseja su despliegue en entornos reales sin una bateria de pruebas propia.
+- El idioma de entrenamiento `bjn` es provisional: el identificador de idioma (LID) queda por debajo del umbral de 0,90 (`pool_exclude`).
+- Regresión documentada en inglés de -1,67 puntos porcentuales respecto al modelo base, lo que indica cierto olvido.
+- Es un checkpoint de investigación, no un modelo de producción; no se documentan garantías de robustez ni de seguridad.
+- Riesgo de alucinación no evaluado en la información disponible.
+- No se documentan sesgos conocidos ni limitaciones de contexto más allá de lo indicado.
+- La licencia MIT permite uso comercial, pero el estado provisional del idioma de entrenamiento desaconseja su uso en producción sin validación adicional.
+- El recuento de parámetros del repo no está verificado; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sanggusti/gsm8k-bjn-s01c_language_medium-qwen35-2b-sft-r7
-- Paper de TRL citado en los tags: https://arxiv.org/abs/1910.09700 (corresponde a Lacoste et al., 2019, sobre impacto ambiental, no a TRL)
-- Documentacion de TRL: https://huggingface.co/docs/trl
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Dataset de entrenamiento: https://huggingface.co/datasets/sanggusti/gsm8k-bjn-rft
+- Dataset de evaluación (bjn): https://huggingface.co/datasets/sanggusti/gsm8k-bjn
+- Dataset de evaluación (bjn pro1): https://huggingface.co/datasets/sanggusti/gsm8k-bjn-pro1
+- Dataset de evaluación (en): https://huggingface.co/datasets/sanggusti/gsm8k-en

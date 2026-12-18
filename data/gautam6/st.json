@@ -5,7 +5,7 @@
   "author": "Gautam6",
   "url": "https://huggingface.co/Gautam6/St",
   "created_at": "2026-12-17T08:50:20.000Z",
-  "updated_at": "2026-12-17T08:50:21.000Z",
+  "updated_at": "2026-12-17T09:42:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -14,7 +14,9 @@
   "tags": [
     "transformers",
     "gguf",
+    "qwen3_vl",
     "image-text-to-text",
+    "conversational",
     "arxiv:2505.09388",
     "arxiv:2502.13923",
     "arxiv:2409.12191",
@@ -23,11 +25,10 @@
     "base_model:quantized:Qwen/Qwen3-VL-8B-Instruct",
     "license:apache-2.0",
     "endpoints_compatible",
-    "region:us",
-    "conversational"
+    "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",

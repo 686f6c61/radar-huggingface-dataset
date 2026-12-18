@@ -2,78 +2,100 @@
 
 ## Resumen
 
-Voxta-Rewriter-v0.1-Qwen3-1.7B-GGUF es una cuantización en formato GGUF de un modelo derivado de Qwen3 con 1.700 millones de parámetros, publicado por el usuario voxta en Hugging Face. Por el nombre del repositorio se infiere que se trata de un modelo ajustado para tareas de reescritura de texto (rewriter), aunque la model card no incluye ninguna descripción funcional, datos de entrenamiento ni detalles del ajuste realizado.
+Voxta-Rewriter-v0.1-Qwen3-1.7B-GGUF es un modelo de generacion de texto derivado de Qwen/Qwen3-1.7B mediante la fusion de un LoRA de rango 32, publicado por el proyecto Voxta en formato GGUF. Su funcion es muy concreta: recortar una frase de una respuesta de chat hasta dejarla en lo que una persona diria realmente en voz alta, eliminando incisos, coletillas y ramificaciones sin reescribir ni anadir voz propia. Se ejecuta sobre cada frase de la respuesta de un personaje antes de ser sintetizada en el motor de Voxta.
 
-La información disponible es mínima: el repositorio solo declara la licencia Apache 2.0 y el formato GGUF, sin pipeline asignado, sin idiomas declarados y sin resultados de evaluación. El modelo base Qwen3-1.7B es un transformer denso de la familia Qwen3 de Alibaba, pero los detalles concretos de esta variante (contexto efectivo, método de cuantización, dataset de ajuste) no están documentados en la información proporcionada.
+El modelo no es un asistente generalista: es un componente de preprocesado conversacional para un pipeline de texto a voz. La mayor parte de las frases se devuelven sin cambios; cuando se recorta, se conservan las palabras originales y los rasgos de estilo presentes en la frase (tartamudeo, tercera persona, muletillas). La arquitectura subyacente es la de Qwen3-1.7B, un transformer denso de 1.720.574.976 parametros, con las etiquetas think desactivadas en la generacion y decodificacion voraz.
 
-Su relevancia es limitada y debe evaluarse con cautela: al tratarse de un repositorio sin descargas ni likes en el momento de la consulta y con una model card vacía, no hay evidencia pública de calidad, reproducibilidad ni mantenimiento. Cualquier uso en producción requeriría una evaluación propia del modelo.
+Su relevancia practica radica en el coste y la latencia: al estar cuantizado en GGUF y pesar 1,4 GB en el repositorio, puede ejecutarse en GPUs de consumo y en CPU, con un coste medido de entre 30 y 70 ms por frase en una GPU reciente. La licencia Apache 2.0 facilita su integracion en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-1.7B; detalles no disponibles) |
-| Parametros totales | 1.700 millones (según el nombre del repositorio; no verificado en la model card) |
+| Arquitectura | Transformer denso (derivado de Qwen3-1.7B con LoRA de rango 32 fusionado) |
+| Parametros totales | 1.720.574.976 |
 | Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos de cuantización no disponibles) |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | GGUF; el repositorio publica el fichero `...-Q6_K.gguf` |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (existe una variante EXL3 en la rama `6.0bpw` del repositorio hermano para ExLlamaV3) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura específica de esta variante más allá de su nombre, que indica que deriva de Qwen3-1.7B, un transformer denso con mecanismos de atención estándar. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como SFT, RLHF o DPO para la tarea de reescritura.
+El modelo parte de Qwen/Qwen3-1.7B, un transformer denso de 1.720.574.976 parametros, y le aplica un ajuste fino mediante LoRA de rango 32 que posteriormente se fusiona en los pesos base. No se han publicado datos sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; la model card solo describe el comportamiento observado tras el ajuste.
 
-El único dato técnico explícito es el formato GGUF, orientado a inferencia eficiente en CPU y GPU mediante llama.cpp y ecosistemas compatibles (Ollama, LM Studio, etc.). No hay información sobre el proceso de cuantización, la pérdida de calidad asociada ni innovaciones técnicas destacables.
+La innovacion tecnica del modelo no esta en la arquitectura sino en la tarea: un rewriter orientado a voz que se ejecuta frase a frase dentro de un pipeline de chat. El prompt utiliza formato ChatML, desactiva el modo de razonamiento (etiquetas think vacias) y emplea decodificacion voraz. La entrada incluye un campo `Previous:` con las frases previas de la misma respuesta (omitido en la primera) y un campo `Text:` con la frase a recortar. La salida es la frase recortada o identica a la original; una respuesta vacia indica que la frase debe eliminarse de la respuesta.
 
 ## Capacidades
 
-- Generación de texto y reescritura: por el nombre del repositorio, el modelo está orientado a tareas de reescritura, aunque no hay documentación que describa el comportamiento esperado.
-- Razonamiento, código y matemáticas: capacidades heredadas potencialmente del modelo base Qwen3-1.7B, no verificadas en esta variante.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (los idiomas no están declarados).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Recorte de frases de chat para adecuarlas al habla: elimina incisos, ramificaciones y coletillas manteniendo el significado y las palabras originales.
+- Preservacion del estilo: conserva rasgos como tartamudeos, tercera persona o muletillas presentes en la frase.
+- Senalizacion de eliminacion: una salida vacia indica que la frase completa debe descartarse de la respuesta.
+- Contexto de respuesta: acepta las frases previas de la misma respuesta mediante el campo `Previous:`.
+- Generacion determinista: disenado para decodificacion voraz, sin muestreo.
+- No soporta tool calling, function calling, agentes, vision, audio ni razonamiento multi-paso: no es un asistente generalista.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Reescritura de textos en pipelines de edición: el modelo podría emplearse para reformular párrafos, corregir estilo o adaptar tono en un flujo automatizado, siempre que se valide su calidad mediante evaluación propia, dado que no hay documentación de su entrenamiento.
-- Prototipado local en equipos de desarrollo: al estar en GGUF y tener 1.700 millones de parámetros, puede ejecutarse en portátiles con llama.cpp u Ollama para experimentar con tareas de reescritura sin depender de APIs externas.
-- Filtrado o normalización de contenido en aplicaciones de chat: podría integrarse como paso previo o posterior a un LLM mayor para reescribir respuestas, aunque requeriría pruebas de regresión por la ausencia de benchmarks.
-- Evaluación comparativa de cuantizaciones: útil como caso de estudio para medir el impacto de distintas cuantizaciones GGUF sobre un modelo pequeño de la familia Qwen3.
-- Generación de variantes de texto para pruebas A/B: en entornos de marketing o UX, el modelo podría producir reformulaciones de copys, con revisión humana obligatoria por el riesgo de alucinación no caracterizado.
-- Base para ajuste fino adicional: al estar bajo Apache 2.0 y en formato GGUF, puede servir de punto de partida para experimentos de destilación o ajuste, aunque para ello convendría partir de los pesos originales en safetensors del modelo base.
+- Preprocesado de texto a voz en Voxta: el modelo se ejecuta sobre cada frase de la respuesta de un personaje antes de sintetizarla, eliminando lo que no se diria en voz alta y reduciendo la longitud del audio generado. Es su uso previsto y para el que esta medido.
+- Reduccion de latencia y coste en TTS: al recortar aproximadamente el 8 % de las frases y acortar las frases largas, se reduce el tiempo de sintesis y el consumo de GPU en pipelines de voz en tiempo real.
+- Limpieza de respuestas de LLM en asistentes conversacionales: integrado como paso posterior al LLM principal, elimina coletillas y ramificaciones que degradan la naturalidad de la conversacion hablada.
+- Filtrado de frases prescindibles: la salida vacia permite descartar frases completas que no aportan a la respuesta, algo util en respuestas generadas por modelos propensos a la verbosidad.
+- Sistemas de personajes con estilo marcado: al preservar tartamudeos y muletillas, mantiene la caracterizacion del personaje sin que el rewriter la normalice.
+- Despliegue en hardware modesto: su tamano (1,4 GB en GGUF Q6_K) permite ejecutarlo en GPUs de consumo o en CPU junto al LLM principal, sin requerir un segundo servidor de inferencia de gran tamano.
+- Evaluacion de naturalidad conversacional: puede usarse como referencia para medir cuanto texto de una respuesta generada es realmente pronunciable en voz alta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye mediciones especificas de la tarea:
+
+| Metrica | Valor |
+|---|---|
+| Conjunto de evaluacion | 499 respuestas de modelos de chat en personaje (1.849 frases) |
+| Frases recortadas | 8 % |
+| Respuestas rechazadas | 3 % |
+| Palabras de contenido conservadas tras un recorte | Aproximadamente la mitad |
+| Latencia por frase | 30 a 70 ms en una GPU reciente |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa para un modelo de 1.700 millones de parámetros en GGUF, las cuantizaciones de 4 bits suelen ocupar del orden de 1 a 1,5 GB de memoria, pero este dato no está confirmado para esta variante concreta.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: previsiblemente sí en tarjetas con 4 GB o más de VRAM en cuantizaciones bajas, aunque no hay confirmación oficial.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runtimes compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el fichero GGUF Q6_K ocupa 1,4 GB en el repositorio; la VRAM necesaria es del orden de 1,5 a 2 GB incluyendo el contexto, aunque la longitud de contexto no esta documentada.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM libre; el autor reporta 30 a 70 ms por frase en una GPU reciente.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (por ejemplo, series RTX 30/40 de gama de entrada) y tambien en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp (LlamaSharp, llama-cpp-python) para el formato GGUF; ExLlamaV3 para la variante EXL3 de la rama `6.0bpw`. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: 30 a 70 ms por frase en GPU reciente; no se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+No se dispone de datos de rendimiento de alternativas en la informacion proporcionada, por lo que la comparativa se limita a caracteristicas estructurales frente a modelos de la misma familia y tamano.
+
+| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
 |---|---|---|---|---|---|
-| Voxta-Rewriter-v0.1-Qwen3-1.7B-GGUF | 1.700 M (según nombre) | No disponible | Apache 2.0 | GGUF | Sin benchmarks ni model card descriptiva |
-| Qwen3-1.7B (modelo base) | 1.700 M | No disponible en esta ficha | Apache 2.0 | Safetensors, GGUF | Modelo oficial de Alibaba con documentación y evaluación pública |
-| Alternativas de reescritura de tamaño similar | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
+| Voxta-Rewriter-v0.1-Qwen3-1.7B | 1.720.574.976 | No disponible | Recorte de frases para voz | Apache 2.0 | GGUF, EXL3 |
+| Qwen/Qwen3-1.7B (base) | 1.720.574.976 | No disponible | Generacion de texto general | Apache 2.0 | safetensors |
+| Voxta-Rewriter-v0.1-Qwen3-1.7B-EXL3 | 1.720.574.976 | No disponible | Recorte de frases para voz | Apache 2.0 | EXL3 (rama `6.0bpw`) |
+
+La diferencia frente al modelo base es el ajuste LoRA fusionado y la especializacion en la tarea de recorte; frente a la variante EXL3, el formato de pesos y el motor de inferencia objetivo (llama.cpp frente a ExLlamaV3).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al derivar de Qwen3, podría heredar sesgos del modelo base, pero no hay evaluación que lo confirme.
-- Riesgo de alucinación: no caracterizado; la ausencia de benchmarks impide estimar su fiabilidad.
-- Limitaciones de contexto o idioma: no disponibles; no se declaran idiomas ni longitud de contexto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios, pero conviene verificar el cumplimiento de la licencia del modelo base Qwen3.
-- Caveats para producción: repositorio sin descargas ni likes en el momento de la consulta, model card vacía y ausencia de pipeline declarado; no se recomienda su uso en producción sin una evaluación exhaustiva propia.
-- Trazabilidad: no se documenta el dataset de ajuste ni el proceso de cuantización, lo que dificulta la reproducibilidad.
+- Solo ingles: el modelo no soporta otros idiomas.
+- Riesgo de recorte excesivo: aproximadamente una de cada cinco frases recortadas a menos del 40 % de su longitud pierde contenido relevante.
+- No elimina frases completas con frecuencia: la senal de salida vacia existe pero rara vez se activa.
+- Sin memoria entre respuestas: procesa una respuesta cada vez, por lo que no corrige frases o estructuras que se repiten a lo largo de varias respuestas.
+- No reescribe ni corrige gramatica: si la frase original tiene errores, se conservan.
+- Contexto no documentado: no se especifica la longitud maxima de contexto, lo que limita su uso con respuestas muy largas o cadenas de `Previous:` extensas.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios; no se han documentado restricciones adicionales.
+- Dependencia del prompt: el comportamiento depende de seguir el formato ChatML y el esquema `Previous:`/`Text:` descritos; desviarse de el puede degradar el resultado.
+- Modelo de nicho: no debe emplearse como asistente general, generador de codigo ni para tareas fuera del recorte de frases conversacionales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/voxta/Voxta-Rewriter-v0.1-Qwen3-1.7B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/voxta/Voxta-Rewriter-v0.1-Qwen3-1.7B-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Sitio de Voxta: https://voxta.ai/
+- Portal de Voxta: https://portal.voxta.ai/
+- Documentacion de Voxta: https://doc.voxta.ai/docs/server/get-started/install
+- Organizacion de Voxta en GitHub: https://github.com/voxta-ai/

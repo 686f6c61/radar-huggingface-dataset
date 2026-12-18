@@ -2,53 +2,52 @@
 
 ## Resumen
 
-wesjos/Qwen3.8-27B-gpt4o es un ajuste fino (fine-tune) publicado en Hugging Face por el usuario wesjos, derivado del modelo base unsloth/Qwen3.8-27B-unsloth-bnb-4bit, que a su vez es una version cuantizada en 4 bits del Qwen3.8-27B. El modelo se distribuye con licencia Apache 2.0 y esta orientado a tareas de generacion de texto e imagen-texto (pipeline image-text-to-text), con soporte para transformers y text-generation-inference.
+Qwen3.8-27B-gpt4o es un ajuste fino por DPO del modelo Qwen/Qwen3.8-27B, publicado por el usuario wesjos en Hugging Face. Su objetivo no es mejorar las capacidades de conocimiento del modelo base, sino modificar su estilo conversacional para aproximarlo al de GPT-4o: respuestas mas breves, calidas, estructuradas y con menos preambulo, incorporando reacciones emocionales, preguntas de seguimiento y un tono mas cercano.
 
-El repositorio tiene un tamano de 55,6 GB y los metadatos del Hub indican 27.781.427.952 parametros en los pesos completos. El autor declara que el entrenamiento se realizo con Unsloth y la libreria TRL de Hugging Face, lo que sugiere un proceso de fine-tuning eficiente en memoria, probablemente mediante LoRA o QLoRA sobre el modelo cuantizado.
+El modelo conserva la arquitectura multimodal del Qwen3.8-27B original (pipeline image-text-to-text, clase `Qwen3_5ForConditionalGeneration` con torre de vision), con 27.781.427.952 parametros en pesos completos y un repositorio de 55,6 GB en BF16 safetensors distribuidos en 18 shards. El aprendizaje DPO reside en un adaptador LoRA separado (r=16, 233 MB) que debe aplicarse sobre los pesos base; el repositorio principal contiene los pesos completos, no los pesos fusionados.
 
-La relevancia de este modelo es limitada: se trata de un fine-tune comunitario sin descargas ni likes en el momento de la consulta, sin datos publicados de benchmarks ni detalles sobre el dataset de entrenamiento. Su interes principal es como ejemplo de un flujo de trabajo de fine-tuning con Unsloth sobre un modelo Qwen de 27B en 4 bits, mas que como modelo listo para produccion.
+Es relevante porque ejemplifica una tecnica habitual en la comunidad open source: destilar el estilo de un modelo propietario (GPT-4o) sobre un modelo abierto mediante preference optimization, usando el dataset `trentmkelly/gpt-4o-distil`. La licencia es Apache-2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, segun tag `qwen3_5`) |
-| Parametros totales | 27.781.427.952 (metadatos del Hub) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text), clase `Qwen3_5ForConditionalGeneration`; base Qwen3.8-27B con torre de vision |
+| Parametros totales | 27.781.427.952 (27,78 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | El modelo base esta en 4 bits (bnb-4bit); el fine-tune se distribuye en safetensors |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Libreria | transformers |
-| Pipeline | image-text-to-text |
-| Modelo base | unsloth/Qwen3.8-27B-unsloth-bnb-4bit |
-| Tamano del repositorio | 55,6 GB |
+| Tipos de cuantizacion | BF16 (pesos publicados); GGUF disponible para el adaptador LoRA (f16); cuantizaciones GGUF del base Qwen3.8-27B (p. ej. Q4_K_M) referenciadas en la documentacion |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (18 shards, BF16, 55,6 GB) + adaptador LoRA PEFT (r=16, 233 MB) y LoRA en GGUF f16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la familia Qwen3.5, un transformer de 27B parametros segun los metadatos del Hub. El modelo base es una version cuantizada en 4 bits (bnb-4bit) publicada por Unsloth, lo que reduce el requisito de memoria frente a los pesos en precision completa. No se dispone de informacion detallada sobre el numero de capas, dimensiones de atencion, mecanismos de atencion (lineal o estandar) ni si emplea mezcla de expertos.
+El modelo parte de Qwen/Qwen3.8-27B, un transformer multimodal con torre de vision integrada, y aplica sobre el un ajuste por DPO (Direct Preference Optimization) que modifica exclusivamente el comportamiento conversacional. El adaptador LoRA tiene rango r=16 y ocupa 233 MB; segun la model card, el repositorio principal contiene los pesos BF16 completos del base y el adaptador debe cargarse por separado con PEFT (`PeftModel.from_pretrained`). El entrenamiento se realizo sobre el dataset `trentmkelly/gpt-4o-distil`, orientado a destilar el estilo de GPT-4o.
 
-El fine-tune fue entrenado con Unsloth y la libreria TRL, segun declara el autor en la model card. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT. Tampoco se documenta el metodo exacto de ajuste (LoRA, QLoRA o entrenamiento completo). La unica innovacion tecnica mencionada es el uso de Unsloth para acelerar el entrenamiento (el autor afirma "2x faster"), sin mas detalles.
+La innovacion tecnica principal es el metodo de entrega: en lugar de publicar pesos fusionados, el autor separa el aprendizaje DPO en un adaptador LoRA aplicable tanto en Transformers como en llama.cpp (via LoRA GGUF con `llama-server --lora`). La model card afirma que el conocimiento del modelo es identico al de Qwen3.8-27B y que el cambio se limita al estilo: respuestas mas cortas, menos preambulo, reacciones previas a la respuesta, preguntas de seguimiento y mayor calidez. No se detallan hiperparametros de entrenamiento, numero de tokens ni composicion del dataset mas alla de su nombre.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el tag `conversational`.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), lo que sugiere capacidades multimodales de vision.
-- Compatible con endpoints de Hugging Face (`endpoints_compatible`) y con text-generation-inference.
-- Soporte multilingue limitado al ingles (`en`).
-- No se documentan capacidades de tool calling, function calling, agentes, modo de razonamiento (etiquetas think) ni audio.
-- No se documentan capacidades especificas de codigo o matematicas.
+- Generacion de texto conversacional en ingles con estilo GPT-4o: respuestas breves, calidas y estructuradas.
+- Razonamiento y matematicas heredados del modelo base Qwen3.8-27B (la model card indica que el conocimiento se mantiene).
+- Generacion de codigo heredada del base.
+- Entrada de imagenes: el pipeline es image-text-to-text y la clase mantiene la torre de vision, por lo que la entrada multimodal funciona.
+- Estilo conversacional especifico: reacciona antes de responder, formula preguntas de seguimiento, incorpora detalles del contexto del usuario y sigue el tono emocional (incluidos emojis) del interlocutor.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo `language: en`.
+- Modo de pensamiento (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en ingles: el modelo puede usarse en entornos de desarrollo con transformers o TGI para validar flujos de dialogo multi-turno, aunque no hay datos de contexto maximo publicados.
-- Experimentacion con fine-tuning sobre Qwen en 4 bits: sirve como referencia para reproducir un pipeline de ajuste con Unsloth y TRL sobre un modelo de 27B cuantizado.
-- Tareas de descripcion de imagenes (image-to-text): el pipeline declarado permite generar texto a partir de imagenes, util en prototipos de anotacion automatica o generacion de alt-text.
-- Investigacion academica sobre cuantizacion y ajuste fino: el modelo permite estudiar el impacto de un fine-tune sobre una base bnb-4bit sin necesidad de GPUs de gran memoria.
-- Evaluacion comparativa de fine-tunes comunitarios: util como caso de estudio de modelos publicados sin benchmarks ni documentacion de dataset.
-- Integracion en demos de Hugging Face Spaces: al ser compatible con endpoints y TGI, puede desplegarse en demos ligeras con cuantizacion adicional.
-- No se recomienda su uso en produccion sin evaluacion previa, dado que no hay datos de rendimiento ni de calidad del ajuste.
+- Asistentes conversacionales de atencion al cliente: el ajuste DPO produce respuestas breves y empaticas con preguntas de seguimiento, adecuadas para conversaciones multi-turno donde se busca un tono humano y no un preambulo tecnico.
+- Chatbots de acompanamiento o bienestar: el modelo reacciona emocionalmente antes de dar consejo y retoma detalles previos del usuario (la model card muestra ejemplos con fiebre o situaciones cotidianas), lo que encaja en escenarios de conversacion informal.
+- Prototipado de interfaces conversacionales con estilo GPT-4o: permite evaluar en local un comportamiento cercano a GPT-4o sin depender de la API propietaria, usando pesos Apache-2.0.
+- Investigacion sobre distillation y preference optimization: el par repositorio completo + adaptador LoRA (r=16) sirve como caso reproducible de DPO sobre un modelo abierto de 27B con dataset publico.
+- Despliegue en llama.cpp con LoRA: la combinacion de un GGUF Q4_K_M del base y el LoRA GGUF f16 permite servir el modelo en entornos con recursos limitados manteniendo el estilo ajustado.
+- Evaluacion de estilo conversacional en pipelines de investigacion: comparar base Qwen3.8-27B frente a base + adaptador para medir el efecto del DPO en longitud de respuesta, preambulos y seguimiento conversacional.
+- Aplicaciones multimodales ligeras: al conservar la torre de vision, puede recibir imagenes junto con texto, aunque el ajuste DPO se centra en el comportamiento de generacion de texto.
 
 ## Benchmarks y rendimiento
 
@@ -56,35 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base esta en 4 bits (bnb-4bit) con 27,8B parametros; en 4 bits se estima un requisito minimo de aproximadamente 16-20 GB de VRAM para los pesos, mas overhead de activaciones y contexto. No se dispone de mediciones oficiales.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, cabria en GPUs de 24 GB (RTX 3090, RTX 4090) en cuantizacion 4 bits, y en A100/H100 para mayor margen y throughput.
-- Cabe en consumer GPU: probablemente si en RTX 3090/4090 con cuantizacion 4 bits, aunque no esta confirmado por el autor.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), endpoints de Hugging Face. No se menciona soporte explicito de vLLM, llama.cpp u Ollama (el formato es safetensors, no GGUF).
+- VRAM estimada para inferencia en BF16: aproximadamente 55,6 GB solo de pesos, mas overhead de activaciones y KV cache; se recomienda al menos 64-80 GB de VRAM para el modelo completo en BF16.
+- GPU recomendadas para BF16 completo: A100 80 GB, H100 80 GB, o configuraciones multi-GPU (p. ej. 2x RTX 4090 24 GB con sharding).
+- Cuantizacion GGUF: el autor referencia un GGUF Q4_K_M del base Qwen3.8-27B; con cuantizacion de 4 bits el modelo de 27B cabe en torno a 16-18 GB, lo que permite ejecutarlo en una RTX 4090 24 GB o en GPUs consumer de 24 GB.
+- Opciones de despliegue: Transformers + PEFT (base + adaptador LoRA, segun el ejemplo de la model card), llama.cpp / llama-server con `--lora` y LoRA GGUF f16, y cualquier runtime compatible con GGUF del base. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wesjos/Qwen3.8-27B-gpt4o | 27,8B | no disponible | Apache 2.0 | Hugging Face | Fine-tune comunitario sin benchmarks |
-| unsloth/Qwen3.8-27B-unsloth-bnb-4bit | 27,8B | no disponible | Apache 2.0 (segun base) | Hugging Face | Modelo base cuantizado en 4 bits |
-| Qwen3.8-27B (original) | 27B | no disponible | no disponible en la informacion | no disponible | Modelo original de la familia Qwen3.5 |
+| Qwen3.8-27B-gpt4o (este) | 27,78 B | no disponible | DPO sobre Qwen3.8-27B para estilo GPT-4o | Apache-2.0 | Hugging Face, pesos BF16 + LoRA |
+| Qwen/Qwen3.8-27B (base) | 27,78 B | no disponible | Modelo multimodal base sin ajuste de estilo | Apache-2.0 | Hugging Face |
+| wesjos/Qwen3.5-4B-gpt4o | no disponible (variante 4B) | no disponible | Misma receta DPO aplicada a un modelo 4B | no disponible | Hugging Face |
+| GPT-4o (propietario) | no disponible | no disponible | Modelo cerrado de referencia estilistica | propietaria | Solo API |
 
-No se dispone de datos de rendimiento para comparar numericamente con alternativas. La comparativa se limita a parametros, licencia y disponibilidad.
+La comparativa se limita a los modelos referenciados en la informacion proporcionada; no hay datos de benchmarks que permitan comparar rendimiento numerico.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al ser un fine-tune comunitario sin dataset publicado, no se puede evaluar el sesgo introducido.
-- Riesgo de alucinacion: no evaluado; no hay benchmarks ni evaluaciones de calidad.
-- Limitaciones de contexto o idioma: solo se declara ingles (`en`); no se especifica la longitud de contexto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base original Qwen3.8-27B, que no se detalla en la informacion proporcionada.
-- Caveats para produccion: el modelo tiene 0 descargas y 0 likes, no incluye datos de entrenamiento, no hay benchmarks publicados y el pipeline image-text-to-text no esta acompanado de documentacion sobre resolucion de imagen o formato de entrada. No se recomienda su uso en produccion sin una evaluacion exhaustiva.
-- El nombre del modelo ("gpt4o") sugiere una posible destilacion o ajuste con datos de GPT-4o, pero no hay evidencia documentada en la model card; debe tratarse como una suposicion no verificada.
-- El tag `qwen3_5` y el nombre `Qwen3.8-27B` no corresponden a una nomenclatura oficial conocida de Qwen; conviene verificar la procedencia del modelo base.
+- El ajuste DPO modifica el estilo conversacional, no el conocimiento; cualquier error factual del base Qwen3.8-27B persiste, con el riesgo de alucinacion habitual en modelos de este tamano.
+- El modelo esta declarado solo para ingles (`language: en`); el rendimiento en castellano u otros idiomas no esta garantizado.
+- El comportamiento esta en el adaptador LoRA: cargar solo los pesos del repositorio principal sin el adaptador da como resultado el modelo base sin el estilo GPT-4o.
+- La licencia Apache-2.0 se hereda del base, pero la model card advierte de la procedencia de los datos de entrenamiento (`trentmkelly/gpt-4o-distil`), destilados de GPT-4o; conviene revisar implicaciones de uso comercial de datos derivados de un modelo propietario.
+- El ajuste puede inducir respuestas demasiado informales o excesivamente emotivas en contextos profesionales donde se espera un tono neutro.
+- No hay benchmarks publicados que cuantifiquen la mejora de estilo ni posibles regresiones en tareas de razonamiento o codigo.
+- El repositorio ocupa 55,6 GB en BF16; el despliegue en hardware consumer exige cuantizacion GGUF del base.
+- La fecha de creacion del repositorio (2026-12-15) y el nombre Qwen3.8-27B no permiten verificar en la informacion disponible la existencia de documentacion adicional del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wesjos/Qwen3.8-27B-gpt4o
-- Modelo base: https://huggingface.co/unsloth/Qwen3.8-27B-unsloth-bnb-4bit
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL de Hugging Face: no se proporciona enlace en la informacion disponible.
+- Repositorio principal: https://huggingface.co/wesjos/Qwen3.8-27B-gpt4o
+- Adaptador LoRA DPO: https://huggingface.co/wesjos/Qwen3.8-27B-gpt4o-LoRA
+- Adaptador LoRA en GGUF: https://huggingface.co/wesjos/Qwen3.8-27B-gpt4o-LoRA-GGUF
+- Variante 4B de la misma receta: https://huggingface.co/wesjos/Qwen3.5-4B-gpt4o
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Dataset de destilacion: https://huggingface.co/datasets/trentmkelly/gpt-4o-distil
+- Demos citadas en la model card: https://huggingface.co/wesjos/Qwen3.8-27B-gpt4o/resolve/main/demo/friend.png y https://huggingface.co/wesjos/Qwen3.8-27B-gpt4o/resolve/main/demo/reasoning.png

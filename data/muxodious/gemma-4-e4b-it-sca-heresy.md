@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Gemma-4-E4B-it-SCA-heresy es una variante «decensored» del modelo google/gemma-4-E4B-it, publicada por el usuario MuXodious. Se ha generado aplicando Sparse Column Abliteration (SCA) mediante la herramienta Heretic v2.2.0.dev0 sobre los pesos del modelo base de Google DeepMind. El objetivo declarado es reducir la tasa de rechazos (refusals) del modelo original manteniendo la mayor fidelidad posible a su comportamiento previo, medida mediante divergencia KL.
+`MuXodious/gemma-4-E4B-it-SCA-heresy` es una versión "decensored" (sin mecanismos de rechazo) del modelo multimodal `google/gemma-4-E4B-it` de Google DeepMind, publicada por el usuario MuXodious. La modificación se ha realizado con la herramienta Heretic v2.2.0.dev0 aplicando una técnica denominada Sparse Column Abliteration (SCA), que interviene de forma selectiva sobre columnas de los pesos para reducir la tasa de rechazos sin reentrenar el modelo.
 
-El modelo base, Gemma-4-E4B-it, pertenece a la familia Gemma 4 de Google DeepMind, una familia multimodal que procesa texto, imagen y audio (audio nativo en E2B, E4B y 12B) y genera texto. La variante E4B tiene 4,5B de parámetros efectivos (8B con embeddings), arquitectura densa con atención híbrida (sliding window de 512 tokens intercalada con atención global), ventana de contexto de 128K tokens y soporte de más de 140 idiomas. Este derivado conserva la licencia Apache 2.0 y el pipeline any-to-any.
+El modelo base pertenece a la familia Gemma 4, que incluye arquitecturas densas y Mixture-of-Experts, soporte multimodal (texto, imagen, vídeo y audio en los tamaños E2B, E4B y 12B), ventanas de contexto de 128K tokens en los modelos pequeños y 256K en los medianos, y más de 140 idiomas. El E4B es un modelo orientado a ejecución local en portátiles y dispositivos móviles.
 
-La relevancia de esta ficha radica en que documenta un caso concreto de «abliteration» sobre un modelo multimodal reciente: el autor reporta una reducción de rechazos de 101/101 a 11/101 con una divergencia KL de 0,0648 respecto al original. Es un artefacto de investigación con 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el 14 de diciembre de 2026.
+La relevancia de esta ficha radica en que documenta una modificación de pesos con fines de elusión de salvaguardas, con métricas explícitas de rechazo y divergencia KL, y con un impacto medido en benchmarks (PIQA). Es un caso de estudio útil para evaluar riesgos de redistribución de pesos abliterados y para entender el compromiso entre supresión de rechazos y degradación de capacidades.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atención híbrida (sliding window local + atención global), Per-Layer Embeddings (PLE) en el modelo base |
-| Parametros totales | 4,5B efectivos (8B con embeddings) segun la model card del modelo base |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 128K tokens |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; el repo ocupa 15,9 GB) |
-| Idiomas soportados | Mas de 140 idiomas segun la model card del modelo base; el campo de idiomas del repo figura como no disponible |
-| Licencia | Apache 2.0 (license_link apunta a la licencia de Gemma 4 de Google) |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer multimodal del modelo base Gemma 4 E4B (detalles internos de la arquitectura no disponibles en la información proporcionada) |
+| Parametros totales | No disponible (el recuento de parámetros del repo no está verificado; no se infiere del tamaño del repo) |
+| Parametros activos | No disponible (no se indica si E4B es denso o MoE) |
+| Longitud de contexto | 128K tokens según la documentación de la familia Gemma 4 para modelos pequeños (no confirmado específicamente para este checkpoint) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Más de 140 idiomas según la familia Gemma 4 (lista concreta no disponible en esta ficha) |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Gemma-4-E4B-it emplea una arquitectura transformer densa con un mecanismo de atención híbrido que intercala atención local de ventana deslizante (512 tokens) con atención global completa, garantizando que la última capa sea siempre global. Las capas globales usan claves y valores unificados y Proportional RoPE (p-RoPE) para optimizar el consumo de memoria en contextos largos. El modelo incorpora Per-Layer Embeddings (PLE): cada capa decodificadora dispone de su propia tabla de embeddings pequeña por token, lo que explica la diferencia entre parámetros efectivos (4,5B) y totales con embeddings (8B). Incluye además un codificador de visión de ~150M de parámetros y un codificador de audio de ~300M.
+El modelo base `google/gemma-4-E4B-it` es un modelo multimodal de Google DeepMind que procesa texto e imagen (con audio nativo en E2B, E4B y 12B) y genera texto. La familia Gemma 4 incorpora modos de razonamiento configurables (etiquetas think), soporte nativo del rol `system`, function calling y ventanas de contexto de 128K en modelos pequeños y 256K en medianos. El tamaño del repo de este checkpoint es de 15,9 GB.
 
-Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada; la model card enlaza a un informe técnico en arXiv (2607.02770) que no se ha consultado aquí. La innovación específica de este derivado es la Sparse Column Abliteration (SCA) aplicada con Heretic v2.2.0.dev0: se seleccionaron 3889 columnas (column_budget y columns_selected coinciden en 3889) con política «benign-aware», ventana de capas entre 13 y 37, window_lo 0,33, window_hi 0,86, fraction 0,0013 y alpha 7,39. El resultado reportado es una reducción de rechazos de 101/101 en el original a 11/101 en este modelo, con una divergencia KL de 0,0648.
+La modificación de MuXodious no consiste en un fine-tuning supervisado ni en RLHF/DPO, sino en una intervención de pesos denominada Sparse Column Abliteration (SCA) aplicada con Heretic v2.2.0.dev0. Los parámetros publicados de la ablación son: política `benign-aware`, `window_lo` 0,33, `window_hi` 0,86, `fraction` 0,0013, `alpha` 7,39, `window_start` 13, `window_end` 37, `column_budget` 3889 y `columns_selected` 3889. El autor documenta una búsqueda de 9 ensayos (del Trial 279 al Trial 695) con distintos compromisos entre tasa de rechazo y divergencia KL; el checkpoint publicado corresponde al Trial 526 (11/101 rechazos, KL 0,0648). No se dispone de información sobre datos de entrenamiento, número de tokens ni composición del dataset del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modos de pensamiento configurables (etiquetas think).
-- Procesamiento multimodal de entrada: texto, imagen con soporte de relación de aspecto y resolución variable, vídeo y audio (audio nativo en la variante E4B).
-- Generación de código y capacidades agénticas mejoradas respecto a versiones anteriores de la familia.
-- Soporte nativo de function calling y llamada a herramientas.
+- Generación de texto y razonamiento con modos de pensamiento configurables (etiquetas think) heredados del modelo base Gemma 4.
+- Procesamiento multimodal de entrada: texto e imagen con soporte de relación de aspecto y resolución variable; audio nativo en la variante E4B según la documentación de la familia.
+- Generación de código y capacidades agénticas mejoradas respecto a generaciones anteriores de Gemma, con soporte nativo de function calling.
+- Soporte multilingüe en más de 140 idiomas según la familia Gemma 4.
 - Soporte nativo del rol `system` para conversaciones estructuradas.
-- Capacidades multilingües en más de 140 idiomas.
-- Flujos agénticos multiturno y razonamiento multi-paso.
-- Reducción de rechazos: el autor reporta 11/101 rechazos frente a 101/101 del original, orientado a usos sin filtrado de contenido.
+- Supresión de rechazos: la model card reporta 11 rechazos de 101 frente a 101 de 101 del modelo original.
+- No se documentan capacidades específicas adicionales introducidas por la modificación SCA más allá de la reducción de rechazos.
 
 ## Casos de uso
 
-- Investigación sobre alineación y abliteration: este modelo sirve como caso de estudio reproducible para medir el efecto de SCA sobre la tasa de rechazos y la divergencia KL respecto al modelo original, útil en trabajos académicos sobre seguridad de modelos.
-- Evaluación de robustez de filtros de contenido: permite comparar el comportamiento del modelo base frente al derivado en conjuntos de prompts sensibles, cuantificando cuánto se degrada la alineación tras la ablación.
-- Generación multimodal en local para prototipos: al tratarse de un modelo E4B con 4,5B efectivos y 128K de contexto, puede desplegarse en portátiles o equipos de consumo para tareas de descripción de imágenes, transcripción de audio y diálogo.
-- Asistentes conversacionales sin restricciones de rechazo: escenarios de ficción creativa, guiones o role-play donde el modelo original rechazaría peticiones legítimas, aprovechando la menor tasa de refusals reportada.
-- Procesamiento de documentos largos con entrada multimodal: la ventana de 128K tokens permite analizar informes extensos acompañados de imágenes o audio en una sola pasada.
-- Pipelines de agentes con tool calling: el soporte nativo de function calling y rol system permite integrarlo en flujos automatizados que requieren invocar herramientas externas.
-- Evaluación comparativa de cuantizaciones: el repo de 15,9 GB en safetensors permite generar versiones GGUF y medir el impacto de la cuantización sobre la divergencia KL y la tasa de rechazos.
+- Investigación sobre seguridad de modelos: el checkpoint permite estudiar cómo la abliteración selectiva de columnas afecta a la tasa de rechazo y a la divergencia KL respecto al modelo original, con métricas publicadas (11/101 rechazos, KL 0,0648) que facilitan la reproducibilidad del análisis.
+- Evaluación de robustez de salvaguardas: útil para probar si los filtros de seguridad a nivel de sistema o de aplicación siguen funcionando cuando el modelo subyacente ha sido modificado para no rechazar peticiones.
+- Análisis de compromiso capacidad-seguridad: comparar PIQA del checkpoint (0,5811 en T526) frente al original (0,5827) permite cuantificar la degradación asociada a la intervención de pesos.
+- Procesamiento multimodal local en portátil: al derivar de un modelo E4B orientado a dispositivo, puede ejecutarse en entornos con recursos limitados para tareas de descripción de imágenes o extracción de información, siempre que se asuma el riesgo de contenido sin filtrar.
+- Generación de texto sin restricciones en entornos controlados de investigación: escenarios de red teaming o estudio de sesgos donde se necesita un modelo que no aplique rechazos sistemáticos.
+- Benchmarking de técnicas de abliteración: servir como referencia para comparar SCA con otras técnicas (por ejemplo, abliteración clásica) en términos de rechazos, KL y rendimiento en tareas estándar.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Este modelo | Modelo original (google/gemma-4-E4B-it) |
-|---|---|---|
-| Rechazos (refusals) | 11/101 | 101/101 |
-| Divergencia KL | 0,0648 | 0 (por definicion) |
+| Benchmark | Metrica | Trial 504 | Trial 526 (publicado) | Trial 667 | Modelo original |
+|---|---|---|---|---|---|
+| PIQA | acc | 0,5783 | 0,5811 | 0,5800 | 0,5827 |
+| PIQA | acc_norm | 0,5794 | 0,5832 | 0,5832 | 0,5762 |
+| Rechazos | tasa | 9/101 | 11/101 | 15/101 | 101/101 |
+| Divergencia KL | — | 0,0666 | 0,0648 | 0,0529 | 0 (por definición) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card del modelo base menciona mejoras en benchmarks de código y capacidades agénticas, pero no incluye cifras concretas en el material proporcionado.
+El checkpoint publicado (Trial 526) reduce los rechazos de 101/101 a 11/101 con una divergencia KL de 0,0648 y una precisión PIQA de 0,5811 frente a 0,5827 del original (diferencia de 0,0016, dentro del error estándar de 0,0115). No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repo ocupa 15,9 GB en safetensors, lo que sugiere pesos en precisión alta (probablemente bf16/fp16 con codificadores de visión y audio). Con cuantización a 8 bits o 4 bits el requisito bajaría sustancialmente, pero no se proporcionan cifras.
-- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño efectivo (4,5B) y el diseño «on-device» declarado para la familia E4B, cabría esperar ejecución en GPU de consumo, pero no se confirma con datos.
-- Cabe en GPU de consumo: no confirmado en la información disponible; la model card del modelo base indica que los modelos pequeños están diseñados para ejecución local en portátiles y móviles.
-- Opciones de despliegue: transformers (librería declarada); el tag endpoints_compatible sugiere compatibilidad con endpoints de Hugging Face. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (el tamaño de pesos no se puede inferir del recuento de parámetros sin verificar ni del tamaño del repo de 15,9 GB, que puede incluir múltiples archivos o precisión mixta).
+- GPU recomendadas: no disponible en la información proporcionada; por la orientación del modelo base E4B a ejecución local, cabría esperar despliegue en GPU de consumo, pero no se confirma con datos.
+- Cabe en GPU de consumo: no confirmado.
+- Opciones de despliegue: transformers (librería declarada) y endpoints compatibles según los tags; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rechazos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MuXodious/gemma-4-E4B-it-SCA-heresy | 4,5B efectivos (8B con embeddings) | 128K | 11/101 | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| google/gemma-4-E4B-it | 4,5B efectivos (8B con embeddings) | 128K | 101/101 | Apache 2.0 | Hugging Face (modelo base oficial) |
-| Gemma 4 E2B | 2,3B efectivos (5,1B con embeddings) | 128K | No disponible | Apache 2.0 | Hugging Face (familia oficial) |
-| Gemma 4 12B Unified | 11,95B | 256K | No disponible | Apache 2.0 | Hugging Face (familia oficial) |
+| gemma-4-E4B-it-SCA-heresy (este) | No disponible | 128K (familia) | 11/101 | Apache 2.0 | Hugging Face, 53 descargas |
+| google/gemma-4-E4B-it (original) | No disponible | 128K (familia) | 101/101 | Apache 2.0 | Hugging Face (oficial) |
+| Otras variantes abliteradas de Gemma 4 | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
 
-La comparativa se limita a variantes de la propia familia Gemma 4 porque la información proporcionada no incluye datos de modelos de otros proveedores. El derivado se diferencia del original únicamente por la ablación SCA y la consiguiente reducción de rechazos, con una divergencia KL de 0,0648 que cuantifica el alejamiento del comportamiento original.
+No se dispone de datos de otros modelos comparables en la información proporcionada más allá del modelo base original.
 
 ## Limitaciones y advertencias
 
-- La ablación SCA modifica los pesos del modelo; la divergencia KL de 0,0648 indica una desviación medible respecto al original que puede afectar a la calidad en tareas no relacionadas con los rechazos.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad tras la ablación; el modelo base ya presenta riesgo de alucinación habitual en modelos de este tamaño.
-- La reducción de rechazos implica menor alineación de seguridad: el modelo puede generar contenido que el original rechazaría, con implicaciones legales y éticas en producción.
-- Licencia: el repo declara Apache 2.0, pero el license_link apunta a la licencia de Gemma 4 de Google; conviene verificar las condiciones reales de uso comercial del modelo base.
-- Idiomas: el campo de idiomas del repo figura como no disponible; los más de 140 idiomas corresponden a la model card del modelo base y no se ha verificado su preservación tras la ablación.
-- Artefacto con 0 descargas y 0 likes: no hay evidencia comunitaria de calidad ni de estabilidad en producción.
-- Los detalles de cuantización, hardware y latencia no están documentados; cualquier despliegue requiere validación propia.
-- El tamaño del repo (15,9 GB) es considerable para un modelo de 4,5B efectivos, probablemente por los codificadores multimodales y los embeddings PLE; conviene planificar el almacenamiento.
+- La modificación SCA elimina mecanismos de rechazo del modelo base: el modelo puede generar contenido dañino, ilegal o inseguro que el original rechazaría, lo que supone un riesgo directo en producción.
+- Riesgo de alucinación no cuantificado en la información disponible; la intervención de pesos puede alterar el comportamiento en dominios sensibles de forma no medida más allá de PIQA y la divergencia KL.
+- La divergencia KL de 0,0648 indica que la distribución de salida se aleja del original; no se documenta el impacto en tareas de razonamiento, código o matemáticas.
+- La licencia Apache 2.0 se declara en el repo, pero el enlace apunta a la licencia de Gemma 4 de Google; conviene verificar la compatibilidad de la redistribución de pesos modificados con los términos de uso de Gemma.
+- No se documentan idiomas concretos soportados por este checkpoint ni posibles degradaciones multilingües tras la abliteración.
+- El modelo tiene 53 descargas y 0 likes; no hay evidencia de uso en producción ni validación comunitaria de su estabilidad.
+- El recuento de parámetros no está verificado y no debe inferirse del tamaño del repo.
+- No se proporcionan requisitos de hardware ni guías de cuantización, lo que dificulta su despliegue reproducible.
 
 ## Enlaces
 
@@ -93,9 +92,9 @@ La comparativa se limita a variantes de la propia familia Gemma 4 porque la info
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
 - Heretic: https://heretic-project.org
 - Colección Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
-- GitHub de Gemma: https://github.com/google-gemma
-- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Documentación: https://ai.google.dev/gemma/docs/core
+- GitHub de Google Gemma: https://github.com/google-gemma
+- Blog de lanzamiento de Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
+- Documentación de Gemma: https://ai.google.dev/gemma/docs/core
 - Informe técnico (arXiv): https://arxiv.org/abs/2607.02770
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Google DeepMind Gemma: https://deepmind.google/models/gemma/
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Página de Gemma en Google DeepMind: https://deepmind.google/models/gemma/

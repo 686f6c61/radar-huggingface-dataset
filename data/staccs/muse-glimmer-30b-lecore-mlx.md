@@ -2,103 +2,109 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-lecore-mlx es una cuantización de 3 bits en formato MLX del modelo base meta-models/Muse-Glimmer-30B, publicada por el usuario staccs. El modelo base pertenece a la familia MuseGlimmerForConditionalGeneration (model_type: muse_glimmer) y está orientado a generación de texto conversacional. Esta variante concreta aplica una mezcla de cuantización por capas ("leCore Unicron mix") que asigna 4 bits a las matrices lineales del decodificador, 4 bits a los embeddings y 6 bits al lm_head, con grupo de 64, buscando un compromiso entre tamaño en disco y fidelidad respecto al modelo en bf16.
+`staccs/Muse-Glimmer-30B-lecore-mlx` es una cuantizacion de 3 bits en formato MLX del modelo base `meta-models/Muse-Glimmer-30B`, publicada por el usuario `staccs` bajo licencia Apache 2.0. No es un modelo nuevo: es un checkpoint derivado (un "open bake" segun la propia model card) que redistribuye los pesos del modelo original con una mezcla de precisiones por capa elegida de forma automatica para minimizar la perdida de calidad por byte ahorrado. El repositorio ocupa 19,1 GB y los pesos cuantizados suman 14,91 GiB repartidos en tres ficheros safetensors.
 
-El resultado son unos 27.854 millones de parámetros reales (27,85 B) empaquetados en aproximadamente 16,01 GB de pesos safetensors repartidos en tres ficheros. El modelo está pensado para ejecutarse con mlx-lm sobre Apple Silicon, y la model card indica que cabe en máquinas de 24 GB, 36 GB y en un Strix Halo de 128 GB. La licencia es Apache 2.0.
+El modelo esta pensado para ejecutarse en Apple Silicon mediante `mlx-lm`. La model card reporta mediciones de perplejidad y benchmarks propios (MMLU, GSM8K) sobre los pesos publicados, asi como una comparativa frente a una cuantizacion estandar de 3 bits con grupo 64. El autor advierte explicitamente de que las afirmaciones de la tarjeta anterior sobre circuitos embebidos, SHA-256, QWork/1 o Leanify/1 se retiran para este commit y que la puerta de validacion (`Gate`) tiene la mayoria de filas en estado pendiente o fallido.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de cuantización mixta guiada por daño medido (KL entre fp16 y cuantizado) que obtiene perplejidades notablemente mejores que una cuantización MLX 3-bit estándar; por otro, la propia model card es explícita sobre el estado incompleto de verificación del artefacto (sección "Gate"), con varias filas en estado pendiente o fallido, lo que conviene tener en cuenta antes de usarlo en producción.
+La relevancia practica es limitada pero concreta: permite ejecutar un modelo de 30.000 millones de parametros en equipos con 24 GB o 36 GB de memoria unificada, a costa de una degradacion medible pero acotada en perplejidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia MuseGlimmerForConditionalGeneration, model_type: muse_glimmer); detalles internos de atención no disponibles |
-| Parametros totales | 27.854.780.928 (27,85 B) |
+| Arquitectura | Transformer decoder-only (clase `MuseGlimmerForConditionalGeneration` segun la model card); detalles internos no disponibles |
+| Parametros totales | 30B nominales segun el nombre del modelo base; recuento sin verificar |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX affine 3-bit/4-bit/6-bit mixta ("leCore Unicron mix"): lineales 4-bit, embeddings 4-bit, lm_head 6-bit, group size 64; bpw efectivo 4,597 |
-| Idiomas soportados | en (inglés) según la model card |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), 3 ficheros de ~5,3 GB cada uno |
+| Longitud de contexto | no disponible (el ejemplo de uso emplea `--max-kv-size 8192`) |
+| Tipos de cuantizacion | MLX affine 3-bit y 4-bit, grupo 64; histograma de tensores lineales: 416 tensores a 4 bits, 0 a 2, 3, 8 o 16 bits; embeddings 4-bit; `lm_head` 6-bit |
+| Idiomas soportados | ingles (`en` en los tags de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), tres ficheros de ~5,3 GB cada uno |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de la familia MuseGlimmerForConditionalGeneration. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se especifican innovaciones de arquitectura como atención lineal, decodificación especulativa o mecanismos híbridos SSM; esos datos figuran como no disponibles.
+El repositorio no entrena ningun modelo: cuantiza el checkpoint `meta-models/Muse-Glimmer-30B`. La arquitectura corresponde a un transformer decoder-only identificado en la model card como `MuseGlimmerForConditionalGeneration`, pero no se publican capas, dimensiones, numero de cabezas ni datos de preentrenamiento del modelo base. Tampoco se documenta si el modelo original paso por RLHF, DPO u otro tipo de ajuste.
 
-Lo que sí está documentado es el proceso de cuantización. Cada tensor lineal del decodificador se cuantizó de forma aislada (MLX affine, grupo 64 durante la medición) a 2, 3 y 4 bits, y el daño se midió como divergencia KL entre la distribución fp16 y la cuantizada sobre una mezcla de calibración: 3066 tokens de WikiText-2 de entrenamiento, 1022 tokens de código Python y una sonda estructurada de leCore (prosa, código, SQL, markdown). La asignación de bits fue voraz: se parte de 4 bits en todo y se aplica repetidamente la degradación con menor daño medido por byte ahorrado hasta encajar en el presupuesto de tamaño. El histograma final de tensores lineales es {'2': 0, '3': 0, '4': 416, '8': 0, '16': 0}, es decir, todos los lineales quedaron a 4 bits, con embeddings a 4 bits y lm_head a 6 bits. La conversión se hizo con mlx_lm.convert y un quant_predicate por capa.
+La innovacion tecnica del repositorio es el procedimiento de asignacion de bits. Cada tensor lineal del decoder se cuantizo por separado (MLX affine, grupo 64 durante la medicion) a 2, 3 y 4 bits, y el dano se midio como divergencia KL entre la distribucion fp16 y la cuantizada sobre una mezcla de calibracion de 3066 tokens de WikiText-2 de entrenamiento, 1022 tokens de codigo Python y una sonda estructurada con prosa, codigo, SQL y Markdown. Despues se asignaron bits de forma voraz: partir de 4 bits en todo y aplicar repetidamente la degradacion con menor dano por byte ahorrado hasta encajar en el presupuesto de tamano. La conversion final se hizo con `mlx_lm.convert` y un `quant_predicate` por capa. El resultado es una mezcla heterogenea con embeddings a 4 bits y `lm_head` a 6 bits, con un coste medio de 4,597 bits por peso.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, según la pipeline_tag y el idioma declarado.
-- Plantilla de chat incluida (chat_template.jinja), apta para diálogo multi-turno.
-- Cuantización mixta que preserva mejor la distribución de siguiente token que un 3-bit estándar, según las mediciones de perplejidad de la model card.
-- Ejecución nativa en Apple Silicon mediante mlx-lm.
-- Soporte de tool calling, function calling y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (solo se declara inglés).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional en ingles, con plantilla de chat incluida (`chat_template.jinja`).
+- Razonamiento y conocimiento general evaluados con MMLU 5-shot en subconjunto.
+- Razonamiento matematico evaluado con GSM8K 5-shot en subconjunto.
+- Generacion de codigo Python, con perplejidad medida sobre un slice distinto de codigo fuente.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documenta modo de pensamiento, vision, audio ni otras modalidades.
+- Capacidad multilingue no documentada: los tags solo declaran ingles.
 
 ## Casos de uso
 
-- Prototipado local en Mac: cargar el modelo con mlx-lm para experimentar con generación de texto en un portátil de 24 GB o 36 GB, aprovechando que los pesos ocupan unos 16 GB y caben en memoria unificada.
-- Evaluación de técnicas de cuantización: usar este checkpoint como referencia práctica para comparar la mezcla leCore frente a un 3-bit affine estándar, ya que la model card publica perplejidades de ambos sobre los mismos conjuntos de validación.
-- Generación de código asistida en local: la mezcla de calibración incluye tokens de código Python y la perplejidad en código medida (3,4615 frente a 3,2983 en bf16) sugiere un uso razonable para autocompletado o explicación de fragmentos, siempre validando la salida.
-- Chat conversacional de un solo idioma: con la plantilla de chat incluida se puede montar un asistente en inglés para tareas de redacción, resumen o preguntas-respuestas sobre documentos cortos.
-- Investigación sobre fidelidad de cuantización: reproducir el protocolo de medición de KL y perplejidad descrito en la model card para estudiar cómo se degrada un modelo de ~28 B al bajar a 4,6 bits por peso.
-- Docencia y divulgación: demostrar en un equipo de sobremesa Apple cómo se ejecuta un modelo de decenas de miles de millones de parámetros cuantizado, sin GPU dedicada.
+- Inferencia local en Mac con memoria unificada: el checkpoint ocupa 15,01 GiB en disco y el autor indica que funciona en equipos de 24 GB, 36 GB y 128 GB Strix Halo; es adecuado para prototipado y uso personal en Apple Silicon con `mlx-lm`.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio publica perplejidad de WikiText-2 y de codigo Python frente a una cuantizacion estandar de 3 bits, lo que permite usarlo como referencia para medir el coste real de mezclas de bits por capa.
+- Experimentos de investigacion sobre asignacion de precision por capa: el metodo de seleccion voraz con KL por byte ahorrado es reproducible y sirve como linea base para probar otras heuristicas.
+- Generacion de codigo asistida en local: la perplejidad de codigo Python (3,4615 frente a 3,2983 en bf16) sugiere una degradacion moderada, adecuada para autocompletado o generacion de scripts en entornos sin GPU dedicada.
+- Razonamiento matematico de uso general: el 96,0% en GSM8K 5-shot sobre 100 problemas permite usarlo para problemas aritmeticos de nivel escolar en un portatil Apple.
+- Pruebas de integracion de `mlx-lm`: el ejemplo de la model card (`mlx_lm.generate --model ... --max-tokens 256 --max-kv-size 8192`) sirve como caso de prueba de pipelines de inferencia en MLX.
+- Ajuste de limites de memoria en macOS: el repositorio documenta que en un Mac de 36 GB puede ser necesario subir `iogpu.wired_limit_mb` a 30000, lo que lo convierte en un caso practico de configuracion de memoria unificada.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card y se obtuvieron con lm-eval-harness 0.4.9 sobre los pesos publicados, de-cuantizados a bf16 en GPU. MMLU se evaluó en 5-shot sobre las primeras 10 preguntas de cada una de las 57 materias; GSM8K en 5-shot sobre los primeros 100 problemas de test (greedy, 320 tokens nuevos, sin plantilla de chat). Son subconjuntos, con un ruido de muestreo estimado de ±2 a 4 puntos.
+Perplejidad sobre pesos publicados (secuencia 512, tensores MLX desquantizados y ejecutados en bf16 sobre GPU):
+
+| Modelo | Tamano (GB, pesos) | bpw | WikiText-2 ppl (32704 tok) | Python-code ppl (8176 tok) |
+|---|---:|---:|---:|---:|
+| Referencia bf16 | no disponible | 16 | 8,2001 | 3,2983 |
+| Este repo (mezcla leCore) | 16,01 | 4,597 | 8,4699 | 3,4615 |
+| MLX 3-bit estandar, grupo 64 | 12,19 | 3,500 | 9,8255 | 4,1635 |
+
+Benchmarks con `lm-eval-harness` 0.4.9 sobre los pesos publicados desquantizados a bf16:
 
 | Modelo | MMLU (5-shot) | GSM8K strict | GSM8K flexible |
-|---|---|---|---|
-| leCore mix (este repo) | 81,8 % | 96,0 % | 96,0 % |
-| 3-bit affine estándar, grupo 64 (simulado) | 78,6 % | 90,0 % | 90,0 % |
+|---|---:|---:|---:|
+| Mezcla leCore (este repo) | 81,8% | 96,0% | 96,0% |
+| 3-bit affine estandar, grupo 64 (simulado) | 78,6% | 90,0% | 90,0% |
 
-Perplejidad sobre pesos retenidos (WikiText-2 test, 32704 tokens; código Python, 8176 tokens; secuencia 512):
-
-| Modelo | Tamaño (GB, pesos) | bpw | WikiText-2 ppl | Python-code ppl |
-|---|---|---|---|---|
-| Referencia bf16 | – | 16 | 8,2001 | 3,2983 |
-| Este repo (leCore Unicron mix) | 16,01 | 4,597 | 8,4699 | 3,4615 |
-| MLX 3-bit estándar, grupo 64 | 12,19 | 3,500 | 9,8255 | 4,1635 |
-
-No se han publicado resultados de benchmarks de tareas downstream adicionales en la información disponible.
+Advertencias del autor: MMLU se calculo sobre las primeras 10 preguntas de cada una de las 57 asignaturas y GSM8K sobre los primeros 100 problemas de test, por lo que el ruido de muestreo es de aproximadamente ±2 a ±4 puntos. No se ejecutaron benchmarks de tareas downstream.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: los pesos ocupan unos 16,01 GB (14,91 GiB de pesos más overhead). En la tabla de la model card se indica compatibilidad con equipos de 24 GB, 36 GB y un Strix Halo de 128 GB.
-- GPU recomendadas: el formato es MLX, por lo que el destino natural es Apple Silicon (M-series). En un Mac de 36 GB puede ser necesario elevar el límite de memoria cableada de la GPU, por ejemplo con `sudo sysctl iogpu.wired_limit_mb=30000`.
-- GPU de consumidor NVIDIA: no hay soporte documentado en esta información. La model card menciona TensorFold (ROCm, MLX, MPS) como trabajo en curso con PRs abiertos, pero afirma que todavía no se ha generado ningún token desde ningún checkpoint con esos cargadores.
-- Despliegue: mlx-lm es la vía documentada (`mlx_lm.generate --model staccs/Muse-Glimmer-30B-lecore-mlx --prompt "Hello" --max-tokens 256 --max-kv-size 8192`). vLLM, llama.cpp, Ollama o TGI no están mencionados.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM equivalente: 15,01 GiB totales para los pesos en 3-bit (14,91 GiB de pesos mas metadatos); el autor confirma que cabe en 24 GB, 36 GB y 128 GB Strix Halo.
+- GPU recomendadas: Apple Silicon con memoria unificada; no se documenta soporte en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, en Mac con 24 GB o mas de memoria unificada. En un Mac de 36 GB puede requerirse `sudo sysctl iogpu.wired_limit_mb=30000`.
+- Opciones de despliegue: `mlx-lm` en Apple Silicon. TensorFold (ROCm, MLX, MPS) esta en PRs abiertos (#4, #5, #6) y, segun la model card, todavia no se ha generado ningun token desde esos checkpoints. No se menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad (MMLU 5-shot) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este repo (Muse-Glimmer-30B-lecore-mlx) | 27,85 B | no disponible | MLX mixta 4/6 bits, 16,01 GB | apache-2.0 | Hugging Face, ejecutable con mlx-lm |
-| meta-models/Muse-Glimmer-30B (base) | ~30 B nominales (27,85 B reales) | no disponible | bf16 | apache-2.0 (según este repo) | Hugging Face |
-| MLX 3-bit affine estándar del mismo base | 27,85 B | no disponible | 3 bits, grupo 64, 12,19 GB | apache-2.0 | Referencia de comparación en la model card |
+| Este repo (Muse-Glimmer-30B leCore MLX 3-bit) | 30B nominales | no disponible | 81,8% | Apache 2.0 | Hugging Face, formato MLX |
+| MLX 3-bit estandar grupo 64 (simulado) | 30B nominales | no disponible | 78,6% | Apache 2.0 | derivado del mismo base |
+| `meta-models/Muse-Glimmer-30B` (bf16) | 30B nominales | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+No se dispone de datos de otros modelos comparables de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card dedica una sección "Gate" al estado de verificación del artefacto: la carga con el cargador estándar figura como pendiente, la identidad respecto al checkpoint base como pendiente, la comprobación de que el forward lee el circuito como fallida, y las trazas SHA-256, Leanify y de invariantes de nodo como pendientes. Solo la fila "card" está en verde.
-- La propia model card retira afirmaciones de versiones anteriores de la tarjeta (circuitos generados, hashes SHA-256, QWork/1, Leanify/1) para este commit, y advierte de que "una tarjeta no hace un bake; el forward pass sí".
-- Existe un fichero `model-qwencoin-circuits.safetensors` que ningún manifiesto cubre, según la propia model card.
-- El idioma declarado es únicamente inglés; el rendimiento en castellano u otras lenguas no está documentado.
-- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el riesgo habitual de los modelos generativos.
-- Sesgos conocidos: no documentados.
-- La cuantización introduce degradación medible: la perplejidad en WikiText-2 sube de 8,2001 (bf16) a 8,4699, y en código Python de 3,2983 a 3,4615. Los benchmarks son subconjuntos con ruido de ±2 a 4 puntos, según el autor.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base antes de desplegar en producción.
-- El soporte fuera de Apple Silicon es, a fecha de la model card, inexistente en la práctica: los cargadores para ROCm/MPS están en PRs abiertos y no se ha generado ningún token con ellos.
+- La model card retira explicitamente las afirmaciones de la tarjeta anterior sobre circuitos embebidos, SHA-256, QWork/1 y Leanify/1; no deben darse por validas.
+- La puerta de validacion (`Gate`) tiene las filas `stock-loader`, `base-identity`, `sha256-trace`, `leanify-trace` y `node-invariant` en estado pendiente, y `forward-reads-circuit` en estado fallido, con el motivo de que el checkpoint preparado no tiene mapa de pesos.
+- Existe un fichero `model-qwencoin-circuits.safetensors` que ningun manifiesto cubre; su proposito no esta documentado.
+- La cuantizacion introduce degradacion medible: la perplejidad en WikiText-2 sube de 8,2001 (bf16) a 8,4699, y en codigo Python de 3,2983 a 3,4615.
+- Los benchmarks publicados usan subconjuntos pequenos (10 preguntas por asignatura en MMLU, 100 problemas en GSM8K), con ruido estimado de ±2 a ±4 puntos.
+- Solo se declara soporte de ingles; el comportamiento en otros idiomas no esta documentado.
+- El modelo base no publica datos de entrenamiento, sesgos conocidos ni riesgos de alucinacion; no hay informacion al respecto.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre la calidad de los pesos cuantizados.
+- No se ha ejecutado ningun benchmark de tareas downstream; la perplejidad de contexto corto no predice el comportamiento en casos de uso reales.
+- El soporte en ROCm y MPS depende de PRs abiertos y no verificado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/Muse-Glimmer-30B-lecore-mlx
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- PR de TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
-- PR de TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
-- PR de TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4
+- PR de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/5
+- PR de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/6
+- Radio del autor: https://fullstacc.fun
+- Reproductor embebido: https://fullstacc.fun/embed
+- Stream: https://fullstacc.fun/stream

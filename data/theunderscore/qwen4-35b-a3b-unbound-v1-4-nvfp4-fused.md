@@ -2,86 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-v1.4-NVFP4-fused es una cuantizacion NVFP4 (float4) generada con `nvidia-modelopt` 0.48.0 sobre el finetune `nokeepai/Qwen4-35B-A3B-Unbound` (v1.4), un modelo MoE multimodal de la familia Qwen4 con 35.000 millones de parametros totales y 3.000 millones activos por token. El checkpoint reduce el peso de 113,7 GB a 46,9 GB manteniendo en BF16 atencion, embeddings, normas, `lm_head`, MTP y hyper-connections, y comprimiendo los expertos MoE a NVFP4 con grupo de 16 y la tabla n-gram (PLE/Engram) a FP8 E4M3 por tensor.
+Qwen4-35B-A3B-Unbound-v1.4-NVFP4-fused es una cuantización NVFP4 de precisión mixta del finetune nokeepai/Qwen4-35B-A3B-Unbound (revisión v1.4), publicada por el usuario TheUnderscore. El modelo base es un MoE multimodal de la familia Qwen4 con 35B de parámetros totales y 3B activos por token (según la nomenclatura A3B), orientado a tareas image-text-to-text con soporte de razonamiento configurable mediante `reasoning_effort`. La cuantización reduce el checkpoint BF16 de 113,7 GB a 46,9 GB manteniendo en BF16 la atención, embeddings, normas, lm_head y los módulos MTP.
 
-Su relevancia practica es que permite ejecutar un MoE de 35B en GPUs Volta (SM70) de 16 GB mediante el fork 1Cat-vLLM, algo que la version v1.3 no lograba porque el bloque fusionado gate+up no compartia escala global y forzaba el fallback TurboMind. El pipeline declarado es `image-text-to-text`, con soporte de ingles, chino y multilingue, y licencia Apache 2.0 heredada del modelo base.
+La relevancia de este paquete es muy específica: fusiona las proyecciones gate_proj y up_proj de cada experto MoE en un único tensor con una escala global compartida, requisito del kernel "skinny MoE" de ReVolta en SM70 (V100). Sin esa fusión, el runtime cae a TurboMind y consume ~1,45 GiB adicionales por GPU, lo que impide ejecutar el modelo en 2×16 GB. Con la fusión, el presupuesto de KV recupera ~1,18 GiB respecto a las cuantizaciones con escalas independientes.
+
+El modelo está pensado para despliegue en hardware antiguo (V100) mediante ReVolta 0.3.0 con TP=2, contexto de 131.072 tokens y decodificación especulativa MTP. La licencia es Apache-2.0, igual que el finetune del que deriva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (tag `qwen4_moe`) con hyper-connections, MTP y tabla n-gram PLE/Engram |
-| Parametros totales | 42.730.400.403 (metadatos del Hub); el nombre del checkpoint indica 35B-A3B |
-| Parametros activos | 3B (segun el identificador `A3B`) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (float4, grupo 16) en expertos MoE; FP8 E4M3 por tensor en tabla n-gram; BF16 en atencion, embeddings, normas, `lm_head`, MTP y hyper-connections |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe) con MTP y hyper-connections |
+| Parametros totales | 35B (según nomenclatura del ID; recuento no verificado) |
+| Parametros activos | 3B (según nomenclatura A3B; no verificado) |
+| Longitud de contexto | 131.072 tokens (configurado en el comando de ejemplo) |
+| Tipos de cuantizacion | NVFP4 (float4) grupo 16 en expertos MoE; FP8 E4M3 per-tensor en tabla ngram/PLE; BF16 en atención, embeddings, normas, lm_head, MTP y hyper-connections |
 | Idiomas soportados | en, zh, multilingual |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers); repo de 46,9 GB |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors con `hf_quant_config.json` (modelopt 0.48.0, MIXED_PRECISION) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un MoE de la familia Qwen4 con 35B de parametros totales y 3B activos, orientado a tareas de imagen-texto-a-texto. Incluye componentes propios de Qwen4 como hyper-connections, MTP (multi-token prediction) con sus propios expertos y una tabla n-gram (PLE/Engram) de aproximadamente 20 GB dentro del payload. La cuantizacion es data-free y basada en amax, aplicada capa a capa en streaming por CPU (un experto cada vez) con `NVFP4QTensor.quantize` y `FP8QTensor.quantize` de `nvidia-modelopt` 0.48.0.
+El modelo es un transformer MoE multimodal de la familia Qwen4, con expertos en las proyecciones gate_proj, up_proj y down_proj. Incluye una tabla ngram (PLE/Engram) de aproximadamente 20 GB del payload total, módulos MTP (multi-token prediction) para decodificación especulativa y hyper-connections. La cuantización se realizó con `nvidia-modelopt` 0.48.0 mediante cuantizadores tensoriales amax-based y data-free, en streaming por CPU y experto a experto. Los expertos gate_proj y up_proj se cuantizan como un único tensor para compartir escala global (`amax / (6 * 448)`), lo que habilita el kernel skinny MoE de ReVolta en SM70.
 
-La innovacion clave del pack es que el bloque fusionado gate_proj+up_proj comparte una unica escala global, de modo que se cumple la comprobacion "skinny-scale" de SM70 y no se fuerza el fallback TurboMind del MoE. El esquema NVFP4 es byte a byte equivalente al usado por RadixArk/Venus en sus releases de Qwen4-35B-A3B: factor de escala `weights_scaling_factor_2 = amax / (6 * 448)`, `input_scale` fijado a 1.0, expertos MTP en BF16 y tabla n-gram en FP8 E4M3 por tensor. No se han publicado datos de tokens de entrenamiento ni de composicion del dataset para el finetune Unbound v1.4 en la informacion disponible.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el finetune base empleó RLHF o DPO. El finetune del que deriva (nokeepai/Qwen4-35B-A3B-Unbound) incorpora un parámetro `reasoning_effort` con valores `low`, `high` y `off`, lo que sugiere un ajuste con modos de razonamiento diferenciados, aunque no se detalla el método. La cuantización se hizo sobre la revisión v1.4 (commit `51d1db69`); revisiones posteriores requieren recuantizar.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, con modo de razonamiento ("low" thinking recomendado para chat y escritura).
-- Procesamiento de imagen-texto-a-texto (pipeline `image-text-to-text`).
-- Razonamiento y matematicas segun el modelo base Qwen4-35B-A3B.
-- Generacion de codigo (capacidad heredada del base; no hay benchmarks publicados en este checkpoint).
-- Capacidad multilingue: ingles, chino y otros idiomas.
-- Finetune "uncensored"/"unbound": el autor elimina mecanismos de rechazo del modelo base.
-- Compatible con despliegue en vLLM mediante el fork 1Cat-vLLM (build Volta/SM70) y con endpoints compatibles.
+- Generación de texto y razonamiento con esfuerzo configurable (`reasoning_effort`: low, high, off).
+- Procesamiento multimodal image-text-to-text (pipeline declarado).
+- Generación de código y agentes de razonamiento en modo `high`.
+- Roleplay, escritura creativa y chat diario en modo `low` u `off`.
+- Capacidades multilingües (inglés, chino y multilingüe según tags).
+- Decodificación especulativa mediante MTP con `num_speculative_tokens` configurable (3 en el ejemplo).
+- Contexto largo de hasta 131.072 tokens con KV en host.
+- No se documenta soporte explícito de tool calling o function calling en la información disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: conversaciones multi-turno en ingles y chino con un MoE de 35B que activa solo 3B por token, lo que reduce el coste de inferencia frente a un denso de 35B.
-- Generacion de codigo en pipelines de CI/CD: el modelo puede integrarse como asistente de revision y generacion en repositorios, con el modelo base Qwen4 aportando capacidad de codigo.
-- Asistentes multimodales de imagen: el pipeline `image-text-to-text` permite describir imagenes, extraer informacion de capturas o responder preguntas sobre diagramas.
-- Despliegue en hardware Volta de 16 GB: el pack NVFP4-fused esta disenado para 2x16 GB con `tensor_parallel_size=2` y tiering de la tabla n-gram a CPU (`-lzm on` o `-ot per_layer_token_embd=CPU`), habilitando inferencia local en GPUs de gama profesional antigua.
-- Prototipado de agentes y razonamiento multi-paso: el modo thinking y la ventana de contexto permiten cadenas de razonamiento, siempre que se ajuste `max_model_len` al presupuesto de VRAM.
-- Investigacion sobre cuantizacion NVFP4: el script `quantize-nvfp4-qwen4.py` incluido sirve como referencia reproducible para cuantizar MoE Qwen4 con `nvidia-modelopt`.
-- Chat creativo y roleplay: el finetune Unbound y el preset de SillyTavern (min-p 0.05, temperature 0.7, top_p 0.95, top_k 20) estan orientados a este uso.
+- Atención al cliente multi-turno: el modelo puede mantener conversaciones largas con hasta 131.072 tokens de contexto, con KV en host para no agotar VRAM en GPUs de 16 GB.
+- Agentes de código en pipelines CI/CD: el modo `reasoning_effort: high` con temperatura 0.6–1.0 y decodificación especulativa MTP reduce latencia en tareas de razonamiento complejo.
+- Roleplay y escritura creativa: el modo `low` con temperatura 0.6–0.8 y `repetition_penalty` 1.0 está optimizado para este uso según el finetune.
+- Procesamiento de documentos con imagen y texto: el pipeline image-text-to-text permite extraer y razonar sobre contenido visual combinado con texto.
+- Despliegue en hardware legacy: es uno de los pocos paquetes que permite ejecutar un MoE de 35B en 2×V100-16GB con TP=2 mediante ReVolta y el kernel skinny MoE en SM70.
+- Evaluación de cuantizaciones de precisión mixta: útil como referencia para comparar NVFP4 con grupo 16 frente a FP8 o BF16 en calidad y presupuesto de memoria.
+- Asistentes con contexto largo en entornos con RAM abundante: la tabla PLE de ~20 GB se fija en RAM, lo que permite ventanas de 131.072 tokens con KV en host.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa 46,9 GB; la tabla n-gram (PLE) ocupa aproximadamente 20 GB y puede sacarse de VRAM con `-lzm on` (lazy mmap) o `-ot per_layer_token_embd=CPU` (nunca ambas a la vez).
-- Configuracion de referencia del autor: 2x16 GB con `tensor_parallel_size=2`, lo que implica que el modelo cabe en dos GPUs Volta de 16 GB (por ejemplo V100 16GB o Tesla T4 con SM70/SM75).
-- GPU recomendadas: el pack esta optimizado para SM70 (Volta) mediante el fork 1Cat-vLLM; no hay datos de rendimiento en A100, H100 ni RTX 4090 en la informacion disponible.
-- Cabe en consumer GPU: no hay confirmacion para GPUs consumer; el requisito minimo documentado es 2x16 GB.
-- Opciones de despliegue: 1Cat-vLLM (build Volta/SM70) es el runtime probado; el pipeline `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI. No se menciona soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el paquete pesa 46,9 GB en disco; con TP=2 en 2×V100-16GB el comando de ejemplo usa `--gpu-memory-utilization 0.93`, `--cpu-offload-gb 1` y KV en host con `host_store_gib: 28`.
+- GPU recomendadas: V100-16GB en configuración 2× con TP=2 (entorno probado). No se documentan otras configuraciones.
+- Compatibilidad consumer: no se indica; SM70 (V100) es el objetivo declarado y vLLM estándar no carga `modelopt_mixed` en SM70 (capacidad mínima 89).
+- Opciones de despliegue: ReVolta 0.3.0 es el único runtime probado; vLLM estándar (1Cat-vLLM) falla en SM70.
+- Latencia y throughput: no disponibles. El comando de ejemplo limita a `--max-num-seqs 4` y usa decodificación especulativa MTP con 3 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
-|---|---|---|---|---|---|
-| TheUnderscore/Qwen4-35B-A3B-Unbound-v1.4-NVFP4-fused | 42,7B totales / 3B activos | no disponible | NVFP4 + FP8 + BF16 | Apache 2.0 | Fused gate+up, cabe en 2x16 GB SM70 |
-| nokeepai/Qwen4-35B-A3B-Unbound (v1.4) | 35B-A3B | no disponible | BF16 (113,7 GB) | Apache 2.0 | Modelo base sin cuantizar |
-| Qwen/Qwen4-35B-A3B | 35B-A3B | no disponible | BF16 | Apache 2.0 | Modelo original de Qwen |
-| RadixArk/Venus Qwen4-35B-A3B (packs NVFP4) | 35B-A3B | no disponible | NVFP4 | no disponible | Mismo esquema de cuantizacion, numericamente intercambiable |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TheUnderscore/Qwen4-35B-A3B-Unbound-v1.4-NVFP4-fused | 35B totales / 3B activos (no verificado) | 131.072 | Apache-2.0 | Hugging Face, 84 descargas |
+| nokeepai/Qwen4-35B-A3B-Unbound (base BF16) | 35B / 3B (no verificado) | no disponible | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-Unbound-NVFP4 (upstream) | 35B / 3B (no verificado) | no disponible | Apache-2.0 | Hugging Face; escalas gate/up independientes, falla en ReVolta |
+
+No hay datos de benchmarks que permitan comparar rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Al ser un finetune "uncensored", el modelo puede generar contenido que el base rechazaria; requiere filtros y politicas de uso en produccion.
-- La cuantizacion NVFP4 introduce perdida de precision en los expertos MoE; no se han publicado evaluaciones de degradacion frente al BF16.
-- La tabla n-gram de ~20 GB obliga a tiering en CPU en configuraciones de 16 GB, lo que anade latencia y complejidad operativa.
-- Requiere un fork especifico de vLLM (1Cat-vLLM, build Volta/SM70); no es compatible con vLLM upstream sin adaptaciones.
-- El contexto maximo no esta documentado; el ejemplo usa `max_model_len=8192`, pero no confirma el limite real.
-- La model card remite al modelo base para instrucciones de prompting; no hay guia propia completa.
-- El checkpoint tiene 0 descargas y 0 likes en el Hub, sin validacion comunitaria.
-- Licencia Apache 2.0 heredada del base, pero el finetune Unbound puede tener condiciones adicionales no detalladas en la informacion disponible.
+- La cuantización NVFP4 con grupo 16 puede degradar la calidad frente al BF16 original; no se aportan métricas de evaluación.
+- El modelo está marcado como "uncensored", lo que implica ausencia de filtros de seguridad y riesgo de generar contenido inapropiado en producción.
+- Riesgo de alucinación no cuantificado; no hay benchmarks publicados.
+- La tabla PLE (~20 GB) requiere RAM fijada; sin suficiente RAM el despliegue falla.
+- Solo es compatible con ReVolta 0.3.0 en SM70; vLLM estándar no soporta `modelopt_mixed` en esa arquitectura.
+- El paquete cuantiza específicamente la revisión v1.4; revisiones posteriores del finetune requieren recuantizar.
+- La fusión de escalas gate/up es un requisito del kernel de ReVolta; otros runtimes pueden no aprovecharla.
+- El recuento de parámetros del ID no está verificado; no debe inferirse VRAM a partir de él.
+- La licencia Apache-2.0 permite uso comercial, pero el carácter "uncensored" traslada la responsabilidad de moderación al operador.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TheUnderscore/Qwen4-35B-A3B-Unbound-v1.4-NVFP4-fused
 - Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Licencia: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Runtime 1Cat-vLLM: https://github.com/1CatAI/1Cat-vLLM
+- Runtime ReVolta: https://github.com/Leonccaa/ReVolta

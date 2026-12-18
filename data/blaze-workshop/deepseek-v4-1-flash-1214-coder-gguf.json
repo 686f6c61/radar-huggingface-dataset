@@ -5,7 +5,7 @@
   "author": "Blaze-Workshop",
   "url": "https://huggingface.co/Blaze-Workshop/DeepSeek-V4.1-Flash-1214-Coder-GGUF",
   "created_at": "2026-12-15T02:33:02.000Z",
-  "updated_at": "2026-12-16T20:03:25.000Z",
+  "updated_at": "2026-12-17T15:18:08.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 4,
-  "downloads_30d": 957,
+  "downloads_30d": 2679,
   "trending_score": 0,
   "parameters": 567274486384,
   "parameters_human": "567.27B",

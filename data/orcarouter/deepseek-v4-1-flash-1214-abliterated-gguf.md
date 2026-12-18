@@ -2,46 +2,50 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-abliterated-GGUF es una cuantizacion en formato GGUF, publicada por el usuario orcarouter, del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214. Se trata de una variante "abliterated", es decir, una version en la que se ha aplicado una tecnica de edicion de pesos orientada a eliminar los mecanismos de rechazo del modelo para producir una variante sin censura, etiquetada por el autor como orientada a "ai-red-team". El modelo base es un Mixture of Experts (MoE) de aproximadamente 748.500 millones de parametros totales, con capacidad de razonamiento, function calling y generacion de texto en ingles y chino.
+DeepSeek-V4.1-Flash-1214-abliterated-GGUF es una cuantizacion en formato GGUF de la variante "abliterated" (sin filtros de rechazo) del modelo DeepSeek-V4.1-Flash-1214, publicada por el usuario orcarouter. El modelo original lo desarrolla deepseek-ai y emplea una arquitectura MoE (Mixture of Experts) con un total de 748.494.643.824 parametros segun los metadatos del Hub. La version cuantizada esta pensada para ejecucion local con llama.cpp y herramientas compatibles con GGUF.
 
-La relevancia de esta publicacion radica en que ofrece el modelo en cuantizaciones GGUF con precision mixta e imatrix, pensadas para ejecucion local con llama.cpp, y con licencia MIT. No obstante, la informacion disponible es muy limitada: la model card no aporta detalles sobre arquitectura interna, datos de entrenamiento, benchmarks ni configuraciones de cuantizacion especificas, y el repositorio tiene acceso restringido (gated) en Hugging Face.
+La relevancia de esta ficha radica en que combina un modelo de razonamiento y function calling de gran escala con tecnicas de cuantizacion mixta e imatrix, lo que permite desplegarlo en hardware local. La modificacion "abliterated" elimina los mecanismos de rechazo del modelo base, algo orientado a casos de red teaming y evaluacion de seguridad, pero con implicaciones importantes para uso en produccion.
+
+El acceso al repositorio esta restringido (gated) y requiere aceptar las condiciones en Hugging Face. La licencia declarada es MIT, los idiomas soportados son ingles y chino, y el pipeline es text-generation.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts); detalles internos no disponibles |
-| Parametros totales | 748.494.643.824 (~748,5 mil millones) |
+| Arquitectura | MoE (Mixture of Experts), segun tags del repositorio |
+| Parametros totales | 748.494.643.824 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con precision mixta e imatrix; niveles concretos no disponibles |
+| Tipos de cuantizacion | GGUF con cuantizacion mixta (mixed-precision) e imatrix |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (safetensors no disponible en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture of Experts segun los tags del repositorio, con aproximadamente 748,5 mil millones de parametros totales. La etiqueta "engram" sugiere el uso de componentes de memoria o representacion tipo engram, aunque no se dispone de documentacion que describa su funcionamiento. Tampoco hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento.
+El modelo base, DeepSeek-V4.1-Flash-1214, es un modelo de arquitectura MoE segun las etiquetas del repositorio. Los tags mencionan "engram", lo que sugiere el uso de modulos de memoria o representacion asociativa dentro de la arquitectura, aunque no se dispone de documentacion tecnica detallada en la informacion proporcionada. El modelo original ha sido sometido a un proceso de "abliteration" por parte de orcarouter, que consiste en modificar los pesos para eliminar la tendencia al rechazo de solicitudes, una tecnica habitual en la comunidad de red teaming.
 
-La variante publicada incorpora una edicion "abliterated", tecnica que modifica pesos especificos para reducir los comportamientos de rechazo del modelo. La cuantizacion se ha realizado con precision mixta e imatrix, un metodo que usa una matriz de importancia para asignar mayor precision a los pesos mas relevantes, lo que permite reducir el tamano del modelo con menor perdida de calidad. No se han publicado detalles sobre la metodologia exacta de abliteration ni sobre las metricas de degradacion tras la cuantizacion.
+La cuantizacion GGUF emplea precision mixta e imatrix (importance matrix), una tecnica que pondera la cuantizacion segun la importancia de cada capa o tensor, reduciendo la perdida de calidad respecto a cuantizaciones uniformes. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. Tampoco hay informacion sobre innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento (tag "reasoning"); no se especifica si existe un modo de pensamiento explicito ni etiquetas think.
-- Function calling / tool calling, segun los tags del repositorio.
-- Capacidad de ejecucion local mediante llama.cpp.
-- Variante sin censura (abliterated), orientada a red teaming y pruebas de seguridad de IA.
-- No se indica soporte de vision, audio ni otras modalidades.
+- Generacion de texto conversacional (tag "conversational").
+- Razonamiento (tag "reasoning").
+- Function calling / tool calling (tag "function-calling").
+- Capacidades multilingues limitadas a ingles y chino.
+- Ejecucion local mediante llama.cpp (tag "llama.cpp", "local").
+- Uso orientado a red teaming de IA (tag "ai-red-team") gracias a la modificacion abliterated.
+- Compatibilidad con endpoints (tag "endpoints_compatible").
+- No se dispone de informacion sobre soporte de vision, audio, modo thinking explicito ni capacidades de agentes multi-paso mas alla de lo indicado por los tags.
 
 ## Casos de uso
 
-- Red teaming y evaluacion de seguridad: el modelo, al estar abliterated, puede emplearse para generar prompts adversarios y probar las defensas de otros sistemas de IA en entornos controlados, aprovechando que no aplica rechazos por defecto.
-- Investigacion sobre alineamiento y jailbreaks: permite estudiar como se comporta un modelo sin mecanismos de rechazo frente a un modelo alineado, comparando respuestas en tareas sensibles.
-- Ejecucion local de un MoE de gran tamano: gracias al formato GGUF y a llama.cpp, puede desplegarse en infraestructura propia sin depender de APIs externas, aunque el tamano de 748,5 mil millones de parametros exige hardware muy potente.
-- Generacion de texto en ingles y chino: util para aplicaciones bilingues de contenido o prototipado conversacional en esos dos idiomas.
-- Integracion en pipelines con function calling: los tags indican soporte de llamadas a funciones, lo que permitiria conectar el modelo a herramientas en flujos automatizados, siempre que se valide su fiabilidad.
-- Experimentacion con cuantizacion de precision mixta: el repositorio sirve como referencia para evaluar el impacto de imatrix y precision mixta en un modelo MoE de gran escala.
+- Red teaming y evaluacion de seguridad: el modelo abliterated permite probar respuestas sin filtros de rechazo para identificar vulnerabilidades y comportamientos indeseados en sistemas de IA, util en auditorias de seguridad.
+- Generacion de codigo asistida en local: gracias al soporte de function calling y a la ejecucion con llama.cpp, puede integrarse en entornos de desarrollo sin conexion a la nube para autocompletado y generacion de funciones.
+- Prototipado de agentes con herramientas: el tag de function calling permite construir agentes que invocan APIs externas en flujos controlados, aunque la longitud de contexto no esta documentada.
+- Investigacion academica en modelos MoE: su tamano y arquitectura mixta lo hacen adecuado para estudiar el comportamiento de expertos y tecnicas de cuantizacion mixta en entornos reproducibles.
+- Atencion al cliente en ingles y chino: puede gestionar conversaciones multi-turno en esos dos idiomas, aunque la ausencia de datos de contexto limita la planificacion de ventanas largas.
+- Evaluacion comparativa de cuantizaciones: al existir en formato GGUF con imatrix, sirve para medir la degradacion de calidad frente al modelo base en tareas de razonamiento y generacion.
 
 ## Benchmarks y rendimiento
 
@@ -49,32 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma especifica. Con 748,5 mil millones de parametros, incluso en cuantizaciones agresivas de 4 bits se requeririan del orden de 400 GB de VRAM, y el repositorio ocupa 574,5 GB en total.
-- GPU recomendadas: no disponibles; por tamano, el modelo no cabe en GPUs de consumo y requeriria configuraciones multi-GPU de clase servidor (A100, H100 o superiores), aunque no hay datos confirmados.
-- GPU de consumo: no cabe en ninguna GPU consumer individual.
-- Opciones de despliegue: llama.cpp (formato GGUF); no se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma exacta; con 748.494.643.824 parametros totales, la inferencia en precision completa requeriria varios cientos de GB, y las cuantizaciones GGUF reducen el requisito segun el nivel de cuantizacion elegido (el tamano del repo es de 574,5 GB, lo que sugiere multiples archivos de cuantizacion).
+- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano del modelo, se requeririan GPUs de datacenter como A100 o H100 en configuraciones multi-GPU para cuantizaciones altas.
+- Cabe en GPU consumer: no disponible; el volumen de parametros hace improbable su ejecucion completa en una sola GPU consumer, aunque no se confirma.
+- Opciones de despliegue: llama.cpp (tag explicito), y por el formato GGUF, herramientas compatibles como Ollama o servidores GGUF; vLLM y TGI no estan confirmados en la informacion.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente sobre el modelo base ni sobre alternativas comparables en la informacion proporcionada. Como referencia estructural, el modelo comparte categoria (MoE de gran escala en GGUF) con familias como DeepSeek-V3 o Mixtral, pero no hay datos de rendimiento, contexto ni parametros activos para establecer una comparativa rigurosa.
-
 | Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-abliterated-GGUF | ~748,5 mil millones | no disponible | MIT | Gated en Hugging Face |
+| DeepSeek-V4.1-Flash-1214-abliterated-GGUF | 748.494.643.824 | no disponible | MIT | Gated en Hugging Face |
+| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | no disponible |
 | Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion suficiente sobre modelos alternativos de la misma categoria para establecer una comparativa detallada.
 
 ## Limitaciones y advertencias
 
-- La variante abliterated elimina o reduce los mecanismos de rechazo, por lo que puede generar contenido danino, sesgado o inapropiado sin filtros; no es apta para produccion orientada al publico sin salvaguardas adicionales.
-- Riesgo de alucinacion no cuantificado; no hay benchmarks que permitan estimarlo.
-- Solo se declaran ingles y chino; el rendimiento en castellano no esta documentado.
-- El acceso al repositorio esta restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga.
-- No hay informacion sobre la longitud de contexto, los parametros activos ni las cuantizaciones concretas disponibles, lo que dificulta planificar el despliegue.
-- El modelo base y la cuantizacion tienen fechas de creacion muy recientes (diciembre de 2026) y cero descargas, sin validacion comunitaria.
-- La licencia MIT se aplica a la publicacion, pero conviene verificar las condiciones del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 antes de un uso comercial.
+- La modificacion abliterated elimina los filtros de rechazo, lo que incrementa el riesgo de generar contenido danino o inapropiado; no es recomendable para uso en produccion orientado al publico sin capas adicionales de moderacion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay datos de evaluacion que cuantifiquen este riesgo.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
+- Longitud de contexto no disponible, lo que impide planificar aplicaciones que requieran ventanas largas.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la distribucion automatizada.
+- Licencia MIT declarada, pero el modelo base puede tener condiciones adicionales no reflejadas en la informacion proporcionada; conviene verificar antes de uso comercial.
+- El tamano del repositorio (574,5 GB) implica requisitos de almacenamiento y ancho de banda considerables.
+- No se dispone de informacion sobre sesgos conocidos ni sobre el proceso de entrenamiento del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214 (referenciado en metadatos, sin URL directa en la informacion proporcionada)

@@ -2,91 +2,90 @@
 
 ## Resumen
 
-Younicorn/yolo-world-x-ONNX es un repositorio de grafos ONNX derivados del modelo YOLO-World v2 en su variante extra-large (yolov8x-worldv2), un detector de objetos de vocabulario abierto. Lo publica el usuario Younicorn y no es un modelo de lenguaje, sino un modelo de vision por computador exportado a ONNX con varias precisiones (fp32, fp16 e int16) y pesos externos.
+YOLO-World-X ONNX es una exportación a formato ONNX del modelo de detección de objetos de código abierto YOLO-World v2 en su variante extra-large (yolov8x-worldv2), publicada por el usuario Younicorn. El modelo original, desarrollado por Ultralytics y el equipo de YOLO-World, combina un detector YOLOv8 con capacidades de vocabulario abierto (open-vocabulary), lo que permite detectar objetos descritos mediante texto y no solo las clases fijas de COCO. Esta ficha cubre la conversión a ONNX, que reempaqueta los pesos en tres precisiones (fp32, fp16 e int16) para su despliegue en entornos de inferencia diversos.
 
-El repositorio agrupa en un unico lugar todas las precisiones disponibles, con nombres del tipo `onnx/{component}_{precision}.onnx`, de modo que cualquier programa que use ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlas directamente. La relevancia actual reside en que permite desplegar deteccion de objetos de vocabulario abierto en entornos muy diversos (GPU, CPU, WebGPU, WASM, NPU) con un modelo cuantizado de tamano reducido.
+La relevancia de esta publicación radica en que ofrece todos los grafos en un único repositorio con pesos externos, listos para cargarse desde cualquier runtime compatible con ONNX (Python, C++, C#, transformers.js, onnxruntime-web). Incluye métricas de fidelidad y rendimiento medidas en una RTX 4070 Ti con ONNX Runtime 1.29, lo que facilita la evaluación previa al despliegue. El repositorio ocupa 0,5 GB y la licencia es AGPL-3.0, heredada del modelo original.
 
-El modelo base es YOLOv8x-World v2 de Ultralytics, que combina un backbone YOLOv8x con capacidades de deteccion guiada por texto. El repositorio ocupa aproximadamente 0,5 GB e incluye el grafo de referencia en float32 junto con las versiones optimizadas.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | YOLOv8x-World v2 (detector de objetos de vocabulario abierto) exportado a ONNX |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | fp32 (float32), fp16 (float16), int16 (activaciones int16, pesos int8, A16W8) |
-| Idiomas soportados | no disponible |
+| Arquitectura | YOLOv8x con extensión open-vocabulary (YOLO-World v2) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantización | fp32, fp16, int16 (activaciones int16, pesos int8, A16W8) |
+| Idiomas soportados | no disponible (el vocabulario abierto depende del encoder de texto usado, no especificado) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Formato de pesos | ONNX con pesos externos (*.onnx_data) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es YOLOv8x-World v2, un detector de objetos de una etapa basado en la arquitectura YOLOv8 en su variante extra-large, adaptado para deteccion de vocabulario abierto. Este tipo de modelos permite detectar categorias especificadas mediante texto, no solo las clases fijas de COCO. El repositorio no documenta el entrenamiento del modelo base: los datos de entrenamiento, el numero de tokens o imagenes y si hubo tecnicas de ajuste fino no estan disponibles en la informacion proporcionada.
+El modelo subyacente es YOLOv8x-worldv2, un detector de objetos de una etapa basado en la arquitectura YOLOv8 en su escala extra-large, extendido con mecanismos de vocabulario abierto que permiten condicionar la detección a descripciones textuales. La conversión a ONNX mantiene la topología del grafo original y separa los pesos en ficheros externos. Se publican tres precisiones: fp32 (292 MB), fp16 (146 MB) e int16 (74 MB, con activaciones int16 y pesos int8). Según la model card, las variantes que perdían calidad o no aportaban ganancias fueron eliminadas.
 
-La aportacion del repositorio es la exportacion a ONNX en tres precisiones, con pesos externos junto a cada grafo. Segun la model card, las variantes que perdian calidad o no aportaban nada fueron eliminadas. Se mide la fidelidad como similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = identico). La version int16 usa activaciones int16 y pesos int8 (A16W8), pensada para NPU, CPU, WebNN y WASM.
+No se dispone de información sobre el número de parámetros, el dataset de entrenamiento, el número de tokens ni si se aplicaron técnicas de RLHF o DPO, ya que la model card se centra exclusivamente en la exportación ONNX y sus métricas de fidelidad y rendimiento.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes con vocabulario abierto (categorias definidas por texto).
-- Ejecucion en multiples backends mediante ONNX Runtime: Python, C++, C#, transformers.js.
-- Compatibilidad con GPU (CUDA), CPU, WebGPU, WASM, NPU y WebNN segun la precision.
-- Tres niveles de precision intercambiables: fp32 como referencia, fp16 para GPU/CPU/WebGPU/WASM e int16 para NPU/CPU/WebNN/WASM.
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes, al no ser un modelo de lenguaje.
+- Detección de objetos en imágenes con vocabulario abierto: permite especificar clases mediante texto en lugar de limitarse a las clases fijas de COCO.
+- Inferencia en múltiples precisiones (fp32, fp16, int16) con distintos compromisos de tamaño, velocidad y fidelidad.
+- Ejecución en GPU (CUDA), CPU, NPU, WebGPU y WASM mediante ONNX Runtime.
+- Compatibilidad con onnxruntime-web 1.30 o superior para despliegue en navegador.
+- Carga directa desde Python, C++, C#, transformers.js y otros lenguajes con bindings de ONNX Runtime.
+- No se documentan capacidades de generación de texto, razonamiento, tool calling, agentes ni multilingüismo, al tratarse de un modelo de visión.
 
 ## Casos de uso
 
-- Deteccion de objetos en servidor con GPU: la version fp16 alcanza 33,5 imagenes/s en una RTX 4070 Ti con ONNX Runtime 1.29 y CUDA, adecuada para pipelines de analisis de video en tiempo casi real.
-- Despliegue en navegador: la version fp16 es compatible con WebGPU y WASM, lo que permite ejecutar deteccion de objetos en el cliente sin servidor.
-- Inferencia en CPU de bajo coste: la version int16 (74 MB) esta pensada para CPU, NPU y WebNN, util en dispositivos edge o entornos sin GPU.
-- Integracion en aplicaciones .NET o C++: al ser grafos ONNX estandar, se cargan directamente desde C# o C++ con ONNX Runtime sin dependencias de Python.
-- Deteccion de vocabulario abierto en catalogos o inventarios: al ser un modelo YOLO-World, permite especificar categorias por texto para tareas de conteo o localizacion de objetos personalizados.
-- Prototipado rapido con transformers.js: la compatibilidad con transformers.js facilita pruebas en entornos JavaScript sin infraestructura adicional.
+- Detección de objetos en aplicaciones de navegador: los grafos fp16 e int16 pueden ejecutarse con WebGPU o WASM mediante onnxruntime-web 1.30+, permitiendo detección en cliente sin backend.
+- Sistemas de videovigilancia y análisis de imágenes en producción: la variante fp16 ofrece 33,5 imágenes/s en GPU con una fidelidad del 99,51 % respecto al grafo fp32, adecuada para pipelines de tiempo real.
+- Despliegue en dispositivos con NPU: la variante int16 (A16W8) está pensada para NPU, CPU, WebNN y WASM, con 74 MB de tamaño y fidelidad del 97,41 %.
+- Integración en aplicaciones de escritorio en C# o C++: los grafos ONNX con pesos externos se cargan directamente desde cualquier runtime compatible, sin dependencias de Python.
+- Detección con vocabulario abierto en flujos personalizados: al ser YOLO-World, permite adaptar las clases detectadas a dominios específicos mediante descripciones textuales.
+- Prototipado y benchmarking en investigación: la publicación de las tres precisiones con métricas de fidelidad y rendimiento facilita comparar el impacto de la cuantización en un caso real.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en una NVIDIA RTX 4070 Ti (12 GB) e Intel i7-8700K con ONNX Runtime 1.29:
+Datos medidos en una NVIDIA RTX 4070 Ti (12 GB) e Intel i7-8700K con ONNX Runtime 1.29, según la model card:
 
-| Precision | Tamano | Ejecucion | Calidad | Velocidad | Memoria |
+| Precisión | Tamaño | Ejecución | Calidad | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 146 MB | GPU, CPU, WebGPU, WASM | detection coco-val: f1 67,85 %; agreement 99,51 % | 33,5 imagenes/s (GPU) | 505 MB |
-| fp32 | 292 MB | GPU, CPU, WebGPU, WASM | detection coco-val: f1 67,87 % | 31,8 imagenes/s (GPU) | 791 MB |
-| int16 | 74 MB | NPU, CPU, WebNN, WASM | detection coco-val: f1 68,20 %; agreement 97,41 % | no disponible | no disponible |
+| fp32 | 292 MB | GPU, CPU, WebGPU, WASM | COCO-val F1 67,87 % | 31,8 img/s (GPU) | 791 MB |
+| fp16 | 146 MB | GPU, CPU, WebGPU, WASM | COCO-val F1 67,85 %; acuerdo con fp32 99,51 % | 33,5 img/s (GPU) | 505 MB |
+| int16 | 74 MB | NPU, CPU, WebNN, WASM | COCO-val F1 68,20 %; acuerdo con fp32 97,41 % | no medido | no medido |
 
-La fidelidad (agreement) se mide como similitud coseno frente al grafo float32. La memoria corresponde a la carga ligera del proceso; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas.
+La fidelidad se define como la similitud coseno de las salidas respecto al grafo fp32 sobre entradas reales. La memoria indicada corresponde al proceso en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; la memoria de proceso medida es de 505 MB (fp16) y 791 MB (fp32) en carga ligera.
-- GPU recomendadas: el autor midio con una NVIDIA RTX 4070 Ti (12 GB); no se especifican otras GPU.
-- Compatibilidad consumer: si, cabe en GPU consumer como la RTX 4070 Ti citada; las versiones int16 y fp16 tambien estan orientadas a CPU, NPU y WASM.
-- Opciones de despliegue: ONNX Runtime en Python, C++, C#, transformers.js, WebGPU, WASM, WebNN.
-- Latencia y throughput: 33,5 imagenes/s en fp16 y 31,8 imagenes/s en fp32 sobre RTX 4070 Ti; int16 sin medir.
+- VRAM estimada: 791 MB en fp32, 505 MB en fp16 en carga ligera (RTX 4070 Ti, 12 GB); int16 no medido.
+- GPU recomendadas: cualquier GPU con soporte CUDA para fp32/fp16; NPU para int16; WebGPU o WASM para navegador.
+- Cabe en GPU de consumo: sí, con menos de 1 GB de memoria en carga ligera, por lo que funciona en tarjetas de gama media y baja.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), onnxruntime-web 1.30+ (WebGPU/WASM), transformers.js, WebNN.
+- Latencia y throughput: 31,8 img/s en fp32 y 33,5 img/s en fp16 sobre RTX 4070 Ti con ONNX Runtime 1.29; int16 sin medir.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/yolo-world-x-ONNX | no disponible | no aplica | f1 67,85-68,20 % en coco-val | AGPL-3.0 | Hugging Face (ONNX) |
-| yolov8x-worldv2.pt (Ultralytics) | no disponible | no aplica | no disponible | AGPL-3.0 | GitHub Ultralytics |
-| Otras exportaciones ONNX de YOLO-World | no disponible | no aplica | no disponible | no disponible | no disponible |
+| YOLO-World-X ONNX (este) | no disponible | no aplica | COCO-val F1 67,87 % (fp32) | AGPL-3.0 | Hugging Face, ONNX |
+| YOLOv8x-worldv2 (original) | no disponible | no aplica | no disponible en esta ficha | AGPL-3.0 | Ultralytics assets (.pt) |
+| Otros detectores ONNX de vocabulario cerrado | no disponible | no aplica | no disponible | variable | Hugging Face |
 
-No se dispone de datos comparativos adicionales en la informacion proporcionada.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; la model card solo referencia el modelo original del que deriva la conversión.
 
 ## Limitaciones y advertencias
 
-- Licencia AGPL-3.0: impone obligaciones de copyleft; el uso comercial en productos propietarios requiere evaluacion legal.
-- Riesgo de alucinacion o falsos positivos propio de detectores de vocabulario abierto: las categorias definidas por texto pueden producir detecciones erroneas.
-- La fidelidad de int16 (agreement 97,41 %) es inferior a la de fp16 (99,51 %) frente al grafo float32.
-- No se documentan sesgos del modelo base ni composicion de datos de entrenamiento.
-- Los datos de velocidad y memoria corresponden a un hardware concreto (RTX 4070 Ti, i7-8700K, ONNX Runtime 1.29) y pueden variar en otras configuraciones.
-- Repositorio con muy poca adopcion (40 descargas, 0 likes) y sin pipeline declarado; no hay garantia de mantenimiento.
-- No es un modelo de lenguaje: no soporta generacion de texto, tool calling ni agentes.
+- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso comercial en productos distribuidos o servicios en red requiere evaluar el cumplimiento legal.
+- La model card no documenta sesgos, tasas de alucinación ni limitaciones de idioma del vocabulario abierto.
+- Las métricas de velocidad y memoria se midieron en un único hardware (RTX 4070 Ti, i7-8700K); el rendimiento en otras plataformas puede diferir.
+- La variante int16 no tiene mediciones de velocidad ni memoria publicadas.
+- En navegador, el proveedor WebGPU antiguo de onnxruntime-web puede producir salidas incorrectas con algunos grafos fp16; se requiere onnxruntime-web 1.30 o superior importando `onnxruntime-web/webgpu`.
+- El repositorio tiene pocas descargas (80) y ningún like, por lo que no hay validación comunitaria extensa.
+- No se especifica el encoder de texto ni el vocabulario soportado para la detección open-vocabulary.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Younicorn/yolo-world-x-ONNX
-- Modelo base (Ultralytics): https://github.com/ultralytics/assets/releases/latest/download/yolov8x-worldv2.pt
-- Repositorio de assets de Ultralytics: https://github.com/ultralytics/assets
-- Busqueda web sin resultados relevantes adicionales (solo se devolvio la portada de France 24, no relacionada con el modelo).
+- Modelo original (Ultralytics assets): https://github.com/ultralytics/assets/releases/latest/download/yolov8x-worldv2.pt
+- ONNX Runtime: https://onnxruntime.ai/
+- onnxruntime-web: https://www.npmjs.com/package/onnxruntime-web

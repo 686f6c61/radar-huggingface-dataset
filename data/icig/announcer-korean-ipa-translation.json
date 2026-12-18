@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "icig/announcer-korean-ipa-translation",
+  "slug": "icig-announcer-korean-ipa-translation",
+  "author": "icig",
+  "url": "https://huggingface.co/icig/announcer-korean-ipa-translation",
+  "created_at": "2025-05-15T07:41:45.000Z",
+  "updated_at": "2026-12-18T01:29:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "wav2vec2",
+    "automatic-speech-recognition",
+    "speech",
+    "audio",
+    "ctc",
+    "korean",
+    "ipa",
+    "phoneme-recognition",
+    "pronunciation-assessment",
+    "ko",
+    "base_model:facebook/wav2vec2-base",
+    "base_model:finetune:facebook/wav2vec2-base",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 109,
+  "trending_score": 0,
+  "parameters": 94414007,
+  "parameters_human": "94.4M",
+  "storage_bytes": 377681876,
+  "storage_human": "378 MB",
+  "context_length": null,
+  "base_model": "facebook/wav2vec2-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Korean Speech-to-IPA Transcription",
+      "dataset": "AI Hub News Script and Anchor Speech (Validation 10% Test Split)",
+      "metric": "CER (Announcer Speech)",
+      "value": 6.87
+    },
+    {
+      "task": "Korean Speech-to-IPA Transcription",
+      "dataset": "AI Hub Korean Speech (Test Split)",
+      "metric": "CER (General Speech)",
+      "value": 36
+    }
+  ],
+  "sources": []
+}

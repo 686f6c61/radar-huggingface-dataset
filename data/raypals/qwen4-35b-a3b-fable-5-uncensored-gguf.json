@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "RayPals/Qwen4-35B-A3B-Fable-5-Uncensored-GGUF",
+  "slug": "raypals-qwen4-35b-a3b-fable-5-uncensored-gguf",
+  "author": "RayPals",
+  "url": "https://huggingface.co/RayPals/Qwen4-35B-A3B-Fable-5-Uncensored-GGUF",
+  "created_at": "2026-12-18T01:37:23.000Z",
+  "updated_at": "2026-12-18T01:37:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama-cpp",
+    "uncensored",
+    "abliterated",
+    "coding",
+    "moe",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

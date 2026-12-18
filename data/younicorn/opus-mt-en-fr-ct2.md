@@ -2,89 +2,93 @@
 
 ## Resumen
 
-opus-mt-en-fr-CT2 es una conversión a CTranslate2 del modelo de traducción automática Helsinki-NLP/opus-mt-en-fr, publicada por el usuario Younicorn. Se trata de un modelo de traducción neuronal inglés-francés derivado de la familia OPUS-MT de la Universidad de Helsinki, empaquetado en dos carpetas con precisiones distintas (float16 e int8_float16) para su uso con la librería CTranslate2, orientada a inferencia eficiente en CPU y GPU.
+`Younicorn/opus-mt-en-fr-CT2` es una conversion a CTranslate2 del modelo de traduccion automatica `Helsinki-NLP/opus-mt-en-fr`, publicado por el usuario Younicorn. El modelo original pertenece a la familia OPUS-MT de la Universidad de Helsinki, basada en la arquitectura Marian (transformer encoder-decoder) y entrenada para traduccion ingles-frances. Esta version no altera los pesos del modelo base, sino que los convierte y cuantiza para su despliegue eficiente con la libreria CTranslate2.
 
-El modelo resuelve la tarea de traducción automática directa inglés-francés con un tamaño de repositorio de 0,2 GB, lo que lo hace adecuado para despliegues ligeros en entornos con recursos limitados. La conversión a CTranslate2 permite seleccionar el tipo de cómputo en el momento de la carga, ofreciendo flexibilidad entre precisión y velocidad sin necesidad de descargar artefactos adicionales.
+El repositorio incluye dos carpetas con pesos almacenados en distinta precision: `float16/` (154 MB) e `int8_float16/` (80 MB). La innovacion practica es que la precision de computo se selecciona en tiempo de carga, de modo que un mismo artefacto puede ejecutarse en `float16`, `bfloat16`, `int8_float16`, `int8_bfloat16`, `int8_float32`, `int8`, `float32` o `int16` (este ultimo para CPUs Intel). El modelo esta orientado a tareas de traduccion de texto en el pipeline `translation` y se distribuye bajo licencia Apache 2.0.
 
-Es relevante porque demuestra el flujo habitual de optimización de modelos OPUS-MT para producción: conversión a un runtime especializado, cuantización a int8 y publicación de métricas de calidad (chrF) y rendimiento medidas en hardware consumer (RTX 4070 Ti). El modelo se distribuye bajo licencia Apache 2.0.
+Es relevante para desarrolladores que necesitan un motor de traduccion EN-FR ligero, desplegable en GPU consumer o CPU, con un equilibrio medido entre calidad (chrF 62,13 en float16 y 61,94 en int8_float16 sobre el conjunto de evaluacion wmt-en-fr) y velocidad (118 y 104 frases por segundo en una RTX 4070 Ti, respectivamente).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (OPUS-MT, derivado de Marian NMT) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 (carpeta float16); tipos int8 (carpeta int8_float16) |
-| Idiomas soportados | ingles y frances (par en-fr) |
+| Arquitectura | Transformer encoder-decoder (Marian) |
+| Parametros totales | No disponible (tamano de repo 0,2 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 |
+| Idiomas soportados | Ingles (en) y frances (fr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CTranslate2 (modelo convertido, no safetensors ni GGUF) |
+| Formato de pesos | CTranslate2 (carpetas `float16/` e `int8_float16/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Helsinki-NLP/opus-mt-en-fr pertenece a la familia OPUS-MT, basada en la arquitectura Transformer encoder-decoder de Marian NMT, entrenada sobre corpus paralelos del proyecto OPUS. La versión publicada aquí es una conversión a CTranslate2 que preserva los pesos del modelo original y los reorganiza para inferencia optimizada.
+El modelo base `Helsinki-NLP/opus-mt-en-fr` emplea la arquitectura Marian, un transformer encoder-decoder disenado especificamente para traduccion automatica neuronal. Los pesos se han convertido al formato de CTranslate2, que almacena dos variantes: una en `float16/` (154 MB) y otra en `int8_float16/` (80 MB). La precision de computo no queda fijada en el archivo, sino que se elige al cargar el modelo entre los tipos soportados por CTranslate2.
 
-La model card no proporciona detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo ajuste fino adicional con RLHF o DPO. La única información técnica de entrenamiento disponible es que se trata de un fine-tune del modelo base Helsinki-NLP/opus-mt-en-fr según las etiquetas de Hugging Face. La innovación principal de esta publicación es el empaquetado en dos carpetas con precisiones distintas y la medición de calidad y rendimiento en hardware consumer.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La unica metrica de calidad publicada por el autor es el chrF sobre el conjunto de evaluacion wmt-en-fr: 62,13 para `float16/` y 61,94 para `int8_float16/`, lo que indica una perdida de calidad de 0,19 puntos al pasar a int8.
 
 ## Capacidades
 
-- Traducción automática inglés-francés en ambas direcciones según el modelo base en-fr.
-- Inferencia en CPU y GPU mediante CTranslate2 con CUDA.
-- Selección dinámica del tipo de cómputo en la carga del modelo (float16, bfloat16, int8, etc.).
-- Ejecución con dos artefactos separados: float16 (154 MB) e int8_float16 (80 MB).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidad multilingüe limitada al par inglés-francés.
+- Traduccion automatica de texto de ingles a frances.
+- Generacion de texto secuencia a secuencia (pipeline `text2text-generation`).
+- Ejecucion en GPU CUDA y en CPU con CTranslate2.
+- Seleccion de precision de computo en tiempo de carga entre ocho tipos (`float16`, `bfloat16`, `int8_float16`, `int8_bfloat16`, `int8_float32`, `int8`, `float32`, `int16`).
+- Soporte para CPUs Intel mediante el tipo `int16`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Traducción de documentación técnica: el modelo puede traducir manuales y guías de inglés a francés con una calidad medida de 62,13 chrF en el conjunto wmt-en-fr, adecuada para documentación interna o borradores que luego se revisan.
-- Localización de interfaces y textos cortos: con 118 frases por segundo en GPU, es viable traducir cadenas de interfaz o mensajes de aplicación en lotes pequeños con baja latencia.
-- Procesamiento por lotes de correos o tickets: la carpeta int8_float16 (80 MB) permite desplegar el modelo en servidores modestos para traducir volúmenes moderados de texto de soporte.
-- Traducción en tiempo real en aplicaciones de chat: la velocidad de 104-118 frases por segundo en una RTX 4070 Ti permite integrar el modelo en un servicio de mensajería con respuesta casi instantánea.
-- Pipeline de análisis de contenido: traducción previa de corpus en inglés a francés para alimentar sistemas de búsqueda, clasificación o análisis de sentimiento en francés.
-- Despliegue en entornos sin GPU: la carpeta float16 carga también en CPU con tipos int8 e int16 (Intel), lo que permite usarlo en servidores sin acelerador para tareas de traducción no críticas.
-- Prototipado de sistemas de traducción: como base ligera para experimentar con CTranslate2 y comparar precisiones antes de escalar a modelos mayores.
+- Traduccion de documentacion tecnica EN-FR: el modelo puede traducir articulos, manuales y guias de forma por lotes gracias a su rendimiento de 104-118 frases por segundo en GPU, adecuado para procesar volumenes grandes de texto.
+- Localizacion de interfaces y cadenas de aplicacion: al ser un modelo ligero (80-154 MB) y ejecutable en CPU, puede integrarse en pipelines de build para traducir ficheros de recursos sin depender de servicios externos.
+- Traduccion en tiempo real de mensajes de chat: con una latencia baja en GPU consumer, permite traducir conversaciones EN-FR en aplicaciones de mensajeria.
+- Procesamiento por lotes en servidores sin GPU: la variante `int8_float16/` y el soporte de `int16` para CPUs Intel permiten desplegar el modelo en infraestructura CPU.
+- Traduccion de contenidos para comercio electronico: descripciones de producto y resenas EN-FR pueden traducirse de forma masiva con un coste de memoria reducido (601-825 MB en carga ligera).
+- Integracion en pipelines de datos multilingues: como paso de preprocesamiento para normalizar corpus EN-FR antes de entrenar otros modelos.
+- Traduccion de subtitulos o transcripciones: el throughput de mas de 100 frases por segundo facilita el procesado de transcripciones largas divididas en segmentos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | float16 | int8_float16 |
-|---|---|---|
-| Calidad (wmt-en-fr, chrF) | 62,13 | 61,94 |
-| Velocidad (GPU, frases/s) | 118,0 | 104,0 |
-| Memoria del proceso (carga ligera) | 601 MB | 825 MB |
-| Tamano en disco | 154 MB | 80 MB |
+Datos publicados por el autor, medidos en una NVIDIA RTX 4070 Ti (12 GB) con CTranslate2 y CUDA, con carga ligera:
 
-Mediciones realizadas en una NVIDIA RTX 4070 Ti (12 GB) con CTranslate2 y CUDA. La memoria indicada corresponde a carga ligera; lotes mayores consumen más memoria. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Carpeta | Tamano | Calidad (chrF, wmt-en-fr) | Velocidad (GPU) | Memoria |
+|---|---|---|---|---|
+| `float16/` | 154 MB | 62,13 | 118,0 frases/s | 601 MB |
+| `int8_float16/` | 80 MB | 61,94 | 104,0 frases/s | 825 MB |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que el modelo esta especializado en traduccion y no en tareas generales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 601 MB para float16 y 825 MB para int8_float16 en carga ligera; lotes mayores incrementan el consumo.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; las mediciones se hicieron en una RTX 4070 Ti (12 GB), pero el modelo cabe holgadamente en GPUs consumer de gama media y baja.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de VRAM libre; también funciona en CPU.
-- Opciones de despliegue: CTranslate2 (librería nativa), con soporte CUDA y CPU; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 118 frases/s (float16) y 104 frases/s (int8_float16) en GPU RTX 4070 Ti; no se reportan cifras de latencia por frase ni throughput en CPU.
+- VRAM estimada: 601 MB en carga ligera para `float16/` y 825 MB para `int8_float16/` (medido en RTX 4070 Ti); un lote mayor incrementa el consumo.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; el autor valido el modelo en una RTX 4070 Ti (12 GB).
+- Cabe en GPU consumer: si, con margen amplio en tarjetas de 4 GB o superiores.
+- Tambien ejecutable en CPU (soporta `int16` en CPUs Intel y el resto de tipos en CPU generica).
+- Opciones de despliegue: CTranslate2 (libreria nativa del modelo), con integracion posible en servidores de traduccion basados en CTranslate2; no se documentan otros formatos como GGUF, Ollama o vLLM.
+- Latencia y throughput: 118,0 frases/s (float16) y 104,0 frases/s (int8_float16) en GPU con carga ligera.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad | Licencia | Formato |
+| Modelo | Parametros | Contexto | Calidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| opus-mt-en-fr-CT2 (este) | no disponible | no disponible | 62,13 chrF (float16) | Apache 2.0 | CTranslate2 |
-| Helsinki-NLP/opus-mt-en-fr | no disponible | no disponible | no disponible en esta ficha | Apache 2.0 | PyTorch/safetensors |
-| Otros OPUS-MT en-fr convertidos a CTranslate2 | no disponible | no disponible | no disponible | Apache 2.0 | CTranslate2 |
+| Younicorn/opus-mt-en-fr-CT2 | No disponible | No disponible | chrF 62,13 (float16) | Apache 2.0 | Hugging Face (CTranslate2) |
+| Helsinki-NLP/opus-mt-en-fr | No disponible | No disponible | No disponible en esta ficha | Apache 2.0 | Hugging Face (transformers) |
+| Otros modelos OPUS-MT EN-FR | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
-La comparativa se limita al modelo base del que deriva, ya que no se dispone de datos de benchmarks ni especificaciones de alternativas en la información proporcionada.
+La comparativa se limita al modelo base y a variantes de la misma familia OPUS-MT, ya que no se dispone de datos de benchmarks de alternativas en la informacion proporcionada. La diferencia principal frente al modelo base es el formato CTranslate2 con cuantizacion seleccionable en carga y un tamano de repo de 0,2 GB.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al ser un modelo de traducción entrenado con corpus OPUS, puede heredar sesgos de género y culturales de esos datos.
-- Riesgo de alucinación: en traducción automática el riesgo se manifiesta como omisiones, adiciones o traducciones incorrectas, especialmente en textos largos o dominios especializados.
-- Limitaciones de contexto o idioma: solo cubre el par inglés-francés; la longitud máxima de contexto no está documentada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; conviene revisar las condiciones del modelo base Helsinki-NLP/opus-mt-en-fr.
-- Caveats para producción: las métricas se midieron en un único conjunto (wmt-en-fr) y un único hardware; el rendimiento puede variar en otros dominios y configuraciones. La memoria de 825 MB para int8_float16 es superior a la de float16 (601 MB), un dato a tener en cuenta al elegir precisión. El repositorio tiene muy pocas descargas (36) y ningún like, lo que indica una validación comunitaria limitada.
+- Solo soporta la direccion ingles a frances; no traduce frances a ingles ni otros pares de idiomas.
+- No se dispone de informacion sobre sesgos conocidos del modelo base.
+- Riesgo de alucinacion en traduccion: como todo modelo neuronal de traduccion, puede generar contenido no presente en el texto original, especialmente en entradas ambiguas o fuera de dominio.
+- No se documenta la longitud maxima de contexto; el rendimiento puede degradarse en frases muy largas.
+- La cuantizacion int8 reduce ligeramente la calidad (chrF 61,94 frente a 62,13 en float16).
+- Licencia Apache 2.0: permite uso comercial con las obligaciones de atribucion correspondientes.
+- El modelo tiene un uso muy limitado en la comunidad (70 descargas, 0 likes) y fue creado en diciembre de 2026, por lo que la validacion en produccion es escasa.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso, por lo que no es adecuado para tareas generales de generacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Younicorn/opus-mt-en-fr-CT2
+- Modelo en Hugging Face: https://huggingface.co/Younicorn/opus-mt-en-fr-CT2
 - Modelo base: https://huggingface.co/Helsinki-NLP/opus-mt-en-fr
-- CTranslate2: https://github.com/OpenNMT/CTranslate2
+- Libreria CTranslate2: https://github.com/OpenNMT/CTranslate2

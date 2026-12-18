@@ -2,110 +2,93 @@
 
 ## Resumen
 
-PP-OCRv6-CoreML es una conversión híbrida a CoreML del sistema OCR PP-OCRv6 de PaddlePaddle, publicada por el usuario twn39. Empaqueta dos modelos complementarios: un detector de texto DBNet (`PP-OCRv6_small_det`) y un reconocedor CTC (`PP-OCRv6_medium_rec`), ambos compilados para ejecución on-device en iOS 18+ y macOS 15+ sobre Apple Silicon. El objetivo es ofrecer OCR multilingüe (50 idiomas) con un footprint compilado de 30,3 MB, frente a los 132,7 MB del reconocedor `medium` completo en FP32.
+PP-OCRv6-CoreML es una conversión nativa a CoreML del sistema OCR PP-OCRv6 de PaddlePaddle, publicada por el usuario twn39. Empaqueta dos componentes: un detector de texto DBNet (`PP-OCRv6_small_det`, 5,36 MiB en FP16) y un reconocedor CTC (`PP-OCRv6_medium_rec`, 37,39 MiB en FP16), con un peso compilado combinado de 42,75 MiB. El objetivo es ejecutar OCR de documentos multilingüe íntegramente en el Apple Neural Engine (ANE) de dispositivos iOS 18+ y macOS 15+, sin puentes ONNX ni caídas a CPU.
 
-La relevancia del paquete reside en su estrategia de cuantización selectiva: el reconocedor aplica W8A16 por bloques (`per_block=32`, INT8 simétrico) solo a convoluciones grandes no depthwise, manteniendo en FP16 las capas sensibles (stem, depthwise, atención/MLP de LightSVTR, cabeza CTC de 18.710 clases y las cuatro proyecciones residuales más sensibles). Según el autor, esto reduce el CER a 0,543 % global frente al 2,323 % de una cuantización W8A16 ingenua, evaluado sobre 227 líneas de documentos multilingües reales.
-
-El modelo no es un LLM ni un transformer generativo: es un pipeline OCR clásico (detección + reconocimiento) convertido a CoreML. Su interés para desarrolladores es la posibilidad de integrar OCR multilingüe de alta precisión en apps iOS/macOS sin dependencias de servidor, con latencias de milisegundos en hardware reciente (iPhone 17 Pro).
+La relevancia de esta versión radica en la reescritura de la exportación: sustituye una exportación dinámica `.cpuOnly` en W8A16 (30,3 MB, CER de 0,50–0,54 %, 7–34 ms por línea) por bundles MultiFunction en FP16 puro con ejecución 100 % ANE, reduciendo el CER a 0,252 % y acelerando el detector 2,2× y el reconocedor 2–3× en iPhone 17 Pro. El vocabulario CTC cubre 18.710 clases y el autor declara soporte para 50 idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline OCR: detector DBNet (small) + reconocedor LightSVTR con cabeza CTC (medium) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión); entrada dinámica: detector H,W en [32,1920]; reconocedor W en [32,3200], alto fijo 48 |
-| Tipos de cuantizacion | Detector: FP16. Reconocedor: W8A16 selectivo (`per_block=32`, INT8 simétrico) con capas sensibles en FP16 |
-| Idiomas soportados | 50 idiomas (según model card), vocabulario CTC de 18.710 clases |
+| Arquitectura | Detector DBNet (neck FPN refactorizado) + reconocedor CTC tipo LightSVTR, ambos exportados a CoreML |
+| Parametros totales | No disponible de forma agregada; el reconocedor `medium_rec` declara 19,18 M (cabeza CTC de 3,59 M, 18,7 %) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión OCR, no de lenguaje) |
+| Tipos de cuantizacion | FP16 puro (sin cuantización de pesos); la versión anterior usaba W8A16 |
+| Idiomas soportados | 50 idiomas según el autor; vocabulario CTC de 18.710 clases |
 | Licencia | Apache-2.0 |
-| Formato de pesos | CoreML compilado (`.mlmodelc`) y `.mlpackage`; origen en safetensors/ONNX |
-| Tamano compilado | 30,3 MB total (detector 4,8 MB + reconocedor 25,5 MB) |
-| Vocabulario | 18.708 caracteres + índice 0 (CTC blank) + espacio final = 18.710 clases |
-| Plataformas | iOS 18+, macOS 15+, Apple Silicon |
+| Formato de pesos | `.mlmodelc` compilado y `.mlpackage` sin compilar (CoreML), más `ppocrv6_dict.txt` |
 
 ## Arquitectura y entrenamiento
 
-El paquete combina dos redes independientes. El detector `PP-OCRv6_small_det` es una red DBNet que produce un mapa de probabilidad de texto con post-proceso oficial (`thresh=0.2`, `box_thresh=0.45`, `unclip_ratio=1.4`). El reconocedor `PP-OCRv6_medium_rec` emplea una arquitectura LightSVTR (basada en atención) con cabeza de clasificación CTC de 18.710 clases. La conversión se realizó directamente desde safetensors nativos de PyTorch (`PPOCRV6SmallRecForTextRecognition`), plegando 39 pares Conv+BN y emitiendo operaciones nativas CoreML (`layer_norm`, `gelu`, `silu`), lo que resulta en 492 operaciones MIL frente a 1.658 mediante el puente ONNX.
+El repositorio no entrena modelos nuevos: exporta directamente los checkpoints oficiales `PaddlePaddle/PP-OCRv6_small_det_safetensors` y `PaddlePaddle/PP-OCRv6_medium_rec_safetensors` mediante `coremltools` con especificación MIL v9 (iOS 18). El detector es una red DBNet que produce un mapa de probabilidad; el reconocedor es una red CTC con atención multi-cabeza de rango ≤4 en el bloque LightSVTR y una cabeza de 18.710 clases.
 
-Una innovación técnica destacable es la reformulación de las atenciones de rango 5 en LightSVTR a rango ≤4 mediante `chunk(3)` y reshapes dinámicos `-1`, verificada para anchos W ∈ [64, 192, 320, 640, 1536, 3200]. La cuantización selectiva W8A16 se guió por análisis de sensibilidad: solo se cuantizan Conv2d no depthwise con ≥16.384 pesos, preservando en FP16 las capas críticas. No se dispone de información sobre el dataset de entrenamiento original (número de tokens, composición, RLHF) más allá de lo heredado de los checkpoints oficiales de PaddlePaddle.
+Las optimizaciones técnicas documentadas incluyen: plegado de 36 capas BatchNorm2d en el detector y 39 en el reconocedor en FP64 antes de exportar a FP16; ablaciones en dispositivo A19 Pro que muestran que `gelu` y `silu` nativos degradan la SNR 3–5 dB, por lo que se mantiene la formulación exacta de GELU/SiLU y se usa `Hardsigmoid` nativo (100 % ANE y sin pérdida), reduciendo operaciones MIL de 519 a 404 (−22,2 %); refactorización del cuello FPN del detector (4 ramas `Conv2d(24→24, 3×3)` en paralelo + suma en lugar de `concat` + `Conv2d(96→24)`); sustitución de dos `ConvTranspose2d` por `Conv2d 1×1 + PixelShuffle(2)` con paridad FP32 de 119,7 dB; y división de la cabeza CTC en `head_0` (9.344) y `head_1` (9.366) para superar el límite de eje 16.384 del ANE, con salidas `logits_0`/`logits_1` en FP16 sin softmax interno.
 
 ## Capacidades
 
-- Detección de texto en imágenes con entrada dinámica de hasta 1920×1920 píxeles (múltiplos de 32).
-- Reconocimiento de texto multilingüe con vocabulario de 18.710 clases y soporte declarado de 50 idiomas.
-- Procesamiento de líneas de texto de ancho variable hasta 3200 píxeles (reconocedor).
-- OCR de documentos completos mediante pipeline detección → recorte → reconocimiento.
-- Ejecución on-device en iOS y macOS sin conexión a red.
-- Salida de probabilidades CTC post-softmax por posición, apta para decodificación con confianza.
-- No soporta tool calling, agentes, generación de texto libre ni razonamiento multi-paso (no es un modelo generativo).
+- Detección de texto en imágenes mediante mapa de probabilidad DBNet con postprocesado recomendado (`thresh=0.2`, `box_thresh=0.45`, `unclip_ratio=1.4`).
+- Reconocimiento de texto con cabeza CTC de 18.710 clases (índice 0 = blank CTC, 1..18708 = diccionario, 18709 = espacio).
+- OCR multilingüe: el autor declara 50 idiomas.
+- Ejecución 100 % en Apple Neural Engine con `MLModelConfiguration.computeUnits = .cpuAndNeuralEngine`.
+- Entradas y salidas `Float16`; detector con orden de canales BGR y normalización ImageNet (`mean=[0.485,0.456,0.406]`, `std=[0.229,0.224,0.225]`).
+- Buckets estáticos MultiFunction: 3 en el detector (`portrait_960x1280` por defecto, `landscape_1280x960` y un tercero no detallado en la información disponible) y 5 en el reconocedor.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un pipeline de visión OCR.
 
 ## Casos de uso
 
-- Digitalización de documentos en apps iOS: el pipeline detector+reconocedor permite escanear facturas, contratos o formularios directamente en el dispositivo, con un footprint de 30,3 MB que no penaliza el tamaño de la app.
-- Traducción asistida de menús y carteles: con 50 idiomas y reconocimiento de líneas de hasta 3200 px de ancho, el modelo extrae texto de fotografías de cámara para su posterior traducción local o en la nube.
-- Accesibilidad (lectura de texto para personas con discapacidad visual): la latencia de 3,1–9,0 ms en modo `.cpuOnly` en iPhone 17 Pro permite lectura en tiempo real de texto capturado por cámara.
-- Procesamiento de tickets y recibos en macOS: integrable en apps de finanzas personales para extraer importes, fechas y comercios sin enviar imágenes a servidores externos.
-- Indexación de archivos escaneados: OCR por lotes en Mac con Apple Silicon para generar texto buscable a partir de PDFs e imágenes, aprovechando el modo `.cpuOnly` con bajo consumo de memoria (+35,5 MB).
-- Digitalización de documentos multilingües en entornos regulados: al ejecutarse on-device y bajo Apache-2.0, es adecuado para sectores con requisitos de privacidad (sanidad, legal) donde no se permite el envío de documentos a terceros.
-- Extracción de texto en apps de notas manuscritas o capturas de pantalla: el detector con entrada dinámica maneja capturas de tamaños diversos y el reconocedor procesa líneas recortadas con padding a cero a la derecha.
+- Digitalización de documentos en iOS: el detector con bucket `portrait_960x1280` está pensado para escaneos A4 verticales de móvil; el pipeline completo se ejecuta en ANE sin salir del dispositivo, lo que encaja con requisitos de privacidad en apps de notas o escáner.
+- Extracción de texto de recibos y diapositivas: el bucket `landscape_1280x960` cubre páginas anchas y tickets; el reconocedor `medium_rec` con CER de 0,252 % reduce errores en cadenas numéricas de importes.
+- OCR en macOS 15+ para herramientas de productividad: al ser CoreML nativo, se integra en apps Swift sin dependencias de Python ni ONNX Runtime, con compilación en frío de ~0,9 s menos que la versión previa.
+- Procesamiento por lotes en Apple Silicon: el throughput declarado de 0,94–3,09 ms por línea en la variante Small y la aceleración 2–3× del reconocedor permiten indexar grandes volúmenes de páginas escaneadas localmente.
+- Traducción o búsqueda sobre documentos multilingües: el vocabulario de 18.710 clases y los 50 idiomas declarados permiten alimentar pipelines de extracción de texto en varios idiomas sin cambiar de modelo.
+- Apps de accesibilidad: lectura de texto en tiempo real desde la cámara con latencia de milisegundos por línea en ANE, adecuada para lectura en voz alta de carteles o etiquetas.
 
 ## Benchmarks y rendimiento
 
-Rendimiento del reconocedor (25,5 MB) en iPhone 17 Pro, según la model card:
+| Metrica | Valor | Contexto |
+|---|---|---|
+| CER (reconocedor, FP16 ANE) | 0,252 % | Versión v2; la v1 W8A16 daba 0,50–0,54 % |
+| SNR media | 38,34 dB | Medida en dispositivo A19 Pro |
+| Latencia por línea (variante Small) | 0,94–3,09 ms | `small_det` + `small_rec`, 14,52 MiB, en ANE |
+| Aceleración detector | 2,2× | Frente a v1 en iPhone 17 Pro |
+| Aceleración reconocedor | 2–3× | Frente a v1 en iPhone 17 Pro |
+| Operaciones MIL (reconocedor) | 404 (antes 519) | −22,2 % |
+| Operaciones ANE | 509/509 en detector, 404/404 en reconocedor | 100 % ANE |
 
-| `computeUnits` | Carga en frío | Frío W384 | Caliente W128 | Caliente W384 | Caliente W768 | Caliente W1536 | Delta memoria |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `.cpuOnly` (recomendado) | 130,8 ms | 9,0 ms | 3,1 ms | 7,0 ms | 12,9 ms | 34,0 ms | +35,5 MB |
-| `.cpuAndNeuralEngine` | 574,5 ms | 9,4 ms | 3,2 ms | 7,3 ms | 13,2 ms | 25,9 ms | no disponible |
-| `.all` | 465,2 ms | 509,1 ms | 4,0 ms | 4,8 ms | 8,3 ms | 15,3 ms | +260,1 MB |
-| `.cpuAndGPU` | 596,6 ms | 2055,0 ms | 4,5 ms | 4,8 ms | 10,1 ms | 17,1 ms | +221,5 MB |
-
-Calidad de reconocimiento (227 líneas multilingües reales, 5.337 caracteres, frente a ONNX FP32 oficial):
-
-| Configuración | CER global | CER líneas alta confianza (≥0,85) | Coincidencia exacta de línea |
-|---|---:|---:|---:|
-| W8A16 selectivo (este modelo) | 0,543 % | 0,241 % | 94,1 % |
-| W8A16 completo ingenuo | 2,323 % | no disponible | no disponible |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, al no tratarse de un modelo de lenguaje.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) porque no aplican a un modelo OCR.
 
 ## Requisitos de hardware
 
-- VRAM/ memoria: el reconocedor requiere +35,5 MB de delta de memoria en modo `.cpuOnly`; el paquete compilado ocupa 30,3 MB en disco. No aplica VRAM de GPU dedicada al ejecutarse en Apple Silicon.
-- GPU recomendadas: no aplica en el sentido tradicional; el hardware objetivo es Apple Silicon (iPhone, iPad, Mac con chip M-series o A-series compatible con iOS 18+/macOS 15+).
-- Cabe en hardware consumer: sí, está diseñado específicamente para dispositivos Apple consumer (iPhone 17 Pro como referencia).
-- Opciones de despliegue: CoreML nativo (`MLModelConfiguration`), con modos `.cpuOnly`, `.cpuAndNeuralEngine`, `.all` y `.cpuAndGPU`. No es compatible con vLLM, llama.cpp, Ollama ni TGI (no es un LLM).
-- Latencia: 3,1 ms (W128) a 34,0 ms (W1536) por línea en caliente con `.cpuOnly` en iPhone 17 Pro; carga en frío de 130,8 ms.
-- Throughput: no disponible de forma agregada; puede estimarse a partir de las latencias por línea.
+- Huella compilada combinada: 42,75 MiB (detector 5,36 MiB + reconocedor 37,39 MiB), muy por debajo de la VRAM de cualquier GPU consumer.
+- Ejecución objetivo: Apple Neural Engine en iOS 18+ y macOS 15+; el autor recomienda `computeUnits = .cpuAndNeuralEngine`.
+- Compatible con Apple Silicon (A19 Pro verificado en las mediciones); no está pensado para GPU NVIDIA ni CUDA.
+- Despliegue: CoreML nativo en apps Swift/Objective-C; no se documentan opciones vLLM, llama.cpp, Ollama ni TGI porque el formato `.mlmodelc` no es compatible con esos runtimes.
+- Latencia declarada: 0,94–3,09 ms por línea en la variante Small; para esta variante Medium no se da cifra absoluta, solo la mejora de 2–3× frente a v1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Idiomas | Licencia | Plataforma |
+| Modelo | Tamano | Precision | CER | Ejecucion | Licencia |
 |---|---|---|---|---|---|
-| PP-OCRv6-CoreML (este) | Detector + reconocedor CoreML | 30,3 MB compilado | 50 | Apache-2.0 | iOS 18+/macOS 15+ |
-| PP-OCRv6 (PaddlePaddle) | Detector + reconocedor original | 132,7 MB (medium FP32) | 50 | Apache-2.0 | Multiplataforma (Paddle) |
-| Tesseract OCR | OCR clásico LSTM | no disponible | ~100 | Apache-2.0 | Multiplataforma |
-| Apple Vision (VNRecognizeTextRequest) | OCR integrado del sistema | no disponible | variable | Propietaria | Apple |
-
-La ventaja frente al PP-OCRv6 original es el footprint reducido (30,3 MB frente a 132,7 MB) y la ejecución nativa CoreML; frente a Tesseract, la precisión en documentos multilingües y la integración on-device; frente a Apple Vision, la licencia Apache-2.0 y la posibilidad de inspeccionar y modificar el pipeline. No se dispone de datos comparativos de precisión frente a Tesseract o Apple Vision en la información proporcionada.
+| PP-OCRv6-CoreML (este) | 42,75 MiB | FP16 puro | 0,252 % | 100 % ANE (iOS/macOS) | Apache-2.0 |
+| PP-OCRv6-Small-CoreML (BitesBytesLab) | 14,52 MiB | FP16 | No disponible | 100 % ANE | No disponible en la informacion |
+| PP-OCRv6-CoreML v1 (exportacion previa) | 30,3 MB | W8A16 | 0,50–0,54 % | `.cpuOnly` | Apache-2.0 |
+| PP-OCRv6 oficial (PaddlePaddle) | No disponible | safetensors | No disponible | PaddlePaddle / ONNX | No disponible en la informacion |
 
 ## Limitaciones y advertencias
 
-- Modelo OCR, no generativo: no soporta razonamiento, tool calling ni agentes; cualquier expectativa de LLM es inaplicable.
-- El reconocedor asume entrada BGR con normalización específica `(pixel/255.0 - 0.5)/0.5` y padding a cero a la derecha; un preproceso incorrecto degrada gravemente el CER.
-- El detector espera orden de canales BGR y normalización con media `[0.485, 0.456, 0.406]` y desviación `[0.229, 0.224, 0.225]`.
-- La cuantización selectiva introduce un CER de 0,543 % global; en líneas de baja confianza el error puede ser mayor (la métrica de alta confianza es 0,241 %).
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente de los resultados reportados.
-- El tamaño del repo figura como 0,0 GB, lo que puede indicar que los artefactos no están completamente subidos o que la métrica no refleja el contenido real.
-- La lista concreta de los 50 idiomas no está detallada en la información disponible; el soporte multilingüe se declara pero no se enumera.
-- Licencia Apache-2.0 permite uso comercial, pero se debe mantener la atribución a PaddlePaddle y al autor de la conversión.
-- Dependencia de versiones mínimas de sistema (iOS 18+, macOS 15+), lo que excluye dispositivos con versiones anteriores.
-- No hay información sobre sesgos del vocabulario CTC ni sobre el rendimiento en escrituras no latinas específicas.
+- Solo funciona en el ecosistema Apple (iOS 18+, macOS 15+); no hay exportación para CUDA, ROCm ni CPU genérica.
+- Las formas de entrada son estáticas por bucket; imágenes fuera de las resoluciones soportadas requieren redimensionado previo.
+- El detector espera canales en orden BGR con normalización ImageNet; un preprocesado incorrecto degrada la precisión.
+- La cabeza CTC está dividida en dos salidas (`logits_0`, `logits_1`) sin softmax interno: el integrador debe concatenar y aplicar argmax en CPU o en su propio grafo.
+- El autor advierte de que las activaciones nativas `gelu`/`silu` del A19 Pro degradan la SNR; no se garantiza el mismo rendimiento en generaciones anteriores de ANE.
+- Riesgo de alucinación propio de OCR: caracteres confundidos en texto de baja resolución o fuentes atípicas; el CER de 0,252 % es una media y no cubre todos los dominios.
+- No se documentan sesgos idiomáticos ni evaluación por idioma de los 50 declarados.
+- Licencia Apache-2.0 permite uso comercial, pero los modelos base de PaddlePaddle deben verificarse por separado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/twn39/PP-OCRv6-CoreML
-- Modelo base detector: https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx
+- Modelo base detector: https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_safetensors
 - Modelo base reconocedor: https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec_safetensors
-- Colección oficial PP-OCRv6: https://huggingface.co/collections/PaddlePaddle/pp-ocrv6
+- Variante Small CoreML: https://huggingface.co/BitesBytesLab/PP-OCRv6-Small-CoreML

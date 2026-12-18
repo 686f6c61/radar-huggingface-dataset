@@ -2,95 +2,95 @@
 
 ## Resumen
 
-`onemira/whisper-large-v3-turbo-ggml` es un espejo byte a byte de los pesos cuantizados en formato GGML del modelo Whisper Large v3 Turbo de OpenAI, publicados originalmente por el proyecto `whisper.cpp` de Georgi Gerganov. El repositorio no contiene el checkpoint PyTorch completo, sino únicamente dos artefactos `.bin` listos para el runtime `whisper.cpp`: una cuantización `Q8_0` (874 MB) orientada a escritorio y una `Q5_0` (574 MB) orientada a dispositivos móviles. La autoría del modelo subyacente es de OpenAI y la conversión a GGML de los autores de `whisper.cpp`; OneMira actúa solo como redistribuidor.
+`onemira/whisper-large-v3-turbo-ggml` es un espejo (mirror) byte a byte de los pesos GGML cuantizados de Whisper Large v3 Turbo de OpenAI, publicados originalmente en el repositorio `ggerganov/whisper.cpp`. Lo mantiene OneMira, fabricante del grabador de voz con IA OneMira C1, para su uso como motor de reconocimiento automatico del habla (ASR) offline dentro de sus aplicaciones de escritorio (macOS 12+ y Windows 10/11) y movil (iOS 18.0+).
 
-El modelo base, Whisper Large v3 Turbo, es un sistema de reconocimiento automático del habla (ASR) multilingüe que soporta 99 idiomas con detección automática de lengua. La variante Turbo reduce el número de capas del decodificador respecto a Large v3, lo que rebaja considerablemente el coste de inferencia manteniendo una calidad cercana, y la convierte en una opción práctica para transcripción local en tiempo casi real.
+El repositorio no contiene el checkpoint PyTorch completo, sino dos artefactos `.bin` listos para el runtime `whisper.cpp`: una cuantizacion `Q8_0` (874.188.075 bytes, orientada a escritorio) y una `Q5_0` (574.041.195 bytes, orientada a movil). El modelo resuelve transcripcion multilingue en local, sin subir audio a servidores en la nube, y se apoya en la arquitectura encoder-decoder de Whisper Large v3 Turbo, la variante destilada de OpenAI que reduce las capas del decoder para acelerar la inferencia.
 
-La relevancia de este repositorio concreto es de empaquetado y distribución: ofrece artefactos verificables mediante SHA-256 y con procedencia documentada (`SOURCE.json`), pensados para ejecutarse en local dentro de las aplicaciones de OneMira (escritorio y el grabador C1) sin subir audio a servidores en la nube. No aporta mejoras de modelado ni fine-tuning; es un mirror de conveniencia con licencia MIT heredada.
+Su relevancia radica en que ofrece una via reproducible y verificable (con hashes SHA-256 y revision upstream fijada) para desplegar ASR de alta calidad en dispositivos sin GPU dedicada, con licencia MIT y sin cuotas de minutos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder-decoder (Whisper Large v3 Turbo) |
-| Parametros totales | no disponible en la informacion proporcionada (el modelo base Whisper Large v3 Turbo tiene 809 M parámetros) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento, propia de Whisper) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (ventana de audio de 30 s, propia de Whisper) |
 | Tipos de cuantizacion | GGML `Q8_0` (escritorio) y `Q5_0` (movil) |
-| Idiomas soportados | 99 idiomas con deteccion automatica (segun la model card) |
+| Idiomas soportados | 99 idiomas mas deteccion automatica (segun la model card) |
 | Licencia | MIT |
-| Formato de pesos | GGML `.bin` (`ggml-large-v3-turbo-q8_0.bin`, `ggml-large-v3-turbo-q5_0.bin`) |
+| Formato de pesos | GGML (`.bin`) para `whisper.cpp`; no incluye safetensors ni PyTorch |
+| Tamano del repo | 1,4 GB |
+| Modelo base | openai/whisper-large-v3-turbo |
+| Revision upstream | `5359861c739e955e79d9a303bcbc70fb988958b1` (ggerganov/whisper.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Whisper Large v3 Turbo, un transformer encoder-decoder de tipo seq2seq para ASR entrenado por OpenAI sobre audio y texto emparejados a gran escala y con supervisión multitarea (transcripción, traducción al inglés y detección de idioma). La variante Turbo reduce el decodificador a 4 capas (frente a las 32 de Large v3), lo que disminuye la latencia de decodificación a costa de una pérdida pequeña de precisión. El encoder procesa ventanas de audio de 30 segundos representadas como espectrogramas log-Mel.
+Whisper Large v3 Turbo es una variante de OpenAI derivada de Whisper Large v3 en la que se reduce el numero de capas del decoder (de 32 a 4 en la version turbo estandar de OpenAI), manteniendo el encoder. Esto rebaja el coste de inferencia a cambio de una ligera perdida de precision en tareas de decodificacion compleja. El modelo trabaja sobre ventanas de audio de 30 segundos y produce transcripciones con marcas de tiempo.
 
-Este repositorio no incluye información sobre el dataset de entrenamiento, el número de tokens, ni sobre etapas de RLHF o DPO. Tampoco documenta innovaciones de inferencia más allá del uso del runtime `whisper.cpp`, que implementa la inferencia en C/C++ con soporte de cuantización GGML y aceleración por CPU, Metal, CUDA y otros backends. Los pesos son idénticos a los publicados por `whisper.cpp` en la revisión `5359861c739e955e79d9a303bcbc70fb988958b1`, sin modificación alguna.
+Este repositorio concreto no aporta entrenamiento propio: es un mirror sin modificaciones de los pesos GGML generados por el proyecto `whisper.cpp`. Los archivos `ggml-large-v3-turbo-q8_0.bin` y `ggml-large-v3-turbo-q5_0.bin` son byte-identicos a los de la revision upstream indicada, con SHA-256 documentados en la model card. La cuantizacion `Q8_0` preserva practicamente la precision del modelo en punto flotante original, mientras que `Q5_0` reduce el tamano a aproximadamente dos tercios para caber en dispositivos moviles con menos memoria.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en 99 idiomas con detección automática del idioma.
-- Transcripción de audio a texto con marcas de tiempo a nivel de segmento y de palabra (según el runtime `whisper.cpp`).
-- Traducción de audio a inglés (capacidad heredada de Whisper).
-- Ejecución completamente local y offline tras la descarga inicial del modelo.
-- Inferencia en CPU, con soporte de aceleración por GPU/Neural Engine según el backend de `whisper.cpp`.
-- Dos perfiles de cuantización para equilibrar calidad y huella de memoria (escritorio vs. móvil).
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente ASR.
-- No dispone de modo "thinking", visión ni audio generativo.
+- Reconocimiento automatico del habla multilingue en 99 idiomas con deteccion automatica del idioma.
+- Transcripcion offline en dispositivo, sin envio de audio a la nube ni cuotas de minutos.
+- Separacion de hablantes (speaker ID) en la aplicacion OneMira, segun la model card.
+- Generacion de marcas de tiempo por segmento, propia de Whisper.
+- Integracion con el runtime `whisper.cpp` en macOS, Windows, iOS y otros entornos con soporte C/C++.
+- No dispone de tool calling, modo thinking, vision ni capacidades de agente: es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones en local: el modelo procesa el audio de una reunión sin enviarlo a la nube, generando texto con marcas de tiempo que después puede resumirse con un LLM local; encaja por su soporte multilingüe y su ejecución offline.
-- Grabadoras de voz dedicadas: integración en dispositivos como el OneMira C1 con la cuantización `Q5_0`, que ocupa 574 MB y permite transcripción en el propio dispositivo con almacenamiento limitado.
-- Subtitulado automático de vídeo: generación de subtítulos con timestamps a partir de pistas de audio, ejecutable en un portátil con `whisper.cpp` y la variante `Q8_0`.
-- Actas y notas de entrevistas: transcripción de entrevistas y llamadas multilingües para su posterior conversión a Markdown editable, aprovechando la detección automática de idioma.
-- Dictado por voz en aplicaciones de escritorio: entrada de texto por voz en herramientas ofimáticas o editores, con latencia baja gracias a la variante Turbo y a la cuantización `Q8_0`.
-- Procesamiento por lotes en servidores sin GPU: transcripción de archivos de audio en pipelines de CPU usando `whisper.cpp`, sin dependencia de servicios de transcripción de pago ni límites de minutos.
-- Privacidad y cumplimiento: transcripción de audio sensible (sanitario, legal) en entornos donde no se permite la subida a la nube, al ejecutarse íntegramente en el dispositivo.
+- Transcripcion de reuniones en local: el modelo procesa audio de Zoom, Teams, Meet o Slack desde el microfono o el audio del sistema, sin subir grabaciones a servidores, gracias a su ejecucion en `whisper.cpp` con cuantizacion `Q8_0` en escritorio.
+- Grabadoras de voz portatiles: la variante `Q5_0` (574 MB) cabe en dispositivos con almacenamiento y RAM limitados como el OneMira C1 (32/64 GB), permitiendo transcripcion offline de hasta 45 horas de grabacion continua.
+- Dictado y notas de voz en movil: integracion en apps iOS 18.0+ para convertir notas de voz en texto editable sin conexion.
+- Generacion de actas y resumenes: la transcripcion sirve como entrada a un LLM local (en el caso de OneMira Desktop) para producir resumenes, decisiones y elementos de accion.
+- Entrevistas y periodismo: transcripcion multilingue con separacion de hablantes en 99 idiomas, util para entrevistas con interlocutores de distintos idiomas.
+- Subtitulado y accesibilidad: generacion de subtitulos con marcas de tiempo para videos y grabaciones, ejecutable en local sin coste por minuto.
+- Investigacion y prototipado ASR: punto de partida reproducible (hashes verificables, revision fijada) para experimentos con `whisper.cpp` en entornos sin GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye métricas de WER, latencia ni throughput, y no se proporcionan comparaciones numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas WER, MMLU ni comparativas numericas; unicamente documenta tamanos de archivo, cuantizaciones y hashes SHA-256.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: la cuantización `Q8_0` ocupa 874.188.075 bytes (~834 MiB) y la `Q5_0` 574.041.195 bytes (~547 MiB); el consumo en ejecución es del orden de 1-2 GB de RAM según backend y buffers del runtime.
-- GPU recomendadas: no se especifican en la información disponible; `whisper.cpp` soporta aceleración por CUDA, Metal, Vulkan y otros backends, por lo que puede aprovechar desde una RTX 4090 o A100/H100 hasta GPUs integradas.
-- Cabe en GPU de consumo: sí, ambas cuantizaciones caben holgadamente en cualquier GPU de consumo moderna (por ejemplo, RTX 3060 en adelante) e incluso en equipos sin GPU dedicada.
-- Opciones de despliegue: `whisper.cpp` (runtime previsto por el autor); no se documenta compatibilidad con vLLM, TGI, llama.cpp ni Ollama, ya que estos no ejecutan el formato GGML específico de Whisper.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM estimada: `Q8_0` ocupa 874 MB en disco y requiere aproximadamente 1-1,5 GB de RAM en ejecucion; `Q5_0` ocupa 574 MB y requiere aproximadamente 0,8-1,2 GB de RAM.
+- GPU recomendadas: no requiere GPU; `whisper.cpp` ejecuta en CPU con aceleracion opcional (Metal en macOS, CUDA/Vulkan en otros entornos).
+- Compatibilidad con GPU de consumo: si, cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en iGPU, aunque el caso de uso principal es CPU.
+- Opciones de despliegue: `whisper.cpp` (runtime oficial para estos pesos GGML); no es compatible directamente con vLLM, TGI ni Ollama, que no consumen GGML de Whisper.
+- Latencia y throughput: no disponible en la informacion proporcionada. La cuantizacion `Q8_0` en escritorio y `Q5_0` en movil estan elegidas por OneMira para equilibrar precision y velocidad, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| onemira/whisper-large-v3-turbo-ggml | ~809 M (base Turbo) | ventanas de 30 s | 99 | MIT | GGML `Q8_0` / `Q5_0` |
-| openai/whisper-large-v3-turbo (original) | ~809 M | ventanas de 30 s | 99 | MIT | PyTorch (safetensors/bin) |
-| ggerganov/whisper.cpp (upstream GGML) | ~809 M | ventanas de 30 s | 99 | MIT | GGML (múltiples cuantizaciones) |
-| openai/whisper-large-v3 | ~1.55 B | ventanas de 30 s | 99 | MIT | PyTorch |
+| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| onemira/whisper-large-v3-turbo-ggml | no disponible | ventana 30 s | 99 | MIT | GGML (`Q8_0`, `Q5_0`) | Hugging Face (mirror) |
+| openai/whisper-large-v3-turbo | no disponible | ventana 30 s | 99 | MIT | PyTorch/safetensors | Hugging Face (oficial) |
+| ggerganov/whisper.cpp (GGML upstream) | no disponible | ventana 30 s | 99 | MIT | GGML | Hugging Face (fuente del mirror) |
+| Whisper Large v3 | no disponible | ventana 30 s | 99 | MIT | PyTorch/safetensors | Hugging Face (oficial) |
 
-Las diferencias principales entre este repositorio y el checkpoint original de OpenAI son el formato (GGML frente a PyTorch) y el subconjunto de cuantizaciones ofrecido (solo `Q8_0` y `Q5_0`, frente a la gama más amplia disponible en el repositorio de `whisper.cpp`). No se dispone de datos de rendimiento comparativo en la información proporcionada.
+La diferencia practica frente al checkpoint oficial de OpenAI es el formato: este mirror ofrece pesos GGML listos para `whisper.cpp`, mientras que el oficial requiere conversion. Frente al repositorio upstream de `ggerganov/whisper.cpp`, el contenido es identico byte a byte; la aportacion de OneMira es la seleccion de dos cuantizaciones concretas y la trazabilidad documentada.
 
 ## Limitaciones y advertencias
 
-- Es un mirror, no un modelo nuevo: no incluye mejoras, fine-tuning ni correcciones respecto al original de OpenAI y `whisper.cpp`.
-- Solo contiene dos cuantizaciones; quien necesite otras (por ejemplo, `Q4_0`, `Q5_1` o `F16`) debe acudir al repositorio upstream de `whisper.cpp`.
-- Requiere el runtime `whisper.cpp`; no es directamente cargable en frameworks como Transformers, vLLM o TGI.
-- Riesgo de errores de transcripción en audio con ruido, acentos marcados, jerga o solapamiento de hablantes; Whisper es conocido por alucinaciones en segmentos silenciosos o de música.
-- La separación de hablantes (speaker ID) mencionada en la model card es una funcionalidad del producto OneMira, no una capacidad nativa del modelo Whisper.
-- Licencia MIT heredada: permite uso comercial, pero el mirror no implica respaldo de OpenAI ni de los autores de `whisper.cpp`.
-- No se documentan sesgos específicos en la información proporcionada, aunque los sesgos del modelo base de OpenAI son aplicables.
-- La fecha de creación del repositorio (2026-11-28) y el recuento de descargas (0) indican que es un artefacto reciente y poco validado por la comunidad.
+- Es un mirror, no un modelo nuevo: cualquier limitacion de Whisper Large v3 Turbo aplica igual (alucinaciones en silencios o ruido, errores en audio muy degradado, sesgos de idioma y acento).
+- La cuantizacion `Q5_0` introduce una perdida de precision adicional frente a `Q8_0`; para maximizar calidad en escritorio conviene usar `Q8_0`.
+- La ventana de audio es de 30 segundos por segmento; audios muy largos requieren troceado y gestion de contexto por parte de la aplicacion.
+- No incluye el checkpoint PyTorch completo: no sirve para fine-tuning directo ni para cargar en frameworks como Hugging Face Transformers sin conversion.
+- La licencia MIT del upstream se aplica al modelo; la model card aclara que el mirror no implica respaldo de OpenAI ni de los autores de `whisper.cpp`.
+- La model card incluye contenido comercial de OneMira (productos, enlaces de afiliado y comparativas); debe tratarse como material promocional y no como documentacion tecnica neutral.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; su mantenimiento depende de OneMira y no de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/onemira/whisper-large-v3-turbo-ggml
-- Modelo base en Hugging Face: https://huggingface.co/openai/whisper-large-v3-turbo
-- Pesos GGML upstream (`whisper.cpp`): https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1
+- Hugging Face: https://huggingface.co/onemira/whisper-large-v3-turbo-ggml
+- Modelo base oficial: https://huggingface.co/openai/whisper-large-v3-turbo/tree/41f01f3fe87f28c78e2fbf8b568835947dd65ed9
+- Pesos GGML upstream: https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1
 - Producto OneMira C1: https://onemira.com/products/c1
-- Comparativas de grabadoras: https://onemira.com/compare
-- Guía sin suscripción: https://onemira.com/ai-voice-recorder-without-subscription
-- Dataset TCO: https://huggingface.co/datasets/onemira/ai-voice-recorder-without-subscription-2026
-- Servidor MCP OKF Wiki: https://github.com/onemira-space/okf-wiki-mcp
-- Validador OKF Markdown: https://www.npmjs.com/package/okf-markdown
-- Plantillas de actas: https://onemira.com/meeting-minutes-templates
+- OneMira C1 en Amazon US: https://www.amazon.com/dp/B0HM6YDLJ4
+- OneMira C1 en Amazon FR: https://www.amazon.fr/OneMira-C1-Dictaphone-Abonnement-Identification/dp/B0HS7PZ9ZW
+- OneMira en Microsoft Store: https://apps.microsoft.com/detail/xpfp15k52l9lz3
+- Comparativa de grabadoras IA (We Are Mobians): https://wearemobians.com/2026/11/enregistreurs-ia-onemira-pocket-plaud/
+- Repositorio OKF Wiki MCP: https://github.com/onemira-space/okf-wiki-mcp
+- Dataset TCO de grabadoras IA: https://huggingface.co/datasets/onemira/ai-voice-recorder-without-subscription-2026

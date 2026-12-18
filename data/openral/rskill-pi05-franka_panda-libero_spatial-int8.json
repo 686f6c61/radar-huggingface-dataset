@@ -58,16 +58,5 @@
   "renamed_to": "OpenRAL/rskill-pi05-franka_panda-libero_spatial",
   "renamed_at": "2026-12-08T04:45:33.782Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "rskill-pi05-franka_panda-libero_spatial-int8 - Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-pi05-franka_panda-libero_spatial-int8/blob/main/README.md",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "openral/rskills/pi05-libero-int8 at master - GitHub",
-      "url": "https://github.com/OpenRAL/openral/tree/master/rskills/pi05-libero-int8/",
-      "snippet": "rskill-pi05-franka_panda-libero_spatial-int8 OpenRAL rSkill — π0.5 (3 B PaliGemma backbone, flow-matching action head) finetuned on the LIBERO benchmark, loaded bf16 and LLM.int8-quantized in place so it runs on an 8 GB consumer GPU. Non-commercial weights (Physical Intelligence permissive research license)."
-    }
-  ]
+  "sources": []
 }

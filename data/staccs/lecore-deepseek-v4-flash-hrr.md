@@ -2,97 +2,88 @@
 
 ## Resumen
 
-`staccs/lecore-deepseek-v4-flash-hrr` es un artefacto derivado de `deepseek-ai/DeepSeek-V4-Flash-0731` publicado por el usuario staccs. No se trata de un modelo completo, sino de un "overlay" (sidecar) de aproximadamente 1 GiB que, segun la model card, reemplaza unicamente el shard `model-00001-of-00048.safetensors` (correspondiente a `embed.weight`) del checkpoint original. El proposito declarado es inyectar un mecanismo de memoria holografica (HRR, *holographic reduced representations*) que permita recuperar contexto masivo (se mencionan 99M palabras de Wikipedia) mediante un gateway externo llamado leCore.
+`staccs/lecore-deepseek-v4-flash-hrr` es un repositorio de superposicion (overlay) experimental construido sobre el checkpoint base `deepseek-ai/DeepSeek-V4-Flash-0731`. Su autor, la cuenta `staccs`, lo describe como un "open bake" para una arquitectura de memoria holografica denominada HRR (holographic reduced representations), distribuida como un unico shard parcheado (`model-00001-of-00048.safetensors`, 0,99 GiB en fp8) que sustituye al shard de embeddings del modelo original, junto con un archivo de configuracion `lecore.json`.
 
-El autor es explicito sobre el estado del artefacto: la "bake" esta abierta, es decir, el circuito no esta demostrado en los pesos. La propia model card incluye una tabla de compuertas de validacion donde `forward-reads-circuit` figura como `fail` y el resto como `pending`, y afirma que "no hay pesos safetensors/GGUF" en el repositorio. No se han generado tokens a partir de ningun checkpoint de este repositorio segun la documentacion disponible.
+El repositorio no contiene pesos completos: segun la propia model card, no hay safetensors ni GGUF utilizables como modelo autonomo y el estado de la "bake" figura como abierta, con la puerta de validacion en estado `pending` o `fail` en la mayoria de sus filas. El autor retira explicitamente las afirmaciones de versiones anteriores de la ficha sobre circuitos SHA-256, QWork/1 o Leanify/1 incrustados en los pesos. Se trata, por tanto, de un artefacto de investigacion en fase temprana, no de un modelo listo para produccion.
 
-Por tanto, esta ficha describe un experimento de investigacion en estado embrionario, no un modelo listo para produccion. Su relevancia es documental: ilustra un intento de extender la memoria de un modelo MoE de gran escala mediante representaciones holograficas y un gateway de gestion de KV, pero sin evidencia publicada de que el mecanismo funcione.
+Su relevancia es acotada: sirve como ejemplo de tecnica de memoria externa por overlay sobre un modelo grande, pero no debe confundirse con un modelo entrenado o afinado de forma convencional. La licencia declarada es MIT y el pipeline es `text-generation` con la libreria `transformers`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Overlay sobre `DeepseekV4ForCausalLM` (`model_type: deepseek_v4`); el modelo base se describe como MoE, pero no se detallan parametros ni configuracion |
-| Parametros totales | No disponible (el repositorio solo contiene un shard de ~0,99 GiB) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 32768 tokens en la receta de servicio citada (`max_model_len` 32768); el modelo base no se especifica |
-| Tipos de cuantizacion | fp8 (safetensors); "HRR gates" segun la model card |
-| Idiomas soportados | en (segun tag de la model card); no se detallan mas idiomas |
+| Arquitectura | Transformer DeepSeek V4 (clase `DeepseekV4ForCausalLM`), con overlay HRR sobre el shard de embeddings |
+| Parametros totales | no disponible (depende del modelo base; este repo solo contiene un shard de 0,99 GiB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la ficha; en las pruebas del autor se sirvio con `max_model_len` de 32768 |
+| Tipos de cuantizacion | fp8 (safetensors); el autor menciona "HRR gates" sin detallar |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (fp8), 1 archivo de ~0,99 GiB; no incluye GGUF |
+| Formato de pesos | safetensors (fp8), 1 archivo de 0,99 GiB; tamano total del repo 4,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no contiene un modelo entrenado, sino un unico shard de pesos en fp8 que, segun las instrucciones del autor, debe copiarse sobre el shard `model-00001-of-00048.safetensors` del checkpoint oficial de DeepSeek-V4-Flash-0731. Ese shard corresponde, segun la propia card, a `embed.weight`, es decir, la matriz de embeddings. El resto de la arquitectura (atencion, capas MoE, cabezas) es la del modelo base, que no se documenta en este repositorio.
+El artefacto no es un modelo entrenado desde cero, sino una superposicion que reemplaza el shard `model-00001-of-00048.safetensors` (correspondiente a `embed.weight`) del checkpoint oficial `deepseek-ai/DeepSeek-V4-Flash-0731`. La arquitectura subyacente es la del modelo base DeepSeek V4 Flash, un transformer con mezcla de expertos (MoE) segun la nomenclatura de la familia DeepSeek V4, aunque la ficha no aporta el numero de parametros ni la configuracion de expertos.
 
-No se proporciona informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF/DPO. La innovacion que se pretende introducir es un mecanismo HRR (holographic reduced representation) gestionado por un gateway externo (leCore) que, mediante cabeceras HTTP como `X-HRR-Thread` y `X-HRR-Sticky`, permitiria aislar hilos de conversacion y controlar la persistencia de memoria. La card menciona tambien *KV spill* (derrame de cache KV) con una estimacion de 6.296.298 tokens derramados en una prueba, pero sin evidencia reproducible en el repositorio. No hay articulo tecnico, paper ni informe de evaluacion adjunto.
+La innovacion propuesta es un mecanismo de memoria denominado HRR (holographic reduced representations) gestionado por una pasarela externa (`leCore gateway`) que ofrece funciones de "spill", "bind" y "sticky", con cabeceras HTTP `X-HRR-Thread` y `X-HRR-Sticky`. El autor indica que las filas del overlay por si solas no recuperan las 99 millones de palabras mencionadas en sus pruebas, y que se requiere la pasarela para ello. No se documenta ningun proceso de entrenamiento, RLHF, DPO ni composicion de dataset; el autor aclara que la "bake" sigue abierta y que la puerta de validacion (`forward-reads-circuit`) figura como `fail` porque el checkpoint preparado no tiene mapa de pesos.
 
 ## Capacidades
 
-- Generacion de texto: heredada del modelo base DeepSeek-V4-Flash, aunque no verificada en este commit.
-- Memoria extendida (declarada): recuperacion de contexto masivo mediante HRR y gateway leCore; sin evidencia de que el circuito este activo en los pesos.
-- Aislamiento de hilos: cabecera `X-HRR-Thread` para separar ejecuciones de laboratorio.
-- Control de amnesia: cabecera `X-HRR-Sticky: off` para desactivar la persistencia.
-- Compatibilidad con clientes OpenAI: el endpoint `https://lecore-front.fly.dev/v1` acepta el modelo `deepseek-v4-flash`.
-- Tool calling, agentes, vision, audio, modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo se declara ingles (`en`).
+- Generacion de texto en ingles mediante el modelo base DeepSeek V4 Flash, siempre que se combine con los 47 shards restantes del checkpoint oficial.
+- Memoria externa experimental mediante overlay HRR y pasarela leCore (spill, bind, sticky), con aislamiento de hilos por cabecera `X-HRR-Thread`.
+- Control de "amnesia" mediante `X-HRR-Sticky: off`, segun la documentacion del autor.
+- Compatibilidad con endpoints estilo OpenAI a traves de `https://lecore-front.fly.dev/v1` con el nombre de modelo `deepseek-v4-flash`.
+- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Investigacion sobre memoria en LLM: el artefacto sirve como banco de pruebas para evaluar si un overlay de embeddings puede inyectar representaciones holograficas sin reentrenar el modelo completo. Adecuado por su tamano reducido (~1 GiB) frente a los 156 GB del checkpoint base.
-- Experimentos de recuperacion de contexto largo: la card cita una prueba BIND+ASK sobre 99M palabras de Wikipedia; un investigador podria replicar el protocolo para verificar si el mecanismo HRR recupera pasajes concretos.
-- Pruebas de arquitecturas de gateway: el uso de cabeceras `X-HRR-Thread` y `X-HRR-Sticky` permite disenar experimentos controlados de persistencia y aislamiento de sesion en un proxy compatible con OpenAI.
-- Evaluacion de KV spill: la card reporta `spill_tokens_est=6296298` con `prompt_tokens=2090`; util para estudiar estrategias de derrame de cache KV en despliegues con memoria limitada.
-- Docencia y divulgacion: como ejemplo de model card que documenta explicitamente el estado fallido de sus propias compuertas de validacion, resulta util para ensenar buenas practicas de trazabilidad.
-- Integracion en pipelines de investigacion con vLLM: la receta de servicio (`--tensor-parallel-size 2 --enable-expert-parallel`) permite desplegar el modelo base parcheado en 2xH200 para experimentos internos.
-- No recomendado para atencion al cliente, generacion de codigo en produccion ni aplicaciones comerciales, dado que no hay pesos funcionales ni evidencia de rendimiento.
+- Investigacion sobre memoria externa en LLM: el repositorio permite reproducir el montaje de overlay HRR sobre DeepSeek V4 Flash para estudiar tecnicas de recuperacion de contexto largo sin reentrenar el modelo base.
+- Pruebas de concepto de pasarela de memoria: integracion con el gateway leCore para experimentar con spill de KV cache y politicas sticky en entornos de laboratorio.
+- Evaluacion de tecnicas de compresion de embeddings: el shard parcheado de 0,99 GiB permite comparar el comportamiento del modelo con y sin la modificacion del peso de embeddings.
+- Auditoria de reproducibilidad: el repositorio incluye referencias a pruebas de conformidad (SHA-256, Leanify, invariantes de nodo) utiles para validar pipelines de despliegue de modelos cuantizados en fp8.
+- Docencia y formacion: sirve como caso practico de como se estructura un overlay de pesos y por que no debe servirse como modelo completo.
+- Integracion en clientes OpenAI: mediante el endpoint compatible se puede apuntar un cliente (por ejemplo Cursor) al servicio para experimentar con el modelo en tareas de generacion de texto en ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica estandar. Las unicas cifras reportadas son operativas: `gpu_tokens=938` en la prueba BIND+ASK, `spill_tokens_est=6296298` y `prompt_tokens=2090` en la prueba de KV spill. No son comparables con benchmarks de calidad.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona mediciones internas del autor (por ejemplo, `gpu_tokens=938` en una prueba de 99 millones de palabras y `spill_tokens_est=6296298`), pero no constituyen benchmarks estandarizados ni comparables.
 
 ## Requisitos de hardware
 
-- VRAM para el overlay: ~0,99 GiB de pesos; ~1,66 GiB totales segun la tabla de la card. Cabe en cualquier GPU de 24 GB, 36 GB o 128 GB (Strix Halo).
-- VRAM para el modelo completo: no disponible; el checkpoint base ocupa ~156 GB en 48 shards, lo que sugiere un modelo de gran escala (probablemente MoE) que requiere multiples GPU.
-- GPU recomendadas para el modelo base: 2xH200 en la receta de servicio citada; tambien se mencionan 2xRTX PRO 6000 Blackwell en el entorno de produccion.
-- GPU de consumo: el overlay por si solo cabe en una RTX 4090, pero no es funcional sin el resto del checkpoint base.
-- Opciones de despliegue: vLLM (`vllm serve` con `--trust-remote-code --tensor-parallel-size 2 --enable-expert-parallel`); TensorFold (ROCm, MLX, MPS) en PRs abiertos, sin tokens generados aun.
-- Nota Hopper: los flags oficiales `--moe-backend deep_gemm_mega_moe` y `use_fp4_indexer_cache` son especificos de Blackwell y no se usaron en el servicio del overlay.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para el overlay: 0,99 GiB de pesos en fp8 y 1,66 GiB totales segun la tabla del autor; cabe en GPU de 24 GB, 36 GB y 128 GB (Strix Halo).
+- Para servir el modelo completo es necesario descargar los 48 shards del checkpoint base DeepSeek V4 Flash (el autor menciona 156 GB).
+- GPU recomendadas segun el autor: 2x H200 o 2x RTX PRO 6000 Blackwell; el despliegue de referencia se hizo en Vast con 2x H200.
+- El autor advierte que las banderas DeepGEMM MegaMoE y FP4 indexer son especificas de Blackwell, por lo que en Hopper se sirvio sin `--moe-backend deep_gemm_mega_moe` ni `use_fp4_indexer_cache`.
+- Opciones de despliegue: vLLM con `--trust-remote-code --tensor-parallel-size 2 --enable-expert-parallel`; el autor menciona loaders para ROCm, MLX y MPS en PRs abiertos de TensorFold, sin tokens generados aun.
+- Latencia y throughput: no disponible; el autor indica que la primera conversacion tras inactividad puede tardar minutos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado | Disponibilidad |
-|---|---|---|---|---|---|
-| `staccs/lecore-deepseek-v4-flash-hrr` | No disponible (overlay de ~1 GiB) | 32768 en receta citada | MIT | Experimental, compuertas pendientes/fallidas | Pesos parciales, no funcional por si solo |
-| `deepseek-ai/DeepSeek-V4-Flash-0731` | No disponible en la informacion | No disponible | MIT | Modelo base oficial | 48 shards, ~156 GB |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `staccs/lecore-deepseek-v4-flash-hrr` | overlay de 0,99 GiB sobre DeepSeek V4 Flash | 32768 en las pruebas del autor | MIT | repo experimental, sin pesos completos |
+| `deepseek-ai/DeepSeek-V4-Flash-0731` | no disponible en la informacion | no disponible | MIT | checkpoint oficial de 48 shards |
+| Otros overlays de memoria externa | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar con modelos de la misma categoria (mismo tamano o misma tarea de memoria extendida). Las unicas referencias en la card son "Qwencoin" y "Leanify", que el autor descarta explicitamente como nombres aplicables a este repositorio.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos funcionales: la propia card indica "no safetensors/GGUF weights" y "no weights in this repo yet".
-- La compuerta `forward-reads-circuit` figura como `fail`: el checkpoint preparado no tiene mapa de pesos, por lo que no hay evidencia de que el circuito HRR este activo.
-- El resto de compuertas (`stock-loader`, `base-identity`, `sha256-trace`, `leanify-trace`, `node-invariant`) estan `pending`, sin ficheros de conformidad (`STOCK-LOAD.json`, `SHA256-CONFORMANCE.json`, etc.).
-- No se ha generado ningun token a partir de ningun checkpoint de este repositorio, segun la propia documentacion.
-- El autor retira explicitamente afirmaciones de versiones anteriores de la card (fleet bookends, secciones de circuito generadas, presencia de circuitos SHA-256, QWork/1 o Leanify/1 en los pesos).
-- El overlay debe aplicarse solo sobre el shard 00001; servir los ficheros como modelo completo de 48 shards es incorrecto.
-- El mecanismo HRR requiere un gateway leCore externo; las filas del overlay por si solas "no recuperan 99M palabras".
-- Riesgo de alucinacion y sesgos: no evaluado en la informacion disponible.
-- Idiomas: solo se declara ingles; no hay evaluacion multilingue.
-- Licencia MIT permite uso comercial del artefacto, pero al depender del modelo base, deben respetarse tambien los terminos de `deepseek-ai/DeepSeek-V4-Flash-0731`.
-- El endpoint de produccion (`https://lecore-front.fly.dev/v1`) se describe como servicio operado por terceros; la primera conversacion tras inactividad "puede tardar minutos".
-- Fechas y commits: el artefacto se creo el 2026-08-13 y se actualizo el 2026-12-10; el commit de bake es `d4bebccc7cf95a2cbcf4f67047ab3620969c3d22a2a58b9c7c054cc5858bb61c` y el upstream `7872f01b1d1fe23eabc4c98b48bffcef5a386062`.
+- El repositorio no contiene pesos completos: no debe servirse como modelo autonomo de 48 shards.
+- La "bake" figura como abierta; la fila `forward-reads-circuit` de la puerta de validacion esta en estado `fail` y varias otras en `pending`.
+- El autor retira afirmaciones previas sobre circuitos SHA-256, QWork/1 y Leanify/1 incrustados en los pesos.
+- El modelo solo declara soporte de ingles.
+- La memoria HRR depende de una pasarela externa (leCore gateway); las filas del overlay por si solas no recuperan el contexto anunciado.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, pero aplicables por herencia del modelo base.
+- Licencia MIT declarada, sin restricciones comerciales explicitas en la ficha, aunque el caracter experimental del artefacto desaconseja su uso en produccion.
+- El despliegue en Hopper requiere desactivar banderas especificas de Blackwell; no hay garantia de paridad de rendimiento entre plataformas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/staccs/lecore-deepseek-v4-flash-hrr
+- Hugging Face: https://huggingface.co/staccs/lecore-deepseek-v4-flash-hrr
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731
-- Endpoint compatible con OpenAI: https://lecore-front.fly.dev/v1
-- PR de capacidades en leCore: https://github.com/staccDOTsol/leCore/pull/4
-- PR de TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
-- PR de TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
-- PR de TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.
+- Endpoint compatible OpenAI: https://lecore-front.fly.dev/v1
+- PR de capacidades leCore: https://github.com/staccDOTsol/leCore/pull/4
+- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
+- Radio del autor (referenciada en la model card): https://fullstacc.fun

@@ -2,108 +2,106 @@
 
 ## Resumen
 
-Felixitas es un modelo de lenguaje especializado en programación, desarrollado por el Aperture Institute (autor de la cuenta EuroswarmsInstitute en Hugging Face) y atribuido a Felix Remigiyovich Leilion-Golovin. Se presenta como un modelo de código "frontier-class" que se ejecuta en hardware propio, con un harness o entorno de orquestación local que gestiona memoria, planes y verificación a lo largo de sesiones largas sobre un repositorio. El modelo base es un MoE disperso abierto con atención híbrida Gated-DeltaNet, podado y "abliterado" (eliminación de rechazos), con 18.543.997.568 parámetros totales.
+Felixitas es un modelo de generación de texto orientado específicamente a programación, publicado por EuroswarmsInstitute (la model card cita Aperture Institute y atribuye el trabajo a Felix Remigiyovich Leilion-Golovin). Está construido sobre un modelo MoE disperso abierto con atención híbrida Gated-DeltaNet, podado y "abliterado" (eliminación de mecanismos de rechazo), y se distribuye principalmente en formato GGUF listo para llama.cpp, con un tamaño de fichero de 8,3 GB.
 
-El modelo resuelve el problema de asistencia de código agéntica en local: el harness actúa como pasarela entre la herramienta del usuario y llama.cpp, expone una ventana de contexto virtual de 1M de tokens y mantiene notas de memoria en markdown, un mapa del repositorio, un plan persistente y detección de bucles. Según la model card, alcanza un 86% en problemas de concurso con tests ocultos (LiveCodeBench 2026) frente al 76% de Kimi-K3.1-Pro.
+Su propuesta diferencial no es solo el modelo, sino un arnés (harness) local que actúa como pasarela entre las herramientas del usuario y llama.cpp: mantiene un contexto virtual de 1M de tokens con archivado y recuperación de pasos antiguos, memoria persistente en ficheros Markdown anclados a hashes, mapa de repositorio, plan persistente, detección de bucles y consulta de firmas reales de librerías instaladas. Todo el procesamiento ocurre en la máquina del usuario.
 
-Es relevante ahora porque combina licencia Apache-2.0, pesos en safetensors y GGUF, despliegue local sin coste por token y un enfoque explícito en código y agentes, no en conocimiento general. La model card advierte que el conocimiento general queda fuera de alcance por diseño y que el modelo es "uncensored".
+El modelo declara explícitamente que el conocimiento general queda fuera de alcance: está diseñado para escribir, leer, depurar y verificar código. Su relevancia actual radica en que ofrece una alternativa de ejecución local con licencia Apache-2.0 frente a modelos propietarios de código accesibles solo por API, con una puntuación declarada del 86 % en problemas de concurso con tests ocultos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE disperso con atención híbrida Gated-DeltaNet (modelo base podado y abliterado) |
-| Parámetros totales | 18.543.997.568 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 1M tokens de ventana virtual vía harness; contexto nativo no disponible |
-| Tipos de cuantización | GGUF (incluye imatrix según tags); cuantizaciones concretas no disponibles |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | MoE disperso con atención híbrida Gated-DeltaNet (modelo base abierto, podado y abliterado) |
+| Parametros totales | No disponible (la model card no publica cifras de parámetros) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 1M de tokens en ventana virtual gestionada por el arnés; contexto nativo del modelo no disponible |
+| Tipos de cuantizacion | GGUF (con matriz de importancia, etiqueta `imatrix`); cuantizaciones concretas no disponibles |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF (llama.cpp) |
+| Formato de pesos | safetensors y GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-Felixitas se construye sobre un modelo MoE disperso abierto con atención híbrida Gated-DeltaNet, que combina mecanismos de atención lineal y atención clásica para manejar secuencias largas con menor coste. El modelo base fue podado y abliterado (eliminación de comportamientos de rechazo) por el Aperture Institute, que declara como propios el entrenamiento y el harness. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
+Felixitas se basa en un modelo MoE disperso abierto con atención híbrida Gated-DeltaNet, según indica la model card, que además señala que el modelo fue podado y abliterado. No se publican detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El autor afirma que el entrenamiento y el arnés son propios, pero no desglosa qué parte del entrenamiento corresponde al modelo base y qué parte al ajuste.
 
-La innovación principal no está en el modelo aislado sino en el harness: una pasarela local compatible con las APIs de OpenAI y Anthropic que implementa contexto virtual de 1M de tokens, archivado y recuperación bajo demanda de pasos antiguos, memoria en ficheros markdown anclada a hashes de fichero, un mapa de repositorio con módulos, aristas de importación y tests en riesgo, un plan persistente que solo marca un paso como completado cuando una herramienta muestra una comprobación superada, detección de bucles y consulta de firmas reales de librerías instaladas. El razonamiento se emite en streaming con etiquetas think.
+La innovación técnica destacable no está en el modelo en sí, sino en el arnés que lo acompaña: un gateway local compatible con las APIs de OpenAI y Anthropic que implementa contexto virtual de 1M de tokens (archivando y recuperando pasos antiguos), memoria en ficheros Markdown anclados a hashes de fichero para invalidar notas obsoletas, un mapa de repositorio con módulos, aristas de importación y de tests, un plan persistente entre sesiones, detección de bucles (repeticiones exactas, estancamiento con parámetros variables y agotamiento) y consulta de firmas reales de librerías instaladas, salida de `--help` y páginas man. También incluye razonamiento en streaming y un modo agente con generación, verificación, reparación, selección y calificadores.
 
 ## Capacidades
 
-- Generación de código en Python y otros lenguajes, con foco declarado en escritura, lectura, depuración y verificación.
-- Razonamiento agéntico multi-paso sobre repositorios, con planificación persistente y verificación por resultados de herramientas.
-- Tool calling y function calling mediante el harness, que expone endpoints compatibles con OpenAI y Anthropic.
-- Memoria entre sesiones: notas markdown en `~/.felix/memory/` y lecciones guardadas tras ejecuciones verificadas.
-- Mapa de repositorio con propósito de módulos, aristas de importación, aristas de test e impacto de cambios.
-- Detección de bucles: repeticiones exactas, estancamiento con parámetros variables y agotamiento.
-- Consulta de conocimiento local: firmas reales de librerías instaladas, salida de `--help` y páginas man; marca importaciones inexistentes con el nombre real más cercano.
-- Contexto virtual de 1M de tokens con archivado, búsqueda, condensación y recuperación de pasos antiguos.
-- Modo agéntico con generación, verificación, reparación y selección, además de graders.
-- Sandbox para tareas agénticas estilo SWE sin Docker.
-- Capacidades multilingües limitadas al inglés según la model card.
-- Sin capacidades de visión ni audio declaradas.
+- Generación de código en Python y otros lenguajes, con flujo de generación, búsqueda, verificación y reparación antes de responder.
+- Razonamiento multi-paso orientado a tareas de repositorio, con plan persistente entre turnos.
+- Soporte de tool calling y function calling a través del gateway compatible con las APIs de OpenAI y Anthropic.
+- Modo agente para tareas estilo SWE, con sandbox para ejecutar tareas sin Docker.
+- Contexto virtual de 1M de tokens mediante archivado, condensación y recuperación bajo demanda.
+- Memoria persistente en ficheros Markdown editables por el usuario, con invalidación por hash.
+- Detección de bucles y estancamiento durante sesiones largas.
+- Razonamiento en streaming visible mientras se escribe.
+- Capacidad multilingüe limitada al inglés.
 - Modelo "uncensored": responde a peticiones que otros modelos rechazan.
+- Conocimiento general explícitamente fuera de alcance.
 
 ## Casos de uso
 
-- Asistencia de código agéntica en local: el harness mantiene plan, memoria y mapa del repositorio durante sesiones largas, de modo que el modelo puede trabajar sobre un repositorio durante muchos turnos sin perder el hilo. Adecuado por la ventana virtual de 1M tokens y la verificación por herramientas.
-- Corrección de bugs con verificación: el modelo genera un parche, lo verifica con tests y repara si falla; el plan solo marca el paso como completado cuando una comprobación pasa. Útil en tareas de depuración donde se exige evidencia de éxito.
-- Resolución de problemas de concurso de programación: con 86% en LiveCodeBench 2026 sobre tests ocultos, es adecuado para generar, buscar, verificar y reparar soluciones antes de responder.
-- Integración en herramientas de desarrollo existentes: `felixitas setup` conecta el modelo con Claude Code, opencode, OpenClaw, Hermes y otras herramientas mediante endpoints compatibles con OpenAI y Anthropic.
-- Automatización de tareas SWE: el directorio `sandbox/` permite ejecutar tareas agénticas estilo SWE sin Docker, útil para evaluar y ejecutar flujos de ingeniería de software en entornos controlados.
-- Privacidad de prompts en entornos sensibles: al ejecutarse en local y no salir nada de la máquina, encaja en equipos que no pueden enviar código a APIs externas.
-- Revisión de impacto de cambios: el mapa de repositorio con aristas de importación y tests en riesgo permite identificar qué módulos y pruebas se ven afectados por una modificación.
-- Chat de terminal para desarrollo: `felixitas chat` ofrece una interfaz de chat contra el modelo local para consultas de código puntuales.
+- Asistente de programación en terminal: el comando `felixitas chat` ofrece una conversación local contra el modelo, útil para consultas de código sin enviar prompts a servicios externos.
+- Integración en editores y agentes existentes: `felixitas setup` conecta el modelo con Claude Code, opencode, OpenClaw, Hermes y otras herramientas mediante un endpoint compatible con OpenAI en `http://127.0.0.1:8090/v1`, de modo que el usuario reutiliza su flujo de trabajo actual.
+- Resolución de tareas de repositorio de varios turnos: el arnés mantiene plan, mapa de repositorio y memoria entre sesiones, lo que permite trabajar sobre un repositorio durante muchas interacciones sin perder el hilo.
+- Depuración y reparación de código: el modo agente genera, verifica y repara antes de responder, y el plan solo marca un paso como completado cuando un resultado de herramienta muestra una comprobación superada.
+- Automatización de tareas SWE en CI: el directorio `sandbox/` permite ejecutar tareas de agente estilo SWE sin Docker, lo que facilita integrarlas en pipelines de integración continua.
+- Análisis de impacto de cambios: el mapa de repositorio incluye conjuntos de impacto y tests en riesgo, útil para estimar qué pruebas revisar tras modificar un módulo.
+- Trabajo con código propietario o sensible: al ejecutarse en local y no salir nada de la máquina, es adecuado para entornos donde no se permite enviar código a APIs externas.
+- Consulta de APIs de librerías instaladas: la búsqueda de conocimiento usa firmas reales, salida de `--help` y páginas man, y marca importaciones inexistentes con el nombre real más cercano, lo que reduce errores de API inventadas.
 
 ## Benchmarks y rendimiento
 
 | Modelo | Puntuación | Benchmark | Coste |
 |---|---|---|---|
-| Felixitas | 86% | LiveCodeBench 2026 / Terminal-Bench 2.1 | 0 USD (pesos propios) |
-| Kimi-K3.1-Pro | 76% | LiveCodeBench 2026 | no disponible |
-| Claude Fable 5 | 84,6% | Terminal-Bench 2.1 (Vals) | API |
-| GLM 5.3 Flash | 84,3% | Terminal-Bench 2.1 | API |
-| Kimi K3 | 80,9% | Terminal-Bench 2.1 (Vals) | API |
-| MiniMax M3.1 Flash | 71% | Terminal-Bench 2.1 | API |
+| Felixitas | 86 % | LiveCodeBench 2026 (problemas de concurso con tests ocultos) / Terminal-Bench 2.1 | 0 USD (pesos propios) |
+| Kimi-K3.1-Pro | 76 % | LiveCodeBench 2026 (mismo prompt y muestreo) | No disponible |
+| Claude Fable 5 | 84,6 % | Terminal-Bench 2.1 (Vals) | API |
+| GLM 5.3 Flash | 84,3 % | Terminal-Bench 2.1 | API |
+| Kimi K3 | 80,9 % | Terminal-Bench 2.1 (Vals) | API |
+| MiniMax M3.1 Flash | 71 % | Terminal-Bench 2.1 | API |
 
-La model card indica que las pruebas de LiveCodeBench 2026 usan problemas de concurso con tests ocultos, idéntico prompt y muestreo para ambos modelos. No se detallan resultados de MMLU, HumanEval o GSM8K. El dato de 86% aparece asociado tanto a LiveCodeBench como a Terminal-Bench 2.1 en la tabla de costes, sin desglose adicional.
+Advertencia: las cifras de LiveCodeBench 2026 y Terminal-Bench 2.1 proceden únicamente de la model card del autor; no se han verificado de forma independiente. La comparación entre Felixitas y los modelos de la tabla mezcla benchmarks distintos (LiveCodeBench en un caso, Terminal-Bench 2.1 en otros), por lo que no son directamente equivalentes. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 18,54 mil millones de parámetros, en FP16 requeriría en torno a 37 GB; en cuantizaciones de 4 bits, alrededor de 10-12 GB, aunque el tamaño exacto depende de la cuantización GGUF concreta.
-- El badge de la model card menciona un fichero GGUF de 8,3 GB, lo que sugiere una cuantización de aproximadamente 4 bits para el modelo completo.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, una GPU consumer de 12-16 GB podría ejecutar cuantizaciones de 4 bits; para FP16 harían falta A100 40/80 GB o H100.
-- Cabe en GPU consumer: probablemente sí en cuantización GGUF de 4 bits con 12 GB o más de VRAM; no confirmado oficialmente.
-- Opciones de despliegue: llama.cpp (soporte nativo declarado), endpoints compatibles con OpenAI y Anthropic vía el harness `felixitas start` en `http://127.0.0.1:8090/v1`; vLLM, TGI y Ollama no se mencionan.
+- VRAM estimada para inferencia: no disponible. La model card indica un fichero GGUF de 8,3 GB, pero no especifica cuantización ni tamaño de parámetros; el tamaño del repositorio completo es de 122,2 GB, lo que incluye otros artefactos además de los pesos.
+- GPU recomendadas: no disponible. No se indican modelos concretos (A100, H100, RTX 4090, etc.).
+- Compatibilidad con GPU de consumo: no confirmada. Un fichero GGUF de 8,3 GB sugiere que podría caber en GPUs de consumo con 12-16 GB de VRAM, pero es una inferencia no verificada.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), endpoint compatible con OpenAI en `http://127.0.0.1:8090/v1` mediante el arnés `felixitas start`, y configuración para Hermes Agent. No se mencionan vLLM, TGI ni Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Rendimiento | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Felixitas | 18,54 mil millones (MoE) | 1M virtual vía harness; nativo no disponible | Apache-2.0 | 86% LiveCodeBench 2026 | Pesos en HF (safetensors, GGUF) |
-| Kimi-K3.1-Pro | no disponible | no disponible | no disponible | 76% LiveCodeBench 2026 | API |
-| Claude Fable 5 | no disponible | no disponible | propietaria | 84,6% Terminal-Bench 2.1 | API |
-| GLM 5.3 Flash | no disponible | no disponible | no disponible | 84,3% Terminal-Bench 2.1 | API |
+| Felixitas | No disponible (MoE) | 1M virtual vía arnés | 86 % LiveCodeBench 2026 (autor) | Apache-2.0 | Pesos abiertos en Hugging Face |
+| Kimi-K3.1-Pro | No disponible | No disponible | 76 % LiveCodeBench 2026 | No disponible | API |
+| Kimi K3 | No disponible | No disponible | 80,9 % Terminal-Bench 2.1 | No disponible | API |
+| GLM 5.3 Flash | No disponible | No disponible | 84,3 % Terminal-Bench 2.1 | No disponible | API |
+| Claude Fable 5 | No disponible | No disponible | 84,6 % Terminal-Bench 2.1 | Propietaria | API |
 
-La comparación se limita a los datos publicados en la model card. No hay información sobre parámetros, contexto ni licencia de los modelos alternativos, y las puntuaciones no siempre corresponden al mismo benchmark.
+La comparación es incompleta: los modelos alternativos son propietarios y accesibles solo por API, y los datos de parámetros, contexto y licencia no están disponibles en la información proporcionada. La ventaja declarada de Felixitas es la ejecución local sin coste por token y la licencia Apache-2.0.
 
 ## Limitaciones y advertencias
 
-- El conocimiento general está ausente por diseño; no es adecuado para preguntas fuera del ámbito de código.
-- El modelo es "uncensored" y responde a peticiones que otros modelos rechazan; la responsabilidad de lo que se solicita recae en el usuario.
-- Solo declara inglés como idioma soportado; el rendimiento en castellano no está garantizado.
-- No se detallan sesgos conocidos, pero la abliteración puede alterar el comportamiento en dominios sensibles.
-- Riesgo de alucinación en APIs o librerías: el harness mitiga parte con consulta de firmas reales, pero no elimina el problema.
-- La ventana de 1M tokens es virtual y depende del harness; el contexto nativo del modelo no se especifica.
-- Los benchmarks publicados proceden del propio autor y no hay verificación independiente.
-- La model card mezcla identificadores de dos cuentas (EuroswarmsInstitute y ApertureInstitute) y hace referencia a modelos y benchmarks de 2026; conviene verificar la procedencia antes de usarlo en producción.
-- Licencia Apache-2.0 permite uso comercial, pero no se detallan obligaciones adicionales del harness o de los assets.
-- El número de likes (1) y el volumen de descargas (5.908) son bajos, lo que limita la evidencia de uso en comunidad.
+- Conocimiento general ausente por diseño: no debe usarse para preguntas fuera del ámbito de programación.
+- Modelo "uncensored": responde a peticiones que otros modelos rechazan; la responsabilidad del uso recae en el usuario.
+- Solo inglés: la model card declara únicamente `en`; no hay soporte multilingüe confirmado.
+- Riesgo de alucinación en APIs y firmas de librerías: el arnés mitiga parte del problema con búsqueda de firmas reales, pero fuera del arnés el modelo no tiene esa protección.
+- Benchmarks no verificados: las cifras de 86 % en LiveCodeBench 2026 y la comparación con Terminal-Bench 2.1 proceden solo del autor y mezclan benchmarks distintos.
+- Contexto de 1M tokens dependiente del arnés: es una ventana virtual con archivado y recuperación, no un contexto nativo de 1M; el contexto nativo del modelo no se publica.
+- Tamaño de parámetros no publicado: la model card no indica parámetros totales ni activos, lo que dificulta estimar requisitos de hardware y comparar con alternativas.
+- Repositorio de 122,2 GB: la descarga completa es pesada; el fichero GGUF de 8,3 GB es solo una parte.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base sobre el que se construye podría tener condiciones adicionales no detalladas en la información disponible.
+- Inconsistencia de autoría: la ficha de Hugging Face atribuye el modelo a EuroswarmsInstitute, mientras que la model card cita Aperture Institute y a Felix Remigiyovich Leilion-Golovin; conviene verificar la procedencia antes de usarlo en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/EuroswarmsInstitute/felixitas
-- Instalador: https://huggingface.co/ApertureInstitute/felixitas/resolve/main/install.sh
-- Documentación del harness: `docs/harness.md` (dentro del repositorio)
-- Configuración de Hermes Agent: `hermes/config.yaml` (dentro del repositorio)
-- No se han encontrado papers, blogs o demos adicionales en la información disponible.
+- Hugging Face: https://huggingface.co/EuroswarmsInstitute/felixitas
+- Script de instalación citado en la model card: https://huggingface.co/ApertureInstitute/felixitas/resolve/main/install.sh
+- Documentación del arnés: `docs/harness.md` (incluido en el repositorio)
+- Configuración de Hermes Agent: `hermes/config.yaml` (incluido en el repositorio)
+- Licencia: `LICENSE` (Apache-2.0, incluido en el repositorio)

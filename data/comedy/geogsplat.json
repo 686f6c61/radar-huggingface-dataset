@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "Comedy/GeoGSplat",
+  "slug": "comedy-geogsplat",
+  "author": "Comedy",
+  "url": "https://huggingface.co/Comedy/GeoGSplat",
+  "created_at": "2026-12-17T14:12:02.000Z",
+  "updated_at": "2026-12-17T15:19:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gaussian-splatting",
+    "3d-reconstruction",
+    "3d-generation",
+    "pytorch",
+    "geogsplat",
+    "en",
+    "arxiv:2610.36760",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1448383202,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Comedy Central Stand-Up - YouTube",
+      "url": "https://www.youtube.com/channel/UCtw7q4SyOeoCwM1i_3x8lDg",
+      "snippet": "Are you looking for the best stand-up comedy on YouTube? Well, you just hit the jackpot."
+    },
+    {
+      "title": "Comedy - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Comedy",
+      "snippet": "Comedy is a genre of dramatic works intended to be humorous or amusing by inducing laughter, especially in theatre, film, stand-up …"
+    },
+    {
+      "title": "Comédie+ - YouTube",
+      "url": "https://www.youtube.com/@Comedieplus",
+      "snippet": "\"Quand t'es puceau à 20 ans\" - Nordine, gagnant du Campus Comedy Tour 2017 - Comédie+ 3.5M 9y ago 9:22"
+    },
+    {
+      "title": "Jamel Comedy Club - Spectacles de Stand-Up à Paris",
+      "url": "https://lecomedyclub.com/",
+      "snippet": "Découvrez nos spectacles de stand-up en cours et à venir au Jamel Comedy Club à Paris ci-dessous et dans l’agenda !"
+    }
+  ]
+}

@@ -2,81 +2,88 @@
 
 ## Resumen
 
-`mradermacher/spoomplesmaxx-stagemaker-35B-A3B-GGUF` es un repositorio de cuantizaciones estáticas en formato GGUF generadas por el usuario mradermacher a partir del modelo base `aimeri/spoomplesmaxx-stagemaker-35B-A3B`. No se trata de un modelo entrenado por el autor del repositorio, sino de una conversión a formatos cuantizados para su uso con motores de inferencia locales como llama.cpp u Ollama. El nombre del repositorio sugiere una arquitectura MoE con 35.000 millones de parámetros totales y 3.000 millones activos (nomenclatura "35B-A3B"), pero esta cifra no está verificada en la información disponible.
+`spoomplesmaxx-stagemaker-35B-A3B-GGUF` es la version cuantizada en formato GGUF del modelo `aimeri/spoomplesmaxx-stagemaker-35B-A3B`, publicada por mradermacher. Se trata de un modelo de tipo Mixture of Experts (MoE) de 35.000 millones de parametros totales con aproximadamente 3.000 millones de parametros activos por token, disenado para tareas de roleplay, escritura creativa y conversacion en ingles con formato ChatML.
 
-El valor del repositorio es de tipo práctico: ofrece los ficheros de pesos cuantizados en múltiples niveles de precisión (desde Q2_K hasta Q8_0, más F16 e IQ4_XS) para facilitar el despliegue en hardware con distintos presupuestos de memoria. El tamaño total del repositorio es de 1,5 GB, lo que resulta llamativamente pequeño para un modelo de 35B y sugiere que el contenido real del repositorio puede ser parcial o que la cifra de parámetros del nombre no se corresponde con el tamaño de los pesos publicados.
+El modelo original esta etiquetado como `qwen4` y su licencia remite al fichero LICENSE de `Qwen/Qwen4-35B-A3B`, lo que indica que deriva de la familia Qwen 4. La publicacion de mradermacher ofrece un amplio abanico de cuantizaciones estaticas (desde Q2_K hasta Q8_0) y ficheros mmproj para capacidades multimodales, facilitando su despliegue en entornos locales con llama.cpp y herramientas compatibles.
 
-La información pública es muy escasa: cero descargas, cero "likes", sin licencia declarada, sin idiomas declarados y sin pipeline especificado. Todo dato técnico adicional debe considerarse no disponible salvo lo que se deduce de las etiquetas de cuantización de la model card.
+Es relevante ahora porque permite ejecutar un modelo MoE de gran tamano con solo ~3B parametros activos, lo que reduce drasticamente el coste computacional por token frente a un modelo denso de 35B, manteniendo una ventana de contexto y capacidades conversacionales orientadas a generacion creativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE, sin confirmar) |
-| Parametros totales | no disponible (el nombre indica 35B, no verificado) |
-| Parametros activos | no disponible (el nombre indica 3B, no verificado) |
+| Arquitectura | Mixture of Experts (MoE), transformer, familia Qwen 4 |
+| Parametros totales | 56.376.690.560 (segun metadatos del Hub); 35B nominales segun el nombre del modelo |
+| Parametros activos | ~3B (indicado por el sufijo A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (tambien disponible el modelo base en formato transformers/HF) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base en la documentación disponible. La nomenclatura `35B-A3B` en el nombre del repositorio es consistente con un transformer de tipo mixture-of-experts (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, patrón habitual en modelos como Qwen3-30B-A3B o similares. Sin embargo, no hay confirmación oficial de esta arquitectura ni de su configuración de capas, número de expertos o mecanismo de enrutamiento.
+El modelo sigue una arquitectura Mixture of Experts (MoE) de tipo transformer, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. Esta configuracion permite que cada inferencia active solo una fraccion de los parametros, reduciendo el coste de computo y memoria en comparacion con un modelo denso del mismo tamano total. La etiqueta `qwen4` sugiere que la arquitectura base proviene de la familia Qwen 4 de Alibaba, aunque la model card no detalla la configuracion exacta de expertos, numero de capas ni dimensiones de atencion.
 
-Tampoco se dispone de datos sobre el entrenamiento: número de tokens, composición del dataset, uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. La model card únicamente documenta los metadatos de la conversión a GGUF (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`), lo que indica que los pesos provienen de un checkpoint en formato Hugging Face transformado mediante la herramienta de cuantización de llama.cpp.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card del modelo cuantizado no incluye detalles del proceso de entrenamiento del modelo base. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. El formato de prompt indicado es ChatML, orientado a conversacion y roleplay.
 
 ## Capacidades
 
-No se ha publicado información sobre las capacidades del modelo en la documentación disponible. No es posible confirmar:
-
-- Generación de texto, razonamiento, código o matemáticas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingües.
-- Modo de razonamiento extendido (etiquetas think), visión, audio u otras modalidades.
-
-El único dato funcional cierto es que, al estar en formato GGUF, el modelo es compatible con motores de inferencia que soportan este formato (llama.cpp, Ollama, LM Studio, entre otros).
+- Generacion de texto en ingles orientada a conversacion, roleplay y escritura creativa.
+- Formato de prompt ChatML, compatible con pipelines conversacionales.
+- Capacidades multimodales: la presencia de ficheros `mmproj` (Q8_0 y f16) indica soporte de entrada multimodal (vision) en el modelo base.
+- Arquitectura MoE con ~3B parametros activos, lo que favorece la eficiencia en inferencia.
+- No se documentan capacidades especificas de tool calling, function calling, agentes o razonamiento multi-paso en la informacion disponible.
+- Soporte multilingue limitado al ingles segun los metadatos (`language: en`).
 
 ## Casos de uso
 
-Dado que no se dispone de información sobre las capacidades reales del modelo, los casos de uso son hipotéticos y dependen de que el modelo base se comporte como un LLM de propósito general. Se indican a continuación escenarios plausibles, con la advertencia de que deben validarse empíricamente antes de llevarlos a producción:
-
-- Inferencia local en estaciones de trabajo: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar el modelo en equipos con 16-24 GB de VRAM o en CPU con memoria RAM suficiente, útil para prototipado sin conexión a servicios en la nube.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye doce niveles de cuantización, lo que permite medir la degradación de calidad frente al modelo F16 y elegir el punto de equilibrio precisión/memoria para un caso concreto.
-- Despliegue en entornos con restricciones de red: al ser pesos descargables y ejecutables localmente, encaja en escenarios de soberanía de datos o instalaciones aisladas.
-- Integración en pipelines de generación de texto: si el modelo base rinde como LLM generalista, podría usarse para resumen, redacción o clasificación dentro de aplicaciones internas.
-- Experimentación académica: útil para investigadores que necesiten reproducir resultados con un modelo MoE de tamaño medio en hardware limitado.
-- Base para ajuste fino posterior: los ficheros F16 pueden servir como punto de partida para fine-tuning con herramientas como Unsloth o LLaMA-Factory, siempre que la licencia del modelo base lo permita (no disponible).
+- Roleplay conversacional: el modelo esta etiquetado explicitamente para `roleplay` y `creative-writing`, por lo que es adecuado para chatbots de personajes con prompts ChatML y contexto conversacional multi-turno.
+- Escritura creativa asistida: generacion de relatos, dialogos y ficcion en ingles, aprovechando el ajuste del modelo base hacia tareas creativas.
+- Prototipado de chatbots locales: gracias a las cuantizaciones GGUF (Q4_K_S de 35,3 GB, Q4_K_M de 36,7 GB), puede desplegarse en estaciones de trabajo con GPU consumer de alta gama o en CPU con llama.cpp.
+- Evaluacion de modelos MoE en entornos de investigacion: permite estudiar el comportamiento de un MoE de ~3B activos frente a modelos densos equivalentes en tareas de generacion.
+- Generacion de contenido multimodal (si se usa con los ficheros mmproj): descripcion de imagenes y conversacion sobre ellas en ingles, siempre que el runtime soporte el proyector multimodal.
+- Servicio de chat con requisitos de eficiencia: al activar solo ~3B parametros por token, es viable servir conversaciones en hardware modesto comparado con un modelo denso de 35B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma fiable. El tamaño del repositorio (1,5 GB) no permite inferir el tamaño de los pesos del modelo completo, y la propia ficha advierte que el recuento de parámetros del nombre no debe usarse para estimar VRAM.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada. Si el modelo base tuviera realmente 35B parámetros totales con 3B activos, una cuantización Q4_K_M ocuparía del orden de 18-20 GB, lo que requeriría GPUs de 24 GB (RTX 3090/4090) o superiores; pero esto es una estimación basada en el nombre, no en datos verificados.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en la mayoría de configuraciones.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (segun cuantizacion, solo pesos): Q2_K ~25,7 GB; Q3_K_S ~27,9 GB; Q4_K_S ~35,3 GB; Q4_K_M ~36,7 GB; Q5_K_M ~41,6 GB; Q6_K ~51,8 GB; Q8_0 ~60,4 GB. A estos valores hay que sumar el overhead de contexto KV cache y el proyector multimodal (0,7-1,0 GB) si se usa.
+- GPU recomendadas: para Q4_K_M (~36,7 GB) se requiere al menos una GPU de 48 GB (A6000, L40S) o dos GPU de 24 GB (RTX 3090/4090) en configuracion multi-GPU; para Q8_0 (~60,4 GB) se recomienda A100 80 GB o H100 80 GB.
+- GPU consumer: las cuantizaciones Q2_K y Q3_K (~25-31 GB) pueden caber en una RTX 4090 de 24 GB solo parcialmente (offload parcial a CPU); no caben completas en una unica GPU consumer de 24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base en formato transformers puede servirse con vLLM o TGI si se dispone de hardware suficiente.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Al ser MoE con ~3B activos, se espera un throughput superior al de un modelo denso de 35B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado en la información proporcionada ningún modelo comparable con el que establecer una comparación rigurosa, y el modelo base (`aimeri/spoomplesmaxx-stagemaker-35B-A3B`) no cuenta con documentación pública en este repositorio.
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| spoomplesmaxx-stagemaker-35B-A3B-GGUF | 56,4B (metadatos) / 35B nominales | ~3B | no disponible | Apache 2.0 | GGUF |
+| Qwen4-35B-A3B (modelo base referenciado) | ~35B | ~3B | no disponible | Apache 2.0 (segun license_link) | transformers |
+| aimeri/spoomplesmaxx-stagemaker-35B-A3B | ~35B | ~3B | no disponible | Apache 2.0 | transformers |
+
+No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con alternativas de la misma categoria. Los unicos modelos comparables identificables en la informacion son el modelo base del que deriva y la referencia a Qwen4-35B-A3B.
 
 ## Limitaciones y advertencias
 
-- Información pública mínima: cero descargas, cero "likes", sin licencia, sin idiomas y sin pipeline declarados. El repositorio no ofrece garantías de calidad ni de procedencia verificada.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. Es imprescindible consultar la licencia del modelo base antes de cualquier despliegue en producción.
-- Tamaño del repositorio inconsistente: 1,5 GB es un tamaño anómalo para un modelo etiquetado como 35B-A3B, lo que sugiere que el repositorio puede estar incompleto, contener solo algunos ficheros de cuantización o que el nombre del modelo no refleja su tamaño real.
-- Recuento de parámetros sin verificar: la propia ficha advierte explícitamente de que no se infiera el tamaño de los pesos ni la VRAM a partir del nombre.
-- Riesgo de alucinación y sesgos: no evaluables sin documentación del modelo base.
-- Contexto e idiomas desconocidos: no se puede planificar su uso en tareas que requieran ventanas largas o soporte multilingüe concreto.
-- Sin benchmarks: no hay evidencia publicada de rendimiento que respalde su uso en producción.
+- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo ajustado para roleplay y escritura creativa, puede presentar sesgos propios del dataset de ajuste.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; los modelos orientados a creatividad suelen priorizar fluidez sobre precision factual.
+- Limitaciones de contexto o idioma: solo se declara soporte de ingles (`en`); la longitud de contexto no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia remite al fichero LICENSE de `Qwen/Qwen4-35B-A3B`, por lo que conviene verificar los terminos exactos del modelo base antes de uso comercial.
+- Caveats para produccion: el repo ocupa 413 GB por la cantidad de cuantizaciones; el modelo tiene ~56,4B parametros segun metadatos del Hub frente a los 35B nominales del nombre, lo que puede deberse a parametros no activos o embeddings; verificar el requisito real de memoria antes de desplegar.
+- El modelo es una cuantizacion estatica de terceros (mradermacher), no la version oficial del autor original; la calidad puede variar respecto al modelo base en funcion de la cuantizacion elegida.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/spoomplesmaxx-stagemaker-35B-A3B-GGUF
+- Hugging Face (GGUF): https://huggingface.co/mradermacher/spoomplesmaxx-stagemaker-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/aimeri/spoomplesmaxx-stagemaker-35B-A3B
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/spoomplesmaxx-stagemaker-35B-A3B-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#spoomplesmaxx-stagemaker-35B-A3B-GGUF
+- Licencia de referencia (Qwen4-35B-A3B): https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

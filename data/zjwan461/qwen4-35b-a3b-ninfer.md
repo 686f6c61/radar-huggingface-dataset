@@ -2,102 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NInfer es un artefacto de cuantización y conversión de formato del modelo Qwen4-35B-A3B, publicado por el usuario zjwan461. No es un modelo nuevo ni un ajuste fino: se trata de una reempaquetado del checkpoint original de Qwen en el contenedor nativo `.ninfer` (v3) del motor de inferencia NInfer, pensado para ejecutar el modelo en una sola GPU con un motor C++/CUDA propio. El repositorio incluye tanto el backbone de texto como la cabeza de borrador MTP, la tabla n-gram/PLE y la torre de visión de 27 capas en un único archivo de 43,94 GB.
+Qwen4-35B-A3B-NInfer es un artefacto de cuantizacion y empaquetado del modelo Qwen4-35B-A3B (familia Flash-Next, arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos) creado por el usuario zjwan461. No es un modelo nuevo: es una conversion del checkpoint base a un contenedor propietario `.ninfer` v3 pensado para el motor de inferencia `ninfer`, un runtime en C++/CUDA para un solo dispositivo.
 
-El modelo base pertenece a la familia Flash-Next (`Qwen4ExpForCausalLM`, `model_type: qwen4_exp_text`), con arquitectura MoE de 40 capas, hidden size 2048, 256 expertos enrutados con top-8 y vocabulario de 248 320 tokens. El artefacto mezcla cuantizaciones q4, q5, q6, q8, fp8 y bf16 según la sensibilidad de cada tensor, y está orientado a GPUs con arquitectura `sm_89` (RTX 4080 SUPER, RTX 4090) o superior. Su relevancia es práctica: demuestra cómo ejecutar un MoE multimodal con contexto declarado de 1M en hardware de consumo, con cifras medidas de decode en torno a 180-198 tok/s y prefill de 3,3-4,0k tok/s en una RTX 4080 SUPER.
+El repositorio publica dos variantes del mismo modelo base: una derivada del GGUF `UD-IQ4_XS` de Unsloth (33,16 GB, recomendada) y otra recuantizada desde safetensors con expertos Q4/Q5 y tablas fp8 (43,94 GB). Ambas incluyen el backbone de texto, la cabeza MTP de decodificacion especulativa, la cabeza de propuesta, la tabla n-gram/PLE y la torre de vision de 27 capas en un unico archivo autocontenido.
+
+Su relevancia es acotada pero concreta: demuestra un flujo de decodificacion especulativa con MTP y n-gram sobre un MoE multimodal de contexto largo (la etiqueta del repo indica 1m-context) en una GPU de consumo, con velocidades de decode de 240-265 tok/s en una RTX 4080 SUPER. La licencia del artefacto es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4ExpForCausalLM (familia Flash-Next), MoE con atención híbrida (GDN + QSA), hyper-connections y MTP |
-| Parametros totales | 35B (denominación del modelo base); el repositorio no desglosa el conteo exacto |
-| Parametros activos | 3B (denominación A3B del modelo base) |
-| Longitud de contexto | 1 048 576 posiciones declaradas en el checkpoint; el contexto efectivo lo fijan `--max-context` y la capacidad del KV cache |
-| Tipos de cuantizacion | Mixta: q4_g64_fp16, q5_g64_fp16, q6_g64_fp16, q8_g32_fp16, fp8_e4m3fn_row_fp16 y bf16 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Contenedor `.ninfer` v3 (no compatible con safetensors, GGUF, transformers, vLLM, sglang ni llama.cpp) |
+| Arquitectura | Transformer MoE hibrida (familia Flash-Next; `Qwen4ExpForCausalLM`, `model_type: qwen4_exp_text`), con Gated DeltaNet, QSA, hyper-connections, MTP y torre de vision |
+| Parametros totales | 35B (segun el nombre del modelo base) |
+| Parametros activos | 3B (segun el nombre del modelo base) |
+| Longitud de contexto | 1M (etiqueta `1m-context`); en los ejemplos de ejecucion se limita a 16.384 tokens con `--max-context 16384` |
+| Tipos de cuantizacion | IQ4_XS (gate/up de expertos), Q4_K (down de expertos), Q5_K, Q6_K, Q8_0, IQ4_NL (tabla n-gram/PLE), bf16 (norm, router, embeddings, torre de vision); variante secundaria con Q4/Q5 por expertos y tablas fp8 |
+| Idiomas soportados | No disponible (la informacion del repo no lista idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Contenedor propietario `.ninfer` v3 (no compatible con safetensors, GGUF, vLLM, sglang, llama.cpp ni transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 40 capas con hidden size 2048, 256 expertos enrutados con activación top-8 y vocabulario de 248 320 tokens. La familia Flash-Next combina atención híbrida con dos mecanismos: GDN (atención lineal) y QSA (atención dispersa/latente), además de hyper-connections. Según la model card, QSA se comporta como atención densa equivalente por debajo de 2048 tokens, lo cual es una propiedad de diseño y no una aproximación. El checkpoint también incluye una cabeza MTP (multi-token prediction) para decodificación especulativa y una tabla n-gram/PLE de 160 003 584 filas por 128 dimensiones.
+El modelo base pertenece a la familia Flash-Next de Qwen y combina una mezcla de expertos con atencion hibrida: Gated DeltaNet (GDN), QSA y matrices de hyper-connections, ademas de una cabeza MTP (multi-token prediction) para decodificacion especulativa. El artefacto conserva 40 capas de 256 expertos enrutados y anade en el mismo contenedor una tabla n-gram/PLE de 160.003.584 filas por 128 dimensiones (11,52 GB en formato IQ4_NL, 72 bytes por fila) y una torre de vision de 27 capas en bf16.
 
-La torre de visión tiene 27 capas de 1152 de ancho, patch de 16 y spatial merge de 2, y se empaqueta en el mismo contenedor que el texto. El repositorio no documenta el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO), porque se trata únicamente de una conversión de formato: los pesos son re-cuantizaciones del checkpoint original, sin destilación ni reentrenamiento. La conversión se realizó con la receta `qwen3_8_flash_next` del motor NInfer, en torch 2.11.0+cu130 sobre CUDA 13.0, con un tiempo de 37,7 minutos y `rows_per_chunk 65536`.
+La conversion no reentrena ni recalibra: copia los bloques GGUF del `UD-IQ4_XS` de Unsloth tal cual, con 1.171 tensores y 1.191 objetos en el contenedor, y anade una cabeza de propuesta (`--proposal`) para que el motor genere candidatos de decodificacion especulativa. El proceso completo de conversion tarda 78 segundos en CPU. Los datos de entrenamiento del modelo base (tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el backbone MoE del modelo base.
-- Decodificación especulativa mediante la cabeza MTP integrada (parámetros `--spec mtp`, `--draft-tokens`, `--draft-min-p`, `--adaptive-mtp`).
-- Capacidad multimodal de imagen a texto: la torre de visión de 27 capas procesa imágenes y las integra en el prompt (pipeline `image-text-to-text`).
-- Tabla n-gram/PLE de gran tamaño (20,8 GB en fp8) para acelerar la decodificación; requiere residencia en RAM.
-- Contexto largo declarado de hasta 1 048 576 posiciones, sujeto a la configuración de `--max-context` y del KV cache.
-- Concurrencia multi-request en el motor NInfer (hasta 2 peticiones con expertos en dispositivo; 1 con expertos en host).
-- Cuantización mixta por tipo de tensor para equilibrar memoria y calidad.
-- No se documenta soporte de tool calling, function calling ni modo de razonamiento explícito en la información disponible.
+- Generacion de texto y razonamiento en un MoE de 35B con 3B activos por token.
+- Procesamiento de imagen y texto (`pipeline_tag: image-text-to-text`) mediante la torre de vision de 27 capas incluida en el contenedor; en las pruebas del autor el modelo lee correctamente el texto "QWEN 42" de una imagen PNG renderizada.
+- Decodificacion especulativa nativa: cabeza MTP con 7 borradores por ronda, modo adaptativo (`--adaptive-mtp`), cabeza de propuesta para shortlist de candidatos y tabla n-gram/PLE residente en RAM.
+- Contexto largo: la etiqueta del repositorio indica 1M de tokens; las pruebas se ejecutan con 16.384 tokens de contexto y KV en int8.
+- Concurrencia con cache compartida de prefijos: en las pruebas del autor se miden tasas de acierto de prefijo del 87,6 % y 96,0 %.
+- No hay informacion sobre soporte de tool calling, function calling, modo agente o capacidades de audio en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: con 21,5 GiB de pesos residentes en dispositivo, el modelo cabe en una RTX 4080 SUPER de 32 GB y ofrece decode de 180-198 tok/s, adecuado para asistentes personales o prototipos de investigación en una sola máquina.
-- Procesamiento de documentos largos: el contexto declarado de 1M posiciones permite cargar libros, informes o repositorios completos en una sola pasada, siempre que la capacidad de KV cache configurada lo permita.
-- Análisis de imágenes con descripción textual: la torre de visión integrada permite tareas de image-to-text como OCR básico, descripción de capturas o extracción de datos de gráficos, con la salvedad de que la model card solo verifica un caso simple ("QWEN 42").
-- Despliegue en Windows con CUDA: el motor NInfer compila con `sm_89` y funciona en Windows y Linux, lo que facilita estaciones de trabajo con RTX 4090 o 4080 SUPER sin depender de Python.
-- Servicio HTTP local con concurrencia limitada: `ninfer-serve` expone una API en `127.0.0.1:8083` con hasta 2 peticiones concurrentes y reutilización de prefijo compartido del 99,5-99,6 %, útil para agentes o pipelines que repiten system prompts largos.
-- Evaluación de cuantizaciones mixtas: el contenedor y su `conversion.json` permiten inspeccionar qué tensores van en q4, q5, q6, q8, fp8 o bf16, lo que sirve para estudiar el impacto de la cuantización por capa en calidad y latencia.
-- Investigación sobre decodificación especulativa: la integración de MTP con draft tokens adaptativos permite medir ganancias de throughput frente a decode estándar en un MoE de 35B.
+- Inferencia local multimodal en GPU de consumo: el contenedor IQ4_XS ocupa 20,15 GiB de pesos en dispositivo y deja margen para KV en una RTX 4080 SUPER de 32 GB, permitiendo ejecutar un MoE de 35B con vision sin servidor externo.
+- Servicio de chat con contexto largo en una sola GPU: con `--max-context 16384` y KV int8 (32.768 tokens de capacidad, 3,40 GiB de runtime), el motor atiende conversaciones multi-turno con prefijos compartidos y TTFT de 144-202 ms en los casos medidos.
+- Procesamiento de documentos con imagenes: el pipeline image-text-to-text permite extraer texto de capturas, diagramas o formularios usando la torre de vision integrada, con decode de 265,4 tok/s y TTFT de 113 ms en el ejemplo del autor.
+- Despliegue en Windows con CUDA sm_89: el motor `ninfer` se compila con `-DCMAKE_CUDA_ARCHITECTURES=89` y se ejecuta en GPUs Ada Lovelace, lo que cubre estaciones de trabajo con RTX 4080/4090.
+- Evaluacion de tecnicas de decodificacion especulativa: el artefacto expone MTP, cabeza de propuesta y tabla n-gram como componentes separados, util para investigar tasas de aceptacion de borradores (42,5 %-52,5 % medidas) y su efecto en throughput.
+- Prototipado de inferencia de bajo nivel: al ser un contenedor binario con un motor C++ sin runtime Python, sirve para estudiar gestion de residencia de expertos (`device`/`host`), residencia de tablas (`ram`/`disk`) y presupuestos de KV en memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos medidos son de rendimiento del motor en una RTX 4080 SUPER de 32 GB con `sm_89` y CUDA 13.4, KV int8, expertos en dispositivo, tabla n-gram en RAM y MTP activado:
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor si publica mediciones de rendimiento del motor en una RTX 4080 SUPER (32 GB, sm_89, CUDA 13.4), con KV int8, expertos en dispositivo, tabla en RAM y MTP con 7 borradores adaptativos:
 
 | Escenario | Resultado |
 |---|---|
-| Prefill, prompt de 6 045 tokens | 3,30-4,01k tok/s |
-| Decode, contexto de 6 045 tokens | 192-195 tok/s |
-| Decode, prompt de 2 165 tokens / 256 de salida | 177,8-181,1 tok/s |
-| Decode, prompt corto | 193,5-198,1 tok/s |
-| Carga desde NVMe con page cache caliente | 4,3 s, 4,99 GiB/s |
-| Carga desde disco mecánico | 3 min 8 s |
-| 2 peticiones secuenciales concurrentes | 100 % éxito, reutilización de prefijo 99,5-99,6 %, TTFT 86,7-160 ms |
-| Decode con tabla n-gram en disco | 23,1 tok/s (frente a 137,7 tok/s en RAM) |
-| Visión | Imagen con "QWEN 42" respondida correctamente |
+| Carga del modelo | 14 s; 20,15 GiB de pesos en dispositivo |
+| Prompt corto (29 tokens / 128 de salida) | decode 262,0 tok/s; aceptacion de borradores 48,0 % (71/148) |
+| Prompt de 3.273 tokens / 128 de salida | prefill 6,33k tok/s; decode 244,7 tok/s; aceptacion 52,5 % |
+| Prompt de 6.129 tokens / 192 de salida | prefill 6,41k tok/s; decode 239,7 tok/s; aceptacion 42,5 %; TTFT 958 ms |
+| Vision (PNG con "QWEN 42") | respuesta correcta; decode 265,4 tok/s; TTFT 113 ms |
+| Concurrencia con prefijo compartido | acierto 87,6 % / 96,0 %; TTFT 202 / 144 ms; decode 232-237 tok/s |
+| Memoria | KV 32.768 tokens int8; runtime 3,40 GiB; 5,84 GiB libres |
+
+Comparativa interna entre las dos variantes del mismo repositorio en la misma GPU:
+
+| Variante | Tamano | Decode | Prefill |
+|---|---|---|---|
+| IQ4_XS (recomendada) | 33,16 GB | 240-265 tok/s | 6,4k tok/s |
+| q4v (Q4/Q5 + fp8) | 43,94 GB | 181-198 tok/s | 3,3-4,0k tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 21,5 GiB de pesos residentes en dispositivo con expertos en GPU y tabla n-gram en RAM. Con KV cache int8 de 32 768 tokens quedan unos 5,8 GiB libres en una tarjeta de 32 GB.
-- GPU recomendadas: RTX 4080 SUPER 32 GB y RTX 4090 (arquitectura `sm_89`); también válidas GPUs con CUDA 12.8+ para `sm_89` o CUDA 13.1+ para `120a`. No se documentan pruebas en A100 ni H100.
-- Cabe en GPU de consumo: sí, en tarjetas de 32 GB con expertos en dispositivo. En tarjetas de 16 GB hay que usar `--expert-residency host` y `--max-concurrency 1`, con contexto reducido (por ejemplo `--max-context 8192`).
-- Memoria del sistema: se recomienda 64 GB de RAM porque la tabla n-gram/PLE de 20,8 GB debe residir en memoria (`--ngram-residency ram` es obligatorio en la práctica).
-- Opciones de despliegue: únicamente el motor NInfer (repositorio `iamwavecut/ninfer-all`, binarios `ninfer-serve` y `ninfer`). No es compatible con vLLM, llama.cpp, Ollama, TGI, transformers ni sglang.
-- Latencia y throughput: prefill de 3,3-4,0k tok/s y decode de 180-198 tok/s en RTX 4080 SUPER 32 GB; TTFT de 86,7-160 ms con reutilización de prefijo en dos peticiones secuenciales.
+- VRAM: 20,15 GiB de pesos en dispositivo para la variante IQ4_XS; el runtime anade 3,40 GiB en el caso medido (32.768 tokens de KV int8). La tabla n-gram/PLE (11,52 GB) debe residir en RAM del host con `--ngram-residency ram`.
+- GPU recomendadas: RTX 4080 SUPER 32 GB (configuracion medida). Por arquitectura `sm_89`, encajan GPUs Ada Lovelace; no hay datos de rendimiento en A100, H100 ni en GPUs de 24 GB.
+- GPU de consumo: cabe en tarjetas con al menos ~24-25 GB libres de VRAM en la variante IQ4_XS; no hay mediciones publicadas en RTX 4090 ni en GPUs de 24 GB. La variante q4v (43,94 GB) no cabe en una GPU de consumo de 24 GB.
+- Despliegue: solo mediante el motor `ninfer` (repositorio `iamwavecut/ninfer-all`, compilacion con CMake y CUDA, objetivos `ninfer-serve` y `ninfer`). No es compatible con vLLM, sglang, llama.cpp, Ollama, TGI ni transformers.
+- Latencia y throughput: prefill 6,33-6,41k tok/s y decode 239,7-265,4 tok/s en los escenarios medidos; TTFT de 113 ms (vision, prompt corto) a 958 ms (prompt de 6.129 tokens).
+- Avisos de configuracion del autor: `--ngram-residency ram` es obligatorio (con `disk` el decode cae a ~23 tok/s); `--expert-residency host` exige `--max-concurrency 1`; `--kv-capacity auto` llena la VRAM hasta dejar solo `--kv-headroom-mib` (1 GiB por defecto).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / motor | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-NInfer (este) | 35B totales, 3B activos | 1M declarado | `.ninfer` v3 / NInfer | Apache-2.0 | Cuantización mixta q4-q8/fp8/bf16, multimodal, MTP |
-| Qwen4-35B-A3B (original) | 35B totales, 3B activos | 1M declarado | Safetensors / transformers, vLLM, sglang | Apache-2.0 | Checkpoint sin cuantizar; requiere mucha más VRAM |
-| Qwen4-35B-A3B fork antiguo (`qwen4_35b_a3b_q4e_q8.ninfer`) | 35B totales, 3B activos | No disponible | `.ninfer` (formato anterior) | Apache-2.0 | Arquitectura `Qwen4Moe*`; incompatible con este artefacto |
+No hay datos de benchmarks que permitan comparar el rendimiento del modelo base frente a alternativas. La unica comparativa disponible es entre las dos variantes del mismo repositorio, ya mostrada en la seccion de benchmarks. Como referencia estructural:
 
-No se dispone de datos de benchmarks que permitan comparar calidad con alternativas de la misma categoría (por ejemplo, otros MoE de 30-40B con 3B activos), por lo que la comparación se limita a formato, licencia y disponibilidad.
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-NInfer (IQ4_XS) | 35B totales / 3B activos | 1M (tag); 16k en pruebas | `.ninfer`, motor ninfer | Apache 2.0 | Hugging Face, 157 descargas |
+| Qwen4-35B-A3B-NInfer (q4v) | 35B totales / 3B activos | 1M (tag); 16k en pruebas | `.ninfer`, motor ninfer | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible en la informacion | Safetensors (presumible por el base_model) | Apache 2.0 (heredada) | Hugging Face |
+| unsloth/Qwen4-35B-A3B-GGUF (UD-IQ4_XS) | 35B totales / 3B activos | No disponible en la informacion | GGUF | Apache 2.0 (heredada) | Hugging Face |
+
+No se dispone de datos de modelos de terceros (por ejemplo, otras familias MoE de ~30-40B) en la informacion proporcionada, por lo que no se incluyen comparaciones de rendimiento con ellos.
 
 ## Limitaciones y advertencias
 
-- La decodificación especulativa con MTP no garantiza salida idéntica bit a bit: la verificación preserva la distribución, pero empates a nivel de ULP en bf16 pueden cambiar un token. Para reproducibilidad estricta hay que desactivar `--spec mtp`.
-- El artefacto solo lo lee el motor NInfer; no hay runtime en Python ni compatibilidad con transformers, vLLM, sglang o llama.cpp.
-- Los motores de forks antiguos de NInfer no reconocen este formato: la arquitectura `Qwen4Moe*` del fork previo es incompatible con `Qwen4ExpForCausalLM`.
-- El contexto de 1M posiciones es una capacidad declarada del checkpoint, no una garantía: el contexto real depende de `--max-context` y de la capacidad del KV cache, que es lo que consume VRAM.
-- La tabla n-gram/PLE de 20,8 GB debe residir en RAM; si se deja en disco, el decode cae de 137,7 tok/s a 23,1 tok/s.
-- Con `--expert-residency host` la concurrencia máxima es 1; el motor rechaza `--max-concurrency 2` con el error `native host experts require concurrency 1`.
-- `--kv-capacity auto` llena la VRAM hasta dejar solo `--kv-headroom-mib` (1 GiB por defecto), lo que puede provocar bloqueos de arranque si los expertos están en host y el contexto es grande; en ese caso se recomienda `--kv-headroom-mib 4096`.
-- La model card no documenta sesgos, tasas de alucinación ni cobertura de idiomas del modelo base; no hay información disponible al respecto.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base y la conversión no han sido auditados por el autor del repositorio más allá de la conversión de formato.
-- La validación multimodal documentada es mínima (una única imagen con texto "QWEN 42"); no hay evaluación sistemática de visión.
+- Formato propietario: el contenedor `.ninfer` solo lo lee el motor `ninfer`; no hay runtime Python ni compatibilidad con el ecosistema estandar (transformers, vLLM, llama.cpp, Ollama). La version antigua del fork (`Qwen4Moe*`) tampoco puede leerlo.
+- Dependencia de una bifurcacion concreta: el autor indica que se necesita el motor upstream o la rama `feat/qwen4-upstream-engine` de su fork; el proyecto no tiene el respaldo de un ecosistema amplio.
+- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad, sesgos ni tasas de alucinacion en la informacion disponible.
+- Idiomas: el repositorio no declara idiomas soportados; no se puede asumir cobertura multilingue.
+- Restricciones de uso comercial: la licencia Apache 2.0 del artefacto permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y del GGUF de Unsloth del que deriva.
+- Configuracion fragil: omitir `--ngram-residency ram` degrada el decode de ~240 tok/s a ~23 tok/s; combinaciones de residencia de expertos en host con concurrencia mayor que 1 fallan; `--kv-capacity auto` puede agotar la VRAM y bloquear el arranque.
+- Tamano del repositorio: 178,7 GB en total, con dos artefactos de 33,16 GB y 43,94 GB; el espacio en disco y el ancho de banda de descarga son un factor practico.
+- Adopcion muy baja: 157 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de las cifras de rendimiento publicadas por el autor.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/zjwan461/Qwen4-35B-A3B-NInfer
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor NInfer: https://github.com/iamwavecut/ninfer-all
-- Rama del fork con soporte para Qwen4: `feat/qwen4-upstream-engine` en el repositorio anterior
-- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.
+- Motor ninfer (fork del autor): https://github.com/iamwavecut/ninfer-all
+- GGUF de origen (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

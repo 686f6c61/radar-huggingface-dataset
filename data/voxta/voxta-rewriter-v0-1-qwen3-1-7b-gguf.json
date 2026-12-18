@@ -45,5 +45,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Voxta | An AI companion with a personality that does things for you",
+      "url": "https://voxta.ai/",
+      "snippet": "Voxta is an AI companion you run on your own PC. Give it a voice, a face and a job: talk with it, hand it your files, or play out a story. …"
+    },
+    {
+      "title": "Voxta Portal",
+      "url": "https://portal.voxta.ai/",
+      "snippet": "Manage your Voxta Cloud account: credits, subscriptions, API keys and downloads for Voxta Server and Voxy."
+    },
+    {
+      "title": "Voxta",
+      "url": "https://www.voxta.com/",
+      "snippet": "Voxta has proprietary speech recognition engines, in English and other languages, designed for conversational voice agents. We …"
+    },
+    {
+      "title": "Install Voxta - Voxta Docs",
+      "url": "https://doc.voxta.ai/docs/server/get-started/install",
+      "snippet": "Download, run the installer, launch. Voxta is installed and running in under five minutes. Plus portable, Lite, mobile, and the Linux …"
+    },
+    {
+      "title": "Voxta · GitHub",
+      "url": "https://github.com/voxta-ai/",
+      "snippet": "Voxta module that turns your AI companion into an Elite Dangerous cockpit voice assistant. Reads journal logs for live ship state, …"
+    }
+  ]
 }

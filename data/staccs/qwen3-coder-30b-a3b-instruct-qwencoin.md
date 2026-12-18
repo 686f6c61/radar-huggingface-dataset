@@ -2,94 +2,87 @@
 
 ## Resumen
 
-Qwen3-Coder-30B-A3B-Instruct-Qwencoin es un repositorio derivado del modelo Qwen3-Coder-30B-A3B-Instruct de Alibaba Qwen, publicado por el usuario staccs bajo el marco que el autor denomina "open bake". Se trata de una revision de la model card (sin modificacion de pesos segun la propia documentacion) de un modelo Mixture-of-Experts con 30.532.122.624 parametros totales (aproximadamente 30,5 mil millones) y arquitectura qwen3_moe. El modelo base es un modelo de codigo e instrucciones de la familia Qwen3, distribuido en formato safetensors en bfloat16 con un peso total de 56,87 GiB repartidos en 16 archivos.
+`staccs/Qwen3-Coder-30B-A3B-Instruct-Qwencoin` es un repositorio derivado (un "open bake") del modelo `Qwen/Qwen3-Coder-30B-A3B-Instruct` de Alibaba Qwen, publicado por el usuario `staccs`. El modelo base es un transformer de arquitectura MoE (Mixture of Experts) con 30.532.122.624 parametros totales, orientado a generacion de codigo y tareas conversacionales de programacion. El repositorio se presenta explicitamente como un trabajo en curso: la model card declara estado "OPEN" y una puerta de validacion (gate) con la mayoria de filas en `pending` o `fail`, y retira afirmaciones de versiones anteriores sobre circuitos SHA-256, QWork/1 y Leanify/1 incrustados en los pesos.
 
-El repositorio no es un modelo nuevo ni un fine-tune verificado: la propia model card indica explicitamente que el estado del "bake" es abierto ("Bake status: OPEN"), que no se ha ejecutado una carga completa con `from_pretrained` (fila `stock-loader` en estado pendiente), que el checkpoint no contiene un mapa de pesos que lea el circuito propuesto (fila `forward-reads-circuit` en estado fail) y que no existen los manifiestos de conformidad SHA256, Leanify ni Node. En otras palabras, el artefacto es una propuesta de trabajo abierta, no un modelo con capacidades adicionales demostradas.
+El interes de este repositorio es limitado y fundamentalmente documental: no aporta pesos nuevos verificados, no incluye cuantizaciones GGUF y no ha superado las pruebas de conformidad que el propio autor define. Se distribuye unicamente en `safetensors` a precision completa (bfloat16, 56,87 GiB en 16 archivos), lo que exige hardware de alta gama (128 GB o mas de memoria unificada o GPU). La licencia declarada es Apache 2.0, heredada del modelo base.
 
-Por tanto, lo que realmente se puede evaluar hoy es el modelo base Qwen3-Coder-30B-A3B-Instruct, del que hereda arquitectura, pesos y licencia Apache 2.0. La relevancia de esta ficha es, sobre todo, documental y de advertencia: sirve para que desarrolladores e investigadores entiendan que este repositorio no debe tratarse como un modelo listo para produccion ni como una mejora verificada del base, sino como un experimento de investigacion en curso con afirmaciones retiradas y puertas de validacion sin superar.
+Para evaluar el modelo en si, conviene consultar directamente el repositorio upstream `Qwen/Qwen3-Coder-30B-A3B-Instruct`; este fork no anade capacidades verificadas y su model card advierte de que "una tarjeta no hace un bake; el forward pass si".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer Mixture-of-Experts (MoE), familia `Qwen3MoeForCausalLM`, `model_type: qwen3_moe` |
-| Parametros totales | 30.532.122.624 (30,5 B) |
-| Parametros activos | no disponible en la informacion proporcionada (el sufijo A3B del base sugiere ~3 B activos, pero no se confirma aqui) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible en este repositorio; la card indica "none in this repo" y "full-precision only" (solo bfloat16) |
+| Arquitectura | Transformer MoE (`qwen3_moe`, clase `Qwen3MoeForCausalLM`) |
+| Parametros totales | 30.532.122.624 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | ninguno en este repositorio (solo bfloat16 a precision completa) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (terminos del upstream preservados) |
-| Formato de pesos | safetensors (bfloat16), 56,87 GiB en 16 archivos; tamano total del repo 66,6 GB |
-| Modelo base | Qwen/Qwen3-Coder-30B-A3B-Instruct |
-| Commit upstream | `b2cff646eb4bb1d68355c01b18ae02e7cf42d120` |
-| Commit del bake | `df47df07d010b1daab5f571041e2bc536d642e413e0d26531c650011d94b77b7` |
-| Plantilla de chat | ninguna en el upstream segun la card |
-| Estado del bake | OPEN (sin superar la puerta de validacion) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (bfloat16, 56,87 GiB en 16 archivos; 66,6 GB de tamano de repo) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con capas de mezcla de expertos (MoE) de la familia Qwen3, identificada como `Qwen3MoeForCausalLM` con `model_type: qwen3_moe`. El repositorio declara 30,5 mil millones de parametros totales en bfloat16. No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion del modelo base; esos datos corresponderian a la model card oficial de Qwen y no se incluyen aqui.
+La arquitectura corresponde a la familia `Qwen3MoeForCausalLM` (`model_type: qwen3_moe`), un transformer con capas de mezcla de expertos. El repositorio no documenta el numero de expertos, el numero de expertos activos por token ni la dimension de las capas, por lo que esos datos figuran como no disponibles. Tampoco se detalla el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO), ya que la model card de este fork se centra en el estado del "bake" y no en el entrenamiento original.
 
-Respecto a la innovacion que motiva este repositorio, la card describe un intento de incorporar un "circuito" ejecutable (con componentes denominados SHA-256, QWork/1 y Leanify/1) dentro de los pesos del modelo, de modo que el forward pass estandar lo ejecute. Sin embargo, la propia puerta de validacion documenta que esta construccion no ha producido tensores verificables: la fila `forward-reads-circuit` figura como `fail`, no existe manifiesto `qwencoin-circuits.json` que cubra el archivo `model-qwencoin-circuits.safetensors`, y las filas de conformidad (`sha256-trace`, `leanify-trace`, `node-invariant`) estan pendientes por ausencia de los ficheros `SHA256-CONFORMANCE.json`, `LEANIFY-CONFORMANCE.json` y `NODE-CONFORMANCE.json`. Ademas, la card retira explicitamente las afirmaciones de versiones anteriores sobre circuitos generados y sobre la presencia de un circuito SHA-256, QWork/1 o Leanify/1 en los pesos. Los loaders para ROCm, MLX y MPS (TensorFold) estan en PRs abiertos y, segun la card, no se ha generado ningun token desde ningun checkpoint.
+La innovacion que el autor pretende introducir es la incrustacion de "circuitos" ejecutables (SHA-256, QWork/1 y Leanify/1) en los pesos, con la intencion de que el modelo emita llamadas `sha256(hex)` y `leanify(fragment)` dentro de la ranura nativa de tool calling de la familia (sintaxis `qwen_hermes`/`qwen35_xml`). Sin embargo, la propia model card indica que la fila `forward-reads-circuit` del gate esta en estado `fail`: "el checkpoint preparado no tiene mapa de pesos; una construccion que no produjo tensores no es un bake". Es decir, los circuitos no estan demostrados en los pesos de este commit. El commit de bake es `df47df07d010b1daab5f571041e2bc536d642e413e0d26531c650011d94b77b7` y el commit upstream es `b2cff646eb4bb1d68355c01b18ae02e7cf42d120`.
 
 ## Capacidades
 
-- Generacion de texto y codigo: hereda las capacidades del modelo base Qwen3-Coder-30B-A3B-Instruct (generacion de codigo, instrucciones y razonamiento tecnico), aunque este repositorio no documenta ni verifica ninguna capacidad adicional.
-- Soporte de tool calling: la card menciona la sintaxis nativa de herramientas de la familia (`qwen_hermes` / `qwen35_xml`, con formato `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>`), pero el "tool-slot" para las llamadas sha256 y leanify figura como trabajo pendiente, no implementado.
-- Capacidades de agente y razonamiento multi-paso: no disponibles ni verificadas en este repositorio.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles ni documentadas para este repositorio.
-- Circuito SHA-256 / Leanify / Node: propuesto en la card pero no demostrado; la puerta de validacion lo marca como fallido o pendiente.
+- Generacion de texto y codigo, heredadas del modelo base Qwen3-Coder-30B-A3B-Instruct.
+- Soporte de tool calling segun la sintaxis nativa de la familia (`qwen_hermes`/`qwen35_xml`), segun la model card.
+- Razonamiento multi-paso y uso en agentes: no documentado de forma especifica en este repositorio.
+- Capacidades multilingues: no disponibles (el campo de idiomas del Hub figura como no disponible).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Circuitos SHA-256, QWork/1 y Leanify/1: declarados como objetivo del bake, pero no verificados (estado `fail` en el gate).
 
 ## Casos de uso
 
-- Evaluacion del modelo base para generacion de codigo: dado que los pesos son los del upstream en bfloat16, se puede usar el repositorio para probar el modelo base Qwen3-Coder-30B-A3B-Instruct en tareas de autocompletado y generacion de funciones, siempre que se asuma que no hay ninguna mejora verificada respecto al original.
-- Investigacion sobre "bakes" y circuitos en pesos: util para estudiar la metodologia propuesta por el autor (insercion de circuitos ejecutables en un MoE), revisar la lista de trabajo abierta y reproducir o refutar las puertas de validacion.
-- Auditoria de afirmaciones tecnicas: sirve como caso de estudio de una model card que retira afirmaciones previas y documenta explicitamente el estado de cada validacion, util para quienes disenan procesos de verificacion de modelos.
-- Pruebas de carga con transformers y vLLM: la card indica que el repositorio funciona con transformers y vLLM sobre safetensors; se puede usar para validar pipelines de carga de un MoE de 30,5 B en bfloat16.
-- Benchmarking del modelo base: al conservar los tensores upstream (segun la card, sin retarget, rename, widen ni rescale), puede emplearse para medir el rendimiento del base en tareas de codigo, con la advertencia de que el repositorio no aporta resultados propios.
-- Docencia y divulgacion: como ejemplo de repositorio en estado "open" con puertas de validacion fallidas o pendientes, para explicar la diferencia entre una propuesta y un artefacto verificado.
+- Evaluacion del modelo base de codigo: el repositorio sirve para probar el checkpoint Qwen3-Coder-30B-A3B-Instruct en tareas de generacion de codigo con transformers o vLLM, aunque para ello es preferible usar el repositorio upstream.
+- Investigacion sobre "bakes" y circuitos en pesos: util para estudiar la metodologia propuesta por el autor (incrustar circuitos en rutas residuales no ruteadas de un MoE) y su lista de trabajo abierta.
+- Auditoria de reproducibilidad: los commits de bake y upstream documentados permiten verificar la procedencia de los pesos y comprobar que no se han modificado los tensores del modelo base (requisito `base-integrity` de la lista de trabajo).
+- Integracion en pipelines de tool calling: si se confirma el soporte de la sintaxis `qwen_hermes`, podria usarse en entornos que requieran llamadas a funciones estructuradas, aunque sin garantias en este commit.
+- Generacion de codigo asistida en entornos de alta memoria: con 56,87 GiB en bfloat16, solo es viable en nodos con 128 GB de memoria unificada (por ejemplo, Strix Halo) o GPU de gran capacidad.
+- Referencia para pruebas de conformidad: las filas `conformance-sha256`, `conformance-leanify` y `conformance-node` definen vectores fijos que pueden servir como base para disenar tests de verificacion de circuitos en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas equivalentes, ni para el repositorio ni para el modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni similares, ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 57,62 GiB en total (56,87 GiB de pesos), segun la tabla de la propia card.
-- GPU de 24 GB: no cabe en bfloat16 (la card marca "no" para 24 GB).
-- GPU de 36 GB: no cabe en bfloat16 (la card marca "no" para 36 GB).
-- GPU de 128 GB (Strix Halo): si cabe en bfloat16 (la card marca "yes").
-- GPU recomendadas para el base en precision completa: A100 80 GB, H100 80 GB o configuraciones multi-GPU; no se dispone de datos especificos de latencia o throughput en la informacion proporcionada.
-- Cuantizacion: no hay GGUF ni otros formatos cuantizados en este repositorio ("Quant types: none in this repo"), por lo que no se puede desplegar en GPUs de consumo de 24 GB sin cuantizar por cuenta propia.
-- Opciones de despliegue: transformers y vLLM sobre safetensors; los loaders para ROCm, MLX y MPS (TensorFold) estan en PRs abiertos y no verificados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 56,87 GiB de pesos en bfloat16; el total del repositorio es de 66,6 GB. La model card indica que no cabe en 24 GB ni en 36 GB, y que si cabe en 128 GB (Strix Halo).
+- GPU recomendadas: no se especifican modelos concretos; por el tamano, se requiere una GPU con al menos 64-80 GB de VRAM o memoria unificada de 128 GB.
+- Cabe en consumer GPU: no, segun la tabla de la model card (24 GB y 36 GB marcados como "no").
+- Opciones de despliegue: transformers y vLLM con safetensors. No hay GGUF cuantizado en este repositorio. TensorFold (ROCm, MLX, MPS) figura como "coming", con loaders en PRs abiertos (#4, #5, #6) y sin tokens generados aun desde ningun checkpoint.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| staccs/Qwen3-Coder-30B-A3B-Instruct-Qwencoin | 30,5 B totales (MoE) | no disponible | Apache 2.0 | Hugging Face, safetensors bfloat16 | Revision de card sin validacion superada; sin cuantizaciones |
-| Qwen/Qwen3-Coder-30B-A3B-Instruct | 30,5 B totales (MoE) | no disponible en esta ficha | Apache 2.0 | Hugging Face, safetensors | Modelo base oficial; referencia para comparar |
-| Otros modelos de codigo de ~30 B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
-
-La comparativa se limita al modelo base por falta de datos verificables sobre alternativas en la informacion suministrada.
+| staccs/Qwen3-Coder-30B-A3B-Instruct-Qwencoin | 30.532.122.624 (MoE) | no disponible | Apache 2.0 | safetensors bfloat16, gate sin superar | Fork de Qwen3-Coder-30B-A3B-Instruct con circuitos no verificados |
+| Qwen/Qwen3-Coder-30B-A3B-Instruct | 30.532.122.624 (MoE) | no disponible | Apache 2.0 | safetensors, modelo oficial | Modelo base upstream; recomendado para uso en produccion |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de otros modelos comparables en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no ha superado su propia puerta de validacion: las filas `stock-loader`, `base-identity`, `sha256-trace`, `leanify-trace`, `node-invariant` estan pendientes y `forward-reads-circuit` figura como `fail`.
-- No existe un manifiesto que cubra el archivo `model-qwencoin-circuits.safetensors`; la card reconoce que "una construccion que no produjo tensores no es un bake".
-- Las afirmaciones de versiones anteriores sobre circuitos generados y sobre la presencia de SHA-256, QWork/1 o Leanify/1 en los pesos han sido retiradas por el propio autor.
-- No hay cuantizaciones en el repositorio; el despliegue requiere bfloat16 y al menos 128 GB de memoria en una sola GPU segun la tabla de la card.
-- No se documentan idiomas soportados, sesgos conocidos, tasas de alucinacion ni resultados de benchmarks.
-- La licencia Apache 2.0 se preserva del upstream, pero el uso comercial debe atenerse a los terminos del modelo base oficial; no se ofrecen garantias adicionales.
-- No se ha generado ningun token desde ningun checkpoint de TensorFold (ROCm, MLX, MPS) segun la propia card.
-- No debe tratarse este repositorio como un modelo listo para produccion ni como una mejora verificada del base.
+- El gate de validacion del propio autor tiene las filas `stock-loader`, `base-identity`, `sha256-trace`, `leanify-trace` y `node-invariant` en estado `pending`, y `forward-reads-circuit` en `fail`. Solo la fila `card` esta en `pass`.
+- Los circuitos SHA-256, QWork/1 y Leanify/1 no estan demostrados en los pesos de este commit; la model card retira explicitamente las afirmaciones anteriores sobre ellos.
+- No hay cuantizaciones GGUF ni formatos ligeros; el despliegue exige precision completa y hardware de 128 GB.
+- No hay plantilla de chat ("Chat template: none upstream"), lo que complica el uso conversacional directo.
+- El repositorio incluye un archivo `model-qwencoin-circuits.safetensors` que ningun manifiesto cubre, lo que anade incertidumbre sobre su contenido.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; al ser un derivado del modelo base, hereda los del upstream.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la procedencia de los tensores anadidos, que no estan cubiertos por el gate.
+- Para produccion se recomienda usar el modelo base oficial en lugar de este fork, dado el estado incompleto de las verificaciones.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/Qwen3-Coder-30B-A3B-Instruct-Qwencoin
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
-- PR de TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
-- PR de TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
-- PR de TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
+- Radio del autor: https://fullstacc.fun
+- Reproductor embebido: https://fullstacc.fun/embed
+- Stream: https://fullstacc.fun/stream
+- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
+- Commit upstream: `b2cff646eb4bb1d68355c01b18ae02e7cf42d120`
+- Commit de bake: `df47df07d010b1daab5f571041e2bc536d642e413e0d26531c650011d94b77b7`

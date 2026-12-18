@@ -2,91 +2,102 @@
 
 ## Resumen
 
-Rush-0.8B es un modelo de lenguaje de voz (speech-language model) nativo full-duplex de 0,8 mil millones de parametros, desarrollado por el usuario swmt como parte de la familia Rush. Se construye sobre el backbone de texto congelado Qwen3.5-0.8B y anade un adaptador residual DualFFN que le permite procesar audio de entrada y generar respuestas habladas manteniendo intactas las capacidades de texto del modelo base (el autor reporta `pure_text_max_abs_diff == 0.0`).
+Rush-0.8B es un modelo de lenguaje de voz nativo full-duplex de 0,85B de parámetros, desarrollado por el autor swmt, diseñado para su despliegue en GPUs de consumo y dispositivos edge. Se construye sobre el backbone de texto congelado Qwen/Qwen3.5-0.8B y un codificador de audio también congelado Qwen3-ASR de 185M de parámetros, al que se le añade una arquitectura residual DualFFN. La versión pública v0.2.0 emplea una fusión bilingüe mediante LS-MOPD (Language-Specific Multi-Teacher On-Policy Reverse-KL Distillation) sin parámetros adicionales de inferencia.
 
-El modelo esta pensado para despliegue en el borde (edge), dado su tamano reducido, y comparte la misma arquitectura que Rush-0.3B, el modelo lider de la version v0.1.0 de la familia. Esta publicacion corresponde a los pesos de la etapa P1+DAPO (paso 500) con frontend `qwen3_asr` y 24 capas DualFFN.
-
-Es relevante porque aborda el habla full-duplex (escucha y habla simultaneamente) con un modelo por debajo de los mil millones de parametros, un regimen poco cubierto en la literatura y atractivo para asistentes de voz locales. No obstante, la model card advierte de que el adaptador no es un modelo autonomo y requiere el backbone Qwen3.5-0.8B y el codificador Qwen3-ASR de 185M.
+El modelo destaca por mantener una fidelidad exacta en tokens de texto puro (`pure_text_max_abs_diff == 0.0`), lo que significa que la rama de texto no se degrada al añadir la capacidad de voz. En la evaluación VoiceBench Core-3 (n=4.049) obtiene un 57,88% de macro, con 43,56% en MMSU, 94,04% en AdvBench y 85,0% en el test chino ZH-80. Su licencia Apache-2.0 sin límite de ingresos comerciales lo posiciona como alternativa a modelos de voz open source con licencias más restrictivas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con adaptador residual DualFFN (24 capas DualFFN) sobre backbone Qwen3.5-0.8B congelado; frontend ASR Qwen3-ASR de 185M congelado |
-| Parametros totales | 0,8B (backbone) + adaptador DualFFN (82 tensores) + codificador ASR de 185M |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Backbone transformer Qwen/Qwen3.5-0.8B congelado + DualFFN residual + codificador de audio Qwen3-ASR (185M) |
+| Parametros totales | 0,85B (LLM) + 185M (encoder de audio) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | BF16 (medido en RTX 4090D); no se detallan otras cuantizaciones |
 | Idiomas soportados | ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`dualffn_adapter.safetensors`) y checkpoint PyTorch (`dualffn_08b_stage_p1_dapo_ckpt.pt`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch checkpoint (.pt) y safetensors adapter (.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-Rush-0.8B emplea una arquitectura residual DualFFN: el backbone de texto Qwen3.5-0.8B permanece congelado y sobre el se monta un adaptador compuesto por 24 MLPs de audio, un proyector, un proyector de hablante y 12 filas de embedding duplex (82 tensores en total). La entrada de audio se procesa mediante un codificador Qwen3-ASR de 185M de parametros, tambien congelado, configurado como frontend `qwen3_asr`. El diseno full-duplex permite gestionar flujos simultaneos de escucha y habla, una capacidad que los modelos de voz por turnos no ofrecen de forma nativa.
+Rush-0.8B utiliza una arquitectura híbrida de voz y texto: un backbone de texto congelado Qwen/Qwen3.5-0.8B, un codificador de audio congelado Qwen3-ASR de 185M de parámetros y una rama residual DualFFN que se acopla al backbone. El entrenamiento de la versión v0.2.0 se realizó mediante LS-MOPD (distilación on-policy con Reverse-KL y múltiples profesores específicos por idioma), completándose en 16,6 minutos y sin añadir parámetros de inferencia adicionales. La versión anterior v0.1.0 se entrenó con una etapa Stage P1 + DAPO y se conserva como checkpoint independiente.
 
-El checkpoint publicado corresponde a la etapa P1+DAPO, paso 500, de la version v0.1.0. DAPO hace referencia a un algoritmo de optimizacion por preferencias (variante de RL) aplicado sobre una etapa previa P1. La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni la configuracion exacta del RL, por lo que esos datos no estan disponibles. Esta version concreta no incluye el estado de `FastReflexHead`, un componente presente en otras variantes de la familia.
+La innovación técnica principal es que la rama DualFFN permite procesar audio sin alterar la salida de texto puro: los tokens de texto puro satisfacen `pure_text_max_abs_diff == 0.0`, lo que garantiza que las capacidades de texto del backbone original se mantienen intactas. El modelo es full-duplex nativo, lo que permite entrada y salida de audio simultáneas.
 
 ## Capacidades
 
-- Procesamiento de voz full-duplex: entrada y salida de audio simultaneas, orientado a interaccion conversacional en tiempo real.
-- Generacion de respuestas habladas ademas de texto, gracias al adaptador DualFFN sobre el backbone.
-- Conservacion exacta de las capacidades de texto del modelo base (`pure_text_max_abs_diff == 0.0`), lo que permite usar Rush-0.8B como sustituto directo de Qwen3.5-0.8B en tareas puramente textuales.
-- Soporte bilingue: ingles y chino.
-- Capacidad de modelado de hablante mediante proyector de hablante dedicado.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso especifico para el adaptador; estas capacidades dependerian del backbone Qwen3.5-0.8B, no confirmadas en la informacion disponible.
-- No se documenta vision, audio de entrada distinto de voz ni modo thinking.
+- Generación de voz full-duplex nativa: entrada y salida de audio simultáneas, adecuada para conversación en tiempo real.
+- Comprensión de audio y respuesta hablada en inglés y chino.
+- Razonamiento y QA sobre contenido hablado (evaluado en VoiceBench: MMSU, OpenBookQA, AdvBench).
+- Robustez ante prompts adversarios: 94,04% en AdvBench.
+- Capacidad bilingüe inglés-chino (ZH-80: 85,0% válido).
+- Fidelidad de texto puro preservada respecto al backbone Qwen3.5-0.8B.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo de pensamiento (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Asistentes de voz locales en dispositivos de borde: con 0,8B de parametros y un adaptador ligero, el modelo puede ejecutarse en hardware de consumo para interaccion por voz sin dependencia de la nube, aprovechando su naturaleza full-duplex.
-- Agentes conversacionales telefonicos: la capacidad full-duplex permite gestionar interrupciones y solapamientos del hablante, algo critico en atencion telefonica automatizada.
-- Transcripcion y respuesta hablada en un solo paso: el frontend Qwen3-ASR integrado permite transcribir audio y generar respuesta textual o hablada en el mismo pipeline.
-- Aplicaciones de accesibilidad: interfaces de voz para usuarios con movilidad reducida, con respuestas habladas generadas localmente y baja latencia esperada por el tamano del modelo.
-- Prototipado rapido de sistemas de voz bilingues (ingles-chino): el soporte de ambos idiomas permite construir demos de traduccion o asistencia conversacional sin reentrenar el backbone.
-- Investigacion en modelos de voz full-duplex: al ser un adaptador sobre un backbone congelado, sirve como banco de pruebas para estudiar el efecto del adaptador DualFFN sin alterar las capacidades de texto.
-- Integracion en pipelines de texto existentes: dado que las capacidades de texto se preservan exactamente, puede sustituir a Qwen3.5-0.8B en aplicaciones ya desplegadas y anadir voz de forma incremental.
+- Asistentes de voz en tiempo real en dispositivos edge: el modelo full-duplex permite conversaciones con entrada y salida de audio simultáneas, con un consumo de VRAM medido de 2,39 GB en BF16 sobre RTX 4090D, lo que lo hace viable en GPUs de consumo.
+- Atención al cliente automatizada bilingüe (inglés/chino): la capacidad de QA hablado (43,56% en MMSU) y la fidelidad de texto puro permiten gestionar consultas por voz sin degradar la precisión del backbone de texto.
+- Evaluación de seguridad de modelos de voz: el 94,04% en AdvBench lo hace adecuado para pipelines que requieren resistencia a prompts adversarios en audio.
+- Transcripción y respuesta hablada en aplicaciones de accesibilidad: la combinación de encoder ASR congelado y backbone de texto permite transcribir y responder en un único modelo.
+- Prototipado de agentes conversacionales en local: al no requerir GPUs de datacenter (2,39 GB de VRAM), se puede desplegar en estaciones de trabajo para desarrollo e investigación.
+- Filtrado y moderación de contenido de audio: la combinación de comprensión de audio y robustez adversarial permite clasificar y responder a contenido de voz en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que las tablas de VoiceBench MMSU se encuentran en la pagina de Rush-0.3B y en el Space de demostracion, pero no incluye cifras para Rush-0.8B.
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| VoiceBench Core-3 (macro) | 57,88% | n=4.049 (MMSU 3.074 + OpenBookQA 455 + AdvBench 520) |
+| MMSU | 43,56% | retención 107,72% |
+| OpenBookQA | 36,04% | n=455 |
+| AdvBench | 94,04% | n=520 |
+| ZH-80 (QA hablado en chino) | 85,0% válido / 7,5% parrot | evaluación china |
+| `pure_text_max_abs_diff` | 0,0 | fidelidad de texto puro verificada |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un backbone de 0,8B en precision de 16 bits ocupa aproximadamente 1,6 GB de pesos, a lo que hay que sumar el adaptador DualFFN y el codificador ASR de 185M; en cuantizacion de 8 bits el backbone bajaria a unos 0,8 GB, pero el autor no publica cuantizaciones.
-- GPU recomendadas: no disponible. Por tamano, el modelo deberia caber en GPUs de consumo como RTX 3060, RTX 4060 o superiores, pero no hay confirmacion oficial.
-- Cabe en GPU de consumo: probablemente si, dado el tamano, aunque no esta verificado por el autor.
-- Opciones de despliegue: el autor remite al repositorio GitHub `Shiyao-Huang/rush` para los loaders; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 2,39 GB en BF16 (medido en RTX 4090D), según `evals/latency_tps_08b_4090d.json`.
+- GPU recomendadas: RTX 4090D (medición oficial); por tamaño, cabe en GPUs de consumo con al menos 4 GB de VRAM.
+- Cabe en consumer GPU: sí, con 2,39 GB en BF16.
+- Opciones de despliegue: no se detallan en la información disponible; el repo incluye checkpoints PyTorch (.pt) y adaptador safetensors, que requieren emparejarse con el backbone Qwen/Qwen3.5-0.8B y el encoder Qwen3-ASR congelados.
+- Latencia y throughput: no disponibles en la información proporcionada (existe un fichero `evals/latency_tps_08b_4090d.json` con mediciones, pero no se reproducen los valores en la model card).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Full-duplex | Idiomas | Licencia | Estado |
-|---|---|---|---|---|---|---|
-| Rush-0.8B | 0,8B + adaptador | no disponible | Si | en, zh | Apache 2.0 | Pesos v0.1.0 publicados |
-| Rush-0.3B | 0,3B + adaptador | no disponible | Si | en, zh | Apache 2.0 | Modelo lider v0.1.0, con tablas VoiceBench |
-| Qwen3.5-0.8B | 0,8B | no disponible | No (solo texto) | no disponible | Apache 2.0 | Backbone base, ampliamente disponible |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de Rush-0.8B con alternativas de la misma categoria; la comparacion se limita a parametros, licencia y disponibilidad.
+| Modelo | Parametros LLM | VoiceBench Core-3 | Licencia | Estado |
+|---|---|---|---|---|
+| Rush-0.3B v0.1.0 | 0,32B | 52,97% | Apache-2.0 | Publicado |
+| Rush-0.8B v0.2.0 | 0,85B | 57,88% | Apache-2.0 | Publicado |
+| Rush-2B v0.3.0 | 2,0B | 63,24% | Apache-2.0 | Publicado |
+| Rush-4B v0.4.0 | 4,0B | 71,89% | Apache-2.0 | Publicado |
+| LFM2/2.5/3-Audio | no disponible | 73,13% | LFM Open License (límite 10M USD) | Referencia externa |
+| LFM3-Omni | no disponible | 64,73% | LFM Open License | Referencia externa |
+| Sophon-4B | no disponible | 62,4% | no disponible | Referencia externa |
 
 ## Limitaciones y advertencias
 
-- El adaptador no es un modelo autonomo: requiere el backbone Qwen3.5-0.8B y el codificador Qwen3-ASR de 185M, ambos congelados, ademas de los loaders del repositorio GitHub.
-- Esta version no incluye el estado de `FastReflexHead`, presente en otras variantes, lo que puede limitar ciertas funciones de respuesta rapida.
-- Solo soporta ingles y chino; no hay soporte documentado de castellano.
-- No se publican datos de entrenamiento, benchmarks ni evaluaciones de sesgo, por lo que el riesgo de alucinacion y los sesgos no estan caracterizados.
-- El modelo tiene 25 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
-- La licencia Apache 2.0 permite uso comercial, pero se debe cumplir tambien la licencia del modelo base Qwen3.5-0.8B, tambien Apache 2.0.
-- Al ser una version v0.1.0 con pesos recien subidos, no se recomienda su uso en produccion sin una evaluacion propia previa.
+- Idiomas limitados a inglés y chino; no se declara soporte para otros idiomas.
+- Longitud de contexto no disponible; no se puede evaluar su idoneidad para conversaciones de muy largo alcance.
+- El modelo requiere emparejarse con el backbone Qwen/Qwen3.5-0.8B y el encoder Qwen3-ASR congelados; los adaptadores PyTorch no son pesos autónomos.
+- Riesgo de alucinación en QA hablado: el 36,04% en OpenBookQA indica margen de mejora en razonamiento factual.
+- La evaluación ZH-80 reporta un 7,5% de respuestas "parrot" (repetición), lo que puede afectar a la naturalidad en chino.
+- Licencia Apache-2.0 sin límite de ingresos comerciales, pero se recomienda verificar los términos de los modelos base (Qwen3.5-0.8B y Qwen3-ASR) antes de uso comercial.
+- No se detallan opciones de cuantización ni formatos GGUF/llama.cpp; el despliegue en edge puede requerir conversión manual.
+- El modelo tiene pocas descargas (105) y likes (2), por lo que la validación comunitaria es limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/swmt/Rush-0.8B
-- Coleccion de la familia Rush: https://huggingface.co/collections/swmt/rush-6b0ba4b69a8f4ab29e8cf9d5
-- Rush-0.3B (modelo lider v0.1.0): https://huggingface.co/swmt/Rush-0.3B
+- Hugging Face: https://huggingface.co/swmt/Rush-0.8B
+- Repositorio GitHub: https://github.com/Shiyao-Huang/rush
+- Informe técnico v0.4: https://github.com/Shiyao-Huang/rush/blob/main/docs/TECHNICAL_REPORT_v0.4.md
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Colección Rush: https://huggingface.co/collections/swmt/rush-6b0ba4b69a8f4ab29e8cf9d5
+- Rush-4B: https://huggingface.co/swmt/Rush-4B
+- Rush-2B: https://huggingface.co/swmt/Rush-2B
+- Rush-0.3B: https://huggingface.co/swmt/Rush-0.3B
 - Rush-Jev-0.3B: https://huggingface.co/swmt/Rush-Jev-0.3B
 - Rush-Jev-0.8B: https://huggingface.co/swmt/Rush-Jev-0.8B
-- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Space de demostracion: https://huggingface.co/spaces/swmt/rush
-- Repositorio de codigo: https://github.com/Shiyao-Huang/rush
-- Archivos del modelo: https://huggingface.co/swmt/Rush-0.8B/tree/main
+- Ficheros del modelo: https://huggingface.co/swmt/Rush-0.8B/tree/main

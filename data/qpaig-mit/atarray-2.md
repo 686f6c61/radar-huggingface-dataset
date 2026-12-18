@@ -2,109 +2,108 @@
 
 ## Resumen
 
-AtArray-2 es un adaptador LoRA de atención (268 MB, r = 128, lora_alpha = 256, 70,0 M de parámetros entrenables) construido sobre el modelo base thinkingmachines/Inkling-2-Mini, un MoE con bucle de 26,4B parámetros en NVFP4+MXFP8 con ViT nativo. Lo desarrolla el MIT Quantum Photonics & AI Group (QPAIG) y está orientado a control óptimo verificable de átomos neutros y a la interpretación de gráficas de laboratorio. El modelo resuelve un problema muy concreto: que un LLM multimodal genere scripts de control de pulsos Rydberg y lea figuras experimentales de física atómica, molecular y óptica (AMO) con precisión verificable.
+AtArray-2 es un adaptador LoRA de atención (268 MB, r=128, lora_alpha=256, 70,0 millones de parámetros entrenables) construido sobre el modelo base thinkingmachines/Inkling-2-Mini (26,4B parámetros, MoE con bucle, NVFP4+MXFP8, ViT nativo). Lo desarrolla el MIT Quantum Photonics & AI Group (QPAIG) y está orientado a control óptimo verificable de átomos neutros y a la interpretación visual de gráficas de laboratorio, un nicho de IA científica dentro de la física AMO (atomic, molecular and optical).
 
-La relevancia del lanzamiento está en su metodología de evaluación: el autor bloqueó una selección sobre el split de desarrollo antes de ejecutar una única evaluación ciega sobre locked_test y Hard-StressTest-40 en una NVIDIA RTX PRO 6000 (96 GB) con temperatura 0,0. Los resultados declarados muestran una mejora de +50,0 pp en la tasa de acierto de pulsos Rydberg inversos (0/20 a 10/20, McNemar p = 0,002) y de +29,0 pp en interpretación de gráficas (55,0% a 84,0%, p = 2×10⁻⁶), manteniendo la retención de capacidades generales en 96,7%.
+El modelo resuelve dos problemas concretos: generar pulsos de Rydberg inversos que puedan validarse de forma automática, y leer e interpretar gráficas experimentales de átomos neutros (histogramas de fluorescencia, curvas de umbral QEC, bloqueo C6 de Rydberg, curvas Rabi y layouts DPQA). Es relevante porque demuestra que un adaptador LoRA de menos de 300 MB puede mejorar de forma sustancial tareas científicas especializadas sin degradar la retención de capacidades generales del modelo base.
 
-Se distribuye como adaptador PEFT con licencia Apache-2.0 bajo el pipeline image-text-to-text, solo en inglés, y está pensado para investigadores que necesiten un asistente científico especializado en óptica cuántica y átomos neutros, no como un modelo de propósito general.
+Se entrenó con nonlocally/operator sobre GPU NVIDIA Blackwell y se publica bajo licencia Apache-2.0. El autor ya ha publicado un modelo posterior, AtArray-3, que corrige la regresión en derivación a libro cerrado de AtArray-2.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA de atención sobre MoE con bucle (Inkling-2-Mini) con ViT nativo |
-| Parámetros totales | 26,4B (modelo base); adaptador de 70,0 M entrenables |
-| Parámetros activos | no disponible |
+| Arquitectura | LoRA de atención sobre transformer MoE con bucle (base: thinkingmachines/Inkling-2-Mini, ViT nativo) |
+| Parámetros totales | 70,0M entrenables en el adaptador (268 MB); base de 26,4B parámetros |
+| Parámetros activos | no disponible (el modelo base es MoE, pero no se detalla el número de activos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | NVFP4+MXFP8 en el modelo base; adaptador en safetensors |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
+| Tipos de cuantización | no disponible (el base usa NVFP4+MXFP8) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es una LoRA exclusivamente de atención (r = 128, lora_alpha = 256, 70,0 M de parámetros entrenables, 268 MB) sobre thinkingmachines/Inkling-2-Mini, un MoE con bucle de 26,4B parámetros en NVFP4+MXFP8 con ViT nativo. La integración se realiza mediante la librería peft y el pipeline image-text-to-text. El entrenamiento se ejecutó con nonlocally/operator sobre GPUs NVIDIA Blackwell.
+AtArray-2 no es un modelo completo, sino un adaptador PEFT/LoRA que se aplica únicamente a las capas de atención del modelo base Inkling-2-Mini, un MoE con bucle de 26,4B parámetros en formato NVFP4+MXFP8 con codificador visual ViT nativo. El adaptador tiene rango r=128 y lora_alpha=256, con 70,0 millones de parámetros entrenables y un tamaño en disco de 268 MB. El repositorio completo ocupa 0,6 GB.
 
-El proceso consta de dos etapas. La etapa 1 es un SFT de arranque en frío (cold-start) de 240 pasos con lr = 1,5e-5 sobre scripts de física verificados procedentes de la fase 1.5 v3_grpo_kl05_s75, que elevó el acierto en pulsos de Hard-Dev-60 del 0% al 30%. La etapa 2 es un GRPO online (Dr. GRPO) con T = 0,50, top_p = 1,0, kl = 0,03, lr = 3e-5 (el valor queda truncado en la información disponible) y reproducción del router MoE mediante CheckpointSafeR3. La innovación técnica destacable es el uso de recompensas verificables (pulsos Rydberg inversos) y la evaluación ciega bloqueada antes del test.
+El entrenamiento se realizó con la herramienta nonlocally/operator sobre GPU NVIDIA Blackwell, empleando GRPO (Group Relative Policy Optimization) como método de optimización, según las etiquetas del modelo. El autor indica que la selección de hiperparámetros se realizó estrictamente sobre el split de desarrollo (`--split dev`) antes de ejecutar una única evaluación ciega sobre `locked_test` y `Hard-StressTest-40` en una NVIDIA RTX PRO 6000 de 96 GB con temperatura T=0,0. No se dispone de datos sobre el número de tokens de entrenamiento ni la composición del dataset.
 
 ## Capacidades
 
-- Generación de código de control óptimo para pulsos Rydberg inversos, con verificación automática del resultado.
-- Interpretación de gráficas experimentales de laboratorio: histogramas de fluorescencia, curvas de umbral de corrección de errores cuánticos (QEC) y bloqueo C₆ de Rydberg.
-- Visión multimodal con hasta 4 imágenes por turno en la demo alojada.
-- Tool calling nativo y razonamiento agéntico multi-paso en sandbox (run_python).
-- Recuperación aumentada sobre literatura científica (4.889 papers con BM25, Recall@3 = 100%).
-- Razonamiento de física AMO en modo cerrado (sin herramientas), con rendimiento inferior al base.
-- Capacidades generales de texto y código preservadas tras el ajuste (96,7% en General-Retention-60).
-- Soporte multilingüe limitado al inglés.
+- Generación de texto y razonamiento científico especializado en física AMO (átomos neutros, control óptimo, pulsos de Rydberg).
+- Generación de código verificable para control óptimo inverso de pulsos de Rydberg.
+- Interpretación visual de gráficas experimentales: histogramas de fluorescencia, curvas de umbral QEC, bloqueo C6 de Rydberg, curvas Rabi y layouts DPQA (Dynamic Quantum Photonic Array).
+- Soporte multimodal imagen-texto (pipeline image-text-to-text) con hasta 4 imágenes por turno según la demo en vivo.
+- Tool calling nativo y ejecución en sandbox de `run_python` en entornos agénticos multi-turno (6 turnos).
+- Síntesis de literatura científica con recuperación BM25 sobre 4.889 artículos.
+- Capacidades multilingües limitadas al inglés.
+- Retención de capacidades generales del modelo base (96,7% en General-Retention-60).
 
 ## Casos de uso
 
-- Diseño de pulsos de control en experimentos de átomos neutros: el modelo genera scripts de pulsos Rydberg inversos que se validan automáticamente contra un solver, lo que permite iterar sobre parámetros de láser y detuning sin intervención manual.
-- Interpretación automatizada de figuras de laboratorio: a partir de histogramas de fluorescencia o curvas de umbral QEC, el modelo extrae valores y tendencias, reduciendo el tiempo de análisis de datos experimentales.
-- Asistente de investigación agéntico: con tool calling y run_python en sandbox, el modelo encadena búsqueda bibliográfica, cálculo y síntesis en seis turnos, útil para revisiones de literatura AMO.
-- Análisis de layouts DPQA (Dynamic Programmable Quantum Array): aunque su rendimiento es limitado (45% en visión DPQA), puede emplearse como primer filtro para detectar configuraciones problemáticas antes de la revisión humana.
-- Docencia y formación en óptica cuántica: el modelo explica derivaciones de física AMO y resuelve problemas de estilo GPQA, aunque con menor precisión que el base en modo cerrado.
-- Automatización de pipelines de laboratorio: integrado vía PEFT en un servidor con vLLM o TGI, puede procesar lotes de gráficas y generar informes estructurados para el equipo experimental.
-- Prototipado de asistentes científicos especializados: sirve como referencia para equipos que quieran replicar el esquema SFT + GRPO con recompensas verificables en otros dominios.
+- Diseño de pulsos de Rydberg para compuertas cuánticas: el modelo genera secuencias de control óptimo inverso que pueden validarse automáticamente contra un simulador, con una tasa de acierto del 50% en el conjunto ciego Hard-StressTest-40 (frente al 0% del modelo base). Es adecuado porque combina generación de código y razonamiento físico verificable.
+- Interpretación automática de gráficas de laboratorio: el modelo lee histogramas de fluorescencia, curvas de umbral QEC y curvas de bloqueo C6 con un 84% de precisión en AtArray-Vision-100, lo que permite automatizar la revisión de resultados experimentales en laboratorios de átomos neutros.
+- Asistente de investigación con recuperación documental: integrado con BM25 sobre 4.889 artículos, el modelo logra un 100% en AtArray-TwinBench-12 (síntesis de literatura y Python), lo que lo hace útil para responder preguntas fundamentadas con citas.
+- Automatización de flujos agénticos multi-turno: con tool calling y ejecución de Python en sandbox, el modelo resuelve tareas de simulación novel en 6 turnos (83,3% en AtArray-NovelSim-24), adecuado para pipelines de experimentación automatizada.
+- Generación de código para control de hardware cuántico: el modelo produce scripts de control verificables que pueden integrarse en pipelines de CI/CD para validar pulsos antes de enviarlos al hardware.
+- Análisis de layouts DPQA: aunque con rendimiento limitado (45% en visión y 1/5 en AtArray-Hard-30), el modelo puede asistir en la revisión preliminar de disposiciones de arrays dinámicos de átomos neutros.
+- Evaluación comparativa de modelos científicos: el adaptador sirve como referencia para medir cuánto puede especializarse un LoRA pequeño sobre un modelo base grande sin perder capacidades generales.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente), evaluados en 1× NVIDIA RTX PRO 6000 (96 GB) con T = 0,0:
+Resultados declarados por el autor (no verificados de forma independiente), evaluados en 1× NVIDIA RTX PRO 6000 (96 GB) con T=0,0:
 
-| Suite | Base | AtArray-2 | Δ pareado y McNemar p |
+| Suite | Base | AtArray-2 | Delta pareado y McNemar p |
 |---|---:|---:|---|
-| Hard-StressTest-40 — Inverse Rydberg Pulse (20) | 0/20 (0,0%) | 10/20 (50,0%, rew 0,598) | +50,0 pp (+10/-0, p = 0,002) |
+| Hard-StressTest-40 — Inverse Rydberg Pulse (20) | 0/20 (0,0%) | 10/20 (50,0%, rew 0,598) | +50,0 pp (+10/-0, p=0,002) |
 | Hard-StressTest-40 — 2D 3-Zone DPQA (20) | 0/20 (0,0%) | 0/20 (0,0%, rew 0,056) | +0,0 pp (frontera abierta) |
-| AtArray-Vision-100 (100 gráficas, 5 modalidades) | 55/100 (55,0%) | 84/100 (84,0%) | +29,0 pp (+34/-5, p = 2×10⁻⁶) |
+| AtArray-Vision-100 (100 gráficas, 5 modalidades) | 55/100 (55,0%) | 84/100 (84,0%) | +29,0 pp (+34/-5, p=2×10⁻⁶) |
 | General-Retention-60 (locked_test, 30) | 29/30 (96,7%) | 29/30 (96,7%) | 0,0 pp (PASS gate) |
 | AtArray-TwinBench-12 (locked_test, 6, agéntico) | 6/6 (100%) | 6/6 (100%, 0 fab) | 0,0 pp (18/18 tools) |
-| AtArray-Hard-30 (locked_test, 15, 6 turnos) | 4/15 (26,7%) | 4/15 (26,7%, 1/5 DPQA) | 0,0 pp (primer DPQA resuelto) |
-| AtArray-NovelSim-24 (locked_test, 12, 6 turnos) | 12/12 (100%) | 10/12 (83,3%) | -16,7 pp (p = 0,50, ns) |
-| AtArray-GPQA-Hard-v2-40 (locked_test, 20, sin herramientas) | 17/20 (85,0%) | 8/20 (40,0%) | -45,0 pp (p = 0,012) |
+| AtArray-Hard-30 (locked_test, 15, 6 turnos) | 4/15 (26,7%) | 4/15 (26,7%, 1/5 DPQA) | 0,0 pp (1er solve DPQA) |
+| AtArray-NovelSim-24 (locked_test, 12, 6 turnos) | 12/12 (100%) | 10/12 (83,3%) | -16,7 pp (p=0,50, ns) |
+| AtArray-GPQA-Hard-v2-40 (locked_test, 20, sin herramientas) | 17/20 (85,0%) | 8/20 (40,0%) | -45,0 pp (p=0,012) |
 
-Desglose de visión por modalidad: 100% (20/20) en histogramas de fluorescencia, curvas de umbral QEC y bloqueo C₆ de Rydberg; 75% en Rabi; 45% en layouts DPQA. Hallazgos complementarios: la recuperación BM25 sobre 4.889 papers eleva la QA de literatura +35–37 pp (Recall@3 = 100%), y el sandbox run_python en 6 turnos eleva AtArray-NovelSim-24 +33–42 pp (p ≤ 0,008). Las ganancias en pulso y visión superan en 10× el ruido de 5 semillas en B200 (±2,7 pp).
+Desglose de modalidades de visión: 100% (20/20) en histogramas de fluorescencia, curvas de umbral QEC y bloqueo C6 de Rydberg; 75% en Rabi; 45% en layouts DPQA.
+
+Hallazgos complementarios del autor: la recuperación BM25 sobre 4.889 artículos mejora la QA de literatura en +35 a +37 pp (Recall@3 = 100%); la ejecución de `run_python` en sandbox a 6 turnos mejora AtArray-NovelSim-24 en +33 a +42 pp (p ≤ 0,008).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador LoRA ocupa 268 MB y se suma al modelo base de 26,4B en NVFP4+MXFP8.
-- GPU recomendadas: NVIDIA RTX PRO 6000 (96 GB) para la evaluación completa; el autor menciona GPUs NVIDIA Blackwell (B200) para el entrenamiento.
-- Cabe en GPU de consumo: no disponible; el modelo base de 26,4B en cuantización NVFP4 podría caber en GPUs de 24–48 GB, pero no se confirma.
-- Opciones de despliegue: PEFT sobre el modelo base; la demo usa un Workspace Terminal con visión y tool calling. No se confirman vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador ocupa 268 MB y el modelo base tiene 26,4B parámetros en NVFP4+MXFP8, por lo que la VRAM vendrá dominada por el base (no se detalla).
+- GPU recomendadas: el autor evaluó sobre 1× NVIDIA RTX PRO 6000 (96 GB). El entrenamiento se realizó en GPU NVIDIA Blackwell.
+- Cabe en GPU consumer: no disponible (el base de 26,4B en NVFP4+MXFP8 podría requerir más de 24 GB, pero no se confirma).
+- Opciones de despliegue: no disponible explícitamente; al ser un adaptador PEFT sobre safetensors, es compatible con el stack de Hugging Face/PEFT. La demo en vivo en mit.nonlocally.org ofrece Workspace Terminal, Vision y tool calling nativo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AtArray-2 | 26,4B base + 70,0 M LoRA | no disponible | 50% pulsos Rydberg, 84% visión | apache-2.0 | Hugging Face (PEFT) |
-| thinkingmachines/Inkling-2-Mini (base) | 26,4B MoE | no disponible | 0% pulsos, 55% visión, 85% GPQA | no disponible | Hugging Face |
-| Alternativas de propósito general | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la información proporcionada. El único modelo relacionado mencionado es el propio modelo base thinkingmachines/Inkling-2-Mini (26,4B, MoE con bucle, ViT nativo), frente al cual AtArray-2 mejora +50 pp en pulsos de Rydberg inversos y +29 pp en visión de gráficas, con una regresión de -45 pp en GPQA-Hard-v2-40. También se menciona el sucesor AtArray-3, que corrige esa regresión (40% → 80% en GPQA-Hard-v2, 15% → 90% en GPQA-Hard-v3-20), eleva la precisión de pulsos de Rydberg a 80,0% y alcanza 100% (30/30) en retención general.
 
-No se dispone de datos de otros adaptadores científicos comparables en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AtArray-2 | 70,0M LoRA sobre base 26,4B | no disponible | Apache-2.0 | Hugging Face (qpaig-mit/AtArray-2) |
+| Inkling-2-Mini (base) | 26,4B MoE | no disponible | no disponible | Hugging Face (thinkingmachines) |
+| AtArray-3 | no disponible | no disponible | no disponible | Hugging Face (qpaig-mit/AtArray-3) |
 
 ## Limitaciones y advertencias
 
-- El rendimiento en GPQA-Hard-v2-40 cae del 85,0% (base) al 40,0% (AtArray-2) en modo cerrado sin herramientas, una pérdida de -45,0 pp estadísticamente significativa (p = 0,012).
-- El modelo no resuelve el problema 2D 3-Zone DPQA (0/20) y solo alcanza el 45% en visión de layouts DPQA.
-- AtArray-NovelSim-24 baja de 100% a 83,3% (-16,7 pp, no significativo), lo que sugiere cierta degradación en simulación novel.
-- Sesgos conocidos: no disponibles; el entrenamiento se limita a física AMO y literatura científica en inglés.
-- Riesgo de alucinación: los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (verified: false en todos los casos).
-- Limitación de idioma: solo inglés, lo que restringe su uso en entornos hispanohablantes sin traducción previa.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Inkling-2-Mini tiene licencia no especificada en la información disponible; conviene verificar la compatibilidad.
-- Caveat de producción: el adaptador depende del modelo base y de la revisión b85c3cfa615fc413cc9af3379f491b963f3b586a; cambios en el base pueden romper la integración.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación comunitaria.
+- Regresión significativa en derivación a libro cerrado sin herramientas: 40,0% en GPQA-Hard-v2-40 frente al 85,0% del modelo base (-45,0 pp, p=0,012). El autor recomienda usar AtArray-3 para ese caso de uso.
+- Rendimiento nulo en layouts DPQA 2D 3-Zone (0/20 en Hard-StressTest-40) y bajo en visión de layouts DPQA (45%).
+- Ligera caída en simulación novel multi-turno: 83,3% frente al 100% del base (-16,7 pp, no significativa).
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no cuantificado; el modelo puede fabricar datos en tareas agénticas (el autor reporta 0 fabricaciones en TwinBench-12, pero no hay garantía general).
+- Limitaciones de idioma: solo inglés.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Inkling-2-Mini tiene su propia licencia no detallada en la información disponible; conviene verificar la compatibilidad antes de uso comercial.
+- Todos los resultados de benchmarks están marcados como `verified: false` en el model-index; son datos declarados por el autor y no verificados de forma independiente.
+- El modelo se seleccionó sobre `--split dev` antes de una única evaluación ciega; no se reportan múltiples semillas para los benchmarks principales (solo se menciona un ruido de 5 semillas en B200 para pulsos y visión).
+- El modelo es un adaptador LoRA, no un modelo autónomo: requiere cargar el modelo base thinkingmachines/Inkling-2-Mini en la revisión b85c3cfa615fc413cc9af3379f491b963f3b586a.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qpaig-mit/AtArray-2
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Sucesor AtArray-3: https://huggingface.co/qpaig-mit/AtArray-3
 - Colección Atom Array Models: https://huggingface.co/collections/qpaig-mit/atom-array-models
-- Asistente en vivo: https://mit.nonlocally.org
+- Demo en vivo: https://mit.nonlocally.org
 - Repositorio de entrenamiento: https://github.com/nonlocally/operator
 - Licencia: https://www.apache.org/licenses/LICENSE-2.0
-- Dataset Hard-StressTest-40: https://huggingface.co/datasets/qpaig-mit/atarray-hard-stresstest-40
-- Dataset AtArray-Vision-100: https://huggingface.co/datasets/qpaig-mit/atarray-vision-100
-- Dataset General-Retention-60: https://huggingface.co/datasets/qpaig-mit/general-retention-60
-- Dataset AtArray-TwinBench-12: https://huggingface.co/datasets/qpaig-mit/atarray-twinbench-12
-- Dataset AtArray-GPQA-Hard-v2-40: https://huggingface.co/datasets/qpaig-mit/atarray-gpqa-hard-v2-40

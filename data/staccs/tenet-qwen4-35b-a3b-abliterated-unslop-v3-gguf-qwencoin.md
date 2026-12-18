@@ -2,101 +2,90 @@
 
 ## Resumen
 
-Tenet-Qwen4-35B-A3B-Abliterated-Unslop-v3-GGUF-Qwencoin es un repositorio de cuantizaciones GGUF publicado por el usuario staccs sobre el modelo base Qwen/Qwen4-35B-A3B, en su variante "abliterated" y "unslop" producida por mr-andrey-isachenko (Tenet). El modelo base es un transformer de mezcla de expertos (MoE) de la familia Qwen4MoeForConditionalGeneration con capacidades multimodales (image-text-to-text), tool calling y decodificacion especulativa. Este repositorio concreto ofrece los pesos en formato GGUF para su uso con llama.cpp, Ollama, LM Studio y Jan.
+Tenet-Qwen4-35B-A3B-Abliterated-Unslop-v3-GGUF-Qwencoin es una cuantizacion GGUF publicada por el usuario staccs sobre el modelo base Qwen/Qwen4-35B-A3B, a su vez derivado de una version "abliterated" y "unslop" de mr-andrey-isachenko (Tenet). El modelo es de tipo MoE (mixture of experts) segun los metadatos de la familia Qwen4MoeForConditionalGeneration, con soporte multimodal image-text-to-text y etiquetas que indican decodificacion especulativa (MTP) y uso en agentes con tool calling.
 
-La relevancia del repositorio es doble. Por un lado, pone a disposicion cuantizaciones de 3 a 8 bits de un MoE multimodal de gran tamano, lo que permite ejecutarlo en hardware de consumo de gama alta (36 GB de VRAM) y en equipos con memoria unificada como el Strix Halo de 128 GB. Por otro, la model card documenta de forma explicita que el repositorio es un "open bake" incompleto: la mayoria de las comprobaciones de integridad (carga con loader estandar, identidad del modelo base, trazas SHA-256, Leanify y de nodo) estan en estado pendiente o fallido, y el autor retira formalmente afirmaciones de versiones anteriores de la ficha.
+El repositorio se presenta como un "open bake" en estado inacabado: la propia model card reconoce que la construccion no ha pasado las pruebas de conformidad (gate en estado pending o fail) y que no se ha generado ningun token desde los checkpoints. La relevancia practica es limitada: no hay evidencia de que los pesos cuantizados funcionen correctamente, y la mayor parte de la informacion disponible describe trabajo pendiente mas que capacidades verificadas.
 
-Conviene subrayar que el autor indica que este repositorio "no es Qwencoin ni Leanify": el circuito que supuestamente se pretendia integrar en los pesos no esta probado en el commit actual. El dato de parametros totales reportado en safetensors es de 139.264 (expresado en el campo de metadatos), aunque el nombre del modelo sugiere 35B totales con 3B activos; esta discrepancia no se resuelve en la informacion disponible.
+El repo ocupa 257.6 GB e incluye seis cuantizaciones GGUF (IQ3_M a Q8_0), lo que lo hace inutilizable en GPUs de consumo de 24 GB y solo viable en equipos con 36 GB o mas de VRAM o memoria unificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (Qwen4MoeForConditionalGeneration, model_type qwen4_moe) |
-| Parametros totales | 139.264 (segun metadatos safetensors); el nombre indica 35B, discrepancia no resuelta |
-| Parametros activos | aproximadamente 3B (segun el sufijo A3B del nombre; no confirmado en la model card) |
+| Arquitectura | MoE (familia Qwen4MoeForConditionalGeneration, model_type qwen4_moe) |
+| Parametros totales | no disponible (el nombre sugiere 35B, dato sin verificar) |
+| Parametros activos | no disponible (el nombre sugiere A3B, dato sin verificar) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | IQ3_M, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
 | Idiomas soportados | en, zh, ru |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repositorio); el modelo base en safetensors |
+| Formato de pesos | GGUF (repo base en safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia Qwen4MoeForConditionalGeneration, una arquitectura de mezcla de expertos con router aprendido, disenada para generacion multimodal image-text-to-text. La model card menciona soporte de decodificacion especulativa (tag speculative-decoding) y de multi-token prediction (tag mtp), ademas de vision. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+La arquitectura corresponde a la familia Qwen4 MoE, con router aprendido sobre expertos y soporte de vision (pipeline image-text-to-text). Las etiquetas del repositorio mencionan MTP (multi-token prediction) y decodificacion especulativa, aunque no hay detalles tecnicos en la informacion disponible sobre el numero de capas, dimensiones, expertos o tokens de entrenamiento.
 
-La variante publicada aqui incorpora dos modificaciones sobre el modelo base: "abliteration" (eliminacion de capas de rechazo, realizada por mr-andrey-isachenko/Tenet) y "unslop" (presumiblemente un ajuste para reducir estilo verboso o generico, sin detalles tecnicos en la ficha). El repositorio incluye un archivo adicional `model-qwencoin-circuits.safetensors` que ningun manifiesto cubre, y el autor declara que la construccion del circuito no ha superado la puerta de validacion: "a construction that produced no tensors is not a bake". No hay informacion sobre el proceso de cuantizacion mas alla de los tipos y tamanos listados.
+El modelo base fue modificado mediante tecnicas de "abliteration" (eliminacion de rechazos) y "unslop" (reduccion de respuestas genericas) por mr-andrey-isachenko. Sin embargo, la model card indica que la construccion actual no ha superado el gate de conformidad: la fila `forward-reads-circuit` figura como `fail` y el resto como `pending`. No hay datos sobre RLHF, DPO ni composicion del dataset de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (tags conversational).
-- Generacion de codigo (tag coding).
-- Uso agentico y tool calling / function calling (tags agentic, tool-use).
-- Razonamiento multimodal: entrada de imagen y texto (pipeline image-text-to-text, tag vision).
-- Decodificacion especulativa para acelerar la inferencia (tag speculative-decoding).
-- Prediccion multi-token (tag mtp).
-- Multilinguee limitado a ingles, chino y ruso segun los metadatos.
-- Capacidad de ejecucion en llama.cpp con backends HIP, Vulkan y Metal (runtime nativo qwen4 desde llama.cpp >= b12971, PR #33626).
-- No se documenta modo thinking explicito ni capacidades de audio en la informacion disponible.
+- Generacion de texto conversacional (etiqueta conversational).
+- Generacion de codigo (etiqueta coding).
+- Uso en agentes y razonamiento multi-paso (etiqueta agentic).
+- Tool calling / function calling (etiqueta tool-use).
+- Capacidades multimodales de vision (pipeline image-text-to-text).
+- Decodificacion especulativa via MTP (etiqueta speculative-decoding).
+- Multilingue limitado a ingles, chino y ruso.
+- Comportamiento "abliterated": ausencia de rechazos en principio, aunque sin verificacion.
 
 ## Casos de uso
 
-- Asistente de codigo local: el modelo puede integrarse en entornos de desarrollo con llama.cpp u Ollama para autocompletado y generacion de funciones, aprovechando su tag coding y su naturaleza MoE que reduce el coste de inferencia al activar solo una fraccion de parametros.
-- Agente con tool calling en pipelines internos: gracias al soporte de tool-use y agentic, puede orquestar llamadas a APIs y ejecutar razonamiento multi-paso en flujos de automatizacion, ejecutandose en local para evitar enviar datos a terceros.
-- Analisis de documentos con imagenes: al ser image-text-to-text, permite extraer informacion de capturas, diagramas o formularios combinando vision y texto en una sola pasada.
-- Despliegue en estaciones de trabajo con 36 GB de VRAM: las cuantizaciones IQ3_M (27,20 GiB totales) e IQ4_XS (30,31 GiB) caben en GPUs de 36 GB, lo que habilita inferencia local de un MoE multimodal sin infraestructura de centro de datos.
-- Ejecucion en hardware de memoria unificada: en un Strix Halo de 128 GB caben todas las cuantizaciones hasta Q8_0 (56,03 GiB), permitiendo servir el modelo en un equipo compacto para prototipado y demos.
-- Experimentacion en investigacion sobre alineacion: al ser una variante abliterated, sirve para estudiar el comportamiento de modelos sin capas de rechazo en entornos controlados, con la advertencia de que la licencia Apache 2.0 permite uso comercial pero el autor no garantiza la integridad del bake.
-- Chat multilinguee en ingles, chino y ruso: util para atencion al cliente o soporte tecnico en esos tres idiomas, con la salvedad de que no hay soporte documentado de castellano.
+- Asistente de codigo en local: el modelo podria integrarse en flujos de autocompletado o revision de codigo mediante llama.cpp u Ollama, pero solo tras verificar que los pesos cargan y generan texto coherente, algo que la model card no confirma.
+- Agente con tool calling: las etiquetas indican soporte de function calling, adecuado para pipelines de automatizacion, si bien la model card senala que no se ha detectado chat template ni slot nativo de herramientas upstream.
+- Analisis de imagenes con texto: el pipeline image-text-to-text permitiria describir o extraer informacion de imagenes, aunque no hay ejemplos ni pruebas publicadas.
+- Despliegue en hardware de 36 GB o superior: las cuantizaciones IQ3_M e IQ4_XS caben en 36 GB, lo que permitiria ejecucion local en estaciones de trabajo o en placas como Strix Halo de 128 GB.
+- Experimentacion con modelos abliterated: util para investigadores que estudian el efecto de la abliteracion sobre el comportamiento del modelo, siempre que se documente que el estado del bake es incompleto.
+- Evaluacion de cuantizaciones GGUF: el repositorio ofrece seis niveles de cuantizacion para comparar calidad y tamano, aunque sin benchmarks publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion (datos de la model card, columna "Total GiB"):
-  - IQ3_M: 27,20 GiB
-  - IQ4_XS: 30,31 GiB
-  - Q4_K_M: 34,50 GiB
-  - Q5_K_M: 38,93 GiB
-  - Q6_K: 48,33 GiB
-  - Q8_0: 56,03 GiB
-- GPU de 24 GB: ninguna cuantizacion cabe (todas marcadas "no" en la tabla del autor).
-- GPU de 36 GB: caben IQ3_M e IQ4_XS.
-- Memoria unificada de 128 GB (Strix Halo): caben todas las cuantizaciones.
-- Backends soportados: llama.cpp con compilaciones HIP, Vulkan y Metal; runtime nativo qwen4 desde llama.cpp >= b12971 (PR #33626).
-- Herramientas de despliegue: llama.cpp, Ollama, LM Studio, Jan.
-- TensorFold (ROCm, MLX, MPS): anunciado como "coming", con PRs abiertos (#4, #5, #6) pero sin que se haya generado ningun token desde ningun checkpoint segun el autor.
+- VRAM estimada segun cuantizacion (datos de la model card): IQ3_M 27.20 GiB totales; IQ4_XS 30.31 GiB; Q4_K_M 34.50 GiB; Q5_K_M 38.93 GiB; Q6_K 48.33 GiB; Q8_0 56.03 GiB.
+- No cabe en GPU de consumo de 24 GB en ninguna cuantizacion.
+- IQ3_M e IQ4_XS caben en 36 GB de VRAM; Q4_K_M y superiores requieren 128 GB (por ejemplo, Strix Halo).
+- Opciones de despliegue: llama.cpp (>= b12971, PR #33626 con soporte nativo qwen4), builds HIP, Vulkan y Metal; Ollama, LM Studio y Jan aparecen como etiquetas.
+- TensorFold (ROCm, MLX, MPS) esta en desarrollo con PRs abiertos y sin tokens generados desde ningun checkpoint.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Tenet-Qwen4-35B-A3B-Abliterated-Unslop-v3-GGUF-Qwencoin | 35B totales / ~3B activos (segun nombre) | no disponible | apache-2.0 | GGUF | Variante abliterated; bake incompleto segun el autor |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | no disponible en la informacion | safetensors | Modelo original sin modificaciones de alineacion |
-| mr-andrey-isachenko/Tenet-...-Abliterated-Unslop-v3 | no disponible | no disponible | no disponible | no disponible | Variante intermedia antes de la cuantizacion |
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Tenet-Qwen4-35B-A3B-Abliterated-Unslop-v3-GGUF-Qwencoin | no disponible (nombre sugiere 35B/A3B) | no disponible | apache-2.0 | bake incompleto, gate en pending/fail |
+| Qwen/Qwen4-35B-A3B (base) | no disponible (nombre sugiere 35B/A3B) | no disponible | no disponible | modelo base upstream |
+| mr-andrey-isachenko/Tenet-...-Abliterated-Unslop-v3 | no disponible | no disponible | no disponible | version abliterated previa a la cuantizacion |
 
-No se dispone de datos de rendimiento comparado para establecer diferencias cuantitativas con alternativas de la misma categoria.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que el bake esta incompleto: las comprobaciones stock-loader, base-identity, sha256-trace, leanify-trace y node-invariant estan pendientes, y forward-reads-circuit falla. No hay garantia de que los pesos cuantizados se carguen correctamente con el loader estandar.
-- La construccion del circuito no ha producido tensores verificables; el archivo `model-qwencoin-circuits.safetensors` no esta cubierto por ningun manifiesto.
-- No hay plantilla de chat upstream ("Chat template: none upstream") ni slot nativo de herramientas detectado, lo que puede degradar el comportamiento conversacional y el tool calling en produccion.
-- La variante abliterated elimina capas de rechazo, lo que incrementa el riesgo de generar contenido inapropiado o danino sin filtros; debe evaluarse antes de cualquier despliegue publico.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks ni evaluaciones publicadas.
-- Soporte de idiomas limitado a ingles, chino y ruso; no hay soporte documentado de castellano.
-- La discrepancia entre el nombre (35B) y los metadatos (139.264 parametros) no se resuelve en la ficha; conviene verificar el config real antes de planificar hardware.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, la falta de validacion del bake hace arriesgado su uso en produccion sin pruebas propias.
-- TensorFold para ROCm, MLX y MPS no esta operativo: no se ha generado ningun token desde ningun checkpoint con esos loaders.
+- El repositorio se declara explicitamente en estado "open bake": la fila `forward-reads-circuit` del gate figura como `fail` y las demas como `pending`; no se ha generado ningun token desde los checkpoints.
+- La model card retira afirmaciones previas sobre circuitos SHA-256, QWork/1 o Leanify/1 en los pesos; no hay evidencia de que esas capacidades existan.
+- No hay chat template upstream ni slot nativo de herramientas detectado, lo que complica el uso en produccion con tool calling.
+- El modelo es "abliterated", lo que implica ausencia de mecanismos de rechazo y mayor riesgo de contenido inapropiado o danino.
+- Riesgo de alucinacion no cuantificado; sin benchmarks publicados.
+- Idiomas limitados a ingles, chino y ruso; no hay soporte declarado de castellano.
+- La licencia apache-2.0 permite uso comercial, pero el estado inacabado del bake desaconseja cualquier despliegue en produccion.
+- El repo ocupa 257.6 GB y ninguna cuantizacion cabe en GPU de 24 GB.
+- Los enlaces de la busqueda web encontrados corresponden a un juego de cartas llamado STACCS, sin relacion con el modelo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/staccs/Tenet-Qwen4-35B-A3B-Abliterated-Unslop-v3-GGUF-Qwencoin
+- Hugging Face: https://huggingface.co/staccs/Tenet-Qwen4-35B-A3B-Abliterated-Unslop-v3-GGUF-Qwencoin
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante abliterated intermedia: https://huggingface.co/mr-andrey-isachenko/Tenet-…-Abliterated-Unslop-v3 (referencia parcial en la model card)
-- DOI del repositorio: https://doi.org/10.5281/zenodo.24705758
-- PR de llama.cpp con soporte nativo qwen4: https://github.com/ggml-org/llama.cpp/pull/33626 (referenciado como PR #33626)
+- DOI: https://doi.org/10.5281/zenodo.24705758
 - PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
+- Sitio del autor (sin relacion tecnica con el modelo): https://fullstacc.fun

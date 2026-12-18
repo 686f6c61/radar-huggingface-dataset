@@ -2,84 +2,89 @@
 
 ## Resumen
 
-`rf-detr-seg-nano-ONNX` es una exportación a formato ONNX del modelo `Roboflow/rf-detr-seg-nano`, un detector y segmentador de objetos basado en la arquitectura RF-DETR (Real-Time Detection Transformer) en su variante "nano". El repositorio, publicado por el usuario Younicorn, reúne en un único paquete todas las precisiones cuantizadas del modelo (fp32, fp16, int16, int8 y q8) junto con sus pesos externos, de modo que cualquier runtime compatible con ONNX Runtime (Python, C++, C#, transformers.js, etc.) puede cargarlas directamente sin necesidad de conversión previa.
+`Younicorn/rf-detr-seg-nano-ONNX` es un repositorio de grafos ONNX cuantizados del modelo `Roboflow/rf-detr-seg-nano`, un detector/segmentador de instancias de la familia RF-DETR (Real-Time Detection Transformer) desarrollada por Roboflow. El repositorio no entrena ni modifica el modelo base: exporta y cuantiza sus pesos a varias precisiones (fp32, fp16, int16, int8 y q8) para su despliegue en entornos sin PyTorch, como ONNX Runtime en Python, C++, C# o el navegador mediante onnxruntime-web (WebGPU y WASM).
 
-El problema que resuelve es la distribución práctica de un modelo de visión por computador para despliegue en producción: en lugar de obligar al desarrollador a exportar y cuantizar el modelo por su cuenta, el repositorio ofrece grafos ya optimizados con métricas de fidelidad respecto al grafo float32 de referencia. Es relevante porque cubre todo el espectro de hardware, desde GPU con CUDA hasta CPU, NPU, WebGPU, WASM y WebNN, con tamaños que van de 33 MB a 123 MB por componente.
-
-La ficha se centra en las características del paquete ONNX; los detalles de arquitectura y entrenamiento del modelo base se describen solo en la medida en que la información disponible los refleja.
+La relevancia de esta ficha radica en que agrupa todas las variantes de precision en un solo repositorio con nomenclatura uniforme (`onnx/{componente}_{precision}.onnx`), lo que facilita la integracion en pipelines de inferencia ligeros. El modelo base es un transformer de deteccion y segmentacion de instancias de tamano "nano", pensado para aplicaciones de vision en tiempo real. El repositorio ocupa 0,7 GB y se publica bajo licencia Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR (Real-Time Detection Transformer), variante de segmentación; exportada a grafos ONNX |
+| Arquitectura | Transformer de deteccion y segmentacion de instancias (RF-DETR, familia DETR) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | fp32, fp16, int16 (A16W8), int8 estático (W8A8), q8 dinámico |
-| Idiomas soportados | no disponible (modelo de visión; sin capacidades lingüísticas) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, sin contexto textual) |
+| Tipos de cuantizacion | fp32, fp16, int16 (A16W8), int8 estatico (W8A8), q8 dinamico |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `Roboflow/rf-detr-seg-nano` es un detector-segmentador basado en transformer (RF-DETR) en su variante más pequeña ("nano"). La información disponible no detalla el número de parámetros, la composición del dataset de entrenamiento ni el proceso de entrenamiento (si hubo RLHF, DPO u otras técnicas), por lo que esos datos se consideran no disponibles.
+El modelo base `Roboflow/rf-detr-seg-nano` pertenece a la familia RF-DETR de Roboflow, una arquitectura de tipo transformer para deteccion de objetos y segmentacion de instancias derivada de la linea DETR (Detection Transformer). El repositorio de Younicorn no contiene informacion sobre el entrenamiento del modelo base: no se detallan el numero de tokens, la composicion del dataset ni el uso de tecnicas como RLHF o DPO, que por otra parte no aplican a un modelo de vision.
 
-La contribución técnica del repositorio es la exportación y cuantización del modelo a ONNX. Cada componente se publica como `onnx/{component}_{precision}.onnx` con sus pesos externos al lado, y se ofrecen cinco precisiones validadas: fp32 como referencia, fp16 con pesos y cómputo en float16, int16 con activaciones int16 y pesos int8 (A16W8), int8 estático (W8A8) y q8 dinámico. Las variantes que perdían calidad o no aportaban ventaja fueron eliminadas. Las métricas de fidelidad se midieron como similitud coseno de las salidas frente al grafo float32 sobre entradas reales.
+La innovacion tecnica de este repositorio es la exportacion y cuantizacion sistematica a ONNX Runtime. La model card documenta el proceso de cuantizacion y las variantes que se descartaron por perder calidad o no aportar ganancias. Las precisiones disponibles y sus caracteristicas son: `fp32` (pesos y computo en float32, 123 MB), `fp16` (pesos y computo en float16, 62 MB), `int16` (activaciones int16 y pesos int8, A16W8, 38 MB), `int8` (cuantizacion estatica W8A8, 38 MB) y `q8` (cuantizacion dinamica int8 en pesos y activaciones, 33 MB).
 
 ## Capacidades
 
-- Detección de objetos y segmentación de instancias sobre imágenes, heredadas del modelo base RF-DETR-seg-nano.
-- Inferencia en múltiples backends: GPU con CUDA, CPU, NPU, TensorRT, WebGPU, WASM y WebNN, según la precisión elegida.
-- Ejecución desde Python, C++, C#, transformers.js y cualquier programa compatible con ONNX Runtime.
-- Selección de precisión según el compromiso calidad/velocidad/memoria: fp16 (fidelidad 0.991, 72.5 runs/s en GPU), fp32 (referencia, 65.6 runs/s en GPU), int8 (fidelidad 0.914, 6.2 runs/s), q8 (fidelidad 0.948, 3.1 runs/s).
-- No dispone de capacidades de generación de texto, tool calling, razonamiento multi-paso ni multilingüismo, al ser un modelo puramente visual.
+- Deteccion de objetos y segmentacion de instancias en imagenes (pipeline `image-segmentation`).
+- Inferencia en GPU, CPU, NPU, WebGPU y WASM segun la precision elegida.
+- Ejecucion en el navegador mediante onnxruntime-web 1.30 o posterior (WebGPU y WASM).
+- Carga directa desde programas ONNX Runtime en Python, C++, C# y transformers.js.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni multilingues, al ser un modelo exclusivamente de vision.
 
 ## Casos de uso
 
-- Detección y segmentación en tiempo real en aplicaciones de visión artificial: con fp16 sobre GPU se alcanzan 72.5 ejecuciones por segundo (una ejecución equivale a una llamada de todos los componentes sobre entradas grabadas), adecuado para vídeo o inspección en línea.
-- Despliegue en dispositivos de borde sin GPU: las variantes int16, int8 y q8 (33-38 MB) están pensadas para NPU, CPU, WASM y WebNN, lo que permite integrar el modelo en navegadores o sistemas embebidos con poca memoria (98-105 MB en carga ligera para q8 e int8).
-- Aplicaciones web en el cliente: las precisiones fp16, fp32 e int8 soportan WebGPU y WASM, de modo que la inferencia puede ejecutarse en el navegador mediante transformers.js sin servidor.
-- Integración en pipelines en C++ o C#: al publicarse grafos ONNX estándar, se pueden cargar directamente en aplicaciones de escritorio o servicios nativos con ONNX Runtime.
-- Prototipado y validación de precisión: el repositorio incluye el grafo fp32 de referencia, útil para comparar fidelidad de las variantes cuantizadas antes de elegir una para producción.
-- Segmentación de objetos en flujos de análisis de imagen por lotes: la variante int8 (6.2 runs/s en CPU) permite procesar conjuntos de imágenes en entornos sin acelerador dedicado.
+- Segmentacion de instancias en produccion sin dependencia de PyTorch: el grafo ONNX puede cargarse directamente con ONNX Runtime en un servicio C++ o C#, reduciendo el tamano del contenedor y las dependencias frente a un despliegue con el modelo original.
+- Inferencia en el navegador: las variantes `fp16` y `q8` permiten ejecutar la segmentacion del lado del cliente con onnxruntime-web (WebGPU para `fp16`, WASM para `q8`), evitando enviar imagenes a un servidor.
+- Procesamiento en dispositivos de borde con NPU: las variantes `int16` e `int8` estan pensadas para NPU, WebNN y TensorRT, lo que permite desplegar el modelo en hardware de bajo consumo.
+- Analisis de imagenes en tiempo real en GPU de consumo: la variante `fp32` alcanza 65,6 ejecuciones por segundo en una RTX 4070 Ti y `fp16` 72,5 ejecuciones por segundo, adecuadas para flujos de video o camaras.
+- Pipelines de vision en CPU con recursos limitados: la variante `int8` ocupa 105 MB de memoria y ejecuta 6,2 veces por segundo en CPU (Intel i7-8700K), suficiente para tareas de segmentacion por lotes no criticas en latencia.
+- Integracion en aplicaciones web ligeras con WASM: la variante `q8` (33 MB, 98 MB de memoria) es la opcion mas compacta para entornos donde no hay GPU disponible.
 
 ## Benchmarks y rendimiento
 
-Los datos de rendimiento publicados corresponden a mediciones del propio repositorio sobre una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La fidelidad es la similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = idéntico).
+La model card proporciona metricas de fidelidad, velocidad y memoria medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La fidelidad es la similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = identico).
 
-| Precisión | Tamaño | Ejecuta en | Fidelidad a fp32 | Velocidad | Memoria |
+| Precision | Tamano | Ejecuta en | Fidelidad a fp32 | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 62 MB | GPU, CPU, WebGPU, WASM | 0.991 | 72.5 runs/s (GPU) | 303 MB |
-| fp32 | 123 MB | GPU, CPU, WebGPU, WASM | referencia | 65.6 runs/s (GPU) | 425 MB |
-| int16 | 38 MB | NPU, CPU, WebNN, WASM | 0.959 | no disponible | no disponible |
-| int8 | 38 MB | NPU, TensorRT, CPU, WebNN, WASM | 0.914 | 6.2 runs/s | 105 MB |
-| q8 | 33 MB | CPU, WASM | 0.948 | 3.1 runs/s | 98 MB |
+| fp32 | 123 MB | GPU, CPU, WebGPU, WASM | referencia | 65,6 runs/s (GPU) | 425 MB |
+| fp16 | 62 MB | GPU, CPU, WebGPU, WASM | 0,991 | 72,5 runs/s (GPU) | 303 MB |
+| int16 | 38 MB | NPU, CPU, WebNN, WASM | 0,959 | no disponible | no disponible |
+| int8 | 38 MB | NPU, TensorRT, CPU, WebNN, WASM | 0,914 | 6,2 runs/s (CPU) | 105 MB |
+| q8 | 33 MB | CPU, WASM | 0,948 | 3,1 runs/s | 98 MB |
 
-La memoria indicada es la que ocupa el proceso con carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más. El tamaño es lo que carga un programa (un decodificador fusionado o su par dividido, no ambos). No se han publicado resultados de benchmarks de precisión (mAP, IoU) del modelo base en la información disponible.
+No se han publicado resultados de benchmarks de precision de tareas (por ejemplo, mAP o IoU) en la informacion disponible; las metricas anteriores son de fidelidad numerica y rendimiento de ejecucion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la memoria de proceso medida es de 303 MB para fp16, 425 MB para fp32, 105 MB para int8 y 98 MB para q8, en carga ligera; el consumo real crece con el tamaño de lote.
-- GPU recomendadas: el autor midió sobre RTX 4070 Ti (12 GB) con CUDA; al ser un modelo nano, cabe holgadamente en cualquier GPU consumer con CUDA.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos ~0.5 GB de VRAM libre para fp16/fp32.
-- Opciones de despliegue: ONNX Runtime en Python, C++, C#, transformers.js, WebGPU, WASM, WebNN, TensorRT (para int8) y NPU (para int16).
-- Latencia y throughput: 72.5 runs/s en GPU para fp16, 65.6 runs/s en GPU para fp32, 6.2 runs/s para int8 y 3.1 runs/s para q8 (medidos en RTX 4070 Ti / i7-8700K con ONNX Runtime 1.29).
+- VRAM estimada: no disponible de forma explicita; la memoria del proceso a carga ligera es de 425 MB (`fp32`), 303 MB (`fp16`), 105 MB (`int8`) y 98 MB (`q8`), segun mediciones en RTX 4070 Ti y i7-8700K.
+- GPU recomendadas: la model card solo documenta mediciones en una NVIDIA RTX 4070 Ti (12 GB); no se especifican otras GPU.
+- Cabe en GPU de consumo: si, las variantes `fp32` y `fp16` se midieron en una RTX 4070 Ti; las variantes `int16`, `int8` y `q8` estan orientadas a CPU, NPU y WASM.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), onnxruntime-web 1.30 o posterior (WebGPU y WASM), TensorRT (para `int8`), WebNN (para `int16` e `int8`).
+- Latencia y throughput: 65,6 runs/s (`fp32`, GPU), 72,5 runs/s (`fp16`, GPU), 6,2 runs/s (`int8`, CPU) y 3,1 runs/s (`q8`, CPU). Una ejecucion equivale a una llamada de todos los componentes sobre entradas grabadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para comparar con alternativas concretas de la misma categoría en la información proporcionada. Como referencia estructural, el propio modelo base `Roboflow/rf-detr-seg-nano` en formato PyTorch es la alternativa directa al paquete ONNX; las variantes cuantizadas del repositorio comparan entre sí con las métricas de la tabla de benchmarks.
+No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo base `Roboflow/rf-detr-seg-nano` es el unico punto de referencia documentado, y el repositorio incluye su propia variante `fp32` como linea base de fidelidad.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Younicorn/rf-detr-seg-nano-ONNX | no disponible | no disponible | 65,6-72,5 runs/s (GPU), 3,1-6,2 runs/s (CPU) | Apache 2.0 | Hugging Face (ONNX) |
+| Roboflow/rf-detr-seg-nano | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (modelo base) |
+| Alternativas de segmentacion de instancias | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser un modelo de visión entrenado por Roboflow, los sesgos dependerán del dataset del modelo base, no detallado aquí.
-- Riesgo de alucinación: aplicable a la detección/segmentación como falsos positivos o máscaras imprecisas; no se han publicado métricas de precisión (mAP, IoU) en la información disponible.
-- Limitaciones de contexto o idioma: no aplica en el sentido lingüístico; el modelo no procesa texto.
-- Restricciones de licencia: Apache 2.0, la misma que el modelo base, por lo que permite uso comercial con las obligaciones de atribución de dicha licencia.
-- Caveats para producción: la fidelidad de int8 (0.914) y q8 (0.948) respecto a fp32 implica una pérdida no trivial; conviene validar la precisión en el dominio concreto antes de desplegar estas variantes. Las mediciones de velocidad y memoria son del autor en un hardware concreto y con carga ligera; el throughput real puede variar con el lote y la configuración del runtime.
-- El repositorio no documenta parámetros totales, arquitectura interna ni datos de entrenamiento del modelo base; para esos detalles hay que consultar la ficha de `Roboflow/rf-detr-seg-nano`.
+- El repositorio no aporta informacion sobre sesgos del modelo base ni sobre su comportamiento en dominios concretos.
+- La cuantizacion introduce perdida de fidelidad respecto a `fp32`: 0,991 en `fp16`, 0,959 en `int16`, 0,948 en `q8` y 0,914 en `int8`. En aplicaciones sensibles a la precision de las mascaras conviene validar la variante elegida.
+- En el navegador, la importacion simple de `onnxruntime-web` mantiene el proveedor WebGPU antiguo, con el que algunos grafos `fp16` producen salidas incorrectas; es necesario importar `onnxruntime-web/webgpu` (version 1.30 o posterior) y crear la sesion con `executionProviders: ["webgpu"]`.
+- La memoria medida corresponde a carga ligera; un lote mayor o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- No se documentan limitaciones de idioma porque el modelo no procesa texto.
+- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar los terminos de `Roboflow/rf-detr-seg-nano`.
+- El repositorio tiene 93 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es escasa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/rf-detr-seg-nano-ONNX
+- Repositorio en Hugging Face: https://huggingface.co/Younicorn/rf-detr-seg-nano-ONNX
 - Modelo base: https://huggingface.co/Roboflow/rf-detr-seg-nano

@@ -2,92 +2,91 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF es una publicacion del usuario staccs en Hugging Face que se presenta como una cuantizacion del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017, un modelo de lenguaje de arquitectura Mixture of Experts (MoE) orientado a generacion de texto. El repositorio contiene un unico fichero de pesos GGUF de 99,12 GB (92,3 GiB) etiquetado como `lecore-vq10sh12`, una variante de cuantizacion por cuantizacion vectorial (vector quantization) que, segun la model card, no es cargable por las herramientas estandar del ecosistema.
+`staccs/DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF` es una cuantizacion experimental del modelo `deepseek-ai/DeepSeek-V4.1-Flash-1017`, publicado por el usuario `staccs` bajo el formato GGUF con una tecnica propietaria de cuantizacion vectorial denominada `lecore-vq10sh12`. El repositorio contiene un unico fichero de pesos de 99,12 GB (92,31 GiB) y declara 102.247.695.722 parametros completos en los metadatos del Hub, lo que situa al modelo base en la categoria de modelos de mezcla de expertos (MoE) de gran escala.
 
-El dato mas relevante para evaluar el modelo es que la propia model card declara el estado del artefacto como "open bake" y reconoce explicitamente que el circuito no esta probado en los pesos de este commit. La tabla de compuertas (gate) del autor marca como fallidos los controles `stock-loader` y `forward-reads-circuit`, y como pendientes los de identidad base, trazabilidad SHA-256, Leanify y Node. Ademas, el modelo requiere un runtime parcheado propietario (ds4 / ds4-server) y unos shards Engram adicionales de aproximadamente 203 GB, lo que lo aleja de cualquier flujo de despliegue convencional.
+La model card es inusualmente transparente sobre el estado del artefacto: el propio autor califica la publicacion como "open bake" y reconoce que la carga con `llama.cpp`, `vLLM` u `Ollama` no es posible porque esos runtimes no pueden leer los blobs de cuantizacion vectorial. Solo el runtime parcheado `ds4-server` (repositorio `staccs/ds4-winhip`) puede ejecutarlo, y requiere aproximadamente 203 GB adicionales en shards "Engram". La tabla de compuertas (gate) del repositorio marca como fallidos los controles de carga con el loader estandar y de lectura del circuito en la pasada forward.
 
-El modelo base declara 102.247.695.722 parametros totales (unos 102,2 mil millones) y licencia MIT. La relevancia practica de esta ficha es, por tanto, fundamentalmente critica: sirve para documentar un artefacto que no debe considerarse listo para produccion y para advertir de las senales de alarma tecnicas que presenta.
+Por tanto, este repositorio debe tratarse como un experimento de investigacion sobre cuantizacion vectorial aplicada a un modelo MoE de DeepSeek, no como una distribucion lista para produccion. Su interes radica en documentar una tecnica alternativa de compresion (VQ frente a las cuantizaciones escalares habituales tipo Q4_K_M) y en la honestidad de su trazabilidad, pero no existe evidencia publicada de que genere tokens correctamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE); familia `DeepseekV41ForCausalLM`, `model_type: deepseek_v41` |
-| Parametros totales | 102.247.695.722 (aprox. 102,2 mil millones) |
+| Arquitectura | Mezcla de expertos (MoE), familia `DeepseekV41ForCausalLM` (`model_type: deepseek_v41`) |
+| Parametros totales | 102.247.695.722 (metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `lecore-vq10sh12` (cuantizacion vectorial, lecore VQ); fichero etiquetado `q4k-mtpnative` |
-| Idiomas soportados | en (segun la model card); resto no disponible |
+| Tipos de cuantizacion | `lecore-vq10sh12` (cuantizacion vectorial, `lecore VQ`); fichero etiquetado como `q4k-mtpnative` |
+| Idiomas soportados | ingles (`en`) segun los tags del repositorio |
 | Licencia | MIT |
-| Formato de pesos | GGUF (fichero `DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-q4k-mtpnative.gguf`, 99,12 GB) |
+| Formato de pesos | GGUF (fichero unico de 99,12 GB / 92,31 GiB) y `safetensors` para el manifiesto de circuitos |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia `DeepseekV41ForCausalLM`, con `model_type: deepseek_v41`, y emplea una arquitectura Mixture of Experts segun los tags del repositorio. No se dispone de informacion sobre el numero de expertos, el tamano de los mismos, el numero de parametros activos por token, la longitud de contexto nativa ni la composicion del dataset de entrenamiento. Tampoco hay datos sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento.
+El modelo base pertenece a la familia `DeepseekV41ForCausalLM` con arquitectura de mezcla de expertos, segun los tags `deepseek` y `moe` del repositorio y el identificador de modelo `deepseek_v41`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card de este repositorio no describe el entrenamiento del modelo original y la informacion proporcionada no incluye la ficha de `deepseek-ai/DeepSeek-V4.1-Flash-1017`.
 
-La innovacion tecnica que declara esta publicacion es la cuantizacion `lecore-vq10sh12`, descrita como cuantizacion vectorial sobre los pesos del modelo base. La model card admite que esta cuantizacion rompe la exactitud a nivel de bit de los tensores de circuito enteros y de potencia de dos, y que el artefacto incluye un fichero `model-qwencoin-circuits.safetensors` sin manifiesto que lo cubra. El autor reconoce que no se ha generado ningun token a partir de ningun checkpoint en los loaders alternativos (TensorFold para ROCm, MLX y MPS), que siguen en pull requests abiertas.
+La innovacion tecnica del repositorio es la cuantizacion vectorial `lecore-vq10sh12`, que sustituye la cuantizacion escalar por bloques por un esquema de cuantizacion vectorial (VQ) con codebooks aprendidos. El autor advierte de que esta tecnica rompe la exactitud bit a bit de los tensores enteros y de potencia de dos, lo que obliga a mantener ciertos tensores sin cuantizar en la ruta de dequantizacion del runtime o a ejecutarlos antes de las capas cuantizadas. El repositorio incluye ademas un fichero `model-qwencoin-circuits.safetensors` que ningun manifiesto cubre y que, segun la propia tabla de compuertas, no ha sido verificado.
 
 ## Capacidades
 
-- Generacion de texto: es la unica capacidad declarada de forma directa mediante el pipeline `text-generation`.
-- Razonamiento y codigo: no disponible; no se documentan capacidades especificas de razonamiento, matematicas o generacion de codigo.
-- Tool calling / function calling: la model card menciona un "tool slot" nativo de la familia (`openai_tools_jinja`, sintaxis `generic_openai`/`deepseek_tools`), pero lo describe como un objetivo pendiente del work list, no como una capacidad verificada.
-- Agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo se declara ingles (`en`); el resto de idiomas no esta disponible.
-- Capacidades especiales: la model card menciona un modo "thinking" y etiquetas think en el contexto del circuito, pero no hay evidencia de que funcionen en este commit.
-- Vision, audio u otras modalidades: no disponible.
+- Generacion de texto en ingles, segun el `pipeline_tag: text-generation` y el tag de idioma `en`.
+- Razonamiento y codigo: capacidades heredadas del modelo base DeepSeek-V4.1-Flash-1017, no verificadas en este artefacto.
+- Soporte de tool calling: la model card menciona la sintaxis `openai_tools_jinja` (`generic_openai`/`deepseek_tools`) como ranura nativa de herramientas del modelo base, pero el elemento `tool-slot` de la lista de trabajo figura como abierto.
+- Modo de circuitos (SHA-256, QWork/1, Leanify/1): el autor los describe como componentes del "bake", pero las compuertas `forward-reads-circuit`, `sha256-trace` y `leanify-trace` estan en estado fallido o pendiente.
+- Capacidades multilingues: solo ingles declarado; no hay evidencia de soporte de otros idiomas.
+- No se declaran capacidades de vision, audio ni modo de razonamiento extendido ("thinking").
 
 ## Casos de uso
 
-- Investigacion de tecnicas de cuantizacion vectorial: el artefacto puede servir como material de estudio para analizar como se comporta una cuantizacion VQ sobre un modelo MoE de 102 mil millones de parametros, siempre en un entorno aislado y sin expectativas de calidad de salida.
-- Analisis de reproducibilidad de publicaciones en Hugging Face: util para estudiar como se documentan (o no) las compuertas de validacion de un artefacto y que senales indican que un modelo no esta listo para uso.
-- Pruebas de carga de formatos GGUF no estandar: permite evaluar la resistencia de los loaders propios frente a ficheros que declaran no ser compatibles con llama.cpp, vLLM u Ollama.
-- Auditoria de licencias y procedencia: con licencia MIT y modelo base declarado, sirve para practicar la verificacion de la cadena de custodia de un modelo derivado antes de adoptarlo.
-- Docencia sobre riesgos en el ecosistema de modelos abiertos: caso real de repositorio con descargas (20.231) y likes (5) que, pese a su apariencia, no supera sus propias compuertas de validacion.
-- Evaluacion de infraestructura de inferencia a gran escala: util para dimensionar requisitos de memoria (92,3 GiB de pesos mas unos 203 GB de shards Engram) en entornos con GPU de 128 GB como Strix Halo.
+- Investigacion sobre cuantizacion vectorial: el repositorio sirve como banco de pruebas para evaluar si un esquema VQ con codebooks aprendidos (`lecore-vq10sh12`) mantiene la perplejidad de un MoE de 102.000 millones de parametros frente a cuantizaciones escalares como Q4_K_M, midiendo la degradacion en tareas de generacion de texto en ingles.
+- Analisis de trazabilidad de artefactos: la tabla de compuertas (gate) y la lista de trabajo abierta permiten estudiar metodologias de verificacion de pesos cuantizados, incluyendo comprobaciones de integridad del modelo base (`base-integrity`) y conformidad SHA-256.
+- Desarrollo de runtimes alternativos: el repositorio documenta los requisitos de un loader capaz de leer blobs de cuantizacion vectorial, lo que resulta util para quienes trabajan en `ds4-server` o en los PR abiertos de TensorFold para ROCm, MLX y MPS.
+- Evaluacion de hardware de gran memoria: con 92,93 GiB totales, el artefacto solo cabe en equipos con 128 GB de memoria unificada como Strix Halo, por lo que puede emplearse para caracterizar el rendimiento de inferencia de MoE cuantizados en ese tipo de plataforma.
+- Docencia y divulgacion sobre cuantizacion: la model card explica de forma explicita por que la cuantizacion de tensores enteros y de potencia de dos rompe la exactitud bit a bit, lo que la convierte en material didactico sobre los limites de las tecnicas de compresion.
+- Auditoria de licencias y procedencia: al declarar licencia MIT y modelo base identificado, el repositorio permite practicar flujos de verificacion de procedencia de pesos derivados antes de su uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye mediciones de MMLU, HumanEval, GSM8K ni de perplejidad, y la propia tabla de compuertas indica que no se ha generado ningun token desde ningun checkpoint (`no token has been generated from any checkpoint yet`).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero de pesos ocupa 92,3 GiB (99,12 GB); la model card indica que solo cabe en configuraciones de 128 GB (Strix Halo) y no en GPU de 24 GB ni de 36 GB.
-- Memoria adicional: se requieren aproximadamente 203 GB de shards Engram adicionales, lo que eleva el requisito total muy por encima de los 92,3 GiB de pesos.
-- GPU recomendadas: la model card solo valida explicitamente el entorno Strix Halo de 128 GB; no se documentan A100, H100 ni RTX 4090 como plataformas soportadas.
-- Cabe en consumer GPU: no, segun la propia tabla del autor (24 GB y 36 GB marcados como "no").
-- Opciones de despliegue: exclusivamente el runtime parcheado ds4 / ds4-server (repositorio staccs/ds4-winhip). La model card afirma explicitamente que llama.cpp, vLLM y Ollama no pueden cargar los blobs VQ.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: 92,93 GiB totales para la cuantizacion `lecore-vq10sh12` (92,31 GiB de pesos). No cabe en GPUs de 24 GB ni de 36 GB; requiere al menos 128 GB de memoria unificada (Strix Halo) segun la tabla del autor.
+- Memoria adicional: aproximadamente 203 GB en shards "Engram" para el runtime `ds4-server`.
+- GPU recomendadas: no disponible. La unica plataforma confirmada en la model card es Strix Halo con 128 GB; el soporte para ROCm, MLX y MPS esta en PR abiertos de TensorFold y no se ha validado.
+- Cabe en GPU de consumo: no, ni en RTX 4090 (24 GB) ni en GPUs de 36 GB.
+- Opciones de despliegue: exclusivamente `ds4-server` del repositorio `staccs/ds4-winhip` (builds para Windows/HIP). `llama.cpp`, `vLLM` y `Ollama` no pueden cargar los blobs VQ.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF (este) | 102,2 mil millones | no disponible | GGUF VQ propietario | MIT | Solo ds4-server |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 (base) | 102,2 mil millones | no disponible | safetensors | MIT | Estandar (segun el autor) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `staccs/DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF` | 102.247.695.722 | no disponible | GGUF, VQ `lecore-vq10sh12` (92,93 GiB) | MIT | Solo con `ds4-server`; gates de carga fallidos |
+| `deepseek-ai/DeepSeek-V4.1-Flash-1017` (modelo base) | no disponible | no disponible | `safetensors` | no disponible | Checkpoint remoto; sin bytes locales para comparar |
+| Cuantizaciones GGUF estandar (Q4_K_M y similares) de modelos MoE de ~100.000 millones | ~100.000 millones | no disponible | GGUF escalar | depende del modelo base | Compatibles con `llama.cpp`, `vLLM` y `Ollama` |
 
-No se dispone de informacion suficiente sobre modelos comparables de la misma categoria para establecer una comparativa de rendimiento fiable.
+La comparativa con alternativas concretas no esta disponible en la informacion proporcionada. La diferencia principal frente a cuantizaciones GGUF convencionales es que estas ultimas son cargables por los runtimes estandar, mientras que `lecore-vq10sh12` exige un runtime parcheado.
 
 ## Limitaciones y advertencias
 
-- El autor declara el artefacto como "open bake" y reconoce que el circuito no esta probado en los pesos de este commit; la compuerta `forward-reads-circuit` falla y la de identidad base esta pendiente.
-- `DeepseekV41ForCausalLM` no existe en transformers, segun la propia tabla de compuertas del autor (`stock-loader: fail`).
-- No es cargable por llama.cpp, vLLM ni Ollama; requiere un runtime propietario y parcheado.
-- Requiere aproximadamente 203 GB adicionales de shards Engram, lo que multiplica los requisitos de memoria declarados.
-- La cuantizacion VQ puede romper la exactitud de bit de los tensores de circuito, segun admite la model card.
-- El repositorio incluye un fichero `model-qwencoin-circuits.safetensors` sin manifiesto que lo cubra, lo que impide verificar su contenido.
-- No hay plantilla de chat upstream (`Chat template: none upstream`), lo que limita su uso conversacional directo.
-- Solo se declara soporte de ingles; el resto de idiomas no esta disponible.
-- Riesgo de alucinacion y sesgos: no disponible, al no haber evaluaciones publicadas.
-- Aunque la licencia es MIT, la falta de validacion tecnica hace desaconsejable cualquier uso en produccion, incluido el comercial.
-- Las busquedas web sobre "staccs" devuelven resultados de un juego de cartas sin relacion con este modelo; no se han encontrado articulos tecnicos, papers ni demos independientes.
+- El artefacto no es cargable con `llama.cpp`, `vLLM` ni `Ollama`; solo funciona con `ds4-server`, y la compuerta `stock-loader` figura como fallida porque `DeepseekV41ForCausalLM` no existe en `transformers`.
+- La compuerta `forward-reads-circuit` esta en estado `fail`: el checkpoint preparado no tiene mapa de pesos, por lo que no hay evidencia de que la pasada forward lea los tensores del circuito.
+- Las compuertas `base-identity`, `sha256-trace`, `leanify-trace` y `node-invariant` estan pendientes; no existen los ficheros `SHA256-CONFORMANCE.json`, `LEANIFY-CONFORMANCE.json` ni `NODE-CONFORMANCE.json`.
+- No se ha generado ningun token desde ningun checkpoint segun la propia model card; no hay evidencia empirica de calidad de generacion.
+- La cuantizacion vectorial puede romper la exactitud bit a bit de tensores enteros y de potencia de dos; el autor reconoce que debe mantenerse una ruta de dequantizacion sin cuantizar o ejecutar esos tensores antes de las capas cuantizadas.
+- El repositorio incluye un fichero `model-qwencoin-circuits.safetensors` que ningun manifiesto cubre, lo que plantea dudas sobre la procedencia y el proposito de esos tensores.
+- El estado "abliterated" no esta confirmado, aunque la model card lo menciona; esto afecta a las garantias de alineacion y seguridad del modelo.
+- Idioma limitado al ingles; no hay evidencia de capacidades multilingues.
+- Licencia MIT declarada, pero el modelo base es de terceros y no se detallan las obligaciones de atribucion ni las restricciones de uso comercial del checkpoint original.
+- El repositorio incluye enlaces promocionales a un servicio de radio en streaming (`fullstacc.fun`) ajenos al contenido tecnico del modelo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/staccs/DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF
+- Hugging Face: https://huggingface.co/staccs/DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Runtime ds4 / ds4-server: https://huggingface.co/staccs/ds4-winhip
-- Pull request TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
-- Pull request TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
-- Pull request TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- Runtime `ds4-server`: https://huggingface.co/staccs/ds4-winhip
+- PR de TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- PR de TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- PR de TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- Enlace promocional incluido en la model card (no relacionado con el modelo): https://fullstacc.fun

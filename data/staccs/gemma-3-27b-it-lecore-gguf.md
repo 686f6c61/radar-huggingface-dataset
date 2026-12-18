@@ -2,100 +2,100 @@
 
 ## Resumen
 
-`staccs/gemma-3-27b-it-lecore-GGUF` es una cuantizacion no oficial en formato GGUF del modelo `google/gemma-3-27b-it`, publicada por el usuario independiente staccs. El modelo base es el Gemma 3 de 27.000 millones de parametros de Google, un transformer denso con ventana de contexto larga y capacidades multimodales en su version original. Esta publicacion concreta ofrece pesos cuantizados con un esquema propio denominado "lecore-mix" (10,88 GiB) y una cuantizacion estandar Q4_K_M (15,41 GiB), pensados para ejecucion local con llama.cpp, Ollama y LM Studio.
+`staccs/gemma-3-27b-it-lecore-GGUF` es una cuantizacion GGUF experimental del modelo `google/gemma-3-27b-it` de Google DeepMind, publicada por el usuario staccs bajo el formato de "open bake". El modelo base es un transformer denso de 27.009.346.304 parametros, con licencia Gemma y entrenado para generacion de texto conversacional en ingles. Esta version concreta redistribuye los pesos en dos ficheros cuantizados: `lecore-mix` (10,88 GiB) y `Q4_K_M` (15,41 GiB).
 
-La relevancia de esta ficha es doble. Por un lado, permite ejecutar un modelo de 27B en GPUs de consumo de 24 GB o en equipos con memoria unificada de 36 GB, algo imposible con los pesos originales en bf16. Por otro, la model card del autor es inusualmente confusa: mezcla referencias a "open bake", "circuits", "Qwencoin" y "Leanify" que no corresponden a ninguna funcionalidad verificable, y el propio autor reconoce que las afirmaciones de versiones anteriores se retiran para este commit. El estado del repositorio es, segun su propia tabla de comprobacion, "pending" en todas las filas, bloqueado por un error 403 al acceder al repositorio restringido de Google.
+La relevancia de esta ficha es doble. Por un lado, permite ejecutar en local un modelo de 27B con calidad cercana a bf16 en GPUs de consumo de 24 GB (el fichero `lecore-mix` ocupa 10,88 GiB). Por otro, la model card documenta de forma inusualmente transparente el estado de un "bake" abierto: el autor retira afirmaciones previas sobre circuitos internos en los pesos y deja constancia de que las comprobaciones de integridad con el modelo base estan en estado "pending" por un error 403 al acceder al repositorio gated de Google.
 
-Conviene tratar esta publicacion como un artefacto de cuantizacion experimental, no como un modelo con garantias. La unica metrica publicada es un conjunto de benchmarks sobre subconjuntos parciales, con ruido de muestreo declarado de mas o menos 2 a 4 puntos.
+El repositorio se actualizo en diciembre de 2026 y acumula 2.268 descargas. La cuantizacion `lecore-mix` es una mezcla de precisiones propietaria del autor, con un loader aun no verificado en llama.cpp, mientras que `Q4_K_M` funciona con el loader estandar de llama.cpp para arquitectura gemma3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de google/gemma-3-27b-it) |
+| Arquitectura | Transformer denso (arquitectura gemma3 en llama.cpp) |
 | Parametros totales | 27.009.346.304 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base, no verificada aqui) |
-| Tipos de cuantizacion | lecore-mix (10,88 GiB), Q4_K_M (15,41 GiB) |
-| Idiomas soportados | en (segun metadatos del repo) |
-| Licencia | gemma (Gemma Terms of Use) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | `lecore-mix` (10,88 GiB), `Q4_K_M` (15,41 GiB) |
+| Idiomas soportados | en (ingles) |
+| Licencia | gemma |
 | Formato de pesos | GGUF |
 | Tamano del repositorio | 31,3 GB |
 | Modelo base | google/gemma-3-27b-it |
-| Estado declarado | cuantizado, "open bake", comprobaciones pendientes |
+| Libreria | gguf |
+| Pipeline | text-generation |
+| Abliterado | no (base stock) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Gemma 3 27B instruct de Google: un transformer denso con atencion multi-cabeza y las innovaciones propias de la familia Gemma 3 (atencion local y global intercalada, normalizacion RMSNorm, activacion GeGLU). El autor de esta publicacion no aporta detalles adicionales sobre la arquitectura ni sobre el entrenamiento original; toda la informacion de entrenamiento corresponde al modelo base de Google y no se documenta en esta model card.
+El modelo subyacente es `google/gemma-3-27b-it`, un transformer denso de 27B parametros desarrollado por Google DeepMind. La model card de esta cuantizacion no aporta detalles sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO), por lo que esos datos deben consultarse en la ficha oficial de `google/gemma-3-27b-it`.
 
-Lo unico propio de esta publicacion es el proceso de cuantizacion. El autor describe un esquema "lecore-mix" que, segun sus propias mediciones, preserva mejor el rendimiento en GSM8K que una cuantizacion afin de 3 bits con grupo 64 simulada (89,0 por ciento frente a 68,0 por ciento en modo estricto). No se documenta la metodologia de calibracion, el conjunto de datos usado para calcular las escalas, ni el algoritmo exacto de mezcla de precisiones. La model card menciona ademas un fichero `model-qwencoin-circuits.safetensors` que ningun manifiesto cubre, y afirma que las afirmaciones anteriores sobre "circuits" en los pesos se retiran para este commit. No hay evidencia publicada de que exista ninguna innovacion tecnica verificable mas alla de la cuantizacion.
+La innovacion tecnica de este repositorio no esta en la arquitectura sino en el proceso de cuantizacion. El autor denomina `lecore-mix` a una mezcla de precisiones cuyo loader especifico no esta verificado en llama.cpp (el fichero se carga con el loader generico de gemma3, pero el autor advierte que el resultado no esta confirmado). El repositorio incluye ademas un fichero `model-qwencoin-circuits.safetensors` que ningun manifiesto cubre, y el autor indica explicitamente que el "circuit" no esta probado en los pesos de este commit. Las comprobaciones de integridad frente al modelo base (`stock-loader`, `base-identity`, `forward-reads-circuit`, `sha256-trace`, `leanify-trace`, `node-invariant`) aparecen como "pending" porque el acceso al repositorio gated de Google devuelve un error 403.
 
 ## Capacidades
 
-Las capacidades tecnicas son las del modelo base Gemma 3 27B instruct, no verificadas de forma independiente en esta cuantizacion:
-
-- Generacion de texto conversacional y razonamiento de proposito general.
-- Generacion de codigo y matematicas (el autor reporta GSM8K, pero solo sobre 100 problemas).
-- Capacidades multilingues del modelo base, aunque el repositorio declara unicamente `en` en sus metadatos.
-- Soporte de plantilla de chat instruct (hereda el formato de turnos de Gemma 3).
-- Vision: el modelo base Gemma 3 27B es multimodal, pero esta publicacion GGUF es solo de texto; no se incluye proyector visual.
-- Tool calling y agentes: no documentado en esta model card; depende del modelo base y del runtime, no verificado aqui.
-- Modo "thinking": no documentado.
+- Generacion de texto conversacional en ingles, con soporte de plantilla de chat (`-it` en el nombre del modelo base).
+- Razonamiento y matematicas: los benchmarks reportados incluyen GSM8K con un 89,0% en modo estricto y flexible sobre los primeros 100 problemas del conjunto de test.
+- Conocimiento general: MMLU 5-shot reportado en 75,1% sobre un subconjunto de 10 preguntas por asignatura (57 asignaturas).
+- Capacidades multilingues limitadas: la etiqueta de idioma del repositorio es unicamente `en`, aunque el modelo base Gemma 3 tiene soporte multilingue mas amplio.
+- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede servirse a traves de la infraestructura de Inference Endpoints de Hugging Face.
+- No se documenta soporte de tool calling, function calling, modo thinking, vision ni audio en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: con el fichero lecore-mix de 10,88 GiB cabe en una RTX 4090 de 24 GB con margen para contexto, lo que permite ejecutar un 27B en estacion de trabajo sin servidor dedicado.
-- Despliegue en portatiles Apple Silicon: el autor indica que en un Mac de 36 GB de memoria unificada el fichero lecore-mix es el que encaja; util para prototipado offline sin conexion.
-- Sustitucion de API en prototipos: mediante `ollama run hf.co/staccs/gemma-3-27b-it-lecore-GGUF:Q4_K_M` se puede levantar un endpoint compatible con la API de Ollama para pruebas de integracion sin coste por token.
-- Evaluacion de tecnicas de cuantizacion: investigadores que comparen esquemas de cuantizacion pueden usar este repo como caso de estudio de un esquema mixto no estandar frente a Q4_K_M.
-- Generacion de texto asistida en local con requisitos de privacidad: al ejecutarse en llama.cpp sin salida a red, sirve para procesar documentos sensibles en maquina propia.
-- Educacion y experimentacion con llama.cpp: el repo documenta comandos para llama-cli, Ollama y LM Studio, lo que lo hace util como ejemplo practico de carga de GGUF con arquitectura gemma3.
+- Inferencia local en GPU de consumo: el fichero `lecore-mix` de 10,88 GiB cabe en una GPU de 24 GB (RTX 3090, RTX 4090) y en un Mac de 36 GB, permitiendo ejecutar un modelo de 27B sin depender de la nube.
+- Asistente conversacional en ingles: el modelo base es instruction-tuned y el repositorio incluye plantilla de chat, por lo que puede usarse en aplicaciones de chat multi-turno mediante Ollama o llama.cpp.
+- Evaluacion de tecnicas de cuantizacion: el repositorio compara `lecore-mix` frente a una cuantizacion affine de 3 bits simulada, lo que lo hace util como banco de pruebas para investigar el impacto de esquemas de cuantizacion en modelos de 27B.
+- Prototipado de pipelines de generacion de texto en entornos con VRAM limitada: con `Q4_K_M` (15,41 GiB) se puede servir el modelo en una GPU de 24 GB con margen para el contexto KV.
+- Investigacion sobre integridad de pesos cuantizados: la model card documenta explicitamente las comprobaciones pendientes, lo que convierte al repositorio en un caso de estudio sobre trazabilidad de cuantizaciones.
+- Despliegue en equipos con 128 GB de memoria unificada (Strix Halo): ambos ficheros caben holgadamente, permitiendo ejecutar el modelo con contextos largos.
+- Educacion y experimentacion con llama.cpp, Ollama y LM Studio: el repositorio incluye instrucciones concretas para las tres herramientas.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados por el autor, sobre subconjuntos parciales (10 preguntas por asignatura en MMLU, 100 problemas en GSM8K) y con ruido declarado de mas o menos 2 a 4 puntos:
+Datos reportados por el autor con lm-eval-harness 0.4.9, ejecutado sobre los pesos publicados des-cuantizados a bf16 en GPU. MMLU 5-shot sobre las primeras 10 preguntas de cada una de las 57 asignaturas; GSM8K 5-shot sobre los primeros 100 problemas de test (greedy, 320 tokens nuevos, sin plantilla de chat). El autor advierte que son subconjuntos y que cabe esperar ±2-4 puntos de ruido de muestreo.
 
-| Modelo | MMLU (5-shot) | GSM8K strict | GSM8K flexible |
+| Modelo | MMLU (5-shot) | GSM8K estricto | GSM8K flexible |
 |---|---|---|---|
-| leCore mix (este repo) | 75,1 % | 89,0 % | 89,0 % |
-| 3-bit affine grupo 64 (simulado) | 75,3 % | 68,0 % | 74,0 % |
+| leCore mix (este repo) | 75,1% | 89,0% | 89,0% |
+| stock 3-bit affine, grupo 64 (simulado) | 75,3% | 68,0% | 74,0% |
 
-No hay comparacion con el modelo base en bf16 ni con otras cuantizaciones publicadas. Los resultados no son directamente comparables con cifras oficiales de Gemma 3 27B por el uso de subconjuntos reducidos.
+La comparativa muestra que la cuantizacion `lecore-mix` mantiene el rendimiento de MMLU practicamente identico al de una cuantizacion affine de 3 bits simulada, pero mejora notablemente GSM8K (89,0% frente a 68,0% estricto y 74,0% flexible). No se han publicado resultados de benchmarks del modelo base en bf16 en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 11 GB para el fichero lecore-mix y unos 15,5 GB para Q4_K_M, mas el espacio de contexto y la cache KV.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 40 GB, H100; el autor declara compatibilidad con builds HIP (AMD), Vulkan y Metal.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB con ambos ficheros; en 16 GB solo el lecore-mix con contexto moderado.
-- Memoria unificada: el autor cita un equipo Strix Halo de 128 GB y un Mac de 36 GB como objetivos validos.
-- Opciones de despliegue: llama.cpp (builds HIP, Vulkan, Metal), Ollama, LM Studio. El soporte de TensorFold (ROCm, MLX, MPS) esta en PRs abiertos y, segun el autor, aun no ha generado ni un token.
-- Latencia y throughput: no disponibles; no se publican mediciones.
+- VRAM estimada para inferencia: `lecore-mix` ocupa 10,88 GiB de pesos; `Q4_K_M` ocupa 15,41 GiB. Hay que sumar el espacio del contexto KV, que depende de la longitud de contexto configurada (no disponible en la informacion proporcionada).
+- GPU recomendadas: el autor indica compatibilidad con builds de llama.cpp sobre HIP, Vulkan y Metal. Ambos ficheros caben en GPU de 24 GB (RTX 3090, RTX 4090, A6000) y en GPU de 36 GB.
+- Cabe en consumer GPU: si, en RTX 3090/4090 de 24 GB con `lecore-mix` (10,88 GiB) y con `Q4_K_M` (15,41 GiB, con margen reducido para contexto). En un Mac de 36 GB el autor recomienda explicitamente `lecore-mix`.
+- Opciones de despliegue: llama.cpp (loader estandar gemma3 para `Q4_K_M`; loader de `lecore-mix` sin verificar), Ollama (`ollama run hf.co/staccs/gemma-3-27b-it-lecore-GGUF:Q4_K_M`), LM Studio (buscar `staccs/gemma-3-27b-it-lecore-GGUF`). TensorFold para ROCm, MLX y MPS esta en PRs abiertos y sin tokens generados aun.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
-|---|---|---|---|---|---|
-| staccs/gemma-3-27b-it-lecore-GGUF | 27B | no disponible | lecore-mix, Q4_K_M | gemma | Cuantizacion no oficial, estado "pending" |
-| google/gemma-3-27b-it (oficial) | 27B | contexto largo (consultar model card oficial) | safetensors bf16 | gemma | Modelo base oficial, acceso restringido |
-| Otras cuantizaciones GGUF de Gemma 3 27B | 27B | depende del runtime | Q4_K_M, Q5_K_M, etc. | gemma | Publicadas por terceros, sin esquema lecore |
+| Modelo | Parametros | Contexto | MMLU | GSM8K | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| staccs/gemma-3-27b-it-lecore-GGUF | 27,0B | no disponible | 75,1% (subconjunto) | 89,0% (subconjunto) | gemma | GGUF |
+| google/gemma-3-27b-it | 27,0B | no disponible | no disponible | no disponible | gemma | safetensors |
+| Cuantizacion affine 3-bit simulada (referencia del autor) | 27,0B | no disponible | 75,3% (subconjunto) | 68,0% / 74,0% | gemma | simulada |
 
-No se dispone de datos de benchmarks comparativos entre estas alternativas en la informacion proporcionada.
+No se dispone de datos de benchmarks del modelo base en bf16 ni de otras cuantizaciones comparables en la informacion proporcionada, por lo que la comparativa se limita a las cifras publicadas por el autor.
 
 ## Limitaciones y advertencias
 
-- Repositorio con todas las comprobaciones en estado "pending": el autor no ha podido verificar identidad del modelo base, lectura del "circuit" en la pasada forward, ni trazas SHA-256, por un error 403 al acceder al repo restringido de Google.
-- Model card confusa y con terminologia no estandar ("open bake", "Qwencoin", "Leanify", "circuits") que no corresponde a ninguna funcionalidad verificable; el propio autor retira afirmaciones de versiones anteriores.
-- Fichero `model-qwencoin-circuits.safetensors` presente sin manifiesto que lo cubra: riesgo de confundir a quien lo descargue.
-- Benchmarks sobre subconjuntos parciales: no extrapolables a resultados completos de MMLU o GSM8K.
-- Metadatos declaran solo ingles; el modelo base es multilingue, pero esta cuantizacion no lo verifica.
-- Licencia Gemma: uso comercial sujeto a los terminos de Google, con restricciones de redistribucion y obligaciones de atribucion. Verificar antes de produccion.
-- Riesgo de alucinacion inherente al modelo base; no se ha evaluado en esta cuantizacion.
-- Sin soporte verificado en TensorFold (ROCm, MLX, MPS): no usar en esos runtimes esperando resultados.
-- La cuantizacion lecore-mix no tiene metodologia publicada; no hay garantia de que preserve capacidades fuera de GSM8K.
+- Estado del bake: el autor retira explicitamente las afirmaciones previas sobre circuitos internos en los pesos. Las comprobaciones de integridad frente al modelo base estan en estado "pending" por un error 403 al acceder al repositorio gated de Google, por lo que no hay verificacion independiente de que los pesos correspondan al modelo base.
+- Loader de `lecore-mix` sin verificar: el autor advierte que el loader especifico de `lecore-mix` no esta confirmado en llama.cpp; solo `Q4_K_M` usa el loader estandar gemma3.
+- Fichero huerfano: el repositorio incluye `model-qwencoin-circuits.safetensors` sin manifiesto que lo cubra, lo que anade incertidumbre sobre el contenido del repo.
+- Idiomas: la etiqueta de idioma es unicamente `en`; no se garantiza rendimiento en castellano ni en otros idiomas.
+- Licencia Gemma: el uso comercial esta sujeto a los terminos de la Gemma Terms of Use de Google, que imponen restricciones y obligaciones de atribucion. Verificar antes de uso en produccion.
+- Riesgo de alucinacion: no se documenta en la informacion proporcionada, pero es inherente a los modelos de lenguaje de esta escala.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Benchmarks sobre subconjuntos: las cifras de MMLU y GSM8K provienen de subconjuntos reducidos (10 preguntas por asignatura, 100 problemas de GSM8K) con ±2-4 puntos de ruido de muestreo, por lo que no son directamente comparables con evaluaciones completas.
+- Contexto: la longitud de contexto no esta documentada en la ficha de esta cuantizacion; debe consultarse en la del modelo base.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/gemma-3-27b-it-lecore-GGUF
 - Modelo base: https://huggingface.co/google/gemma-3-27b-it
-- PRs de TensorFold citados en la model card: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
-- Terminos de licencia Gemma: no disponible en la informacion proporcionada (consultar la pagina oficial de Google).
+- Radio del autor (enlazada en la model card): https://fullstacc.fun
+- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
+- Los resultados de busqueda web sobre "STACCS" corresponden a un juego de cartas homonimo sin relacion con este modelo.
